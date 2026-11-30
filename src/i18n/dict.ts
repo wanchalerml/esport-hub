@@ -1,0 +1,76 @@
+export const locales = ["th", "en"] as const;
+export type Locale = (typeof locales)[number];
+export const defaultLocale: Locale = "th";
+
+const th = {
+  appName: "Esport Hub",
+  tagline: "ที่รวมตัวคอเกม แชท ตั้งทีม และคุยกับเพื่อนในโซนเดียวกัน",
+  testing: "อยู่ระหว่างพัฒนา (ทดสอบ)",
+  login: "เข้าสู่ระบบ",
+  logout: "ออกจากระบบ",
+  getStarted: "เริ่มใช้งาน",
+  continueGoogle: "ดำเนินการต่อด้วย Google",
+  continueDiscord: "ดำเนินการต่อด้วย Discord",
+  orEmail: "หรือใช้อีเมล",
+  email: "อีเมล",
+  sendLink: "ส่งลิงก์เข้าสู่ระบบ",
+  linkSent: "ส่งลิงก์ไปที่อีเมลแล้ว เปิดอีเมลเพื่อเข้าสู่ระบบ",
+  onboardingTitle: "ตั้งค่าบัญชี",
+  birthDate: "วันเกิด",
+  birthDateHelp: "ใช้กำหนดการตั้งค่าความปลอดภัย ตั้งได้ครั้งเดียว และคนอื่นมองไม่เห็น",
+  countryZone: "โซนประเทศ",
+  countryZoneHelp: "ใช้กรองเซิร์ฟเวอร์ในหน้า Discover เปลี่ยนได้ภายหลัง",
+  username: "ชื่อผู้ใช้",
+  usernameHelp: "a-z 0-9 _ ยาว 3–24 ตัว",
+  displayName: "ชื่อที่แสดง",
+  save: "บันทึก",
+  welcome: "ยินดีต้อนรับ",
+  homeSoon: "แชท เซิร์ฟเวอร์ และสติกเกอร์ จะมาในเฟส 1",
+  notConfigured: "ยังไม่ได้เชื่อมฐานข้อมูล (Supabase) — โหมดดูหน้าตาเท่านั้น",
+  language: "ภาษา",
+  safetyNote: "บัญชีอายุต่ำกว่า 18 ปี: ปิดรับข้อความจากคนแปลกหน้าเสมอ",
+  errors: {
+    under_minimum_age: "ต้องมีอายุอย่างน้อย 13 ปี",
+    birth_date_in_future: "วันเกิดไม่ถูกต้อง",
+    username_taken: "ชื่อผู้ใช้นี้ถูกใช้แล้ว",
+    generic: "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง",
+  },
+};
+
+const en: typeof th = {
+  appName: "Esport Hub",
+  tagline: "Where gamers hang out, chat, form teams and meet players in their region",
+  testing: "In development (testing)",
+  login: "Log in",
+  logout: "Log out",
+  getStarted: "Get started",
+  continueGoogle: "Continue with Google",
+  continueDiscord: "Continue with Discord",
+  orEmail: "or use email",
+  email: "Email",
+  sendLink: "Send login link",
+  linkSent: "We sent a login link to your email.",
+  onboardingTitle: "Set up your account",
+  birthDate: "Date of birth",
+  birthDateHelp: "Used for safety settings. Can be set once and is never shown to others.",
+  countryZone: "Country zone",
+  countryZoneHelp: "Filters servers on Discover. You can change it later.",
+  username: "Username",
+  usernameHelp: "a-z 0-9 _ , 3–24 characters",
+  displayName: "Display name",
+  save: "Save",
+  welcome: "Welcome",
+  homeSoon: "Chat, servers and stickers are coming in phase 1",
+  notConfigured: "Database (Supabase) not connected yet — preview mode only",
+  language: "Language",
+  safetyNote: "Accounts under 18: messages from strangers are always off",
+  errors: {
+    under_minimum_age: "You must be at least 13 years old",
+    birth_date_in_future: "Invalid date of birth",
+    username_taken: "That username is taken",
+    generic: "Something went wrong, please try again",
+  },
+};
+
+export const dictionaries: Record<Locale, typeof th> = { th, en };
+export type Dict = typeof th;
