@@ -1,0 +1,289 @@
+/**
+ * API ทั้งหมด (/api/*) — รันใน Worker ก่อนส่งต่อให้ Next.js
+ * ทุก endpoint เรียก services/* (ซึ่งตรวจสิทธิ์ผ่าน authz) เท่านั้น ห้าม query D1 ตรงในไฟล์นี้
+ */
+import { isActive, isAppAdmin, parseRoom, requireActive, requireRoom, roomAccess, type ServerRole } from "./authz";
+import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
+import { consumeEmailToken, requestEmailLink } from "./auth/email";
+import { createSession, destroySession } from "./auth/session";
+import type { Ctx } from "./ctx";
+import type { Env } from "./env";
+import { AppError, forbidden, notFound } from "./errors";
+import {
+  checkCsrf,
+  clearSessionCookies,
+  errorResponse,
+  json,
+  loadRequest,
+  readJson,
+  sameOrigin,
+  sessionCookies,
+  siteOrigin,
+  type RequestState,
+} from "./http";
+import { blockUser, listMyBlocks, unblockUser } from "./services/blocks";
+import { createGroupDm, leaveGroupDm, listMyDms, renameGroupDm, startDm } from "./services/dm";
+import { completeOnboarding, getMyProfile, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
+import { adminHideMessage, listMyReports, reviewQueue, reviewReport, submitReport } from "./services/reports";
+import { markRead, unreadRooms } from "./services/rooms";
+import * as S from "./services/servers";
+import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
+import { ATTACHMENT_MIME, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
+
+type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
+interface Route {
+  method: string;
+  re: RegExp;
+  keys: string[];
+  h: Handler;
+}
+
+const routes: Route[] = [];
+function on(method: string, path: string, h: Handler) {
+  const keys: string[] = [];
+  const re = new RegExp(
+    "^" +
+      path.replace(/:(\w+)(\+)?/g, (_, k: string, plus: string) => {
+        keys.push(k);
+        return plus ? "(.+)" : "([^/]+)";
+      }) +
+      "$",
+  );
+  routes.push({ method, re, keys, h });
+}
+
+const ok = (data: unknown = { ok: true }) => json(data);
+const body = <T>(req: Request) => readJson<T>(req);
+const stub = (env: Env, room: string) => env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(room));
+
+/** แปลง error จาก Durable Object (ข้าม RPC มาเป็น Error ธรรมดา) เป็น AppError */
+const DO_ERRORS: Record<string, number> = {
+  room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429,
+  invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
+  too_many_attachments: 422, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
+};
+async function viaDo<T>(p: Promise<T>): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    if (msg in DO_ERRORS) throw new AppError(msg, DO_ERRORS[msg]);
+    throw e;
+  }
+}
+
+function redirect(location: string, cookies: string[] = []) {
+  const h = new Headers({ Location: location, "Cache-Control": "no-store" });
+  for (const c of cookies) h.append("Set-Cookie", c);
+  return new Response(null, { status: 302, headers: h });
+}
+
+async function afterLogin(ctx: Ctx, userId: string, next: string) {
+  const s = await createSession(ctx, userId);
+  const me = await getMyProfile({ ...ctx, userId });
+  return redirect(me.onboarded_at ? next : `/onboarding?next=${encodeURIComponent(next)}`, sessionCookies(s.token, s.csrf, s.expires));
+}
+
+const PROVIDERS = new Set(["google", "discord"]);
+
+// ───────── Auth ─────────
+on("GET", "/api/auth/session", async (st) =>
+  json({ user: st.ctx.userId ? await getMyProfile(st.ctx) : null, csrf: st.session?.csrf ?? null }),
+);
+on("GET", "/api/auth/:provider/start", async (st, req, p, env) => {
+  if (!PROVIDERS.has(p.provider)) throw notFound();
+  const url = await startOAuth(st.ctx, p.provider as Provider, siteOrigin(env, req), new URL(req.url).searchParams.get("next"));
+  return redirect(url);
+});
+on("GET", "/api/auth/callback/:provider", async (st, req, p, env) => {
+  if (!PROVIDERS.has(p.provider)) throw notFound();
+  const q = new URL(req.url).searchParams;
+  if (!q.get("code") || !q.get("state")) return redirect("/login?error=oauth");
+  try {
+    const r = await finishOAuth(st.ctx, p.provider as Provider, siteOrigin(env, req), q.get("code")!, q.get("state")!);
+    await cleanupExpired(st.ctx);
+    return afterLogin(st.ctx, r.userId, r.next);
+  } catch (e) {
+    return redirect(`/login?error=${e instanceof AppError ? e.code : "oauth"}`);
+  }
+});
+on("POST", "/api/auth/email", async (st, req, _p, env) => {
+  const b = await body<{ email: string; next?: string }>(req);
+  return json(await requestEmailLink(st.ctx, String(b.email ?? ""), siteOrigin(env, req), b.next));
+});
+on("GET", "/api/auth/email/verify", async (st, req) => {
+  try {
+    const r = await consumeEmailToken(st.ctx, new URL(req.url).searchParams.get("token") ?? "");
+    return afterLogin(st.ctx, r.userId, r.next);
+  } catch {
+    return redirect("/login?error=link_invalid");
+  }
+});
+on("POST", "/api/auth/logout", async (st) => {
+  await destroySession(st.ctx.db, st.token);
+  const h = new Headers({ "Content-Type": "application/json" });
+  for (const c of clearSessionCookies()) h.append("Set-Cookie", c);
+  return new Response('{"ok":true}', { headers: h });
+});
+
+// ───────── โปรไฟล์ ─────────
+on("GET", "/api/zones", async (st) => json(await listZones(st.ctx)));
+on("GET", "/api/me", async (st) => json(await getMyProfile(st.ctx)));
+on("POST", "/api/me/onboarding", async (st, req) => json(await completeOnboarding(st.ctx, await body(req))));
+on("PATCH", "/api/me", async (st, req) => json(await updateMyProfile(st.ctx, await body(req))));
+on("GET", "/api/users/:id", async (st, _r, p) => json(await getPublicProfile(st.ctx, p.id)));
+
+// ───────── เซิร์ฟเวอร์ ─────────
+on("GET", "/api/servers", async (st) => json(await S.listMyServers(st.ctx)));
+on("POST", "/api/servers", async (st, req) => json({ id: await S.createServer(st.ctx, await body(req)) }, 201));
+on("GET", "/api/discover", async (st, req) => json(await S.discoverServers(st.ctx, new URL(req.url).searchParams.get("zone"))));
+on("GET", "/api/servers/:id", async (st, _r, p) => json(await S.getServer(st.ctx, p.id)));
+on("PATCH", "/api/servers/:id", async (st, req, p) => (await S.updateServer(st.ctx, p.id, await body(req)), ok()));
+on("DELETE", "/api/servers/:id", async (st, _r, p) => (await S.deleteServer(st.ctx, p.id), ok()));
+on("POST", "/api/servers/:id/join", async (st, _r, p) => json({ id: await S.joinDiscoverableServer(st.ctx, p.id) }));
+on("POST", "/api/servers/:id/leave", async (st, _r, p) => (await S.leaveServer(st.ctx, p.id), ok()));
+on("GET", "/api/servers/:id/members", async (st, _r, p) => json(await S.listMembers(st.ctx, p.id)));
+on("PATCH", "/api/servers/:id/members/:uid", async (st, req, p) =>
+  (await S.setMemberRole(st.ctx, p.id, p.uid, (await body<{ role: "admin" | "member" }>(req)).role), ok()),
+);
+on("DELETE", "/api/servers/:id/members/:uid", async (st, _r, p) => (await S.kickMember(st.ctx, p.id, p.uid), ok()));
+on("PATCH", "/api/servers/:id/me", async (st, req, p) =>
+  (await S.setMyNickname(st.ctx, p.id, (await body<{ nickname: string | null }>(req)).nickname), ok()),
+);
+on("GET", "/api/servers/:id/invites", async (st, _r, p) => json(await S.listInvites(st.ctx, p.id)));
+on("POST", "/api/servers/:id/invites", async (st, req, p) => json({ code: await S.createInvite(st.ctx, p.id, await body(req)) }, 201));
+on("DELETE", "/api/invites/:code", async (st, _r, p) => (await S.revokeInvite(st.ctx, p.code), ok()));
+on("POST", "/api/invites/:code/join", async (st, _r, p) => json({ id: await S.joinServer(st.ctx, p.code) }));
+on("GET", "/api/servers/:id/roles", async (st, _r, p) => json(await S.listRoles(st.ctx, p.id)));
+on("PATCH", "/api/servers/:id/roles/:key", async (st, req, p) =>
+  (await S.updateRole(st.ctx, p.id, p.key as ServerRole, await body(req)), ok()),
+);
+on("GET", "/api/servers/:id/channels", async (st, _r, p) => json(await S.listChannels(st.ctx, p.id)));
+on("POST", "/api/servers/:id/channels", async (st, req, p) => json({ id: await S.createChannel(st.ctx, p.id, await body(req)) }, 201));
+on("PATCH", "/api/channels/:id", async (st, req, p) => (await S.updateChannel(st.ctx, p.id, await body(req)), ok()));
+on("DELETE", "/api/channels/:id", async (st, _r, p) => (await S.deleteChannel(st.ctx, p.id), ok()));
+
+// ───────── DM / บล็อก ─────────
+on("GET", "/api/dms", async (st) => json(await listMyDms(st.ctx)));
+on("POST", "/api/dms", async (st, req) => json({ id: await startDm(st.ctx, (await body<{ user_id: string }>(req)).user_id) }));
+on("POST", "/api/dms/group", async (st, req) => {
+  const b = await body<{ user_ids: string[]; name?: string }>(req);
+  return json({ id: await createGroupDm(st.ctx, b.user_ids ?? [], b.name) }, 201);
+});
+on("PATCH", "/api/dms/:id", async (st, req, p) => (await renameGroupDm(st.ctx, p.id, (await body<{ name: string | null }>(req)).name), ok()));
+on("POST", "/api/dms/:id/leave", async (st, _r, p) => (await leaveGroupDm(st.ctx, p.id), ok()));
+on("GET", "/api/blocks", async (st) => json(await listMyBlocks(st.ctx)));
+on("PUT", "/api/blocks/:uid", async (st, _r, p) => (await blockUser(st.ctx, p.uid), ok()));
+on("DELETE", "/api/blocks/:uid", async (st, _r, p) => (await unblockUser(st.ctx, p.uid), ok()));
+
+// ───────── ห้อง / ข้อความ ─────────
+on("GET", "/api/unread", async (st) => json(await unreadRooms(st.ctx)));
+on("POST", "/api/rooms/:room/read", async (st, _r, p) => (await markRead(st.ctx, p.room), ok()));
+on("GET", "/api/rooms/:room/messages", async (st, req, p, env) => {
+  const a = await requireRoom(st.ctx, p.room);
+  const before = Number(new URL(req.url).searchParams.get("before")) || null;
+  return json(await viaDo(stub(env, a.room).historyFor(a.room, st.ctx.userId!, before)));
+});
+on("POST", "/api/rooms/:room/messages", async (st, req, p, env) => {
+  const a = await requireRoom(st.ctx, p.room);
+  await requireActive(st.ctx);
+  return json(await viaDo(stub(env, a.room).sendMessage(a.room, st.ctx.userId!, await body(req))), 201);
+});
+
+// ───────── สติกเกอร์ / รายงาน / คิวรีวิว ─────────
+on("GET", "/api/stickers", async (st) => json(await listStickerPacks(st.ctx)));
+on("POST", "/api/reports", async (st, req) => json({ id: await submitReport(st.ctx, await body(req)) }, 201));
+on("GET", "/api/reports/mine", async (st) => json(await listMyReports(st.ctx)));
+on("GET", "/api/admin/reports", async (st, req) =>
+  json(await reviewQueue(st.ctx, (new URL(req.url).searchParams.get("status") ?? "open") as "open")),
+);
+on("PATCH", "/api/admin/reports/:id", async (st, req, p) => {
+  const b = await body<{ status: "reviewing" | "actioned" | "dismissed"; note?: string }>(req);
+  await reviewReport(st.ctx, p.id, b.status, b.note);
+  return ok();
+});
+on("POST", "/api/admin/messages/hide", async (st, req) => {
+  const b = await body<{ room: string; id: string }>(req);
+  parseRoom(b.room);
+  return json({ hidden: await adminHideMessage(st.ctx, b.room, b.id) });
+});
+
+// ───────── รูป (R2) ─────────
+on("POST", "/api/upload", async (st, req, _p, env) => {
+  const uid = await requireActive(st.ctx);
+  const a = await requireRoom(st.ctx, new URL(req.url).searchParams.get("room") ?? "");
+  if (!a.canPost) throw forbidden("blocked");
+  if (!env.MEDIA) throw new AppError("storage_not_configured", 503);
+  const type = (req.headers.get("Content-Type") ?? "").split(";")[0].trim();
+  const ext = ATTACHMENT_MIME[type];
+  if (!ext) throw new AppError("unsupported_type", 415);
+  const len = Number(req.headers.get("Content-Length") ?? "0");
+  if (len > MAX_UPLOAD_BYTES) throw new AppError("file_too_large", 413);
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength === 0 || buf.byteLength > MAX_UPLOAD_BYTES) throw new AppError("file_too_large", 413);
+  const key = `att/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${ext}`;
+  await env.MEDIA.put(key, buf, { httpMetadata: { contentType: type } });
+  return json({ key, url: `/api/media/${key}` }, 201);
+});
+on("GET", "/api/media/:key+", async (st, _req, p, env) => {
+  const key = decodeURIComponent(p.key);
+  if (key.includes("..")) throw notFound();
+  let cache = "private, max-age=3600";
+  if (key.startsWith("att/")) {
+    const [, kind, id] = key.split("/");
+    const room = `${kind}:${id}`;
+    const allowed = (await roomAccess(st.ctx.db, st.ctx.userId, room)) || (await isAppAdmin(st.ctx.db, st.ctx.userId));
+    if (!allowed) throw notFound();
+  } else if (key.startsWith("stk/")) {
+    if (!(await isPublicStickerKey(st.ctx.db, key))) throw notFound();
+    cache = "public, max-age=86400";
+  } else {
+    throw notFound();
+  }
+  if (!env.MEDIA) throw new AppError("storage_not_configured", 503);
+  const obj = await env.MEDIA.get(key);
+  if (!obj) throw notFound();
+  return new Response(obj.body, {
+    headers: {
+      "Content-Type": obj.httpMetadata?.contentType ?? "application/octet-stream",
+      "Cache-Control": cache,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": "inline",
+    },
+  });
+});
+
+/** WebSocket ห้องแชท: ตรวจ Origin + session + สิทธิ์ห้อง แล้วส่งต่อ DO พร้อม header ที่ Worker ตั้งเอง */
+async function realtime(st: RequestState, req: Request, room: string, env: Env): Promise<Response> {
+  if (req.headers.get("Upgrade") !== "websocket") return json({ error: "expected_websocket" }, 426);
+  if (!sameOrigin(env, req)) return json({ error: "csrf_origin" }, 403);
+  if (!st.ctx.userId) return json({ error: "not_authenticated" }, 401);
+  const a = await roomAccess(st.ctx.db, st.ctx.userId, room).catch(() => null);
+  if (!a || !(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "room_forbidden" }, 403);
+  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0" });
+  return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
+}
+
+/** คืน null ถ้าไม่ใช่ /api/* (ให้ Next.js จัดการ) */
+export async function handleApi(req: Request, env: Env): Promise<Response | null> {
+  const url = new URL(req.url);
+  if (!url.pathname.startsWith("/api/")) return null;
+  try {
+    const st = await loadRequest(env, req);
+    const rt = url.pathname.match(/^\/api\/rt\/([^/]+)$/);
+    if (rt && req.method === "GET") return await realtime(st, req, decodeURIComponent(rt[1]), env);
+    const csrf = checkCsrf(env, req, st);
+    if (csrf) throw csrf;
+    for (const r of routes) {
+      if (r.method !== req.method) continue;
+      const m = url.pathname.match(r.re);
+      if (!m) continue;
+      const params: Record<string, string> = {};
+      r.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
+      return await r.h(st, req, params, env);
+    }
+    return json({ error: "not_found" }, 404);
+  } catch (e) {
+    return errorResponse(e);
+  }
+}

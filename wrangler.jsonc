@@ -1,0 +1,26 @@
+// Esport Hub — Cloudflare Workers (แพ็กเกจ Free เท่านั้น ห้ามอัปเกรด Paid)
+// database_id / ชื่อ R2 ใส่โดย GitHub Actions (scripts/ci-wrangler-config.mjs) ตอน deploy
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "esport-hub-preview",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "esport-hub", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "durable_objects": { "bindings": [{ "name": "CHAT_ROOM", "class_name": "ChatRoom" }] },
+  // Free plan: Durable Objects ต้องเป็นแบบ SQLite-backed (new_sqlite_classes)
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }],
+  "vars": {
+    "MIN_AGE": "13",
+    "PARENTAL_CONSENT_TH_UNDER20": "0",
+    "EMAIL_FROM": "Esport Hub <onboarding@resend.dev>"
+  },
+  // R2 ว่างไว้ก่อน (เปิด R2 = Kelvin ตัดสิน) · CI ใส่ binding MEDIA ให้อัตโนมัติถ้ามี bucket "esport-hub-media"
+  "r2_buckets": []
+}

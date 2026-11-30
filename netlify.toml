@@ -1,8 +1,0 @@
-[build]
-  command = "pnpm build"
-  publish = ".next"
-
-[build.environment]
-  NODE_VERSION = "22"
-
-# Next.js runtime (OpenNext) is auto-installed by Netlify for Next.js sites.

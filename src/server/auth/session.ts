@@ -1,0 +1,118 @@
+import type { Ctx } from "../ctx";
+import { first, run, uuid } from "../db";
+import { ensureProfile } from "../services/profiles";
+import { randomToken, safeEqual, sha256 } from "./crypto";
+
+export const SESSION_COOKIE = "__Host-eh_sid";
+export const CSRF_COOKIE = "__Host-eh_csrf";
+export const CSRF_HEADER = "x-csrf-token";
+const SESSION_TTL_MS = 30 * 24 * 3600_000;
+const TOUCH_EVERY_MS = 24 * 3600_000;
+
+export interface Session {
+  userId: string;
+  csrf: string;
+}
+
+export async function createSession(ctx: Ctx, userId: string): Promise<{ token: string; csrf: string; expires: number }> {
+  const token = randomToken();
+  const csrf = randomToken(24);
+  const now = ctx.now();
+  const expires = now + SESSION_TTL_MS;
+  await run(
+    ctx.db,
+    "INSERT INTO sessions (id_hash, user_id, csrf, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)",
+    await sha256(token),
+    userId,
+    csrf,
+    now,
+    expires,
+    now,
+  );
+  return { token, csrf, expires };
+}
+
+/** ตรวจ session จาก cookie · ต่ออายุแบบเลื่อน (เขียน D1 อย่างมากวันละครั้ง) */
+export async function readSession(db: D1Database, token: string | undefined | null, now = Date.now()): Promise<Session | null> {
+  if (!token || token.length > 100) return null;
+  const hash = await sha256(token);
+  const s = await first<{ user_id: string; csrf: string; expires_at: number; last_seen_at: number }>(
+    db,
+    "SELECT user_id, csrf, expires_at, last_seen_at FROM sessions WHERE id_hash = ?",
+    hash,
+  );
+  if (!s || s.expires_at <= now) return null;
+  if (now - s.last_seen_at > TOUCH_EVERY_MS) {
+    await run(db, "UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id_hash = ?", now, now + SESSION_TTL_MS, hash);
+  }
+  return { userId: s.user_id, csrf: s.csrf };
+}
+
+export async function destroySession(db: D1Database, token: string | undefined | null) {
+  if (token) await run(db, "DELETE FROM sessions WHERE id_hash = ?", await sha256(token));
+}
+
+export function csrfOk(session: Session | null, header: string | null): boolean {
+  return !!session && !!header && safeEqual(session.csrf, header);
+}
+
+/**
+ * ผูกตัวตนจาก OAuth/อีเมล เข้ากับบัญชี:
+ * 1) เคยผูก provider นี้แล้ว → บัญชีเดิม
+ * 2) อีเมลยืนยันแล้วตรงกับบัญชีเดิม → ผูกเพิ่ม
+ * 3) ไม่งั้นสร้างบัญชีใหม่
+ */
+export async function loginWithIdentity(
+  ctx: Ctx,
+  id: {
+    provider: "google" | "discord" | "email";
+    providerAccountId?: string;
+    email: string | null;
+    emailVerified: boolean;
+    name?: string | null;
+    avatarUrl?: string | null;
+  },
+): Promise<string> {
+  const now = ctx.now();
+  if (id.provider !== "email" && id.providerAccountId) {
+    const acc = await first<{ user_id: string }>(
+      ctx.db,
+      "SELECT user_id FROM auth_accounts WHERE provider = ? AND provider_account_id = ?",
+      id.provider,
+      id.providerAccountId,
+    );
+    if (acc) return acc.user_id;
+  }
+  let userId: string | null = null;
+  if (id.email && id.emailVerified) {
+    const u = await first<{ id: string }>(ctx.db, "SELECT id FROM users WHERE email = ?", id.email);
+    if (u) {
+      userId = u.id;
+      await run(ctx.db, "UPDATE users SET email_verified = 1 WHERE id = ?", u.id);
+    }
+  }
+  if (!userId) {
+    userId = uuid();
+    const emailFree = id.email && !(await first(ctx.db, "SELECT 1 AS x FROM users WHERE email = ?", id.email));
+    await run(
+      ctx.db,
+      "INSERT INTO users (id, email, email_verified, created_at) VALUES (?, ?, ?, ?)",
+      userId,
+      emailFree ? id.email : null,
+      emailFree && id.emailVerified ? 1 : 0,
+      now,
+    );
+  }
+  if (id.provider !== "email" && id.providerAccountId) {
+    await run(
+      ctx.db,
+      "INSERT INTO auth_accounts (provider, provider_account_id, user_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+      id.provider,
+      id.providerAccountId,
+      userId,
+      now,
+    );
+  }
+  await ensureProfile(ctx, userId, id.name ?? (id.email ? id.email.split("@")[0] : null), id.avatarUrl ?? null);
+  return userId;
+}

@@ -1,0 +1,20 @@
+import path from "node:path";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig(async () => {
+  const migrations = await readD1Migrations(path.join(__dirname, "migrations"));
+  return {
+    resolve: { alias: { "@": path.join(__dirname, "src") } },
+    plugins: [
+      cloudflareTest({
+        main: "./src/realtime/api-entry.ts",
+        wrangler: { configPath: "./test/wrangler.test.jsonc" },
+        miniflare: {
+          bindings: { TEST_MIGRATIONS: migrations, DEV_EMAIL_ECHO: "1", MIN_AGE: "13", PARENTAL_CONSENT_TH_UNDER20: "0" },
+        },
+      }),
+    ],
+    test: { setupFiles: ["./test/apply-migrations.ts"] },
+  };
+});

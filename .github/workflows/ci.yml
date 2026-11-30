@@ -4,9 +4,9 @@ on:
     paths-ignore: ["docs/**", "**/*.md"]
 concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
 jobs:
-  web:
+  check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -15,10 +15,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm build
-  db:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash test/db/run.sh
+      - run: pnpm test
+      - run: pnpm build:cf

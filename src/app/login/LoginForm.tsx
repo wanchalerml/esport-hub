@@ -1,44 +1,41 @@
 "use client";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { api } from "@/lib/api";
 
 type Labels = { google: string; discord: string; orEmail: string; email: string; sendLink: string; linkSent: string; generic: string };
 
-export function LoginForm({ next, disabled, labels }: { next: string; disabled: boolean; labels: Labels }) {
+export function LoginForm({ next, labels }: { next: string; labels: Labels }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "sent" | "error">("idle");
-  const callback = () => {
-    const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/home";
-    return `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
-  };
-
-  async function oauth(provider: "google" | "discord") {
-    setState("busy");
-    const { error } = await createClient().auth.signInWithOAuth({ provider, options: { redirectTo: callback() } });
-    if (error) setState("error");
-  }
+  const [devLink, setDevLink] = useState<string | null>(null);
+  const q = `?next=${encodeURIComponent(next)}`;
 
   async function magicLink(e: React.FormEvent) {
     e.preventDefault();
     setState("busy");
-    const { error } = await createClient().auth.signInWithOtp({ email, options: { emailRedirectTo: callback() } });
-    setState(error ? "error" : "sent");
+    try {
+      const r = await api<{ devLink?: string }>("/api/auth/email", { method: "POST", body: JSON.stringify({ email, next }) });
+      setDevLink(r.devLink ?? null);
+      setState("sent");
+    } catch {
+      setState("error");
+    }
   }
 
-  const off = disabled || state === "busy";
   return (
     <div className="stack">
-      <button className="btn" onClick={() => oauth("google")} disabled={off}>{labels.google}</button>
-      <button className="btn" onClick={() => oauth("discord")} disabled={off}>{labels.discord}</button>
+      <a className="btn" href={`/api/auth/google/start${q}`}>{labels.google}</a>
+      <a className="btn" href={`/api/auth/discord/start${q}`}>{labels.discord}</a>
       <p className="divider">{labels.orEmail}</p>
       <form onSubmit={magicLink} className="stack">
         <label>
           {labels.email}
           <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <button className="btn btn-primary" disabled={off}>{labels.sendLink}</button>
+        <button className="btn btn-primary" disabled={state === "busy"}>{labels.sendLink}</button>
       </form>
       {state === "sent" && <p role="status">{labels.linkSent}</p>}
+      {devLink && <p className="help">DEV: <a href={devLink}>{devLink}</a></p>}
       {state === "error" && <p className="err" role="alert">{labels.generic}</p>}
     </div>
   );

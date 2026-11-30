@@ -1,20 +1,45 @@
 "use client";
-import { useActionState } from "react";
-import { completeOnboarding, type OnboardingState } from "@/app/actions";
+import { useState } from "react";
 import type { Dict } from "@/i18n/dict";
+import { api } from "@/lib/api";
 
 type Props = {
   t: Dict;
+  next: string;
   hasBirthDate: boolean;
   defaults: { username: string; display_name: string; country_zone: string };
   zones: { code: string; name: string }[];
 };
 
-export function OnboardingForm({ t, hasBirthDate, defaults, zones }: Props) {
-  const [state, action, pending] = useActionState<OnboardingState, FormData>(completeOnboarding, undefined);
+export function OnboardingForm({ t, next, hasBirthDate, defaults, zones }: Props) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const f = new FormData(e.currentTarget);
+    try {
+      await api("/api/me/onboarding", {
+        method: "POST",
+        body: JSON.stringify({
+          birth_date: f.get("birth_date") || null,
+          country_zone: f.get("country_zone"),
+          username: f.get("username"),
+          display_name: f.get("display_name"),
+        }),
+      });
+      window.location.href = next;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "generic");
+      setBusy(false);
+    }
+  }
+
   return (
-    <form action={action} className="stack">
+    <form onSubmit={submit} className="stack">
       {!hasBirthDate && (
         <label>
           {t.birthDate}
@@ -39,10 +64,8 @@ export function OnboardingForm({ t, hasBirthDate, defaults, zones }: Props) {
         <input name="display_name" maxLength={40} defaultValue={defaults.display_name} />
       </label>
       <p className="help">{t.safetyNote}</p>
-      {state?.error && (
-        <p className="err" role="alert">{t.errors[state.error as keyof Dict["errors"]] ?? t.errors.generic}</p>
-      )}
-      <button className="btn btn-primary" disabled={pending}>{t.save}</button>
+      {error && <p className="err" role="alert">{t.errors[error as keyof Dict["errors"]] ?? t.errors.generic}</p>}
+      <button className="btn btn-primary" disabled={busy}>{t.save}</button>
     </form>
   );
 }

@@ -1,12 +1,14 @@
 # Esport Hub
 
-Community chat for gamers (in development). Next.js (App Router) PWA · Supabase (Auth, Postgres + RLS, Realtime) · Netlify.
+Community chat for gamers (in development). Next.js (App Router) PWA on Cloudflare Workers via `@opennextjs/cloudflare` ·
+D1 (data) · Durable Objects (live chat, presence, typing) · R2 (images/stickers) · custom auth (Google, Discord, email link).
 
 ```bash
 pnpm install
-cp .env.example .env.local   # fill Supabase URL + anon key
-pnpm dev
-pnpm test:db                 # migrations + RLS tests on a throwaway PostgreSQL 16
+pnpm test                                        # permissions, Durable Objects, auth (runs in workerd)
+cp .dev.vars.example .dev.vars
+npx wrangler d1 migrations apply esport-hub --local
+pnpm preview                                     # build + wrangler dev on http://localhost:8787
 ```
 
 See `CLAUDE.md` for project rules and `docs/handover-esport.md` for status.

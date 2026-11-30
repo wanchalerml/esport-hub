@@ -1,21 +1,19 @@
 import { redirect } from "next/navigation";
 import { Header } from "@/components/Header";
 import { getDict } from "@/i18n/server";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createClient } from "@/lib/supabase/server";
+import { pageCtx } from "@/lib/page-ctx";
+import { getMyProfile, listZones } from "@/server/services/profiles";
 import { OnboardingForm } from "./OnboardingForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function OnboardingPage() {
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { locale, t } = await getDict();
-  if (!isSupabaseConfigured) redirect("/");
-  const supabase = await createClient();
-  const [{ data: me }, { data: zones }] = await Promise.all([
-    supabase.rpc("get_my_profile"),
-    supabase.from("country_zones").select("code, name_th, name_en").order("sort"),
-  ]);
-  if (!me) redirect("/login");
+  const ctx = await pageCtx();
+  if (!ctx.userId) redirect("/login?next=/onboarding");
+  const [me, zones] = await Promise.all([getMyProfile(ctx), listZones(ctx)]);
+  const sp = await searchParams;
+  const next = sp.next?.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/home";
   return (
     <main className="wrap">
       <Header />
@@ -23,9 +21,10 @@ export default async function OnboardingPage() {
         <h1 style={{ margin: 0, fontSize: 22 }}>{t.onboardingTitle}</h1>
         <OnboardingForm
           t={t}
+          next={next}
           hasBirthDate={Boolean(me.birth_date)}
           defaults={{ username: me.username ?? "", display_name: me.display_name ?? "", country_zone: me.country_zone ?? "th" }}
-          zones={(zones ?? []).map((z) => ({ code: z.code, name: locale === "th" ? z.name_th : z.name_en }))}
+          zones={zones.map((z) => ({ code: z.code, name: locale === "th" ? z.name_th : z.name_en }))}
         />
       </section>
     </main>

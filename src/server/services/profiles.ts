@@ -1,0 +1,169 @@
+import { ageGroupOf, ageOn, minAge, requireUser } from "../authz";
+import type { Ctx } from "../ctx";
+import { all, first, run } from "../db";
+import { invalid, notFound } from "../errors";
+
+export interface MyProfile {
+  id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  country_zone: string | null;
+  birth_date: string | null;
+  age_group: string;
+  allow_stranger_dm: boolean;
+  parental_consent: string;
+  onboarded_at: number | null;
+  is_app_admin: boolean;
+}
+
+/** ข้อมูลที่คนอื่นเห็นได้ — ห้ามเพิ่ม birth_date / age_group / allow_stranger_dm */
+export const PUBLIC_PROFILE_COLUMNS = "id, username, display_name, avatar_url, country_zone, created_at";
+export interface PublicProfile {
+  id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  country_zone: string | null;
+  created_at: number;
+}
+
+const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function ensureProfile(ctx: Ctx, userId: string, displayName: string | null, avatarUrl: string | null) {
+  const now = ctx.now();
+  await run(
+    ctx.db,
+    `INSERT INTO profiles (id, display_name, avatar_url, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO NOTHING`,
+    userId,
+    displayName ? displayName.slice(0, 40) : null,
+    avatarUrl,
+    now,
+    now,
+  );
+}
+
+export async function getMyProfile(ctx: Ctx): Promise<MyProfile> {
+  const uid = requireUser(ctx);
+  const p = await first<Omit<MyProfile, "allow_stranger_dm" | "is_app_admin"> & { allow_stranger_dm: number; is_app_admin: number }>(
+    ctx.db,
+    `SELECT p.id, p.username, p.display_name, p.avatar_url, p.country_zone, p.birth_date, p.allow_stranger_dm,
+            p.parental_consent, p.onboarded_at,
+            EXISTS (SELECT 1 FROM app_admins a WHERE a.user_id = p.id) AS is_app_admin
+     FROM profiles p WHERE p.id = ?`,
+    uid,
+  );
+  if (!p) throw notFound();
+  return {
+    ...p,
+    age_group: ageGroupOf(p.birth_date, ctx.now()),
+    allow_stranger_dm: p.allow_stranger_dm === 1,
+    is_app_admin: p.is_app_admin === 1,
+  };
+}
+
+export async function getPublicProfile(ctx: Ctx, id: string): Promise<PublicProfile> {
+  requireUser(ctx);
+  const p = await first<PublicProfile>(ctx.db, `SELECT ${PUBLIC_PROFILE_COLUMNS} FROM profiles WHERE id = ?`, id);
+  if (!p) throw notFound();
+  return p;
+}
+
+export async function listZones(ctx: Ctx) {
+  return all<{ code: string; name_th: string; name_en: string }>(
+    ctx.db,
+    "SELECT code, name_th, name_en FROM country_zones ORDER BY sort",
+  );
+}
+
+async function assertZone(ctx: Ctx, zone: string) {
+  if (!(await first(ctx.db, "SELECT 1 AS x FROM country_zones WHERE code = ?", zone))) throw invalid("invalid_zone");
+}
+
+export interface OnboardingInput {
+  birth_date?: string | null;
+  country_zone: string;
+  username: string;
+  display_name?: string | null;
+}
+
+/** วันเกิดตั้งได้ครั้งเดียว · อายุ < MIN_AGE สมัครไม่ได้ · teen ปิด DM คนแปลกหน้า */
+export async function completeOnboarding(ctx: Ctx, input: OnboardingInput): Promise<MyProfile> {
+  const uid = requireUser(ctx);
+  const me = await getMyProfile(ctx);
+  const now = ctx.now();
+  let birth = me.birth_date;
+  if (!birth) {
+    const b = input.birth_date ?? "";
+    if (!DATE_RE.test(b) || Number.isNaN(Date.parse(b + "T00:00:00Z"))) throw invalid("birth_date_required");
+    if (Date.parse(b + "T00:00:00Z") > now) throw invalid("birth_date_in_future");
+    if (ageOn(b, now) < minAge(ctx)) throw invalid("under_minimum_age");
+    birth = b;
+  }
+  const username = input.username.trim().toLowerCase();
+  if (!USERNAME_RE.test(username)) throw invalid("invalid_username");
+  await assertZone(ctx, input.country_zone);
+  const taken = await first(ctx.db, "SELECT 1 AS x FROM profiles WHERE username = ? AND id <> ?", username, uid);
+  if (taken) throw invalid("username_taken");
+
+  const ageGroup = ageGroupOf(birth, now);
+  const consentOn = ctx.env.PARENTAL_CONSENT_TH_UNDER20 === "1";
+  const consent =
+    me.parental_consent !== "not_required"
+      ? me.parental_consent
+      : consentOn && input.country_zone === "th" && ageOn(birth, now) < 20
+        ? "required"
+        : "not_required";
+  const display = input.display_name?.trim() ? input.display_name.trim().slice(0, 40) : me.display_name;
+
+  await run(
+    ctx.db,
+    `UPDATE profiles SET birth_date = ?, age_group = ?, country_zone = ?, username = ?, display_name = ?,
+       allow_stranger_dm = CASE WHEN ? = 'adult' THEN allow_stranger_dm ELSE 0 END,
+       parental_consent = ?, onboarded_at = coalesce(onboarded_at, ?), updated_at = ?
+     WHERE id = ?`,
+    birth,
+    ageGroup,
+    input.country_zone,
+    username,
+    display,
+    ageGroup,
+    consent,
+    now,
+    now,
+    uid,
+  );
+  return getMyProfile(ctx);
+}
+
+export interface ProfilePatch {
+  display_name?: string;
+  avatar_url?: string | null;
+  country_zone?: string;
+  allow_stranger_dm?: boolean;
+}
+
+/** แก้ได้เฉพาะของตัวเอง · birth_date/age_group แก้ไม่ได้ · teen เปิด DM คนแปลกหน้าไม่ได้ */
+export async function updateMyProfile(ctx: Ctx, patch: ProfilePatch): Promise<MyProfile> {
+  const uid = requireUser(ctx);
+  const me = await getMyProfile(ctx);
+  if (patch.country_zone !== undefined) await assertZone(ctx, patch.country_zone);
+  if (patch.display_name !== undefined && (patch.display_name.trim().length < 1 || patch.display_name.length > 40)) {
+    throw invalid("invalid_display_name");
+  }
+  const allow = patch.allow_stranger_dm === undefined ? me.allow_stranger_dm : patch.allow_stranger_dm;
+  await run(
+    ctx.db,
+    `UPDATE profiles SET display_name = ?, avatar_url = ?, country_zone = ?, allow_stranger_dm = ?, updated_at = ?
+     WHERE id = ?`,
+    patch.display_name?.trim() ?? me.display_name,
+    patch.avatar_url === undefined ? me.avatar_url : patch.avatar_url,
+    patch.country_zone ?? me.country_zone,
+    allow && me.age_group === "adult" ? 1 : 0,
+    ctx.now(),
+    uid,
+  );
+  return getMyProfile(ctx);
+}

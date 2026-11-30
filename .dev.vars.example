@@ -1,0 +1,8 @@
+# คัดลอกเป็น .dev.vars สำหรับ `wrangler dev` ในเครื่อง (ห้าม commit .dev.vars)
+# DEV_EMAIL_ECHO=1 แสดงลิงก์ล็อกอินบนหน้าเว็บแทนการส่งอีเมล — ห้ามเปิดบน preview/production
+DEV_EMAIL_ECHO=1
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+# DISCORD_CLIENT_ID=
+# DISCORD_CLIENT_SECRET=
+# RESEND_API_KEY=

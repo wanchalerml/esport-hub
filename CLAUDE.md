@@ -1,23 +1,26 @@
 # Esport Hub (ชื่อชั่วคราว)
 
-แอปชุมชนคอเกม: แชทสด เซิร์ฟเวอร์/ห้อง DM สติกเกอร์ โซนประเทศ · Next.js App Router (TS) เป็น PWA + Supabase + Netlify
+แอปชุมชนคอเกม: แชทสด เซิร์ฟเวอร์/ห้อง DM สติกเกอร์ โซนประเทศ · **Cloudflare ทั้งหมด** (Kelvin ยืนยัน 1 ธ.ค. 2569 #esport-cf):
+Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare` · D1 · Durable Objects · R2 · Auth ทำเอง
 แผนรวม: https://claude.ai/artifact/45wM5GYmCqfpsWNoUoMcwv · งานค้างทุกแชท: https://claude.ai/artifact/38DSNke8yvnGcQETHjHJUA · สถานะ = `docs/handover-esport.md`
 
 ## กติกา
-- ตอบไทย สั้น · รายงานกลับแชท "Esport Hub แผนโปรเจกต์" เป็นกล่องเดียว บรรทัดแรก `วางที่: <แชท>`
-- **ห้าม** ระบบรับเงิน ค่าสมัคร โฆษณา บริการเสียเงินทุกชนิด (Supabase/Netlify/R2 ใช้ฟรีเท่านั้น) · เรื่องเงิน/กฎหมาย = Kelvin ตัดสิน
-- ระบบโทร/เสียง = เฟส 2 ยังไม่ทำ
-- `supabase/migrations/` = source of truth ของ schema ห้ามแก้ไฟล์ที่ apply แล้ว → สร้างไฟล์ใหม่ `YYYYMMDDHHMMSS_hub_00NN_<ชื่อ>.sql` + เพิ่ม test ใน `test/db/`
-- ทุกตารางเปิด RLS (มี test บังคับ) · RPC = `security definer` + `set search_path = ''` · ตารางที่สร้างผ่าน RPC ห้ามเปิด insert ตรง
-- ข้อมูลอายุ (`birth_date`, `age_group`) คนอื่นอ่านไม่ได้ (column grant) · teen (<18) ปิด DM คนแปลกหน้าเสมอ
-- ห้าม secret ลง repo (`.env.local` / Netlify env เท่านั้น) · อัปเดต `.env.example` เมื่อเพิ่มตัวแปร
-- ส่งงานเป็น PR ทีละเฟส + ลิงก์ preview + รายการที่ทดสอบแล้ว
+- ตอบไทย สั้น · รายงานกลับแชท "Esport Hub แผน" ผ่าน items หน้างานค้าง (kind "dispatch", to "Esport Hub แผน")
+- **ห้าม** บริการเสียเงิน, Workers Paid, ระบบรับเงิน, โฆษณา, ระบบโทร (เฟส 2) · เงิน/กฎหมาย = Kelvin ตัดสิน · ห้ามลบโปรเจกต์ Netlify `esport-hub-preview`
+- `migrations/` (D1) = source of truth ห้ามแก้ไฟล์ที่ apply แล้ว → เพิ่ม `migrations/000N_<ชื่อ>.sql` + test
+- **ไม่มี RLS**: ทุก query ผ่าน `src/server/authz.ts` + `src/server/services/*` · `src/app/**`, `src/lib/**`, `src/server/router.ts` ห้าม import `@/server/db` หรือเรียก `.prepare/.batch/.exec` (ESLint บังคับ)
+- ข้อความแชทเก็บใน Durable Object `ChatRoom` (SQLite) 1 ตัว/ห้อง · DO ตรวจสิทธิ์กับ D1 ทุกครั้งที่ส่ง/แก้/ลบ
+- ข้อมูลอายุ (`birth_date`) ห้ามคืนให้คนอื่น (`PUBLIC_PROFILE_COLUMNS`) · teen (<18) ปิด DM คนแปลกหน้าเสมอ · ลบข้อความ = ซ่อน (เก็บไว้ให้คิวรีวิว)
+- ห้าม secret ลง repo: Worker secrets ใส่ที่ Cloudflare dashboard · token deploy อยู่ใน GitHub secrets · local ใช้ `.dev.vars` (ดู `.dev.vars.example`)
+- ส่งงานเป็น PR + ลิงก์ preview + test ที่ผ่าน
 
 ## คำสั่ง
 | งาน | คำสั่ง |
 | --- | --- |
 | ติดตั้ง | `pnpm install` |
-| dev / build | `pnpm dev` · `pnpm build` |
+| test ทั้งหมด (vitest บน workerd: สิทธิ์ 56 ข้อ + DO/WebSocket + auth) | `pnpm test` |
 | lint / typecheck | `pnpm lint` · `pnpm typecheck` |
-| ทดสอบ migration + RLS บน PostgreSQL 16 เปล่า (ไม่ใช้ Docker) | `pnpm test:db` |
+| build Worker | `pnpm build:cf` |
+| รันในเครื่องแบบ Workers จริง | `npx wrangler d1 migrations apply esport-hub --local` แล้ว `pnpm preview` |
+| deploy preview | push → GitHub Actions `deploy-preview.yml` (ต้องมี secret) |
 | ไอคอน PWA | `python3 scripts/make-icons.py` |
