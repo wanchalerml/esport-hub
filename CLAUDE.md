@@ -1,4 +1,4 @@
-# Esport Hub (ชื่อชั่วคราว)
+# AaiixZ Arena (repo esport-hub · โดเมน arena.aaiixz.com)
 
 แอปชุมชนคอเกม: แชทสด เซิร์ฟเวอร์/ห้อง DM สติกเกอร์ โซนประเทศ · **Cloudflare ทั้งหมด** (Kelvin ยืนยัน 1 ธ.ค. 2569 #esport-cf):
 Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare` · D1 · Durable Objects · R2 · Auth ทำเอง
@@ -12,6 +12,7 @@ Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare
 - ข้อความแชทเก็บใน Durable Object `ChatRoom` (SQLite) 1 ตัว/ห้อง · DO ตรวจสิทธิ์กับ D1 ทุกครั้งที่ส่ง/แก้/ลบ
 - อายุ: MIN_AGE=13 ทุกโซน · โซนไทย 13–19 ต้องผู้ปกครองยินยอมก่อนใช้งาน (`services/consent.ts`, ไม่ยินยอมใน 14 วัน = ลบ, ถอน = ระงับ) · ข้อความยินยอม `src/consent/texts.ts` เป็นร่าง รอทนายตรวจ
 - ข้อมูลอายุ (`birth_date`) ห้ามคืนให้คนอื่น (`PUBLIC_PROFILE_COLUMNS`) · teen (<18) ปิด DM คนแปลกหน้าเสมอ · ลบข้อความ = ซ่อน (เก็บไว้ให้คิวรีวิว)
+- ชื่อแอป = AaiixZ Arena · cookie ต้องเป็น `__Host-` (host-only ห้าม `Domain=.aaiixz.com`) · CORS/CSP/Origin เฉพาะ arena · บัญชีแยกจากเกม aaiixz.com · ห้ามแตะ DNS record อื่นของ aaiixz.com
 - ห้าม secret ลง repo: Worker secrets ใส่ที่ Cloudflare dashboard · token deploy อยู่ใน GitHub secrets · local ใช้ `.dev.vars` (ดู `.dev.vars.example`)
 - ส่งงานเป็น PR + ลิงก์ preview + test ที่ผ่าน
 
@@ -24,4 +25,5 @@ Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare
 | build Worker | `pnpm build:cf` |
 | รันในเครื่องแบบ Workers จริง | `npx wrangler d1 migrations apply esport-hub --local` แล้ว `pnpm preview` |
 | deploy preview | push → GitHub Actions `deploy-preview.yml` (ต้องมี secret) |
+| deploy production (arena.aaiixz.com) | กดเอง: Actions → `deploy-production.yml` + พิมพ์ยืนยัน |
 | ไอคอน PWA | `python3 scripts/make-icons.py` |

@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Esport Hub",
-    short_name: "Esport Hub",
+    name: "AaiixZ Arena",
+    short_name: "Arena",
     description: "Community chat for gamers",
     start_url: "/home",
     scope: "/",

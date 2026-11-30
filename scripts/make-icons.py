@@ -1,4 +1,4 @@
-"""สร้างไอคอน PWA ชั่วคราว (ตัวอักษร EH บนพื้นม่วง) — รันใหม่เมื่อเปลี่ยนแบรนด์"""
+"""สร้างไอคอน PWA ชั่วคราว (ตัวอักษร AZ บนพื้นม่วง · AaiixZ Arena) — รันใหม่เมื่อเปลี่ยนแบรนด์"""
 from PIL import Image, ImageDraw, ImageFont
 import os
 
@@ -15,7 +15,7 @@ def make(size, name, pad):
     im = Image.new("RGB", (size, size), BG)
     d = ImageDraw.Draw(im)
     f = font(int(size * (0.42 - pad)))
-    d.text((size / 2, size / 2), "EH", font=f, fill=FG, anchor="mm")
+    d.text((size / 2, size / 2), "AZ", font=f, fill=FG, anchor="mm")
     im.save(os.path.join(OUT, name))
 
 make(192, "icon-192.png", 0)

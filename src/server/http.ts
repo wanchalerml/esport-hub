@@ -1,6 +1,7 @@
 import { makeCtx, type Ctx } from "./ctx";
 import type { Env } from "./env";
 import { AppError } from "./errors";
+import { allowedOrigin } from "./security";
 import { CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, csrfOk, readSession, type Session } from "./auth/session";
 
 export function parseCookies(header: string | null): Record<string, string> {
@@ -41,14 +42,14 @@ export function clearSessionCookies(): string[] {
 }
 
 export function siteOrigin(env: Env, req: Request): string {
-  return env.SITE_URL ? new URL(env.SITE_URL).origin : new URL(req.url).origin;
+  return allowedOrigin(env, req);
 }
 
-/** Origin ต้องตรงกับเว็บเราเอง (กัน CSRF / Cross-Site WebSocket Hijacking) */
+/** Origin ต้องตรงกับเว็บเราเอง (กัน CSRF / Cross-Site WebSocket Hijacking) · production = arena.aaiixz.com เท่านั้น */
 export function sameOrigin(env: Env, req: Request): boolean {
   const origin = req.headers.get("Origin");
   if (!origin) return req.headers.get("Sec-Fetch-Site") === "same-origin";
-  return origin === siteOrigin(env, req) || origin === new URL(req.url).origin;
+  return origin === allowedOrigin(env, req);
 }
 
 export interface RequestState {

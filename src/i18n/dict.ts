@@ -3,7 +3,7 @@ export type Locale = (typeof locales)[number];
 export const defaultLocale: Locale = "th";
 
 const th = {
-  appName: "Esport Hub",
+  appName: "AaiixZ Arena",
   tagline: "ที่รวมตัวคอเกม แชท ตั้งทีม และคุยกับเพื่อนในโซนเดียวกัน",
   testing: "อยู่ระหว่างพัฒนา (ทดสอบ)",
   login: "เข้าสู่ระบบ",
@@ -79,7 +79,7 @@ const th = {
 };
 
 const en: typeof th = {
-  appName: "Esport Hub",
+  appName: "AaiixZ Arena",
   tagline: "Where gamers hang out, chat, form teams and meet players in their region",
   testing: "In development (testing)",
   login: "Log in",

@@ -4,10 +4,10 @@ import { getLocale } from "@/i18n/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Esport Hub",
-  description: "Esport Hub — community chat for gamers (in development)",
-  applicationName: "Esport Hub",
-  appleWebApp: { capable: true, title: "Esport Hub", statusBarStyle: "black-translucent" },
+  title: "AaiixZ Arena",
+  description: "AaiixZ Arena — community chat for gamers (in development)",
+  applicationName: "AaiixZ Arena",
+  appleWebApp: { capable: true, title: "AaiixZ Arena", statusBarStyle: "black-translucent" },
   icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
   // ยังเป็นช่วงทดสอบ: ไม่ให้ search engine เก็บ
   robots: { index: false, follow: false },

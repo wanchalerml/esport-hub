@@ -30,6 +30,7 @@ import { markRead, unreadRooms } from "./services/rooms";
 import * as S from "./services/servers";
 import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
 import { ATTACHMENT_MIME, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
+import { preflight, withSecurity } from "./security";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
 interface Route {
@@ -287,8 +288,13 @@ const LIMITED_ALLOW = [/^\/api\/auth\//, /^\/api\/consent(\/|$)/, /^\/api\/zones
 
 /** คืน null ถ้าไม่ใช่ /api/* (ให้ Next.js จัดการ) */
 export async function handleApi(req: Request, env: Env): Promise<Response | null> {
+  if (!new URL(req.url).pathname.startsWith("/api/")) return null;
+  if (req.method === "OPTIONS") return preflight(env, req);
+  return withSecurity(await routeApi(req, env), env, req, "api");
+}
+
+async function routeApi(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
-  if (!url.pathname.startsWith("/api/")) return null;
   try {
     const st = await loadRequest(env, req);
     const rt = url.pathname.match(/^\/api\/rt\/([^/]+)$/);

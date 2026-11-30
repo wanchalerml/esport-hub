@@ -107,9 +107,9 @@ export async function requestParentConsent(
   await sendEmail(
     ctx,
     parentEmail,
-    "ขอความยินยอมผู้ปกครอง — Esport Hub / Parental consent request",
-    `${who} ขอให้ท่านยินยอมการใช้ Esport Hub (ร่างข้อความยินยอม ${CURRENT_CONSENT_VERSION})\n` +
-      `${who} asked for your consent to use Esport Hub.\n\n${link}\n\n` +
+    "ขอความยินยอมผู้ปกครอง — AaiixZ Arena / Parental consent request",
+    `${who} ขอให้ท่านยินยอมการใช้ AaiixZ Arena (ร่างข้อความยินยอม ${CURRENT_CONSENT_VERSION})\n` +
+      `${who} asked for your consent to use AaiixZ Arena.\n\n${link}\n\n` +
       `หากไม่ได้รับความยินยอมภายใน ${deadline} บัญชีจะถูกลบ / The account will be deleted if consent is not given by ${deadline}.\n` +
       `หากท่านไม่รู้จักผู้ขอ ไม่ต้องทำอะไร / If you don't know this person, ignore this email.`,
   );
@@ -167,7 +167,7 @@ export async function decideParentConsent(
     await sendEmail(
       ctx,
       r.parent_email,
-      "ยืนยันความยินยอม — Esport Hub / Consent confirmed",
+      "ยืนยันความยินยอม — AaiixZ Arena / Consent confirmed",
       `ท่านให้ความยินยอมแล้ว (ข้อความเวอร์ชัน ${version}) เมื่อ ${new Date(now).toISOString()}\n` +
         `You gave consent (text version ${version}) at ${new Date(now).toISOString()}.\n\n` +
         `ถอนความยินยอมได้ทุกเมื่อ (บัญชีจะถูกระงับทันที) / Withdraw at any time (the account is suspended immediately):\n${link}`,

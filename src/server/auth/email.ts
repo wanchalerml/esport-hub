@@ -47,7 +47,7 @@ export async function sendEmail(ctx: Ctx, to: string, subject: string, text: str
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: ctx.env.EMAIL_FROM ?? "Esport Hub <login@example.com>", to: [to], subject, text }),
+    body: JSON.stringify({ from: ctx.env.EMAIL_FROM ?? "AaiixZ Arena <login@example.com>", to: [to], subject, text }),
   });
   if (!res.ok) throw new AppError("email_send_failed", 502);
 }
@@ -56,7 +56,7 @@ async function sendLoginEmail(ctx: Ctx, to: string, link: string) {
   await sendEmail(
     ctx,
     to,
-    "ลิงก์เข้าสู่ระบบ Esport Hub / Your Esport Hub login link",
+    "ลิงก์เข้าสู่ระบบ AaiixZ Arena / Your AaiixZ Arena login link",
     `กดลิงก์นี้เพื่อเข้าสู่ระบบ (ใช้ได้ 15 นาที ครั้งเดียว)\nUse this link to log in (valid 15 minutes, once):\n\n${link}\n\nถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร / If you didn't request this, ignore this email.`,
   );
 }

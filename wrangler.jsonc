@@ -1,4 +1,4 @@
-// Esport Hub — Cloudflare Workers (แพ็กเกจ Free เท่านั้น ห้ามอัปเกรด Paid)
+// AaiixZ Arena (repo esport-hub) — Cloudflare Workers (แพ็กเกจ Free เท่านั้น ห้ามอัปเกรด Paid)
 // database_id / ชื่อ R2 ใส่โดย GitHub Actions (scripts/ci-wrangler-config.mjs) ตอน deploy
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -21,8 +21,31 @@
   "vars": {
     "MIN_AGE": "13",
     "PARENTAL_CONSENT_TH_UNDER20": "1",
-    "EMAIL_FROM": "Esport Hub <onboarding@resend.dev>"
+    "EMAIL_FROM": "AaiixZ Arena <onboarding@resend.dev>"
   },
   // R2 ว่างไว้ก่อน (เปิด R2 = Kelvin ตัดสิน) · CI ใส่ binding MEDIA ให้อัตโนมัติถ้ามี bucket "esport-hub-media"
-  "r2_buckets": []
+  "r2_buckets": [],
+
+  // ───── production: arena.aaiixz.com (#esport-name) — ตั้งไว้ในโค้ด ยังไม่ผูกจริง ─────
+  // deploy ด้วย `wrangler deploy --env production` เท่านั้น (CI preview ไม่แตะ) · ขั้นตอนผูกโดเมน: docs/handover-esport.md
+  // custom_domain = Cloudflare สร้าง record เฉพาะ arena.aaiixz.com ให้เอง ไม่แตะ record อื่นของ aaiixz.com
+  "env": {
+    "production": {
+      "name": "aaiixz-arena",
+      "workers_dev": false,
+      "routes": [{ "pattern": "arena.aaiixz.com", "custom_domain": true }],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "aaiixz-arena", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+      ],
+      "durable_objects": { "bindings": [{ "name": "CHAT_ROOM", "class_name": "ChatRoom" }] },
+      "triggers": { "crons": ["17 3 * * *"] },
+      "vars": {
+        "SITE_URL": "https://arena.aaiixz.com",
+        "MIN_AGE": "13",
+        "PARENTAL_CONSENT_TH_UNDER20": "1",
+        "EMAIL_FROM": "AaiixZ Arena <login@arena.aaiixz.com>"
+      },
+      "r2_buckets": []
+    }
+  }
 }

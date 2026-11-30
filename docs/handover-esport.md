@@ -1,4 +1,4 @@
-# Handover — Esport Hub
+# Handover — AaiixZ Arena (repo esport-hub)
 
 ## สถานะ (1 ธ.ค. 2569 · #esport-cf)
 ย้ายจาก Supabase/Netlify (PR #1) → **Cloudflare ทั้งหมด** ตามที่ Kelvin ยืนยัน · PR ใหม่ต่อจาก PR #1
@@ -11,8 +11,9 @@
 | 4 | Durable Object `ChatRoom` (SQLite + WebSocket Hibernation) 1 ตัว/ห้อง: ข้อความสด, presence, typing, ยังไม่อ่าน | ✅ |
 | 5 | Auth ทำเอง: Google + Discord OAuth (state + PKCE) + ลิงก์อีเมล · cookie HttpOnly + CSRF | ✅ โค้ด · ⏳ รอ Kelvin ใส่ client/secret |
 | 6 | R2 รูปแนบ + สติกเกอร์ | ✅ โค้ด + test (miniflare) · ⏳ R2 ยังไม่เปิดบนบัญชี |
-| 7 | Test | ✅ 93 ข้อผ่าน (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16) |
+| 7 | Test | ✅ 99 ข้อผ่าน (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6) |
 | 8 | Preview workers.dev | ⏳ sandbox เข้า api.cloudflare.com ไม่ได้ → ตั้ง GitHub Actions แล้ว รอ secret |
+| name | #esport-name: ชื่อ AaiixZ Arena + env production arena.aaiixz.com (ยังไม่ผูก) + cookie host-only + CSP/CORS | ✅ test 6 ข้อ |
 | age | #esport-age: MIN_AGE 13 + ยินยอมผู้ปกครองไทย 13–19 + ถอน + ลบ 14 วัน | ✅ `migrations/0002_parental_consent.sql` + test 16 ข้อ |
 
 ### ที่เก็บข้อความถาวร: เลือก **DO SQLite** (ไม่ใช่ D1)
@@ -38,8 +39,27 @@
 - โซนอื่น 13–17 = teen-by-default เหมือนเดิม
 - **ข้อความยินยอม `src/consent/texts.ts` = ร่าง `draft-2026-12-01` (th/en) ต้องให้ทนายตรวจก่อนเบต้า** · เปลี่ยนข้อความ = เพิ่มเวอร์ชันใหม่
 
+### ชื่อ / โดเมน (#esport-name · Kelvin เลือก 1 ธ.ค. 2569 01:56)
+- ชื่อแอป **AaiixZ Arena** ทุกจุด (หน้าเว็บ, manifest PWA "Arena", title, อีเมลล็อกอิน/ผู้ปกครอง, ข้อความยินยอม) · repo ยังชื่อ esport-hub
+- ข้อความยินยอมเปลี่ยนชื่อแอป = เวอร์ชันใหม่ `draft-2026-12-01-arena` (เวอร์ชันเดิมเก็บไว้)
+- `wrangler.jsonc` → `env.production`: Worker `aaiixz-arena`, custom domain `arena.aaiixz.com`, D1 `aaiixz-arena`, `SITE_URL=https://arena.aaiixz.com` · **ยังไม่ผูกจริง** (deploy ผ่าน workflow "Deploy production" ที่ต้องกดเอง + พิมพ์ยืนยัน)
+- cookie `__Host-eh_sid` / `__Host-eh_csrf` = host-only (ไม่มี `Domain=`) → ไม่ชนกับเกม AaiixZ บน aaiixz.com
+- CORS: ตอบ `Access-Control-Allow-Origin` เฉพาะ origin ของ arena (production = SITE_URL เท่านั้น) · preflight origin อื่น = 403 · CSRF/WebSocket ตรวจ Origin เดียวกัน
+- CSP หน้าเว็บ: `default-src 'self'`, `connect-src 'self' wss://arena.aaiixz.com`, `frame-ancestors 'none'` (ยังต้อง `'unsafe-inline'` สำหรับ Next) · API: `default-src 'none'`
+- บัญชี AaiixZ Arena แยกจากบัญชีเกม aaiixz.com (คนละฐาน คนละ cookie) — เชื่อมบัญชีรอคำสั่ง
+
+### ขั้นตอนผูก arena.aaiixz.com (Kelvin ทำ · ห้ามแตะ record อื่นของ aaiixz.com)
+1. Cloudflare → Websites: ตรวจว่า zone `aaiixz.com` อยู่บัญชีเดียวกับ Workers (ถ้าไม่ใช่ แจ้ง DEV)
+2. aaiixz.com → DNS → Records: ค้น `arena` ต้อง **ไม่มี** record ชื่อนี้ (ถ้ามี หยุดแล้วแจ้ง DEV — ห้ามลบเอง)
+3. API token (ตัวเดียวกับ preview) เพิ่มสิทธิ์ Zone: Workers Routes Edit + DNS Edit โดย Zone Resources = **เฉพาะ aaiixz.com**
+4. GitHub → esport-hub → Actions → "Deploy production (arena.aaiixz.com)" → Run workflow → พิมพ์ `arena.aaiixz.com`
+5. ตรวจ: DNS มี record ใหม่ `arena` (Worker) แค่ตัวเดียว record อื่นเหมือนเดิม · เปิด https://arena.aaiixz.com ได้
+6. Worker `aaiixz-arena` → Settings → Variables and Secrets: ใส่ `GOOGLE_*`, `DISCORD_*`, `RESEND_API_KEY` (แยกจาก preview) · OAuth redirect = `https://arena.aaiixz.com/api/auth/callback/google` และ `/discord`
+7. อีเมล: Resend → Add domain `arena.aaiixz.com` → เพิ่มเฉพาะ record ที่ Resend ให้ (`resend._domainkey.arena`, `send.arena`) — ไม่แตะ MX/SPF ของ aaiixz.com
+8. ถอนการผูก: Worker → Settings → Domains & Routes → ลบ custom domain (Cloudflare ลบเฉพาะ record ของ arena)
+
 ## ขีดจำกัด Free ที่ต้องระวัง
-- Workers: 100k คำขอ/วัน · **CPU 10 ms/คำขอ** — หน้า SSR ของ Next อาจเกินบางครั้ง (ยังไม่ได้วัดบน Workers จริง) ถ้าเกินบ่อยจะเห็น error 1102
+- Workers: 100k คำขอ/วัน **ต่อบัญชี** (รวม Worker ทุกตัวและ Pages Functions ของ rrevx ถ้าอยู่บัญชีเดียวกัน) · **CPU 10 ms/คำขอ** — หน้า SSR ของ Next อาจเกินบางครั้ง (ยังไม่ได้วัดบน Workers จริง) ถ้าเกินบ่อยจะเห็น error 1102
 - D1: อ่าน 5M แถว/วัน เขียน 100k แถว/วัน 5 GB · DO: 100k คำขอ/วัน เฉพาะแบบ SQLite · R2: 10 GB · GitHub Actions (private): 2,000 นาที/เดือน
 
 ## ตัดสินใจแทน (ให้ Kelvin ตรวจย้อนหลัง)

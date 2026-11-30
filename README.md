@@ -1,4 +1,6 @@
-# Esport Hub
+# AaiixZ Arena
+
+Repo `esport-hub` · production domain `arena.aaiixz.com` (not bound yet).
 
 Community chat for gamers (in development). Next.js (App Router) PWA on Cloudflare Workers via `@opennextjs/cloudflare` ·
 D1 (data) · Durable Objects (live chat, presence, typing) · R2 (images/stickers) · custom auth (Google, Discord, email link).
