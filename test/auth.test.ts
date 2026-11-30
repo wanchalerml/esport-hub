@@ -147,20 +147,11 @@ describe("ค่าตั้งอายุ / ผู้ปกครอง", () =
     await expect(completeOnboarding(ctx, { birth_date: birthForAge(15), country_zone: "th", username: "min16a" })).rejects.toEqual(code("under_minimum_age"));
   });
 
-  it("flag ผู้ปกครอง (ปิดอยู่): ไทยอายุ 17 ใช้งานได้ปกติ", async () => {
-    const u = await mkUser({ birth: birthForAge(17) });
-    expect((await getMyProfile(ctxOf(u))).parental_consent).toBe("not_required");
-    expect(await S.createServer(ctxOf(u), { name: "teen ok", country_zone: "th" })).toBeTruthy();
-  });
-
-  it("flag ผู้ปกครอง (เปิด): ไทยอายุ < 20 → required และใช้ฟีเจอร์สังคมไม่ได้ · ต่างประเทศไม่ติด", async () => {
-    const on = { ...env, PARENTAL_CONSENT_TH_UNDER20: "1" };
-    const th = await mkUser({ onboard: false });
-    await completeOnboarding(makeCtx(on, th), { birth_date: birthForAge(19), country_zone: "th", username: "pc_th" });
-    expect((await getMyProfile(makeCtx(on, th))).parental_consent).toBe("required");
-    await expect(S.createServer(makeCtx(on, th), { name: "x1", country_zone: "th" })).rejects.toEqual(code("parental_consent_required"));
-    const vn = await mkUser({ onboard: false });
-    await completeOnboarding(makeCtx(on, vn), { birth_date: birthForAge(19), country_zone: "vn", username: "pc_vn" });
-    expect((await getMyProfile(makeCtx(on, vn))).parental_consent).toBe("not_required");
+  it("ปิด flag ผู้ปกครองได้ด้วย PARENTAL_CONSENT_TH_UNDER20=0 (ค่าเริ่มต้นเปิด)", async () => {
+    const off = { ...env, PARENTAL_CONSENT_TH_UNDER20: "0" };
+    const u = await mkUser({ onboard: false });
+    await completeOnboarding(makeCtx(off, u), { birth_date: birthForAge(17), country_zone: "th", username: "flagoff17" });
+    expect((await getMyProfile(makeCtx(off, u))).parental_consent).toBe("not_required");
+    expect(await S.createServer(makeCtx(off, u), { name: "teen ok", country_zone: "th" })).toBeTruthy();
   });
 });

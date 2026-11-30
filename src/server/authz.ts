@@ -52,27 +52,42 @@ interface SafetyRow {
   allow_stranger_dm: number;
   parental_consent: string;
   onboarded_at: number | null;
+  suspended_at: number | null;
 }
+
+export type AccountStatus = "onboarding" | "pending_consent" | "suspended" | "active";
 
 async function safetyOf(db: D1Database, userId: string) {
   return first<SafetyRow>(
     db,
-    "SELECT birth_date, allow_stranger_dm, parental_consent, onboarded_at FROM profiles WHERE id = ?",
+    "SELECT birth_date, allow_stranger_dm, parental_consent, onboarded_at, suspended_at FROM profiles WHERE id = ?",
     userId,
   );
 }
 
+function statusOf(s: SafetyRow | null): AccountStatus {
+  if (!s?.onboarded_at) return "onboarding";
+  if (s.suspended_at) return "suspended";
+  if (s.parental_consent === "required") return "pending_consent";
+  return "active";
+}
+
+export async function accountStatus(db: D1Database, userId: string): Promise<AccountStatus> {
+  return statusOf(await safetyOf(db, userId));
+}
+
+/** ใช้งานได้เต็ม: onboard แล้ว · ไม่รอผู้ปกครองยินยอม · ไม่ถูกระงับ */
 export async function isActive(db: D1Database, userId: string): Promise<boolean> {
-  const s = await safetyOf(db, userId);
-  return !!s?.onboarded_at && s.parental_consent !== "required";
+  return (await accountStatus(db, userId)) === "active";
 }
 
 /** ใช้ฟีเจอร์สังคม (เซิร์ฟเวอร์/DM/ส่งข้อความ) ได้เมื่อ onboard แล้ว และไม่ติดรอผู้ปกครองยืนยัน */
 export async function requireActive(ctx: Ctx): Promise<string> {
   const uid = requireUser(ctx);
-  const s = await safetyOf(ctx.db, uid);
-  if (!s?.onboarded_at) throw forbidden("onboarding_required");
-  if (s.parental_consent === "required") throw forbidden("parental_consent_required");
+  const st = statusOf(await safetyOf(ctx.db, uid));
+  if (st === "onboarding") throw forbidden("onboarding_required");
+  if (st === "pending_consent") throw forbidden("parental_consent_required");
+  if (st === "suspended") throw forbidden("account_suspended");
   return uid;
 }
 
@@ -181,6 +196,8 @@ export interface RoomAccess {
 export async function roomAccess(db: D1Database, userId: string | null, room: string): Promise<RoomAccess | null> {
   if (!userId) return null;
   const { kind, id } = parseRoom(room);
+  // บัญชีรอผู้ปกครองยินยอม / ถูกระงับ → เข้าห้องไม่ได้ทุกกรณี
+  if (!(await isActive(db, userId))) return null;
   if (kind === "channel") {
     const r = await first<{ server_id: string; role: ServerRole }>(
       db,

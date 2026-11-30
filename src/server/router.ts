@@ -2,7 +2,7 @@
  * API ทั้งหมด (/api/*) — รันใน Worker ก่อนส่งต่อให้ Next.js
  * ทุก endpoint เรียก services/* (ซึ่งตรวจสิทธิ์ผ่าน authz) เท่านั้น ห้าม query D1 ตรงในไฟล์นี้
  */
-import { isActive, isAppAdmin, parseRoom, requireActive, requireRoom, roomAccess, type ServerRole } from "./authz";
+import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireRoom, requireUser, roomAccess, type ServerRole } from "./authz";
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
 import { consumeEmailToken, requestEmailLink } from "./auth/email";
 import { createSession, destroySession } from "./auth/session";
@@ -22,6 +22,7 @@ import {
   type RequestState,
 } from "./http";
 import { blockUser, listMyBlocks, unblockUser } from "./services/blocks";
+import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
 import { createGroupDm, leaveGroupDm, listMyDms, renameGroupDm, startDm } from "./services/dm";
 import { completeOnboarding, getMyProfile, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
 import { adminHideMessage, listMyReports, reviewQueue, reviewReport, submitReport } from "./services/reports";
@@ -102,6 +103,7 @@ on("GET", "/api/auth/callback/:provider", async (st, req, p, env) => {
   try {
     const r = await finishOAuth(st.ctx, p.provider as Provider, siteOrigin(env, req), q.get("code")!, q.get("state")!);
     await cleanupExpired(st.ctx);
+    await purgeExpiredConsents(st.ctx);
     return afterLogin(st.ctx, r.userId, r.next);
   } catch (e) {
     return redirect(`/login?error=${e instanceof AppError ? e.code : "oauth"}`);
@@ -125,6 +127,22 @@ on("POST", "/api/auth/logout", async (st) => {
   for (const c of clearSessionCookies()) h.append("Set-Cookie", c);
   return new Response('{"ok":true}', { headers: h });
 });
+
+// ───────── ความยินยอมผู้ปกครอง (#esport-age) ─────────
+on("GET", "/api/consent", async (st) => (requireUser(st.ctx), json(await myConsentStatus(st.ctx))));
+on("POST", "/api/consent/request", async (st, req, _p, env) => {
+  const b = await body<{ parent_email: string }>(req);
+  return json(await requestParentConsent(st.ctx, String(b.parent_email ?? ""), siteOrigin(env, req)));
+});
+// หน้าผู้ปกครอง: ไม่ต้องล็อกอิน (ยืนยันด้วย token ในลิงก์อีเมล)
+on("GET", "/api/consent/parent", async (st, req) => json(await getParentRequest(st.ctx, new URL(req.url).searchParams.get("token") ?? "")));
+on("POST", "/api/consent/parent", async (st, req, _p, env) => {
+  const b = await body<{ token: string; decision: "grant" | "deny"; version: string; locale: "th" | "en" }>(req);
+  if (b.decision !== "grant" && b.decision !== "deny") throw new AppError("invalid_decision", 422);
+  return json(await decideParentConsent(st.ctx, String(b.token ?? ""), b.decision, String(b.version ?? ""), b.locale, siteOrigin(env, req)));
+});
+on("GET", "/api/consent/withdraw", async (st, req) => json(await getWithdrawInfo(st.ctx, new URL(req.url).searchParams.get("token") ?? "")));
+on("POST", "/api/consent/withdraw", async (st, req) => (await withdrawConsent(st.ctx, String((await body<{ token: string }>(req)).token ?? "")), ok()));
 
 // ───────── โปรไฟล์ ─────────
 on("GET", "/api/zones", async (st) => json(await listZones(st.ctx)));
@@ -264,6 +282,9 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
   return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
 }
 
+/** บัญชีรอผู้ปกครองยินยอม/ถูกระงับ ใช้ได้เฉพาะ endpoint เหล่านี้ (หน้ารอยืนยัน) */
+const LIMITED_ALLOW = [/^\/api\/auth\//, /^\/api\/consent(\/|$)/, /^\/api\/zones$/, /^\/api\/me$/];
+
 /** คืน null ถ้าไม่ใช่ /api/* (ให้ Next.js จัดการ) */
 export async function handleApi(req: Request, env: Env): Promise<Response | null> {
   const url = new URL(req.url);
@@ -274,6 +295,13 @@ export async function handleApi(req: Request, env: Env): Promise<Response | null
     if (rt && req.method === "GET") return await realtime(st, req, decodeURIComponent(rt[1]), env);
     const csrf = checkCsrf(env, req, st);
     if (csrf) throw csrf;
+    const allowedWhileLimited =
+      LIMITED_ALLOW.some((r) => r.test(url.pathname)) && !(url.pathname === "/api/me" && req.method !== "GET");
+    if (st.ctx.userId && !allowedWhileLimited) {
+      const status = await accountStatus(st.ctx.db, st.ctx.userId);
+      if (status === "pending_consent") throw new AppError("parental_consent_required", 403);
+      if (status === "suspended") throw new AppError("account_suspended", 403);
+    }
     for (const r of routes) {
       if (r.method !== req.method) continue;
       const m = url.pathname.match(r.re);

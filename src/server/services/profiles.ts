@@ -1,7 +1,8 @@
-import { ageGroupOf, ageOn, minAge, requireUser } from "../authz";
+import { accountStatus, ageGroupOf, ageOn, minAge, requireUser, type AccountStatus } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import { invalid, notFound } from "../errors";
+import { consentRequired, startConsent } from "./consent";
 
 export interface MyProfile {
   id: string;
@@ -14,6 +15,8 @@ export interface MyProfile {
   allow_stranger_dm: boolean;
   parental_consent: string;
   onboarded_at: number | null;
+  suspended_at: number | null;
+  account_status: AccountStatus;
   is_app_admin: boolean;
 }
 
@@ -47,10 +50,10 @@ export async function ensureProfile(ctx: Ctx, userId: string, displayName: strin
 
 export async function getMyProfile(ctx: Ctx): Promise<MyProfile> {
   const uid = requireUser(ctx);
-  const p = await first<Omit<MyProfile, "allow_stranger_dm" | "is_app_admin"> & { allow_stranger_dm: number; is_app_admin: number }>(
+  const p = await first<Omit<MyProfile, "allow_stranger_dm" | "is_app_admin" | "account_status"> & { allow_stranger_dm: number; is_app_admin: number }>(
     ctx.db,
     `SELECT p.id, p.username, p.display_name, p.avatar_url, p.country_zone, p.birth_date, p.allow_stranger_dm,
-            p.parental_consent, p.onboarded_at,
+            p.parental_consent, p.onboarded_at, p.suspended_at,
             EXISTS (SELECT 1 FROM app_admins a WHERE a.user_id = p.id) AS is_app_admin
      FROM profiles p WHERE p.id = ?`,
     uid,
@@ -61,12 +64,19 @@ export async function getMyProfile(ctx: Ctx): Promise<MyProfile> {
     age_group: ageGroupOf(p.birth_date, ctx.now()),
     allow_stranger_dm: p.allow_stranger_dm === 1,
     is_app_admin: p.is_app_admin === 1,
+    account_status: await accountStatus(ctx.db, uid),
   };
 }
 
 export async function getPublicProfile(ctx: Ctx, id: string): Promise<PublicProfile> {
   requireUser(ctx);
-  const p = await first<PublicProfile>(ctx.db, `SELECT ${PUBLIC_PROFILE_COLUMNS} FROM profiles WHERE id = ?`, id);
+  // บัญชีรอผู้ปกครองยินยอม / ถูกระงับ ไม่มีโปรไฟล์สาธารณะ
+  const p = await first<PublicProfile>(
+    ctx.db,
+    `SELECT ${PUBLIC_PROFILE_COLUMNS} FROM profiles
+     WHERE id = ? AND onboarded_at IS NOT NULL AND parental_consent <> 'required' AND suspended_at IS NULL`,
+    id,
+  );
   if (!p) throw notFound();
   return p;
 }
@@ -109,13 +119,9 @@ export async function completeOnboarding(ctx: Ctx, input: OnboardingInput): Prom
   if (taken) throw invalid("username_taken");
 
   const ageGroup = ageGroupOf(birth, now);
-  const consentOn = ctx.env.PARENTAL_CONSENT_TH_UNDER20 === "1";
-  const consent =
-    me.parental_consent !== "not_required"
-      ? me.parental_consent
-      : consentOn && input.country_zone === "th" && ageOn(birth, now) < 20
-        ? "required"
-        : "not_required";
+  // สถานะยินยอมไม่ลดลงเอง (ย้ายออกจากโซนไทยไม่ทำให้พ้นการยืนยัน)
+  const needConsent = me.parental_consent === "not_required" && consentRequired(ctx, input.country_zone, birth, now);
+  const consent = me.parental_consent;
   const display = input.display_name?.trim() ? input.display_name.trim().slice(0, 40) : me.display_name;
 
   await run(
@@ -135,6 +141,7 @@ export async function completeOnboarding(ctx: Ctx, input: OnboardingInput): Prom
     now,
     uid,
   );
+  if (needConsent) await startConsent(ctx, uid);
   return getMyProfile(ctx);
 }
 
@@ -165,5 +172,9 @@ export async function updateMyProfile(ctx: Ctx, patch: ProfilePatch): Promise<My
     ctx.now(),
     uid,
   );
+  // ย้ายเข้าโซนไทยตอนอายุ < 20 → ต้องให้ผู้ปกครองยินยอมเหมือนสมัครใหม่
+  if (patch.country_zone && me.parental_consent === "not_required" && consentRequired(ctx, patch.country_zone, me.birth_date, ctx.now())) {
+    await startConsent(ctx, uid);
+  }
   return getMyProfile(ctx);
 }

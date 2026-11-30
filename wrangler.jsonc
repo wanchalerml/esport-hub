@@ -10,6 +10,8 @@
   "preview_urls": false,
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "observability": { "enabled": true },
+  // cron รายวัน 03:17 UTC: ลบบัญชีที่ผู้ปกครองไม่ยินยอมภายใน 14 วัน (Free มี cron ได้ 5 ตัว/บัญชี)
+  "triggers": { "crons": ["17 3 * * *"] },
   "d1_databases": [
     { "binding": "DB", "database_name": "esport-hub", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],
@@ -18,7 +20,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }],
   "vars": {
     "MIN_AGE": "13",
-    "PARENTAL_CONSENT_TH_UNDER20": "0",
+    "PARENTAL_CONSENT_TH_UNDER20": "1",
     "EMAIL_FROM": "Esport Hub <onboarding@resend.dev>"
   },
   // R2 ว่างไว้ก่อน (เปิด R2 = Kelvin ตัดสิน) · CI ใส่ binding MEDIA ให้อัตโนมัติถ้ามี bucket "esport-hub-media"

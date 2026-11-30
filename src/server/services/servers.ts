@@ -209,7 +209,8 @@ export async function listMembers(ctx: Ctx, serverId: string) {
   return all<{ user_id: string; role: ServerRole; nickname: string | null; username: string | null; display_name: string | null; avatar_url: string | null }>(
     ctx.db,
     `SELECT m.user_id, m.role, m.nickname, p.username, p.display_name, p.avatar_url
-     FROM members m JOIN profiles p ON p.id = m.user_id WHERE m.server_id = ? ORDER BY m.joined_at`,
+     FROM members m JOIN profiles p ON p.id = m.user_id
+     WHERE m.server_id = ? AND p.parental_consent <> 'required' AND p.suspended_at IS NULL ORDER BY m.joined_at`,
     serverId,
   );
 }

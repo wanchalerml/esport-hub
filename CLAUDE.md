@@ -10,6 +10,7 @@ Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare
 - `migrations/` (D1) = source of truth ห้ามแก้ไฟล์ที่ apply แล้ว → เพิ่ม `migrations/000N_<ชื่อ>.sql` + test
 - **ไม่มี RLS**: ทุก query ผ่าน `src/server/authz.ts` + `src/server/services/*` · `src/app/**`, `src/lib/**`, `src/server/router.ts` ห้าม import `@/server/db` หรือเรียก `.prepare/.batch/.exec` (ESLint บังคับ)
 - ข้อความแชทเก็บใน Durable Object `ChatRoom` (SQLite) 1 ตัว/ห้อง · DO ตรวจสิทธิ์กับ D1 ทุกครั้งที่ส่ง/แก้/ลบ
+- อายุ: MIN_AGE=13 ทุกโซน · โซนไทย 13–19 ต้องผู้ปกครองยินยอมก่อนใช้งาน (`services/consent.ts`, ไม่ยินยอมใน 14 วัน = ลบ, ถอน = ระงับ) · ข้อความยินยอม `src/consent/texts.ts` เป็นร่าง รอทนายตรวจ
 - ข้อมูลอายุ (`birth_date`) ห้ามคืนให้คนอื่น (`PUBLIC_PROFILE_COLUMNS`) · teen (<18) ปิด DM คนแปลกหน้าเสมอ · ลบข้อความ = ซ่อน (เก็บไว้ให้คิวรีวิว)
 - ห้าม secret ลง repo: Worker secrets ใส่ที่ Cloudflare dashboard · token deploy อยู่ใน GitHub secrets · local ใช้ `.dev.vars` (ดู `.dev.vars.example`)
 - ส่งงานเป็น PR + ลิงก์ preview + test ที่ผ่าน
@@ -18,7 +19,7 @@ Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare
 | งาน | คำสั่ง |
 | --- | --- |
 | ติดตั้ง | `pnpm install` |
-| test ทั้งหมด (vitest บน workerd: สิทธิ์ 56 ข้อ + DO/WebSocket + auth) | `pnpm test` |
+| test ทั้งหมด (vitest บน workerd: สิทธิ์ 56 ข้อ + DO/WebSocket + auth + ยินยอมผู้ปกครอง) | `pnpm test` |
 | lint / typecheck | `pnpm lint` · `pnpm typecheck` |
 | build Worker | `pnpm build:cf` |
 | รันในเครื่องแบบ Workers จริง | `npx wrangler d1 migrations apply esport-hub --local` แล้ว `pnpm preview` |

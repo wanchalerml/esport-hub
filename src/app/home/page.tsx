@@ -14,6 +14,7 @@ export default async function HomePage() {
   if (!ctx.userId) redirect("/login");
   const me = await getMyProfile(ctx);
   if (!me.onboarded_at) redirect("/onboarding");
+  if (me.account_status !== "active") redirect("/consent");
   const [mine, discover] = await Promise.all([listMyServers(ctx), discoverServers(ctx, me.country_zone)]);
   const servers = await Promise.all(
     mine.map(async (s) => ({ id: s.id, name: s.name, role: s.my_role, channels: (await listChannels(ctx, s.id)).map((c) => ({ id: c.id, name: c.name, unread: (c.last_message_at ?? 0) > (c.last_read_at ?? 0) })) })),

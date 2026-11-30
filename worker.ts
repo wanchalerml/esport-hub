@@ -5,6 +5,7 @@
 // @ts-expect-error: สร้างโดย `opennextjs-cloudflare build`
 import { default as nextHandler } from "./.open-next/worker.js";
 import { handleApi } from "./src/server/router";
+import { runScheduled } from "./src/server/scheduled";
 import type { Env } from "./src/server/env";
 
 export { ChatRoom } from "./src/realtime/chat-room";
@@ -24,5 +25,8 @@ export default {
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
     return out;
+  },
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(runScheduled(env));
   },
 } satisfies ExportedHandler<Env>;

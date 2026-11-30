@@ -340,6 +340,14 @@ export class ChatRoom extends DurableObject<Env> {
       .run();
   }
 
+  /** ลบข้อความทั้งหมดของผู้ใช้ (ลบบัญชี) + ตัด socket */
+  async purgeAuthor(userId: string): Promise<number> {
+    const n = this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE author_id = ?", userId).toArray()[0]?.n ?? 0;
+    this.sql.exec("DELETE FROM messages WHERE author_id = ?", userId);
+    await this.disconnect(userId);
+    return n;
+  }
+
   /** ตัด socket ของ userId (null = ทุกคน) — เรียกหลังเตะ/ออก/บล็อก/ลบห้อง */
   async disconnect(userId: string | null): Promise<number> {
     const sockets = userId ? this.ctx.getWebSockets(userId) : this.ctx.getWebSockets();

@@ -22,7 +22,7 @@ export function OnboardingForm({ t, next, hasBirthDate, defaults, zones }: Props
     setError(null);
     const f = new FormData(e.currentTarget);
     try {
-      await api("/api/me/onboarding", {
+      const me = await api<{ account_status: string }>("/api/me/onboarding", {
         method: "POST",
         body: JSON.stringify({
           birth_date: f.get("birth_date") || null,
@@ -31,7 +31,7 @@ export function OnboardingForm({ t, next, hasBirthDate, defaults, zones }: Props
           display_name: f.get("display_name"),
         }),
       });
-      window.location.href = next;
+      window.location.href = me.account_status === "pending_consent" ? "/consent" : next;
     } catch (err) {
       setError(err instanceof Error ? err.message : "generic");
       setBusy(false);

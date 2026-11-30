@@ -11,7 +11,7 @@ export default defineConfig(async () => {
         main: "./src/realtime/api-entry.ts",
         wrangler: { configPath: "./test/wrangler.test.jsonc" },
         miniflare: {
-          bindings: { TEST_MIGRATIONS: migrations, DEV_EMAIL_ECHO: "1", MIN_AGE: "13", PARENTAL_CONSENT_TH_UNDER20: "0" },
+          bindings: { TEST_MIGRATIONS: migrations, DEV_EMAIL_ECHO: "1", MIN_AGE: "13", PARENTAL_CONSENT_TH_UNDER20: "1" },
         },
       }),
     ],

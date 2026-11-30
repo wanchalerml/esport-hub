@@ -35,6 +35,7 @@ beforeAll(async () => {
   await completeOnboarding(ctxOf(A), { birth_date: "1995-05-05", country_zone: "th", username: "Alice_01" });
   B = await mkUser();
   C = await mkUser({ zone: "vn" });
+  // teen โซนอื่น (vn) = teen-by-default · teen โซนไทยทดสอบแยกใน consent.test.ts
   T = await mkUser({ onboard: false });
   M = await mkUser({ admin: true });
 });
@@ -71,14 +72,14 @@ describe("โปรไฟล์ / onboarding", () => {
     expect((await getMyProfile(ctxOf(A))).display_name).toBe("Alice");
   });
   it("[9] อายุ < 13 สมัครไม่ได้", async () => {
-    await expect(completeOnboarding(ctxOf(T), { birth_date: birthForAge(10), country_zone: "th", username: "kid01" })).rejects.toEqual(code("under_minimum_age"));
+    await expect(completeOnboarding(ctxOf(T), { birth_date: birthForAge(10), country_zone: "vn", username: "kid01" })).rejects.toEqual(code("under_minimum_age"));
   });
   it("[10] อายุ 15 = teen", async () => {
-    await completeOnboarding(ctxOf(T), { birth_date: birthForAge(15), country_zone: "th", username: "teen01" });
+    await completeOnboarding(ctxOf(T), { birth_date: birthForAge(15), country_zone: "vn", username: "teen01" });
     expect((await getMyProfile(ctxOf(T))).age_group).toBe("teen");
   });
   it("[11] onboarding ซ้ำไม่เปลี่ยนวันเกิด", async () => {
-    await completeOnboarding(ctxOf(T), { birth_date: "1990-01-01", country_zone: "th", username: "teen01" });
+    await completeOnboarding(ctxOf(T), { birth_date: "1990-01-01", country_zone: "vn", username: "teen01" });
     expect((await getMyProfile(ctxOf(T))).age_group).toBe("teen");
   });
   it("[12] teen เปิด DM คนแปลกหน้าไม่ได้", async () => {
