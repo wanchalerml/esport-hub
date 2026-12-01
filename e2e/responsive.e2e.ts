@@ -54,8 +54,9 @@ async function check(page: Page, label: string, width: number) {
     // เป้าสัมผัส ≥44px (ปุ่มไอคอน/แท็บ/ย้อนกลับ)
     for (const el of document.querySelectorAll(".ibtn:not(.sm), .tab, .back, .fab")) {
       if (!vis(el)) continue;
-      const b = el.getBoundingClientRect();
-      if (b.width < 43.5 || b.height < 43.5) out.push(`small ${el.className} ${Math.round(b.width)}x${Math.round(b.height)}`);
+      // ขนาด layout จริง (ไม่นับ transform ตอนกด :active scale .94 ที่ยังเล่น transition อยู่)
+      const h = el as HTMLElement;
+      if (h.offsetWidth < 44 || h.offsetHeight < 44) out.push(`small ${el.className} ${h.offsetWidth}x${h.offsetHeight}`);
     }
     // ปุ่มไอคอนต้องมีชื่อ
     for (const el of document.querySelectorAll("button, a")) {
