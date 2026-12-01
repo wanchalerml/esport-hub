@@ -1,0 +1,199 @@
+// ถ่ายรูปคู่มือ (#esport-guide) — 384px ทุกภาษา จากข้อมูลสมมติเท่านั้น → public/guide/<locale>/<topic>-<n>.webp
+// ใช้ (DB ว่างแยกต่างหาก ไม่ปนข้อมูลจริง):
+//   pnpm build:cf
+//   D=$(mktemp -d); npx wrangler d1 migrations apply esport-hub --local --persist-to $D
+//   DEV_EMAIL_ECHO=1 ต้องอยู่ใน .dev.vars · npx wrangler dev --port 8787 --persist-to $D &
+//   node scripts/guide-shots.mjs            (GUIDE_BASE=http://localhost:8787)
+// รันใหม่ได้ทุกครั้งที่ UI เปลี่ยน · QR/ลิงก์ในรูปถูกเบลอ/แทนด้วยลิงก์ตัวอย่าง
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createRequire } from "node:module";
+
+// playwright ติดตั้งไว้ระดับเครื่อง (ไม่ใส่ใน dependencies) → require ผ่าน NODE_PATH
+const { chromium, devices } = createRequire(import.meta.url)("playwright");
+
+const BASE = process.env.GUIDE_BASE ?? "http://localhost:8787";
+const LOCALES = ["th", "en", "zh-Hans", "ko", "lo"];
+const VIEW = { width: 384, height: 830 };
+const TMP = mkdtempSync(join(tmpdir(), "guide-"));
+const HL = "outline: 4px solid #ff3b30 !important; outline-offset: 3px !important; border-radius: 10px;";
+
+async function signup(b, who, name) {
+  const ctx = await b.newContext({ viewport: VIEW });
+  const p = await ctx.newPage();
+  p.on("dialog", (d) => d.accept());
+  await p.goto(`${BASE}/login`);
+  await p.fill("input[type=email]", `${who}@example.com`);
+  await p.click("form button.btn-primary");
+  await p.goto(await p.locator('a[href*="/api/auth/email/verify"]').getAttribute("href"));
+  await p.fill("input[name=birth_date]", "1998-04-10");
+  await p.fill("input[name=username]", who);
+  const dn = p.locator("input[name=display_name]");
+  if (await dn.count()) await dn.fill(name);
+  await p.check("input[name=accept_legal]");
+  await p.click("form button.btn-primary");
+  await p.waitForURL("**/home");
+  return { ctx, p };
+}
+const api = (p, path, body, method = "POST") =>
+  p.evaluate(
+    async ([path, body, method]) => {
+      const m = document.cookie.match(/__Host-eh_csrf=([^;]+)/);
+      const r = await fetch(path, { method, headers: { "Content-Type": "application/json", "x-csrf-token": m ? decodeURIComponent(m[1]) : "" }, body: body ? JSON.stringify(body) : undefined });
+      return r.json();
+    },
+    [path, body, method],
+  );
+async function say(p, room, text) {
+  await p.goto(`${BASE}/c/${encodeURIComponent(room)}`);
+  await p.waitForSelector(".composer input[type=text]");
+  await p.fill(".composer input[type=text]", text);
+  await p.keyboard.press("Enter");
+  await p.waitForSelector(`.bubble:has-text("${text}")`);
+}
+const fireInstall = (p) =>
+  p.evaluate(() => {
+    const e = new Event("beforeinstallprompt");
+    e.prompt = () => Promise.resolve();
+    e.userChoice = new Promise(() => {});
+    window.dispatchEvent(e);
+  });
+
+/** ไฮไลต์ + เบลอ QR/แทนลิงก์จริง แล้วถ่าย → webp */
+async function shot(p, locale, name, sel) {
+  await p.addStyleTag({ content: `.qr{filter:blur(7px)} .install-icon{visibility:visible}` });
+  await p.evaluate(() => document.querySelectorAll("code").forEach((c) => /\/f\//.test(c.textContent ?? "") && (c.textContent = "https://arena.aaiixz.com/f/xxxxxxxx")));
+  // ล้างไฮไลต์ของรูปก่อนหน้า (หน้าเดียวกัน)
+  await p.evaluate(() => document.querySelectorAll("[data-guide-hl]").forEach((e) => (e.removeAttribute("data-guide-hl"), (e.style.outline = ""))));
+  if (sel) {
+    const el = typeof sel === "string" ? p.locator(sel).first() : sel;
+    await el.waitFor({ timeout: 8000 });
+    await el.evaluate((e, hl) => {
+      e.setAttribute("data-guide-hl", "1");
+      e.setAttribute("style", `${e.getAttribute("style") ?? ""};${hl}`);
+      e.scrollIntoView({ block: "center" });
+    }, HL);
+  }
+  await p.waitForTimeout(250);
+  const png = join(TMP, `${locale}-${name}.png`);
+  await p.screenshot({ path: png });
+  const dir = join("public", "guide", locale);
+  mkdirSync(dir, { recursive: true });
+  // PNG → WebP ≤ ~60KB (ลดคุณภาพจนผ่าน)
+  execFileSync("python3", ["-I", "-c", `
+import sys,io
+from PIL import Image
+im=Image.open(sys.argv[1]).convert("RGB")
+for q in (72,62,52,42,34):
+    b=io.BytesIO(); im.save(b,"WEBP",quality=q,method=6)
+    if b.tell()<=60000: break
+open(sys.argv[2],"wb").write(b.getvalue())
+`, png, join(dir, `${name}.webp`)]);
+}
+
+(async () => {
+  const b = await chromium.launch();
+  // ───── ข้อมูลสมมติ ─────
+  const nok = await signup(b, "nok_demo", "Nok");
+  const ton = await signup(b, "ton_demo", "Ton");
+  const mint = await signup(b, "mint_demo", "Mint");
+  await signup(b, "fah_demo", "Fah");
+  const pim = await signup(b, "pim_demo", "Pim");
+  const token = (await api(nok.p, "/api/friends", null, "GET")).link.token;
+  for (const x of [ton, mint]) await api(x.p, "/api/friends/requests", { token });
+  for (const r of (await api(nok.p, "/api/friends", null, "GET")).requests.incoming) await api(nok.p, `/api/friends/requests/${r.request_id}/accept`, {});
+  await api(pim.p, "/api/friends/requests", { token }); // ค้างไว้ = คำขอเข้า
+  const tonId = (await api(ton.p, "/api/me", null, "GET")).id;
+  const mintId = (await api(mint.p, "/api/me", null, "GET")).id;
+  const dmTon = `dm:${(await api(nok.p, "/api/dms", { user_id: tonId })).id}`;
+  await say(ton.p, dmTon, "GG! 🎮");
+  await say(nok.p, dmTon, "Ranked 8 PM?");
+  await say(ton.p, dmTon, "OK 👍");
+  const grp = await api(nok.p, "/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" });
+  await say(mint.p, `dm:${grp.id}`, "Hi Squad!");
+  const srv = await api(nok.p, "/api/servers", { name: "Arena Fans", country_zone: "th", is_discoverable: true });
+  const ch = (await api(nok.p, `/api/servers/${srv.id}/channels`, null, "GET"))[0];
+  const chRoom = ch?.id ? `channel:${ch.id}` : null;
+  if (chRoom) await say(nok.p, chRoom, "Welcome!");
+  const logged = await b.newContext({ viewport: VIEW });
+  const anon = await logged.newPage();
+  const ios = await b.newContext({ viewport: VIEW, userAgent: devices["iPhone 13"].userAgent });
+  await ios.addCookies(await nok.ctx.cookies());
+
+  for (const L of LOCALES) {
+    for (const c of [nok.ctx, logged, ios]) await c.addCookies([{ name: "lang", value: L, url: BASE }]);
+    const p = nok.p;
+    // สมัคร / ล็อกอิน
+    await anon.goto(`${BASE}/login`);
+    await shot(anon, L, "login-1", 'a[href^="/api/auth/google/start"]');
+    await anon.fill("input[type=email]", "you@example.com");
+    await shot(anon, L, "login-2", "form button.btn-primary");
+    // ติดตั้งแอป
+    await p.goto(`${BASE}/home`);
+    await p.evaluate(() => { try { localStorage.removeItem("install-banner-dismissed-at"); } catch {} });
+    await p.reload();
+    await fireInstall(p);
+    await shot(p, L, "install-1", ".install-banner button.primary");
+    const ip = await ios.newPage();
+    await ip.goto(`${BASE}/home`);
+    await ip.click(".install-banner button.primary");
+    await shot(ip, L, "install-2", ".install-steps");
+    await ip.close();
+    // เพื่อน
+    await p.goto(`${BASE}/friends`);
+    await shot(p, L, "friends-1", ".card button.primary");
+    await p.fill("input[type=search]", "fah");
+    await p.waitForSelector(".person");
+    await shot(p, L, "friends-2", ".person button.primary");
+    await p.goto(`${BASE}/friends`);
+    await shot(p, L, "friends-3", ".person button.primary");
+    // แชท
+    await p.goto(`${BASE}/c/${encodeURIComponent(dmTon)}`);
+    await p.waitForSelector(".bubble");
+    await shot(p, L, "chat-1", ".composer form");
+    await p.locator(".composer form button.btn-sm").nth(1).click();
+    await shot(p, L, "chat-2", ".stk-grid");
+    // กลุ่ม
+    await p.goto(`${BASE}/new`);
+    await shot(p, L, "group-1", 'a[href="/new/group"]');
+    await p.goto(`${BASE}/new/group`);
+    await p.fill('input[maxlength="60"]', "Squad");
+    for (const box of (await p.locator("input[type=checkbox]").all()).slice(0, 2)) await box.check();
+    await shot(p, L, "group-2", "form button.btn-primary");
+    // เซิร์ฟเวอร์
+    await p.goto(`${BASE}/servers`);
+    await shot(p, L, "server-1", "[data-guide=create-server]");
+    await p.goto(`${BASE}/s/${srv.id}`);
+    await shot(p, L, "server-2", "[data-guide=invite]");
+    // โทร
+    await p.goto(`${BASE}/c/${encodeURIComponent(dmTon)}`);
+    await shot(p, L, "calls-1", ".chat header .btn-sm");
+    if (chRoom) await p.goto(`${BASE}/c/${encodeURIComponent(chRoom)}`);
+    await shot(p, L, "calls-2", '.chat header button:has-text("🔊")');
+    // เกม
+    await p.goto(`${BASE}/games`);
+    await shot(p, L, "games-1", 'nav.tabbar a[href="/games"]');
+    await p.goto(`${BASE}/g/valorant`);
+    await shot(p, L, "games-2", "[data-guide=lfg]");
+    // ภาษา/โซน
+    await p.goto(`${BASE}/settings`);
+    await shot(p, L, "language-1", ".lang-wide select");
+    // ความปลอดภัย
+    await p.goto(`${BASE}/c/${encodeURIComponent(dmTon)}`);
+    await p.locator(".chat header .menu button").first().click();
+    await shot(p, L, "safety-1", ".menu-pop");
+    await p.goto(`${BASE}/u/${tonId}`);
+    await shot(p, L, "safety-2", p.locator("main .stack").filter({ has: p.locator("button.btn") }).last());
+    // ข้อมูล
+    await p.goto(`${BASE}/settings`);
+    await shot(p, L, "data-1", "[data-guide=download]");
+    console.log(`guide shots: ${L} ✓`);
+  }
+  await b.close();
+  rmSync(TMP, { recursive: true, force: true });
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

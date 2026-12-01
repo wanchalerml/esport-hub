@@ -140,7 +140,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                 <input name="max_uses" type="number" min={1} placeholder={u.maxUses} aria-label={u.maxUses} />
                 <input name="hours" type="number" min={1} placeholder={u.expiresHours} aria-label={u.expiresHours} />
               </div>
-              <button className="btn-sm primary">{t.createInvite}</button>
+              <button className="btn-sm primary" data-guide="invite">{t.createInvite}</button>
             </form>
             {invites.map((i) => {
               const link = typeof window === "undefined" ? `/invite/${i.code}` : `${location.origin}/invite/${i.code}`;

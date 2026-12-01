@@ -201,7 +201,11 @@ export function FriendsClient({ u, origin, initial, teen }: { u: UI; origin: str
       {/* เพื่อน */}
       <section className="card stack">
         <strong>{u.friendsList}</strong>
-        {data.friends.length === 0 && <p className="help" style={{ margin: 0 }}>{u.noFriends}</p>}
+        {data.friends.length === 0 && (
+          <p className="help" style={{ margin: 0 }}>
+            {u.noFriends} · <L href="/help#friends">📖 {u.guideLink}</L>
+          </p>
+        )}
         {data.friends.map((p) => (
           <div key={p.id} className="person">
             <Avatar name={name(p)} />

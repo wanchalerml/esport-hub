@@ -37,7 +37,7 @@ export function SafetySettings({ u }: { u: UI }) {
 
       <h2 className="section-title">{u.myData}</h2>
       <section className="card stack">
-        <a className="btn" href="/api/me/export" download>{u.downloadData}</a>
+        <a className="btn" href="/api/me/export" download data-guide="download">{u.downloadData}</a>
         <details>
           <summary style={{ color: "var(--danger)" }}>{u.deleteAccount}</summary>
           <p className="help">{u.deleteWarn}</p>

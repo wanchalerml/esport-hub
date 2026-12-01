@@ -36,6 +36,7 @@ export function ChatList({ u, chats }: { u: UI; chats: ChatRow[] }) {
           <strong>{u.noChatsTitle}</strong>
           <p className="help" style={{ margin: 0 }}>{u.noChatsBody}</p>
           <L href="/friends" className="btn btn-primary">➕ {u.addFriend}</L>
+          <L href="/help" className="help">📖 {u.guideLink}</L>
         </section>
       ) : (
         <section className="chatlist">

@@ -420,6 +420,8 @@ export const u: UI = {
     group_creator_only: "Only the group creator can remove people",
     daily_limit: "You've created the maximum groups for today. Try tomorrow",
   },
+  // ───── #esport-guide ─────
+  guideLink: "User guide",
   // ───── #esport-screenshare ─────
   screenDesktopOnly: "Screen sharing works from a computer (phones can still watch)",
   fullscreen: "Full screen",

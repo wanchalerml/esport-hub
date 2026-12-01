@@ -14,7 +14,7 @@ export function HomeForms({ t, zone }: { t: Dict; zone: string }) {
     <>
       {err && <p className="err" role="alert">{err}</p>}
       <details className="card" style={{ marginTop: 12 }}>
-        <summary><strong>{t.createServer}</strong></summary>
+        <summary data-guide="create-server"><strong>{t.createServer}</strong></summary>
         <form
           className="stack"
           onSubmit={async (e) => {

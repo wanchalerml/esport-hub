@@ -422,6 +422,8 @@ export const u: UI = {
     group_creator_only: "只有群创建者可以移出成员",
     daily_limit: "今天创建的群组已达上限，请明天再试",
   },
+  // ───── #esport-guide ─────
+  guideLink: "使用指南",
   // ───── #esport-screenshare ─────
   screenDesktopOnly: "可在电脑上共享屏幕（手机仍可观看）",
   fullscreen: "全屏",
