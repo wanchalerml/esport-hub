@@ -310,6 +310,18 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
   .chat .app-top > .badge { display: none; }
 }
 
+/* ───── #esport-anim-stickers ───── */
+.stk-play { display: block; padding: 0; margin-top: 4px; border: 0; background: none; cursor: pointer; border-radius: 12px; }
+.stk-play .stk { margin-top: 0; }
+.stk-picker { max-width: 860px; margin: 0 auto; padding-top: 8px; }
+.stk-search { margin-bottom: 6px; }
+.stk-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+.stk-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--glass-line); background: var(--glass); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer; }
+.stk-tabs button[aria-selected="true"] { background: var(--grad); color: #fff; border-color: transparent; }
+.stk-tabs img { display: block; }
+.stk-grid button { min-height: 44px; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
+.stk-grid .help { grid-column: 1 / -1; }
 /* ───── #esport-games-picker: ตัวเลือกเกม (แผ่นล่างบนมือถือ · dialog บนคอม) ───── */
 .gp-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .gp-chip { display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); font-size: 14px; max-width: 100%; }
