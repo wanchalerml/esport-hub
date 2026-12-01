@@ -22,7 +22,7 @@ jobs:
   # #esport-responsive: ทุกหน้าหลัก × 9 ขนาดจอ × 5 ภาษา × Chromium/WebKit/Firefox (ถาวร)
   e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

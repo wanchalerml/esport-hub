@@ -3,11 +3,11 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
 
-const BASE = "http://localhost:8790";
+const BASE = "https://localhost:8790";
 export const STATE = ".e2e/state";
 
 async function login(b: Browser, who: string) {
-  const ctx = await b.newContext();
+  const ctx = await b.newContext({ ignoreHTTPSErrors: true });
   const p = await ctx.newPage();
   await p.goto(`${BASE}/login`);
   await p.fill("input[type=email]", `${who}@example.com`);

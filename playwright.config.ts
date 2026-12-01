@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * #esport-responsive: ทดสอบทุกหน้าหลัก × ทุกขนาดจอ × 5 ภาษา × Chromium/WebKit/Firefox (ถาวรใน CI)
- * รัน: pnpm build:cf && pnpm e2e   (เปิด wrangler dev พอร์ต 8790 + D1 ว่างใน .e2e/ ให้เอง)
+ * รัน: pnpm build:cf && pnpm e2e   (เปิด wrangler dev HTTPS พอร์ต 8790 + D1 ว่างใน .e2e/ ให้เอง)
+ * HTTPS (ใบรับรองชั่วคราวของ wrangler): cookie `__Host-`/Secure ใช้ได้ทุกเบราว์เซอร์ (WebKit ไม่ยอม Secure บน http://localhost)
  */
 const PORT = 8790;
 export default defineConfig({
@@ -12,17 +13,18 @@ export default defineConfig({
   fullyParallel: true,
   workers: process.env.CI ? 4 : 2,
   retries: process.env.CI ? 1 : 0,
-  timeout: 120_000,
+  timeout: 90_000,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
-  use: { baseURL: `http://localhost:${PORT}`, trace: "off" },
+  use: { baseURL: `https://localhost:${PORT}`, ignoreHTTPSErrors: true, trace: "off" },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
   ],
   webServer: {
-    command: `rm -rf .e2e && mkdir -p .e2e && npx wrangler d1 migrations apply esport-hub --local --persist-to .e2e/d1 && npx wrangler dev --port ${PORT} --persist-to .e2e/d1 --var DEV_EMAIL_ECHO:1`,
-    url: `http://localhost:${PORT}/`,
+    command: `rm -rf .e2e && mkdir -p .e2e && npx wrangler d1 migrations apply esport-hub --local --persist-to .e2e/d1 && npx wrangler dev --port ${PORT} --persist-to .e2e/d1 --local-protocol https --var DEV_EMAIL_ECHO:1`,
+    url: `https://localhost:${PORT}/`,
+    ignoreHTTPSErrors: true,
     timeout: 180_000,
     reuseExistingServer: false,
     stdout: "ignore",

@@ -14,6 +14,7 @@ import { StickerImg, StickerPicker } from "./Stickers";
 import { VoiceRoom } from "./VoiceRoom";
 import { Icon, IconButton, iconButtonProps } from "@/components/Icon";
 import { BackLink } from "@/components/BackLink";
+import { ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
 
 const PAGE = 50;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
@@ -312,8 +313,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         </h1>
         {canCall && (
           <>
-            <IconButton name="phone" label={u.callAudio} variant="accent" onClick={() => call.current?.start(false)} />
-            <IconButton name="video" label={u.callVideo} variant="accent" onClick={() => call.current?.start(true)} />
+            <IconButton name={PHONE_ICON} label={u.callAudio} variant="accent" onClick={() => call.current?.start(false)} />
+            <IconButton name={VIDEO_ICON} label={u.callVideo} variant="accent" onClick={() => call.current?.start(true)} />
           </>
         )}
         {info.kind === "channel" && (
@@ -494,8 +495,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
               />
             )}
             <form onSubmit={send}>
-              <IconButton name="camera" label={u.attach} disabled={busy} onClick={() => fileInput.current?.click()} />
-              <IconButton name="smile" label={u.stickers} aria-expanded={picker} onClick={() => setPicker((x) => !x)} />
+              <IconButton name={ATTACH_ICON} label={u.attach} disabled={busy} onClick={() => fileInput.current?.click()} />
+              <IconButton name={STICKER_ICON} label={u.stickers} aria-expanded={picker} onClick={() => setPicker((x) => !x)} />
               <input
                 ref={fileInput}
                 type="file"
@@ -508,7 +509,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 }}
               />
               <textarea ref={input} rows={1} value={text} onChange={(e) => onType(e.target.value)} onKeyDown={onComposerKey} placeholder={placeholder} maxLength={4000} aria-label={placeholder} enterKeyHint="send" />
-              <IconButton name="send" label={sendText} variant="accent" type="submit" />
+              <IconButton name={SEND_ICON} label={sendText} variant="accent" type="submit" />
             </form>
           </>
         )}

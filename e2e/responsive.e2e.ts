@@ -81,7 +81,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       test.use({ viewport });
 
       test("ไม่ล็อกอิน: / · /login · /help", async ({ page, context }) => {
-        await context.addCookies([{ name: "lang", value: locale, url: "http://localhost:8790" }]);
+        await context.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
         for (const path of ["/", "/login", "/help"]) {
           await page.goto(path);
           await check(page, path, viewport.width);
@@ -89,8 +89,8 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       });
 
       test("onboarding", async ({ browser }) => {
-        const ctx = await browser.newContext({ viewport, storageState: `${STATE}/new.json` });
-        await ctx.addCookies([{ name: "lang", value: locale, url: "http://localhost:8790" }]);
+        const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport, storageState: `${STATE}/new.json` });
+        await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
         const page = await ctx.newPage();
         await page.goto("/onboarding");
         await check(page, "/onboarding", viewport.width);
@@ -99,8 +99,8 @@ for (const [size, viewport] of Object.entries(SIZES)) {
 
       test("หน้าหลังล็อกอิน + ห้องแชท + ห้องเสียง + แอดมิน", async ({ browser }) => {
         const d = data();
-        const ctx = await browser.newContext({ viewport, storageState: `${STATE}/nok.json` });
-        await ctx.addCookies([{ name: "lang", value: locale, url: "http://localhost:8790" }]);
+        const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport, storageState: `${STATE}/nok.json` });
+        await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
         const page = await ctx.newPage();
         const room = (r: string) => `/c/${encodeURIComponent(r)}`;
         const paths = ["/home", "/friends", "/servers", `/s/${d.server}`, "/games", "/settings", "/admin", room(d.dm), room(d.group)];
@@ -132,7 +132,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
 
 test("คีย์บอร์ด: Enter ส่ง · Shift+Enter ขึ้นบรรทัด (คอม)", async ({ browser }) => {
   const d = data();
-  const ctx = await browser.newContext({ viewport: SIZES["1366"], storageState: `${STATE}/nok.json` });
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: SIZES["1366"], storageState: `${STATE}/nok.json` });
   const page = await ctx.newPage();
   await page.goto(`/c/${encodeURIComponent(d.group)}`);
   const box = page.locator(".composer textarea");

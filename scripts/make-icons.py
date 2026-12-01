@@ -1,5 +1,5 @@
-"""ไอคอน AaiixZ Arena (#esport-icon) — ต้นฉบับ public/icons/arena-icon.svg → PNG ทุกขนาด + favicon
-พื้น #0e1016 เต็มภาพ · เนื้อหาอยู่ใน 69% กลาง (วงกลม r330+เส้น22 = 704/1024) → ใช้เป็น maskable ได้เลย
+"""ไอคอน AaiixZ Arena (#esport-logo-banner) — โลโก้ธงทัพโรมัน 3 ระดับ (scripts/make-logo.py) → PNG ทุกขนาด + favicon
+ใหญ่ arena-icon.svg → 192/512/maskable/apple-touch 180 (เนื้อหาในวงปลอดภัย 80%) · กลาง -md → 48 + โลโก้อีเมล · เล็ก -sm → favicon 16/32
 แปลง SVG ด้วย Chromium ของ Playwright (ติดตั้งระดับเครื่อง) แล้วย่อด้วย PIL · รัน: python3 scripts/make-icons.py"""
 import io, os, subprocess, tempfile
 from PIL import Image
@@ -7,8 +7,8 @@ from PIL import Image
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "public", "icons")
 SVG = os.path.join(OUT, "arena-icon.svg")
-BG = (0x0E, 0x10, 0x16)
-SAFE = 0.69  # วงปลอดภัยของ maskable (เส้นผ่านศูนย์กลาง 80% ของ W3C มีขอบเผื่อ)
+BG = (0x0E, 0x10, 0x20)
+SAFE = 0.80  # วงปลอดภัย maskable ของ W3C (เส้นผ่านศูนย์กลาง 80%)
 
 NODE = r"""
 const { createRequire } = require("node:module");
@@ -24,12 +24,12 @@ const fs = require("node:fs");
 })().catch((e) => { console.error(e); process.exit(1); });
 """
 
-def render_master():
+def render_master(svg=SVG):
     with tempfile.TemporaryDirectory() as d:
         png = os.path.join(d, "master.png")
         env = dict(os.environ)
         env.setdefault("NODE_PATH", "/usr/local/lib/node_modules_global:/usr/local/lib/node_modules")
-        subprocess.run(["node", "-e", NODE, SVG, png], check=True, env=env)
+        subprocess.run(["node", "-e", NODE, svg, png], check=True, env=env)
         return Image.open(png).convert("RGB")
 
 def check_safe_zone(im):
@@ -41,19 +41,23 @@ def check_safe_zone(im):
         for x in range(0, w, 4):
             if (x - w / 2) ** 2 + (y - w / 2) ** 2 > r * r:
                 if max(abs(a - b) for a, b in zip(px[x, y], BG)) > 6:
-                    raise SystemExit(f"เนื้อหาเกินวงปลอดภัย 69% ที่ ({x},{y})")
+                    raise SystemExit(f"เนื้อหาเกินวงปลอดภัย 80% ที่ ({x},{y})")
 
 def save(im, size, name):
     im.resize((size, size), Image.LANCZOS).save(os.path.join(OUT, name), optimize=True)
 
 if __name__ == "__main__":
     m = render_master()
-    check_safe_zone(m)
+    mask = render_master(os.path.join(OUT, "arena-icon-maskable.svg"))
+    check_safe_zone(mask)
     save(m, 192, "icon-192.png")
     save(m, 512, "icon-512.png")
-    save(m, 512, "icon-512-maskable.png")
+    save(mask, 512, "icon-512-maskable.png")
     save(m, 180, "apple-touch-icon.png")
-    save(m, 48, "icon-48.png")
-    save(m, 32, "favicon-32.png")
-    m.resize((256, 256), Image.LANCZOS).save(os.path.join(ROOT, "public", "favicon.ico"), sizes=[(16, 16), (32, 32), (48, 48)])
-    print("icons ✓ (safe zone 69% ผ่าน)")
+    md = render_master(os.path.join(OUT, "arena-icon-md.svg"))
+    sm = render_master(os.path.join(OUT, "arena-icon-sm.svg"))
+    save(md, 48, "icon-48.png")
+    save(md, 144, "logo-email.png")  # อีเมลล็อกอิน (แสดง 72px · โปรแกรมอีเมลไม่แสดง SVG)
+    save(sm, 32, "favicon-32.png")
+    sm.resize((256, 256), Image.LANCZOS).save(os.path.join(ROOT, "public", "favicon.ico"), sizes=[(16, 16), (32, 32), (48, 48)])
+    print("icons ✓ (safe zone 80% ผ่าน)")
