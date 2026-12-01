@@ -289,7 +289,8 @@ function liveStatus(p: { status_emoji: string | null; status_text: string | null
 export async function canViewProfile(ctx: Ctx, targetId: string, opts: { asStranger?: boolean } = {}): Promise<{ full: boolean; friend: boolean }> {
   const viewer = requireUser(ctx);
   if (viewer === targetId && !opts.asStranger) return { full: true, friend: true };
-  if (viewer !== targetId && (await isBlockedBetween(ctx.db, viewer, targetId))) throw notFound();
+  // บล็อกกันอยู่ = เห็นแค่ชื่อ (ยังกดเลิกบล็อกจากหน้าโปรไฟล์ได้)
+  if (viewer !== targetId && (await isBlockedBetween(ctx.db, viewer, targetId))) return { full: false, friend: false };
   const t = await first<{ profile_visibility: string; birth_date: string | null }>(ctx.db, "SELECT profile_visibility, birth_date FROM profiles WHERE id = ?", targetId);
   if (!t) throw notFound();
   const friend = !opts.asStranger && viewer !== targetId && (await areFriends(ctx.db, viewer, targetId));
@@ -335,4 +336,14 @@ export async function profileView(ctx: Ctx, targetId: string, opts: { asStranger
     show_playing: access.full && p.show_playing === 1,
     handles: visibleHandles,
   };
+}
+
+/** หน้าบัญชี: อีเมล + บัญชีที่ใช้ล็อกอิน (ของตัวเองเท่านั้น) */
+export async function myAccount(ctx: Ctx) {
+  const uid = requireUser(ctx);
+  const [user, providers] = await Promise.all([
+    first<{ email: string | null }>(ctx.db, "SELECT email FROM users WHERE id = ?", uid),
+    all<{ provider: string; created_at: number }>(ctx.db, "SELECT provider, created_at FROM auth_accounts WHERE user_id = ? ORDER BY created_at", uid),
+  ]);
+  return { email: user?.email ?? null, providers };
 }

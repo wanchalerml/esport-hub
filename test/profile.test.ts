@@ -57,7 +57,7 @@ describe("โปรไฟล์", () => {
 
   it("รูปโปรไฟล์: ตรวจหัวไฟล์จริง · ≤200KB · URL ลับ /m/a/<token> · ลบได้", async () => {
     const ctx = ctxOf(await mkUser());
-    await expect(PS.uploadAvatar(ctx, new TextEncoder().encode("<svg onload=x>").buffer)).rejects.toEqual(code("invalid_image"));
+    await expect(PS.uploadAvatar(ctx, new TextEncoder().encode("<svg onload=x>").buffer as ArrayBuffer)).rejects.toEqual(code("invalid_image"));
     await expect(PS.uploadAvatar(ctx, new Uint8Array(200 * 1024 + 1).buffer)).rejects.toEqual(code("avatar_too_large"));
     const r = await PS.uploadAvatar(ctx, PNG.buffer);
     expect(r.avatar).toMatch(/^\/m\/a\/[A-Za-z0-9_-]{32}$/);
@@ -87,7 +87,7 @@ describe("โปรไฟล์", () => {
     expect(JSON.stringify(asFriend)).not.toMatch(/birth|age_group/);
   });
 
-  it("ผู้ใหญ่: ไอดีเกม ทุกคน/เพื่อน/ซ่อน · ดูแบบที่คนอื่นเห็น · บล็อกกันแล้วดูไม่ได้", async () => {
+  it("ผู้ใหญ่: ไอดีเกม ทุกคน/เพื่อน/ซ่อน · ดูแบบที่คนอื่นเห็น · บล็อกกันแล้วเห็นแค่ชื่อ", async () => {
     const a = await mkUser();
     const b = await mkUser();
     await PS.setGameHandle(ctxOf(a), "g-valorant", "Ace#TH1", "everyone");
@@ -96,7 +96,7 @@ describe("โปรไฟล์", () => {
     expect((await PS.profileView(ctxOf(b), a)).handles.map((x) => x.handle)).toEqual(["Ace#TH1"]);
     expect((await PS.profileView(ctxOf(a), a, { asStranger: true })).handles.map((x) => x.handle)).toEqual(["Ace#TH1"]);
     await env.DB.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 0)").bind(a, b).run();
-    await expect(PS.profileView(ctxOf(b), a)).rejects.toEqual(code("not_found"));
+    expect(await PS.profileView(ctxOf(b), a)).toMatchObject({ full: false, handles: [], bio: null });
   });
 
   it("PDPA: ดาวน์โหลดมี แนะนำตัว/สถานะ/ไอดีเกม/รูปที่อัปโหลด · ลบบัญชีแล้วรูป+ไอดีเกมหาย", async () => {
