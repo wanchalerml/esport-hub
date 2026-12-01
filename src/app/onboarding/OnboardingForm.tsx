@@ -61,7 +61,21 @@ export function OnboardingForm({ t, u, beta, next, hasBirthDate, defaults, zones
       </label>
       <label>
         {t.username}
-        <input name="username" required pattern="[A-Za-z0-9_]{3,24}" defaultValue={defaults.username} autoComplete="username" />
+        <input
+          name="username"
+          required
+          pattern="[a-z0-9_]{3,24}"
+          maxLength={24}
+          defaultValue={defaults.username}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          onInput={(e) => {
+            // ตัวพิมพ์ใหญ่ → เล็กอัตโนมัติ (ตรงกับข้อความ a-z 0-9 _ และฝั่ง server)
+            const el = e.currentTarget;
+            if (el.value !== el.value.toLowerCase()) el.value = el.value.toLowerCase();
+          }}
+        />
         <span className="help">{t.usernameHelp}</span>
       </label>
       <label>

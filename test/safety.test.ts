@@ -12,7 +12,7 @@ import * as Games from "../src/server/services/games";
 import { guildCreate, guildJoin, signLink } from "../src/server/services/guild";
 import * as Mod from "../src/server/services/moderation";
 import { deleteMyAccount, exportMyData } from "../src/server/services/privacy";
-import { completeOnboarding } from "../src/server/services/profiles";
+import { completeOnboarding, needsBetaCode } from "../src/server/services/profiles";
 import * as Safety from "../src/server/services/safety-admin";
 import * as S from "../src/server/services/servers";
 import { ageAccount, birthForAge, ctxOf, mkUser } from "./helpers";
@@ -368,6 +368,30 @@ describe("เบต้าปิด + ร่างกฎหมาย + แจ้�
     const other = await loginWithIdentity(makeCtx(prod, null), { provider: "email", email: "not-boss@x.test", emailVerified: true });
     await syncSuperAdmin(makeCtx(prod, null), other);
     await expect(completeOnboarding(makeCtx(prod, other), { birth_date: "1990-01-01", country_zone: "th", username: "not_boss" })).rejects.toEqual(code("beta_code_required"));
+  });
+
+  it("#esport-prod-fix1: หน้า onboarding แสดงช่องโค้ดเบต้าตามกติกาเดียวกับ server (super admin ไม่ต้องกรอก)", async () => {
+    const prod: Env = { ...env, BETA_MODE: "1", SUPER_ADMIN_EMAILS: "fix1-boss@x.test" };
+    const boss = await loginWithIdentity(makeCtx(prod, null), { provider: "email", email: "fix1-boss@x.test", emailVerified: true });
+    await syncSuperAdmin(makeCtx(prod, null), boss);
+    const user = await loginWithIdentity(makeCtx(prod, null), { provider: "email", email: "fix1-user@x.test", emailVerified: true });
+    expect(await needsBetaCode(makeCtx(prod, boss))).toBe(false);
+    expect(await needsBetaCode(makeCtx(prod, user))).toBe(true);
+    expect(await needsBetaCode(makeCtx({ ...env, BETA_MODE: "0" }, user))).toBe(false);
+    // super admin บันทึกได้โดยไม่ส่งโค้ด (เหมือนที่หน้าไม่แสดงช่อง) · คนทั่วไปยังต้องมีโค้ด
+    await completeOnboarding(makeCtx(prod, boss), { birth_date: "1990-01-01", country_zone: "th", username: "fix1_boss" });
+    expect(await needsBetaCode(makeCtx(prod, boss))).toBe(false);
+    await expect(completeOnboarding(makeCtx(prod, user), { birth_date: "1990-01-01", country_zone: "th", username: "fix1_user" })).rejects.toEqual(code("beta_code_required"));
+  });
+
+  it("#esport-prod-fix1: ชื่อผู้ใช้ a-z 0-9 _ 3–24 ตัว (ตัวพิมพ์ใหญ่ถูกแปลงเป็นเล็ก · อักขระอื่นไม่ผ่าน)", async () => {
+    const u1 = await mkUser({ onboard: false });
+    const me = await completeOnboarding(ctxOf(u1), { birth_date: "1995-01-01", country_zone: "th", username: "Fix1_Upper" });
+    expect(me.username).toBe("fix1_upper");
+    const u2 = await mkUser({ onboard: false });
+    for (const bad of ["ab", "has-dash", "ไทย_name", "a".repeat(25), "dot.name"]) {
+      await expect(completeOnboarding(ctxOf(u2), { birth_date: "1995-01-01", country_zone: "th", username: bad })).rejects.toEqual(code("invalid_username"));
+    }
   });
 
   it("onboarding ผ่าน API ต้องยอมรับร่างกฎหมาย → บันทึกเวอร์ชัน", async () => {
