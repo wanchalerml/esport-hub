@@ -56,6 +56,8 @@ const NEW_ACCOUNT_MS = 24 * 3600_000;
 interface SocketState {
   userId: string;
   canModerate: boolean;
+  /** ปิด "แสดงสถานะออนไลน์" (#esport-profile) — ไม่อยู่ในรายชื่อออนไลน์ที่ส่งให้คนอื่น */
+  hidden?: boolean;
 }
 
 interface Row {
@@ -151,7 +153,7 @@ export class ChatRoom extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server, [userId]);
-    server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1" } satisfies SocketState);
+    server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1", hidden: request.headers.get("x-eh-hidden") === "1" } satisfies SocketState);
     this.send(server, { t: "hello", room, history: this.history(null), online: this.online() });
     this.broadcast({ t: "presence", online: this.online() });
     return new Response(null, { status: 101, webSocket: client });
@@ -217,7 +219,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.broadcast({ t: "presence", online: this.online(ws) });
     // หลุดครบทุก socket → ออกจากสาย/ห้องเสียง
     const uid = (ws.deserializeAttachment() as SocketState | null)?.userId;
-    if (uid && !this.online(ws).includes(uid)) this.dropUserFromCalls(uid, "disconnected");
+    if (uid && !this.online(ws, true).includes(uid)) this.dropUserFromCalls(uid, "disconnected");
   }
 
   async webSocketError(ws: WebSocket) {
@@ -244,11 +246,14 @@ export class ChatRoom extends DurableObject<Env> {
     }
   }
 
-  private online(exclude?: WebSocket): string[] {
+  /** รายชื่อออนไลน์ที่ส่งให้ client (ไม่รวมคนปิดสถานะออนไลน์) · withHidden = ใช้ภายใน DO (เช่นส่งสาย) */
+  private online(exclude?: WebSocket, withHidden = false): string[] {
     const ids = new Set<string>();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === exclude) continue;
-      ids.add((ws.deserializeAttachment() as SocketState).userId);
+      const st = ws.deserializeAttachment() as SocketState;
+      if (st.hidden && !withHidden) continue;
+      ids.add(st.userId);
     }
     return [...ids];
   }
@@ -585,7 +590,7 @@ export class ChatRoom extends DurableObject<Env> {
       if (!peer) return fail("call_not_dm");
       if (!(await this.callAllowed(userId, peer))) return fail("call_not_allowed");
       if (this.getCall()) return fail("call_busy");
-      if (!this.online().includes(peer)) return fail("peer_offline");
+      if (!this.online(undefined, true).includes(peer)) return fail("peer_offline");
       if (typeof msg.callId !== "string" || msg.callId.length > 64) return fail("bad_call");
       // ผู้เยาว์ในสาย → ต้องผ่าน TURN เสมอ · ไม่มี TURN = โทรไม่ได้ (ห้ามตกกลับเป็น P2P)
       const relay = await callNeedsRelay(this.env.DB, userId, peer, Date.now());

@@ -99,6 +99,13 @@ describe("โปรไฟล์", () => {
     expect(await PS.profileView(ctxOf(b), a)).toMatchObject({ full: false, handles: [], bio: null });
   });
 
+  it("ปิดแสดงสถานะออนไลน์ → Worker ส่ง x-eh-hidden ให้ DO (ไม่อยู่ในรายชื่อออนไลน์)", async () => {
+    const uid = await mkUser();
+    expect(await PS.hidesOnline(env.DB, uid)).toBe(false);
+    await PS.setPrivacy(ctxOf(uid), { show_online: false });
+    expect(await PS.hidesOnline(env.DB, uid)).toBe(true);
+  });
+
   it("PDPA: ดาวน์โหลดมี แนะนำตัว/สถานะ/ไอดีเกม/รูปที่อัปโหลด · ลบบัญชีแล้วรูป+ไอดีเกมหาย", async () => {
     const uid = await mkUser();
     const ctx = ctxOf(uid);

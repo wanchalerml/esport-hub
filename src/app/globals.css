@@ -367,10 +367,12 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 }
 fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.plain > legend { font-weight: 600; font-size: 14px; padding: 0; margin-bottom: 6px; }
-label.radio, label.check { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; min-height: 44px; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; min-height: 44px; }
+label.radio { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; min-height: 44px; }
 label.radio input, label.check input { width: auto; min-height: 0; margin: 0; }
 textarea { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; resize: vertical; }
-.profile-head { display: flex; gap: 12px; align-items: center; margin-top: -40px; padding-left: 8px; }
+.profile-head { display: flex; gap: 12px; align-items: flex-end; margin-top: -36px; padding-left: 8px; }
+.profile-head .grow { min-width: 0; padding-bottom: 2px; overflow-wrap: anywhere; }
 .avatar-img { border-radius: 50%; object-fit: cover; border: 3px solid var(--card); background: var(--line); flex: none; }
 .banner-preview { height: 72px; border-radius: 12px; margin: -8px -8px 0; }
 .banner-violet { background: linear-gradient(135deg, #7c4dff, #3d63f5); }
@@ -383,3 +385,4 @@ textarea { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px;
 .banner-chip input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #fff; }
 .handle-row { border-top: 1px solid var(--line); padding-top: 10px; }
 .handles { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.btn-sm { gap: 6px; }

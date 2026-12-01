@@ -505,7 +505,8 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
   if (!st.ctx.userId) return json({ error: "not_authenticated" }, 401);
   const a = await roomAccess(st.ctx.db, st.ctx.userId, room).catch(() => null);
   if (!a || !(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "room_forbidden" }, 403);
-  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0" });
+  const hidden = await PS.hidesOnline(st.ctx.db, st.ctx.userId);
+  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0", "x-eh-hidden": hidden ? "1" : "0" });
   return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
 }
 

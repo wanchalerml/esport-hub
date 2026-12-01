@@ -39,7 +39,15 @@ export async function submitReport(ctx: Ctx, input: ReportInput): Promise<string
     snapshot = JSON.stringify({ lfg: post });
     input = { ...input, target_type: "user", target_id: post.author_id };
   } else if (input.target_type === "user") {
-    if (!(await first(ctx.db, "SELECT 1 AS x FROM profiles WHERE id = ?", input.target_id))) throw notFound();
+    // snapshot โปรไฟล์ ณ ตอนรายงาน (#esport-profile) — ทีมรีวิวเห็นชื่อ/แนะนำตัว/สถานะ/รูปที่ถูกรายงาน แม้เจ้าตัวแก้ทีหลัง
+    const prof = await first<Record<string, unknown>>(
+      ctx.db,
+      `SELECT p.username, p.display_name, p.bio, p.status_emoji, p.status_text, p.avatar_mode, a.token AS avatar_token
+       FROM profiles p LEFT JOIN avatars a ON a.user_id = p.id WHERE p.id = ?`,
+      input.target_id,
+    );
+    if (!prof) throw notFound();
+    if (!snapshot) snapshot = JSON.stringify({ profile: prof });
   } else if (input.target_type === "server") {
     await getServer(ctx, input.target_id);
   } else {

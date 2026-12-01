@@ -347,3 +347,9 @@ export async function myAccount(ctx: Ctx) {
   ]);
   return { email: user?.email ?? null, providers };
 }
+
+/** ปิด "แสดงสถานะออนไลน์" = ไม่อยู่ในรายชื่อออนไลน์ของห้อง (DO ยังรู้เพื่อส่งสายได้) */
+export async function hidesOnline(db: D1Database, uid: string): Promise<boolean> {
+  const r = await first<{ show_online: number }>(db, "SELECT show_online FROM profiles WHERE id = ?", uid);
+  return r?.show_online === 0;
+}
