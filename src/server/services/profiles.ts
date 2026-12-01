@@ -3,6 +3,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import { invalid, notFound } from "../errors";
 import { consentRequired, startConsent } from "./consent";
+import { isSuperAdmin } from "../safety/traffic";
 import { LEGAL_VERSION } from "@/legal/docs";
 
 export interface MyProfile {
@@ -123,7 +124,8 @@ export async function completeOnboarding(ctx: Ctx, input: OnboardingInput): Prom
   const taken = await first(ctx.db, "SELECT 1 AS x FROM profiles WHERE username = ? AND id <> ?", username, uid);
   if (taken) throw invalid("username_taken");
   // เบต้าปิด: สมัครใหม่ต้องมีโค้ดเชิญเบต้า + เฉพาะโซนไทย (ตรวจครบทุกอย่างก่อน แล้วค่อยใช้โค้ด)
-  if (ctx.env.BETA_MODE === "1" && !me.onboarded_at) {
+  // super admin (SUPER_ADMIN_EMAILS) ข้ามโค้ดได้ — ไม่งั้นคนแรกบน production สร้างโค้ดเชิญไม่ได้ (#esport-prod)
+  if (ctx.env.BETA_MODE === "1" && !me.onboarded_at && !(await isSuperAdmin(ctx))) {
     if (input.country_zone !== "th") throw invalid("beta_th_only");
     await consumeBetaCode(ctx, String(input.beta_code ?? "").trim(), uid);
   }
