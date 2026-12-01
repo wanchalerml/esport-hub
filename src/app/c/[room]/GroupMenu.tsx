@@ -5,6 +5,7 @@ import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { IconButton } from "@/components/Icon";
 
 type Member = { id: string; username: string | null; display_name: string | null; is_creator: boolean };
 type Friend = { id: string; username: string | null; display_name: string | null };
@@ -22,7 +23,7 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
 
   return (
     <span className="menu">
-      <button className="btn-sm" aria-label={u.moreActions} aria-expanded={open === "menu"} onClick={() => setOpen((x) => (x ? null : "menu"))}>⋯</button>
+      <IconButton name="ellipsis" label={u.moreActions} aria-expanded={open === "menu"} onClick={() => setOpen((x) => (x ? null : "menu"))} />
       {open === "menu" && (
         <span className="menu-pop" role="menu">
           <button role="menuitem" onClick={async () => (await loadMembers(), setOpen("members"))}>{u.groupMembers}</button>

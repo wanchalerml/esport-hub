@@ -4,6 +4,7 @@ import { Avatar } from "@/components/Avatar";
 import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { Icon } from "@/components/Icon";
 
 const MAX_OTHERS = 9;
 
@@ -17,7 +18,7 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
     return (
       <section className="card stack empty">
         <p className="help" style={{ margin: 0 }}>{u.noFriends}</p>
-        <L href="/friends" className="btn btn-primary">➕ {u.addFriend}</L>
+        <L href="/friends" className="btn btn-primary"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
       </section>
     );
   return (
@@ -64,7 +65,7 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
       </section>
       {err && <p className="err">{err}</p>}
       <button className="btn btn-primary" disabled={busy || picked.length < 2 || tooMany}>
-        👥 {u.createGroup}
+        <Icon name="users" size={20} /> {u.createGroup}
       </button>
     </form>
   );

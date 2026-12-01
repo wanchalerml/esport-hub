@@ -5,6 +5,7 @@ import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listFriends } from "@/server/services/friends";
 import { OpenDm } from "./OpenDm";
+import { Icon } from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,11 @@ export default async function NewChatPage() {
     <AppShell title={u.newChatTitle} back="/home" tab="chats" isAdmin={me.is_app_admin}>
       <section className="chatlist">
         <L href="/new/group" className="chatrow">
-          <span className="avatar-icon" aria-hidden>👥</span>
+          <span className="avatar-icon" aria-hidden><Icon name="users" size={18} /></span>
           <strong className="grow">{u.newGroup}</strong>
         </L>
         <L href="/friends" className="chatrow">
-          <span className="avatar-icon" aria-hidden>➕</span>
+          <span className="avatar-icon" aria-hidden><Icon name="user-plus" size={18} /></span>
           <strong className="grow">{u.addFriend}</strong>
         </L>
       </section>

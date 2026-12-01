@@ -1,6 +1,7 @@
 "use client";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { Icon } from "@/components/Icon";
 
 interface Props {
   u: UI;
@@ -16,7 +17,7 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
   const reload = () => window.location.reload();
   return (
     <details className="card" style={{ marginTop: 12 }}>
-      <summary><strong>🛡️ {u.moderation}</strong></summary>
+      <summary><strong className="ilabel"><Icon name="shield" size={18} /> {u.moderation}</strong></summary>
       <div className="stack">
         <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
           <input
@@ -42,7 +43,7 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
                   reload();
                 }}
               >
-                #{c.name} {c.nsfw ? "🔞" : ""}
+                #{c.name} {c.nsfw ? "18+" : ""}
               </button>
             ))}
           </div>

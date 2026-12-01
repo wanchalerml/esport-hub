@@ -9,6 +9,7 @@ import { L } from "@/components/L";
 import { relationWith } from "@/server/services/friends";
 import { getPublicProfile } from "@/server/services/profiles";
 import { ProfileActions } from "./ProfileActions";
+import { Icon } from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
         <p className="help" style={{ margin: 0 }}>@{p.username} · {p.country_zone?.toUpperCase()}</p>
         {games.playing && (
           <p style={{ margin: 0 }}>
-            🎮 {u.playingNow}: <L href={`/g/${games.playing.slug}`}>{games.playing.name}</L>
+            <Icon name="gamepad-2" size={18} className="icon-inline" /> {u.playingNow}: <L href={`/g/${games.playing.slug}`}>{games.playing.name}</L>
           </p>
         )}
         {games.favorites.length > 0 && (

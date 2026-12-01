@@ -33,14 +33,14 @@ export const guide: GuideText = {
       title: "Chat, stickers and photos",
       steps: [
         "Type a message in the box at the bottom and tap \"Send\" · Blue ✓✓ = the other person has read it",
-        "Tap 😀 to send a sticker or 📷 to send a photo · Tap one of your own messages to edit or delete it",
+        "Tap {smile} to send a sticker or {camera} to send a photo · Tap one of your own messages to edit or delete it",
       ],
     },
     group: {
       title: "Create a group chat",
       steps: [
-        "On the chat page, tap the ✎ button in the bottom-right corner, then choose \"New group\"",
-        "Select 2–9 friends, name the group, then tap \"Create group\" · Tap ⋯ in the group to see members, add friends or leave the group",
+        "On the chat page, tap the {square-pen} button in the bottom-right corner, then choose \"New group\"",
+        "Select 2–9 friends, name the group, then tap \"Create group\" · Tap {ellipsis} in the group to see members, add friends or leave the group",
       ],
     },
     server: {
@@ -53,8 +53,8 @@ export const guide: GuideText = {
     calls: {
       title: "Voice / video calls and voice rooms",
       steps: [
-        "In a direct chat, tap 📞 for a voice call or 🎥 for a video call",
-        "In a server room, tap 🔊 to join the group voice room",
+        "In a direct chat, tap {phone} for a voice call or {video} for a video call",
+        "In a server room, tap {volume-2} to join the group voice room",
       ],
     },
     games: {
@@ -71,7 +71,7 @@ export const guide: GuideText = {
     safety: {
       title: "Safety",
       steps: [
-        "In a chat, tap ⋯ to block or report · Tap a message and choose \"Report\" to flag inappropriate content",
+        "In a chat, tap {ellipsis} to block or report · Tap a message and choose \"Report\" to flag inappropriate content",
         "Accounts under 18 never receive messages from strangers · Users aged 13–19 in the Thailand zone need a parent's or guardian's consent by email before using the app",
       ],
     },

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { Icon } from "@/components/Icon";
 
 interface Props {
   u: UI;
@@ -57,7 +58,7 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
         <div className="inline">
           {lists.words.map((w) => (
             <button key={w.word} className="btn-sm" title={u.delete} onClick={async () => (await api(`/api/admin/safety/words/${encodeURIComponent(w.word)}`, { method: "DELETE" }), reload())}>
-              {w.word} ({w.lang}) ✕
+              {w.word} ({w.lang}) <Icon name="x" size={14} />
             </button>
           ))}
         </div>
@@ -82,8 +83,8 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
         </form>
         <div className="inline">
           {lists.domains.map((d) => (
-            <button key={d.domain} className="btn-sm" onClick={async () => (await api(`/api/admin/safety/domains/${encodeURIComponent(d.domain)}`, { method: "DELETE" }), reload())}>
-              {d.domain} ✕
+            <button key={d.domain} className="btn-sm" title={u.delete} onClick={async () => (await api(`/api/admin/safety/domains/${encodeURIComponent(d.domain)}`, { method: "DELETE" }), reload())}>
+              {d.domain} <Icon name="x" size={14} />
             </button>
           ))}
         </div>

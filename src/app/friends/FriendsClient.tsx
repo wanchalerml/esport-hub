@@ -5,6 +5,7 @@ import { L } from "@/components/L";
 import { QrCode } from "@/components/QrCode";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { Icon } from "@/components/Icon";
 
 type Person = { id: string; username: string | null; display_name: string | null; avatar_url: string | null };
 type Req = Person & { request_id: string; created_at: number };
@@ -136,7 +137,7 @@ export function FriendsClient({ u, origin, initial, teen }: { u: UI; origin: str
             <button className="btn" onClick={() => setScanning(false)}>{u.stopScan}</button>
           </div>
         ) : (
-          <button className="btn" onClick={startScan}>📷 {u.scanQr}</button>
+          <button className="btn" onClick={startScan}><Icon name="scan-qr-code" size={20} /> {u.scanQr}</button>
         )}
         {scanNote && <p className="help" style={{ margin: 0 }}>{scanNote}</p>}
         <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u.searchUsername} aria-label={u.searchUsername} autoCapitalize="none" />
@@ -203,7 +204,7 @@ export function FriendsClient({ u, origin, initial, teen }: { u: UI; origin: str
         <strong>{u.friendsList}</strong>
         {data.friends.length === 0 && (
           <p className="help" style={{ margin: 0 }}>
-            {u.noFriends} · <L href="/help#friends">📖 {u.guideLink}</L>
+            {u.noFriends} · <L href="/help#friends" className="ilabel"><Icon name="book-open" size={16} /> {u.guideLink}</L>
           </p>
         )}
         {data.friends.map((p) => (

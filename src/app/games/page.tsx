@@ -5,6 +5,7 @@ import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { affiliateGames, zoneRanking } from "@/server/services/games";
 import { listZones } from "@/server/services/profiles";
+import { Icon } from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
               <strong>{r.game.name}</strong>
               <br />
               <span className="help">
-                {r.score} · 👥 {Math.round(r.parts.member * 100)}%
+                {r.score} · <Icon name="users" size={14} className="icon-inline" /> {Math.round(r.parts.member * 100)}%
                 {r.parts.twitch !== null && ` · Twitch ${Math.round(r.parts.twitch * 100)}%`}
                 {r.parts.steam !== null && ` · Steam ${Math.round(r.parts.steam * 100)}%`}
               </span>

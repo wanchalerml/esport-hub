@@ -428,4 +428,5 @@ export const u: UI = {
   screenDesktopOnly: "화면 공유는 컴퓨터에서 할 수 있어요 (휴대폰은 시청 가능)",
   fullscreen: "전체 화면",
   sharingScreen: "화면 공유 중",
+  back: "뒤로",
 };

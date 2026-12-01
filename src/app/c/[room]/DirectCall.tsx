@@ -8,6 +8,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useSta
 import { Avatar } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
 import type { CallSignal, ServerMsg } from "@/realtime/protocol";
+import { Icon } from "@/components/Icon";
 
 const STATS_EVERY_MS = 5 * 60_000;
 
@@ -333,7 +334,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       <div className="call-actions">
         {phase === "incoming" ? (
           <>
-            <button className="call-btn ok" onClick={() => void accept()}>{u.accept}</button>
+            <button className="call-btn ok" onClick={() => void accept()}><Icon name="phone" />{u.accept}</button>
             <button
               className="call-btn end"
               onClick={() => {
@@ -341,6 +342,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
                 void cleanup();
               }}
             >
+              <Icon name="phone-off" />
               {u.decline}
             </button>
           </>
@@ -354,11 +356,13 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
                 setMuted(!muted);
               }}
             >
+              <Icon name={muted ? "mic-off" : "mic"} />
               {muted ? u.unmute : u.mute}
             </button>
             {phase === "active" &&
               (canShareScreen() ? (
-                <button className="call-btn" onClick={() => void (sharing ? stopShare() : startShare())}>
+                <button className="call-btn" aria-pressed={sharing} onClick={() => void (sharing ? stopShare() : startShare())}>
+                  <Icon name="monitor-up" />
                   {sharing ? u.stopShare : u.shareScreen}
                 </button>
               ) : null)}
@@ -369,6 +373,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
                 void cleanup(u.callEnded);
               }}
             >
+              <Icon name="phone-off" />
               {u.hangup}
             </button>
           </>

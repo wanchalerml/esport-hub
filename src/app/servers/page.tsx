@@ -5,6 +5,7 @@ import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listChannels, listMyServers } from "@/server/services/servers";
 import { HomeForms } from "./HomeForms";
+import { Icon } from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default async function ServersPage() {
         {me.age_group === "teen" ? " · teen" : ""}
       </p>
       <L href="/discover" className="btn" style={{ marginBottom: 12 }}>
-        🧭 {u.discoverServers}
+        <Icon name="compass" size={20} /> {u.discoverServers}
       </L>
       <section className="card list" style={{ padding: "4px 16px" }}>
         {servers.length === 0 && <p className="help">{t.noServers}</p>}
