@@ -14,3 +14,8 @@ pnpm preview                                     # build + wrangler dev on http:
 ```
 
 See `CLAUDE.md` for project rules and `docs/handover-esport.md` for status.
+
+## License
+
+Source code: [AGPL-3.0-only](LICENSE) © 2026 HASHBX GLOBAL COMPANY LIMITED. Names, logos and brand assets are not covered — see [TRADEMARKS.md](TRADEMARKS.md).
+Secrets are never stored in this repository; report security issues privately to support@aaiixz.com (do not open a public issue).
