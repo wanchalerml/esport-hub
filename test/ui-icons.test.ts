@@ -1,7 +1,7 @@
 /** #esport-ui-icons: ไอคอนเส้น SVG ชุดเดียวทั้งแอป แทนอีโมจิบนปุ่ม · ป้าย 5 ภาษา · ไม่มีแอนิเมชันวน */
 import { describe, expect, it } from "vitest";
 import { ICONS } from "../src/lib/icon-data";
-import { ICON_STYLE } from "../src/lib/icon-style";
+import { ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "../src/lib/icon-style";
 import { GUIDE_ICON_LABEL, GUIDE_TOKEN, guidePlain, splitGuide } from "../src/guide/icons";
 import { loadGuide } from "../src/guide/text";
 import { locales as LOCALES } from "../src/i18n/dict";
@@ -37,9 +37,10 @@ describe("ไอคอน UI", () => {
     for (const [f, s] of Object.entries(src)) expect(s, f).not.toMatch(/aria-label="back"/);
   });
 
-  it("ไอคอนวิดีโอ/แนบรูป 3 แบบ (ก/ข/ค) + โทร/ส่ง/สติกเกอร์ชุดเดียวกัน · สลับที่ icon-style.ts", () => {
-    for (const n of ["video-a", "video-b", "video-c", "attach-a", "attach-b", "attach-c", "phone-d", "send-d", "sticker-d"]) expect(ICONS).toHaveProperty(n);
-    expect(ICON_STYLE).toEqual({ video: "a", attach: "a" });
+  it("วิดีโอคอล/กล้อง แบบ ข ที่ Kelvin เลือก + โทร/ส่ง/สติกเกอร์ชุดเดียวกัน (เส้นล้วน ไม่เติม · กล้องไม่มีหัวนูน)", () => {
+    expect([VIDEO_ICON, ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON]).toEqual(["video-call", "camera-phone", "phone-d", "send-d", "sticker-d"]);
+    for (const n of [VIDEO_ICON, ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON]) expect(JSON.stringify(ICONS[n])).not.toContain("fillOpacity");
+    expect(ICONS["camera-phone"].map(([t]) => t as string)).not.toContain("path"); // ไม่มีหัวกล้องนูน
   });
 
   it("ป้ายปุ่มไอคอนมีครบ 5 ภาษา", async () => {
