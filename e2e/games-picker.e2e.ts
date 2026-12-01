@@ -10,7 +10,7 @@ for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", {
       const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport, storageState: `${STATE}/nok.json` });
       await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
       const page = await ctx.newPage();
-      await page.goto("/settings");
+      await page.goto("/settings/games");
       const fav = page.locator(".gp").nth(1);
       // ล้างของเดิม
       while (await fav.locator(".gp-chip button").count()) await fav.locator(".gp-chip button").first().click();

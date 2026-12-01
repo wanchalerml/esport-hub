@@ -1,0 +1,29 @@
+/** #esport-profile: หน้าตั้งค่าแบ่งหัวข้อ (มือถือ = รายการ · คอม = แถบซ้าย) · แก้แนะนำตัว/สถานะ · ดูแบบที่คนอื่นเห็น · 5 ภาษา */
+import { expect, test } from "@playwright/test";
+
+const STATE = ".e2e/state";
+test.describe.configure({ mode: "serial" });
+
+for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", { width: 1366, height: 768 }]] as const) {
+  for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
+    test(`ตั้งค่าโปรไฟล์ ${size} ${locale}`, async ({ browser }) => {
+      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport, storageState: `${STATE}/nok.json` });
+      await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
+      const page = await ctx.newPage();
+      await page.goto("/settings");
+      await expect(page.locator(".settings-nav .settings-link")).toHaveCount(7);
+      await page.locator('.settings-nav a[href="/settings/profile"]').first().click();
+      await page.waitForURL("**/settings/profile");
+      await expect(page.locator(".settings-nav.rail")).toBeVisible({ visible: viewport.width >= 1024 });
+      const bio = `bio ${locale} ${size}`;
+      await page.fill("textarea[name=bio]", bio);
+      await page.fill("input[name=status_text]", "ranked");
+      await page.locator("form:has(textarea[name=bio]) button.btn-primary").click();
+      await expect(page.locator("[role=status]")).toContainText("✓");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      await page.locator('a[href$="?as=public"]').click();
+      await expect(page.locator("main")).toContainText(bio);
+      await ctx.close();
+    });
+  }
+}

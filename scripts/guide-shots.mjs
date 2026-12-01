@@ -178,7 +178,7 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await p.goto(`${BASE}/g/valorant`);
     await shot(p, L, "games-2", "[data-guide=lfg]");
     // ภาษา/โซน
-    await p.goto(`${BASE}/settings`);
+    await p.goto(`${BASE}/settings/language`);
     await shot(p, L, "language-1", ".lang-wide select");
     // ความปลอดภัย
     await p.goto(`${BASE}/c/${encodeURIComponent(dmTon)}`);
@@ -187,7 +187,7 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await p.goto(`${BASE}/u/${tonId}`);
     await shot(p, L, "safety-2", p.locator("main .stack").filter({ has: p.locator("button.btn") }).last());
     // ข้อมูล
-    await p.goto(`${BASE}/settings`);
+    await p.goto(`${BASE}/settings/account`);
     await shot(p, L, "data-1", "[data-guide=download]");
     console.log(`guide shots: ${L} ✓`);
   }
