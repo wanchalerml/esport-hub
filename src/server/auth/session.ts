@@ -1,3 +1,4 @@
+import { assertSignupAllowed } from "../safety/signup-cap";
 import type { Ctx } from "../ctx";
 import { first, run, uuid } from "../db";
 import { ensureProfile } from "../services/profiles";
@@ -67,7 +68,7 @@ export function csrfOk(session: Session | null, header: string | null): boolean 
 export async function loginWithIdentity(
   ctx: Ctx,
   id: {
-    provider: "google" | "discord" | "email";
+    provider: "google" | "email";
     providerAccountId?: string;
     email: string | null;
     emailVerified: boolean;
@@ -94,6 +95,8 @@ export async function loginWithIdentity(
     }
   }
   if (!userId) {
+    // เพดานสร้างบัญชีใหม่ต่อ IP ต่อวัน (#esport-signup-cap) — บัญชีเดิมล็อกอินได้เสมอ
+    await assertSignupAllowed(ctx);
     userId = uuid();
     const emailFree = id.email && !(await first(ctx.db, "SELECT 1 AS x FROM users WHERE email = ?", id.email));
     await run(

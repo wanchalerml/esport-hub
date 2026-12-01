@@ -10,7 +10,6 @@ export const t = {
   logout: "ออกจากระบบ",
   getStarted: "เริ่มใช้งาน",
   continueGoogle: "ดำเนินการต่อด้วย Google",
-  continueDiscord: "ดำเนินการต่อด้วย Discord",
   orEmail: "หรือใช้อีเมล",
   email: "อีเมล",
   sendLink: "ส่งลิงก์เข้าสู่ระบบ",
@@ -65,6 +64,7 @@ export const t = {
   language: "ภาษา",
   safetyNote: "บัญชีอายุต่ำกว่า 18 ปี: ปิดรับข้อความจากคนแปลกหน้าเสมอ",
   errors: {
+    signup_ip_limit: "วันนี้มีการสมัครบัญชีใหม่จากเครือข่ายนี้มากเกินไป ลองใหม่พรุ่งนี้ หรือเข้าสู่ระบบด้วยบัญชีเดิม",
     under_minimum_age: "ต้องมีอายุอย่างน้อย 13 ปี",
     birth_date_in_future: "วันเกิดไม่ถูกต้อง",
     username_taken: "ชื่อผู้ใช้นี้ถูกใช้แล้ว",
@@ -389,6 +389,15 @@ export const u = {
     daily_limit: "ส่งคำขอครบจำนวนวันนี้แล้ว ลองใหม่พรุ่งนี้",
     parental_consent_required: "ต้องรอผู้ปกครองยินยอมก่อน",
   } as Record<string, string>,
+  // ───── #esport-install ─────
+  installApp: "ติดตั้งแอป",
+  installBannerText: "ติดตั้ง AaiixZ Arena ไว้บนหน้าจอ เปิดเร็ว ใช้ง่ายเหมือนแอป",
+  installIosStep1: "กดปุ่มแชร์ ที่แถบล่างของ Safari",
+  installIosStep2: "เลือก \"เพิ่มไปยังหน้าจอโฮม\" แล้วกด เพิ่ม",
+  installInApp: "แอปนี้ (เช่น LINE, Facebook, Messenger) ติดตั้งไม่ได้ — คัดลอกลิงก์ไปเปิดใน Chrome หรือ Safari แล้วกดติดตั้งอีกครั้ง",
+  installManual: "เปิดเมนูของเบราว์เซอร์ แล้วเลือก \"ติดตั้งแอป\" หรือ \"เพิ่มไปยังหน้าจอหลัก\"",
+  installDone: "ติดตั้งแล้ว",
+  close: "ปิด",
 };
 
 export type Dict = typeof t;

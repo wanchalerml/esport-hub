@@ -11,7 +11,6 @@ export const t: Dict = {
   logout: "로그아웃",
   getStarted: "시작하기",
   continueGoogle: "Google로 계속하기",
-  continueDiscord: "Discord로 계속하기",
   orEmail: "또는 이메일 사용",
   email: "이메일",
   sendLink: "로그인 링크 보내기",
@@ -66,6 +65,7 @@ export const t: Dict = {
   language: "언어",
   safetyNote: "18세 미만 계정: 모르는 사람의 메시지는 항상 차단돼요",
   errors: {
+    signup_ip_limit: "오늘 이 네트워크에서 새 계정이 너무 많이 만들어졌어요. 내일 다시 시도하거나 기존 계정으로 로그인하세요.",
     under_minimum_age: "13세 이상이어야 해요",
     birth_date_in_future: "생년월일이 올바르지 않아요",
     username_taken: "이미 사용 중인 사용자 이름이에요",
@@ -390,4 +390,13 @@ export const u: UI = {
     daily_limit: "오늘 요청 한도에 도달했어요. 내일 다시 시도하세요",
     parental_consent_required: "먼저 보호자 동의가 필요해요",
   },
+  // ───── #esport-install ─────
+  installApp: "앱 설치",
+  installBannerText: "AaiixZ Arena를 홈 화면에 설치하세요. 빠르게 열리고 앱처럼 쓸 수 있어요",
+  installIosStep1: "Safari 도구 막대에서 공유 버튼을 누르세요",
+  installIosStep2: "\"홈 화면에 추가\"를 선택하고 추가를 누르세요",
+  installInApp: "LINE, Facebook, Messenger 같은 앱 안에서는 설치할 수 없어요. 링크를 복사해 Chrome이나 Safari에서 연 뒤 다시 설치를 누르세요",
+  installManual: "브라우저 메뉴를 열고 \"앱 설치\" 또는 \"홈 화면에 추가\"를 선택하세요",
+  installDone: "설치됨",
+  close: "닫기",
 };

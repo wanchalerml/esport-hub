@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/AppShell";
+import { InstallBanner } from "@/components/Install";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listChats } from "@/server/services/chats";
@@ -13,6 +14,7 @@ export default async function HomePage() {
   const chats = await listChats(ctx);
   return (
     <AppShell title={u.navChats} tab="chats" isAdmin={me.is_app_admin}>
+      <InstallBanner u={u} />
       <ChatList u={u} chats={chats} />
     </AppShell>
   );

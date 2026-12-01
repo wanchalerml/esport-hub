@@ -11,7 +11,6 @@ export const t: Dict = {
   logout: "退出登录",
   getStarted: "开始使用",
   continueGoogle: "使用 Google 继续",
-  continueDiscord: "使用 Discord 继续",
   orEmail: "或使用邮箱",
   email: "邮箱",
   sendLink: "发送登录链接",
@@ -66,6 +65,7 @@ export const t: Dict = {
   language: "语言",
   safetyNote: "未满 18 岁的账号：始终关闭陌生人私信",
   errors: {
+    signup_ip_limit: "今天从此网络注册的新账号过多。请明天再试，或使用已有账号登录。",
     under_minimum_age: "你必须年满 13 岁",
     birth_date_in_future: "出生日期无效",
     username_taken: "该用户名已被占用",
@@ -390,4 +390,13 @@ export const u: UI = {
     daily_limit: "今天的请求次数已用完，请明天再试",
     parental_consent_required: "需要先获得家长同意",
   },
+  // ───── #esport-install ─────
+  installApp: "安装应用",
+  installBannerText: "把 AaiixZ Arena 安装到主屏幕，打开更快，用起来像应用",
+  installIosStep1: "点按 Safari 工具栏中的“分享”按钮",
+  installIosStep2: "选择“添加到主屏幕”，然后点按“添加”",
+  installInApp: "在 LINE、Facebook、Messenger 等应用内无法安装——请复制链接，在 Chrome 或 Safari 中打开后再点安装",
+  installManual: "打开浏览器菜单，选择“安装应用”或“添加到主屏幕”",
+  installDone: "已安装",
+  close: "关闭",
 };

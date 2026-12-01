@@ -1,11 +1,14 @@
 import { Header } from "@/components/Header";
 import { getDict } from "@/i18n/server";
+import { pageCtx } from "@/lib/page-ctx";
+import { isBeta } from "@/server/services/safety-admin";
 import { LoginForm } from "./LoginForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const { t } = await getDict();
+  const beta = isBeta((await pageCtx()).env);
   const sp = await searchParams;
   const next = sp.next?.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/home";
   return (
@@ -13,12 +16,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <Header />
       <section className="card stack">
         <h1 style={{ margin: 0, fontSize: 22 }}>{t.login}</h1>
-        {sp.error && <p className="err">{t.errors.generic} ({sp.error})</p>}
+        {sp.error && <p className="err">{(t.errors as Record<string, string>)[sp.error] ?? `${t.errors.generic} (${sp.error})`}</p>}
         <LoginForm
           next={next}
           labels={{
             google: t.continueGoogle,
-            discord: t.continueDiscord,
             orEmail: t.orEmail,
             email: t.email,
             sendLink: t.sendLink,
@@ -28,7 +30,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         />
       </section>
       <p className="help" style={{ marginTop: 16, textAlign: "center" }}>
-        <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/guidelines">Guidelines</a> · <a href="/waitlist">Waitlist</a> (draft)
+        <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/guidelines">Guidelines</a> {beta && <> · <a href="/waitlist">Waitlist</a></>} (draft)
       </p>
     </main>
   );

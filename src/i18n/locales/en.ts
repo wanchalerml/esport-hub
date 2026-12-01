@@ -9,7 +9,6 @@ export const t: Dict = {
   logout: "Log out",
   getStarted: "Get started",
   continueGoogle: "Continue with Google",
-  continueDiscord: "Continue with Discord",
   orEmail: "or use email",
   email: "Email",
   sendLink: "Send login link",
@@ -64,6 +63,7 @@ export const t: Dict = {
   language: "Language",
   safetyNote: "Accounts under 18: messages from strangers are always off",
   errors: {
+    signup_ip_limit: "Too many new accounts were created from this network today. Try again tomorrow, or log in with an existing account.",
     under_minimum_age: "You must be at least 13 years old",
     birth_date_in_future: "Invalid date of birth",
     username_taken: "That username is taken",
@@ -388,4 +388,13 @@ export const u: UI = {
     daily_limit: "You've reached today's request limit. Try again tomorrow",
     parental_consent_required: "Parental consent is required first",
   },
+  // ───── #esport-install ─────
+  installApp: "Install app",
+  installBannerText: "Install AaiixZ Arena on your home screen — opens fast, works like an app",
+  installIosStep1: "Tap the Share button in Safari's toolbar",
+  installIosStep2: "Choose \"Add to Home Screen\", then tap Add",
+  installInApp: "Apps like LINE, Facebook or Messenger can't install it — copy the link, open it in Chrome or Safari, then tap Install again",
+  installManual: "Open your browser menu and choose \"Install app\" or \"Add to Home screen\"",
+  installDone: "Installed",
+  close: "Close",
 };

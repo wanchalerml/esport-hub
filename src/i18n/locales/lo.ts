@@ -11,7 +11,6 @@ export const t: Dict = {
   logout: "ອອກຈາກລະບົບ",
   getStarted: "ເລີ່ມໃຊ້ງານ",
   continueGoogle: "ສືບຕໍ່ດ້ວຍ Google",
-  continueDiscord: "ສືບຕໍ່ດ້ວຍ Discord",
   orEmail: "ຫຼື ໃຊ້ອີເມວ",
   email: "ອີເມວ",
   sendLink: "ສົ່ງລິ້ງເຂົ້າສູ່ລະບົບ",
@@ -66,6 +65,7 @@ export const t: Dict = {
   language: "ພາສາ",
   safetyNote: "ບັນຊີທີ່ອາຍຸຕ່ຳກວ່າ 18 ປີ: ປິດຮັບຂໍ້ຄວາມຈາກຄົນແປກໜ້າສະເໝີ",
   errors: {
+    signup_ip_limit: "ມື້ນີ້ມີການສະໝັກບັນຊີໃໝ່ຈາກເຄືອຂ່າຍນີ້ຫຼາຍເກີນໄປ ລອງໃໝ່ມື້ອື່ນ ຫຼື ເຂົ້າສູ່ລະບົບດ້ວຍບັນຊີເດີມ",
     under_minimum_age: "ເຈົ້າຕ້ອງມີອາຍຸຢ່າງໜ້ອຍ 13 ປີ",
     birth_date_in_future: "ວັນເດືອນປີເກີດບໍ່ຖືກຕ້ອງ",
     username_taken: "ຊື່ຜູ້ໃຊ້ນີ້ມີຄົນໃຊ້ແລ້ວ",
@@ -390,4 +390,13 @@ export const u: UI = {
     daily_limit: "ສົ່ງຄຳຂໍຄົບຈຳນວນມື້ນີ້ແລ້ວ ລອງໃໝ່ມື້ອື່ນ",
     parental_consent_required: "ຕ້ອງລໍຖ້າຜູ້ປົກຄອງຍິນຍອມກ່ອນ",
   },
+  // ───── #esport-install ─────
+  installApp: "ຕິດຕັ້ງແອັບ",
+  installBannerText: "ຕິດຕັ້ງ AaiixZ Arena ໄວ້ໜ້າຈໍ ເປີດໄວ ໃຊ້ງ່າຍຄືແອັບ",
+  installIosStep1: "ກົດປຸ່ມແບ່ງປັນ ທີ່ແຖບລຸ່ມຂອງ Safari",
+  installIosStep2: "ເລືອກ \"ເພີ່ມໃສ່ໜ້າຈໍໂຮມ\" ແລ້ວກົດ ເພີ່ມ",
+  installInApp: "ແອັບນີ້ (ເຊັ່ນ LINE, Facebook, Messenger) ຕິດຕັ້ງບໍ່ໄດ້ — ສຳເນົາລິ້ງໄປເປີດໃນ Chrome ຫຼື Safari ແລ້ວກົດຕິດຕັ້ງອີກຄັ້ງ",
+  installManual: "ເປີດເມນູຂອງເບຣົາເຊີ ແລ້ວເລືອກ \"ຕິດຕັ້ງແອັບ\" ຫຼື \"ເພີ່ມໃສ່ໜ້າຈໍຫຼັກ\"",
+  installDone: "ຕິດຕັ້ງແລ້ວ",
+  close: "ປິດ",
 };

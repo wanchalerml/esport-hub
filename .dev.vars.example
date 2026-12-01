@@ -3,8 +3,6 @@
 DEV_EMAIL_ECHO=1
 # GOOGLE_CLIENT_ID=
 # GOOGLE_CLIENT_SECRET=
-# DISCORD_CLIENT_ID=
-# DISCORD_CLIENT_SECRET=
 # RESEND_API_KEY=
 # ตัวนับคำขอทั้งบัญชี (ไม่บังคับ)
 # CF_ANALYTICS_TOKEN=
@@ -30,3 +28,4 @@ DEV_EMAIL_ECHO=1
 # SUPER_ADMIN_EMAILS=you@example.com   (production: ใส่เป็น Secret ใน dashboard)
 # TRAFFIC_PORT_HEADER=x-client-port     (เฉพาะเมื่อมี Transform Rule ใส่ header นี้)
 # PREVIEW_LOGIN_SECRET=<สุ่ม ≥24 ตัว>   (เฉพาะ preview/local · production ปิดเสมอ)
+# SIGNUP_PER_IP_DAY=10   (เพดานสร้างบัญชีใหม่ต่อ IP ต่อวัน)
