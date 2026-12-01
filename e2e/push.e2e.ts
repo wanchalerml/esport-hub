@@ -11,6 +11,12 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
     const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 384, height: 830 }, storageState: `${STATE}/nok.json` });
     await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
     const page = await ctx.newPage();
+    if (process.env.E2E_DEBUG) {
+      page.on("framenavigated", (f) => f === page.mainFrame() && console.log(`[nav] ${f.url()}`));
+      page.on("console", (m) => console.log(`[console:${m.type()}] ${m.text()}`));
+      page.on("pageerror", (e) => console.log(`[pageerror] ${e.message}`));
+      page.on("response", (r) => r.status() >= 300 && console.log(`[resp ${r.status()}] ${r.url()}`));
+    }
     let asked = false;
     await page.exposeFunction("__asked", () => (asked = true));
     await page.addInitScript(() => {
