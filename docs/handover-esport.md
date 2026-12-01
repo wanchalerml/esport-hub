@@ -75,7 +75,13 @@
 - สถานะไลฟ์: Twitch EventSub webhook (stream.online/offline) + ตรวจลายเซ็น (`TWITCH_EVENTSUB_SECRET`) · YouTube ห้าม search API → วิธีประหยัด (เช่น RSS/feeds ของช่อง หรือ videos.list เฉพาะช่องที่เชื่อม ผ่าน cron เดิม ≤ 40 ภายนอก/รอบ) อธิบายในรายงาน
 - ป้าย 🔴 ที่โปรไฟล์/รายชื่อสมาชิก/ห้องเซิร์ฟเวอร์ (แอดมินเลือกห้องประกาศ)/หน้าเกม · player ฝัง (parent=arena.aaiixz.com · CSP frame-src เฉพาะ player.twitch.tv + www.youtube-nocookie.com) · TikTok = ลิงก์ออก
 - ความปลอดภัย: ป้ายไลฟ์ของวัยรุ่นเห็นเฉพาะเพื่อน/เซิร์ฟเวอร์เดียวกัน · รายงานไลฟ์ได้ · ไม่โชว์ mature ให้วัยรุ่น · ยกเลิกเชื่อม = ลบโทเคนทันที · อัปเดตร่าง /privacy (Twitch/YouTube เป็นผู้รับข้อมูลเมื่อผู้ใช้เลือกเชื่อม · ข้อเท็จจริงเท่านั้น) + legal-pack
-- Premium/Go Live ในแอป = ยังไม่ทำ รอ #อนุญาต
+- Premium/Go Live ในแอป → ดู #esport-premium ด้านล่าง
+
+**#esport-premium (เส้นเงิน · Kelvin #อนุญาต 2 ธ.ค. 00:13) — งานสุดท้ายของคิว ทำหลัง PR-S · PR แยก ห้ามรวม · รายงาน #esport-premium-r1**
+- สเปกเต็ม: แผน https://claude.ai/artifact/45wM5GYmCqfpsWNoUoMcwv หัวข้อ "Premium"
+- Arena Plus 59 บ/เดือน (ป้าย/กรอบ/แบนเนอร์/สีชื่อ/สถานะ · สติกเกอร์พิเศษ · กลุ่มแชท 25 คน · 1080p ในสาย โควตา 10 GB/เดือน = PREMIUM_VIDEO ต่อผู้ใช้) · Streamer Pack 299 บ = 100 ชม.-คนดู Go Live ในแอป ≤ 50 คนดู/ไลฟ์ (1080p นับ 2 เท่า · หมดแล้วหยุด ไม่ตัดเงินเพิ่ม) · Server Boost 99 บ/เดือน (ลิงก์เชิญสวย/แบนเนอร์/ห้องเสียงคุณภาพสูง · รูปเก็บ DO ไม่ใช้ R2) · ขายทั่วโลก ผู้ซื้อ ≥ 18
+- กฎเส้นเงิน: `PREMIUM_SALES_ENABLED=0` บน production (ปุ่มซื้อซ่อน) · ทดสอบ Stripe test mode บน preview เท่านั้น · เปิดสิทธิ์จาก webhook ที่ตรวจลายเซ็นแล้วเท่านั้น + idempotent (event id ไม่ซ้ำ) · ห้ามเก็บเลขบัตร · ไม่มีเหรียญ/โทเคนโอนได้/กาชา · < 18 ซื้อไม่ได้ (ตรวจฝั่ง server) · ยกเลิกต่ออายุเองได้ง่าย · Premium ข้ามกฎความปลอดภัยไม่ได้ (teen-by-default/บล็อก/18+/relay) · ทางรับเงิน Stripe Managed Payments หรือ Bisedd รอ KOOL review → ออกแบบ adapter สลับได้ · key/secret อยู่ใน Worker secrets เท่านั้น
+- test เส้นเงินครบ: webhook ลายเซ็นปลอม · ซ้ำ · คืนเงิน (ถอนสิทธิ์) · หมดอายุ · โควตาหมด · < 18 · flag ปิด · ห้าม merge/deploy เอง — ต้อง `#review` ผ่าน KOOL + Kelvin สั่ง
 
 ## เฟส 1 เทียบแผนทีละข้อ (#esport-p1 · 1 ธ.ค. 2569)
 | # | ข้อในแผน | สถานะ | หน้า / ที่อยู่ |
