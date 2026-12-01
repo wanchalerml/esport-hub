@@ -49,6 +49,7 @@ import * as S from "./services/servers";
 import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
 import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
 import { preflight, withSecurity } from "./security";
+import * as PS from "./services/profile-settings";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
 interface Route {
@@ -289,6 +290,32 @@ on("POST", "/api/friends/requests/:id/cancel", async (st, _r, p) => (await F.can
 on("DELETE", "/api/friends/:uid", async (st, _r, p) => (await F.unfriend(st.ctx, p.uid), ok()));
 on("POST", "/api/friends/link/rotate", async (st) => json(await F.rotateFriendLink(st.ctx)));
 on("PUT", "/api/friends/link", async (st, req) => json(await F.setFriendLinkEnabled(st.ctx, (await body<{ enabled: boolean }>(req)).enabled === true)));
+// #esport-profile: ตั้งค่าโปรไฟล์ + ความเป็นส่วนตัว
+on("GET", "/api/me/profile", async (st) => json(await PS.myProfileSettings(st.ctx)));
+on("PATCH", "/api/me/profile", async (st, req) => json(await PS.updateProfileDetails(st.ctx, await body<PS.ProfileDetails>(req))));
+on("PUT", "/api/me/username", async (st, req) => json(await PS.changeUsername(st.ctx, String((await body<{ username: string }>(req)).username ?? ""))));
+on("PUT", "/api/me/avatar-mode", async (st, req) => json(await PS.setAvatarMode(st.ctx, String((await body<{ mode: string }>(req)).mode ?? ""))));
+on("POST", "/api/me/avatar", async (st, req) => json(await PS.uploadAvatar(st.ctx, await req.arrayBuffer())));
+on("DELETE", "/api/me/avatar", async (st) => json(await PS.deleteAvatar(st.ctx)));
+on("PUT", "/api/me/game-handles/:game", async (st, req, p) => {
+  const b = await body<{ handle: string | null; visibility: string }>(req);
+  return json(await PS.setGameHandle(st.ctx, p.game, b.handle ?? null, String(b.visibility ?? "friends")));
+});
+on("PUT", "/api/me/privacy", async (st, req) => json(await PS.setPrivacy(st.ctx, await body<PS.PrivacyPatch>(req))));
+on("GET", "/api/profiles/:id", async (st, req, p) => json(await PS.profileView(st.ctx, p.id, { asStranger: new URL(req.url).searchParams.get("as") === "public" })));
+// รูปโปรไฟล์ = URL ลับ + cache สาธารณะ (แบบรูปแนบ /m/ → Cloudflare CSAM Scanning Tool สแกนได้)
+on("GET", "/m/a/:token", async (_st, req, p, env) => {
+  const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+  const hit = cache ? await cache.match(req).catch(() => undefined) : undefined;
+  if (hit) return hit;
+  const a = await PS.avatarByToken(env.DB, p.token);
+  if (!a) throw notFound();
+  const res = new Response(a.data, {
+    headers: { "Content-Type": a.mime, "Cache-Control": "public, max-age=86400, immutable", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline", "X-Robots-Tag": "noindex" },
+  });
+  if (cache) await cache.put(req, res.clone()).catch(() => {});
+  return res;
+});
 on("PUT", "/api/me/friend-policy", async (st, req) => (await F.setFriendPolicy(st.ctx, String((await body<{ policy: string }>(req)).policy ?? "")), ok()));
 
 // ───────── DM / บล็อก ─────────
