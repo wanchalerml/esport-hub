@@ -13,6 +13,7 @@ import { callNeedsRelay, isRelayCandidate, relayAvailable, sanitizeRelaySdp } fr
 import { utcDay } from "@/server/usage";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
+import { deliver, messageRecipients, PUSH_BUDGET, pushKeys } from "@/server/services/push";
 import { blockedHost, loadSafetyLists, maskProfanity } from "@/server/safety/filter";
 import {
   ATTACHMENT_MIME,
@@ -48,6 +49,8 @@ const MAX_CONTENT = 4000;
 const MAX_ATTACHMENTS = 10;
 const HISTORY_PAGE = 50;
 const FLUSH_DELAY_MS = 15_000;
+/** แจ้งเตือน push: รวบส่งหลังข้อความ ~1.5 วิ (#esport-discordlike PR-A) */
+const PUSH_DELAY_MS = 1_500;
 const RATE_WINDOW_MS = 10_000;
 const RATE_MAX = 15;
 const RATE_MAX_NEW = 5; // บัญชีใหม่ < 24 ชม.
@@ -99,6 +102,7 @@ export class ChatRoom extends DurableObject<Env> {
       );
       CREATE UNIQUE INDEX IF NOT EXISTS messages_nonce ON messages (author_id, nonce) WHERE nonce IS NOT NULL;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS push_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, author TEXT NOT NULL, target TEXT, content TEXT, created_at INTEGER NOT NULL);
       -- รูปแนบสำรองเมื่อยังไม่เปิด R2 (#esport-p1) · key เดียวกับ R2
       -- ห้องเสียงกลุ่ม (channel): ผู้ร่วม + track ที่ส่งขึ้น SFU (#esport-p2)
       CREATE TABLE IF NOT EXISTS voice (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, joined_at INTEGER NOT NULL, tracks TEXT NOT NULL DEFAULT '[]');
@@ -344,6 +348,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.setLastPreview({ id, author: userId, text: preview });
     // นับข้อความต่อเกม (#esport-p3): สะสมใน DO แล้วเขียน D1 ครั้งเดียวตอน alarm
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
+    await this.queuePush("msg", userId, null, preview);
     await this.scheduleFlush();
     return m;
   }
@@ -600,6 +605,7 @@ export class ChatRoom extends DurableObject<Env> {
       this.setCall({ id: msg.callId, caller: userId, callee: peer, video, relay, state: "ringing", at: Date.now() });
       this.sendTo(userId, { t: "call", action: "limits", callId: msg.callId, relay, video });
       this.sendTo(peer, { t: "call", action: "invite", callId: msg.callId, from: userId, video });
+      await this.queuePush("call", userId, peer, video ? "video" : "audio");
       this.sendTo(peer, { t: "call", action: "limits", callId: msg.callId, relay, video });
       return;
     }
@@ -827,13 +833,87 @@ export class ChatRoom extends DurableObject<Env> {
   // ───────── หน่วงรวบการเขียน last_message_at ลง D1 (ประหยัดโควตาเขียนของ Free) ─────────
 
   private async scheduleFlush() {
-    if ((await this.ctx.storage.getAlarm()) === null) {
-      await this.ctx.storage.setAlarm(Date.now() + FLUSH_DELAY_MS);
-    }
+    const due = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'flush_due'").toArray()[0];
+    if (!due) this.sql.exec("INSERT INTO meta (key, value) VALUES ('flush_due', ?)", String(Date.now() + FLUSH_DELAY_MS));
+    await this.armAlarm();
+  }
+
+  /** alarm เดียวของ DO = เวลาที่เร็วที่สุดระหว่าง push ที่รอส่ง กับรอบเขียน D1 */
+  private async armAlarm() {
+    const due = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'flush_due'").toArray()[0]?.value ?? 0);
+    const push = this.sql.exec<{ t: number | null }>("SELECT min(created_at) AS t FROM push_outbox").toArray()[0]?.t;
+    const times = [due || Infinity, push ? push + PUSH_DELAY_MS : Infinity];
+    const next = Math.min(...times);
+    if (next === Infinity) return;
+    const cur = await this.ctx.storage.getAlarm();
+    if (cur === null || cur > next) await this.ctx.storage.setAlarm(Math.max(next, Date.now() + 50));
   }
 
   async alarm() {
-    await this.flushNow();
+    const hadPush = (this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM push_outbox").toArray()[0]?.n ?? 0) > 0;
+    await this.sendPushes();
+    const due = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'flush_due'").toArray()[0]?.value ?? 0);
+    // alarm นี้ตั้งไว้เพื่อ flush (ไม่มี push ค้าง) หรือถึงเวลา flush แล้ว
+    if (due && (!hadPush || due <= Date.now() + 100)) {
+      this.sql.exec("DELETE FROM meta WHERE key = 'flush_due'");
+      await this.flushNow();
+    }
+    await this.armAlarm();
+  }
+
+  // ═════════════════════ แจ้งเตือน push (#esport-discordlike PR-A) ═════════════════════
+
+  private async queuePush(kind: "msg" | "call", author: string, target: string | null, content: string | null) {
+    if (!this.room || !pushKeys(this.env)) return;
+    this.sql.exec("INSERT INTO push_outbox (kind, author, target, content, created_at) VALUES (?, ?, ?, ?, ?)", kind, author, target, content, Date.now());
+    await this.armAlarm();
+  }
+
+  /** ส่งรวบ ≤ PUSH_BUDGET ต่อรอบ · เหลือ = รอบถัดไป · คนที่เปิดห้องอยู่ = ไม่ต้องแจ้ง */
+  private async sendPushes() {
+    const room = this.room;
+    if (!room) return;
+    let budget = PUSH_BUDGET;
+    const jobs = this.sql.exec<{ id: number; kind: string; author: string; target: string | null; content: string | null }>("SELECT * FROM push_outbox ORDER BY id LIMIT 20").toArray();
+    if (!jobs.length) return;
+    const here = new Set(this.online(undefined, true));
+    const names = new Map<string, string>();
+    const nameOf = async (uid: string) => {
+      if (!names.has(uid)) {
+        const r = await this.env.DB.prepare("SELECT display_name, username FROM profiles WHERE id = ?").bind(uid).first<{ display_name: string | null; username: string | null }>();
+        names.set(uid, r?.display_name || (r?.username ? `@${r.username}` : "AaiixZ Arena"));
+      }
+      return names.get(uid)!;
+    };
+    const roomTitle = await this.pushRoomTitle(room);
+    for (const j of jobs) {
+      if (budget <= 0) break;
+      const users =
+        j.kind === "call"
+          ? j.target ? [j.target] : []
+          : (await messageRecipients(this.env.DB, room, j.author, j.content)).filter((u) => !here.has(u));
+      const who = await nameOf(j.author);
+      budget -= await deliver(this.env, {
+        users,
+        room,
+        title: roomTitle ? `${who} · ${roomTitle}` : who,
+        body: j.kind === "call" ? (j.content === "video" ? "📹" : "📞") : (j.content ?? ""),
+        url: `/c/${encodeURIComponent(room)}`,
+        urgent: j.kind === "call" || room.startsWith("dm:"),
+        ttl: j.kind === "call" ? 30 : 86400,
+      }, budget);
+      this.sql.exec("DELETE FROM push_outbox WHERE id = ?", j.id);
+    }
+  }
+
+  private async pushRoomTitle(room: string): Promise<string | null> {
+    const [kind, id] = room.split(":");
+    if (kind === "channel") {
+      const r = await this.env.DB.prepare("SELECT c.name, s.name AS server FROM channels c JOIN servers s ON s.id = c.server_id WHERE c.id = ?").bind(id).first<{ name: string; server: string }>();
+      return r ? `#${r.name} (${r.server})` : null;
+    }
+    const r = await this.env.DB.prepare("SELECT is_group, name FROM dm_threads WHERE id = ?").bind(id).first<{ is_group: number; name: string | null }>();
+    return r?.is_group ? r.name ?? null : null;
   }
 
   async flushNow() {

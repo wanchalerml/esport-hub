@@ -6,6 +6,7 @@ import { isFollowing, peerReadAt } from "@/server/services/chats";
 import { roomInfo } from "@/server/services/directory";
 import { relationWith } from "@/server/services/friends";
 import { listStickerPacks } from "@/server/services/stickers";
+import { isMuted } from "@/server/services/push";
 import { MainNav } from "@/components/MainNav";
 import { ChatPane } from "./ChatPane";
 import { ChatRoomClient } from "./ChatRoomClient";
@@ -45,6 +46,7 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
         packs={packs}
         peer={peer}
         following={info.kind === "channel" ? await isFollowing(ctx, room) : false}
+        muted={await isMuted(ctx, room)}
       />
     </div>
   );

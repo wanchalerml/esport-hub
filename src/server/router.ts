@@ -50,6 +50,7 @@ import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
 import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
 import { preflight, withSecurity } from "./security";
 import * as PS from "./services/profile-settings";
+import * as Push from "./services/push";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
 interface Route {
@@ -290,6 +291,16 @@ on("POST", "/api/friends/requests/:id/cancel", async (st, _r, p) => (await F.can
 on("DELETE", "/api/friends/:uid", async (st, _r, p) => (await F.unfriend(st.ctx, p.uid), ok()));
 on("POST", "/api/friends/link/rotate", async (st) => json(await F.rotateFriendLink(st.ctx)));
 on("PUT", "/api/friends/link", async (st, req) => json(await F.setFriendLinkEnabled(st.ctx, (await body<{ enabled: boolean }>(req)).enabled === true)));
+// #esport-discordlike PR-A: แจ้งเตือน push
+on("GET", "/api/push", async (st) => json(await Push.pushStatus(st.ctx)));
+on("POST", "/api/push/subscriptions", async (st, req) => json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req))));
+on("DELETE", "/api/push/subscriptions", async (st, req) => json(await Push.unsubscribe(st.ctx, String((await body<{ endpoint: string }>(req)).endpoint ?? ""))));
+on("PUT", "/api/push/prefs", async (st, req) => json(await Push.setHideContent(st.ctx, !!(await body<{ hide_content: boolean }>(req)).hide_content)));
+on("GET", "/api/push/mutes/:room", async (st, _req, p) => json({ muted: await Push.isMuted(st.ctx, decodeURIComponent(p.room)) }));
+on("PUT", "/api/push/mutes/:room", async (st, req, p) => {
+  const b = await body<{ minutes?: number | null; muted: boolean }>(req);
+  return json(await Push.setMute(st.ctx, decodeURIComponent(p.room), b.muted ? (b.minutes ?? null) : false));
+});
 // #esport-profile: ตั้งค่าโปรไฟล์ + ความเป็นส่วนตัว
 on("GET", "/api/me/profile", async (st) => json(await PS.myProfileSettings(st.ctx)));
 on("PATCH", "/api/me/profile", async (st, req) => json(await PS.updateProfileDetails(st.ctx, await body<PS.ProfileDetails>(req))));

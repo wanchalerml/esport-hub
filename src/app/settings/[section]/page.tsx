@@ -13,6 +13,7 @@ import { listMyReports } from "@/server/services/reports";
 import { FriendPolicy } from "../FriendPolicy";
 import { GamePrefs } from "../GamePrefs";
 import { PrivacyForm } from "../PrivacyForm";
+import { PushSettings } from "../PushSettings";
 import { ProfileForm } from "../ProfileForm";
 import { SafetySettings } from "../SafetySettings";
 import { SettingsClient } from "../SettingsClient";
@@ -51,7 +52,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
       </>
     );
   } else if (section === "notifications") {
-    body = <p className="card help">{u.notificationsSoon}</p>;
+    body = <PushSettings u={u} />;
   } else if (section === "language") {
     const zones = await listZones(ctx);
     body = (

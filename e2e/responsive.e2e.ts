@@ -104,7 +104,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
         await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
         const page = await ctx.newPage();
         const room = (r: string) => `/c/${encodeURIComponent(r)}`;
-        const paths = ["/home", "/friends", "/servers", `/s/${d.server}`, "/games", "/settings", "/settings/profile", "/settings/privacy", "/settings/account", "/admin", room(d.dm), room(d.group)];
+        const paths = ["/home", "/friends", "/servers", `/s/${d.server}`, "/games", "/settings", "/settings/profile", "/settings/privacy", "/settings/notifications", "/settings/account", "/admin", room(d.dm), room(d.group)];
         for (const path of paths) {
           await page.goto(path);
           await check(page, path, viewport.width);
