@@ -31,7 +31,7 @@ export function GamePrefs({ u, zone, names, playing, favorites }: { u: UI; zone:
         </div>
       </div>
       <div>
-        <strong style={{ fontSize: 14 }}>{u.favoriteGames}</strong> <span className="help">{u.gameLimit.replace("{n}", "5")}</span>
+        <strong style={{ fontSize: 14 }}>{u.favoriteGames}</strong>
         <div style={{ marginTop: 6 }}>
           <GamePicker
             u={u}

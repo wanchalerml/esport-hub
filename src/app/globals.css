@@ -337,3 +337,4 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
   .gp-sheet { align-items: center; }
   .gp-panel { border-radius: 18px; max-height: 80dvh; }
 }
+.gp-panel .section-title { text-transform: none; letter-spacing: 0; }
