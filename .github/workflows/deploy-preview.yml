@@ -45,3 +45,19 @@ jobs:
           npx wrangler deploy 2>&1 | tee deploy.log
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           echo "- Preview: $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+        id: d
+      # ตรวจหน้าเว็บหลัง deploy (sandbox ของแชท DEV เข้า workers.dev ไม่ได้ → ดูผลในสรุป workflow)
+      - if: steps.s.outputs.skip != '1' && steps.d.outputs.url != ''
+        name: Smoke test
+        run: |
+          sleep 5
+          echo "### Smoke test ${{ steps.d.outputs.url }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "| path | status | ms |" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- | --- |" | tee -a "$GITHUB_STEP_SUMMARY"
+          for p in / /login /games /privacy /terms /guidelines /waitlist /settings /admin /preview-login /api/zones /api/auth/session /api/auth/preview-login /api/games/ranking; do
+            r=$(curl -s -o /dev/null -w "%{http_code} %{time_total}" --max-time 20 "${{ steps.d.outputs.url }}$p" || echo "ERR 0")
+            set -- $r
+            echo "| $p | $1 | $(awk "BEGIN{printf \"%d\", $2*1000}") |" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          echo "preview-login: $(curl -s --max-time 20 "${{ steps.d.outputs.url }}/api/auth/preview-login")" | tee -a "$GITHUB_STEP_SUMMARY"

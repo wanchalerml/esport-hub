@@ -53,6 +53,8 @@ export interface Env {
   BETA_MODE?: string;
   /** อีเมล super admin คั่นด้วย , (ล็อกอินอีเมลนี้ = super admin อัตโนมัติ) */
   SUPER_ADMIN_EMAILS?: string;
+  /** ล็อกอินทดสอบเฉพาะ preview (workers.dev) — Worker secret · production ปิดเสมอ */
+  PREVIEW_LOGIN_SECRET?: string;
   /** ชื่อ header ที่ Transform Rule ใส่ source port ของผู้ใช้ (ไม่ตั้ง = ไม่เก็บ port) */
   TRAFFIC_PORT_HEADER?: string;
   /** "1" = รูปแนบใช้ URL สุ่มที่ cache ได้ (ให้ CSAM Scanning Tool สแกน) — ดู docs/gate-b-checklist.md */

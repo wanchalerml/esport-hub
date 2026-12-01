@@ -127,6 +127,12 @@
   PDPA: `room_history` จำห้องที่ออก/ถูกเตะ/ถูกแบน/ออกกลุ่ม DM/ห้องถูกลบ (ก่อนลบห้องอ่านรายชื่อผู้เขียนจาก DO) → ดาวน์โหลด/ลบข้อความครบ · ไฟล์ดาวน์โหลดมีแต่ข้อความเรา + ชื่อห้อง/เวลา
   · หลัง deploy จริง: ตรวจ `/m/*` ได้ `cf-cache-status: HIT` และถูกสแกน ถ้าไม่ → ทางเลือก B (รอ Kelvin อนุมัติ R2)
 
+## Preview (#esport-preview · 1 ธ.ค. 2569)
+- URL: https://esport-hub-preview.wanchalerml7.workers.dev (Worker `esport-hub-preview`, D1 `esport-hub`, cron `17 * * * *` ลงได้ ไม่เกินโควตา cron) · R2 ปิด (รูปเก็บใน DO)
+- deploy: push branch `claude/**` (ที่แก้โค้ด) หรือ Actions → Deploy preview → Run workflow · ผล smoke test อยู่ในสรุป workflow (sandbox ของ DEV เข้า workers.dev ไม่ได้)
+- บัญชีทดสอบ: `/preview-login` (อีเมลอะไรก็ได้ + `PREVIEW_LOGIN_SECRET`) — เปิดเมื่อตั้ง Worker secret บน **esport-hub-preview เท่านั้น** (≥ 24 ตัว) · host aaiixz.com / SITE_URL aaiixz.com = ปิดเสมอ · บันทึก admin_audit
+- preview ไม่ได้ตั้ง BETA_MODE (สมัครไม่ต้องใช้โค้ด) · แอดมิน = ตั้ง `SUPER_ADMIN_EMAILS` บน preview เป็นอีเมลทดสอบ แล้วเข้า /preview-login ด้วยอีเมลนั้น
+
 ## ขีดจำกัด Free ที่ต้องระวัง
 - Workers: 100k คำขอ/วัน **ต่อบัญชี** (รวม Worker ทุกตัวและ Pages Functions ของ rrevx ถ้าอยู่บัญชีเดียวกัน) · **CPU 10 ms/คำขอ** — หน้า SSR ของ Next อาจเกินบางครั้ง (ยังไม่ได้วัดบน Workers จริง) ถ้าเกินบ่อยจะเห็น error 1102
 - D1: อ่าน 5M แถว/วัน เขียน 100k แถว/วัน 5 GB · DO: 100k คำขอ/วัน เฉพาะแบบ SQLite · R2: 10 GB · GitHub Actions (private): 2,000 นาที/เดือน

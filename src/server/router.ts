@@ -6,6 +6,7 @@ import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireR
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
 import { consumeEmailToken, requestEmailLink } from "./auth/email";
 import { createSession, destroySession } from "./auth/session";
+import { previewLogin, previewLoginEnabled } from "./auth/preview-login";
 import { exportTraffic, recordSessionEnd, recordSessionStart, syncSuperAdmin } from "./safety/traffic";
 import { isNewAccount } from "./safety/limits";
 import * as Mod from "./services/moderation";
@@ -136,6 +137,16 @@ on("GET", "/api/auth/email/verify", async (st, req) => {
   } catch {
     return redirect("/login?error=link_invalid");
   }
+});
+// ล็อกอินทดสอบเฉพาะ preview (ไม่มี OAuth/Resend) — ปิดเสมอบน arena.aaiixz.com
+on("GET", "/api/auth/preview-login", async (st, req) => json({ enabled: previewLoginEnabled(st.ctx.env, new URL(req.url).host) }));
+on("POST", "/api/auth/preview-login", async (st, req) => {
+  const b = await body<{ email?: string; secret?: string; next?: string }>(req);
+  const userId = await previewLogin(st.ctx, req, b);
+  const res = await afterLogin(st.ctx, userId, typeof b.next === "string" && b.next.startsWith("/") && !b.next.startsWith("//") ? b.next : "/", req);
+  const h = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
+  for (const c of res.headers.getSetCookie()) h.append("Set-Cookie", c);
+  return new Response(JSON.stringify({ next: res.headers.get("Location") }), { headers: h });
 });
 on("POST", "/api/auth/logout", async (st) => {
   await recordSessionEnd(st.ctx, st.token);
