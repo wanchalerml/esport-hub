@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/AppShell";
+import { InstallRow } from "@/components/Install";
 import { L } from "@/components/L";
 import { myFriendPolicy } from "@/server/services/friends";
 import { FriendPolicy } from "./FriendPolicy";
@@ -39,6 +40,7 @@ export default async function SettingsPage() {
       <section className="card stack" style={{ marginTop: 12 }}>
         <FriendPolicy u={u} initial={policy} />
       </section>
+      <InstallRow u={u} />
       <SafetySettings u={u} />
       {me.is_app_admin && (
         <L href="/admin" className="btn" style={{ marginTop: 12 }}>

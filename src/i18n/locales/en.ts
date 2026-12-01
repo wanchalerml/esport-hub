@@ -389,4 +389,13 @@ export const u: UI = {
     daily_limit: "You've reached today's request limit. Try again tomorrow",
     parental_consent_required: "Parental consent is required first",
   },
+  // ───── #esport-install ─────
+  installApp: "Install app",
+  installBannerText: "Install AaiixZ Arena on your home screen — opens fast, works like an app",
+  installIosStep1: "Tap the Share button in Safari's toolbar",
+  installIosStep2: "Choose \"Add to Home Screen\", then tap Add",
+  installInApp: "Apps like LINE, Facebook or Messenger can't install it — copy the link, open it in Chrome or Safari, then tap Install again",
+  installManual: "Open your browser menu and choose \"Install app\" or \"Add to Home screen\"",
+  installDone: "Installed",
+  close: "Close",
 };

@@ -391,4 +391,13 @@ export const u: UI = {
     daily_limit: "今天的请求次数已用完，请明天再试",
     parental_consent_required: "需要先获得家长同意",
   },
+  // ───── #esport-install ─────
+  installApp: "安装应用",
+  installBannerText: "把 AaiixZ Arena 安装到主屏幕，打开更快，用起来像应用",
+  installIosStep1: "点按 Safari 工具栏中的“分享”按钮",
+  installIosStep2: "选择“添加到主屏幕”，然后点按“添加”",
+  installInApp: "在 LINE、Facebook、Messenger 等应用内无法安装——请复制链接，在 Chrome 或 Safari 中打开后再点安装",
+  installManual: "打开浏览器菜单，选择“安装应用”或“添加到主屏幕”",
+  installDone: "已安装",
+  close: "关闭",
 };

@@ -127,6 +127,11 @@
   PDPA: `room_history` จำห้องที่ออก/ถูกเตะ/ถูกแบน/ออกกลุ่ม DM/ห้องถูกลบ (ก่อนลบห้องอ่านรายชื่อผู้เขียนจาก DO) → ดาวน์โหลด/ลบข้อความครบ · ไฟล์ดาวน์โหลดมีแต่ข้อความเรา + ชื่อห้อง/เวลา
   · หลัง deploy จริง: ตรวจ `/m/*` ได้ `cf-cache-status: HIT` และถูกสแกน ถ้าไม่ → ทางเลือก B (รอ Kelvin อนุมัติ R2)
 
+## ปุ่มติดตั้งแอป (#esport-install · Kelvin 1 ธ.ค. 2569 23:42)
+- `src/components/Install.tsx` + `src/lib/install.ts`: เก็บ beforeinstallprompt ตั้งแต่โหลดหน้า (import ผ่าน RegisterSW) · แถบบน /home (ปิดได้ จำ 7 วันใน localStorage) · ไอคอน 📲 ใน header หลังล็อกอิน · แถวใน /settings (แสดงเสมอ)
+- Android/Chrome/Edge/Samsung = prompt() · iPhone/iPad Safari = คำแนะนำ แชร์ → เพิ่มไปยังหน้าจอโฮม · LINE/Facebook/Messenger/IG/TikTok in-app = ให้เปิดใน Chrome/Safari + ปุ่มคัดลอกลิงก์ · ติดตั้งแล้ว (standalone/appinstalled) = ซ่อน · ไม่มีในหน้า login/onboarding
+- ไอคอนแอป "AZ" ชั่วคราว: เปลี่ยนที่ `scripts/make-icons.py` หรือวางไฟล์ `public/icons/icon-192.png` (192×192), `icon-512.png` (512×512), `icon-512-maskable.png` (512×512 โลโก้อยู่ในวงกลมกลาง 80%) PNG พื้นทึบ
+
 ## เพดานสมัครต่อ IP + Waitlist (#esport-signup-cap · 1 ธ.ค. 2569)
 - สร้างบัญชีใหม่ได้ ≤ `SIGNUP_PER_IP_DAY` (ค่าเริ่มต้น 10) ต่อ IP ต่อ 24 ชม. ทุกช่องทาง (Google/Discord/ลิงก์อีเมล) · ตรวจใน `loginWithIdentity` ก่อนสร้างบัญชี · ล็อกอินบัญชีเดิมไม่ถูกกั้น
 - เก็บ sha256(IP) + เวลา ใน `signup_ips` (migration 0010) ไม่ผูกบัญชี · cron ลบเกิน 2 วัน · เกินเพดาน = /login?error=signup_ip_limit (ข้อความ 5 ภาษา)

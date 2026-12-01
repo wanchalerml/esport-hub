@@ -1,5 +1,6 @@
 import { getDict } from "@/i18n/server";
 import { L } from "./L";
+import { InstallIcon } from "./Install";
 import { LangSwitch } from "./LangSwitch";
 
 type Tab = "chats" | "friends" | "servers" | "games" | "settings" | null;
@@ -35,6 +36,7 @@ export async function AppShell({
       <header className="app-top">
         {back ? <L href={back} className="back" aria-label="back">←</L> : <span className="brand-sm">{t.appName}</span>}
         <h1 className="app-title">{title}</h1>
+        <InstallIcon u={u} />
         <LangSwitch locale={locale} label={t.language} />
       </header>
       <main className={wide ? "app-main wide" : "app-main"}>{children}</main>

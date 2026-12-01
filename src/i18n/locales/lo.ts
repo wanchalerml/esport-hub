@@ -391,4 +391,13 @@ export const u: UI = {
     daily_limit: "ສົ່ງຄຳຂໍຄົບຈຳນວນມື້ນີ້ແລ້ວ ລອງໃໝ່ມື້ອື່ນ",
     parental_consent_required: "ຕ້ອງລໍຖ້າຜູ້ປົກຄອງຍິນຍອມກ່ອນ",
   },
+  // ───── #esport-install ─────
+  installApp: "ຕິດຕັ້ງແອັບ",
+  installBannerText: "ຕິດຕັ້ງ AaiixZ Arena ໄວ້ໜ້າຈໍ ເປີດໄວ ໃຊ້ງ່າຍຄືແອັບ",
+  installIosStep1: "ກົດປຸ່ມແບ່ງປັນ ທີ່ແຖບລຸ່ມຂອງ Safari",
+  installIosStep2: "ເລືອກ \"ເພີ່ມໃສ່ໜ້າຈໍໂຮມ\" ແລ້ວກົດ ເພີ່ມ",
+  installInApp: "ແອັບນີ້ (ເຊັ່ນ LINE, Facebook, Messenger) ຕິດຕັ້ງບໍ່ໄດ້ — ສຳເນົາລິ້ງໄປເປີດໃນ Chrome ຫຼື Safari ແລ້ວກົດຕິດຕັ້ງອີກຄັ້ງ",
+  installManual: "ເປີດເມນູຂອງເບຣົາເຊີ ແລ້ວເລືອກ \"ຕິດຕັ້ງແອັບ\" ຫຼື \"ເພີ່ມໃສ່ໜ້າຈໍຫຼັກ\"",
+  installDone: "ຕິດຕັ້ງແລ້ວ",
+  close: "ປິດ",
 };

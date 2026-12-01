@@ -390,6 +390,15 @@ export const u = {
     daily_limit: "ส่งคำขอครบจำนวนวันนี้แล้ว ลองใหม่พรุ่งนี้",
     parental_consent_required: "ต้องรอผู้ปกครองยินยอมก่อน",
   } as Record<string, string>,
+  // ───── #esport-install ─────
+  installApp: "ติดตั้งแอป",
+  installBannerText: "ติดตั้ง AaiixZ Arena ไว้บนหน้าจอ เปิดเร็ว ใช้ง่ายเหมือนแอป",
+  installIosStep1: "กดปุ่มแชร์ ที่แถบล่างของ Safari",
+  installIosStep2: "เลือก \"เพิ่มไปยังหน้าจอโฮม\" แล้วกด เพิ่ม",
+  installInApp: "แอปนี้ (เช่น LINE, Facebook, Messenger) ติดตั้งไม่ได้ — คัดลอกลิงก์ไปเปิดใน Chrome หรือ Safari แล้วกดติดตั้งอีกครั้ง",
+  installManual: "เปิดเมนูของเบราว์เซอร์ แล้วเลือก \"ติดตั้งแอป\" หรือ \"เพิ่มไปยังหน้าจอหลัก\"",
+  installDone: "ติดตั้งแล้ว",
+  close: "ปิด",
 };
 
 export type Dict = typeof t;
