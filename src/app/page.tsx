@@ -1,5 +1,6 @@
 import { L as Link } from "@/components/L";
 import { Header } from "@/components/Header";
+import { Logo } from "@/components/Logo";
 import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { isBeta } from "@/server/services/safety-admin";
@@ -14,6 +15,7 @@ export default async function Landing() {
     <main className="wrap">
       <Header />
       <section className="card stack">
+        <Logo size={96} className="hero-logo" />
         <h1 style={{ margin: 0 }}>{t.appName}</h1>
         <p style={{ margin: 0, color: "var(--muted)" }}>{t.tagline}</p>
         <Link className="btn btn-primary" href="/login">{t.getStarted}</Link>

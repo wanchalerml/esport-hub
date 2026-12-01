@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { UI } from "@/i18n/ui";
+import { Logo } from "./Logo";
 import { BANNER_KEY, installMode, showBanner, type InstallMode } from "@/lib/install";
 
 type BIP = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
@@ -79,7 +80,7 @@ function Guide({ u, kind, onClose }: { u: UI; kind: "ios" | "inapp" | "manual"; 
     <div className="install-sheet" role="dialog" aria-modal="true" aria-label={u.installApp} onClick={onClose}>
       <div className="card stack" onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          <img src="/icons/icon-192.png" alt="" width={48} height={48} style={{ borderRadius: 12 }} />
+          <Logo size={48} />
           <strong>{u.installApp}</strong>
         </div>
         {kind === "ios" && (
@@ -127,7 +128,7 @@ export function InstallBanner({ u }: { u: UI }) {
     <>
       {showBanner(mode, dismissedAt, Date.now()) && (
         <div className="install-banner" role="region" aria-label={u.installApp}>
-          <img src="/icons/icon-192.png" alt="" width={36} height={36} />
+          <Logo size={36} />
           <span className="grow">{u.installBannerText}</span>
           <button className="btn-sm primary" onClick={install}>{u.installApp}</button>
           <button
@@ -172,7 +173,7 @@ export function InstallRow({ u }: { u: UI }) {
   return (
     <section className="card stack install-row" style={{ marginTop: 12 }}>
       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        <img src="/icons/icon-192.png" alt="" width={40} height={40} style={{ borderRadius: 10 }} />
+        <Logo size={40} />
         <strong className="grow">{u.installApp}</strong>
         {mode === "installed" ? <span className="help">✓ {u.installDone}</span> : <button className="btn-sm primary" onClick={install}>{u.installApp}</button>}
       </div>
