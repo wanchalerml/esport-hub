@@ -13,7 +13,7 @@ const out = join(dir, "l.mjs");
 await build({
   stdin: {
     contents: `export * from "./src/legal/docs.ts"; export * from "./src/consent/texts.ts"; export * from "./src/consent/emails.ts";
-      export { uiDict } from "./src/i18n/ui.ts"; export { dictionaries } from "./src/i18n/dict.ts";`,
+      export * as TH from "./src/i18n/locales/th.ts"; export * as EN from "./src/i18n/locales/en.ts";`,
     resolveDir: process.cwd(),
     loader: "ts",
   },
@@ -28,8 +28,8 @@ const m = await import(pathToFileURL(out).href);
 
 const L = [];
 const q = (s) => s.split("\n").map((x) => `> ${x}`).join("\n");
-const ui = m.uiDict;
-const dict = m.dictionaries;
+const ui = { th: m.TH.u, en: m.EN.u };
+const dict = { th: m.TH.t, en: m.EN.t };
 
 L.push(`### 3.1 ข้อความยินยอมผู้ปกครอง (หน้า /consent/parent) — เวอร์ชัน \`${m.CURRENT_CONSENT_VERSION}\` (ใช้อยู่)`);
 L.push(`แถบบนหน้า: TH “${dict.th.draftBanner}” · EN “${dict.en.draftBanner}”`);

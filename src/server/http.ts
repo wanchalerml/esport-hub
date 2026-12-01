@@ -81,3 +81,13 @@ export async function readJson<T>(req: Request): Promise<T> {
     throw new AppError("bad_json", 400);
   }
 }
+
+/** cookie ภาษา (host-only · ไม่ใช่ข้อมูลลับ) — ตั้งจากตัวเลือก/โปรไฟล์ */
+export function langCookie(locale: string): string {
+  return `lang=${encodeURIComponent(locale)}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`;
+}
+
+export function cookieValue(req: Request, name: string): string | null {
+  const v = parseCookies(req.headers.get("Cookie"))[name];
+  return v === undefined ? null : decodeURIComponent(v);
+}

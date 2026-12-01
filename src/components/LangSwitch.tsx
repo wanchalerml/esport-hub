@@ -1,11 +1,23 @@
+"use client";
+import { useRef } from "react";
 import { setLanguage } from "@/app/actions";
-import type { Locale } from "@/i18n/dict";
+import { LOCALE_NAMES, locales, type Locale } from "@/i18n/dict";
 
-export function LangSwitch({ locale, label }: { locale: Locale; label: string }) {
+/** เลือกภาษา 5 ภาษา (cookie + โปรไฟล์ถ้าล็อกอินอยู่) — ใช้ใน header ทุกหน้า รวม login/onboarding และ /settings */
+export function LangSwitch({ locale, label, wide }: { locale: Locale; label: string; wide?: boolean }) {
+  const form = useRef<HTMLFormElement>(null);
   return (
-    <form action={setLanguage} className="lang" aria-label={label}>
-      <button name="lang" value="th" aria-pressed={locale === "th"}>TH</button>
-      <button name="lang" value="en" aria-pressed={locale === "en"}>EN</button>
+    <form ref={form} action={setLanguage} className={wide ? "lang lang-wide" : "lang"}>
+      <select name="lang" defaultValue={locale} aria-label={label} onChange={() => form.current?.requestSubmit()}>
+        {locales.map((l) => (
+          <option key={l} value={l} lang={l}>
+            {LOCALE_NAMES[l]}
+          </option>
+        ))}
+      </select>
+      <noscript>
+        <button>OK</button>
+      </noscript>
     </form>
   );
 }

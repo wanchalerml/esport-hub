@@ -1,4 +1,5 @@
 import { AppShell } from "@/components/AppShell";
+import { LangSwitch } from "@/components/LangSwitch";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listMyBlocks } from "@/server/services/blocks";
@@ -27,6 +28,11 @@ export default async function SettingsPage() {
         blocks={blocks}
         reports={reports}
       />
+      <section className="card stack" style={{ marginTop: 12 }}>
+        <h2 style={{ margin: 0, fontSize: 16 }}>{t.language}</h2>
+        <LangSwitch locale={locale} label={t.language} wide />
+        {locale !== "th" && locale !== "en" && <p className="help" style={{ margin: 0 }}>{t.langNote}</p>}
+      </section>
       <SafetySettings u={u} />
     </AppShell>
   );

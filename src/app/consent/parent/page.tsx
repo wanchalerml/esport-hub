@@ -1,4 +1,5 @@
 import { Header } from "@/components/Header";
+import { legalLocale } from "@/i18n/dict";
 import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { getParentRequest } from "@/server/services/consent";
@@ -12,6 +13,7 @@ export default async function ParentConsentPage({ searchParams }: { searchParams
   const token = (await searchParams).token ?? "";
   const ctx = await pageCtx();
   const req = await getParentRequest(ctx, token).catch(() => null);
+  const legal = legalLocale(locale); // ข้อความยินยอมมีเฉพาะร่าง th/en
   return (
     <main className="wrap">
       <Header />
@@ -21,20 +23,21 @@ export default async function ParentConsentPage({ searchParams }: { searchParams
         ) : (
           <>
             {req.consent.draft && <p className="banner">{t.draftBanner}</p>}
-            <h1 style={{ margin: 0, fontSize: 20 }}>{req.consent[locale].title}</h1>
+            {legal !== locale && t.legalFallbackNote && <p className="banner" lang={locale}>{t.legalFallbackNote}</p>}
+            <h1 style={{ margin: 0, fontSize: 20 }}>{req.consent[legal].title}</h1>
             <p className="help">
               {t.account}: @{req.username} · {t.version} {req.consent.version}
             </p>
-            {req.consent[locale].body.map((p, i) => (
+            {req.consent[legal].body.map((p, i) => (
               <p key={i}>{p}</p>
             ))}
             <ParentDecision
               t={t}
               token={token}
               version={req.consent.version}
-              locale={locale}
-              agree={req.consent[locale].agree}
-              decline={req.consent[locale].decline}
+              locale={legal}
+              agree={req.consent[legal].agree}
+              decline={req.consent[legal].decline}
             />
           </>
         )}

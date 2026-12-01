@@ -1,3 +1,4 @@
+import { defaultLocale, fromAcceptLanguage, fromZone, isLocale, type Locale } from "@/i18n/dict";
 import { accountStatus, ageGroupOf, ageOn, minAge, requireUser, type AccountStatus } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
@@ -19,6 +20,8 @@ export interface MyProfile {
   suspended_at: number | null;
   account_status: AccountStatus;
   is_app_admin: boolean;
+  /** ภาษาที่เลือก (#esport-i18n) · null = ยังไม่เลือก */
+  locale: string | null;
 }
 
 /** ข้อมูลที่คนอื่นเห็นได้ — ห้ามเพิ่ม birth_date / age_group / allow_stranger_dm */
@@ -54,7 +57,7 @@ export async function getMyProfile(ctx: Ctx): Promise<MyProfile> {
   const p = await first<Omit<MyProfile, "allow_stranger_dm" | "is_app_admin" | "account_status"> & { allow_stranger_dm: number; is_app_admin: number }>(
     ctx.db,
     `SELECT p.id, p.username, p.display_name, p.avatar_url, p.country_zone, p.birth_date, p.allow_stranger_dm,
-            p.parental_consent, p.onboarded_at, p.suspended_at,
+            p.parental_consent, p.onboarded_at, p.suspended_at, p.locale,
             EXISTS (SELECT 1 FROM app_admins a WHERE a.user_id = p.id) AS is_app_admin
      FROM profiles p WHERE p.id = ?`,
     uid,
@@ -212,4 +215,20 @@ async function consumeBetaCode(ctx: Ctx, code: string, uid: string) {
   );
   if (!r) throw invalid("beta_code_invalid");
   await run(ctx.db, "UPDATE profiles SET beta_code = ? WHERE id = ?", code, uid);
+}
+
+/** ตั้งภาษาในโปรไฟล์ (ตัวเลือกใน /settings, header, login/onboarding) */
+export async function setMyLocale(ctx: Ctx, locale: string): Promise<Locale> {
+  const uid = requireUser(ctx);
+  if (!isLocale(locale)) throw invalid("invalid_locale");
+  await run(ctx.db, "UPDATE profiles SET locale = ?, updated_at = ? WHERE id = ?", locale, ctx.now(), uid);
+  return locale;
+}
+
+/** หลัง onboarding: ยังไม่เคยเลือกภาษา → บันทึกจาก cookie/Accept-Language ก่อน แล้วค่อยโซน */
+export async function ensureLocale(ctx: Ctx, hint: { cookie?: string | null; acceptLanguage?: string | null }): Promise<Locale> {
+  const me = await getMyProfile(ctx);
+  if (isLocale(me.locale)) return me.locale;
+  const l = (isLocale(hint.cookie) ? hint.cookie : null) ?? fromAcceptLanguage(hint.acceptLanguage) ?? fromZone(me.country_zone) ?? defaultLocale;
+  return setMyLocale(ctx, l);
 }

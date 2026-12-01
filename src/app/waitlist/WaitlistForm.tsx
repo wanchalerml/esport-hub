@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 
-export function WaitlistForm({ u }: { u: UI }) {
+export function WaitlistForm({ u, emailLabel }: { u: UI; emailLabel: string }) {
   const [done, setDone] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (done) return <p role="status">{u.waitlistDone}</p>;
@@ -21,7 +21,7 @@ export function WaitlistForm({ u }: { u: UI }) {
         }
       }}
     >
-      <label>Email<input name="email" type="email" required /></label>
+      <label>{emailLabel}<input name="email" type="email" required /></label>
       <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400 }}>
         <input type="checkbox" name="consent" required style={{ width: "auto", minHeight: 0, margin: "4px 0 0" }} /> {u.waitlistConsent}
       </label>

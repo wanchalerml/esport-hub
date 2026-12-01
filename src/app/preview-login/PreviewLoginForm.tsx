@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
+import type { UI } from "@/i18n/ui";
 
-export function PreviewLoginForm() {
+export function PreviewLoginForm({ u }: { u: UI }) {
   const [err, setErr] = useState<string | null>(null);
   return (
     <form
@@ -19,9 +20,9 @@ export function PreviewLoginForm() {
         location.href = ((await r.json()) as { next: string }).next || "/";
       }}
     >
-      <label>Email<input name="email" type="email" required placeholder="tester1@example.test" /></label>
-      <label>Preview secret<input name="secret" type="password" required autoComplete="off" /></label>
-      <button className="btn btn-primary">Login</button>
+      <label>E-mail<input name="email" type="email" required placeholder="tester1@example.test" /></label>
+      <label>{u.previewSecret}<input name="secret" type="password" required autoComplete="off" /></label>
+      <button className="btn btn-primary">{u.previewLoginTitle}</button>
       {err && <p className="err">{err}</p>}
     </form>
   );

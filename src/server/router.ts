@@ -9,6 +9,7 @@ import { createSession, destroySession } from "./auth/session";
 import { previewLogin, previewLoginEnabled } from "./auth/preview-login";
 import { exportTraffic, recordSessionEnd, recordSessionStart, syncSuperAdmin } from "./safety/traffic";
 import { isNewAccount } from "./safety/limits";
+import type { SafetyLang } from "./safety/filter";
 import * as Mod from "./services/moderation";
 import * as Safety from "./services/safety-admin";
 import { recordServerError } from "./services/safety-admin";
@@ -20,6 +21,8 @@ import { AppError, forbidden, notFound } from "./errors";
 import {
   checkCsrf,
   clearSessionCookies,
+  cookieValue,
+  langCookie,
   errorResponse,
   json,
   loadRequest,
@@ -37,7 +40,7 @@ import * as Lfg from "./services/lfg";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
 import { createGroupDm, leaveGroupDm, listMyDms, renameGroupDm, startDm } from "./services/dm";
-import { completeOnboarding, getMyProfile, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
+import { completeOnboarding, ensureLocale, getMyProfile, setMyLocale, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
 import { adminHideMessage, listMyReports, reviewQueue, reviewReport, submitReport } from "./services/reports";
 import { markRead, unreadRooms } from "./services/rooms";
 import * as S from "./services/servers";
@@ -99,7 +102,10 @@ async function afterLogin(ctx: Ctx, userId: string, next: string, req: Request) 
   await recordSessionStart(ctx, s.token, userId, req);
   await syncSuperAdmin(ctx, userId);
   const me = await getMyProfile({ ...ctx, userId });
-  return redirect(me.onboarded_at ? next : `/onboarding?next=${encodeURIComponent(next)}`, sessionCookies(s.token, s.csrf, s.expires));
+  // ภาษาที่บันทึกในโปรไฟล์ → cookie lang (อุปกรณ์ใหม่ได้ภาษาเดิม)
+  const cookies = sessionCookies(s.token, s.csrf, s.expires);
+  if (me.locale) cookies.push(langCookie(me.locale));
+  return redirect(me.onboarded_at ? next : `/onboarding?next=${encodeURIComponent(next)}`, cookies);
 }
 
 const PROVIDERS = new Set(["google", "discord"]);
@@ -179,7 +185,14 @@ on("POST", "/api/me/onboarding", async (st, req) => {
   const b = await body<Parameters<typeof completeOnboarding>[1]>(req);
   // ต้องกดยอมรับร่างข้อกำหนด/นโยบาย/แนวปฏิบัติ (บันทึกเวอร์ชัน)
   if (b.accept_legal !== true) throw new AppError("legal_acceptance_required", 422);
-  return json(await completeOnboarding(st.ctx, b));
+  const me = await completeOnboarding(st.ctx, b);
+  // ภาษา: เคยเลือก (cookie) → Accept-Language → โซน
+  const locale = await ensureLocale(st.ctx, { cookie: cookieValue(req, "lang"), acceptLanguage: req.headers.get("accept-language") });
+  return json({ ...me, locale }, 200, { "Set-Cookie": langCookie(locale) });
+});
+on("PUT", "/api/me/locale", async (st, req) => {
+  const locale = await setMyLocale(st.ctx, String((await body<{ locale?: string }>(req)).locale ?? ""));
+  return json({ locale }, 200, { "Set-Cookie": langCookie(locale) });
 });
 on("PATCH", "/api/me", async (st, req) => json(await updateMyProfile(st.ctx, await body(req))));
 on("GET", "/api/users/:id", async (st, _r, p) => json(await getPublicProfile(st.ctx, p.id)));
@@ -410,7 +423,7 @@ on("POST", "/api/feedback", async (st, req) => json({ id: await Safety.submitFee
 on("POST", "/api/waitlist", async (st, req) => (await Safety.joinWaitlist(st.ctx, await body(req)), ok()));
 on("GET", "/api/admin/safety", async (st) => json(await Safety.safetyLists(st.ctx)));
 on("POST", "/api/admin/safety/words", async (st, req) => {
-  const b = await body<{ word: string; lang: "th" | "en" }>(req);
+  const b = await body<{ word: string; lang: SafetyLang }>(req);
   await Safety.addWord(st.ctx, String(b.word ?? ""), b.lang);
   return ok();
 });

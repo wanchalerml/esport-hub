@@ -1,158 +1,48 @@
-export const locales = ["th", "en"] as const;
+/**
+ * ภาษาที่รองรับ (#esport-i18n · Kelvin 1 ธ.ค. 2569): ไทย · อังกฤษ · จีนตัวย่อ · เกาหลี · ลาว
+ * ไฟล์แปลแยกต่อภาษาใน ./locales/<locale>.ts (โหลดเฉพาะภาษาที่ใช้ผ่าน ./server.ts)
+ * zh-Hans / ko / lo = machine draft รอคนตรวจ (docs/i18n-review.md)
+ */
+export const locales = ["th", "en", "zh-Hans", "ko", "lo"] as const;
 export type Locale = (typeof locales)[number];
 export const defaultLocale: Locale = "th";
+export type { Dict } from "./locales/th";
 
-const th = {
-  appName: "AaiixZ Arena",
-  tagline: "ที่รวมตัวคอเกม แชท ตั้งทีม และคุยกับเพื่อนในโซนเดียวกัน",
-  testing: "อยู่ระหว่างพัฒนา (ทดสอบ)",
-  login: "เข้าสู่ระบบ",
-  logout: "ออกจากระบบ",
-  getStarted: "เริ่มใช้งาน",
-  continueGoogle: "ดำเนินการต่อด้วย Google",
-  continueDiscord: "ดำเนินการต่อด้วย Discord",
-  orEmail: "หรือใช้อีเมล",
-  email: "อีเมล",
-  sendLink: "ส่งลิงก์เข้าสู่ระบบ",
-  linkSent: "ส่งลิงก์ไปที่อีเมลแล้ว เปิดอีเมลเพื่อเข้าสู่ระบบ",
-  onboardingTitle: "ตั้งค่าบัญชี",
-  birthDate: "วันเกิด",
-  birthDateHelp: "ใช้กำหนดการตั้งค่าความปลอดภัย ตั้งได้ครั้งเดียว และคนอื่นมองไม่เห็น",
-  countryZone: "โซนประเทศ",
-  countryZoneHelp: "ใช้กรองเซิร์ฟเวอร์ในหน้า Discover เปลี่ยนได้ภายหลัง",
-  username: "ชื่อผู้ใช้",
-  usernameHelp: "a-z 0-9 _ ยาว 3–24 ตัว",
-  displayName: "ชื่อที่แสดง",
-  save: "บันทึก",
-  welcome: "ยินดีต้อนรับ",
-  homeSoon: "แชท เซิร์ฟเวอร์ และสติกเกอร์ จะมาในเฟส 1",
-  notConfigured: "ยังไม่ได้ตั้งค่าการล็อกอิน (OAuth/อีเมล) บน preview นี้",
-  myServers: "เซิร์ฟเวอร์ของฉัน",
-  noServers: "ยังไม่มีเซิร์ฟเวอร์",
-  createServer: "สร้างเซิร์ฟเวอร์",
-  serverName: "ชื่อเซิร์ฟเวอร์",
-  showInDiscover: "แสดงในหน้า Discover",
-  joinByCode: "เข้าด้วยโค้ดเชิญ",
-  inviteCode: "โค้ดเชิญ",
-  join: "เข้าร่วม",
-  discover: "Discover (โซนของฉัน)",
-  createInvite: "สร้างลิงก์เชิญ",
-  messagePlaceholder: "พิมพ์ข้อความ…",
-  send: "ส่ง",
-  typing: "กำลังพิมพ์…",
-  online: "ออนไลน์",
-  deleted: "ข้อความถูกลบ",
-  back: "กลับ",
-  consentWaitTitle: "รอผู้ปกครองยืนยัน",
-  consentWaitBody: "ผู้ใช้โซนไทยอายุ 13–19 ปี ต้องให้ผู้ปกครองยินยอมก่อนใช้งาน กรอกอีเมลผู้ปกครองเพื่อส่งลิงก์ยืนยัน",
-  parentEmail: "อีเมลผู้ปกครอง",
-  sendToParent: "ส่งลิงก์ให้ผู้ปกครอง",
-  consentSent: "ส่งลิงก์แล้ว ให้ผู้ปกครองเปิดอีเมลเพื่อยินยอม",
-  deadline: "ต้องยินยอมภายใน",
-  deadlineNote: "ถ้าไม่ได้รับความยินยอมภายในวันนี้ บัญชีและข้อมูลจะถูกลบ",
-  suspendedTitle: "บัญชีถูกระงับ",
-  suspendedBody: "ผู้ปกครองถอนความยินยอมแล้ว บัญชีนี้ใช้งานไม่ได้",
-  draftBanner: "ร่างข้อความ — ยังไม่ใช่ฉบับจริง รอทนายตรวจ",
-  version: "เวอร์ชัน",
-  consentGranted: "ขอบคุณ ยืนยันความยินยอมแล้ว เราส่งอีเมลยืนยันพร้อมลิงก์ถอนความยินยอมให้แล้ว",
-  consentDeleted: "รับทราบ บัญชีนี้ถูกลบแล้ว",
-  linkInvalid: "ลิงก์ไม่ถูกต้องหรือหมดอายุ",
-  withdrawTitle: "ถอนความยินยอม",
-  withdrawBody: "ถ้าถอนความยินยอม บัญชีนี้จะถูกระงับทันที",
-  withdrawBtn: "ถอนความยินยอมและระงับบัญชี",
-  withdrawn: "ถอนความยินยอมแล้ว บัญชีถูกระงับ",
-  account: "บัญชี",
-  language: "ภาษา",
-  safetyNote: "บัญชีอายุต่ำกว่า 18 ปี: ปิดรับข้อความจากคนแปลกหน้าเสมอ",
-  errors: {
-    under_minimum_age: "ต้องมีอายุอย่างน้อย 13 ปี",
-    birth_date_in_future: "วันเกิดไม่ถูกต้อง",
-    username_taken: "ชื่อผู้ใช้นี้ถูกใช้แล้ว",
-    invalid_username: "ชื่อผู้ใช้ไม่ถูกรูปแบบ",
-    invite_invalid: "โค้ดเชิญใช้ไม่ได้",
-    parental_consent_required: "ต้องให้ผู้ปกครองยืนยันก่อน",
-    parent_email_same_as_child: "ใช้อีเมลของผู้ปกครอง ไม่ใช่อีเมลของคุณ",
-    rate_limited: "ส่งถี่เกินไป ลองใหม่อีกครั้งภายหลัง",
-    invalid_email: "อีเมลไม่ถูกต้อง",
-    generic: "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง",
-  },
-};
+/** ชื่อภาษาในภาษานั้นเอง (ไม่แปล) */
+export const LOCALE_NAMES: Record<Locale, string> = { th: "ไทย", en: "English", "zh-Hans": "简体中文", ko: "한국어", lo: "ລາວ" };
 
-const en: typeof th = {
-  appName: "AaiixZ Arena",
-  tagline: "Where gamers hang out, chat, form teams and meet players in their region",
-  testing: "In development (testing)",
-  login: "Log in",
-  logout: "Log out",
-  getStarted: "Get started",
-  continueGoogle: "Continue with Google",
-  continueDiscord: "Continue with Discord",
-  orEmail: "or use email",
-  email: "Email",
-  sendLink: "Send login link",
-  linkSent: "We sent a login link to your email.",
-  onboardingTitle: "Set up your account",
-  birthDate: "Date of birth",
-  birthDateHelp: "Used for safety settings. Can be set once and is never shown to others.",
-  countryZone: "Country zone",
-  countryZoneHelp: "Filters servers on Discover. You can change it later.",
-  username: "Username",
-  usernameHelp: "a-z 0-9 _ , 3–24 characters",
-  displayName: "Display name",
-  save: "Save",
-  welcome: "Welcome",
-  homeSoon: "Chat, servers and stickers are coming in phase 1",
-  notConfigured: "Login (OAuth/email) is not configured on this preview yet",
-  myServers: "My servers",
-  noServers: "No servers yet",
-  createServer: "Create server",
-  serverName: "Server name",
-  showInDiscover: "Show in Discover",
-  joinByCode: "Join with invite code",
-  inviteCode: "Invite code",
-  join: "Join",
-  discover: "Discover (my zone)",
-  createInvite: "Create invite",
-  messagePlaceholder: "Type a message…",
-  send: "Send",
-  typing: "typing…",
-  online: "online",
-  deleted: "Message deleted",
-  back: "Back",
-  consentWaitTitle: "Waiting for parental consent",
-  consentWaitBody: "Users in the Thailand zone aged 13–19 need a parent's consent first. Enter your parent's email to send them a link.",
-  parentEmail: "Parent's email",
-  sendToParent: "Send link to parent",
-  consentSent: "Link sent. Ask your parent to open the email to give consent.",
-  deadline: "Consent needed by",
-  deadlineNote: "If consent isn't given by this date, the account and its data will be deleted.",
-  suspendedTitle: "Account suspended",
-  suspendedBody: "A parent withdrew consent. This account can't be used.",
-  draftBanner: "Draft text — not final, pending legal review",
-  version: "Version",
-  consentGranted: "Thank you, consent recorded. We emailed you a confirmation with a link to withdraw.",
-  consentDeleted: "Understood. This account has been deleted.",
-  linkInvalid: "This link is invalid or expired",
-  withdrawTitle: "Withdraw consent",
-  withdrawBody: "If you withdraw consent, the account will be suspended immediately.",
-  withdrawBtn: "Withdraw consent and suspend account",
-  withdrawn: "Consent withdrawn. The account is suspended.",
-  account: "Account",
-  language: "Language",
-  safetyNote: "Accounts under 18: messages from strangers are always off",
-  errors: {
-    under_minimum_age: "You must be at least 13 years old",
-    birth_date_in_future: "Invalid date of birth",
-    username_taken: "That username is taken",
-    invalid_username: "Invalid username",
-    invite_invalid: "Invite code is not valid",
-    parental_consent_required: "Parental consent is required first",
-    parent_email_same_as_child: "Use your parent's email, not your own",
-    rate_limited: "Too many requests, try again later",
-    invalid_email: "Invalid email",
-    generic: "Something went wrong, please try again",
-  },
-};
+export const isLocale = (v: unknown): v is Locale => typeof v === "string" && (locales as readonly string[]).includes(v);
 
-export const dictionaries: Record<Locale, typeof th> = { th, en };
-export type Dict = typeof th;
+/** ข้อความกฎหมาย/ยินยอมมีเฉพาะร่าง th/en (ห้ามแปลถ้อยคำกฎหมายเอง) → ภาษาอื่นแสดงฉบับอังกฤษ */
+export const legalLocale = (l: Locale): "th" | "en" => (l === "th" ? "th" : "en");
+
+/** Accept-Language → locale (เรียงตาม q) · zh-* ทั้งหมดใช้จีนตัวย่อ */
+export function fromAcceptLanguage(header: string | null | undefined): Locale | null {
+  const items = (header ?? "")
+    .split(",")
+    .map((p) => {
+      const [tag, ...params] = p.trim().split(";");
+      const q = Number(params.find((x) => x.trim().startsWith("q="))?.split("=")[1] ?? "1");
+      return { tag: tag.trim().toLowerCase(), q: Number.isFinite(q) ? q : 0 };
+    })
+    .filter((x) => x.tag && x.q > 0)
+    .sort((a, b) => b.q - a.q);
+  for (const { tag } of items) {
+    const base = tag.split("-")[0];
+    if (base === "zh") return "zh-Hans";
+    if (base === "th" || base === "en" || base === "ko" || base === "lo") return base;
+  }
+  return null;
+}
+
+/** โซนประเทศ → ภาษาเริ่มต้น (ใช้เมื่อไม่มี cookie/Accept-Language ที่รู้จัก) */
+export function fromZone(zone: string | null | undefined): Locale | null {
+  switch (zone) {
+    case "th": return "th";
+    case "cn": case "tw": case "hk": return "zh-Hans";
+    case "kr": return "ko";
+    case "la": return "lo";
+    case null: case undefined: case "": return null;
+    default: return "en";
+  }
+}
