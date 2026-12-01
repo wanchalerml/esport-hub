@@ -21,5 +21,10 @@ export async function unblockUser(ctx: Ctx, otherId: string) {
 /** เห็นเฉพาะคนที่ตัวเองบล็อก (ไม่บอกว่าใครบล็อกเรา) */
 export async function listMyBlocks(ctx: Ctx) {
   const uid = requireUser(ctx);
-  return all<{ blocked_id: string; created_at: number }>(ctx.db, "SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?", uid);
+  return all<{ blocked_id: string; created_at: number; username: string | null; display_name: string | null }>(
+    ctx.db,
+    `SELECT b.blocked_id, b.created_at, p.username, p.display_name
+     FROM blocks b LEFT JOIN profiles p ON p.id = b.blocked_id WHERE b.blocker_id = ? ORDER BY b.created_at DESC`,
+    uid,
+  );
 }

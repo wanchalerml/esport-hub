@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "AaiixZ Arena",
   description: "AaiixZ Arena — community chat for gamers (in development)",
   applicationName: "AaiixZ Arena",
+  manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "AaiixZ Arena", statusBarStyle: "black-translucent" },
   icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
   // ยังเป็นช่วงทดสอบ: ไม่ให้ search engine เก็บ

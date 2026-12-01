@@ -9,7 +9,7 @@ import { DurableObject } from "cloudflare:workers";
 import { isActive, roomAccess } from "@/server/authz";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
-import { ATTACHMENT_MIME, type ClientMsg, type Message, type ServerMsg } from "./protocol";
+import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, type ClientMsg, type Message, type ServerMsg } from "./protocol";
 
 const MAX_CONTENT = 4000;
 const MAX_ATTACHMENTS = 10;
@@ -62,6 +62,8 @@ export class ChatRoom extends DurableObject<Env> {
       );
       CREATE UNIQUE INDEX IF NOT EXISTS messages_nonce ON messages (author_id, nonce) WHERE nonce IS NOT NULL;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+      -- รูปแนบสำรองเมื่อยังไม่เปิด R2 (#esport-p1) · key เดียวกับ R2
+      CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL);
     `);
   }
 
@@ -340,10 +342,33 @@ export class ChatRoom extends DurableObject<Env> {
       .run();
   }
 
+  // ───────── รูปแนบสำรอง (ไม่มี R2) — ผู้เรียก (router) ตรวจสิทธิ์ห้องแล้ว ─────────
+
+  async putBlob(room: string, key: string, type: string, data: ArrayBuffer): Promise<void> {
+    this.ensureRoom(room);
+    const [, kind, id] = key.split("/");
+    if (`${kind}:${id}` !== room) throw new Error("invalid_attachment");
+    if (data.byteLength === 0 || data.byteLength > MAX_FALLBACK_BYTES) throw new Error("file_too_large");
+    this.sql.exec(
+      "INSERT INTO blobs (key, type, data, size, created_at) VALUES (?, ?, ?, ?, ?)",
+      key,
+      type,
+      data,
+      data.byteLength,
+      Date.now(),
+    );
+  }
+
+  async getBlob(key: string): Promise<{ type: string; data: ArrayBuffer } | null> {
+    const r = this.sql.exec<{ type: string; data: ArrayBuffer }>("SELECT type, data FROM blobs WHERE key = ?", key).toArray()[0];
+    return r ? { type: r.type, data: r.data } : null;
+  }
+
   /** ลบข้อความทั้งหมดของผู้ใช้ (ลบบัญชี) + ตัด socket */
   async purgeAuthor(userId: string): Promise<number> {
     const n = this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE author_id = ?", userId).toArray()[0]?.n ?? 0;
     this.sql.exec("DELETE FROM messages WHERE author_id = ?", userId);
+    this.sql.exec("DELETE FROM blobs WHERE key LIKE ?", `att/%/%/${userId}/%`);
     await this.disconnect(userId);
     return n;
   }

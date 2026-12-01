@@ -221,20 +221,20 @@ describe("รูปแนบ (R2) / สติกเกอร์", () => {
   it("สติกเกอร์: แพ็กที่ยังไม่เผยแพร่ใช้ไม่ได้ · เผยแพร่แล้วใช้ได้และเปิดไฟล์สาธารณะได้", async () => {
     const now = Date.now();
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO sticker_packs (id, slug, name, is_published, created_at) VALUES ('p1', 'starter', 'Starter', 0, ?)").bind(now),
-      env.DB.prepare("INSERT INTO stickers (id, pack_id, name, r2_key, created_at) VALUES ('k1', 'p1', 'gg', 'stk/starter/gg.webp', ?)").bind(now),
+      env.DB.prepare("INSERT INTO sticker_packs (id, slug, name, is_published, created_at) VALUES ('p1', 'r2test', 'R2 test', 0, ?)").bind(now),
+      env.DB.prepare("INSERT INTO stickers (id, pack_id, name, r2_key, created_at) VALUES ('k1', 'p1', 'gg', 'stk/r2test/gg.webp', ?)").bind(now),
     ]);
-    await env.MEDIA!.put("stk/starter/gg.webp", new Uint8Array([1, 2, 3]), { httpMetadata: { contentType: "image/webp" } });
+    await env.MEDIA!.put("stk/r2test/gg.webp", new Uint8Array([1, 2, 3]), { httpMetadata: { contentType: "image/webp" } });
     const send = (sticker_id: string) =>
       auth(member).then((h) =>
         SELF.fetch(`${ORIGIN}/api/rooms/${encodeURIComponent(room)}/messages`, { method: "POST", headers: h, body: JSON.stringify({ sticker_id }) }),
       );
     expect((await send("k1")).status).toBe(422);
-    expect((await SELF.fetch(`${ORIGIN}/api/media/stk/starter/gg.webp`)).status).toBe(404);
+    expect((await SELF.fetch(`${ORIGIN}/api/media/stk/r2test/gg.webp`)).status).toBe(404);
     await env.DB.prepare("UPDATE sticker_packs SET is_published = 1 WHERE id = 'p1'").run();
     expect((await send("k1")).status).toBe(201);
-    expect((await SELF.fetch(`${ORIGIN}/api/media/stk/starter/gg.webp`)).status).toBe(200);
+    expect((await SELF.fetch(`${ORIGIN}/api/media/stk/r2test/gg.webp`)).status).toBe(200);
     const packs = (await (await SELF.fetch(`${ORIGIN}/api/stickers`)).json()) as { slug: string }[];
-    expect(packs.map((p) => p.slug)).toContain("starter");
+    expect(packs.map((p) => p.slug)).toContain("r2test");
   });
 });

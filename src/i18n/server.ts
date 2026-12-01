@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { defaultLocale, dictionaries, locales, type Locale } from "./dict";
+import { uiDict } from "./ui";
 
 export async function getLocale(): Promise<Locale> {
   const c = (await cookies()).get("lang")?.value;
@@ -10,5 +11,5 @@ export async function getLocale(): Promise<Locale> {
 
 export async function getDict() {
   const locale = await getLocale();
-  return { locale, t: dictionaries[locale] };
+  return { locale, t: dictionaries[locale], u: uiDict[locale] };
 }

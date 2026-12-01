@@ -1,17 +1,30 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getDict } from "@/i18n/server";
-import { pageCtx } from "@/lib/page-ctx";
-import { roomAccess } from "@/server/authz";
+import { requirePage } from "@/lib/page-ctx";
+import { roomInfo } from "@/server/services/directory";
+import { listStickerPacks } from "@/server/services/stickers";
 import { ChatRoomClient } from "./ChatRoomClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function RoomPage({ params }: { params: Promise<{ room: string }> }) {
-  const { t } = await getDict();
-  const ctx = await pageCtx();
-  if (!ctx.userId) redirect("/login");
-  const room = decodeURIComponent((await params).room);
-  const access = await roomAccess(ctx.db, ctx.userId, room).catch(() => null);
-  if (!access) notFound();
-  return <ChatRoomClient t={t} room={room} me={ctx.userId} canPost={access.canPost} />;
+  const raw = (await params).room;
+  const room = decodeURIComponent(raw);
+  const { u, t } = await getDict();
+  const { ctx, me } = await requirePage(`/c/${raw}`);
+  const info = await roomInfo(ctx, room).catch(() => null);
+  if (!info) notFound();
+  const packs = await listStickerPacks(ctx);
+  return (
+    <ChatRoomClient
+      u={u}
+      placeholder={t.messagePlaceholder}
+      deletedText={t.deleted}
+      sendText={t.send}
+      me={me.id}
+      info={info}
+      back={info.kind === "channel" ? `/s/${info.serverId}` : "/dm"}
+      packs={packs}
+    />
+  );
 }

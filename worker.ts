@@ -6,6 +6,7 @@
 import { default as nextHandler } from "./.open-next/worker.js";
 import { handleApi } from "./src/server/router";
 import { withSecurity } from "./src/server/security";
+import { countRequest } from "./src/server/usage";
 import { runScheduled } from "./src/server/scheduled";
 import type { Env } from "./src/server/env";
 
@@ -13,6 +14,7 @@ export { ChatRoom } from "./src/realtime/chat-room";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    countRequest(env, ctx);
     const api = await handleApi(request, env);
     if (api) return api;
     return withSecurity(await nextHandler.fetch(request, env, ctx), env, request, "page");

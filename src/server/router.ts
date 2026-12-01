@@ -22,6 +22,7 @@ import {
   type RequestState,
 } from "./http";
 import { blockUser, listMyBlocks, unblockUser } from "./services/blocks";
+import { invitePreview, listContacts, usageReport } from "./services/directory";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
 import { createGroupDm, leaveGroupDm, listMyDms, renameGroupDm, startDm } from "./services/dm";
 import { completeOnboarding, getMyProfile, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
@@ -29,7 +30,7 @@ import { adminHideMessage, listMyReports, reviewQueue, reviewReport, submitRepor
 import { markRead, unreadRooms } from "./services/rooms";
 import * as S from "./services/servers";
 import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
-import { ATTACHMENT_MIME, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
+import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
 import { preflight, withSecurity } from "./security";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
@@ -62,7 +63,7 @@ const stub = (env: Env, room: string) => env.CHAT_ROOM.get(env.CHAT_ROOM.idFromN
 const DO_ERRORS: Record<string, number> = {
   room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
-  too_many_attachments: 422, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
+  too_many_attachments: 422, file_too_large: 413, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
 };
 async function viaDo<T>(p: Promise<T>): Promise<T> {
   try {
@@ -172,6 +173,9 @@ on("PATCH", "/api/servers/:id/me", async (st, req, p) =>
 on("GET", "/api/servers/:id/invites", async (st, _r, p) => json(await S.listInvites(st.ctx, p.id)));
 on("POST", "/api/servers/:id/invites", async (st, req, p) => json({ code: await S.createInvite(st.ctx, p.id, await body(req)) }, 201));
 on("DELETE", "/api/invites/:code", async (st, _r, p) => (await S.revokeInvite(st.ctx, p.code), ok()));
+on("GET", "/api/invites/:code", async (st, _r, p) => json(await invitePreview(st.ctx, p.code)));
+on("GET", "/api/contacts", async (st) => json(await listContacts(st.ctx)));
+on("GET", "/api/admin/usage", async (st) => json(await usageReport(st.ctx)));
 on("POST", "/api/invites/:code/join", async (st, _r, p) => json({ id: await S.joinServer(st.ctx, p.code) }));
 on("GET", "/api/servers/:id/roles", async (st, _r, p) => json(await S.listRoles(st.ctx, p.id)));
 on("PATCH", "/api/servers/:id/roles/:key", async (st, req, p) =>
@@ -232,44 +236,52 @@ on("POST", "/api/upload", async (st, req, _p, env) => {
   const uid = await requireActive(st.ctx);
   const a = await requireRoom(st.ctx, new URL(req.url).searchParams.get("room") ?? "");
   if (!a.canPost) throw forbidden("blocked");
-  if (!env.MEDIA) throw new AppError("storage_not_configured", 503);
   const type = (req.headers.get("Content-Type") ?? "").split(";")[0].trim();
   const ext = ATTACHMENT_MIME[type];
   if (!ext) throw new AppError("unsupported_type", 415);
+  // ไม่มี R2 → เก็บใน Durable Object ของห้อง (≤ 1 MB) ให้ทดสอบได้ก่อน Kelvin ตัดสินเรื่อง R2
+  const max = env.MEDIA ? MAX_UPLOAD_BYTES : MAX_FALLBACK_BYTES;
   const len = Number(req.headers.get("Content-Length") ?? "0");
-  if (len > MAX_UPLOAD_BYTES) throw new AppError("file_too_large", 413);
+  if (len > max) throw new AppError("file_too_large", 413);
   const buf = await req.arrayBuffer();
-  if (buf.byteLength === 0 || buf.byteLength > MAX_UPLOAD_BYTES) throw new AppError("file_too_large", 413);
+  if (buf.byteLength === 0 || buf.byteLength > max) throw new AppError("file_too_large", 413);
   const key = `att/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${ext}`;
-  await env.MEDIA.put(key, buf, { httpMetadata: { contentType: type } });
-  return json({ key, url: `/api/media/${key}` }, 201);
+  if (env.MEDIA) await env.MEDIA.put(key, buf, { httpMetadata: { contentType: type } });
+  else await viaDo(stub(env, a.room).putBlob(a.room, key, type, buf));
+  return json({ key, url: `/api/media/${key}`, storage: env.MEDIA ? "r2" : "fallback" }, 201);
 });
 on("GET", "/api/media/:key+", async (st, _req, p, env) => {
   const key = decodeURIComponent(p.key);
   if (key.includes("..")) throw notFound();
-  let cache = "private, max-age=3600";
+  const headers = (type: string, cache: string) => ({
+    "Content-Type": type,
+    "Cache-Control": cache,
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": "inline",
+  });
   if (key.startsWith("att/")) {
     const [, kind, id] = key.split("/");
     const room = `${kind}:${id}`;
-    const allowed = (await roomAccess(st.ctx.db, st.ctx.userId, room)) || (await isAppAdmin(st.ctx.db, st.ctx.userId));
+    const allowed = (await roomAccess(st.ctx.db, st.ctx.userId, room).catch(() => null)) || (await isAppAdmin(st.ctx.db, st.ctx.userId));
     if (!allowed) throw notFound();
-  } else if (key.startsWith("stk/")) {
-    if (!(await isPublicStickerKey(st.ctx.db, key))) throw notFound();
-    cache = "public, max-age=86400";
-  } else {
-    throw notFound();
+    // รูปแนบเปลี่ยนไม่ได้ (key สุ่ม) → cache ใน browser นาน ลดคำขอซ้ำ
+    const cache = "private, max-age=604800, immutable";
+    if (env.MEDIA) {
+      const obj = await env.MEDIA.get(key);
+      if (obj) return new Response(obj.body, { headers: headers(obj.httpMetadata?.contentType ?? "application/octet-stream", cache) });
+    }
+    const blob = await stub(env, room).getBlob(key);
+    if (!blob) throw notFound();
+    return new Response(blob.data, { headers: headers(blob.type, cache) });
   }
-  if (!env.MEDIA) throw new AppError("storage_not_configured", 503);
-  const obj = await env.MEDIA.get(key);
-  if (!obj) throw notFound();
-  return new Response(obj.body, {
-    headers: {
-      "Content-Type": obj.httpMetadata?.contentType ?? "application/octet-stream",
-      "Cache-Control": cache,
-      "X-Content-Type-Options": "nosniff",
-      "Content-Disposition": "inline",
-    },
-  });
+  if (key.startsWith("stk/")) {
+    if (!(await isPublicStickerKey(st.ctx.db, key))) throw notFound();
+    if (!env.MEDIA) throw new AppError("storage_not_configured", 503);
+    const obj = await env.MEDIA.get(key);
+    if (!obj) throw notFound();
+    return new Response(obj.body, { headers: headers(obj.httpMetadata?.contentType ?? "image/webp", "public, max-age=86400") });
+  }
+  throw notFound();
 });
 
 /** WebSocket ห้องแชท: ตรวจ Origin + session + สิทธิ์ห้อง แล้วส่งต่อ DO พร้อม header ที่ Worker ตั้งเอง */

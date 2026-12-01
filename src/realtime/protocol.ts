@@ -43,3 +43,5 @@ export const ATTACHMENT_MIME: Record<string, string> = {
   "image/gif": "gif",
 };
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+/** ไม่มี R2: เก็บรูปใน SQLite ของห้อง (Durable Object) ชั่วคราว ≤ 1 MB/รูป (client ย่อรูปก่อนส่ง) */
+export const MAX_FALLBACK_BYTES = 1024 * 1024;

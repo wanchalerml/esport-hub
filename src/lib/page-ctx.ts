@@ -13,3 +13,15 @@ export async function pageCtx(): Promise<Ctx> {
   const s = await readSession(e.DB, token);
   return makeCtx(e, s?.userId ?? null);
 }
+
+/** หน้าที่ต้องล็อกอิน + ใช้งานได้เต็ม: พาไป login / onboarding / หน้ารอยืนยันตามสถานะ */
+export async function requirePage(next: string) {
+  const { redirect } = await import("next/navigation");
+  const { getMyProfile } = await import("@/server/services/profiles");
+  const ctx = await pageCtx();
+  if (!ctx.userId) redirect(`/login?next=${encodeURIComponent(next)}`);
+  const me = await getMyProfile(ctx);
+  if (me.account_status === "onboarding") redirect(`/onboarding?next=${encodeURIComponent(next)}`);
+  if (me.account_status !== "active") redirect("/consent");
+  return { ctx, me };
+}

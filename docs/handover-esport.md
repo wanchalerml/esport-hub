@@ -11,7 +11,7 @@
 | 4 | Durable Object `ChatRoom` (SQLite + WebSocket Hibernation) 1 ตัว/ห้อง: ข้อความสด, presence, typing, ยังไม่อ่าน | ✅ |
 | 5 | Auth ทำเอง: Google + Discord OAuth (state + PKCE) + ลิงก์อีเมล · cookie HttpOnly + CSRF | ✅ โค้ด · ⏳ รอ Kelvin ใส่ client/secret |
 | 6 | R2 รูปแนบ + สติกเกอร์ | ✅ โค้ด + test (miniflare) · ⏳ R2 ยังไม่เปิดบนบัญชี |
-| 7 | Test | ✅ 99 ข้อผ่าน (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6) |
+| 7 | Test | ✅ 107 ข้อผ่าน (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6 + เฟส 1 8) |
 | 8 | Preview workers.dev | ⏳ sandbox เข้า api.cloudflare.com ไม่ได้ → ตั้ง GitHub Actions แล้ว รอ secret |
 | name | #esport-name: ชื่อ AaiixZ Arena + env production arena.aaiixz.com (ยังไม่ผูก) + cookie host-only + CSP/CORS | ✅ test 6 ข้อ |
 | age | #esport-age: MIN_AGE 13 + ยินยอมผู้ปกครองไทย 13–19 + ถอน + ลบ 14 วัน | ✅ `migrations/0002_parental_consent.sql` + test 16 ข้อ |
@@ -58,6 +58,18 @@
 7. อีเมล: Resend → Add domain `arena.aaiixz.com` → เพิ่มเฉพาะ record ที่ Resend ให้ (`resend._domainkey.arena`, `send.arena`) — ไม่แตะ MX/SPF ของ aaiixz.com
 8. ถอนการผูก: Worker → Settings → Domains & Routes → ลบ custom domain (Cloudflare ลบเฉพาะ record ของ arena)
 
+## เฟส 1 เทียบแผนทีละข้อ (#esport-p1 · 1 ธ.ค. 2569)
+| # | ข้อในแผน | สถานะ | หน้า / ที่อยู่ |
+| --- | --- | --- | --- |
+| 5 | แชทสด Realtime: ส่ง แก้ ลบ แนบรูป สติกเกอร์ กำลังพิมพ์ ยังไม่อ่าน | ✅ | `/c/<room>` · DO `ChatRoom` (WebSocket) · ยังไม่อ่าน = จุดในรายการห้อง/DM (ขึ้นช้าได้ ≤ 15 วิ: รวบเขียน D1) |
+| 6 | DM ตัวต่อตัว + กลุ่ม DM | ✅ | `/dm` (เลือกคนเซิร์ฟเวอร์เดียวกัน · กลุ่ม ≤ 10) · `/u/<id>` ปุ่มส่งข้อความ |
+| 7 | เซิร์ฟเวอร์ + ห้องย่อย + ลิงก์เชิญ + บทบาท | ✅ | `/home` สร้าง/เข้าด้วยโค้ด · `/s/<id>` ห้อง (สร้าง/เปลี่ยนชื่อ/ลบ), ลิงก์เชิญ (จำกัดครั้ง/หมดอายุ/คัดลอก/ยกเลิก), สมาชิก (ตั้ง admin/ลด/เตะ), ตั้งค่า, ออก/ลบ · `/invite/<code>` |
+| 8 | สติกเกอร์แพ็กฟรีชุดแรก (R2) | ✅* | แพ็ก Starter 12 ชิ้น (ออกแบบเอง SVG) เป็นไฟล์ static `public/stickers` — ไม่ต้องมี R2 · *R2 รอ Kelvin (โค้ดรองรับแพ็ก R2 แล้ว) |
+| 9 | โซนประเทศ: เลือกตอนสมัคร เปลี่ยนได้ Discover กรองโซน | ✅ | onboarding · `/settings` เปลี่ยนโซน · `/discover?zone=` |
+| 10 | วันเกิด, teen-by-default, รายงาน/บล็อก, คิวรีวิวแอดมิน | ✅ | รายงาน: ข้อความ (แตะข้อความ)/ผู้ใช้/เซิร์ฟเวอร์ · บล็อก: `/u/<id>`, เลิกบล็อกใน `/settings` · `/admin` คิวรีวิว + ซ่อนข้อความ |
+| – | รูปแนบโดยไม่มี R2 | ✅ | เก็บใน SQLite ของห้อง (DO) ≤ 1 MB/รูป · client ย่อรูปเหลือ ≤ 1280px ก่อนส่ง · มี R2 เมื่อไรใช้ R2 อัตโนมัติ |
+| – | ลดคำขอ + ตัวนับรายวัน | ✅ | ปิด prefetch ของลิงก์ทั้งหมด · manifest/ไอคอน/สติกเกอร์เป็น static · ไม่มี polling (WebSocket + reconnect แบบถอยเวลา) · typing ≤ 1 ครั้ง/3 วิ · read ≤ 1 ครั้ง/5 วิ · รูปแนบ cache 7 วัน · `/admin` แสดงคำขอวันนี้/14 วัน + ทั้งบัญชี (ถ้าตั้ง `CF_ANALYTICS_TOKEN`) |
+
 ## ขีดจำกัด Free ที่ต้องระวัง
 - Workers: 100k คำขอ/วัน **ต่อบัญชี** (รวม Worker ทุกตัวและ Pages Functions ของ rrevx ถ้าอยู่บัญชีเดียวกัน) · **CPU 10 ms/คำขอ** — หน้า SSR ของ Next อาจเกินบางครั้ง (ยังไม่ได้วัดบน Workers จริง) ถ้าเกินบ่อยจะเห็น error 1102
 - D1: อ่าน 5M แถว/วัน เขียน 100k แถว/วัน 5 GB · DO: 100k คำขอ/วัน เฉพาะแบบ SQLite · R2: 10 GB · GitHub Actions (private): 2,000 นาที/เดือน
@@ -73,6 +85,7 @@
 - โค้ด Supabase/Netlify ลบออกจาก branch นี้ (PR #1 ยังอยู่) · โปรเจกต์ Netlify ไม่ได้แตะ
 
 ## รอ Kelvin
+0. (ไม่บังคับ) ตัวนับคำขอทั้งบัญชี: สร้าง token สิทธิ์ **Account Analytics: Read** → ใส่เป็น Worker secret `CF_ANALYTICS_TOKEN` + var `CF_ACCOUNT_ID` (ไม่ใส่ = เห็นเฉพาะยอดของ Arena เอง)
 1. **GitHub secrets** (repo esport-hub → Settings → Secrets and variables → Actions): `CLOUDFLARE_API_TOKEN` (สิทธิ์: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Account Settings Read) · `CLOUDFLARE_ACCOUNT_ID`
 2. **R2 (เงิน)**: เปิด R2 ใน dashboard อาจต้องผูกวิธีชำระเงินแม้ใช้ฟรี → Kelvin ตัดสิน · ถ้าเปิด สร้าง bucket `esport-hub-media` แล้ว CI ผูกให้เอง
 3. **OAuth**: หลังได้ URL preview → Google/Discord redirect URI = `<URL>/api/auth/callback/google` และ `/discord` · ใส่ secret ใน Worker: `GOOGLE_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET`
@@ -81,5 +94,5 @@
 6. ตั้ง default branch ของ repo เป็น `main` (เครื่อง DEV ตั้งไม่ได้)
 
 ## ขั้นต่อไป
-- เฟส 1 UI เต็ม (DM, กลุ่ม DM, จัดการห้อง/บทบาท, สติกเกอร์, แนบรูป, รายงาน/บล็อก, คิวรีวิวแอดมิน) — API + DO พร้อมแล้ว
-- แพ็กสติกเกอร์ฟรีชุดแรก (ต้องมี R2) · หน้า Discover แบบเต็ม · เพิ่ม app_admins คนแรก (`wrangler d1 execute esport-hub --remote --command "INSERT INTO app_admins ..."`)
+- เฟส 1 ครบตามตารางด้านบน · รอกล่องเฟส 2
+- เพิ่ม app_admins คนแรก (`wrangler d1 execute esport-hub --remote --command "INSERT INTO app_admins ..."`)

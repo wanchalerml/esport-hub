@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { L as Link } from "@/components/L";
 import { getDict } from "@/i18n/server";
 import { LangSwitch } from "./LangSwitch";
 
