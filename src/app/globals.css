@@ -228,4 +228,3 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .guide-icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; vertical-align: -7px;
   border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--accent); margin: 0 2px; }
 .chatrow .title .icon-inline { margin-right: 4px; color: var(--accent); }
-.menu-pop.up { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; }
