@@ -61,7 +61,8 @@ export interface RequestState {
 export async function loadRequest(env: Env, req: Request): Promise<RequestState> {
   const token = parseCookies(req.headers.get("Cookie"))[SESSION_COOKIE] ?? null;
   const session = await readSession(env.DB, token);
-  return { ctx: makeCtx(env, session?.userId ?? null), session, token };
+  const ip = req.headers.get("CF-Connecting-IP") ?? req.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ?? null;
+  return { ctx: makeCtx(env, session?.userId ?? null, ip), session, token };
 }
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);

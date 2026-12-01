@@ -1,9 +1,15 @@
 import { L as Link } from "@/components/L";
 import { Header } from "@/components/Header";
 import { getDict } from "@/i18n/server";
+import { pageCtx } from "@/lib/page-ctx";
+import { isBeta } from "@/server/services/safety-admin";
+
+export const dynamic = "force-dynamic";
 
 export default async function Landing() {
   const { t } = await getDict();
+  // ลิงก์ Waitlist แสดงเฉพาะช่วงเบต้าปิด (#esport-signup-cap)
+  const beta = isBeta((await pageCtx()).env);
   return (
     <main className="wrap">
       <Header />
@@ -13,7 +19,7 @@ export default async function Landing() {
         <Link className="btn btn-primary" href="/login">{t.getStarted}</Link>
       </section>
       <p className="help" style={{ marginTop: 16, textAlign: "center" }}>
-        <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/guidelines">Guidelines</a> · <a href="/waitlist">Waitlist</a> (draft)
+        <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/guidelines">Guidelines</a> {beta && <> · <a href="/waitlist">Waitlist</a></>} (draft)
       </p>
     </main>
   );

@@ -5,7 +5,7 @@ import { requireAppAdmin, requireUser } from "../authz";
 import type { Ctx } from "../ctx";
 import type { Env } from "../env";
 import { all, first, run, uuid } from "../db";
-import { invalid } from "../errors";
+import { invalid, notFound } from "../errors";
 import { EMAIL_RE } from "../auth/email";
 import { assertDailyLimit } from "../safety/limits";
 import { utcDay } from "../usage";
@@ -71,6 +71,7 @@ export async function listBetaCodes(ctx: Ctx) {
 }
 
 export async function joinWaitlist(ctx: Ctx, input: { email: string; zone?: string; consent: boolean }) {
+  if (!isBeta(ctx.env)) throw notFound("waitlist_closed"); // เปิดให้ทุกคนสมัครแล้ว ไม่เก็บอีเมลรอคิวเพิ่ม
   const email = String(input.email ?? "").trim().toLowerCase();
   if (!EMAIL_RE.test(email)) throw invalid("invalid_email");
   if (input.consent !== true) throw invalid("consent_required");

@@ -66,6 +66,7 @@ export const t: Dict = {
   language: "언어",
   safetyNote: "18세 미만 계정: 모르는 사람의 메시지는 항상 차단돼요",
   errors: {
+    signup_ip_limit: "오늘 이 네트워크에서 새 계정이 너무 많이 만들어졌어요. 내일 다시 시도하거나 기존 계정으로 로그인하세요.",
     under_minimum_age: "13세 이상이어야 해요",
     birth_date_in_future: "생년월일이 올바르지 않아요",
     username_taken: "이미 사용 중인 사용자 이름이에요",

@@ -353,8 +353,8 @@ describe("เบต้าปิด + ร่างกฎหมาย + แจ้�
     await completeOnboarding(makeCtx(beta, u1), { birth_date: "1995-01-01", country_zone: "th", username: "beta_one", beta_code: c });
     const u2 = await mkUser({ onboard: false });
     await expect(completeOnboarding(makeCtx(beta, u2), { birth_date: "1995-01-01", country_zone: "th", username: "beta_two", beta_code: c })).rejects.toEqual(code("beta_code_invalid"));
-    await expect(Safety.joinWaitlist(ctxOf(null), { email: "wait@x.test", consent: false })).rejects.toEqual(code("consent_required"));
-    await Safety.joinWaitlist(ctxOf(null), { email: "wait@x.test", consent: true });
+    await expect(Safety.joinWaitlist(makeCtx(beta, null), { email: "wait@x.test", consent: false })).rejects.toEqual(code("consent_required"));
+    await Safety.joinWaitlist(makeCtx(beta, null), { email: "wait@x.test", consent: true });
     expect((await Safety.waitlistSummary(ctxOf(admin))).total).toBeGreaterThanOrEqual(1);
   });
 

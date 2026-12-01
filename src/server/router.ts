@@ -142,8 +142,8 @@ on("GET", "/api/auth/email/verify", async (st, req) => {
   try {
     const r = await consumeEmailToken(st.ctx, new URL(req.url).searchParams.get("token") ?? "");
     return afterLogin(st.ctx, r.userId, r.next, req);
-  } catch {
-    return redirect("/login?error=link_invalid");
+  } catch (e) {
+    return redirect(`/login?error=${e instanceof AppError && e.code === "signup_ip_limit" ? e.code : "link_invalid"}`);
   }
 });
 // ล็อกอินทดสอบเฉพาะ preview (ไม่มี OAuth/Resend) — ปิดเสมอบน arena.aaiixz.com

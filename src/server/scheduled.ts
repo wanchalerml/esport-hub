@@ -7,6 +7,7 @@ import { runGamesIngest, type IngestReport } from "./games/ingest";
 import { cleanupLfg } from "./services/lfg";
 import { cleanupTraffic } from "./safety/traffic";
 import { cleanupNonces } from "./services/guild";
+import { cleanupSignupIps } from "./safety/signup-cap";
 
 /**
  * cron รายชั่วโมง (wrangler triggers.crons — ตัวเดียว ไม่เพิ่ม trigger)
@@ -22,6 +23,7 @@ export async function runScheduled(env: Env): Promise<{ purged: number; games: I
   // ข้อมูลจราจรเกินกำหนด (ค่าเริ่มต้น 90 วัน) + nonce ลิงก์กิลด์ที่หมดอายุ
   await cleanupTraffic(ctx);
   await cleanupNonces(ctx);
+  await cleanupSignupIps(ctx);
   // มิเตอร์ข้อมูลโทร: ดึงยอดจริงจาก Cloudflare (ถ้ามี token) แล้วตรวจเพดาน 80%/100%
   await refreshCloudflareMedia(env);
   await checkMediaAlerts(ctx);

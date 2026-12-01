@@ -66,6 +66,7 @@ export const t: Dict = {
   language: "语言",
   safetyNote: "未满 18 岁的账号：始终关闭陌生人私信",
   errors: {
+    signup_ip_limit: "今天从此网络注册的新账号过多。请明天再试，或使用已有账号登录。",
     under_minimum_age: "你必须年满 13 岁",
     birth_date_in_future: "出生日期无效",
     username_taken: "该用户名已被占用",

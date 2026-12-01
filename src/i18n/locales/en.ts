@@ -64,6 +64,7 @@ export const t: Dict = {
   language: "Language",
   safetyNote: "Accounts under 18: messages from strangers are always off",
   errors: {
+    signup_ip_limit: "Too many new accounts were created from this network today. Try again tomorrow, or log in with an existing account.",
     under_minimum_age: "You must be at least 13 years old",
     birth_date_in_future: "Invalid date of birth",
     username_taken: "That username is taken",

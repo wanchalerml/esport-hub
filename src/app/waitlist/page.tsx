@@ -1,12 +1,17 @@
+import { notFound } from "next/navigation";
 import { Header } from "@/components/Header";
 import { L } from "@/components/L";
 import { getDict } from "@/i18n/server";
+import { pageCtx } from "@/lib/page-ctx";
+import { isBeta } from "@/server/services/safety-admin";
 import { WaitlistForm } from "./WaitlistForm";
 
 export const dynamic = "force-dynamic";
 
 /** หน้ารอคิวเบต้า (ไม่ต้องล็อกอิน) — เก็บอีเมลพร้อมการยินยอม */
 export default async function WaitlistPage() {
+  // เปิดให้ทุกคนสมัครแล้ว (BETA_MODE=0) → ไม่มีหน้ารอคิว
+  if (!isBeta((await pageCtx()).env)) notFound();
   const { t, u } = await getDict();
   return (
     <main className="wrap">
