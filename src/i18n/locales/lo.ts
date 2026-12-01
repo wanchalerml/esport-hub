@@ -429,5 +429,8 @@ export const u: UI = {
   fullscreen: "ເຕັມຈໍ",
   sharingScreen: "ກຳລັງແບ່ງປັນໜ້າຈໍ",
   selectChat: "ເລືອກແຊັດຈາກລາຍການເພື່ອເລີ່ມລົມ",
+  stickerSearch: "ຊອກຫາສະຕິກເກີ",
+  stickerRecent: "ໃຊ້ຫຼ້າສຸດ",
+  stickerReplay: "ແຕະເພື່ອຫຼິ້ນຄືນ",
   back: "ກັບຄືນ",
 };

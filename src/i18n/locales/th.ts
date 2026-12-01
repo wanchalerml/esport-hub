@@ -428,6 +428,9 @@ export const u = {
   fullscreen: "เต็มจอ",
   sharingScreen: "กำลังแชร์จอ",
   selectChat: "เลือกแชทจากรายการเพื่อเริ่มคุย",
+  stickerSearch: "ค้นหาสติกเกอร์",
+  stickerRecent: "ใช้ล่าสุด",
+  stickerReplay: "แตะเพื่อเล่นใหม่",
   back: "ย้อนกลับ",
 };
 

@@ -1,18 +1,23 @@
 import type { Ctx } from "../ctx";
 import { all, first } from "../db";
+import { stickerKeywords } from "@/stickers/keywords";
 
 /** แพ็กที่เผยแพร่แล้ว (ทุกคนเห็น รวม anon) */
 export async function listStickerPacks(ctx: Ctx) {
-  const rows = await all<{ pack_id: string; slug: string; pack_name: string; source: string; id: string; name: string; r2_key: string }>(
+  const rows = await all<{ pack_id: string; slug: string; pack_name: string; source: string; id: string; name: string; r2_key: string; animated: number }>(
     ctx.db,
-    `SELECT p.id AS pack_id, p.slug, p.name AS pack_name, p.source, s.id, s.name, s.r2_key
+    `SELECT p.id AS pack_id, p.slug, p.name AS pack_name, p.source, s.id, s.name, s.r2_key, s.animated
      FROM sticker_packs p JOIN stickers s ON s.pack_id = p.id
      WHERE p.is_published = 1 ORDER BY p.created_at, s.position`,
   );
-  const packs = new Map<string, { id: string; slug: string; name: string; stickers: { id: string; name: string; url: string }[] }>();
+  const packs = new Map<string, { id: string; slug: string; name: string; stickers: { id: string; name: string; url: string; still: string; animated: boolean; keywords: string }[] }>();
   for (const r of rows) {
     const p = packs.get(r.pack_id) ?? { id: r.pack_id, slug: r.slug, name: r.pack_name, stickers: [] };
-    p.stickers.push({ id: r.id, name: r.name, url: stickerUrl(r.source, r.r2_key) });
+    const url = stickerUrl(r.source, r.r2_key);
+    const animated = r.animated === 1 && r.source === "static";
+    // ภาพนิ่ง (ตัวเลือก/ลดการเคลื่อนไหว): public/stickers/<pack>/still/<name>.svg
+    const still = animated ? url.replace(/\/([^/]+)$/, "/still/$1") : url;
+    p.stickers.push({ id: r.id, name: r.name, url, still, animated, keywords: `${r.name.toLowerCase()} ${stickerKeywords(r.id)}` });
     packs.set(r.pack_id, p);
   }
   return [...packs.values()];

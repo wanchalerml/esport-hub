@@ -10,6 +10,7 @@ import type { RoomInfo } from "@/server/services/directory";
 import type { StickerPack } from "@/server/services/stickers";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { GroupMenu } from "./GroupMenu";
+import { StickerImg, StickerPicker } from "./Stickers";
 import { VoiceRoom } from "./VoiceRoom";
 import { Icon, IconButton, iconButtonProps } from "@/components/Icon";
 import { BackLink } from "@/components/BackLink";
@@ -119,7 +120,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const canCall = info.kind === "dm" && !info.isGroup && info.canPost;
 
   const people = useMemo(() => new Map(info.people.map((p) => [p.id, p])), [info.people]);
-  const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s.url] as const))), [packs]);
+  const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s] as const))), [packs]);
   const who = (id: string) => (id === me ? u.you : nameOf(people.get(id), id.slice(0, 6)));
 
   const sendWs = (m: unknown) => {
@@ -422,7 +423,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 ) : (
                   <>
                     {m.content && <Linkified text={m.content} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} />}
-                    {m.sticker_id && stickers.get(m.sticker_id) && <img className="stk" src={stickers.get(m.sticker_id)} alt="sticker" />}
+                    {m.sticker_id && stickers.get(m.sticker_id) && <StickerImg s={stickers.get(m.sticker_id)!} label={u.stickerReplay} />}
                     {m.attachments.map((k) => {
                       const src = mediaSrc(k, info.capabilityMedia);
                       // วัยรุ่นเห็นรูปจากคนไม่รู้จักแบบเบลอ (แตะเพื่อดู)
@@ -483,24 +484,15 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         ) : (
           <>
             {picker && (
-              <div className="stk-grid">
-                {packs.flatMap((p) =>
-                  p.stickers.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      aria-label={s.name}
-                      onClick={() => {
-                        sendWs({ t: "send", nonce: crypto.randomUUID(), sticker_id: s.id });
-                        setPicker(false);
-                        stick.current = true;
-                      }}
-                    >
-                      <img src={s.url} alt={s.name} loading="lazy" />
-                    </button>
-                  )),
-                )}
-              </div>
+              <StickerPicker
+                u={u}
+                packs={packs}
+                onPick={(s) => {
+                  sendWs({ t: "send", nonce: crypto.randomUUID(), sticker_id: s.id });
+                  setPicker(false);
+                  stick.current = true;
+                }}
+              />
             )}
             <form onSubmit={send}>
               <IconButton name={ATTACH_ICON} label={u.attach} disabled={busy} onClick={() => fileInput.current?.click()} />
