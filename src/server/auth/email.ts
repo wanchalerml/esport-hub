@@ -62,10 +62,10 @@ const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /**
  * อีเมลล็อกอินแบบ HTML พร้อมโลโก้ (#esport-logo) — รูปมาจาก origin ของแอปเอง (arena.aaiixz.com) เท่านั้น
- * ใช้ PNG ที่สร้างจาก arena-icon.svg เพราะโปรแกรมอีเมลส่วนใหญ่ไม่แสดง SVG · ไม่มีรูป/ฟอนต์/ตัวติดตามจากโดเมนอื่น
+ * ใช้ PNG (logo-email.png จากโลโก้ระดับกลาง) เพราะโปรแกรมอีเมลส่วนใหญ่ไม่แสดง SVG · ไม่มีรูป/ฟอนต์/ตัวติดตามจากโดเมนอื่น
  */
 export function loginEmailHtml(link: string, origin: string): string {
-  const logo = `${origin}/icons/icon-192.png`;
+  const logo = `${origin}/icons/logo-email.png`;
   return `<!doctype html><html><body style="margin:0;padding:24px;background:#0e1016;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#e8e8f0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#171a23;border-radius:16px">
 <tr><td style="padding:24px;text-align:center"><img src="${esc(logo)}" alt="AaiixZ Arena" width="72" height="72" style="border-radius:16px;display:inline-block"></td></tr>
