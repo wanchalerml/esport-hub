@@ -429,5 +429,8 @@ export const u: UI = {
   fullscreen: "전체 화면",
   sharingScreen: "화면 공유 중",
   selectChat: "목록에서 채팅을 선택해 대화를 시작하세요",
+  stickerSearch: "스티커 검색",
+  stickerRecent: "최근 사용",
+  stickerReplay: "탭하여 다시 재생",
   back: "뒤로",
 };

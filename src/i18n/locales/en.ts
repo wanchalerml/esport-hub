@@ -427,5 +427,8 @@ export const u: UI = {
   fullscreen: "Full screen",
   sharingScreen: "Sharing your screen",
   selectChat: "Pick a chat from the list to start talking",
+  stickerSearch: "Search stickers",
+  stickerRecent: "Recent",
+  stickerReplay: "Tap to replay",
   back: "Back",
 };

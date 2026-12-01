@@ -154,6 +154,7 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await p.waitForSelector(".bubble");
     await shot(p, L, "chat-1", ".composer form");
     await p.locator(".composer form button:has(svg[data-icon=smile])").click();
+    await p.locator(".stk-tabs button", { hasText: "Arena Hype" }).click(); // #esport-anim-stickers
     await shot(p, L, "chat-2", ".stk-grid");
     // กลุ่ม
     await p.goto(`${BASE}/new`);
