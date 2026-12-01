@@ -11,6 +11,8 @@ import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
 import type { ServerMsg, VoiceState, VoiceTrack } from "@/realtime/protocol";
 import type { CallConfig } from "@/server/calls/config";
+import { Icon, IconButton } from "@/components/Icon";
+import { VIDEO_ICON } from "@/lib/icon-style";
 
 const STATS_EVERY_MS = 5 * 60_000;
 
@@ -256,8 +258,8 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus }: Props) {
   return (
     <section className="voice">
       <div className="inline" style={{ justifyContent: "space-between" }}>
-        <strong>🔊 {u.voiceRoom} ({count})</strong>
-        {state && <span className="badge">🎥 {state.videoTiles}/{state.maxVideoTiles}</span>}
+        <strong className="ilabel"><Icon name="volume-2" size={18} /> {u.voiceRoom} ({count})</strong>
+        {state && <span className="badge ilabel"><Icon name={VIDEO_ICON} size={14} /> {state.videoTiles}/{state.maxVideoTiles}</span>}
       </div>
       {state && count > 0 && (
         <div className="inline" style={{ marginTop: 6 }}>
@@ -288,25 +290,25 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus }: Props) {
       )}
       <div className="inline" style={{ marginTop: 8 }}>
         {!joined ? (
-          <button className="btn-sm primary" onClick={() => void join()}>{u.joinVoice}</button>
+          <button className="btn-sm primary ilabel" onClick={() => void join()}><Icon name="volume-2" size={18} />{u.joinVoice}</button>
         ) : (
           <>
-            <button
-              className="btn-sm"
+            <IconButton
+              name={muted ? "mic-off" : "mic"}
+              label={muted ? u.unmute : u.mute}
+              aria-pressed={muted}
               onClick={() => {
                 for (const v of localTracks.current.values()) if (v.kind === "audio") v.track.enabled = muted;
                 setMuted(!muted);
               }}
-            >
-              {muted ? u.unmute : u.mute}
-            </button>
-            <button className="btn-sm" onClick={() => void toggleCam()}>{cam ? u.camOff : u.camOn}</button>
+            />
+            <IconButton name={cam ? "video-off" : VIDEO_ICON} label={cam ? u.camOff : u.camOn} aria-pressed={cam} onClick={() => void toggleCam()} />
             {canShareScreen() ? (
-              <button className="btn-sm" onClick={() => void toggleScreen()}>{screen ? u.stopShare : u.shareScreen}</button>
+              <IconButton name="monitor-up" label={screen ? u.stopShare : u.shareScreen} aria-pressed={screen} onClick={() => void toggleScreen()} />
             ) : (
               <span className="help">{u.screenDesktopOnly}</span>
             )}
-            <button className="btn-sm danger" onClick={() => void leave(true)}>{u.leaveVoice}</button>
+            <IconButton name="phone-off" label={u.leaveVoice} variant="danger" onClick={() => void leave(true)} />
           </>
         )}
       </div>

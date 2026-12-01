@@ -132,8 +132,8 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .chatrow .time.unread { color: var(--accent); font-weight: 700; }
 .empty { text-align: center; }
 .fab { position: fixed; right: max(16px, calc(50% - 240px + 16px)); bottom: calc(72px + env(safe-area-inset-bottom)); width: 56px; height: 56px;
-  border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: flex; align-items: center; justify-content: center;
-  font-size: 24px; text-decoration: none; box-shadow: 0 4px 12px rgba(0,0,0,.25); z-index: 5; }
+  border-radius: 50%; background: var(--grad); color: #fff; display: flex; align-items: center; justify-content: center;
+  font-size: 24px; text-decoration: none; box-shadow: 0 4px 18px rgba(91, 63, 230, .45); z-index: 5; }
 .qr { width: 200px; height: 200px; margin: 0 auto; background: #fff; padding: 6px; border-radius: 12px; }
 .qr svg { width: 100%; height: 100%; display: block; }
 .person { display: flex; gap: 10px; align-items: center; padding: 8px 0; min-width: 0; }
@@ -179,3 +179,52 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .guide-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 14px; }
 .guide-steps p { margin: 0 0 8px; }
 .guide-steps img { width: 100%; max-width: 300px; height: auto; display: block; border-radius: 14px; border: 1px solid var(--line); }
+
+/* ───── #esport-ui-icons: ไอคอนเส้น + ปุ่มกลม glass ม่วง→ฟ้าอมม่วง (เข้าชุดโลโก้) · CSS ล้วน ไม่มีแอนิเมชันวน ───── */
+:root {
+  --neon: #8b6bff; --neon-2: #4f7dff; --bolt: #ffc53d;
+  --glass: rgba(109, 74, 255, .08); --glass-line: rgba(109, 74, 255, .35);
+  --grad: linear-gradient(135deg, #7c4dff 0%, #5a3fe6 45%, #3d63f5 100%);
+  --glow: 0 0 0 1px rgba(139, 107, 255, .55), 0 0 12px rgba(139, 107, 255, .45);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --glass: rgba(139, 107, 255, .12); --glass-line: rgba(160, 135, 255, .38); }
+}
+.icon { display: block; flex: none; }
+.ibtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px;
+  padding: 0; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none;
+  transition: box-shadow .15s ease, background-color .15s ease, transform .1s ease; -webkit-tap-highlight-color: transparent; }
+.ibtn-glass { background: var(--glass); color: var(--fg); border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.ibtn-glass:hover, .ibtn-glass:focus-visible, .ibtn-glass[aria-pressed="true"], .ibtn-glass[aria-expanded="true"] {
+  color: var(--accent); box-shadow: var(--glow); }
+.ibtn-accent { background: var(--grad); color: #fff; border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 2px 10px rgba(91, 63, 230, .35); }
+.ibtn-accent:hover, .ibtn-accent:focus-visible { box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 0 16px rgba(124, 77, 255, .6); }
+.ibtn-danger { background: #c62828; color: #fff; border: 1px solid rgba(255, 255, 255, .18); }
+.ibtn-ok { background: #15803d; color: #fff; border: 1px solid rgba(255, 255, 255, .18); }
+.ibtn:active { transform: scale(.94); }
+.ibtn:disabled { opacity: .5; cursor: default; }
+.ibtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ibtn.wide { padding: 0 16px; }
+.ibtn.sm { min-width: 36px; height: 36px; }
+.ilabel { display: inline-flex; align-items: center; gap: 6px; }
+.ilabel .icon { color: var(--accent); }
+/* เมนูล่าง: ไอคอน + ป้าย · แท็บที่เลือกมีเส้นเรืองแสงบน */
+.tabbar { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.tab { position: relative; }
+.tab .icon { transition: filter .15s ease; }
+.tab.on::before { content: ""; position: absolute; top: -4px; left: 22%; right: 22%; height: 3px; border-radius: 0 0 3px 3px;
+  background: linear-gradient(90deg, var(--neon), var(--neon-2)); box-shadow: 0 0 10px rgba(124, 77, 255, .8); }
+.tab.on .icon { filter: drop-shadow(0 0 5px rgba(124, 77, 255, .65)); }
+.app-top .back { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0; }
+.call-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .ibtn, .tab .icon { transition: none; }
+  .ibtn:active { transform: none; }
+}
+.icon.icon-inline { display: inline-block; vertical-align: -3px; }
+.btn .icon, .btn-sm .icon { flex: none; }
+.guide-icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; vertical-align: -7px;
+  border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--accent); margin: 0 2px; }
+.chatrow .title .icon-inline { margin-right: 4px; color: var(--accent); }

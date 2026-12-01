@@ -6,6 +6,7 @@ import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import type { LfgPost } from "@/server/services/lfg";
+import { Icon } from "@/components/Icon";
 
 interface Props {
   u: UI;
@@ -102,7 +103,7 @@ export function GameClient({ u, me, teen, slug, gameId, zone, hasGroups, lfg }: 
               </div>
               {(p.play_time || p.note) && (
                 <p style={{ margin: 0 }}>
-                  {p.play_time && <>🕒 {p.play_time} </>}
+                  {p.play_time && <><Icon name="clock" size={14} className="icon-inline" /> {p.play_time} </>}
                   {p.note}
                 </p>
               )}

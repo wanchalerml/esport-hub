@@ -428,4 +428,5 @@ export const u: UI = {
   screenDesktopOnly: "ແບ່ງປັນໜ້າຈໍໄດ້ຈາກຄອມພິວເຕີ (ມືຖືເບິ່ງໄດ້ປົກກະຕິ)",
   fullscreen: "ເຕັມຈໍ",
   sharingScreen: "ກຳລັງແບ່ງປັນໜ້າຈໍ",
+  back: "ກັບຄືນ",
 };

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { UI } from "@/i18n/ui";
 import { Logo } from "./Logo";
 import { BANNER_KEY, installMode, showBanner, type InstallMode } from "@/lib/install";
+import { Icon, IconButton, iconButtonProps } from "./Icon";
 
 type BIP = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
@@ -65,15 +66,6 @@ function readDismissed(): number | null {
   }
 }
 
-function ShareIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: "-3px" }}>
-      <path d="M12 3v12M8 7l4-4 4 4" />
-      <path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8" />
-    </svg>
-  );
-}
-
 function Guide({ u, kind, onClose }: { u: UI; kind: "ios" | "inapp" | "manual"; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -85,8 +77,8 @@ function Guide({ u, kind, onClose }: { u: UI; kind: "ios" | "inapp" | "manual"; 
         </div>
         {kind === "ios" && (
           <ol className="install-steps">
-            <li>{u.installIosStep1} <ShareIcon /></li>
-            <li>{u.installIosStep2} <span aria-hidden>➕</span></li>
+            <li>{u.installIosStep1} <Icon name="share" size={18} className="icon-inline" /></li>
+            <li>{u.installIosStep2} <Icon name="plus" size={18} className="icon-inline" /></li>
           </ol>
         )}
         {kind === "inapp" && (
@@ -132,8 +124,7 @@ export function InstallBanner({ u }: { u: UI }) {
           <span className="grow">{u.installBannerText}</span>
           <button className="btn-sm primary" onClick={install}>{u.installApp}</button>
           <button
-            className="btn-sm"
-            aria-label={u.close}
+            {...iconButtonProps(u.close, "glass", "sm")}
             onClick={() => {
               const now = Date.now();
               try {
@@ -144,7 +135,7 @@ export function InstallBanner({ u }: { u: UI }) {
               setDismissedAt(now);
             }}
           >
-            ✕
+            <Icon name="x" size={18} />
           </button>
         </div>
       )}
@@ -159,9 +150,7 @@ export function InstallIcon({ u }: { u: UI }) {
   if (mode === "installed" || mode === "manual") return null;
   return (
     <>
-      <button className="btn-sm install-icon" aria-label={u.installApp} title={u.installApp} onClick={install}>
-        📲
-      </button>
+      <IconButton name="download" label={u.installApp} className="install-icon" onClick={install} />
       {guide && <Guide u={u} kind={guide} onClose={closeGuide} />}
     </>
   );

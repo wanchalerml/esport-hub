@@ -5,6 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import type { ChatRow } from "@/server/services/chats";
+import { Icon } from "@/components/Icon";
 
 function when(ts: number | null): string {
   if (!ts) return "";
@@ -35,8 +36,8 @@ export function ChatList({ u, chats }: { u: UI; chats: ChatRow[] }) {
         <section className="card stack empty">
           <strong>{u.noChatsTitle}</strong>
           <p className="help" style={{ margin: 0 }}>{u.noChatsBody}</p>
-          <L href="/friends" className="btn btn-primary">➕ {u.addFriend}</L>
-          <L href="/help" className="help">📖 {u.guideLink}</L>
+          <L href="/friends" className="btn btn-primary"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
+          <L href="/help" className="help ilabel"><Icon name="book-open" size={16} /> {u.guideLink}</L>
         </section>
       ) : (
         <section className="chatlist">
@@ -47,7 +48,7 @@ export function ChatList({ u, chats }: { u: UI; chats: ChatRow[] }) {
               <span className="grow">
                 <span className="line1">
                   <strong className="title">
-                    {c.kind === "channel" ? "🏠 " : c.kind === "group" ? "👥 " : ""}
+                    {c.kind === "channel" ? <Icon name="house" size={16} className="icon-inline" /> : c.kind === "group" ? <Icon name="users" size={16} className="icon-inline" /> : null}
                     {c.title}
                   </strong>
                   <span className={c.unread ? "time unread" : "time"}>{when(c.last_at)}</span>
@@ -66,7 +67,7 @@ export function ChatList({ u, chats }: { u: UI; chats: ChatRow[] }) {
         </section>
       )}
       <L href="/new" className="fab" aria-label={u.newChat} title={u.newChat}>
-        ✎
+        <Icon name="square-pen" size={24} />
       </L>
     </>
   );

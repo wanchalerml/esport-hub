@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { Icon } from "@/components/Icon";
 
 export function ProfileActions({ u, userId, iBlocked, friend, requestId }: { u: UI; userId: string; iBlocked: boolean; friend: string | null; requestId: string | null }) {
   const [err, setErr] = useState<string | null>(null);
@@ -24,7 +25,7 @@ export function ProfileActions({ u, userId, iBlocked, friend, requestId }: { u: 
             }
           }}
         >
-          {rel === "pending_in" ? u.friendAccept : `➕ ${u.addFriend}`}
+          {rel === "pending_in" ? u.friendAccept : <><Icon name="user-plus" size={20} /> {u.addFriend}</>}
         </button>
       )}
       {rel === "pending_out" && (

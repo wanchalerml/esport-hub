@@ -1,6 +1,8 @@
 import { Header } from "@/components/Header";
 import { L } from "@/components/L";
 import { Logo } from "@/components/Logo";
+import { Icon } from "@/components/Icon";
+import { GUIDE_ICON_LABEL, guidePlain, splitGuide } from "@/guide/icons";
 import { getDict } from "@/i18n/server";
 import { GUIDE_TOPICS, guideImage } from "@/guide/topics";
 import { loadGuide } from "@/guide/text";
@@ -35,8 +37,18 @@ export default async function HelpPage() {
           <ol className="guide-steps">
             {g.topics[t.id].steps.map((s, i) => (
               <li key={i}>
-                <p>{s}</p>
-                <img src={guideImage(locale, t.id, i + 1)} alt={s} width={384} height={830} loading="lazy" />
+                <p>
+                  {splitGuide(s).map((p, k) =>
+                    typeof p === "string" ? (
+                      p
+                    ) : (
+                      <span key={k} className="guide-icon" role="img" aria-label={u[GUIDE_ICON_LABEL[p.token]]} title={u[GUIDE_ICON_LABEL[p.token]]}>
+                        <Icon name={p.icon} size={16} />
+                      </span>
+                    ),
+                  )}
+                </p>
+                <img src={guideImage(locale, t.id, i + 1)} alt={guidePlain(s, u)} width={384} height={830} loading="lazy" />
               </li>
             ))}
           </ol>

@@ -11,6 +11,8 @@ import type { StickerPack } from "@/server/services/stickers";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { GroupMenu } from "./GroupMenu";
 import { VoiceRoom } from "./VoiceRoom";
+import { Icon, IconButton, iconButtonProps } from "@/components/Icon";
+import { ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
 
 const PAGE = 50;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
@@ -229,8 +231,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     return (
       <div className="chat">
         <header className="app-top">
-          <L href={back} className="back" aria-label="back">←</L>
-          <h1 className="app-title">{info.title} 🔞</h1>
+          <L href={back} className="back" aria-label={u.back} title={u.back}><Icon name="arrow-left" /></L>
+          <h1 className="app-title">{info.title} <span className="badge">18+</span></h1>
         </header>
         <section className="card stack" style={{ margin: 16 }}>
           <h2 style={{ margin: 0 }}>{u.nsfwConfirmTitle}</h2>
@@ -256,34 +258,33 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   return (
     <div className="chat">
       <header className="app-top">
-        <L href={back} className="back" aria-label="back">←</L>
+        <L href={back} className="back" aria-label={u.back} title={u.back}><Icon name="arrow-left" /></L>
         <h1 className="app-title">
           {oneToOne && peer ? <L href={`/u/${peer.id}`} style={{ color: "inherit", textDecoration: "none" }}>{info.title}</L> : info.title}
           {info.serverName && <span className="help"> · {info.serverName}</span>}
         </h1>
         {canCall && (
           <>
-            <button className="btn-sm" aria-label={u.callAudio} title={u.callAudio} onClick={() => call.current?.start(false)}>📞</button>
-            <button className="btn-sm" aria-label={u.callVideo} title={u.callVideo} onClick={() => call.current?.start(true)}>🎥</button>
+            <IconButton name={PHONE_ICON} label={u.callAudio} variant="accent" onClick={() => call.current?.start(false)} />
+            <IconButton name={VIDEO_ICON} label={u.callVideo} variant="accent" onClick={() => call.current?.start(true)} />
           </>
         )}
         {info.kind === "channel" && (
           <button
-            className="btn-sm"
+            type="button"
             aria-pressed={pinned}
-            aria-label={pinned ? u.unfollow : u.follow}
-            title={pinned ? u.unfollow : u.follow}
+            {...iconButtonProps(pinned ? u.unfollow : u.follow)}
             onClick={async () => {
               const next = !pinned;
               setPinned(next);
               await fetch("/api/follows", { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ room: info.room, follow: next }) });
             }}
           >
-            📌
+            <Icon name="pin" />
           </button>
         )}
         {info.kind === "channel" && (
-          <button className="btn-sm" aria-label={u.voiceRoom} aria-pressed={voiceOpen} onClick={() => setVoiceOpen((x) => !x)}>🔊</button>
+          <IconButton name="volume-2" label={u.voiceRoom} aria-pressed={voiceOpen} onClick={() => setVoiceOpen((x) => !x)} />
         )}
         <span className="badge">
           {online.length} {u.online}
@@ -291,7 +292,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} />}
         {oneToOne && peer && (
           <span className="menu">
-            <button className="btn-sm" aria-label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)}>⋯</button>
+            <IconButton name="ellipsis" label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)} />
             {menu && (
               <span className="menu-pop" role="menu">
                 <L href={`/u/${peer.id}`} role="menuitem">{u.viewProfile}</L>
@@ -438,12 +439,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
               </div>
             )}
             <form onSubmit={send}>
-              <button type="button" className="btn-sm" aria-label={u.attach} disabled={busy} onClick={() => fileInput.current?.click()}>
-                📷
-              </button>
-              <button type="button" className="btn-sm" aria-label={u.stickers} onClick={() => setPicker((x) => !x)}>
-                😀
-              </button>
+              <IconButton name={ATTACH_ICON} label={u.attach} disabled={busy} onClick={() => fileInput.current?.click()} />
+              <IconButton name={STICKER_ICON} label={u.stickers} aria-expanded={picker} onClick={() => setPicker((x) => !x)} />
               <input
                 ref={fileInput}
                 type="file"
@@ -456,7 +453,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 }}
               />
               <input type="text" value={text} onChange={(e) => onType(e.target.value)} placeholder={placeholder} maxLength={4000} aria-label={placeholder} />
-              <button className="btn-sm primary">{sendText}</button>
+              <IconButton name={SEND_ICON} label={sendText} variant="accent" type="submit" />
             </form>
           </>
         )}

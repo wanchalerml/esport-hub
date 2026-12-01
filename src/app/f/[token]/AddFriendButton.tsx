@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { Icon } from "@/components/Icon";
 
 export function AddFriendButton({ u, token, relation }: { u: UI; token: string; relation: string }) {
   const [state, setState] = useState(relation);
@@ -22,7 +23,7 @@ export function AddFriendButton({ u, token, relation }: { u: UI; token: string; 
         <p role="status" className="help">{u.requestSent}</p>
       ) : (
         <button className="btn btn-primary" onClick={go}>
-          {state === "friends" ? u.openChat : state === "pending_in" ? u.friendAccept : `➕ ${u.addFriend}`}
+          {state === "friends" ? u.openChat : state === "pending_in" ? u.friendAccept : <><Icon name="user-plus" size={20} /> {u.addFriend}</>}
         </button>
       )}
       {err && <p className="err">{err}</p>}

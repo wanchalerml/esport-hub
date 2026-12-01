@@ -13,6 +13,7 @@ import { SettingsClient } from "./SettingsClient";
 import { GamePrefs } from "./GamePrefs";
 import { SafetySettings } from "./SafetySettings";
 import { listCatalog, myGames } from "@/server/services/games";
+import { Icon } from "@/components/Icon";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export default async function SettingsPage() {
   return (
     <AppShell title={u.navSettings} tab="settings" isAdmin={me.is_app_admin}>
       <L href="/help" className="btn" style={{ marginBottom: 12 }}>
-        📖 {u.guideLink}
+        <Icon name="book-open" size={20} /> {u.guideLink}
       </L>
       <GamePrefs u={u} catalog={catalog.map((g) => ({ id: g.id, name: g.name }))} playing={mine.playing} favorites={mine.favorites} />
       <div style={{ height: 12 }} />
@@ -47,7 +48,7 @@ export default async function SettingsPage() {
       <SafetySettings u={u} />
       {me.is_app_admin && (
         <L href="/admin" className="btn" style={{ marginTop: 12 }}>
-          🛡️ {u.adminPanel}
+          <Icon name="shield" size={20} /> {u.adminPanel}
         </L>
       )}
     </AppShell>

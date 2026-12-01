@@ -153,7 +153,7 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await p.goto(`${BASE}/c/${encodeURIComponent(dmTon)}`);
     await p.waitForSelector(".bubble");
     await shot(p, L, "chat-1", ".composer form");
-    await p.locator(".composer form button.btn-sm").nth(1).click();
+    await p.locator(".composer form button:has(svg[data-icon^=sticker])").click();
     await shot(p, L, "chat-2", ".stk-grid");
     // กลุ่ม
     await p.goto(`${BASE}/new`);
@@ -169,9 +169,9 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await shot(p, L, "server-2", "[data-guide=invite]");
     // โทร
     await p.goto(`${BASE}/c/${encodeURIComponent(dmTon)}`);
-    await shot(p, L, "calls-1", ".chat header .btn-sm");
+    await shot(p, L, "calls-1", ".chat header button:has(svg[data-icon^=phone])");
     if (chRoom) await p.goto(`${BASE}/c/${encodeURIComponent(chRoom)}`);
-    await shot(p, L, "calls-2", '.chat header button:has-text("🔊")');
+    await shot(p, L, "calls-2", '.chat header button:has(svg[data-icon=volume-2])');
     // เกม
     await p.goto(`${BASE}/games`);
     await shot(p, L, "games-1", 'nav.tabbar a[href="/games"]');
