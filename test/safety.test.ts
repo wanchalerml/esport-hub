@@ -248,11 +248,11 @@ describe("ข้อมูลจราจร (พ.ร.บ.คอมพิวเ�
     expect(ns).toBeNull();
   });
 
-  it("ค่าเริ่มต้น production: BETA_MODE=1 · MEDIA_CAPABILITY_URLS=1 · ไม่มีอีเมล super admin ใน repo · keep_vars", () => {
+  it("ค่าเริ่มต้น production: BETA_MODE=0 (#esport-open) · MEDIA_CAPABILITY_URLS=1 · ไม่มีอีเมล super admin ใน repo · keep_vars", () => {
     const cfg = JSON.parse((wranglerRaw as string).replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1")) as {
       env: { production: { vars: Record<string, string>; keep_vars: boolean } };
     };
-    expect(cfg.env.production.vars).toMatchObject({ BETA_MODE: "1", MEDIA_CAPABILITY_URLS: "1" });
+    expect(cfg.env.production.vars).toMatchObject({ BETA_MODE: "0", MEDIA_CAPABILITY_URLS: "1", MIN_AGE: "13", PARENTAL_CONSENT_TH_UNDER20: "1" });
     expect(cfg.env.production.vars.SUPER_ADMIN_EMAILS).toBeUndefined();
     expect(cfg.env.production.keep_vars).toBe(true);
   });
@@ -392,6 +392,31 @@ describe("เบต้าปิด + ร่างกฎหมาย + แจ้�
     for (const bad of ["ab", "has-dash", "ไทย_name", "a".repeat(25), "dot.name"]) {
       await expect(completeOnboarding(ctxOf(u2), { birth_date: "1995-01-01", country_zone: "th", username: bad })).rejects.toEqual(code("invalid_username"));
     }
+  });
+
+  it("#esport-open: BETA_MODE=0 ไม่ต้องมีโค้ด ทุกโซน — แต่อายุขั้นต่ำ 13 / ยินยอมผู้ปกครองไทย <20 / teen-by-default / กันสแปม ยังทำงาน", async () => {
+    const open: Env = { ...env, BETA_MODE: "0" };
+    // ทุกโซน ไม่ต้องมีโค้ด
+    const vn = await mkUser({ onboard: false });
+    await completeOnboarding(makeCtx(open, vn), { birth_date: "1995-01-01", country_zone: "vn", username: "open_vn" });
+    expect(await needsBetaCode(makeCtx(open, vn))).toBe(false);
+    // อายุต่ำกว่า 13 สมัครไม่ได้
+    const kid = await mkUser({ onboard: false });
+    await expect(completeOnboarding(makeCtx(open, kid), { birth_date: birthForAge(12), country_zone: "vn", username: "open_kid" })).rejects.toEqual(code("under_minimum_age"));
+    // ไทย 13–19 → รอผู้ปกครองยินยอม (ใช้งานไม่ได้จนกว่ายินยอม)
+    const th = await mkUser({ onboard: false });
+    const p = await completeOnboarding(makeCtx(open, th), { birth_date: birthForAge(16), country_zone: "th", username: "open_th16" });
+    expect(p.account_status).toBe("pending_consent");
+    await expect(S.createServer(makeCtx(open, th), { name: "x", country_zone: "th" })).rejects.toEqual(code("parental_consent_required"));
+    // teen-by-default: วัยรุ่นรับ DM คนแปลกหน้าไม่ได้
+    const teen = await mkUser({ onboard: false });
+    await completeOnboarding(makeCtx(open, teen), { birth_date: birthForAge(15), country_zone: "vn", username: "open_teen" });
+    const { canDm } = await import("../src/server/authz");
+    expect(await canDm(env.DB, vn, teen, Date.now())).toBe(false);
+    // กันสแปม: บัญชีใหม่สร้างเซิร์ฟเวอร์ได้ 1/วัน
+    const fresh = await mkUser({ fresh: true });
+    await S.createServer(makeCtx(open, fresh), { name: "f1", country_zone: "th" });
+    await expect(S.createServer(makeCtx(open, fresh), { name: "f2", country_zone: "th" })).rejects.toEqual(code("daily_limit"));
   });
 
   it("onboarding ผ่าน API ต้องยอมรับร่างกฎหมาย → บันทึกเวอร์ชัน", async () => {
