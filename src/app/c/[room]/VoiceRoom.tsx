@@ -4,6 +4,7 @@
  * - เสียงฟรีไม่จำกัด · วิดีโอฟรี 360p simulcast (h = 360p, l = 180p) ≤ 8 จอ · แชร์จอ 720p/15fps
  * - สถานะห้อง (ใครอยู่/track ไหน) มาทาง WebSocket ของห้องเดิม · คุยกับ SFU ผ่าน /api/calls/voice/* (secret อยู่ฝั่ง server)
  */
+import { canShareScreen } from "@/lib/install";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
@@ -276,6 +277,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus }: Props) {
               autoPlay
               playsInline
               muted
+              onClick={(e) => void e.currentTarget.requestFullscreen?.().catch(() => {})}
               ref={(el) => {
                 if (el && el.srcObject !== t.stream) el.srcObject = t.stream;
               }}
@@ -299,7 +301,11 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus }: Props) {
               {muted ? u.unmute : u.mute}
             </button>
             <button className="btn-sm" onClick={() => void toggleCam()}>{cam ? u.camOff : u.camOn}</button>
-            <button className="btn-sm" onClick={() => void toggleScreen()}>{screen ? u.stopShare : u.shareScreen}</button>
+            {canShareScreen() ? (
+              <button className="btn-sm" onClick={() => void toggleScreen()}>{screen ? u.stopShare : u.shareScreen}</button>
+            ) : (
+              <span className="help">{u.screenDesktopOnly}</span>
+            )}
             <button className="btn-sm danger" onClick={() => void leave(true)}>{u.leaveVoice}</button>
           </>
         )}

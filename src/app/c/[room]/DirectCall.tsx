@@ -3,6 +3,7 @@
  * โทร 1:1 ใน DM: WebRTC P2P ตรง · signaling ผ่าน WebSocket ของห้อง DM (ไม่มี polling)
  * ICE = STUN ของ Cloudflare + TURN (credential อายุสั้น) — ICE เลือก relay เฉพาะเมื่อต่อตรงไม่ได้
  */
+import { canShareScreen } from "@/lib/install";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
@@ -60,6 +61,11 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const remoteVideo = useRef<HTMLVideoElement | null>(null);
   const localVideo = useRef<HTMLVideoElement | null>(null);
   const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // แชร์จอ (#esport-screenshare): 720p/15fps + เสียงจากแท็บ/จอถ้าเบราว์เซอร์ให้ · มือถือส่วนใหญ่ไม่มี getDisplayMedia
+  const [sharing, setSharing] = useState(false);
+  const [remoteVideoOn, setRemoteVideoOn] = useState(false);
+  const shareTracks = useRef<MediaStreamTrack[]>([]);
+  const camBefore = useRef<MediaStreamTrack | null>(null);
   const uiTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const report = useCallback(async (send = true) => {
@@ -80,6 +86,10 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     async (msg?: string) => {
       if (statsTimer.current) clearInterval(statsTimer.current);
       if (uiTimer.current) clearInterval(uiTimer.current);
+      for (const t of shareTracks.current) t.stop();
+      shareTracks.current = [];
+      setSharing(false);
+      setRemoteVideoOn(false);
       statsTimer.current = null;
       uiTimer.current = null;
       await report();
@@ -119,6 +129,10 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     }
     p.onicecandidate = (e) => sendWs({ t: "call", action: "signal", callId: callId.current, data: { candidate: e.candidate?.toJSON() ?? null } });
     p.ontrack = (e) => {
+      if (e.track.kind === "video") {
+        setRemoteVideoOn(true);
+        e.track.onended = () => setRemoteVideoOn(false);
+      }
       if (remoteVideo.current) remoteVideo.current.srcObject = e.streams[0] ?? new MediaStream([e.track]);
     };
     p.onconnectionstatechange = () => {
@@ -220,6 +234,64 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     },
   }));
 
+  const renegotiate = async (p: RTCPeerConnection) => {
+    const offer = await p.createOffer();
+    await p.setLocalDescription(offer);
+    sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "offer", sdp: offer.sdp } } });
+  };
+
+  const stopShare = async () => {
+    const p = pc.current;
+    for (const t of shareTracks.current) t.stop();
+    if (p) {
+      const vs = p.getSenders().find((x) => x.track && shareTracks.current.includes(x.track));
+      if (camBefore.current && vs) await vs.replaceTrack(camBefore.current).catch(() => {});
+      else {
+        for (const x of p.getSenders()) if (x.track && shareTracks.current.includes(x.track)) p.removeTrack(x);
+        await renegotiate(p).catch(() => {});
+      }
+      // เสียงจากจอที่เพิ่มเป็น track แยก → เอาออก
+      for (const x of p.getSenders()) if (x.track && x.track.kind === "audio" && shareTracks.current.includes(x.track)) p.removeTrack(x);
+    }
+    shareTracks.current = [];
+    camBefore.current = null;
+    setSharing(false);
+  };
+
+  const startShare = async () => {
+    const p = pc.current;
+    if (!p) return;
+    const cfgRes = await fetch("/api/calls/config").then((r) => r.json()).catch(() => ({}));
+    if ((cfgRes as { screenCapped?: boolean }).screenCapped) return setNote(u.callErrors.screen_capped);
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 15 } }, audio: true });
+      const v = s.getVideoTracks()[0];
+      const a = s.getAudioTracks()[0];
+      shareTracks.current = [v, ...(a ? [a] : [])];
+      v.onended = () => void stopShare();
+      const camSender = p.getSenders().find((x) => x.track?.kind === "video");
+      let needNego = false;
+      if (camSender) {
+        camBefore.current = camSender.track;
+        await camSender.replaceTrack(v);
+      } else {
+        const sender = p.addTrack(v, s);
+        const params = sender.getParameters();
+        params.encodings = [{ maxBitrate: 1_200_000 }];
+        void sender.setParameters(params).catch(() => {});
+        needNego = true;
+      }
+      if (a) {
+        p.addTrack(a, s);
+        needNego = true;
+      }
+      if (needNego) await renegotiate(p);
+      setSharing(true);
+    } catch {
+      setSharing(false);
+    }
+  };
+
   const accept = async () => {
     try {
       await getMedia(video);
@@ -236,8 +308,16 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
 
   return (
     <div className="call-overlay" role="dialog" aria-label={u.callVideo}>
-      <video ref={remoteVideo} className="call-remote" autoPlay playsInline style={{ display: video && phase === "active" ? "block" : "none" }} />
-      {!(video && phase === "active") && (
+      <video
+        ref={remoteVideo}
+        className="call-remote"
+        autoPlay
+        playsInline
+        title={u.fullscreen}
+        onClick={(e) => void e.currentTarget.requestFullscreen?.().catch(() => {})}
+        style={{ display: (video || remoteVideoOn) && phase === "active" ? "block" : "none" }}
+      />
+      {!((video || remoteVideoOn) && phase === "active") && (
         <div className="call-center">
           <Avatar name={peerName} size={96} />
           <h2>{peerName}</h2>
@@ -247,6 +327,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       <p className="call-status">
         {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
         {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${u.dataUsed} ${usedMb} MB`}
+        {sharing && ` · ${u.sharingScreen}`}
+        {phase === "active" && !canShareScreen() && <span className="help"> · {u.screenDesktopOnly}</span>}
       </p>
       <div className="call-actions">
         {phase === "incoming" ? (
@@ -274,6 +356,12 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
             >
               {muted ? u.unmute : u.mute}
             </button>
+            {phase === "active" &&
+              (canShareScreen() ? (
+                <button className="call-btn" onClick={() => void (sharing ? stopShare() : startShare())}>
+                  {sharing ? u.stopShare : u.shareScreen}
+                </button>
+              ) : null)}
             <button
               className="call-btn end"
               onClick={() => {

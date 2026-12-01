@@ -197,6 +197,7 @@ export const u: UI = {
   leaveVoice: "Leave voice",
   inVoice: "In voice",
   callErrors: {
+    screen_capped: "Today's data is near the limit — screen sharing is paused (voice/video still work)",
     call_not_allowed: "You can't call this person (share a server / blocked / account not ready)",
     peer_offline: "They don't have the app open",
     call_busy: "They're on another call",
@@ -397,4 +398,30 @@ export const u: UI = {
   installManual: "Open your browser menu and choose \"Install app\" or \"Add to Home screen\"",
   installDone: "Installed",
   close: "Close",
+  // ───── #esport-group-chat ─────
+  newChatTitle: "New chat",
+  createGroup: "Create group",
+  selectFriends: "Pick 2–9 friends (up to 10 with you)",
+  selectedCount: "Selected",
+  groupTooBig: "Group chats hold up to 10 people — for more, create a server instead",
+  createServerInstead: "Create a server",
+  groupMembers: "Group members",
+  addToGroup: "Add friends",
+  renameGroup: "Rename group",
+  leaveGroup: "Leave group",
+  removeFromGroup: "Remove",
+  groupCreator: "Creator",
+  noFriendsToAdd: "No friends to add",
+  groupErrors: {
+    dm_not_allowed: "Someone can't be added (must be a friend or share a server, and not blocked)",
+    group_minor_protected: "Can't add: in groups with someone under 18, everyone must know each other (friends or same server)",
+    group_full: "The group is full (max 10)",
+    group_size_invalid: "Pick 2–9 friends",
+    group_creator_only: "Only the group creator can remove people",
+    daily_limit: "You've created the maximum groups for today. Try tomorrow",
+  },
+  // ───── #esport-screenshare ─────
+  screenDesktopOnly: "Screen sharing works from a computer (phones can still watch)",
+  fullscreen: "Full screen",
+  sharingScreen: "Sharing your screen",
 };

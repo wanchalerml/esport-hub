@@ -127,6 +127,12 @@
   PDPA: `room_history` จำห้องที่ออก/ถูกเตะ/ถูกแบน/ออกกลุ่ม DM/ห้องถูกลบ (ก่อนลบห้องอ่านรายชื่อผู้เขียนจาก DO) → ดาวน์โหลด/ลบข้อความครบ · ไฟล์ดาวน์โหลดมีแต่ข้อความเรา + ชื่อห้อง/เวลา
   · หลัง deploy จริง: ตรวจ `/m/*` ได้ `cf-cache-status: HIT` และถูกสแกน ถ้าไม่ → ทางเลือก B (รอ Kelvin อนุมัติ R2)
 
+## กลุ่มสนทนา (#esport-group-chat · Kelvin ถาม 1 ธ.ค. 2569 23:49)
+- ✎ หน้าแรก → `/new` (กลุ่มใหม่ · เพิ่มเพื่อน · รายชื่อเพื่อน) → `/new/group` ติ๊กเพื่อน 2–9 คน + ชื่อ → สร้าง → เข้าแชทกลุ่มทันที
+- ⋯ ในแชทกลุ่ม (`GroupMenu.tsx`): สมาชิก (คนสร้างเอาออกได้ · รายงานรายคน) · เพิ่มเพื่อน (≤10) · เปลี่ยนชื่อ · ออกจากกลุ่ม
+- กฎ (`services/dm.ts`): เพิ่มได้เฉพาะคนที่ DM ถึงได้ · กลุ่มที่มีผู้เยาว์ ทุกคู่ที่มีผู้เยาว์ต้อง DM ถึงกันได้ (`group_minor_protected`) · ≤10 (`group_full` + แนะนำสร้างเซิร์ฟเวอร์) · สร้างกลุ่ม/วัน 10 (บัญชีใหม่ 2) · เอาออก/ออก = บันทึก room_history
+- สถานะ: PR จาก main (branch `claude/nifty-maxwell-qs9pwk-groups`) · รอ Kelvin merge
+
 ## ปุ่มติดตั้งแอป (#esport-install · Kelvin 1 ธ.ค. 2569 23:42)
 - `src/components/Install.tsx` + `src/lib/install.ts`: เก็บ beforeinstallprompt ตั้งแต่โหลดหน้า (import ผ่าน RegisterSW) · แถบบน /home (ปิดได้ จำ 7 วันใน localStorage) · ไอคอน 📲 ใน header หลังล็อกอิน · แถวใน /settings (แสดงเสมอ)
 - Android/Chrome/Edge/Samsung = prompt() · iPhone/iPad Safari = คำแนะนำ แชร์ → เพิ่มไปยังหน้าจอโฮม · LINE/Facebook/Messenger/IG/TikTok in-app = ให้เปิดใน Chrome/Safari + ปุ่มคัดลอกลิงก์ · ติดตั้งแล้ว (standalone/appinstalled) = ซ่อน · ไม่มีในหน้า login/onboarding

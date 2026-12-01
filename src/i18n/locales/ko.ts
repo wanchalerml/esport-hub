@@ -199,6 +199,7 @@ export const u: UI = {
   leaveVoice: "음성 나가기",
   inVoice: "음성 참여 중",
   callErrors: {
+    screen_capped: "오늘 데이터가 한도에 가까워 화면 공유를 잠시 막았어요 (음성/영상은 가능)",
     call_not_allowed: "이 사람에게 전화할 수 없어요 (같은 서버 필요 / 차단됨 / 계정 준비 안 됨)",
     peer_offline: "상대가 앱을 열어두지 않았어요",
     call_busy: "상대가 다른 통화 중이에요",
@@ -399,4 +400,30 @@ export const u: UI = {
   installManual: "브라우저 메뉴를 열고 \"앱 설치\" 또는 \"홈 화면에 추가\"를 선택하세요",
   installDone: "설치됨",
   close: "닫기",
+  // ───── #esport-group-chat ─────
+  newChatTitle: "새 채팅",
+  createGroup: "그룹 만들기",
+  selectFriends: "친구 2–9명 선택 (나 포함 최대 10명)",
+  selectedCount: "선택됨",
+  groupTooBig: "그룹 채팅은 최대 10명이에요. 더 많으면 서버를 만드세요",
+  createServerInstead: "서버 만들기",
+  groupMembers: "그룹 멤버",
+  addToGroup: "친구 추가",
+  renameGroup: "그룹 이름 변경",
+  leaveGroup: "그룹 나가기",
+  removeFromGroup: "내보내기",
+  groupCreator: "만든 사람",
+  noFriendsToAdd: "추가할 친구가 없어요",
+  groupErrors: {
+    dm_not_allowed: "추가할 수 없는 사람이 있어요 (친구이거나 같은 서버에 있고 차단하지 않아야 해요)",
+    group_minor_protected: "추가할 수 없어요: 18세 미만이 있는 그룹은 모두 서로 아는 사이(친구 또는 같은 서버)여야 해요",
+    group_full: "그룹이 가득 찼어요 (최대 10명)",
+    group_size_invalid: "친구 2–9명을 선택하세요",
+    group_creator_only: "그룹을 만든 사람만 내보낼 수 있어요",
+    daily_limit: "오늘 만들 수 있는 그룹 수를 다 썼어요. 내일 다시 시도하세요",
+  },
+  // ───── #esport-screenshare ─────
+  screenDesktopOnly: "화면 공유는 컴퓨터에서 할 수 있어요 (휴대폰은 시청 가능)",
+  fullscreen: "전체 화면",
+  sharingScreen: "화면 공유 중",
 };

@@ -31,3 +31,10 @@ export function showBanner(mode: InstallMode, dismissedAt: number | null, now: n
   if (mode === "installed" || mode === "manual") return false;
   return dismissedAt === null || now - dismissedAt >= BANNER_SNOOZE_MS;
 }
+
+/** แชร์จอได้ไหม (#esport-screenshare) — มือถือส่วนใหญ่ไม่มี getDisplayMedia */
+export function canShareScreen(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const md = (navigator as unknown as { mediaDevices?: { getDisplayMedia?: unknown } }).mediaDevices;
+  return typeof md?.getDisplayMedia === "function";
+}

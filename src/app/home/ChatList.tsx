@@ -64,7 +64,7 @@ export function ChatList({ u, chats }: { u: UI; chats: ChatRow[] }) {
           ))}
         </section>
       )}
-      <L href="/friends" className="fab" aria-label={u.newChat} title={u.newChat}>
+      <L href="/new" className="fab" aria-label={u.newChat} title={u.newChat}>
         ✎
       </L>
     </>

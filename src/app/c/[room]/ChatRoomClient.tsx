@@ -9,6 +9,7 @@ import type { Message, ServerMsg } from "@/realtime/protocol";
 import type { RoomInfo } from "@/server/services/directory";
 import type { StickerPack } from "@/server/services/stickers";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
+import { GroupMenu } from "./GroupMenu";
 import { VoiceRoom } from "./VoiceRoom";
 
 const PAGE = 50;
@@ -287,6 +288,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         <span className="badge">
           {online.length} {u.online}
         </span>
+        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} />}
         {oneToOne && peer && (
           <span className="menu">
             <button className="btn-sm" aria-label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)}>⋯</button>

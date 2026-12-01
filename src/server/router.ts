@@ -41,7 +41,7 @@ import * as Games from "./services/games";
 import * as Lfg from "./services/lfg";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
-import { createGroupDm, leaveGroupDm, listMyDms, renameGroupDm, startDm } from "./services/dm";
+import { addGroupMembers, createGroupDm, groupMembers, leaveGroupDm, removeGroupMember, listMyDms, renameGroupDm, startDm } from "./services/dm";
 import { completeOnboarding, ensureLocale, getMyProfile, setMyLocale, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
 import { adminHideMessage, listMyReports, reviewQueue, reviewReport, submitReport } from "./services/reports";
 import { markRead, unreadRooms } from "./services/rooms";
@@ -298,6 +298,9 @@ on("POST", "/api/dms/group", async (st, req) => {
   return json({ id: await createGroupDm(st.ctx, b.user_ids ?? [], b.name) }, 201);
 });
 on("PATCH", "/api/dms/:id", async (st, req, p) => (await renameGroupDm(st.ctx, p.id, (await body<{ name: string | null }>(req)).name), ok()));
+on("GET", "/api/dms/:id/members", async (st, _r, p) => json(await groupMembers(st.ctx, p.id)));
+on("POST", "/api/dms/:id/members", async (st, req, p) => json({ added: await addGroupMembers(st.ctx, p.id, (await body<{ user_ids: string[] }>(req)).user_ids ?? []) }));
+on("DELETE", "/api/dms/:id/members/:uid", async (st, _r, p) => (await removeGroupMember(st.ctx, p.id, p.uid), ok()));
 on("POST", "/api/dms/:id/leave", async (st, _r, p) => (await leaveGroupDm(st.ctx, p.id), ok()));
 on("GET", "/api/blocks", async (st) => json(await listMyBlocks(st.ctx)));
 on("PUT", "/api/blocks/:uid", async (st, _r, p) => (await blockUser(st.ctx, p.uid), ok()));
