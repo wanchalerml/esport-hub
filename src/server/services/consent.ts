@@ -5,6 +5,7 @@
  * - ผู้ปกครองถอนยินยอมจากลิงก์ในอีเมล → ระงับบัญชีทันที
  * - เก็บเวลา อีเมลผู้ปกครอง และเวอร์ชันข้อความยินยอมที่กด
  */
+import { consentConfirmedEmail, parentRequestEmail } from "@/consent/emails";
 import { CURRENT_CONSENT_VERSION, currentConsent } from "@/consent/texts";
 import { ageOn, requireUser } from "../authz";
 import { EMAIL_RE, sendEmail } from "../auth/email";
@@ -105,15 +106,8 @@ export async function requestParentConsent(
   if (ctx.env.DEV_EMAIL_ECHO === "1") return { devLink: link };
   const who = me?.display_name ?? me?.username ?? "";
   const deadline = new Date(r.deadline_at).toISOString().slice(0, 10);
-  await sendEmail(
-    ctx,
-    parentEmail,
-    "ขอความยินยอมผู้ปกครอง — AaiixZ Arena / Parental consent request",
-    `${who} ขอให้ท่านยินยอมการใช้ AaiixZ Arena (ร่างข้อความยินยอม ${CURRENT_CONSENT_VERSION})\n` +
-      `${who} asked for your consent to use AaiixZ Arena.\n\n${link}\n\n` +
-      `หากไม่ได้รับความยินยอมภายใน ${deadline} บัญชีจะถูกลบ / The account will be deleted if consent is not given by ${deadline}.\n` +
-      `หากท่านไม่รู้จักผู้ขอ ไม่ต้องทำอะไร / If you don't know this person, ignore this email.`,
-  );
+  const mail = parentRequestEmail({ who, version: CURRENT_CONSENT_VERSION, link, deadline });
+  await sendEmail(ctx, parentEmail, mail.subject, mail.text);
   return {};
 }
 
@@ -165,14 +159,8 @@ export async function decideParentConsent(
     await run(ctx.db, "UPDATE profiles SET parental_consent = 'granted', updated_at = ? WHERE id = ?", now, r.user_id);
     const link = `${origin}/consent/withdraw?token=${encodeURIComponent(withdrawToken)}`;
     if (ctx.env.DEV_EMAIL_ECHO === "1") return { status: "granted", devWithdrawLink: link };
-    await sendEmail(
-      ctx,
-      r.parent_email,
-      "ยืนยันความยินยอม — AaiixZ Arena / Consent confirmed",
-      `ท่านให้ความยินยอมแล้ว (ข้อความเวอร์ชัน ${version}) เมื่อ ${new Date(now).toISOString()}\n` +
-        `You gave consent (text version ${version}) at ${new Date(now).toISOString()}.\n\n` +
-        `ถอนความยินยอมได้ทุกเมื่อ (บัญชีจะถูกระงับทันที) / Withdraw at any time (the account is suspended immediately):\n${link}`,
-    );
+    const mail = consentConfirmedEmail({ version, at: new Date(now).toISOString(), link });
+    await sendEmail(ctx, r.parent_email, mail.subject, mail.text);
     return { status: "granted" };
   }
   const r = await first<{ user_id: string }>(
