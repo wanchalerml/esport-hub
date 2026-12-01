@@ -16,7 +16,7 @@ export default async function InvitePage({ params }: { params: Promise<{ code: s
   const inv = await invitePreview(ctx, code).catch(() => null);
   const already = inv ? !!(await serverRole(ctx.db, inv.server_id, ctx.userId)) : false;
   return (
-    <AppShell title={u.joinServer} back="/home" tab="servers" isAdmin={me.is_app_admin}>
+    <AppShell title={u.joinServer} back="/servers" tab="servers" isAdmin={me.is_app_admin}>
       <section className="card stack" style={{ textAlign: "center" }}>
         {!inv ? (
           <p className="err">{u.inviteInvalid}</p>

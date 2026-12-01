@@ -17,7 +17,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
   const [zones, servers, mine] = await Promise.all([listZones(ctx), discoverServers(ctx, zone), listMyServers(ctx)]);
   const mineIds = new Set(mine.map((s) => s.id));
   return (
-    <AppShell title={u.navDiscover} tab="discover" isAdmin={me.is_app_admin}>
+    <AppShell title={u.navDiscover} tab="servers" isAdmin={me.is_app_admin}>
       <form className="inline" method="get">
         <select name="zone" defaultValue={zone ?? "all"} aria-label={u.zone}>
           <option value="all">{u.allZones}</option>

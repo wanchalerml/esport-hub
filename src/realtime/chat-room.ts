@@ -173,9 +173,13 @@ export class ChatRoom extends DurableObject<Env> {
           return this.broadcast({ t: "typing", user_id: st.userId }, ws);
         case "history":
           return this.send(ws, { t: "history", messages: this.history(msg.before ?? null) });
-        case "read":
-          await this.markRead(st.userId);
+        case "read": {
+          const at = Date.now();
+          await this.markRead(st.userId, at);
+          // ติ๊กอ่านแล้ว (#esport-friends) — ส่งเฉพาะใน DM
+          if (this.room?.startsWith("dm:")) this.broadcast({ t: "read", user_id: st.userId, at });
           return;
+        }
         case "send": {
           const m = await this.sendMessage(this.room!, st.userId, msg);
           this.send(ws, { t: "ack", nonce: msg.nonce, id: m.id });
@@ -330,6 +334,9 @@ export class ChatRoom extends DurableObject<Env> {
     const m = this.toMessage(this.row(id)!);
     this.broadcast({ t: "message", message: m });
     this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_message_at', ?)", String(now));
+    // รายการแชทแบบ WhatsApp (#esport-friends): ข้อความล่าสุดตัดสั้น เขียน D1 พร้อม last_message_at
+    const preview = safeContent ? safeContent.replace(/\s+/g, " ").slice(0, 80) : attachments.length ? "📷" : input.sticker_id ? "🙂" : "";
+    this.setLastPreview({ id, author: userId, text: preview });
     // นับข้อความต่อเกม (#esport-p3): สะสมใน DO แล้วเขียน D1 ครั้งเดียวตอน alarm
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
     await this.scheduleFlush();
@@ -348,6 +355,11 @@ export class ChatRoom extends DurableObject<Env> {
     this.sql.exec("UPDATE messages SET content = ?, edited_at = ? WHERE id = ?", c ? await this.screen(c, access.profanityFilter !== false) : null, Date.now(), id);
     const m = this.toMessage(this.row(id)!);
     this.broadcast({ t: "update", message: m });
+    const lp = this.lastPreview();
+    if (lp?.id === id && m.content) {
+      this.setLastPreview({ ...lp, text: m.content.replace(/\s+/g, " ").slice(0, 80) });
+      await this.scheduleFlush();
+    }
     return m;
   }
 
@@ -380,6 +392,7 @@ export class ChatRoom extends DurableObject<Env> {
         .run();
     }
     this.broadcast({ t: "update", message: this.toMessage(this.row(id)!) });
+    await this.clearPreviewIf((p) => p.id === id);
     return true;
   }
 
@@ -413,14 +426,14 @@ export class ChatRoom extends DurableObject<Env> {
     return r?.n ?? 0;
   }
 
-  private async markRead(userId: string) {
+  private async markRead(userId: string, at = Date.now()) {
     const room = this.room;
     if (!room) return;
     await this.env.DB.prepare(
       `INSERT INTO read_states (user_id, room, last_read_at) VALUES (?, ?, ?)
        ON CONFLICT (user_id, room) DO UPDATE SET last_read_at = excluded.last_read_at`,
     )
-      .bind(userId, room, Date.now())
+      .bind(userId, room, at)
       .run();
   }
 
@@ -464,6 +477,7 @@ export class ChatRoom extends DurableObject<Env> {
     const n = this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE author_id = ?", userId).toArray()[0]?.n ?? 0;
     this.sql.exec("DELETE FROM messages WHERE author_id = ?", userId);
     this.sql.exec("DELETE FROM blobs WHERE key LIKE ?", `att/%/%/${userId}/%`);
+    await this.clearPreviewIf((p) => p.author === userId);
     await this.disconnect(userId);
     return n;
   }
@@ -787,6 +801,24 @@ export class ChatRoom extends DurableObject<Env> {
     }
   }
 
+  private setLastPreview(p: { id: string; author: string; text: string | null }) {
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_preview', ?)", JSON.stringify(p));
+  }
+
+  private lastPreview(): { id: string; author: string; text: string | null } | null {
+    const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'last_preview'").toArray()[0];
+    return r ? JSON.parse(r.value) : null;
+  }
+
+  /** ข้อความล่าสุดถูกซ่อน/ลบ → ล้างตัวอย่างในรายการแชท (ไม่ให้ข้อความที่ลบแล้วค้างใน D1) */
+  private async clearPreviewIf(pred: (p: { id: string; author: string }) => boolean) {
+    const p = this.lastPreview();
+    if (p && p.text !== null && pred(p)) {
+      this.setLastPreview({ ...p, text: null });
+      await this.flushNow();
+    }
+  }
+
   // ───────── หน่วงรวบการเขียน last_message_at ลง D1 (ประหยัดโควตาเขียนของ Free) ─────────
 
   private async scheduleFlush() {
@@ -807,6 +839,9 @@ export class ChatRoom extends DurableObject<Env> {
     if (!room || !last) return;
     const [kind, id] = room.split(":");
     const table = kind === "channel" ? "channels" : "dm_threads";
-    await this.env.DB.prepare(`UPDATE ${table} SET last_message_at = ? WHERE id = ?`).bind(Number(last.value), id).run();
+    const p = this.lastPreview();
+    await this.env.DB.prepare(`UPDATE ${table} SET last_message_at = ?, last_preview = ?, last_author = ? WHERE id = ?`)
+      .bind(Number(last.value), p?.text ?? null, p?.author ?? null, id)
+      .run();
   }
 }

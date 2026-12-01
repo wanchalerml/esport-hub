@@ -29,7 +29,7 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
   ]);
   const [bans, log] = admin ? await Promise.all([listBans(ctx, id), modLog(ctx, id)]) : [[], []];
   return (
-    <AppShell title={server.name} back="/home" tab="servers" isAdmin={me.is_app_admin}>
+    <AppShell title={server.name} back="/servers" tab="servers" isAdmin={me.is_app_admin}>
       <ServerClient
         u={u}
         t={t}

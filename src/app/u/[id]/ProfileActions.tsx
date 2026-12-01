@@ -4,10 +4,36 @@ import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 
-export function ProfileActions({ u, userId, iBlocked }: { u: UI; userId: string; iBlocked: boolean }) {
+export function ProfileActions({ u, userId, iBlocked, friend, requestId }: { u: UI; userId: string; iBlocked: boolean; friend: string | null; requestId: string | null }) {
   const [err, setErr] = useState<string | null>(null);
+  const [rel, setRel] = useState(friend);
   return (
     <div className="stack" style={{ marginTop: 12 }}>
+      {/* เพื่อน (#esport-friends): ส่งคำขอ/รับ/ยกเลิก/เลิกเพื่อน */}
+      {(rel === "can_request" || rel === "pending_in") && (
+        <button
+          className="btn btn-primary"
+          onClick={async () => {
+            setErr(null);
+            try {
+              const r = await api<{ status: string; threadId?: string }>("/api/friends/requests", { method: "POST", body: JSON.stringify({ user_id: userId }) });
+              if (r.threadId) window.location.href = `/c/${encodeURIComponent(`dm:${r.threadId}`)}`;
+              else setRel("pending_out");
+            } catch (e) {
+              setErr(u.friendErrors[e instanceof Error ? e.message : ""] ?? u.error);
+            }
+          }}
+        >
+          {rel === "pending_in" ? u.friendAccept : `➕ ${u.addFriend}`}
+        </button>
+      )}
+      {rel === "pending_out" && (
+        <div className="inline" style={{ gap: 8 }}>
+          <span className="help grow">{u.requestSent}</span>
+          {requestId && <button className="btn-sm" onClick={async () => (await api(`/api/friends/requests/${requestId}/cancel`, { method: "POST" }), setRel("can_request"))}>{u.friendCancel}</button>}
+        </div>
+      )}
+      {rel === "friends" && <p className="help" style={{ margin: 0 }}>✓ {u.isFriend}</p>}
       {!iBlocked && (
         <button
           className="btn btn-primary"
@@ -34,6 +60,11 @@ export function ProfileActions({ u, userId, iBlocked }: { u: UI; userId: string;
       >
         {iBlocked ? u.unblock : u.block}
       </button>
+      {rel === "friends" && (
+        <button className="btn" onClick={async () => confirm(`${u.unfriend}?`) && (await api(`/api/friends/${userId}`, { method: "DELETE" }), setRel("can_request"))}>
+          {u.unfriend}
+        </button>
+      )}
       <ReportButton u={u} targetType="user" targetId={userId} />
     </div>
   );

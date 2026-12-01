@@ -8,6 +8,14 @@ export async function blockUser(ctx: Ctx, otherId: string) {
   const uid = requireUser(ctx);
   if (uid === otherId) throw invalid("cannot_block_self");
   await run(ctx.db, "INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", uid, otherId, ctx.now());
+  // บล็อก = เลิกเป็นเพื่อน + ยกเลิกคำขอที่ค้างทั้งสองทาง (#esport-friends)
+  const [a, b] = uid < otherId ? [uid, otherId] : [otherId, uid];
+  await ctx.db.batch([
+    ctx.db.prepare("DELETE FROM friendships WHERE user_a = ? AND user_b = ?").bind(a, b),
+    ctx.db
+      .prepare("UPDATE friend_requests SET status = 'cancelled', decided_at = ? WHERE status = 'pending' AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))")
+      .bind(ctx.now(), uid, otherId, otherId, uid),
+  ]);
   // ตัด WebSocket ของห้อง DM 1:1 เพื่อให้สิทธิ์ส่งถูกตรวจใหม่
   const t = await first<{ id: string }>(ctx.db, "SELECT id FROM dm_threads WHERE pair_key = ?", [uid, otherId].sort().join(":"));
   if (t) await disconnectFromRooms(ctx, [`dm:${t.id}`], otherId);
