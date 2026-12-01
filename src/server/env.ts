@@ -1,0 +1,62 @@
+import type { ChatRoom } from "@/realtime/chat-room";
+
+/** Bindings + vars ของ Worker (ดู wrangler.jsonc) */
+export interface Env {
+  DB: D1Database;
+  CHAT_ROOM: DurableObjectNamespace<ChatRoom>;
+  /** R2 (ไม่บังคับ: ถ้ายังไม่เปิด R2 ฟีเจอร์รูป/สติกเกอร์จะปิด) */
+  MEDIA?: R2Bucket;
+  ASSETS?: Fetcher;
+  // vars
+  SITE_URL?: string;
+  MIN_AGE?: string;
+  PARENTAL_CONSENT_TH_UNDER20?: string;
+  EMAIL_FROM?: string;
+  /** "1" = คืนลิงก์อีเมลใน response (ใช้ local/test เท่านั้น ห้ามเปิดบน preview/production) */
+  DEV_EMAIL_ECHO?: string;
+  // secrets (wrangler secret put / dashboard เท่านั้น)
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  DISCORD_CLIENT_ID?: string;
+  DISCORD_CLIENT_SECRET?: string;
+  RESEND_API_KEY?: string;
+  /** ตัวนับคำขอทั้งบัญชี (ไม่บังคับ): token สิทธิ์ Account Analytics Read + account id */
+  CF_ANALYTICS_TOKEN?: string;
+  CF_ACCOUNT_ID?: string;
+  // ───── โทร (#esport-p2) ─────
+  /** Cloudflare Realtime SFU: app id (var) + app secret (secret) */
+  REALTIME_APP_ID?: string;
+  REALTIME_APP_SECRET?: string;
+  /** Cloudflare Realtime TURN: key id + API token ของ key (secret) */
+  TURN_KEY_ID?: string;
+  TURN_KEY_API_TOKEN?: string;
+  /** เพดานข้อมูลขาออกต่อวัน (GB) ค่าเริ่มต้น 100 · "1" = เปิดวิดีโอพรีเมียม (ปิดไว้ ยังไม่ขาย) */
+  MEDIA_DAILY_CAP_GB?: string;
+  PREMIUM_VIDEO_ENABLED?: string;
+  /** ทดสอบ TURN ในเครื่อง (coturn) เท่านั้น */
+  DEV_TURN_URL?: string;
+  DEV_TURN_USER?: string;
+  DEV_TURN_PASS?: string;
+  DEV_TURN_FORCE_RELAY?: string;
+  // ───── เกม (#esport-p3) ─────
+  /** Twitch developer app (ฟรี): ใช้ทั้ง Twitch Top Games และ IGDB */
+  TWITCH_CLIENT_ID?: string;
+  TWITCH_CLIENT_SECRET?: string;
+  /** น้ำหนักคะแนนเกม (JSON) ดู src/server/games/score.ts */
+  GAME_SCORE_WEIGHTS?: string;
+  /** ลิงก์ "คุยกับกิลด์บน Arena" จากเกม Lumivara (HMAC-SHA256) */
+  LUMIVARA_LINK_SECRET?: string;
+  // ───── ความปลอดภัย (#esport-safety) ─────
+  /** เก็บข้อมูลจราจรกี่วัน (ขั้นต่ำ 90) */
+  TRAFFIC_RETENTION_DAYS?: string;
+  /** "1" = เบต้าปิด: สมัครต้องมีโค้ดเชิญเบต้า + เฉพาะโซนไทย */
+  BETA_MODE?: string;
+  /** อีเมล super admin คั่นด้วย , (ล็อกอินอีเมลนี้ = super admin อัตโนมัติ) */
+  SUPER_ADMIN_EMAILS?: string;
+  /** ล็อกอินทดสอบเฉพาะ preview (workers.dev) — Worker secret · production ปิดเสมอ */
+  PREVIEW_LOGIN_SECRET?: string;
+  /** ชื่อ header ที่ Transform Rule ใส่ source port ของผู้ใช้ (ไม่ตั้ง = ไม่เก็บ port) */
+  TRAFFIC_PORT_HEADER?: string;
+  /** "1" = รูปแนบใช้ URL สุ่มที่ cache ได้ (ให้ CSAM Scanning Tool สแกน) — ดู docs/gate-b-checklist.md */
+  MEDIA_CAPABILITY_URLS?: string;
+}

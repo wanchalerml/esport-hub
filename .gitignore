@@ -6,5 +6,6 @@ out/
 .env*.local
 *.tsbuildinfo
 next-env.d.ts
-.netlify/
-test/db/.pgdata/
+.open-next/
+.wrangler/
+.dev.vars

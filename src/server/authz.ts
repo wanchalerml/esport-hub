@@ -1,0 +1,255 @@
+/**
+ * ชั้นตรวจสิทธิ์ (แทน RLS ของ Postgres)
+ * ทุก service / Durable Object ต้องเรียกฟังก์ชันในไฟล์นี้ก่อนอ่าน/เขียนข้อมูลของผู้อื่น
+ * route ใน src/app/** ห้าม query D1 ตรง (ESLint no-restricted-imports)
+ */
+import type { Ctx } from "./ctx";
+import { first } from "./db";
+import { forbidden, invalid, unauthenticated } from "./errors";
+
+export type ServerRole = "owner" | "admin" | "member";
+export type AgeGroup = "unknown" | "teen" | "adult";
+
+export function requireUser(ctx: Ctx): string {
+  if (!ctx.userId) throw unauthenticated();
+  return ctx.userId;
+}
+
+export async function isAppAdmin(db: D1Database, userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  return !!(await first(db, "SELECT 1 AS x FROM app_admins WHERE user_id = ?", userId));
+}
+
+export async function requireAppAdmin(ctx: Ctx): Promise<string> {
+  const uid = requireUser(ctx);
+  if (!(await isAppAdmin(ctx.db, uid))) throw forbidden();
+  return uid;
+}
+
+// ───────── อายุ / ความปลอดภัย ─────────
+
+export function minAge(ctx: Pick<Ctx, "env">): number {
+  const n = Number(ctx.env.MIN_AGE ?? "13");
+  return Number.isFinite(n) && n > 0 ? n : 13;
+}
+
+/** อายุเต็มปี ณ วันนี้ (เวลา UTC) จาก 'YYYY-MM-DD' */
+export function ageOn(birthDate: string, now: number): number {
+  const [y, m, d] = birthDate.split("-").map(Number);
+  const t = new Date(now);
+  let age = t.getUTCFullYear() - y;
+  if (t.getUTCMonth() + 1 < m || (t.getUTCMonth() + 1 === m && t.getUTCDate() < d)) age--;
+  return age;
+}
+
+export function ageGroupOf(birthDate: string | null, now: number): AgeGroup {
+  if (!birthDate) return "unknown";
+  return ageOn(birthDate, now) < 18 ? "teen" : "adult";
+}
+
+interface SafetyRow {
+  birth_date: string | null;
+  allow_stranger_dm: number;
+  parental_consent: string;
+  onboarded_at: number | null;
+  suspended_at: number | null;
+}
+
+export type AccountStatus = "onboarding" | "pending_consent" | "suspended" | "active";
+
+async function safetyOf(db: D1Database, userId: string) {
+  return first<SafetyRow>(
+    db,
+    "SELECT birth_date, allow_stranger_dm, parental_consent, onboarded_at, suspended_at FROM profiles WHERE id = ?",
+    userId,
+  );
+}
+
+function statusOf(s: SafetyRow | null): AccountStatus {
+  if (!s?.onboarded_at) return "onboarding";
+  if (s.suspended_at) return "suspended";
+  if (s.parental_consent === "required") return "pending_consent";
+  return "active";
+}
+
+export async function accountStatus(db: D1Database, userId: string): Promise<AccountStatus> {
+  return statusOf(await safetyOf(db, userId));
+}
+
+/** ใช้งานได้เต็ม: onboard แล้ว · ไม่รอผู้ปกครองยินยอม · ไม่ถูกระงับ */
+export async function isActive(db: D1Database, userId: string): Promise<boolean> {
+  return (await accountStatus(db, userId)) === "active";
+}
+
+/** ใช้ฟีเจอร์สังคม (เซิร์ฟเวอร์/DM/ส่งข้อความ) ได้เมื่อ onboard แล้ว และไม่ติดรอผู้ปกครองยืนยัน */
+export async function requireActive(ctx: Ctx): Promise<string> {
+  const uid = requireUser(ctx);
+  const st = statusOf(await safetyOf(ctx.db, uid));
+  if (st === "onboarding") throw forbidden("onboarding_required");
+  if (st === "pending_consent") throw forbidden("parental_consent_required");
+  if (st === "suspended") throw forbidden("account_suspended");
+  return uid;
+}
+
+// ───────── เซิร์ฟเวอร์ ─────────
+
+export async function serverRole(db: D1Database, serverId: string, userId: string | null): Promise<ServerRole | null> {
+  if (!userId) return null;
+  const r = await first<{ role: ServerRole }>(
+    db,
+    "SELECT role FROM members WHERE server_id = ? AND user_id = ?",
+    serverId,
+    userId,
+  );
+  return r?.role ?? null;
+}
+
+export async function requireServerMember(ctx: Ctx, serverId: string): Promise<ServerRole> {
+  const role = await serverRole(ctx.db, serverId, requireUser(ctx));
+  if (!role) throw forbidden("not_a_member");
+  return role;
+}
+
+export async function requireServerAdmin(ctx: Ctx, serverId: string): Promise<ServerRole> {
+  const role = await requireServerMember(ctx, serverId);
+  if (role !== "owner" && role !== "admin") throw forbidden();
+  return role;
+}
+
+export async function requireServerOwner(ctx: Ctx, serverId: string): Promise<void> {
+  if ((await requireServerMember(ctx, serverId)) !== "owner") throw forbidden();
+}
+
+export async function sharesServer(db: D1Database, a: string, b: string): Promise<boolean> {
+  return !!(await first(
+    db,
+    `SELECT 1 AS x FROM members m1 JOIN members m2 ON m2.server_id = m1.server_id
+     WHERE m1.user_id = ? AND m2.user_id = ? LIMIT 1`,
+    a,
+    b,
+  ));
+}
+
+// ───────── บล็อก / DM ─────────
+
+export async function isBlockedBetween(db: D1Database, a: string, b: string): Promise<boolean> {
+  return !!(await first(
+    db,
+    `SELECT 1 AS x FROM blocks
+     WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?) LIMIT 1`,
+    a,
+    b,
+    b,
+    a,
+  ));
+}
+
+/**
+ * teen-by-default:
+ * - บล็อกกันฝั่งใดฝั่งหนึ่ง → ไม่ได้
+ * - อยู่เซิร์ฟเวอร์เดียวกัน → ได้
+ * - ไม่รู้จักกัน → ได้เฉพาะ ผู้ใหญ่ → ผู้ใหญ่ที่เปิดรับ DM คนแปลกหน้า (teen ไม่มีทางเปิดได้ และ teen ทักคนแปลกหน้าไม่ได้)
+ */
+export async function canDm(db: D1Database, from: string, to: string, now: number): Promise<boolean> {
+  if (from === to) return false;
+  if (await isBlockedBetween(db, from, to)) return false;
+  if (await sharesServer(db, from, to)) return true;
+  const [a, b] = await Promise.all([safetyOf(db, from), safetyOf(db, to)]);
+  if (!a || !b) return false;
+  return (
+    ageGroupOf(a.birth_date, now) === "adult" &&
+    ageGroupOf(b.birth_date, now) === "adult" &&
+    b.allow_stranger_dm === 1
+  );
+}
+
+export async function isDmMember(db: D1Database, threadId: string, userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  return !!(await first(db, "SELECT 1 AS x FROM dm_members WHERE thread_id = ? AND user_id = ?", threadId, userId));
+}
+
+// ───────── ห้องแชท (channel / DM) ─────────
+
+export type RoomKind = "channel" | "dm";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function parseRoom(room: string): { kind: RoomKind; id: string } {
+  const [kind, id, extra] = room.split(":");
+  if ((kind !== "channel" && kind !== "dm") || !id || extra !== undefined || !UUID_RE.test(id)) {
+    throw invalid("invalid_room");
+  }
+  return { kind, id };
+}
+
+export interface RoomAccess {
+  room: string;
+  kind: RoomKind;
+  id: string;
+  serverId: string | null;
+  /** ลบข้อความคนอื่นได้ (owner/admin ของเซิร์ฟเวอร์) */
+  canModerate: boolean;
+  /** ส่งข้อความได้ (DM 1:1 ที่บล็อกกัน = อ่านได้แต่ส่งไม่ได้) */
+  canPost: boolean;
+  /** ถูกปิดเสียงชั่วคราวถึงเวลานี้ (ms) */
+  timeoutUntil?: number | null;
+  /** ห้อง 18+ */
+  nsfw?: boolean;
+  /** เซิร์ฟเวอร์เปิดตัวกรองคำหยาบ (DM เปิดเสมอ) */
+  profanityFilter?: boolean;
+}
+
+/** ตรวจว่า userId เข้าห้องนี้ได้ไหม → null = ไม่ได้ (ไม่บอกว่าห้องมีอยู่จริงหรือไม่) */
+export async function roomAccess(db: D1Database, userId: string | null, room: string): Promise<RoomAccess | null> {
+  if (!userId) return null;
+  const { kind, id } = parseRoom(room);
+  // บัญชีรอผู้ปกครองยินยอม / ถูกระงับ → เข้าห้องไม่ได้ทุกกรณี
+  if (!(await isActive(db, userId))) return null;
+  if (kind === "channel") {
+    const r = await first<{ server_id: string; role: ServerRole; post_policy: string; nsfw: number; timeout_until: number | null; profanity_filter: number; birth_date: string | null }>(
+      db,
+      `SELECT c.server_id, m.role, c.post_policy, c.nsfw, m.timeout_until, s.profanity_filter, p.birth_date FROM channels c
+       JOIN members m ON m.server_id = c.server_id AND m.user_id = ?
+       JOIN servers s ON s.id = c.server_id
+       JOIN profiles p ON p.id = m.user_id
+       WHERE c.id = ?`,
+      userId,
+      id,
+    );
+    if (!r) return null;
+    // ห้อง 18+: วัยรุ่น (และคนที่ยังไม่ยืนยันอายุ) มองไม่เห็นเลย
+    if (r.nsfw === 1 && ageGroupOf(r.birth_date, Date.now()) !== "adult") return null;
+    const now = Date.now();
+    const timedOut = r.timeout_until !== null && r.timeout_until > now;
+    // ห้องประกาศ (post_policy = admins): โพสต์ได้เฉพาะ owner/admin · ถูก timeout = โพสต์ไม่ได้
+    return {
+      room,
+      kind,
+      id,
+      serverId: r.server_id,
+      canModerate: r.role !== "member",
+      canPost: !timedOut && (r.post_policy !== "admins" || r.role !== "member"),
+      timeoutUntil: timedOut ? r.timeout_until : null,
+      nsfw: r.nsfw === 1,
+      profanityFilter: r.profanity_filter === 1,
+    };
+  }
+  const t = await first<{ is_group: number; peer: string | null }>(
+    db,
+    `SELECT t.is_group,
+            (SELECT o.user_id FROM dm_members o WHERE o.thread_id = t.id AND o.user_id <> ? LIMIT 1) AS peer
+     FROM dm_threads t JOIN dm_members me ON me.thread_id = t.id AND me.user_id = ?
+     WHERE t.id = ?`,
+    userId,
+    userId,
+    id,
+  );
+  if (!t) return null;
+  const blocked = t.is_group === 0 && t.peer ? await isBlockedBetween(db, userId, t.peer) : false;
+  return { room, kind, id, serverId: null, canModerate: false, canPost: !blocked, profanityFilter: true };
+}
+
+export async function requireRoom(ctx: Ctx, room: string): Promise<RoomAccess> {
+  const a = await roomAccess(ctx.db, requireUser(ctx), room);
+  if (!a) throw forbidden("room_forbidden");
+  return a;
+}

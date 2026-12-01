@@ -1,0 +1,153 @@
+"use client";
+import { useState } from "react";
+import type { UI } from "@/i18n/ui";
+import { api } from "@/lib/api";
+
+interface Props {
+  u: UI;
+  feedback: { id: string; kind: string; message: string; page: string | null; author: string | null; created_at: number }[];
+  errors: { day: string; key: string; count: number; last_message: string | null }[];
+  lists: { words: { word: string; lang: string }[]; domains: { domain: string; reason: string | null }[] };
+  codes: { code: string; max_uses: number; uses: number; expires_at: number | null; note: string | null }[];
+  waitlist: { total: number };
+  betaMode: boolean;
+  isSuper: boolean;
+}
+
+/** เครื่องมือแอดมินระบบ (#esport-safety): แจ้งบั๊ก, error, รายการคำ/โดเมน, โค้ดเบต้า, ข้อมูลจราจร */
+export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaMode, isSuper }: Props) {
+  const reload = () => window.location.reload();
+  const [newCode, setNewCode] = useState<string | null>(null);
+  const [traffic, setTraffic] = useState<string | null>(null);
+  return (
+    <>
+      <h2 className="section-title">{u.feedbackTitle} ({feedback.length})</h2>
+      <section className="card list" style={{ padding: "4px 16px" }}>
+        {feedback.length === 0 && <p className="help">—</p>}
+        {feedback.map((f) => (
+          <div key={f.id} className="row" style={{ alignItems: "flex-start" }}>
+            <span className="badge">{f.kind}</span>
+            <span className="grow" style={{ whiteSpace: "normal" }}>
+              {f.message}
+              <br />
+              <span className="help">{f.author} · {f.page} · {new Date(f.created_at).toLocaleString()}</span>
+            </span>
+            <button className="btn-sm" onClick={async () => (await api(`/api/admin/feedback/${f.id}/done`, { method: "POST" }), reload())}>{u.markDone}</button>
+          </div>
+        ))}
+      </section>
+
+      <h2 className="section-title">{u.errorsTitle}</h2>
+      <section className="card list" style={{ padding: "4px 16px" }}>
+        {errors.length === 0 && <p className="help">—</p>}
+        {errors.map((e) => (
+          <div key={e.day + e.key} className="row" style={{ alignItems: "flex-start" }}>
+            <span className="badge">{e.count}</span>
+            <span className="grow" style={{ whiteSpace: "normal" }}>
+              <code style={{ fontSize: 12 }}>{e.key}</code>
+              <br />
+              <span className="help">{e.day} · {e.last_message}</span>
+            </span>
+          </div>
+        ))}
+      </section>
+
+      <h2 className="section-title">{u.safetyListsTitle}</h2>
+      <section className="card stack">
+        <div className="inline">
+          {lists.words.map((w) => (
+            <button key={w.word} className="btn-sm" title={u.delete} onClick={async () => (await api(`/api/admin/safety/words/${encodeURIComponent(w.word)}`, { method: "DELETE" }), reload())}>
+              {w.word} ({w.lang}) ✕
+            </button>
+          ))}
+        </div>
+        <form
+          className="inline"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            await api("/api/admin/safety/words", { method: "POST", body: JSON.stringify({ word: f.get("word"), lang: f.get("lang") }) });
+            reload();
+          }}
+        >
+          <input name="word" required minLength={2} maxLength={40} aria-label={u.addWord} />
+          <select name="lang" defaultValue="th" aria-label="lang" style={{ flex: "0 0 70px" }}>
+            <option value="th">th</option>
+            <option value="en">en</option>
+          </select>
+          <button className="btn-sm primary">{u.addWord}</button>
+        </form>
+        <div className="inline">
+          {lists.domains.map((d) => (
+            <button key={d.domain} className="btn-sm" onClick={async () => (await api(`/api/admin/safety/domains/${encodeURIComponent(d.domain)}`, { method: "DELETE" }), reload())}>
+              {d.domain} ✕
+            </button>
+          ))}
+        </div>
+        <form
+          className="inline"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            await api("/api/admin/safety/domains", { method: "POST", body: JSON.stringify({ domain: f.get("domain") }) });
+            reload();
+          }}
+        >
+          <input name="domain" required placeholder="example.com" aria-label={u.addDomain} />
+          <button className="btn-sm primary">{u.addDomain}</button>
+        </form>
+      </section>
+
+      <h2 className="section-title">
+        {u.betaCodesTitle} {betaMode ? "· BETA_MODE ✓" : ""} · {u.waitlistCount} {waitlist.total}
+      </h2>
+      <section className="card stack">
+        <form
+          className="inline"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const r = await api<{ code: string }>("/api/admin/beta-codes", {
+              method: "POST",
+              body: JSON.stringify({ max_uses: Number(f.get("max")) || 1, expires_in_days: Number(f.get("days")) || null, note: f.get("note") || null }),
+            });
+            setNewCode(r.code);
+          }}
+        >
+          <input name="max" type="number" min={1} max={1000} defaultValue={5} aria-label="max uses" style={{ flex: "0 0 70px" }} />
+          <input name="days" type="number" min={1} placeholder="days" aria-label="days" style={{ flex: "0 0 70px" }} />
+          <input name="note" placeholder="note" aria-label="note" />
+          <button className="btn-sm primary">{u.createCode}</button>
+        </form>
+        {newCode && <p><code>{newCode}</code></p>}
+        {codes.map((c) => (
+          <p key={c.code} className="help" style={{ margin: 0 }}>
+            <code>{c.code}</code> · {c.uses}/{c.max_uses} {c.expires_at ? `· ${new Date(c.expires_at).toLocaleDateString()}` : ""} {c.note ?? ""}
+          </p>
+        ))}
+      </section>
+
+      {isSuper && (
+        <>
+          <h2 className="section-title">{u.trafficTitle}</h2>
+          <form
+            className="card inline"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              const q = new URLSearchParams();
+              if (f.get("user")) q.set("user", String(f.get("user")));
+              const rows = await api<unknown[]>(`/api/admin/traffic?${q}`);
+              const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+              setTraffic(URL.createObjectURL(blob));
+            }}
+          >
+            <input name="user" placeholder={u.userIdOptional} aria-label={u.userIdOptional} />
+            <button className="btn-sm primary">{u.trafficExport}</button>
+            {traffic && <a href={traffic} download="traffic.json">traffic.json</a>}
+          </form>
+        </>
+      )}
+    </>
+  );
+}

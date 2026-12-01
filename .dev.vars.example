@@ -1,0 +1,32 @@
+# คัดลอกเป็น .dev.vars สำหรับ `wrangler dev` ในเครื่อง (ห้าม commit .dev.vars)
+# DEV_EMAIL_ECHO=1 แสดงลิงก์ล็อกอินบนหน้าเว็บแทนการส่งอีเมล — ห้ามเปิดบน preview/production
+DEV_EMAIL_ECHO=1
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+# DISCORD_CLIENT_ID=
+# DISCORD_CLIENT_SECRET=
+# RESEND_API_KEY=
+# ตัวนับคำขอทั้งบัญชี (ไม่บังคับ)
+# CF_ANALYTICS_TOKEN=
+# CF_ACCOUNT_ID=
+# โทร (ไม่บังคับ): Cloudflare Realtime SFU + TURN
+# REALTIME_APP_ID=
+# REALTIME_APP_SECRET=
+# TURN_KEY_ID=
+# TURN_KEY_API_TOKEN=
+# ทดสอบ TURN ในเครื่องด้วย coturn (ห้ามตั้งบน preview/production)
+# DEV_TURN_URL=turn:127.0.0.1:3478?transport=udp
+# DEV_TURN_USER=arena
+# DEV_TURN_PASS=arena
+# DEV_TURN_FORCE_RELAY=1
+# เกม (ไม่บังคับ): Twitch developer app (ใช้กับ IGDB ด้วย) + ลิงก์กิลด์ Lumivara
+# TWITCH_CLIENT_ID=
+# TWITCH_CLIENT_SECRET=
+# LUMIVARA_LINK_SECRET=
+# ความปลอดภัย (ไม่บังคับ)
+# BETA_MODE=1
+# MEDIA_CAPABILITY_URLS=1
+# TRAFFIC_RETENTION_DAYS=90
+# SUPER_ADMIN_EMAILS=you@example.com   (production: ใส่เป็น Secret ใน dashboard)
+# TRAFFIC_PORT_HEADER=x-client-port     (เฉพาะเมื่อมี Transform Rule ใส่ header นี้)
+# PREVIEW_LOGIN_SECRET=<สุ่ม ≥24 ตัว>   (เฉพาะ preview/local · production ปิดเสมอ)

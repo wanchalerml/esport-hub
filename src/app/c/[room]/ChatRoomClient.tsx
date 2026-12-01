@@ -1,0 +1,395 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Avatar, nameOf } from "@/components/Avatar";
+import { L } from "@/components/L";
+import { ReportButton } from "@/components/ReportButton";
+import type { UI } from "@/i18n/ui";
+import { csrfToken } from "@/lib/api";
+import type { Message, ServerMsg } from "@/realtime/protocol";
+import type { RoomInfo } from "@/server/services/directory";
+import type { StickerPack } from "@/server/services/stickers";
+import { DirectCall, type DirectCallHandle } from "./DirectCall";
+import { VoiceRoom } from "./VoiceRoom";
+
+const PAGE = 50;
+const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
+const READ_EVERY_MS = 5000;
+const MAX_IMAGE_BYTES = 1024 * 1024; // ใช้ได้ทั้ง R2 และที่เก็บสำรอง
+
+interface Props {
+  u: UI;
+  placeholder: string;
+  deletedText: string;
+  sendText: string;
+  me: string;
+  info: RoomInfo;
+  back: string;
+  packs: StickerPack[];
+}
+
+/** ย่อรูปฝั่ง client (≤ 1280px, ≤ 1 MB) ก่อนอัปโหลด — ประหยัดพื้นที่และไม่ต้องมี R2 ก็ทดสอบได้ */
+async function shrinkImage(file: File): Promise<Blob> {
+  if (file.type === "image/gif") return file;
+  let bmp: ImageBitmap;
+  try {
+    bmp = await createImageBitmap(file);
+  } catch {
+    // ถอดรหัสไม่ได้ (เช่นรูปแปลก) → ส่งไฟล์เดิมถ้าไม่ใหญ่เกิน
+    if (file.size <= MAX_IMAGE_BYTES) return file;
+    throw new Error("file_too_large");
+  }
+  const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  for (const q of [0.85, 0.7, 0.55, 0.4]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", q));
+    const out = blob && blob.type === "image/webp" ? blob : await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
+    if (out && out.size <= MAX_IMAGE_BYTES) return out;
+  }
+  throw new Error("file_too_large");
+}
+
+const LINK_RE = /(https?:\/\/[^\s<>"']+)/g;
+const mediaSrc = (key: string, capability: boolean) => (capability ? `/m/${key.split("/").pop()}` : `/api/media/${key}`);
+
+/** ข้อความ + ลิงก์ (ผ่านหน้าเตือน /out) · วัยรุ่น: ลิงก์จากคนนอก trusted ถูกซ่อน */
+function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hiddenText: string }) {
+  const parts = text.split(LINK_RE);
+  return (
+    <div className="text">
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          hide ? (
+            <em key={i} className="help">{hiddenText}</em>
+          ) : (
+            <a key={i} href={`/out?url=${encodeURIComponent(p)}`} rel="noopener noreferrer nofollow">{p}</a>
+          )
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </div>
+  );
+}
+
+export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs }: Props) {
+  const trusted = useMemo(() => new Set(info.trusted), [info.trusted]);
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const [nsfwOk, setNsfwOk] = useState(() => {
+    if (!info.nsfw || typeof window === "undefined") return true;
+    try {
+      return localStorage.getItem(`nsfw-ok:${info.room}`) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [msgs, setMsgs] = useState<Message[]>([]);
+  const [online, setOnline] = useState<string[]>([]);
+  const [typing, setTyping] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState("…");
+  const [more, setMore] = useState(true);
+  const [picker, setPicker] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ws = useRef<WebSocket | null>(null);
+  const list = useRef<HTMLDivElement | null>(null);
+  const lastTyping = useRef(0);
+  const lastRead = useRef(0);
+  const stick = useRef(true);
+  const fileInput = useRef<HTMLInputElement | null>(null);
+  /** ส่งต่อข้อความ WebSocket ของการโทร/ห้องเสียงให้ component โทร (ใช้ socket เดียวกัน ไม่เปิดเพิ่ม) */
+  const bus = useMemo(() => new EventTarget(), []);
+  const call = useRef<DirectCallHandle | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const canCall = info.kind === "dm" && !info.isGroup && info.canPost;
+
+  const people = useMemo(() => new Map(info.people.map((p) => [p.id, p])), [info.people]);
+  const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s.url] as const))), [packs]);
+  const who = (id: string) => (id === me ? u.you : nameOf(people.get(id), id.slice(0, 6)));
+
+  const sendWs = (m: unknown) => {
+    if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify(m));
+  };
+  const markRead = useCallback(() => {
+    if (document.visibilityState !== "visible" || Date.now() - lastRead.current < READ_EVERY_MS) return;
+    lastRead.current = Date.now();
+    if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify({ t: "read" }));
+  }, []);
+
+  useEffect(() => {
+    let stop = false;
+    let retry: ReturnType<typeof setTimeout>;
+    let delay = 1000;
+    const open = () => {
+      const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/rt/${encodeURIComponent(info.room)}`);
+      ws.current = s;
+      s.onopen = () => {
+        setStatus("");
+        delay = 1000;
+      };
+      s.onclose = (e) => {
+        if (stop) return;
+        if (e.code === 4003) return setStatus("access revoked");
+        setStatus("reconnecting…");
+        retry = setTimeout(open, delay);
+        delay = Math.min(delay * 2, 30_000); // ไม่ reconnect รัว
+      };
+      s.onmessage = (e) => {
+        const m = JSON.parse(e.data) as ServerMsg;
+        if (m.t === "call" || m.t === "voice" || (m.t === "error" && /^(call_|peer_|no_call)/.test(m.code))) {
+          bus.dispatchEvent(new CustomEvent("msg", { detail: m }));
+          if (m.t !== "error") return;
+        }
+        if (m.t === "hello") {
+          setMsgs(m.history);
+          setMore(m.history.length >= PAGE);
+          setOnline(m.online);
+          lastRead.current = 0;
+          markRead();
+        } else if (m.t === "message") {
+          setMsgs((x) => (x.some((y) => y.id === m.message.id) ? x : [...x, m.message]));
+          markRead();
+        } else if (m.t === "update") setMsgs((x) => x.map((y) => (y.id === m.message.id ? m.message : y)));
+        else if (m.t === "history") {
+          setMsgs((x) => [...m.messages.filter((y) => !x.some((z) => z.id === y.id)), ...x]);
+          setMore(m.messages.length >= PAGE);
+        } else if (m.t === "presence") setOnline(m.online);
+        else if (m.t === "typing") {
+          setTyping(m.user_id);
+          setTimeout(() => setTyping((t) => (t === m.user_id ? null : t)), 4000);
+        } else if (m.t === "error") setStatus(u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
+      };
+    };
+    open();
+    const vis = () => markRead();
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      stop = true;
+      clearTimeout(retry);
+      document.removeEventListener("visibilitychange", vis);
+      ws.current?.close();
+    };
+  }, [info.room, markRead, bus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [msgs]);
+
+  function send(e: React.FormEvent) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    sendWs({ t: "send", nonce: crypto.randomUUID(), content: text });
+    setText("");
+    stick.current = true;
+  }
+  function onType(v: string) {
+    setText(v);
+    if (Date.now() - lastTyping.current > TYPING_EVERY_MS) {
+      lastTyping.current = Date.now();
+      sendWs({ t: "typing" });
+    }
+  }
+  async function attach(file: File) {
+    setBusy(true);
+    setStatus(u.uploading);
+    try {
+      const blob = await shrinkImage(file);
+      const res = await fetch(`/api/upload?room=${encodeURIComponent(info.room)}`, {
+        method: "POST",
+        headers: { "Content-Type": blob.type || file.type, "x-csrf-token": csrfToken() },
+        body: blob,
+      });
+      const r = (await res.json()) as { key?: string; error?: string };
+      if (!res.ok || !r.key) throw new Error(u.safetyErrors[r.error ?? ""] ?? r.error ?? "upload_failed");
+      sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [r.key] });
+      setStatus("");
+    } catch (e) {
+      setStatus(`${u.error}: ${e instanceof Error ? e.message : ""}`);
+    }
+    setBusy(false);
+  }
+
+  // ห้อง 18+: ผู้ใหญ่ต้องกดยืนยันก่อนเข้า (วัยรุ่นเข้าไม่ได้ตั้งแต่ฝั่ง server)
+  if (!nsfwOk) {
+    return (
+      <div className="chat">
+        <header className="app-top">
+          <L href={back} className="back" aria-label="back">←</L>
+          <h1 className="app-title">{info.title} 🔞</h1>
+        </header>
+        <section className="card stack" style={{ margin: 16 }}>
+          <h2 style={{ margin: 0 }}>{u.nsfwConfirmTitle}</h2>
+          <p style={{ margin: 0 }}>{u.nsfwConfirmBody}</p>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              try {
+                localStorage.setItem(`nsfw-ok:${info.room}`, "1");
+              } catch {
+                // ไม่มี storage ก็เข้าได้รอบนี้
+              }
+              setNsfwOk(true);
+            }}
+          >
+            {u.enter}
+          </button>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="chat">
+      <header className="app-top">
+        <L href={back} className="back" aria-label="back">←</L>
+        <h1 className="app-title">
+          {info.title}
+          {info.serverName && <span className="help"> · {info.serverName}</span>}
+        </h1>
+        {canCall && (
+          <>
+            <button className="btn-sm" aria-label={u.callAudio} title={u.callAudio} onClick={() => call.current?.start(false)}>📞</button>
+            <button className="btn-sm" aria-label={u.callVideo} title={u.callVideo} onClick={() => call.current?.start(true)}>🎥</button>
+          </>
+        )}
+        {info.kind === "channel" && (
+          <button className="btn-sm" aria-label={u.voiceRoom} aria-pressed={voiceOpen} onClick={() => setVoiceOpen((x) => !x)}>🔊</button>
+        )}
+        <span className="badge">
+          {online.length} {u.online}
+        </span>
+      </header>
+      {info.kind === "dm" && !info.isGroup && (
+        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} sendWs={sendWs} bus={bus} />
+      )}
+      {info.kind === "channel" && voiceOpen && <VoiceRoom u={u} me={me} room={info.room} people={people} sendWs={sendWs} bus={bus} />}
+      <div
+        className="msgs"
+        ref={list}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        }}
+      >
+        {more && msgs.length > 0 && (
+          <button className="btn-sm" style={{ alignSelf: "center" }} onClick={() => sendWs({ t: "history", before: msgs[0].seq })}>
+            {u.loadOlder}
+          </button>
+        )}
+        {msgs.map((m) => {
+          const mine = m.author_id === me;
+          const canDelete = !m.deleted_at && (mine || info.canModerate);
+          return (
+            <div key={m.id} className="msg" style={{ opacity: m.deleted_at ? 0.55 : 1 }} onClick={() => setSelected((s) => (s === m.id ? null : m.id))}>
+              <Avatar name={who(m.author_id)} />
+              <div className="body">
+                <div className="meta">
+                  {mine ? <strong>{u.you}</strong> : <L href={`/u/${m.author_id}`} style={{ color: "inherit" }}><strong>{who(m.author_id)}</strong></L>} ·{" "}
+                  {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  {m.edited_at && !m.deleted_at && ` · ${u.edited}`}
+                </div>
+                {m.deleted_at ? (
+                  <em className="help">{deletedText}</em>
+                ) : (
+                  <>
+                    {m.content && <Linkified text={m.content} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} />}
+                    {m.sticker_id && stickers.get(m.sticker_id) && <img className="stk" src={stickers.get(m.sticker_id)} alt="sticker" />}
+                    {m.attachments.map((k) => {
+                      const src = mediaSrc(k, info.capabilityMedia);
+                      // วัยรุ่นเห็นรูปจากคนไม่รู้จักแบบเบลอ (แตะเพื่อดู)
+                      const blur = info.viewerTeen && !trusted.has(m.author_id) && !revealed.has(k);
+                      return blur ? (
+                        <button key={k} type="button" className="blurbox" onClick={(e) => (e.stopPropagation(), setRevealed((x) => new Set(x).add(k)))}>
+                          <img className="att" src={src} alt="" loading="lazy" style={{ filter: "blur(24px)" }} />
+                          <span>{u.tapToView}</span>
+                        </button>
+                      ) : (
+                        <a key={k} href={src} target="_blank" rel="noreferrer">
+                          <img className="att" src={src} alt="" loading="lazy" />
+                        </a>
+                      );
+                    })}
+                  </>
+                )}
+                {selected === m.id && !m.deleted_at && (
+                  <div className="acts" onClick={(e) => e.stopPropagation()}>
+                    {mine && m.content !== null && (
+                      <button
+                        onClick={() => {
+                          const c = prompt(u.edit, m.content ?? "");
+                          if (c !== null && c.trim()) sendWs({ t: "edit", id: m.id, content: c });
+                        }}
+                      >
+                        {u.edit}
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button onClick={() => confirm(`${u.delete}?`) && sendWs({ t: "delete", id: m.id })}>{u.delete}</button>
+                    )}
+                    {!mine && <ReportButton u={u} small targetType="message" targetId={m.id} room={info.room} />}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="composer">
+        <p className="help" style={{ margin: "0 0 4px", minHeight: 16 }}>
+          {typing && typing !== me ? `${who(typing)} ${u.typing}` : status}
+        </p>
+        {!info.canPost ? (
+          <p className="help">{u.cannotPost}</p>
+        ) : (
+          <>
+            {picker && (
+              <div className="stk-grid">
+                {packs.flatMap((p) =>
+                  p.stickers.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-label={s.name}
+                      onClick={() => {
+                        sendWs({ t: "send", nonce: crypto.randomUUID(), sticker_id: s.id });
+                        setPicker(false);
+                        stick.current = true;
+                      }}
+                    >
+                      <img src={s.url} alt={s.name} loading="lazy" />
+                    </button>
+                  )),
+                )}
+              </div>
+            )}
+            <form onSubmit={send}>
+              <button type="button" className="btn-sm" aria-label={u.attach} disabled={busy} onClick={() => fileInput.current?.click()}>
+                📷
+              </button>
+              <button type="button" className="btn-sm" aria-label={u.stickers} onClick={() => setPicker((x) => !x)}>
+                😀
+              </button>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void attach(f);
+                }}
+              />
+              <input type="text" value={text} onChange={(e) => onType(e.target.value)} placeholder={placeholder} maxLength={4000} aria-label={placeholder} />
+              <button className="btn-sm primary">{sendText}</button>
+            </form>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+

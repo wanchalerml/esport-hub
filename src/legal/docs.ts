@@ -1,0 +1,86 @@
+/**
+ * ร่างหน้ากฎหมาย (#esport-safety ข้อ 6) — **ร่าง ยังไม่ใช่ฉบับจริง ต้องให้ทนายตรวจก่อนเบต้า** · ห้ามเผยแพร่เป็นฉบับจริง
+ * ผู้ให้บริการ: HASHBX GLOBAL COMPANY LIMITED · เปลี่ยนข้อความ = เพิ่มเวอร์ชันใหม่ (การยอมรับผูกกับเวอร์ชัน)
+ */
+export type LegalDoc = "privacy" | "terms" | "guidelines";
+/** r2 (#esport-teen-relay): เพิ่มหัวข้อการโทร (ผู้เยาว์ผ่านเซิร์ฟเวอร์เสมอ) + ตัด user agent ออกจากข้อมูลจราจร */
+export const LEGAL_VERSION = "draft-2026-12-01-r2";
+export const PROVIDER = { name: "HASHBX GLOBAL COMPANY LIMITED", address: "78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900" };
+
+type Section = { h: string; p: string[] };
+type Doc = { title: string; sections: Section[] };
+
+export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
+  privacy: {
+    th: {
+      title: "นโยบายความเป็นส่วนตัว (ร่าง)",
+      sections: [
+        { h: "ผู้ควบคุมข้อมูล", p: [`${PROVIDER.name} (“เรา”) ${PROVIDER.address} ให้บริการ AaiixZ Arena (arena.aaiixz.com)`] },
+        { h: "ข้อมูลที่เก็บ", p: ["อีเมล, บัญชีที่ใช้ล็อกอิน (Google/Discord), วันเกิด (ไม่แสดงให้ผู้อื่น), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง", "ข้อความ รูป สติกเกอร์ที่คุณส่ง, เซิร์ฟเวอร์/ห้องที่เข้าร่วม, เกมที่เล่น/เกมโปรด, โพสต์หาทีม, รายงานที่ส่ง", "ผู้ใช้โซนไทยอายุ 13–19 ปี: อีเมลผู้ปกครอง เวลาและเวอร์ชันข้อความที่ผู้ปกครองยินยอม", "ข้อมูลจราจรคอมพิวเตอร์ต่อการเข้าสู่ระบบ: IP, เวลาเริ่ม/จบ (ตาม พ.ร.บ.คอมพิวเตอร์ ม.26) เก็บอย่างน้อย 90 วัน แยกจากเนื้อหา"] },
+        { h: "การโทร", p: ["สายโทร 1:1 ระหว่างผู้ใหญ่อาจเชื่อมต่อตรงระหว่างอุปกรณ์ ทำให้คู่สายเห็นที่อยู่ IP ของกันและกัน", "สายที่มีผู้ใช้อายุต่ำกว่า 18 ปี (หรือผู้ใช้โซนไทยอายุต่ำกว่า 20 ปี) และห้องเสียงกลุ่ม ส่งผ่านเซิร์ฟเวอร์ของ Cloudflare เสมอ คู่สายจะไม่เห็น IP ของกัน", "เราไม่บันทึกเสียงหรือภาพจากการโทร"] },
+        { h: "วัตถุประสงค์", p: ["ให้บริการแชท/โทร/ชุมชน, ความปลอดภัยของผู้ใช้ (โดยเฉพาะผู้เยาว์), ตรวจสอบรายงาน, ปฏิบัติตามกฎหมาย"] },
+        { h: "ผู้ประมวลผลข้อมูล", p: ["Cloudflare (โฮสต์/ฐานข้อมูล/การโทร), Resend (ส่งอีเมล), Google/Discord (ล็อกอินเมื่อคุณเลือก)"] },
+        { h: "สิทธิของคุณ", p: ["ดาวน์โหลดข้อมูลของคุณ และลบบัญชีได้เองในหน้าตั้งค่า (ข้อมูลจราจรที่กฎหมายบังคับเก็บจะลบเมื่อครบกำหนด)", "ขอแก้ไข คัดค้าน หรือร้องเรียนต่อสำนักงานคณะกรรมการคุ้มครองข้อมูลส่วนบุคคล"] },
+        { h: "ระยะเวลาเก็บ", p: ["ข้อมูลบัญชี/ข้อความ: จนกว่าคุณลบบัญชี · ข้อมูลจราจร: 90 วัน (ปรับตามที่กฎหมายกำหนด) · บัญชีที่ผู้ปกครองไม่ยินยอมภายใน 14 วัน: ลบ"] },
+      ],
+    },
+    en: {
+      title: "Privacy Policy (draft)",
+      sections: [
+        { h: "Data controller", p: [`${PROVIDER.name} (“we”), ${PROVIDER.address}, operates AaiixZ Arena (arena.aaiixz.com).`] },
+        { h: "Data we collect", p: ["Email, login provider (Google/Discord), date of birth (never shown to others), country zone, username/display name", "Messages, images and stickers you send, servers/rooms you join, games you play, LFG posts, reports you file", "Thailand-zone users aged 13–19: parent email, time and text version of parental consent", "Computer traffic data per login session: IP, start/end time (Thai Computer Crime Act s.26), kept at least 90 days, separate from content"] },
+        { h: "Calls", p: ["1:1 calls between adults may connect directly between devices, so each side can see the other's IP address", "Calls that include a user under 18 (or a Thailand-zone user under 20), and group voice rooms, always go through Cloudflare servers, so participants do not see each other's IP address", "We do not record call audio or video"] },
+        { h: "Purposes", p: ["Providing chat/calls/community, user safety (especially minors), handling reports, legal compliance"] },
+        { h: "Processors", p: ["Cloudflare (hosting/database/calls), Resend (email), Google/Discord (login when you choose)"] },
+        { h: "Your rights", p: ["Download your data and delete your account in Settings (legally required traffic data is deleted when its retention ends)", "Request correction, object, or complain to the Thai PDPC"] },
+        { h: "Retention", p: ["Account/messages: until you delete your account · Traffic data: 90 days (or as the law requires) · Accounts without parental consent within 14 days: deleted"] },
+      ],
+    },
+  },
+  terms: {
+    th: {
+      title: "ข้อกำหนดการใช้งาน (ร่าง)",
+      sections: [
+        { h: "ผู้ให้บริการ", p: [`${PROVIDER.name} · บริการอยู่ระหว่างทดสอบ (เบต้า) อาจเปลี่ยนแปลงหรือหยุดได้`] },
+        { h: "อายุ", p: ["ต้องมีอายุอย่างน้อย 13 ปี · ผู้ใช้โซนไทยอายุ 13–19 ปีต้องได้รับความยินยอมจากผู้ปกครองก่อนใช้งาน"] },
+        { h: "บัญชี", p: ["ข้อมูลที่ให้ต้องเป็นจริง · ห้ามแอบอ้างผู้อื่น · รักษาบัญชีของคุณเอง"] },
+        { h: "เนื้อหา", p: ["คุณรับผิดชอบเนื้อหาที่ส่ง · ต้องทำตามแนวปฏิบัติชุมชน · เราอาจลบเนื้อหา ระงับ หรือปิดบัญชีที่ละเมิด"] },
+        { h: "ค่าบริการ", p: ["ปัจจุบันไม่มีค่าบริการ ไม่มีการขาย ไม่มีโฆษณา · กิจกรรม/ทัวร์นาเมนต์บน Arena ไม่มีค่าสมัครและไม่มีรางวัลเงิน"] },
+        { h: "ข้อจำกัดความรับผิด", p: ["บริการให้ตามสภาพที่เป็น (as is) ในช่วงทดสอบ — ร่าง รอทนายกำหนดถ้อยคำ"] },
+      ],
+    },
+    en: {
+      title: "Terms of Service (draft)",
+      sections: [
+        { h: "Provider", p: [`${PROVIDER.name} · The service is in beta and may change or stop.`] },
+        { h: "Age", p: ["You must be at least 13 · Thailand-zone users aged 13–19 need parental consent first"] },
+        { h: "Accounts", p: ["Provide true information · No impersonation · Keep your account secure"] },
+        { h: "Content", p: ["You are responsible for what you post · Follow the Community Guidelines · We may remove content, suspend or close violating accounts"] },
+        { h: "Fees", p: ["No fees, no sales, no ads at this time · Events/tournaments on Arena have no entry fees and no cash prizes"] },
+        { h: "Liability", p: ["Provided as is during beta — draft, wording pending legal review"] },
+      ],
+    },
+  },
+  guidelines: {
+    th: {
+      title: "แนวปฏิบัติชุมชน (ร่าง)",
+      sections: [
+        { h: "เคารพกัน", p: ["ห้ามคุกคาม ข่มขู่ เกลียดชัง เหยียด หรือกลั่นแกล้ง"] },
+        { h: "ปกป้องผู้เยาว์", p: ["ห้ามเนื้อหาทางเพศที่เกี่ยวกับผู้เยาว์โดยเด็ดขาด (รายงานทันที) · ห้ามชักชวนผู้เยาว์ไปคุยนอกแพลตฟอร์ม", "ห้อง 18+ ผู้ใช้อายุต่ำกว่า 18 ปีมองไม่เห็น"] },
+        { h: "ไม่หลอกลวง", p: ["ห้ามสแปม ฟิชชิง ลิงก์อันตราย ขายของผิดกฎหมาย หรือหลอกเอาบัญชี/ไอเท็ม"] },
+        { h: "เนื้อหาผิดกฎหมาย", p: ["ห้ามเนื้อหาที่ผิดกฎหมายไทย รวมถึงการละเมิดลิขสิทธิ์"] },
+        { h: "การบังคับใช้", p: ["แอดมินเซิร์ฟเวอร์ลบข้อความ ปิดเสียงชั่วคราว หรือแบนได้ · ทีมงานตรวจรายงานและอาจระงับบัญชี"] },
+      ],
+    },
+    en: {
+      title: "Community Guidelines (draft)",
+      sections: [
+        { h: "Respect", p: ["No harassment, threats, hate, discrimination or bullying"] },
+        { h: "Protect minors", p: ["Zero tolerance for sexual content involving minors (report immediately) · Do not lure minors off-platform", "18+ rooms are invisible to users under 18"] },
+        { h: "No scams", p: ["No spam, phishing, dangerous links, illegal sales, or account/item scams"] },
+        { h: "Illegal content", p: ["Nothing illegal under Thai law, including copyright infringement"] },
+        { h: "Enforcement", p: ["Server admins can delete messages, time out or ban · Our team reviews reports and may suspend accounts"] },
+      ],
+    },
+  },
+};

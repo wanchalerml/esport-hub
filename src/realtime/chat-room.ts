@@ -1,0 +1,812 @@
+/**
+ * ChatRoom — Durable Object 1 ตัวต่อห้อง (room = 'channel:<id>' | 'dm:<id>')
+ * - SQLite ของ DO เก็บข้อความถาวร (ดูเหตุผลใน docs/handover-esport.md)
+ * - WebSocket Hibernation: ห้องเงียบไม่กิน duration · state ต่อ socket อยู่ใน serializeAttachment
+ * - presence / typing / ยังไม่อ่าน (เขียน read_states + last_message_at ลง D1 แบบหน่วงรวบ)
+ * - ทุกการส่ง/แก้/ลบ ตรวจสิทธิ์ซ้ำกับ D1 ผ่าน authz.roomAccess (สมาชิก/บล็อก/สถานะบัญชี) — ไม่เชื่อ client
+ */
+import { DurableObject } from "cloudflare:workers";
+import { canDm, isActive, roomAccess } from "@/server/authz";
+import { MAX_VIDEO_TILES } from "@/server/calls/config";
+import { addMediaBytes, isVideoCapped } from "@/server/calls/meter";
+import { callNeedsRelay, isRelayCandidate, relayAvailable, sanitizeRelaySdp } from "@/server/calls/relay";
+import { utcDay } from "@/server/usage";
+import type { Env } from "@/server/env";
+import { isPublishedSticker } from "@/server/services/stickers";
+import { blockedHost, loadSafetyLists, maskProfanity } from "@/server/safety/filter";
+import {
+  ATTACHMENT_MIME,
+  MAX_FALLBACK_BYTES,
+  type CallSignal,
+  type ClientMsg,
+  type Message,
+  type ServerMsg,
+  type VoiceState,
+  type VoiceTrack,
+} from "./protocol";
+
+interface ActiveCall {
+  id: string;
+  caller: string;
+  callee: string;
+  video: boolean;
+  /** มีผู้เยาว์ในสาย → ส่งต่อเฉพาะ candidate relay + ล้าง IP ใน SDP */
+  relay?: boolean;
+  state: "ringing" | "active";
+  at: number;
+}
+const RING_TIMEOUT_MS = 45_000;
+/**
+ * เพดานไบต์ที่ client รายงานได้ (#esport-p3 ข้อ 0): บิตเรตรับสูงสุดที่เป็นไปได้ × เวลาที่อยู่ในสาย/ห้อง × จำนวนสตรีม
+ * (เผื่อ overhead 25%) — ส่งเลขเกินจริงก็ถูกตัดเหลือเท่านี้ จึงไปปิดวิดีโอของคนอื่นไม่ได้
+ */
+const RATE_BPS = { audio: 40_000, video: 600_000, screen: 1_400_000 } as const;
+const STATS_OVERHEAD = 1.25;
+const STATS_GRACE_MS = 60_000; // รายงานรอบสุดท้ายหลังวางสาย/ออกห้องได้ภายใน 60 วิ
+
+const MAX_CONTENT = 4000;
+const MAX_ATTACHMENTS = 10;
+const HISTORY_PAGE = 50;
+const FLUSH_DELAY_MS = 15_000;
+const RATE_WINDOW_MS = 10_000;
+const RATE_MAX = 15;
+const RATE_MAX_NEW = 5; // บัญชีใหม่ < 24 ชม.
+const NEW_ACCOUNT_MS = 24 * 3600_000;
+
+interface SocketState {
+  userId: string;
+  canModerate: boolean;
+}
+
+interface Row {
+  id: string;
+  seq: number;
+  author_id: string;
+  content: string | null;
+  attachments: string;
+  sticker_id: string | null;
+  reply_to: string | null;
+  edited_at: number | null;
+  deleted_at: number | null;
+  deleted_by: string | null;
+  created_at: number;
+  [k: string]: SqlStorageValue;
+}
+
+export class ChatRoom extends DurableObject<Env> {
+  private sql: SqlStorage;
+  private rate = new Map<string, number[]>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS messages (
+        seq         INTEGER PRIMARY KEY AUTOINCREMENT,
+        id          TEXT NOT NULL UNIQUE,
+        author_id   TEXT NOT NULL,
+        content     TEXT,
+        attachments TEXT NOT NULL DEFAULT '[]',
+        sticker_id  TEXT,
+        reply_to    TEXT,
+        nonce       TEXT,
+        edited_at   INTEGER,
+        deleted_at  INTEGER,
+        deleted_by  TEXT,
+        created_at  INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS messages_nonce ON messages (author_id, nonce) WHERE nonce IS NOT NULL;
+      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+      -- รูปแนบสำรองเมื่อยังไม่เปิด R2 (#esport-p1) · key เดียวกับ R2
+      -- ห้องเสียงกลุ่ม (channel): ผู้ร่วม + track ที่ส่งขึ้น SFU (#esport-p2)
+      CREATE TABLE IF NOT EXISTS voice (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, joined_at INTEGER NOT NULL, tracks TEXT NOT NULL DEFAULT '[]');
+      CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL);
+    `);
+  }
+
+  // ───────── ข้อมูลห้อง ─────────
+
+  private get room(): string | null {
+    const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'room'").toArray()[0];
+    return r?.value ?? null;
+  }
+
+  /** ผูก DO กับชื่อห้องครั้งแรก · ห้ามเปลี่ยนห้องภายหลัง */
+  private ensureRoom(room: string) {
+    const cur = this.room;
+    if (cur === room) return;
+    if (cur !== null) throw new Error("room_mismatch");
+    this.sql.exec("INSERT INTO meta (key, value) VALUES ('room', ?)", room);
+  }
+
+  private toMessage(r: Row, revealDeleted = false): Message {
+    const hidden = r.deleted_at !== null && !revealDeleted;
+    return {
+      id: r.id,
+      seq: r.seq,
+      author_id: r.author_id,
+      content: hidden ? null : r.content,
+      attachments: hidden ? [] : (JSON.parse(r.attachments) as string[]),
+      sticker_id: hidden ? null : r.sticker_id,
+      reply_to: r.reply_to,
+      edited_at: r.edited_at,
+      deleted_at: r.deleted_at,
+      created_at: r.created_at,
+    };
+  }
+
+  private row(id: string): Row | null {
+    return this.sql.exec<Row>("SELECT * FROM messages WHERE id = ?", id).toArray()[0] ?? null;
+  }
+
+  // ───────── WebSocket ─────────
+
+  /** เรียกจาก Worker หลังตรวจ session + roomAccess แล้วเท่านั้น (header ตั้งโดย Worker ไม่ใช่ client) */
+  async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
+    const userId = request.headers.get("x-eh-user");
+    const room = request.headers.get("x-eh-room");
+    if (!userId || !room) return new Response("bad request", { status: 400 });
+    this.ensureRoom(room);
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server, [userId]);
+    server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1" } satisfies SocketState);
+    this.send(server, { t: "hello", room, history: this.history(null), online: this.online() });
+    this.broadcast({ t: "presence", online: this.online() });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    const st = ws.deserializeAttachment() as SocketState;
+    let msg: ClientMsg;
+    try {
+      msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
+    } catch {
+      return this.send(ws, { t: "error", code: "bad_json" });
+    }
+    try {
+      switch (msg.t) {
+        case "ping":
+          return this.send(ws, { t: "pong" });
+        case "typing":
+          return this.broadcast({ t: "typing", user_id: st.userId }, ws);
+        case "history":
+          return this.send(ws, { t: "history", messages: this.history(msg.before ?? null) });
+        case "read":
+          await this.markRead(st.userId);
+          return;
+        case "send": {
+          const m = await this.sendMessage(this.room!, st.userId, msg);
+          this.send(ws, { t: "ack", nonce: msg.nonce, id: m.id });
+          return;
+        }
+        case "edit":
+          await this.editMessage(st.userId, msg.id, msg.content);
+          return;
+        case "delete":
+          await this.hideMessage(msg.id, st.userId, false);
+          return;
+        case "call":
+          await this.onCall(ws, st.userId, msg);
+          return;
+        case "media_stats":
+          this.addStats(st.userId, msg.kind, msg.bytes);
+          await this.scheduleFlush();
+          return;
+        default:
+          return this.send(ws, { t: "error", code: "unknown_type" });
+      }
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "error";
+      if (code === "room_forbidden") ws.close(4003, "forbidden");
+      else this.send(ws, { t: "error", code, nonce: "nonce" in msg ? msg.nonce : undefined });
+    }
+  }
+
+  async webSocketClose(ws: WebSocket, code: number) {
+    try {
+      ws.close(code === 1005 ? 1000 : code, "bye");
+    } catch {
+      // ปิดแล้ว
+    }
+    this.broadcast({ t: "presence", online: this.online(ws) });
+    // หลุดครบทุก socket → ออกจากสาย/ห้องเสียง
+    const uid = (ws.deserializeAttachment() as SocketState | null)?.userId;
+    if (uid && !this.online(ws).includes(uid)) this.dropUserFromCalls(uid, "disconnected");
+  }
+
+  async webSocketError(ws: WebSocket) {
+    this.broadcast({ t: "presence", online: this.online(ws) });
+  }
+
+  private send(ws: WebSocket, msg: ServerMsg) {
+    try {
+      ws.send(JSON.stringify(msg));
+    } catch {
+      // socket ปิดไปแล้ว
+    }
+  }
+
+  private broadcast(msg: ServerMsg, except?: WebSocket) {
+    const data = JSON.stringify(msg);
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === except) continue;
+      try {
+        ws.send(data);
+      } catch {
+        // ข้าม
+      }
+    }
+  }
+
+  private online(exclude?: WebSocket): string[] {
+    const ids = new Set<string>();
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === exclude) continue;
+      ids.add((ws.deserializeAttachment() as SocketState).userId);
+    }
+    return [...ids];
+  }
+
+  // ───────── ตรวจสิทธิ์ (ทุกครั้ง กับ D1) ─────────
+
+  private async authorize(userId: string) {
+    const room = this.room;
+    if (!room) throw new Error("room_forbidden");
+    const access = await roomAccess(this.env.DB, userId, room);
+    if (!access || !(await isActive(this.env.DB, userId))) throw new Error("room_forbidden");
+    return access;
+  }
+
+  /** บัญชีอายุ < 24 ชม. (จำกัดเข้มกว่า) */
+  private async isNewAccount(userId: string): Promise<boolean> {
+    const r = await this.env.DB.prepare("SELECT created_at FROM users WHERE id = ?").bind(userId).first<{ created_at: number }>();
+    return !r || Date.now() - r.created_at < NEW_ACCOUNT_MS;
+  }
+
+  /** ลิงก์ในรายการดำ = ส่งไม่ได้ · คำหยาบ = *** (ตามค่าตั้งเซิร์ฟเวอร์ · DM เปิดเสมอ) */
+  private async screen(text: string, filterOn: boolean): Promise<string> {
+    const lists = await loadSafetyLists(this.env.DB);
+    if (blockedHost(text, lists.domains)) throw new Error("blocked_link");
+    return filterOn ? maskProfanity(text, lists.words).text : text;
+  }
+
+  private rateLimit(userId: string, newAccount = false) {
+    const now = Date.now();
+    const hits = (this.rate.get(userId) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+    if (hits.length >= (newAccount ? RATE_MAX_NEW : RATE_MAX)) throw new Error("rate_limited");
+    hits.push(now);
+    this.rate.set(userId, hits);
+  }
+
+  // ───────── RPC (เรียกจาก Worker/services และจาก WebSocket) ─────────
+
+  async sendMessage(
+    room: string,
+    userId: string,
+    input: { nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null },
+  ): Promise<Message> {
+    this.ensureRoom(room);
+    const access = await this.authorize(userId);
+    if (!access.canPost) throw new Error(access.timeoutUntil ? "timed_out" : access.kind === "channel" ? "announcements_only" : "blocked");
+    const newAccount = await this.isNewAccount(userId);
+    this.rateLimit(userId, newAccount);
+    if (input.nonce) {
+      const dup = this.sql.exec<Row>("SELECT * FROM messages WHERE author_id = ? AND nonce = ?", userId, input.nonce).toArray()[0];
+      if (dup) return this.toMessage(dup);
+    }
+    const content = input.content?.trim() ? input.content.trim() : null;
+    if (content && content.length > MAX_CONTENT) throw new Error("content_too_long");
+    const attachments = input.attachments ?? [];
+    if (!Array.isArray(attachments) || attachments.length > MAX_ATTACHMENTS) throw new Error("too_many_attachments");
+    const prefix = `att/${access.kind}/${access.id}/${userId}/`;
+    for (const key of attachments) {
+      if (typeof key !== "string" || !key.startsWith(prefix) || key.includes("..")) throw new Error("invalid_attachment");
+      const ext = key.split(".").pop() ?? "";
+      if (!Object.values(ATTACHMENT_MIME).includes(ext)) throw new Error("invalid_attachment");
+    }
+    // บัญชีใหม่ < 24 ชม. ส่งรูปใน DM ไม่ได้ (#esport-safety ข้อ 3)
+    if (attachments.length && access.kind === "dm" && newAccount) throw new Error("new_account_media");
+    if (input.sticker_id && !(await isPublishedSticker(this.env.DB, input.sticker_id))) throw new Error("invalid_sticker");
+    if (!content && attachments.length === 0 && !input.sticker_id) throw new Error("empty_message");
+    const safeContent = content ? await this.screen(content, access.profanityFilter !== false) : null;
+    if (input.reply_to && !this.row(input.reply_to)) throw new Error("invalid_reply");
+
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    this.sql.exec(
+      `INSERT INTO messages (id, author_id, content, attachments, sticker_id, reply_to, nonce, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      userId,
+      safeContent,
+      JSON.stringify(attachments),
+      input.sticker_id ?? null,
+      input.reply_to ?? null,
+      input.nonce ?? null,
+      now,
+    );
+    const m = this.toMessage(this.row(id)!);
+    this.broadcast({ t: "message", message: m });
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_message_at', ?)", String(now));
+    // นับข้อความต่อเกม (#esport-p3): สะสมใน DO แล้วเขียน D1 ครั้งเดียวตอน alarm
+    this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
+    await this.scheduleFlush();
+    return m;
+  }
+
+  async editMessage(userId: string, id: string, content: string): Promise<Message> {
+    const access = await this.authorize(userId);
+    if (!access.canPost) throw new Error(access.timeoutUntil ? "timed_out" : "forbidden");
+    const r = this.row(id);
+    if (!r || r.author_id !== userId) throw new Error("forbidden");
+    if (r.deleted_at !== null) throw new Error("message_deleted");
+    const c = content?.trim();
+    if (!c && JSON.parse(r.attachments).length === 0 && !r.sticker_id) throw new Error("empty_message");
+    if (c && c.length > MAX_CONTENT) throw new Error("content_too_long");
+    this.sql.exec("UPDATE messages SET content = ?, edited_at = ? WHERE id = ?", c ? await this.screen(c, access.profanityFilter !== false) : null, Date.now(), id);
+    const m = this.toMessage(this.row(id)!);
+    this.broadcast({ t: "update", message: m });
+    return m;
+  }
+
+  /**
+   * ลบ = ซ่อน (เก็บเนื้อหาไว้ให้คิวรีวิว) · ผู้เขียน หรือ owner/admin ของเซิร์ฟเวอร์ หรือแอดมินระบบ (bypassAsAppAdmin)
+   * bypassAsAppAdmin ต้องถูกตั้งโดย services/reports หลัง requireAppAdmin แล้วเท่านั้น
+   */
+  async hideMessage(id: string, userId: string, bypassAsAppAdmin: boolean): Promise<boolean> {
+    const r = this.row(id);
+    if (!r) return false;
+    if (!bypassAsAppAdmin) {
+      const access = await this.authorize(userId);
+      if (r.author_id !== userId && !access.canModerate) throw new Error("forbidden");
+    }
+    if (r.deleted_at !== null) return true;
+    this.sql.exec("UPDATE messages SET deleted_at = ?, deleted_by = ? WHERE id = ?", Date.now(), userId, id);
+    // ยกเลิก URL สุ่มของรูปในข้อความที่ถูกลบ (cache ฝั่ง CDN หมดเองภายใน ≤ 1 ชม.)
+    const keys = JSON.parse(r.attachments) as string[];
+    if (keys.length) {
+      await this.env.DB.prepare(`DELETE FROM media_tokens WHERE r2_key IN (${keys.map(() => "?").join(",")})`).bind(...keys).run();
+    }
+    // แอดมินเซิร์ฟเวอร์ลบข้อความคนอื่น → log การกระทำ
+    const room = this.room;
+    if (!bypassAsAppAdmin && r.author_id !== userId && room?.startsWith("channel:")) {
+      await this.env.DB.prepare(
+        `INSERT INTO mod_log (id, server_id, actor_id, action, target_user, target_ref, created_at)
+         SELECT ?, server_id, ?, 'delete_message', ?, ?, ? FROM channels WHERE id = ?`,
+      )
+        .bind(crypto.randomUUID(), userId, r.author_id, `${room}/${id}`, Date.now(), room.slice("channel:".length))
+        .run();
+    }
+    this.broadcast({ t: "update", message: this.toMessage(this.row(id)!) });
+    return true;
+  }
+
+  /** ใช้ตอนรายงาน/รีวิว (ผู้เรียกตรวจสิทธิ์แล้ว) · revealDeleted = เห็นเนื้อหาที่ถูกซ่อน */
+  async getMessage(id: string, revealDeleted: boolean): Promise<(Message & { deleted_by: string | null }) | null> {
+    const r = this.row(id);
+    return r ? { ...this.toMessage(r, revealDeleted), deleted_by: r.deleted_by } : null;
+  }
+
+  /** ประวัติข้อความ (ผู้เรียกตรวจสิทธิ์แล้ว) */
+  history(before: number | null, limit = HISTORY_PAGE): Message[] {
+    const rows = before
+      ? this.sql.exec<Row>("SELECT * FROM messages WHERE seq < ? ORDER BY seq DESC LIMIT ?", before, limit).toArray()
+      : this.sql.exec<Row>("SELECT * FROM messages ORDER BY seq DESC LIMIT ?", limit).toArray();
+    return rows.reverse().map((r) => this.toMessage(r));
+  }
+
+  async historyFor(room: string, userId: string, before: number | null): Promise<Message[]> {
+    this.ensureRoom(room);
+    await this.authorize(userId);
+    return this.history(before);
+  }
+
+  /** จำนวนข้อความหลังเวลาที่อ่านล่าสุด (ไม่นับของตัวเอง) */
+  async unreadCount(room: string, userId: string, since: number): Promise<number> {
+    this.ensureRoom(room);
+    await this.authorize(userId);
+    const r = this.sql
+      .exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE created_at > ? AND author_id <> ? AND deleted_at IS NULL", since, userId)
+      .toArray()[0];
+    return r?.n ?? 0;
+  }
+
+  private async markRead(userId: string) {
+    const room = this.room;
+    if (!room) return;
+    await this.env.DB.prepare(
+      `INSERT INTO read_states (user_id, room, last_read_at) VALUES (?, ?, ?)
+       ON CONFLICT (user_id, room) DO UPDATE SET last_read_at = excluded.last_read_at`,
+    )
+      .bind(userId, room, Date.now())
+      .run();
+  }
+
+  // ───────── รูปแนบสำรอง (ไม่มี R2) — ผู้เรียก (router) ตรวจสิทธิ์ห้องแล้ว ─────────
+
+  async putBlob(room: string, key: string, type: string, data: ArrayBuffer): Promise<void> {
+    this.ensureRoom(room);
+    const [, kind, id] = key.split("/");
+    if (`${kind}:${id}` !== room) throw new Error("invalid_attachment");
+    if (data.byteLength === 0 || data.byteLength > MAX_FALLBACK_BYTES) throw new Error("file_too_large");
+    this.sql.exec(
+      "INSERT INTO blobs (key, type, data, size, created_at) VALUES (?, ?, ?, ?, ?)",
+      key,
+      type,
+      data,
+      data.byteLength,
+      Date.now(),
+    );
+  }
+
+  async getBlob(key: string): Promise<{ type: string; data: ArrayBuffer } | null> {
+    const r = this.sql.exec<{ type: string; data: ArrayBuffer }>("SELECT type, data FROM blobs WHERE key = ?", key).toArray()[0];
+    return r ? { type: r.type, data: r.data } : null;
+  }
+
+  /** ข้อความของผู้ใช้ในห้องนี้ (ส่งออกข้อมูลตาม PDPA · ผู้เรียกตรวจสิทธิ์แล้ว) */
+  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; sticker_id: string | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
+    return this.sql
+      .exec<Row>("SELECT * FROM messages WHERE author_id = ? ORDER BY seq LIMIT 5000", userId)
+      .toArray()
+      .map((r) => ({ id: r.id, content: r.content, attachments: r.attachments, sticker_id: r.sticker_id, created_at: r.created_at, edited_at: r.edited_at, deleted_at: r.deleted_at }));
+  }
+
+  /** ผู้เขียนทั้งหมดในห้อง (ใช้บันทึกประวัติห้องก่อนลบห้อง/เซิร์ฟเวอร์ → PDPA ตามลบได้) */
+  async authors(): Promise<string[]> {
+    return this.sql.exec<{ a: string }>("SELECT DISTINCT author_id AS a FROM messages LIMIT 10000").toArray().map((r) => r.a);
+  }
+
+  /** ลบข้อความทั้งหมดของผู้ใช้ (ลบบัญชี) + ตัด socket */
+  async purgeAuthor(userId: string): Promise<number> {
+    const n = this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE author_id = ?", userId).toArray()[0]?.n ?? 0;
+    this.sql.exec("DELETE FROM messages WHERE author_id = ?", userId);
+    this.sql.exec("DELETE FROM blobs WHERE key LIKE ?", `att/%/%/${userId}/%`);
+    await this.disconnect(userId);
+    return n;
+  }
+
+  /** ตัด socket ของ userId (null = ทุกคน) — เรียกหลังเตะ/ออก/บล็อก/ลบห้อง */
+  async disconnect(userId: string | null): Promise<number> {
+    const sockets = userId ? this.ctx.getWebSockets(userId) : this.ctx.getWebSockets();
+    for (const ws of sockets) {
+      try {
+        ws.close(4003, "access_revoked");
+      } catch {
+        // ข้าม
+      }
+    }
+    if (sockets.length) this.broadcast({ t: "presence", online: this.online() });
+    // ถูกเตะ/บล็อก/ถอนยินยอม → ตัดสายทันที + ออกจากห้องเสียง
+    if (userId) this.dropUserFromCalls(userId, "revoked");
+    else {
+      this.endCall("room_closed");
+      this.sql.exec("DELETE FROM voice");
+    }
+    return sockets.length;
+  }
+
+  // ═════════════════════ โทร 1:1 (DM) ═════════════════════
+
+  private getCall(): ActiveCall | null {
+    const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call'").toArray()[0];
+    if (!r) return null;
+    const c = JSON.parse(r.value) as ActiveCall;
+    if (c.state === "ringing" && Date.now() - c.at > RING_TIMEOUT_MS) {
+      this.sql.exec("DELETE FROM meta WHERE key = 'call'");
+      return null;
+    }
+    return c;
+  }
+
+  private setCall(c: ActiveCall | null) {
+    if (c) this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('call', ?)", JSON.stringify(c));
+    else this.sql.exec("DELETE FROM meta WHERE key = 'call'");
+  }
+
+  private sendTo(userId: string, msg: ServerMsg) {
+    for (const ws of this.ctx.getWebSockets(userId)) this.send(ws, msg);
+  }
+
+  /** จำสายที่เพิ่งจบไว้ 60 วิ ให้รายงานไบต์รอบสุดท้ายได้ (ภายในเพดาน) */
+  private rememberEnded(c: ActiveCall) {
+    if (c.state !== "active") return;
+    this.sql.exec(
+      "INSERT OR REPLACE INTO meta (key, value) VALUES ('call_last', ?)",
+      JSON.stringify({ caller: c.caller, callee: c.callee, video: c.video, activeAt: c.at, endedAt: Date.now() }),
+    );
+  }
+
+  private endCall(reason: string) {
+    const c = this.getCall();
+    if (!c) return;
+    this.rememberEnded(c);
+    this.setCall(null);
+    const m: ServerMsg = { t: "call", action: "end", callId: c.id, reason };
+    this.sendTo(c.caller, m);
+    this.sendTo(c.callee, m);
+  }
+
+  private dropUserFromCalls(userId: string, reason: string) {
+    const c = this.getCall();
+    if (c && (c.caller === userId || c.callee === userId)) this.endCall(reason);
+    if (this.sql.exec("SELECT 1 FROM voice WHERE user_id = ?", userId).toArray().length) {
+      this.rememberVoiceLeft(userId);
+      this.sql.exec("DELETE FROM voice WHERE user_id = ?", userId);
+      this.broadcast({ t: "voice", state: this.voiceState() });
+    }
+  }
+
+  /** คู่สนทนาของ DM 1:1 (null = ไม่ใช่ DM 1:1) */
+  private async dmPeer(userId: string): Promise<string | null> {
+    const room = this.room;
+    if (!room?.startsWith("dm:")) return null;
+    const id = room.slice(3);
+    const r = await this.env.DB.prepare(
+      `SELECT t.is_group, (SELECT user_id FROM dm_members WHERE thread_id = t.id AND user_id <> ? LIMIT 1) AS peer
+       FROM dm_threads t WHERE t.id = ?`,
+    )
+      .bind(userId, id)
+      .first<{ is_group: number; peer: string | null }>();
+    return r && r.is_group === 0 ? r.peer : null;
+  }
+
+  /**
+   * สิทธิ์โทร = สิทธิ์ส่ง DM ตอนนี้ (teen-by-default เดียวกับ DM):
+   * ห้องเข้าได้ + บัญชี active + ไม่บล็อก + canDm (เซิร์ฟเวอร์เดียวกัน หรือผู้ใหญ่ทั้งคู่ที่เปิดรับคนแปลกหน้า) · อีกฝ่ายต้อง active
+   */
+  private async callAllowed(from: string, to: string): Promise<boolean> {
+    const access = await roomAccess(this.env.DB, from, this.room ?? "").catch(() => null);
+    if (!access?.canPost) return false;
+    if (!(await isActive(this.env.DB, from)) || !(await isActive(this.env.DB, to))) return false;
+    return canDm(this.env.DB, from, to, Date.now());
+  }
+
+  private async onCall(ws: WebSocket, userId: string, msg: Extract<ClientMsg, { t: "call" }>) {
+    const fail = (code: string) => this.send(ws, { t: "error", code });
+    if (msg.action === "invite") {
+      const peer = await this.dmPeer(userId);
+      if (!peer) return fail("call_not_dm");
+      if (!(await this.callAllowed(userId, peer))) return fail("call_not_allowed");
+      if (this.getCall()) return fail("call_busy");
+      if (!this.online().includes(peer)) return fail("peer_offline");
+      if (typeof msg.callId !== "string" || msg.callId.length > 64) return fail("bad_call");
+      // ผู้เยาว์ในสาย → ต้องผ่าน TURN เสมอ · ไม่มี TURN = โทรไม่ได้ (ห้ามตกกลับเป็น P2P)
+      const relay = await callNeedsRelay(this.env.DB, userId, peer, Date.now());
+      if (relay && !relayAvailable(this.env)) return fail("relay_unavailable");
+      // relay นับเข้างบ Realtime/TURN · ถึงเพดานวันนี้ = เหลือเสียง
+      const video = !!msg.video && !(relay && (await isVideoCapped(this.env)));
+      this.setCall({ id: msg.callId, caller: userId, callee: peer, video, relay, state: "ringing", at: Date.now() });
+      this.sendTo(userId, { t: "call", action: "limits", callId: msg.callId, relay, video });
+      this.sendTo(peer, { t: "call", action: "invite", callId: msg.callId, from: userId, video });
+      this.sendTo(peer, { t: "call", action: "limits", callId: msg.callId, relay, video });
+      return;
+    }
+    const c = this.getCall();
+    if (!c || c.id !== msg.callId || (c.caller !== userId && c.callee !== userId)) return fail("no_call");
+    const other = c.caller === userId ? c.callee : c.caller;
+    if (msg.action === "accept") {
+      if (userId !== c.callee || c.state !== "ringing") return fail("no_call");
+      if (!(await this.callAllowed(userId, other))) {
+        this.endCall("not_allowed");
+        return;
+      }
+      this.setCall({ ...c, state: "active", at: Date.now() });
+      this.sendTo(other, { t: "call", action: "accept", callId: c.id, from: userId });
+      return;
+    }
+    if (msg.action === "decline" || msg.action === "hangup") {
+      this.rememberEnded(c);
+      this.setCall(null);
+      this.sendTo(other, { t: "call", action: msg.action, callId: c.id, from: userId });
+      return;
+    }
+    if (msg.action === "signal") {
+      const data = (msg.data ?? {}) as CallSignal;
+      if (c.relay) {
+        // บังคับฝั่ง server: client ที่ถูกแก้ส่ง host/srflx มาก็ถูกทิ้ง
+        if (data.candidate?.candidate && !isRelayCandidate(data.candidate.candidate)) return;
+        if (data.sdp?.sdp) data.sdp = { type: data.sdp.type, sdp: sanitizeRelaySdp(String(data.sdp.sdp), { noVideo: !c.video }) };
+      }
+      this.sendTo(other, { t: "call", action: "signal", callId: c.id, from: userId, data });
+    }
+  }
+
+  // ═════════════════════ ห้องเสียงกลุ่ม (SFU) — เรียกจาก Worker หลังตรวจสิทธิ์ ═════════════════════
+
+  voiceState(): VoiceState {
+    const rows = this.sql
+      .exec<{ user_id: string; session_id: string; joined_at: number; tracks: string }>("SELECT * FROM voice ORDER BY joined_at")
+      .toArray();
+    const participants = rows.map((r) => ({ ...r, tracks: JSON.parse(r.tracks) as VoiceTrack[] }));
+    const videoTiles = participants.reduce((n, p) => n + p.tracks.filter((t) => t.kind !== "audio").length, 0);
+    return { participants, videoTiles, maxVideoTiles: MAX_VIDEO_TILES };
+  }
+
+  async voiceJoin(room: string, userId: string, sessionId: string): Promise<VoiceState> {
+    this.ensureRoom(room);
+    if (!room.startsWith("channel:")) throw new Error("voice_channel_only");
+    await this.authorize(userId);
+    this.sql.exec(
+      "INSERT INTO voice (user_id, session_id, joined_at, tracks) VALUES (?, ?, ?, '[]') ON CONFLICT (user_id) DO UPDATE SET session_id = excluded.session_id, joined_at = excluded.joined_at, tracks = '[]'",
+      userId,
+      sessionId,
+      Date.now(),
+    );
+    const st = this.voiceState();
+    this.broadcast({ t: "voice", state: st });
+    return st;
+  }
+
+  async voiceSession(room: string, userId: string): Promise<string | null> {
+    this.ensureRoom(room);
+    return this.sql.exec<{ session_id: string }>("SELECT session_id FROM voice WHERE user_id = ?", userId).toArray()[0]?.session_id ?? null;
+  }
+
+  /**
+   * จองช่องส่ง track ขึ้น SFU · วิดีโอ/แชร์จอรวมกัน ≤ 8 จอ · videoCapped = ถึงเพดานข้อมูลวันนี้ (ปิดวิดีโอใหม่ เสียงได้)
+   * ทั้งคำขอผ่านหรือไม่ผ่านพร้อมกัน (client ส่งเสียงกับวิดีโอแยกคำขอ)
+   */
+  async voicePublish(room: string, userId: string, sessionId: string, tracks: VoiceTrack[], videoCapped: boolean): Promise<VoiceState> {
+    this.ensureRoom(room);
+    await this.authorize(userId);
+    const me = this.sql.exec<{ session_id: string; tracks: string }>("SELECT session_id, tracks FROM voice WHERE user_id = ?", userId).toArray()[0];
+    if (!me || me.session_id !== sessionId) throw new Error("not_in_voice");
+    const mine = JSON.parse(me.tracks) as VoiceTrack[];
+    const add = tracks.filter((t) => !mine.some((m) => m.trackName === t.trackName));
+    const newVideo = add.filter((t) => t.kind !== "audio").length;
+    if (newVideo > 0) {
+      if (videoCapped) throw new Error("video_capped");
+      if (this.voiceState().videoTiles + newVideo > MAX_VIDEO_TILES) throw new Error("video_slots_full");
+    }
+    this.sql.exec("UPDATE voice SET tracks = ? WHERE user_id = ?", JSON.stringify([...mine, ...add]), userId);
+    const st = this.voiceState();
+    this.broadcast({ t: "voice", state: st });
+    return st;
+  }
+
+  async voiceUnpublish(room: string, userId: string, trackNames: string[]): Promise<VoiceState> {
+    this.ensureRoom(room);
+    const me = this.sql.exec<{ tracks: string }>("SELECT tracks FROM voice WHERE user_id = ?", userId).toArray()[0];
+    if (me) {
+      const left = (JSON.parse(me.tracks) as VoiceTrack[]).filter((t) => !trackNames.includes(t.trackName));
+      this.sql.exec("UPDATE voice SET tracks = ? WHERE user_id = ?", JSON.stringify(left), userId);
+    }
+    const st = this.voiceState();
+    this.broadcast({ t: "voice", state: st });
+    return st;
+  }
+
+  async voiceLeave(room: string, userId: string): Promise<VoiceState> {
+    this.ensureRoom(room);
+    this.rememberVoiceLeft(userId);
+    this.sql.exec("DELETE FROM voice WHERE user_id = ?", userId);
+    const st = this.voiceState();
+    this.broadcast({ t: "voice", state: st });
+    return st;
+  }
+
+  /** track ที่ขอดึงต้องเป็นของคนในห้องนี้จริง (กันดึงสื่อข้ามห้อง) */
+  async voiceTracksExist(room: string, pulls: { sessionId: string; trackName: string }[]): Promise<boolean> {
+    this.ensureRoom(room);
+    const st = this.voiceState();
+    return pulls.every((p) => st.participants.some((x) => x.session_id === p.sessionId && x.tracks.some((t) => t.trackName === p.trackName)));
+  }
+
+  // ═════════════════════ มิเตอร์ข้อมูล: รวบไบต์จาก client แล้วเขียน D1 ตอน alarm ═════════════════════
+
+  private meta(key: string): string | null {
+    return this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = ?", key).toArray()[0]?.value ?? null;
+  }
+
+  private rememberVoiceLeft(userId: string) {
+    const r = this.sql.exec<{ joined_at: number }>("SELECT joined_at FROM voice WHERE user_id = ?", userId).toArray()[0];
+    if (r) this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", `voice_left:${userId}`, JSON.stringify({ joinedAt: r.joined_at, leftAt: Date.now(), rate: this.voiceRate(userId) }));
+  }
+
+  /** บิตเรตรับสูงสุด (bps) ของ userId ในห้องเสียง = ผลรวม track ของคนอื่น */
+  private voiceRate(userId: string): number {
+    return this.voiceState()
+      .participants.filter((p) => p.user_id !== userId)
+      .reduce((n, p) => n + p.tracks.reduce((m, t) => m + RATE_BPS[t.kind], 0), 0);
+  }
+
+  /** ช่วงเวลา + บิตเรตที่ userId รับได้จริงสำหรับ kind นี้ (null = ไม่ได้อยู่ในสาย/ห้อง → ไม่รับรายงาน) */
+  private statsWindow(userId: string, kind: "sfu" | "turn" | "p2p"): { from: number; to: number; bps: number } | null {
+    const now = Date.now();
+    if (kind === "sfu") {
+      const r = this.sql.exec<{ joined_at: number }>("SELECT joined_at FROM voice WHERE user_id = ?", userId).toArray()[0];
+      if (r) return { from: r.joined_at, to: now, bps: this.voiceRate(userId) };
+      const left = this.meta(`voice_left:${userId}`);
+      if (!left) return null;
+      const l = JSON.parse(left) as { joinedAt: number; leftAt: number; rate: number };
+      return now - l.leftAt <= STATS_GRACE_MS ? { from: l.joinedAt, to: l.leftAt, bps: l.rate } : null;
+    }
+    const c = this.getCall();
+    const rate = (video: boolean) => RATE_BPS.audio + (video ? RATE_BPS.video : 0);
+    if (c && c.state === "active" && (c.caller === userId || c.callee === userId)) return { from: c.at, to: now, bps: rate(c.video) };
+    const last = this.meta("call_last");
+    if (!last) return null;
+    const l = JSON.parse(last) as { caller: string; callee: string; video: boolean; activeAt: number; endedAt: number };
+    if ((l.caller !== userId && l.callee !== userId) || now - l.endedAt > STATS_GRACE_MS) return null;
+    return { from: l.activeAt, to: l.endedAt, bps: rate(l.video) };
+  }
+
+  /** รับไบต์จาก client ได้ไม่เกินที่เป็นไปได้ในช่วงเวลาที่ยังไม่ถูกนับ (ต่อผู้ใช้ ต่อ kind) */
+  private addStats(userId: string, kind: "sfu" | "turn" | "p2p", bytes: number) {
+    if (!["sfu", "turn", "p2p"].includes(kind) || !(bytes > 0)) return;
+    const w = this.statsWindow(userId, kind);
+    if (!w) return;
+    const atKey = `stats_at:${userId}:${kind}`;
+    const from = Math.max(w.from, Number(this.meta(atKey) ?? "0"));
+    if (w.to <= from) return;
+    const budget = ((w.bps * STATS_OVERHEAD) / 8) * ((w.to - from) / 1000);
+    const accepted = Math.min(Math.round(bytes), Math.floor(budget));
+    if (accepted <= 0) return;
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", atKey, String(w.to));
+    const key = `media_${kind}`;
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", key, String(Number(this.meta(key) ?? "0") + accepted));
+  }
+
+  /** ข้อความในห้องของเซิร์ฟเวอร์ที่ผูกเกม → game_activity_daily (1 คำสั่งต่อรอบ flush) */
+  private async flushGameActivity() {
+    const room = this.room;
+    const n = Number(this.meta("msg_count") ?? "0");
+    if (!room?.startsWith("channel:") || n <= 0) return;
+    await this.env.DB.prepare(
+      `INSERT INTO game_activity_daily (day, zone, game_id, messages)
+       SELECT ?, s.country_zone, s.game_id, ? FROM channels c JOIN servers s ON s.id = c.server_id
+       WHERE c.id = ? AND s.game_id IS NOT NULL
+       ON CONFLICT (day, zone, game_id) DO UPDATE SET messages = messages + excluded.messages`,
+    )
+      .bind(utcDay(), n, room.slice("channel:".length))
+      .run();
+    this.sql.exec("DELETE FROM meta WHERE key = 'msg_count'");
+  }
+
+  /** ใช้ใน test: ค่าที่รอเขียน D1 */
+  async pendingStats(): Promise<Record<string, number>> {
+    return Object.fromEntries((["sfu", "turn", "p2p"] as const).map((k) => [k, Number(this.meta(`media_${k}`) ?? "0")]));
+  }
+
+  private async flushStats() {
+    const day = utcDay();
+    for (const [kind, source] of [
+      ["sfu", "sfu_est"],
+      ["turn", "turn_est"],
+      ["p2p", "p2p"],
+    ] as const) {
+      const key = `media_${kind}`;
+      const v = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = ?", key).toArray()[0]?.value ?? "0");
+      if (v > 0) {
+        await addMediaBytes(this.env.DB, day, source, v);
+        this.sql.exec("DELETE FROM meta WHERE key = ?", key);
+      }
+    }
+  }
+
+  // ───────── หน่วงรวบการเขียน last_message_at ลง D1 (ประหยัดโควตาเขียนของ Free) ─────────
+
+  private async scheduleFlush() {
+    if ((await this.ctx.storage.getAlarm()) === null) {
+      await this.ctx.storage.setAlarm(Date.now() + FLUSH_DELAY_MS);
+    }
+  }
+
+  async alarm() {
+    await this.flushNow();
+  }
+
+  async flushNow() {
+    await this.flushStats();
+    await this.flushGameActivity();
+    const room = this.room;
+    const last = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'last_message_at'").toArray()[0];
+    if (!room || !last) return;
+    const [kind, id] = room.split(":");
+    const table = kind === "channel" ? "channels" : "dm_threads";
+    await this.env.DB.prepare(`UPDATE ${table} SET last_message_at = ? WHERE id = ?`).bind(Number(last.value), id).run();
+  }
+}

@@ -1,0 +1,103 @@
+"use client";
+import { useState } from "react";
+import { nameOf } from "@/components/Avatar";
+import type { Dict } from "@/i18n/dict";
+import type { UI } from "@/i18n/ui";
+import { api } from "@/lib/api";
+
+interface Props {
+  u: UI;
+  t: Dict;
+  me: { username: string | null; display_name: string | null; country_zone: string | null; allow_stranger_dm: boolean; age_group: string };
+  zones: { code: string; name: string }[];
+  blocks: { blocked_id: string; username: string | null; display_name: string | null }[];
+  reports: { id: string; target_type: string; reason: string; status: string; created_at: number }[];
+}
+
+export function SettingsClient({ u, t, me, zones, blocks, reports }: Props) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const teen = me.age_group !== "adult";
+  return (
+    <>
+      <form
+        className="card stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          try {
+            const r = await api<{ account_status: string }>("/api/me", {
+              method: "PATCH",
+              body: JSON.stringify({ display_name: f.get("display_name"), country_zone: f.get("zone"), allow_stranger_dm: f.get("dm") === "on" }),
+            });
+            // ย้ายเข้าโซนไทยตอนอายุ < 20 → ต้องให้ผู้ปกครองยินยอม
+            if (r.account_status !== "active") window.location.href = "/consent";
+            else setMsg(u.save + " ✓");
+          } catch (x) {
+            setMsg(`${u.error} (${x instanceof Error ? x.message : ""})`);
+          }
+        }}
+      >
+        <p className="help" style={{ margin: 0 }}>@{me.username}</p>
+        <label>{t.displayName}<input name="display_name" defaultValue={me.display_name ?? ""} required maxLength={40} /></label>
+        <label>
+          {t.countryZone}
+          <select name="zone" defaultValue={me.country_zone ?? "th"}>
+            {zones.map((z) => <option key={z.code} value={z.code}>{z.name}</option>)}
+          </select>
+        </label>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
+          <input type="checkbox" name="dm" defaultChecked={me.allow_stranger_dm} disabled={teen} style={{ width: "auto", minHeight: 0, margin: 0 }} />
+          {u.allowStrangerDm}
+        </label>
+        {teen && <p className="help" style={{ margin: 0 }}>{u.teenLocked}</p>}
+        <button className="btn btn-primary">{u.save}</button>
+        {msg && <p role="status" className="help">{msg}</p>}
+      </form>
+
+      <h2 className="section-title">{u.blocked}</h2>
+      <section className="card list" style={{ padding: "4px 16px" }}>
+        {blocks.length === 0 && <p className="help">—</p>}
+        {blocks.map((b) => (
+          <div key={b.blocked_id} className="row">
+            <span className="grow">{nameOf(b)}</span>
+            <button
+              className="btn-sm"
+              onClick={async () => {
+                await api(`/api/blocks/${b.blocked_id}`, { method: "DELETE" });
+                window.location.reload();
+              }}
+            >
+              {u.unblock}
+            </button>
+          </div>
+        ))}
+      </section>
+
+      <h2 className="section-title">{u.myReports}</h2>
+      <section className="card list" style={{ padding: "4px 16px" }}>
+        {reports.length === 0 && <p className="help">—</p>}
+        {reports.map((r) => (
+          <div key={r.id} className="row">
+            <span className="grow">
+              {r.target_type} · {u.reasons[r.reason] ?? r.reason}
+              <br />
+              <span className="help">{new Date(r.created_at).toLocaleString()}</span>
+            </span>
+            <span className="badge">{r.status}</span>
+          </div>
+        ))}
+      </section>
+
+      <button
+        className="btn"
+        style={{ marginTop: 16 }}
+        onClick={async () => {
+          await api("/api/auth/logout", { method: "POST" });
+          window.location.href = "/";
+        }}
+      >
+        {t.logout}
+      </button>
+    </>
+  );
+}

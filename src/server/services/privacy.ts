@@ -1,0 +1,88 @@
+/**
+ * PDPA (#esport-safety ข้อ 5): ดาวน์โหลดข้อมูลของฉัน (JSON) + ลบบัญชีเอง · บันทึกคำขอใน data_requests
+ * ลบบัญชี = โปรไฟล์/ข้อความ (ทุกห้องที่เคยอยู่ ตาม room_history)/รูปสำรองใน DO/เซิร์ฟเวอร์ที่เป็นเจ้าของ/ทุกแถวใน D1
+ * เหลือเฉพาะข้อมูลจราจร (traffic_sessions) จนครบกำหนดตามกฎหมาย + บันทึกคำขอ (data_requests)
+ */
+import { requireUser } from "../authz";
+import type { Ctx } from "../ctx";
+import { all, first, run, uuid } from "../db";
+import { invalid } from "../errors";
+import { deleteAccount } from "./consent";
+import { roomsEverOf } from "./room-history";
+
+/** ชื่อห้องสำหรับไฟล์ส่งออก — ไม่ใส่ชื่อ/ข้อมูลของสมาชิกคนอื่น */
+async function roomLabels(ctx: Ctx, rooms: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const room of rooms) {
+    const [kind, id] = room.split(":");
+    if (kind === "channel") {
+      const r = await first<{ s: string; c: string }>(ctx.db, "SELECT s.name AS s, c.name AS c FROM channels c JOIN servers s ON s.id = c.server_id WHERE c.id = ?", id);
+      out[room] = r ? `${r.s} #${r.c}` : "(ห้องถูกลบแล้ว)";
+    } else {
+      const r = await first<{ is_group: number; name: string | null }>(ctx.db, "SELECT is_group, name FROM dm_threads WHERE id = ?", id);
+      out[room] = r?.is_group === 1 ? `กลุ่ม DM${r.name ? `: ${r.name}` : ""}` : "DM";
+    }
+  }
+  return out;
+}
+
+export async function exportMyData(ctx: Ctx) {
+  const uid = requireUser(ctx);
+  const reqId = uuid();
+  await run(ctx.db, "INSERT INTO data_requests (id, user_id, kind, created_at) VALUES (?, ?, 'export', ?)", reqId, uid, ctx.now());
+  const q = <T>(sql: string) => all<T>(ctx.db, sql, uid);
+  const rooms = await roomsEverOf(ctx, uid);
+  // ข้อความของเราเท่านั้น (ค้นตาม author ในทุกห้องที่เคยอยู่ รวมห้องที่ออก/ถูกเตะ/ถูกแบน/ออกกลุ่ม DM) + ชื่อห้อง/เวลา
+  const messages: { room: string; room_name: string; items: unknown[] }[] = [];
+  const found: [string, unknown[]][] = [];
+  for (const room of rooms.slice(0, 500)) {
+    try {
+      const ns = ctx.env.CHAT_ROOM;
+      const list = await ns.get(ns.idFromName(room)).exportAuthor(uid);
+      if (list.length) found.push([room, list]);
+    } catch {
+      // ห้องที่ไม่เคยเปิด
+    }
+  }
+  const labels = await roomLabels(ctx, found.map(([r]) => r));
+  for (const [room, items] of found) messages.push({ room, room_name: labels[room], items });
+  const consent = await first<Record<string, unknown>>(
+    ctx.db,
+    "SELECT status, parent_email, consent_version, consent_locale, deadline_at, requested_at, granted_at, withdrawn_at FROM parental_consents WHERE user_id = ?",
+    uid,
+  );
+  const data = {
+    exported_at: new Date(ctx.now()).toISOString(),
+    note: "ข้อมูลส่วนบุคคลของคุณบน AaiixZ Arena (ร่างรูปแบบ — รอทนายตรวจขอบเขต)",
+    account: await first(ctx.db, "SELECT id, email, email_verified, created_at FROM users WHERE id = ?", uid),
+    login_providers: await q("SELECT provider, created_at FROM auth_accounts WHERE user_id = ?"),
+    profile: await first(
+      ctx.db,
+      "SELECT username, display_name, avatar_url, country_zone, birth_date, age_group, allow_stranger_dm, parental_consent, onboarded_at, playing_game_id, created_at FROM profiles WHERE id = ?",
+      uid,
+    ),
+    parental_consent: consent ? { ...consent, parent_email: consent.parent_email ? "(เก็บไว้ ไม่แสดงในไฟล์นี้)" : null } : null,
+    legal_acceptances: await q("SELECT doc, version, accepted_at FROM legal_acceptances WHERE user_id = ?"),
+    servers: await q("SELECT s.id, s.name, m.role, m.nickname, m.joined_at FROM members m JOIN servers s ON s.id = m.server_id WHERE m.user_id = ?"),
+    dm_threads: await q("SELECT thread_id, joined_at FROM dm_members WHERE user_id = ?"),
+    messages,
+    lfg_posts: await q("SELECT id, game_id, zone, rank, language, play_time, note, created_at, expires_at FROM lfg_posts WHERE author_id = ?"),
+    favorite_games: await q("SELECT game_id, created_at FROM favorite_games WHERE user_id = ?"),
+    blocks: await q("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?"),
+    reports_filed: await q("SELECT target_type, reason, status, created_at FROM reports WHERE reporter_id = ?"),
+    feedback: await q("SELECT kind, message, created_at FROM feedback WHERE user_id = ?"),
+    traffic_sessions: await q("SELECT ip, src_port, started_at, last_seen_at, ended_at FROM traffic_sessions WHERE user_id = ? ORDER BY started_at DESC LIMIT 1000"),
+  };
+  await run(ctx.db, "UPDATE data_requests SET completed_at = ? WHERE id = ?", ctx.now(), reqId);
+  return data;
+}
+
+/** ลบบัญชีเอง — ต้องพิมพ์ยืนยัน "DELETE" */
+export async function deleteMyAccount(ctx: Ctx, confirm: string) {
+  const uid = requireUser(ctx);
+  if (confirm !== "DELETE") throw invalid("confirm_required");
+  const reqId = uuid();
+  await run(ctx.db, "INSERT INTO data_requests (id, user_id, kind, created_at) VALUES (?, ?, 'delete', ?)", reqId, uid, ctx.now());
+  await deleteAccount(ctx, uid);
+  await run(ctx.db, "UPDATE data_requests SET completed_at = ? WHERE id = ?", ctx.now(), reqId);
+}

@@ -1,0 +1,35 @@
+/**
+ * ล็อกอินทดสอบเฉพาะ preview (#esport-preview) — preview ยังไม่มี OAuth/Resend
+ * เปิดเมื่อครบทุกข้อ: ตั้ง Worker secret PREVIEW_LOGIN_SECRET (≥ 24 ตัวอักษร) บน Worker preview เท่านั้น
+ *   + host ลงท้าย .workers.dev หรือ localhost + SITE_URL ไม่ใช่โดเมน aaiixz.com
+ * production (arena.aaiixz.com) ปิดเสมอแม้ใส่ secret ผิดที่ · ทุกการล็อกอินบันทึก admin_audit
+ */
+import type { Ctx } from "../ctx";
+import type { Env } from "../env";
+import { forbidden, invalid, notFound } from "../errors";
+import { audit } from "../safety/traffic";
+import { sha256 } from "./crypto";
+import { EMAIL_RE } from "./email";
+import { loginWithIdentity } from "./session";
+
+export function previewLoginEnabled(env: Pick<Env, "PREVIEW_LOGIN_SECRET" | "SITE_URL">, host: string): boolean {
+  const secret = env.PREVIEW_LOGIN_SECRET ?? "";
+  if (secret.length < 24) return false;
+  if ((env.SITE_URL ?? "").includes("aaiixz.com")) return false;
+  const h = host.toLowerCase().split(":")[0];
+  if (h.endsWith("aaiixz.com")) return false;
+  return h.endsWith(".workers.dev") || h === "localhost" || h === "127.0.0.1" || h === "example.com";
+}
+
+export async function previewLogin(ctx: Ctx, req: Request, input: { email?: unknown; secret?: unknown }): Promise<string> {
+  if (!previewLoginEnabled(ctx.env, new URL(req.url).host)) throw notFound();
+  const email = String(input.email ?? "").trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) throw invalid("invalid_email");
+  const [a, b] = await Promise.all([sha256(String(input.secret ?? "")), sha256(ctx.env.PREVIEW_LOGIN_SECRET ?? "")]);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  if (diff !== 0) throw forbidden("preview_login_denied");
+  const userId = await loginWithIdentity(ctx, { provider: "email", email, emailVerified: true });
+  await audit({ ...ctx, userId }, "preview_login", { email });
+  return userId;
+}

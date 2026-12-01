@@ -1,0 +1,11 @@
+// ใช้เฉพาะ test (vitest + miniflare) — ทุกอย่างจำลองในเครื่อง ไม่แตะบัญชี Cloudflare
+{
+  "name": "esport-hub-test",
+  "main": "../src/realtime/api-entry.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [{ "binding": "DB", "database_name": "esport-hub-test", "database_id": "test", "migrations_dir": "../migrations" }],
+  "durable_objects": { "bindings": [{ "name": "CHAT_ROOM", "class_name": "ChatRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "esport-hub-media-test" }]
+}

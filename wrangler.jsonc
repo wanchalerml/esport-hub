@@ -1,0 +1,61 @@
+// AaiixZ Arena (repo esport-hub) — Cloudflare Workers (แพ็กเกจ Free เท่านั้น ห้ามอัปเกรด Paid)
+// database_id / ชื่อ R2 ใส่โดย GitHub Actions (scripts/ci-wrangler-config.mjs) ตอน deploy
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "esport-hub-preview",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  // cron รายชั่วโมง (นาทีที่ 17): ลบบัญชีที่ผู้ปกครองไม่ยินยอมใน 14 วัน + มิเตอร์ข้อมูลโทร/แจ้งเตือน (Free มี cron ได้ 5 ตัว/บัญชี · 24 คำขอ/วัน)
+  "triggers": { "crons": ["17 * * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "esport-hub", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "durable_objects": { "bindings": [{ "name": "CHAT_ROOM", "class_name": "ChatRoom" }] },
+  // Free plan: Durable Objects ต้องเป็นแบบ SQLite-backed (new_sqlite_classes)
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }],
+  "vars": {
+    "MIN_AGE": "13",
+    "PARENTAL_CONSENT_TH_UNDER20": "1",
+    "EMAIL_FROM": "AaiixZ Arena <onboarding@resend.dev>",
+    "MEDIA_DAILY_CAP_GB": "100",
+    "PREMIUM_VIDEO_ENABLED": "0"
+  },
+  // R2 ว่างไว้ก่อน (เปิด R2 = Kelvin ตัดสิน) · CI ใส่ binding MEDIA ให้อัตโนมัติถ้ามี bucket "esport-hub-media"
+  "r2_buckets": [],
+
+  // ───── production: arena.aaiixz.com (#esport-name) — ตั้งไว้ในโค้ด ยังไม่ผูกจริง ─────
+  // deploy ด้วย `wrangler deploy --env production` เท่านั้น (CI preview ไม่แตะ) · ขั้นตอนผูกโดเมน: docs/handover-esport.md
+  // custom_domain = Cloudflare สร้าง record เฉพาะ arena.aaiixz.com ให้เอง ไม่แตะ record อื่นของ aaiixz.com
+  "env": {
+    "production": {
+      "name": "aaiixz-arena",
+      // เก็บตัวแปรที่ Kelvin ตั้งใน dashboard (SUPER_ADMIN_EMAILS ฯลฯ) ไม่ให้ deploy ทับ
+      "keep_vars": true,
+      "workers_dev": false,
+      "routes": [{ "pattern": "arena.aaiixz.com", "custom_domain": true }],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "aaiixz-arena", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+      ],
+      "durable_objects": { "bindings": [{ "name": "CHAT_ROOM", "class_name": "ChatRoom" }] },
+      "triggers": { "crons": ["17 * * * *"] },
+      "vars": {
+        "SITE_URL": "https://arena.aaiixz.com",
+        "MIN_AGE": "13",
+        "PARENTAL_CONSENT_TH_UNDER20": "1",
+        "EMAIL_FROM": "AaiixZ Arena <login@arena.aaiixz.com>",
+        "MEDIA_DAILY_CAP_GB": "100",
+        "PREMIUM_VIDEO_ENABLED": "0",
+        // #esport-safety-fix: เปิดเบต้าปิดตั้งแต่ deploy แรก · รูปแนบ URL สุ่ม cache ได้ให้ CSAM Scanning Tool สแกน (ทางเลือก A)
+        "BETA_MODE": "1",
+        "MEDIA_CAPABILITY_URLS": "1"
+        // SUPER_ADMIN_EMAILS / TRAFFIC_PORT_HEADER: Kelvin ใส่ใน dashboard (ไม่ใส่อีเมลลง repo)
+      },
+      "r2_buckets": []
+    }
+  }
+}

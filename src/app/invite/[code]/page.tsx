@@ -1,0 +1,36 @@
+import { AppShell } from "@/components/AppShell";
+import { Avatar } from "@/components/Avatar";
+import { getDict } from "@/i18n/server";
+import { requirePage } from "@/lib/page-ctx";
+import { invitePreview } from "@/server/services/directory";
+import { serverRole } from "@/server/authz";
+import { JoinButton } from "./JoinButton";
+
+export const dynamic = "force-dynamic";
+
+/** หน้าลิงก์เชิญ /invite/<code> */
+export default async function InvitePage({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params;
+  const { u } = await getDict();
+  const { ctx, me } = await requirePage(`/invite/${code}`);
+  const inv = await invitePreview(ctx, code).catch(() => null);
+  const already = inv ? !!(await serverRole(ctx.db, inv.server_id, ctx.userId)) : false;
+  return (
+    <AppShell title={u.joinServer} back="/home" tab="servers" isAdmin={me.is_app_admin}>
+      <section className="card stack" style={{ textAlign: "center" }}>
+        {!inv ? (
+          <p className="err">{u.inviteInvalid}</p>
+        ) : (
+          <>
+            <p className="help" style={{ margin: 0 }}>{u.invitedTo}</p>
+            <div><Avatar name={inv.name} size={64} /></div>
+            <h2 style={{ margin: 0 }}>{inv.name}</h2>
+            {inv.description && <p style={{ margin: 0 }}>{inv.description}</p>}
+            <p className="help">{inv.member_count} {u.membersCount} · {inv.country_zone.toUpperCase()}</p>
+            <JoinButton code={code} serverId={inv.server_id} already={already} label={already ? u.open : u.joinServer} errorText={u.error} />
+          </>
+        )}
+      </section>
+    </AppShell>
+  );
+}

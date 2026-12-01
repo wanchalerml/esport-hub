@@ -1,0 +1,24 @@
+import { Header } from "@/components/Header";
+import { L } from "@/components/L";
+import { getDict } from "@/i18n/server";
+import { WaitlistForm } from "./WaitlistForm";
+
+export const dynamic = "force-dynamic";
+
+/** หน้ารอคิวเบต้า (ไม่ต้องล็อกอิน) — เก็บอีเมลพร้อมการยินยอม */
+export default async function WaitlistPage() {
+  const { u } = await getDict();
+  return (
+    <main className="wrap">
+      <Header />
+      <section className="card stack">
+        <h1 style={{ margin: 0, fontSize: 22 }}>{u.waitlistTitle}</h1>
+        <p className="help" style={{ margin: 0 }}>{u.betaNote}</p>
+        <WaitlistForm u={u} />
+        <p className="help" style={{ margin: 0 }}>
+          <L href="/privacy">{u.privacy}</L> ({u.draftLegal})
+        </p>
+      </section>
+    </main>
+  );
+}

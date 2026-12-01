@@ -1,0 +1,178 @@
+# Handover — AaiixZ Arena (repo esport-hub)
+
+## สถานะ (1 ธ.ค. 2569 · #esport-cf)
+ย้ายจาก Supabase/Netlify (PR #1) → **Cloudflare ทั้งหมด** ตามที่ Kelvin ยืนยัน · PR ใหม่ต่อจาก PR #1
+
+| ข้อ | งาน | สถานะ |
+| --- | --- | --- |
+| 1 | Next.js บน Workers (`@opennextjs/cloudflare` + wrangler, custom entry `worker.ts`) | ✅ build ผ่าน · gzip 929 KiB (เพดาน Free 3 MiB) |
+| 2 | D1: schema 16 ตาราง (Postgres → SQLite) + ตาราง auth 5 ตาราง | ✅ `migrations/0001_init.sql` |
+| 3 | แทน RLS: `src/server/authz.ts` + `services/*` · ESLint ห้ามหน้า/route query ตรง | ✅ |
+| 4 | Durable Object `ChatRoom` (SQLite + WebSocket Hibernation) 1 ตัว/ห้อง: ข้อความสด, presence, typing, ยังไม่อ่าน | ✅ |
+| 5 | Auth ทำเอง: Google + Discord OAuth (state + PKCE) + ลิงก์อีเมล · cookie HttpOnly + CSRF | ✅ โค้ด · ⏳ รอ Kelvin ใส่ client/secret |
+| 6 | R2 รูปแนบ + สติกเกอร์ | ✅ โค้ด + test (miniflare) · ⏳ R2 ยังไม่เปิดบนบัญชี |
+| 7 | Test | ✅ 148 ข้อผ่าน (+ความปลอดภัย 17) · เดิม 131 (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6 + เฟส 1 8 + โทร 13 + เกม/LFG/กิลด์ 11) |
+| 8 | Preview workers.dev | ⏳ sandbox เข้า api.cloudflare.com ไม่ได้ → ตั้ง GitHub Actions แล้ว รอ secret |
+| name | #esport-name: ชื่อ AaiixZ Arena + env production arena.aaiixz.com (ยังไม่ผูก) + cookie host-only + CSP/CORS | ✅ test 6 ข้อ |
+| age | #esport-age: MIN_AGE 13 + ยินยอมผู้ปกครองไทย 13–19 + ถอน + ลบ 14 วัน | ✅ `migrations/0002_parental_consent.sql` + test 16 ข้อ |
+
+### ที่เก็บข้อความถาวร: เลือก **DO SQLite** (ไม่ใช่ D1)
+1. ข้อความ 1 ห้องอยู่ในที่เดียวกับ WebSocket → ส่ง/บันทึก/กระจาย ในคำขอเดียว ลำดับข้อความแน่นอน (DO ทำงานทีละคำขอ) และกันส่งซ้ำด้วย nonce ได้ง่าย
+2. ไม่แย่งโควตาเขียนของ D1 (Free: 100k แถว/วัน ทั้งฐาน) — DO SQLite มีโควตาแยก · D1 เก็บแค่ `last_message_at` แบบหน่วงรวบ ≤ 1 ครั้ง/15 วินาที/ห้อง
+3. ขยายตามจำนวนห้องได้เอง (ห้องละ DO) ไม่มีจุดคอขวดเดียว
+ข้อเสีย: ค้นข้อความข้ามห้องไม่ได้ตรง ๆ (ยังไม่มีในแผน) · รายงาน/คิวรีวิวใช้ snapshot ที่เก็บใน D1 ตอนรายงาน
+
+### ตัวส่งอีเมล (ฟรี) — แนะนำ **Resend** แผนฟรี
+- ฟรี 3,000 ฉบับ/เดือน (100/วัน) API ง่าย (โค้ดรองรับแล้ว: secret `RESEND_API_KEY` + var `EMAIL_FROM`)
+- ต้องยืนยันโดเมนผู้ส่ง (เพิ่ม DNS) ถึงจะส่งหาใครก็ได้ · ถ้ายังไม่มีโดเมน ใช้ได้แค่ส่งหาอีเมลเจ้าของบัญชี
+- ทางเลือก: Brevo ฟรี 300 ฉบับ/วัน (ยืนยันอีเมลผู้ส่งได้โดยไม่ต้องมีโดเมน แต่ต้องเปลี่ยนโค้ดส่ง)
+- `DEV_EMAIL_ECHO=1` แสดงลิงก์บนหน้าเว็บแทนส่งอีเมล — **ใช้ในเครื่องเท่านั้น ห้ามเปิดบน preview** (ใครก็ล็อกอินเป็นอีเมลใดก็ได้)
+
+### อายุ / ยินยอมผู้ปกครอง (#esport-age · Kelvin ตัดสิน ง1 = ค, 1 ธ.ค. 2569 01:43)
+- `MIN_AGE=13` ทุกโซน · `PARENTAL_CONSENT_TH_UNDER20=1` (เปิดเป็นค่าเริ่มต้น · ปิดได้ด้วย "0")
+- โซนไทย 13–19: สถานะ `pending_consent` → ใช้ได้แค่ `/consent` (router บล็อก API อื่นด้วย 403 · roomAccess/DO ปฏิเสธ · ไม่มีโปรไฟล์สาธารณะ)
+- Flow: วัยรุ่นกรอกอีเมลผู้ปกครอง (≤ 5 ครั้ง, เว้น 60 วิ) → ลิงก์ `/consent/parent?token=` → ยินยอม (ต้องตรงเวอร์ชันข้อความ) / ไม่ยินยอม (ลบบัญชีทันที)
+- เก็บใน `parental_consents`: เวลา (`granted_at`), อีเมลผู้ปกครอง, เวอร์ชัน + ภาษาข้อความที่กด · token เก็บแค่ hash
+- ถอนยินยอม: ลิงก์ `/consent/withdraw?token=` ในอีเมลยืนยัน → `suspended_at` + ลบ session + ตัด WebSocket ทุกห้อง
+- ไม่ยินยอมใน 14 วัน → cron รายวัน (`17 3 * * *` UTC) ลบบัญชี: ข้อความใน DO, เซิร์ฟเวอร์ที่เป็นเจ้าของ, ทุกแถวใน D1
+- ย้ายโซนออกจากไทยไม่พ้นการยืนยัน · โซนอื่นย้ายเข้าไทยตอนอายุ < 20 → ต้องยืนยัน
+- โซนอื่น 13–17 = teen-by-default เหมือนเดิม
+- **ข้อความยินยอม `src/consent/texts.ts` = ร่าง `draft-2026-12-01` (th/en) ต้องให้ทนายตรวจก่อนเบต้า** · เปลี่ยนข้อความ = เพิ่มเวอร์ชันใหม่
+
+### ชื่อ / โดเมน (#esport-name · Kelvin เลือก 1 ธ.ค. 2569 01:56)
+- ชื่อแอป **AaiixZ Arena** ทุกจุด (หน้าเว็บ, manifest PWA "Arena", title, อีเมลล็อกอิน/ผู้ปกครอง, ข้อความยินยอม) · repo ยังชื่อ esport-hub
+- ข้อความยินยอมเปลี่ยนชื่อแอป = เวอร์ชันใหม่ `draft-2026-12-01-arena` (เวอร์ชันเดิมเก็บไว้)
+- `wrangler.jsonc` → `env.production`: Worker `aaiixz-arena`, custom domain `arena.aaiixz.com`, D1 `aaiixz-arena`, `SITE_URL=https://arena.aaiixz.com` · **ยังไม่ผูกจริง** (deploy ผ่าน workflow "Deploy production" ที่ต้องกดเอง + พิมพ์ยืนยัน)
+- cookie `__Host-eh_sid` / `__Host-eh_csrf` = host-only (ไม่มี `Domain=`) → ไม่ชนกับเกม AaiixZ บน aaiixz.com
+- CORS: ตอบ `Access-Control-Allow-Origin` เฉพาะ origin ของ arena (production = SITE_URL เท่านั้น) · preflight origin อื่น = 403 · CSRF/WebSocket ตรวจ Origin เดียวกัน
+- CSP หน้าเว็บ: `default-src 'self'`, `connect-src 'self' wss://arena.aaiixz.com`, `frame-ancestors 'none'` (ยังต้อง `'unsafe-inline'` สำหรับ Next) · API: `default-src 'none'`
+- บัญชี AaiixZ Arena แยกจากบัญชีเกม aaiixz.com (คนละฐาน คนละ cookie) — เชื่อมบัญชีรอคำสั่ง
+
+### ขั้นตอนผูก arena.aaiixz.com (Kelvin ทำ · ห้ามแตะ record อื่นของ aaiixz.com)
+1. Cloudflare → Websites: ตรวจว่า zone `aaiixz.com` อยู่บัญชีเดียวกับ Workers (ถ้าไม่ใช่ แจ้ง DEV)
+2. aaiixz.com → DNS → Records: ค้น `arena` ต้อง **ไม่มี** record ชื่อนี้ (ถ้ามี หยุดแล้วแจ้ง DEV — ห้ามลบเอง)
+3. API token (ตัวเดียวกับ preview) เพิ่มสิทธิ์ Zone: Workers Routes Edit + DNS Edit โดย Zone Resources = **เฉพาะ aaiixz.com**
+4. GitHub → esport-hub → Actions → "Deploy production (arena.aaiixz.com)" → Run workflow → พิมพ์ `arena.aaiixz.com`
+5. ตรวจ: DNS มี record ใหม่ `arena` (Worker) แค่ตัวเดียว record อื่นเหมือนเดิม · เปิด https://arena.aaiixz.com ได้
+6. Worker `aaiixz-arena` → Settings → Variables and Secrets: ใส่ `GOOGLE_*`, `DISCORD_*`, `RESEND_API_KEY` (แยกจาก preview) · OAuth redirect = `https://arena.aaiixz.com/api/auth/callback/google` และ `/discord`
+7. อีเมล: Resend → Add domain `arena.aaiixz.com` → เพิ่มเฉพาะ record ที่ Resend ให้ (`resend._domainkey.arena`, `send.arena`) — ไม่แตะ MX/SPF ของ aaiixz.com
+8. ถอนการผูก: Worker → Settings → Domains & Routes → ลบ custom domain (Cloudflare ลบเฉพาะ record ของ arena)
+
+## เฟส 1 เทียบแผนทีละข้อ (#esport-p1 · 1 ธ.ค. 2569)
+| # | ข้อในแผน | สถานะ | หน้า / ที่อยู่ |
+| --- | --- | --- | --- |
+| 5 | แชทสด Realtime: ส่ง แก้ ลบ แนบรูป สติกเกอร์ กำลังพิมพ์ ยังไม่อ่าน | ✅ | `/c/<room>` · DO `ChatRoom` (WebSocket) · ยังไม่อ่าน = จุดในรายการห้อง/DM (ขึ้นช้าได้ ≤ 15 วิ: รวบเขียน D1) |
+| 6 | DM ตัวต่อตัว + กลุ่ม DM | ✅ | `/dm` (เลือกคนเซิร์ฟเวอร์เดียวกัน · กลุ่ม ≤ 10) · `/u/<id>` ปุ่มส่งข้อความ |
+| 7 | เซิร์ฟเวอร์ + ห้องย่อย + ลิงก์เชิญ + บทบาท | ✅ | `/home` สร้าง/เข้าด้วยโค้ด · `/s/<id>` ห้อง (สร้าง/เปลี่ยนชื่อ/ลบ), ลิงก์เชิญ (จำกัดครั้ง/หมดอายุ/คัดลอก/ยกเลิก), สมาชิก (ตั้ง admin/ลด/เตะ), ตั้งค่า, ออก/ลบ · `/invite/<code>` |
+| 8 | สติกเกอร์แพ็กฟรีชุดแรก (R2) | ✅* | แพ็ก Starter 12 ชิ้น (ออกแบบเอง SVG) เป็นไฟล์ static `public/stickers` — ไม่ต้องมี R2 · *R2 รอ Kelvin (โค้ดรองรับแพ็ก R2 แล้ว) |
+| 9 | โซนประเทศ: เลือกตอนสมัคร เปลี่ยนได้ Discover กรองโซน | ✅ | onboarding · `/settings` เปลี่ยนโซน · `/discover?zone=` |
+| 10 | วันเกิด, teen-by-default, รายงาน/บล็อก, คิวรีวิวแอดมิน | ✅ | รายงาน: ข้อความ (แตะข้อความ)/ผู้ใช้/เซิร์ฟเวอร์ · บล็อก: `/u/<id>`, เลิกบล็อกใน `/settings` · `/admin` คิวรีวิว + ซ่อนข้อความ |
+| – | รูปแนบโดยไม่มี R2 | ✅ | เก็บใน SQLite ของห้อง (DO) ≤ 1 MB/รูป · client ย่อรูปเหลือ ≤ 1280px ก่อนส่ง · มี R2 เมื่อไรใช้ R2 อัตโนมัติ |
+| – | ลดคำขอ + ตัวนับรายวัน | ✅ | ปิด prefetch ของลิงก์ทั้งหมด · manifest/ไอคอน/สติกเกอร์เป็น static · ไม่มี polling (WebSocket + reconnect แบบถอยเวลา) · typing ≤ 1 ครั้ง/3 วิ · read ≤ 1 ครั้ง/5 วิ · รูปแนบ cache 7 วัน · `/admin` แสดงคำขอวันนี้/14 วัน + ทั้งบัญชี (ถ้าตั้ง `CF_ANALYTICS_TOKEN`) |
+
+## เฟส 2 โทรเสียง/วิดีโอ (#esport-p2 · Kelvin อนุมัติ ง2 ง3 1 ธ.ค. 2569)
+| # | งาน | สถานะ | ที่อยู่ |
+| --- | --- | --- | --- |
+| 1 | โทร 1:1 WebRTC P2P + TURN เฉพาะต่อตรงไม่ได้ · signaling ผ่าน DO ของ DM | ✅ ทดสอบจริงในเบราว์เซอร์ (ต่อตรง + ผ่าน TURN ด้วย coturn) | `DirectCall.tsx`, DO `onCall` |
+| 2 | ห้องเสียงกลุ่มใน channel ผ่าน Cloudflare Realtime SFU | ✅ โค้ด + test (mock API) · ⏳ ยังไม่ได้ต่อ SFU จริง (รอ secret) | `VoiceRoom.tsx`, `services/calls.ts`, `calls/sfu.ts` |
+| 3 | วิดีโอกลุ่มฟรี ≤ 360p, ≤ 8 จอ, simulcast · 720p/HD = flag พรีเมียม ปิดไว้ | ✅ จอที่ 9 ได้เสียงแต่ถูกปฏิเสธวิดีโอ (test) | `calls/config.ts` `PREMIUM_VIDEO_ENABLED=0` |
+| 4 | แชร์จอกลุ่ม 720p/15fps | ✅ โค้ด (นับเป็น 1 จอใน 8) | `VoiceRoom.tsx` |
+| 5 | สิทธิ์โทร = สิทธิ์ DM (teen-by-default) · pending/บล็อก/ระงับโทรไม่ได้ · ถอนยินยอม = ตัดสาย | ✅ test | DO `callAllowed` |
+| 6 | มิเตอร์ GB ขาออก/วัน (Realtime + TURN) ใน /admin · เพดาน 100 GB/วัน, 3,000 GB/เดือน | ✅ | `calls/meter.ts`, `/admin` |
+| 7 | ≥ 80% แจ้งแอดมิน (ครั้งเดียว/วัน, อีเมลถ้ามี Resend + แถบเตือนใน /admin) · ≥ 100% ปิดวิดีโอกลุ่มใหม่ถึงวันถัดไป (เสียงได้) | ✅ test | `checkMediaAlerts` (cron รายชั่วโมง + ตอนเปิดวิดีโอ) |
+| 8 | signaling ผ่าน WebSocket เดิม ไม่มี polling · Workers Free | ✅ | cron เปลี่ยนเป็นรายชั่วโมง (24 คำขอ/วัน) |
+
+### ข้อมูลที่วัดจริง (Chromium กล้อง/ไมค์จำลอง, เครื่อง DEV, 31.5 วินาทีต่อสาย, รวมสองทิศทาง)
+| สาย | ไบต์ที่มิเตอร์บันทึก | ต่อชั่วโมง/สาย |
+| --- | --- | --- |
+| วิดีโอ 1:1 ต่อตรง 640×360 | 1.61 MB (p2p) | ≈ 0.18 GB (ไม่เสียเงิน: ไม่ผ่าน Cloudflare) |
+| วิดีโอ 1:1 ผ่าน TURN (บังคับ relay, coturn ในเครื่อง) | 1.72 MB (turn_est) | ≈ 0.20 GB |
+| เสียง 1:1 ต่อตรง | 0.19 MB (p2p) | ≈ 0.02 GB |
+- ภาพจำลองนิ่งกว่ากล้องจริง → กล้องจริงสูงสุดตามเพดาน bitrate 500 kbps/ทิศ ≈ 0.45 GB/ชม./ทิศ
+- SFU กลุ่ม (คำนวณ ยังไม่ได้วัด): 8 คนเปิดกล้อง (ดึงชั้นเล็ก 150 kbps) ≈ 8 × 7 × 150 kbps ≈ 3.8 GB/ชม./ห้อง · ห้องเสียง 10 คน ≈ 10 × 9 × 32 kbps ≈ 1.3 GB/ชม. → เพดาน 100 GB/วัน ≈ 26 ชั่วโมง-ห้องวิดีโอ 8 จอ
+
+### รอ Kelvin (เงิน — เปิดเอง)
+1. **Realtime SFU**: Cloudflare dashboard → Realtime → SFU → Create application → ได้ App ID + App Token
+   → Worker (preview/production) → Settings → Variables and Secrets: `REALTIME_APP_ID` (Text) + `REALTIME_APP_SECRET` (Secret)
+2. **TURN**: Realtime → TURN → Create TURN key → ได้ Key ID + API Token → Secret `TURN_KEY_ID` + `TURN_KEY_API_TOKEN`
+3. ถ้าขั้น 1–2 ขอผูกบัตร/อัปเกรดแพ็กเกจ → **หยุด** แล้วตัดสินเอง (ฟรี 1,000 GB/เดือน แล้ว $0.05/GB · Workers ยังเป็น Free)
+4. **แจ้งเตือนบิล $50 / $90**: dashboard → Manage Account → Notifications → Add → Billing → "Usage Based Billing" → เลือกบริการ Realtime/Calls → ตั้งเกณฑ์ 2,000 GB (≈ $50) และ 2,800 GB (≈ $90) ส่งเข้าอีเมล Kelvin (ชื่อเมนูอาจต่างเล็กน้อย — ยังไม่ได้ตรวจกับบัญชีจริง)
+5. (แนะนำ) `CF_ANALYTICS_TOKEN` สิทธิ์ Account Analytics: Read + `CF_ACCOUNT_ID` → มิเตอร์ใช้ยอดเรียกเก็บจริงของ Cloudflare คู่กับยอดที่ client วัด (ใช้ค่ามากกว่า)
+
+## เฟส 3 เกมยอดนิยม + หาทีม + กิลด์ Lumivara (#esport-p3)
+| # | งาน | สถานะ | ที่อยู่ |
+| --- | --- | --- | --- |
+| 0 | มิเตอร์ GB ปลอมค่าไม่ได้: ไบต์ที่ client รายงาน ≤ บิตเรตรับสูงสุด × เวลาในสาย/ห้อง × จำนวนสตรีม (+25%) · มี `CF_ANALYTICS_TOKEN` → ตัดวิดีโอตามยอด Cloudflare (client = ตัวเตือน) | ✅ test | DO `addStats`, `meter.enforcementBytes` |
+| 1 | `/games` อันดับต่อโซน: 60% กิจกรรมสมาชิก 7 วัน + 25% Twitch + 15% Steam · โซน > 5,000 คน สมาชิก 80% · น้ำหนักตั้งได้ `GAME_SCORE_WEIGHTS` | ✅ | `games/score.ts` (คำนวณตอนเปิดหน้า ไม่เขียน D1) |
+| 2 | กำลังเล่น + เกมโปรด (`/settings`) · ผูกเซิร์ฟเวอร์กับเกม · นับข้อความ/คนเข้ากลุ่ม/LFG ต่อเกมต่อโซน (ข้อความรวบเขียนจาก DO ตอน alarm) | ✅ | `game_activity_daily` |
+| 3 | Twitch Top Games + IGDB + Steam (ฟรี) → D1 · ไม่มี key = ข้อมูลสมาชิก + Steam ไม่ error | ✅ test (API จำลอง) | `games/ingest.ts` |
+| 4 | cron รายชั่วโมงตัวเดิม · ภายนอกทั้งรอบ ≤ 40 (เกม ≤ 33) · **CPU ประมวลผลต่อรอบ ≈ 0.95 ms** (Node, `scripts/measure-cron-cpu.mjs`) | ✅ | `scheduled.ts` |
+| 5 | `/g/<slug>`: กลุ่มยอดนิยมในโซน, หาทีม, กิจกรรม/ทัวร์นาเมนต์ (วันเวลาเท่านั้น), ปุ่ม "เข้ากลุ่มเกมนี้" | ✅ | |
+| 6 | LFG: เกม/แรงก์/โซน/ภาษา/เวลา หมดอายุเอง (1–72 ชม.) · เข้าร่วม = DM ตาม canDm · รวมเป็นกลุ่ม DM · วัยรุ่นเห็นเฉพาะโพสต์ที่ DM ถึงได้ · โพสต์วัยรุ่นเห็นเฉพาะคนเซิร์ฟเวอร์เดียวกัน · รายงาน/บล็อก | ✅ test | `services/lfg.ts` |
+| 7 | "เกมในเครือ AaiixZ" บน `/games` แยกจากอันดับ ติดป้าย · Lumivara เด่น · ลิงก์หน้าแรกเท่านั้น (ตัด path ทิ้ง) · ไม่มีลิงก์เติม Gold ทั้งวัยรุ่น/ผู้ใหญ่ | ✅ test | `affiliateHome` |
+| 8 | แม่แบบ "กิลด์ Lumivara" (ประกาศเฉพาะแอดมิน/แชท/หาปาร์ตี้/ห้องเสียง) · ลิงก์ HMAC จากเกม `/link/lumivara` · สเปกฝั่งเกม `docs/lumivara-link.md` | ✅ test | `services/guild.ts` |
+
+### รอ Kelvin (เฟส 3)
+1. **Twitch developer app (ฟรี)**: https://dev.twitch.tv/console → Register Your Application (Name: AaiixZ Arena, OAuth Redirect URL: `https://localhost` — ไม่ได้ใช้ล็อกอิน, Category: Website Integration, Client Type: Confidential) → ได้ Client ID + New Secret
+   → Worker → Settings → Variables and Secrets: `TWITCH_CLIENT_ID` + `TWITCH_CLIENT_SECRET` (Secret) — ใช้ทั้ง Twitch และ IGDB
+2. **`LUMIVARA_LINK_SECRET`**: สุ่มยาว ≥ 32 ไบต์ ใส่เป็น Secret ใน Worker ของ Arena และในเซิร์ฟเวอร์เกม Lumivara (ค่าเดียวกัน)
+
+## ชุดความปลอดภัยก่อนเบต้า — ประตู B (#esport-safety)
+เช็กลิสต์เต็ม + สถานะ + รายการทนาย: **`docs/gate-b-checklist.md`**
+- 0a `/games`: CPU คำนวณคะแนน ≈ 0.075 ms/คำขอ (1 โซน 300 เกม) + cache ผลต่อโซน 10 นาที (Cache API ไม่เขียน D1)
+- 0b ลิงก์กิลด์: nonce ใช้ครั้งเดียว (payload v2) · สมาชิกที่ถูกแบนเข้าผ่านลิงก์ไม่ได้
+- migration 0006 · test เพิ่ม 17 ข้อ (`test/safety.test.ts`) รวม 148
+- **#esport-safety-fix (migration 0007, test รวม 152):** CSAM Tool เปิดแล้ว → ทางเลือก A (`MEDIA_CAPABILITY_URLS=1`) + `BETA_MODE=1` เป็นค่าเริ่มต้น production (`keep_vars: true` กัน deploy ทับตัวแปรใน dashboard) ·
+  ข้อมูลจราจรตัด UA เหลือ user id/IP/source port (`TRAFFIC_PORT_HEADER` ถ้าตั้ง)/เวลา + append-only (trigger) · super admin จาก `SUPER_ADMIN_EMAILS` (อีเมลยืนยันแล้ว + audit) ·
+  PDPA: `room_history` จำห้องที่ออก/ถูกเตะ/ถูกแบน/ออกกลุ่ม DM/ห้องถูกลบ (ก่อนลบห้องอ่านรายชื่อผู้เขียนจาก DO) → ดาวน์โหลด/ลบข้อความครบ · ไฟล์ดาวน์โหลดมีแต่ข้อความเรา + ชื่อห้อง/เวลา
+  · หลัง deploy จริง: ตรวจ `/m/*` ได้ `cf-cache-status: HIT` และถูกสแกน ถ้าไม่ → ทางเลือก B (รอ Kelvin อนุมัติ R2)
+
+## Production arena.aaiixz.com (#esport-prod · Kelvin อนุมัติ 1 ธ.ค. 2569 21:04)
+- Worker `aaiixz-arena` + D1 `aaiixz-arena` (สร้างเองตอน deploy ครั้งแรก) · custom domain arena.aaiixz.com (Cloudflare สร้าง record เฉพาะ arena) · Workers Free
+- deploy: Actions → **Deploy production (arena.aaiixz.com)** → Branch = main → confirm = `arena.aaiixz.com` → cron = on (off ถ้า deploy ล้มเพราะ cron ครบ 5 ตัว) · รันจาก branch อื่นจะถูกข้าม
+- ค่าใน wrangler.jsonc: SITE_URL, BETA_MODE=1, MEDIA_CAPABILITY_URLS=1, keep_vars (ตัวแปรใน dashboard ไม่ถูก deploy ทับ) · preview-login ปิดเสมอ (SITE_URL aaiixz.com)
+- Worker secrets/vars ที่ Kelvin ใส่เอง (Worker aaiixz-arena → Settings → Variables and Secrets):
+  - จำเป็น: `SUPER_ADMIN_EMAILS` (อีเมล Google ของ Kelvin) · `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` (redirect `https://arena.aaiixz.com/api/auth/callback/google`)
+  - ตามต้องการ: `DISCORD_CLIENT_ID/SECRET` · `RESEND_API_KEY` (ล็อกอินอีเมล/อีเมลผู้ปกครอง — ต้องยืนยันโดเมนที่ Resend = เพิ่ม DNS record → Kelvin ตัดสิน) · `TURN_KEY_ID` + `TURN_KEY_API_TOKEN` (โทร 1:1 ผู้เยาว์ต้องมี) · `REALTIME_APP_ID/SECRET` (ห้องเสียงกลุ่ม) · `CF_ANALYTICS_TOKEN` + `CF_ACCOUNT_ID` · `TWITCH_CLIENT_ID/SECRET` · `LUMIVARA_LINK_SECRET`
+  - ห้ามตั้ง: `PREVIEW_LOGIN_SECRET`, `DEV_*`
+- โค้ดเชิญชุดแรก: ล็อกอินด้วยอีเมลใน SUPER_ADMIN_EMAILS (super admin ข้ามโค้ดเบต้าได้) → onboarding โซนไทย → /admin → "โค้ดเชิญเบต้า" ใส่จำนวนครั้ง/วันหมดอายุ → สร้าง → ส่งโค้ดให้ผู้ทดสอบ
+
+## สายที่มีผู้เยาว์ผ่าน relay (#esport-teen-relay · Kelvin เลือก ค 1 ธ.ค. 2569)
+- ผู้เยาว์ = อายุ < 18 ทุกโซน + โซนไทย < 20 (ไม่รู้วันเกิด = ผู้เยาว์) · สาย 1:1 ที่มีผู้เยาว์ฝั่งใดฝั่งหนึ่ง → `/api/calls/ice` คืน TURN อย่างเดียว + forceRelay ทั้งสองฝั่ง
+- DO บังคับเอง: ทิ้ง candidate host/srflx/prflx · SDP ตัด a=candidate ที่ไม่ใช่ relay + c=/a=rtcp เป็น 0.0.0.0 · ไม่มี TURN = invite/ICE ถูกปฏิเสธ `relay_unavailable`
+- ถึงเพดานข้อมูลวัน: สายผู้เยาว์เหลือเสียง (invite video=false + m=video port 0) ไม่ตกกลับ P2P · relay นับเข้ามิเตอร์ turn เดิม
+- E2E coturn: วัยรุ่น↔ผู้ใหญ่ = relay/relay ทั้งคู่ (remote candidate มีแต่ relay) · ผู้ใหญ่↔ผู้ใหญ่ = host ตรง · ไม่มี TURN = ข้อความแจ้ง โทรไม่ได้
+- ร่าง /privacy `draft-2026-12-01-r2` (หัวข้อการโทร + ตัด UA)
+
+## Preview (#esport-preview · 1 ธ.ค. 2569)
+- URL: https://esport-hub-preview.wanchalerml7.workers.dev (Worker `esport-hub-preview`, D1 `esport-hub`, cron `17 * * * *` ลงได้ ไม่เกินโควตา cron) · R2 ปิด (รูปเก็บใน DO)
+- deploy: push branch `claude/**` (ที่แก้โค้ด) หรือ Actions → Deploy preview → Run workflow · ผล smoke test อยู่ในสรุป workflow (sandbox ของ DEV เข้า workers.dev ไม่ได้)
+- บัญชีทดสอบ: `/preview-login` (อีเมลอะไรก็ได้ + `PREVIEW_LOGIN_SECRET`) — เปิดเมื่อตั้ง Worker secret บน **esport-hub-preview เท่านั้น** (≥ 24 ตัว) · host aaiixz.com / SITE_URL aaiixz.com = ปิดเสมอ · บันทึก admin_audit
+- preview ไม่ได้ตั้ง BETA_MODE (สมัครไม่ต้องใช้โค้ด) · แอดมิน = ตั้ง `SUPER_ADMIN_EMAILS` บน preview เป็นอีเมลทดสอบ แล้วเข้า /preview-login ด้วยอีเมลนั้น
+
+## ขีดจำกัด Free ที่ต้องระวัง
+- Workers: 100k คำขอ/วัน **ต่อบัญชี** (รวม Worker ทุกตัวและ Pages Functions ของ rrevx ถ้าอยู่บัญชีเดียวกัน) · **CPU 10 ms/คำขอ** — หน้า SSR ของ Next อาจเกินบางครั้ง (ยังไม่ได้วัดบน Workers จริง) ถ้าเกินบ่อยจะเห็น error 1102
+- D1: อ่าน 5M แถว/วัน เขียน 100k แถว/วัน 5 GB · DO: 100k คำขอ/วัน เฉพาะแบบ SQLite · R2: 10 GB · GitHub Actions (private): 2,000 นาที/เดือน
+
+## ตัดสินใจแทน (ให้ Kelvin ตรวจย้อนหลัง)
+- branch `claude/nifty-maxwell-qs9pwk-cf` + PR ซ้อนบน PR #1 (base = branch ของ PR #1)
+- API ทั้งหมดอยู่ใน Worker (`src/server/router.ts`) ไม่ใช่ Next route — test ได้ตรงบน workerd · หน้าเว็บ SSR เรียก services ผ่าน `pageCtx()`
+- state ของ OAuth/PKCE เก็บใน D1 (ไม่ต้องมี secret ลงชื่อ cookie) · session token เก็บแค่ SHA-256
+- ผูกบัญชีด้วยอีเมลเฉพาะที่ provider ยืนยันแล้ว · ลิงก์อีเมลใช้ได้ 15 นาที ครั้งเดียว · ขอได้ ≤ 5 ครั้ง/ชม./อีเมล
+- DM 1:1 ที่มีอยู่แล้ว สมาชิกเปิดได้เสมอ (ถ้าบล็อกกัน อ่านได้แต่ส่งไม่ได้)
+- ผู้ปกครองกด "ไม่ยินยอม" → ลบบัญชีทันที (ไม่รอครบ 14 วัน)
+- ส่งข้อความ ≤ 15 ข้อความ/10 วินาที/คน · รูป ≤ 5 MB (jpg/png/webp/gif) · รูปแนบเปิดได้เฉพาะสมาชิกห้อง
+- โค้ด Supabase/Netlify ลบออกจาก branch นี้ (PR #1 ยังอยู่) · โปรเจกต์ Netlify ไม่ได้แตะ
+
+## รอ Kelvin
+0. (ไม่บังคับ) ตัวนับคำขอทั้งบัญชี: สร้าง token สิทธิ์ **Account Analytics: Read** → ใส่เป็น Worker secret `CF_ANALYTICS_TOKEN` + var `CF_ACCOUNT_ID` (ไม่ใส่ = เห็นเฉพาะยอดของ Arena เอง)
+1. **GitHub secrets** (repo esport-hub → Settings → Secrets and variables → Actions): `CLOUDFLARE_API_TOKEN` (สิทธิ์: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Account Settings Read) · `CLOUDFLARE_ACCOUNT_ID`
+2. **R2 (เงิน)**: เปิด R2 ใน dashboard อาจต้องผูกวิธีชำระเงินแม้ใช้ฟรี → Kelvin ตัดสิน · ถ้าเปิด สร้าง bucket `esport-hub-media` แล้ว CI ผูกให้เอง
+3. **OAuth**: หลังได้ URL preview → Google/Discord redirect URI = `<URL>/api/auth/callback/google` และ `/discord` · ใส่ secret ใน Worker: `GOOGLE_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET`
+4. **อีเมล**: สมัคร Resend ฟรี + ยืนยันโดเมน → secret `RESEND_API_KEY` + แก้ `EMAIL_FROM`
+5. ทนายตรวจข้อความยินยอมร่าง (th/en) ก่อนเปิดเบต้า
+6. ตั้ง default branch ของ repo เป็น `main` (เครื่อง DEV ตั้งไม่ได้)
+
+## ขั้นต่อไป
+- เฟส 1 ครบตามตารางด้านบน · รอกล่องเฟส 2
+- เพิ่ม app_admins คนแรก (`wrangler d1 execute esport-hub --remote --command "INSERT INTO app_admins ..."`)

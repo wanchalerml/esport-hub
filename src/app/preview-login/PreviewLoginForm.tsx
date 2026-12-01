@@ -1,0 +1,28 @@
+"use client";
+import { useState } from "react";
+
+export function PreviewLoginForm() {
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <form
+      className="stack"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setErr(null);
+        const f = new FormData(e.currentTarget);
+        const r = await fetch("/api/auth/preview-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: f.get("email"), secret: f.get("secret"), next: "/" }),
+        });
+        if (!r.ok) return setErr(`${r.status} ${((await r.json().catch(() => ({}))) as { error?: string }).error ?? ""}`);
+        location.href = ((await r.json()) as { next: string }).next || "/";
+      }}
+    >
+      <label>Email<input name="email" type="email" required placeholder="tester1@example.test" /></label>
+      <label>Preview secret<input name="secret" type="password" required autoComplete="off" /></label>
+      <button className="btn btn-primary">Login</button>
+      {err && <p className="err">{err}</p>}
+    </form>
+  );
+}
