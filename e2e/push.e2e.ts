@@ -27,7 +27,9 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
 }
 
 for (const [w, h] of [[1366, 768], [375, 812]] as const) {
-  test(`ปิดเสียงแชท ${w}`, async ({ browser }) => {
+  test(`ปิดเสียงแชท ${w}`, async ({ browser, browserName }) => {
+    // สถานะปิดเสียงเก็บต่อผู้ใช้ → ทดสอบการบันทึกเฉพาะ Chromium (เบราว์เซอร์อื่นรันพร้อมกันด้วยผู้ใช้เดียวกัน)
+    test.skip(browserName !== "chromium", "state ร่วมกันข้ามเบราว์เซอร์");
     const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: w, height: h }, storageState: `${STATE}/nok.json` });
     const page = await ctx.newPage();
     await page.goto(dm());
@@ -35,12 +37,12 @@ for (const [w, h] of [[1366, 768], [375, 812]] as const) {
     if (w >= 420) {
       const bell = page.locator(".chat header button.hdr-mute");
       const before = await bell.getAttribute("aria-pressed");
-      await bell.click();
+      await Promise.all([page.waitForResponse((r) => r.url().includes("/api/push/mutes/")), bell.click()]);
       await expect(bell).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
     } else {
       await expect(page.locator(".chat header button.hdr-mute")).toBeHidden();
       await page.locator(".chat header button[aria-expanded]").last().click();
-      await page.locator(".menu-pop .menu-mute").click();
+      await Promise.all([page.waitForResponse((r) => r.url().includes("/api/push/mutes/")), page.locator(".menu-pop .menu-mute").click()]);
     }
     await page.reload();
     await page.waitForSelector(".composer textarea");
