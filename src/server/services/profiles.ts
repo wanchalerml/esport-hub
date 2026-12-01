@@ -127,8 +127,7 @@ export async function completeOnboarding(ctx: Ctx, input: OnboardingInput): Prom
   const taken = await first(ctx.db, "SELECT 1 AS x FROM profiles WHERE username = ? AND id <> ?", username, uid);
   if (taken) throw invalid("username_taken");
   // เบต้าปิด: สมัครใหม่ต้องมีโค้ดเชิญเบต้า + เฉพาะโซนไทย (ตรวจครบทุกอย่างก่อน แล้วค่อยใช้โค้ด)
-  // super admin (SUPER_ADMIN_EMAILS) ข้ามโค้ดได้ — ไม่งั้นคนแรกบน production สร้างโค้ดเชิญไม่ได้ (#esport-prod)
-  if (ctx.env.BETA_MODE === "1" && !me.onboarded_at && !(await isSuperAdmin(ctx))) {
+  if (await needsBetaCode(ctx, me)) {
     if (input.country_zone !== "th") throw invalid("beta_th_only");
     await consumeBetaCode(ctx, String(input.beta_code ?? "").trim(), uid);
   }
@@ -233,4 +232,15 @@ export async function ensureLocale(ctx: Ctx, hint: { cookie?: string | null; acc
   if (isLocale(me.locale)) return me.locale;
   const l = (isLocale(hint.cookie) ? hint.cookie : null) ?? fromAcceptLanguage(hint.acceptLanguage) ?? fromZone(me.country_zone) ?? defaultLocale;
   return setMyLocale(ctx, l);
+}
+
+/**
+ * ต้องกรอกโค้ดเชิญเบต้าไหม (ใช้ทั้งหน้า onboarding และตอนบันทึก ให้ตรงกัน · #esport-prod-fix1)
+ * BETA_MODE=1 + ยังไม่เคย onboard → ต้องมีโค้ด · ยกเว้น super admin (SUPER_ADMIN_EMAILS) ไม่งั้นคนแรกบน production สร้างโค้ดเชิญไม่ได้
+ */
+export async function needsBetaCode(ctx: Ctx, me?: Pick<MyProfile, "onboarded_at">): Promise<boolean> {
+  if (ctx.env.BETA_MODE !== "1") return false;
+  const profile = me ?? (await getMyProfile(ctx));
+  if (profile.onboarded_at) return false;
+  return !(await isSuperAdmin(ctx));
 }

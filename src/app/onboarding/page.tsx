@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Header } from "@/components/Header";
 import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
-import { getMyProfile, listZones } from "@/server/services/profiles";
+import { getMyProfile, listZones, needsBetaCode } from "@/server/services/profiles";
 import { OnboardingForm } from "./OnboardingForm";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         <OnboardingForm
           t={t}
           u={u}
-          beta={ctx.env.BETA_MODE === "1" && !me.onboarded_at}
+          beta={await needsBetaCode(ctx, me)}
           next={next}
           hasBirthDate={Boolean(me.birth_date)}
           defaults={{ username: me.username ?? "", display_name: me.display_name ?? "", country_zone: me.country_zone ?? "th" }}

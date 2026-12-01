@@ -137,7 +137,7 @@
 ## Production arena.aaiixz.com (#esport-prod · Kelvin อนุมัติ 1 ธ.ค. 2569 21:04)
 - Worker `aaiixz-arena` + D1 `aaiixz-arena` (สร้างเองตอน deploy ครั้งแรก) · custom domain arena.aaiixz.com (Cloudflare สร้าง record เฉพาะ arena) · Workers Free
 - deploy: Actions → **Deploy production (arena.aaiixz.com)** → Branch = main → confirm = `arena.aaiixz.com` → cron = on (off ถ้า deploy ล้มเพราะ cron ครบ 5 ตัว) · รันจาก branch อื่นจะถูกข้าม
-- ค่าใน wrangler.jsonc: SITE_URL, BETA_MODE=1, MEDIA_CAPABILITY_URLS=1, keep_vars (ตัวแปรใน dashboard ไม่ถูก deploy ทับ) · preview-login ปิดเสมอ (SITE_URL aaiixz.com)
+- ค่าใน wrangler.jsonc: SITE_URL, BETA_MODE=0 (#esport-open Kelvin 1 ธ.ค. 22:20: ทุกคนสมัครได้ทุกโซน · ตัวแปรที่อยู่ใน wrangler.jsonc ถูก deploy ทับค่าใน dashboard เสมอ → เปลี่ยนต้องแก้ที่ไฟล์), MEDIA_CAPABILITY_URLS=1, keep_vars (ตัวแปรใน dashboard ไม่ถูก deploy ทับ) · preview-login ปิดเสมอ (SITE_URL aaiixz.com)
 - Worker secrets/vars ที่ Kelvin ใส่เอง (Worker aaiixz-arena → Settings → Variables and Secrets):
   - จำเป็น: `SUPER_ADMIN_EMAILS` (อีเมล Google ของ Kelvin) · `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` (redirect `https://arena.aaiixz.com/api/auth/callback/google`)
   - ตามต้องการ: `DISCORD_CLIENT_ID/SECRET` · `RESEND_API_KEY` (ล็อกอินอีเมล/อีเมลผู้ปกครอง — ต้องยืนยันโดเมนที่ Resend = เพิ่ม DNS record → Kelvin ตัดสิน) · `TURN_KEY_ID` + `TURN_KEY_API_TOKEN` (โทร 1:1 ผู้เยาว์ต้องมี) · `REALTIME_APP_ID/SECRET` (ห้องเสียงกลุ่ม) · `CF_ANALYTICS_TOKEN` + `CF_ACCOUNT_ID` · `TWITCH_CLIENT_ID/SECRET` · `LUMIVARA_LINK_SECRET`
