@@ -7,10 +7,10 @@ import type { Env } from "../env";
 import { all, first, run, uuid } from "../db";
 import { invalid } from "../errors";
 import { EMAIL_RE } from "../auth/email";
-import { resetSafetyCache } from "../safety/filter";
 import { assertDailyLimit } from "../safety/limits";
 import { utcDay } from "../usage";
 import { LEGAL_VERSION } from "@/legal/docs";
+import { resetSafetyCache, SAFETY_LANGS, type SafetyLang } from "../safety/filter";
 
 // ───────── รายการคำ / โดเมน ─────────
 export async function safetyLists(ctx: Ctx) {
@@ -22,10 +22,10 @@ export async function safetyLists(ctx: Ctx) {
   return { words, domains };
 }
 
-export async function addWord(ctx: Ctx, word: string, lang: "th" | "en") {
+export async function addWord(ctx: Ctx, word: string, lang: SafetyLang) {
   const uid = await requireAppAdmin(ctx);
   const w = word.trim().toLowerCase();
-  if (w.length < 2 || w.length > 40 || !["th", "en"].includes(lang)) throw invalid("invalid_word");
+  if (w.length < 2 || w.length > 40 || !SAFETY_LANGS.includes(lang)) throw invalid("invalid_word");
   await run(ctx.db, "INSERT INTO safety_words (word, lang, added_by, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING", w, lang, uid, ctx.now());
   resetSafetyCache();
 }

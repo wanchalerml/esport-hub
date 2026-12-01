@@ -1,11 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { RegisterSW } from "@/components/RegisterSW";
-import { getLocale } from "@/i18n/server";
+import { getDict, getLocale } from "@/i18n/server";
 import "./globals.css";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDict();
+  return { ...metadata, description: `${t.appName} — ${t.manifestDescription}` };
+}
+
+const metadata: Metadata = {
   title: "AaiixZ Arena",
-  description: "AaiixZ Arena — community chat for gamers (in development)",
   applicationName: "AaiixZ Arena",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "AaiixZ Arena", statusBarStyle: "black-translucent" },

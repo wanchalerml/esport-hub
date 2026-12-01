@@ -1,0 +1,27 @@
+import { getDict } from "@/i18n/server";
+
+export const dynamic = "force-dynamic";
+
+/** PWA manifest ตามภาษาของผู้ใช้ (#esport-i18n) */
+export async function GET() {
+  const { locale, t } = await getDict();
+  const body = {
+    name: t.appName,
+    short_name: "Arena",
+    description: t.manifestDescription,
+    lang: locale,
+    start_url: "/home",
+    scope: "/",
+    display: "standalone",
+    background_color: "#0e1016",
+    theme_color: "#6d4aff",
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/icons/icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  };
+  return new Response(JSON.stringify(body), {
+    headers: { "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "private, max-age=3600", Vary: "Cookie, Accept-Language" },
+  });
+}

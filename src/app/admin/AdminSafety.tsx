@@ -74,6 +74,9 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
           <select name="lang" defaultValue="th" aria-label="lang" style={{ flex: "0 0 70px" }}>
             <option value="th">th</option>
             <option value="en">en</option>
+            <option value="zh">zh</option>
+            <option value="ko">ko</option>
+            <option value="lo">lo</option>
           </select>
           <button className="btn-sm primary">{u.addWord}</button>
         </form>

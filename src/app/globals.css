@@ -8,7 +8,14 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg);
-  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", "Sarabun", sans-serif; }
+  /* ฟอนต์ระบบ + fallback ต่อภาษา (ไม่โหลดฟอนต์จากภายนอก · CSP เดิม) */
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", "Sarabun", "Noto Sans Lao", "Phetsarath OT", "Lao UI",
+    "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  line-height: 1.5; overflow-wrap: anywhere; }
+/* ไทย/ลาว: เผื่อที่ให้สระบน/ล่าง + วรรณยุกต์ไม่ถูกตัด */
+:lang(th), :lang(lo) { line-height: 1.7; }
+:lang(zh-Hans) { line-break: strict; }
+:lang(ko) { word-break: keep-all; }
 a { color: var(--accent); }
 .wrap { max-width: 480px; margin: 0 auto; padding: 24px 16px 48px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
@@ -29,6 +36,9 @@ input, select { width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12p
 .brand { font-weight: 800; font-size: 20px; }
 .pill { white-space: nowrap; display: inline-block; vertical-align: middle; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
 .lang { display: flex; gap: 4px; }
+.lang select { min-height: 32px; max-width: 120px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--fg); font: inherit; font-size: 14px; }
+.lang-wide select { max-width: none; width: 100%; min-height: 44px; }
 .lang button { min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);
   background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
 .lang button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
