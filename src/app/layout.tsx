@@ -13,7 +13,13 @@ const metadata: Metadata = {
   applicationName: "AaiixZ Arena",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "AaiixZ Arena", statusBarStyle: "black-translucent" },
-  icons: { icon: "/icons/icon-192.png", apple: "/icons/icon-192.png" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" },
+  },
   // ยังเป็นช่วงทดสอบ: ไม่ให้ search engine เก็บ
   robots: { index: false, follow: false },
 };

@@ -141,7 +141,7 @@
 ## ปุ่มติดตั้งแอป (#esport-install · Kelvin 1 ธ.ค. 2569 23:42)
 - `src/components/Install.tsx` + `src/lib/install.ts`: เก็บ beforeinstallprompt ตั้งแต่โหลดหน้า (import ผ่าน RegisterSW) · แถบบน /home (ปิดได้ จำ 7 วันใน localStorage) · ไอคอน 📲 ใน header หลังล็อกอิน · แถวใน /settings (แสดงเสมอ)
 - Android/Chrome/Edge/Samsung = prompt() · iPhone/iPad Safari = คำแนะนำ แชร์ → เพิ่มไปยังหน้าจอโฮม · LINE/Facebook/Messenger/IG/TikTok in-app = ให้เปิดใน Chrome/Safari + ปุ่มคัดลอกลิงก์ · ติดตั้งแล้ว (standalone/appinstalled) = ซ่อน · ไม่มีในหน้า login/onboarding
-- ไอคอนแอป "AZ" ชั่วคราว: เปลี่ยนที่ `scripts/make-icons.py` หรือวางไฟล์ `public/icons/icon-192.png` (192×192), `icon-512.png` (512×512), `icon-512-maskable.png` (512×512 โลโก้อยู่ในวงกลมกลาง 80%) PNG พื้นทึบ
+- ไอคอนแอป (#esport-icon): ต้นฉบับ `public/icons/arena-icon.svg` (พื้น #0e1016 เต็ม · เนื้อหาใน 69% กลาง = maskable ปลอดภัย) → `python3 scripts/make-icons.py` (Chromium ของ Playwright แปลง SVG + ตรวจวงปลอดภัยอัตโนมัติ) สร้าง icon-192/512/512-maskable, apple-touch-icon 180, icon-48, favicon-32, `public/favicon.ico` (16/32/48) · เปลี่ยนไอคอนแล้วถ่ายรูปคู่มือ install-1/2 ใหม่ด้วย `scripts/guide-shots.mjs`
 
 ## เพดานสมัครต่อ IP + Waitlist (#esport-signup-cap · 1 ธ.ค. 2569)
 - สร้างบัญชีใหม่ได้ ≤ `SIGNUP_PER_IP_DAY` (ค่าเริ่มต้น 10) ต่อ IP ต่อ 24 ชม. ทุกช่องทาง (Google/ลิงก์อีเมล) · ตรวจใน `loginWithIdentity` ก่อนสร้างบัญชี · ล็อกอินบัญชีเดิมไม่ถูกกั้น
