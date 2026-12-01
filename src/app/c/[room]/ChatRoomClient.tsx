@@ -13,6 +13,7 @@ import { GroupMenu } from "./GroupMenu";
 import { VoiceRoom } from "./VoiceRoom";
 import { Icon, IconButton, iconButtonProps } from "@/components/Icon";
 import { BackLink } from "@/components/BackLink";
+import { ATTACH_ICON, ATTACH_MENU, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
 
 const PAGE = 50;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
@@ -84,6 +85,7 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
 export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following }: Props) {
   const [peerRead, setPeerRead] = useState(peer?.readAt ?? 0);
   const [menu, setMenu] = useState(false);
+  const [attachMenu, setAttachMenu] = useState(false);
   const [pinned, setPinned] = useState(!!following);
   const oneToOne = info.kind === "dm" && !info.isGroup;
   const trusted = useMemo(() => new Set(info.trusted), [info.trusted]);
@@ -311,8 +313,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         </h1>
         {canCall && (
           <>
-            <IconButton name="phone" label={u.callAudio} variant="accent" onClick={() => call.current?.start(false)} />
-            <IconButton name="video" label={u.callVideo} variant="accent" onClick={() => call.current?.start(true)} />
+            <IconButton name={PHONE_ICON} label={u.callAudio} variant="accent" onClick={() => call.current?.start(false)} />
+            <IconButton name={VIDEO_ICON} label={u.callVideo} variant="accent" onClick={() => call.current?.start(true)} />
           </>
         )}
         {info.kind === "channel" && (
@@ -502,8 +504,26 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
               </div>
             )}
             <form onSubmit={send}>
-              <IconButton name="camera" label={u.attach} disabled={busy} onClick={() => fileInput.current?.click()} />
-              <IconButton name="smile" label={u.stickers} aria-expanded={picker} onClick={() => setPicker((x) => !x)} />
+              {ATTACH_MENU ? (
+                <span className="menu">
+                  <IconButton name={ATTACH_ICON} label={u.attach} aria-expanded={attachMenu} onClick={() => setAttachMenu((x) => !x)} />
+                  {attachMenu && (
+                    <span className="menu-pop up" role="menu">
+                      <button type="button" role="menuitem" className="ilabel" disabled={busy} onClick={() => (setAttachMenu(false), fileInput.current?.click())}>
+                        <Icon name="attach-b" size={20} /> {u.attach}
+                      </button>
+                      <button type="button" role="menuitem" className="ilabel" onClick={() => (setAttachMenu(false), setPicker((x) => !x))}>
+                        <Icon name={STICKER_ICON} size={20} /> {u.stickers}
+                      </button>
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <>
+                  <IconButton name={ATTACH_ICON} label={u.attach} disabled={busy} onClick={() => fileInput.current?.click()} />
+                  <IconButton name={STICKER_ICON} label={u.stickers} aria-expanded={picker} onClick={() => setPicker((x) => !x)} />
+                </>
+              )}
               <input
                 ref={fileInput}
                 type="file"
@@ -516,7 +536,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 }}
               />
               <textarea ref={input} rows={1} value={text} onChange={(e) => onType(e.target.value)} onKeyDown={onComposerKey} placeholder={placeholder} maxLength={4000} aria-label={placeholder} enterKeyHint="send" />
-              <IconButton name="send" label={sendText} variant="accent" type="submit" />
+              <IconButton name={SEND_ICON} label={sendText} variant="accent" type="submit" />
             </form>
           </>
         )}

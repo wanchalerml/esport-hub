@@ -42,7 +42,7 @@ export default async function HelpPage() {
                     typeof p === "string" ? (
                       p
                     ) : (
-                      <span key={k} className="guide-icon" role="img" aria-label={u[GUIDE_ICON_LABEL[p.icon]!]} title={u[GUIDE_ICON_LABEL[p.icon]!]}>
+                      <span key={k} className="guide-icon" role="img" aria-label={u[GUIDE_ICON_LABEL[p.token]]} title={u[GUIDE_ICON_LABEL[p.token]]}>
                         <Icon name={p.icon} size={16} />
                       </span>
                     ),
