@@ -12,7 +12,7 @@ import * as Games from "../src/server/services/games";
 import { guildCreate, guildJoin, signLink } from "../src/server/services/guild";
 import * as Mod from "../src/server/services/moderation";
 import { deleteMyAccount, exportMyData } from "../src/server/services/privacy";
-import { completeOnboarding } from "../src/server/services/profiles";
+import { completeOnboarding, needsBetaCode } from "../src/server/services/profiles";
 import * as Safety from "../src/server/services/safety-admin";
 import * as S from "../src/server/services/servers";
 import { ageAccount, birthForAge, ctxOf, mkUser } from "./helpers";
@@ -248,11 +248,11 @@ describe("ข้อมูลจราจร (พ.ร.บ.คอมพิวเ�
     expect(ns).toBeNull();
   });
 
-  it("ค่าเริ่มต้น production: BETA_MODE=1 · MEDIA_CAPABILITY_URLS=1 · ไม่มีอีเมล super admin ใน repo · keep_vars", () => {
+  it("ค่าเริ่มต้น production: BETA_MODE=0 (#esport-open) · MEDIA_CAPABILITY_URLS=1 · ไม่มีอีเมล super admin ใน repo · keep_vars", () => {
     const cfg = JSON.parse((wranglerRaw as string).replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1")) as {
       env: { production: { vars: Record<string, string>; keep_vars: boolean } };
     };
-    expect(cfg.env.production.vars).toMatchObject({ BETA_MODE: "1", MEDIA_CAPABILITY_URLS: "1" });
+    expect(cfg.env.production.vars).toMatchObject({ BETA_MODE: "0", MEDIA_CAPABILITY_URLS: "1", MIN_AGE: "13", PARENTAL_CONSENT_TH_UNDER20: "1" });
     expect(cfg.env.production.vars.SUPER_ADMIN_EMAILS).toBeUndefined();
     expect(cfg.env.production.keep_vars).toBe(true);
   });
@@ -368,6 +368,55 @@ describe("เบต้าปิด + ร่างกฎหมาย + แจ้�
     const other = await loginWithIdentity(makeCtx(prod, null), { provider: "email", email: "not-boss@x.test", emailVerified: true });
     await syncSuperAdmin(makeCtx(prod, null), other);
     await expect(completeOnboarding(makeCtx(prod, other), { birth_date: "1990-01-01", country_zone: "th", username: "not_boss" })).rejects.toEqual(code("beta_code_required"));
+  });
+
+  it("#esport-prod-fix1: หน้า onboarding แสดงช่องโค้ดเบต้าตามกติกาเดียวกับ server (super admin ไม่ต้องกรอก)", async () => {
+    const prod: Env = { ...env, BETA_MODE: "1", SUPER_ADMIN_EMAILS: "fix1-boss@x.test" };
+    const boss = await loginWithIdentity(makeCtx(prod, null), { provider: "email", email: "fix1-boss@x.test", emailVerified: true });
+    await syncSuperAdmin(makeCtx(prod, null), boss);
+    const user = await loginWithIdentity(makeCtx(prod, null), { provider: "email", email: "fix1-user@x.test", emailVerified: true });
+    expect(await needsBetaCode(makeCtx(prod, boss))).toBe(false);
+    expect(await needsBetaCode(makeCtx(prod, user))).toBe(true);
+    expect(await needsBetaCode(makeCtx({ ...env, BETA_MODE: "0" }, user))).toBe(false);
+    // super admin บันทึกได้โดยไม่ส่งโค้ด (เหมือนที่หน้าไม่แสดงช่อง) · คนทั่วไปยังต้องมีโค้ด
+    await completeOnboarding(makeCtx(prod, boss), { birth_date: "1990-01-01", country_zone: "th", username: "fix1_boss" });
+    expect(await needsBetaCode(makeCtx(prod, boss))).toBe(false);
+    await expect(completeOnboarding(makeCtx(prod, user), { birth_date: "1990-01-01", country_zone: "th", username: "fix1_user" })).rejects.toEqual(code("beta_code_required"));
+  });
+
+  it("#esport-prod-fix1: ชื่อผู้ใช้ a-z 0-9 _ 3–24 ตัว (ตัวพิมพ์ใหญ่ถูกแปลงเป็นเล็ก · อักขระอื่นไม่ผ่าน)", async () => {
+    const u1 = await mkUser({ onboard: false });
+    const me = await completeOnboarding(ctxOf(u1), { birth_date: "1995-01-01", country_zone: "th", username: "Fix1_Upper" });
+    expect(me.username).toBe("fix1_upper");
+    const u2 = await mkUser({ onboard: false });
+    for (const bad of ["ab", "has-dash", "ไทย_name", "a".repeat(25), "dot.name"]) {
+      await expect(completeOnboarding(ctxOf(u2), { birth_date: "1995-01-01", country_zone: "th", username: bad })).rejects.toEqual(code("invalid_username"));
+    }
+  });
+
+  it("#esport-open: BETA_MODE=0 ไม่ต้องมีโค้ด ทุกโซน — แต่อายุขั้นต่ำ 13 / ยินยอมผู้ปกครองไทย <20 / teen-by-default / กันสแปม ยังทำงาน", async () => {
+    const open: Env = { ...env, BETA_MODE: "0" };
+    // ทุกโซน ไม่ต้องมีโค้ด
+    const vn = await mkUser({ onboard: false });
+    await completeOnboarding(makeCtx(open, vn), { birth_date: "1995-01-01", country_zone: "vn", username: "open_vn" });
+    expect(await needsBetaCode(makeCtx(open, vn))).toBe(false);
+    // อายุต่ำกว่า 13 สมัครไม่ได้
+    const kid = await mkUser({ onboard: false });
+    await expect(completeOnboarding(makeCtx(open, kid), { birth_date: birthForAge(12), country_zone: "vn", username: "open_kid" })).rejects.toEqual(code("under_minimum_age"));
+    // ไทย 13–19 → รอผู้ปกครองยินยอม (ใช้งานไม่ได้จนกว่ายินยอม)
+    const th = await mkUser({ onboard: false });
+    const p = await completeOnboarding(makeCtx(open, th), { birth_date: birthForAge(16), country_zone: "th", username: "open_th16" });
+    expect(p.account_status).toBe("pending_consent");
+    await expect(S.createServer(makeCtx(open, th), { name: "x", country_zone: "th" })).rejects.toEqual(code("parental_consent_required"));
+    // teen-by-default: วัยรุ่นรับ DM คนแปลกหน้าไม่ได้
+    const teen = await mkUser({ onboard: false });
+    await completeOnboarding(makeCtx(open, teen), { birth_date: birthForAge(15), country_zone: "vn", username: "open_teen" });
+    const { canDm } = await import("../src/server/authz");
+    expect(await canDm(env.DB, vn, teen, Date.now())).toBe(false);
+    // กันสแปม: บัญชีใหม่สร้างเซิร์ฟเวอร์ได้ 1/วัน
+    const fresh = await mkUser({ fresh: true });
+    await S.createServer(makeCtx(open, fresh), { name: "f1", country_zone: "th" });
+    await expect(S.createServer(makeCtx(open, fresh), { name: "f2", country_zone: "th" })).rejects.toEqual(code("daily_limit"));
   });
 
   it("onboarding ผ่าน API ต้องยอมรับร่างกฎหมาย → บันทึกเวอร์ชัน", async () => {

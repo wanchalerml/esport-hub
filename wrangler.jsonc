@@ -50,8 +50,9 @@
         "EMAIL_FROM": "AaiixZ Arena <login@arena.aaiixz.com>",
         "MEDIA_DAILY_CAP_GB": "100",
         "PREMIUM_VIDEO_ENABLED": "0",
-        // #esport-safety-fix: เปิดเบต้าปิดตั้งแต่ deploy แรก · รูปแนบ URL สุ่ม cache ได้ให้ CSAM Scanning Tool สแกน (ทางเลือก A)
-        "BETA_MODE": "1",
+        // #esport-open (Kelvin 1 ธ.ค. 2569 22:20): ทุกคนสมัครได้ไม่ต้องมีโค้ดเชิญ · BETA_MODE=1 = กลับไปเบต้าปิด (โค้ด + เฉพาะโซนไทย)
+        // รูปแนบ URL สุ่ม cache ได้ให้ CSAM Scanning Tool สแกน (ทางเลือก A · #esport-safety-fix)
+        "BETA_MODE": "0",
         "MEDIA_CAPABILITY_URLS": "1"
         // SUPER_ADMIN_EMAILS / TRAFFIC_PORT_HEADER: Kelvin ใส่ใน dashboard (ไม่ใส่อีเมลลง repo)
       },
