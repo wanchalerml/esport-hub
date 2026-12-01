@@ -127,6 +127,13 @@
   PDPA: `room_history` จำห้องที่ออก/ถูกเตะ/ถูกแบน/ออกกลุ่ม DM/ห้องถูกลบ (ก่อนลบห้องอ่านรายชื่อผู้เขียนจาก DO) → ดาวน์โหลด/ลบข้อความครบ · ไฟล์ดาวน์โหลดมีแต่ข้อความเรา + ชื่อห้อง/เวลา
   · หลัง deploy จริง: ตรวจ `/m/*` ได้ `cf-cache-status: HIT` และถูกสแกน ถ้าไม่ → ทางเลือก B (รอ Kelvin อนุมัติ R2)
 
+## 5 ภาษา (#esport-i18n · Kelvin 1 ธ.ค. 2569)
+- locale: th · en · zh-Hans · ko · lo — ไฟล์ละภาษา `src/i18n/locales/*.ts` (t + u) · โหลดด้วย dynamic import เฉพาะภาษาที่ใช้ (`src/i18n/load.ts`) · Worker gzip ~1.16 MiB
+- เลือกภาษา: ตัวเลือกใน header ทุกหน้า (รวม login/onboarding) + /settings → cookie `lang` + `profiles.locale` (migration 0008) · ล็อกอินอุปกรณ์ใหม่ได้ภาษาเดิม · ครั้งแรก: Accept-Language → โซน (onboarding)
+- ฟอนต์ระบบ + fallback Noto Sans Lao/SC/KR (ไม่โหลดภายนอก) · ไทย/ลาว line-height 1.7 · manifest PWA ตามภาษา (`/manifest.webmanifest` route)
+- คำหยาบ zh/ko/lo (ตรงส่วนของข้อความ) · กฎหมาย/ยินยอม = th/en เท่านั้น ภาษาอื่นแสดงอังกฤษ + แจ้ง
+- ตรวจคำแปล: `docs/i18n-review.md` · E2E 384px 5 ภาษา (login → onboarding → home → เซิร์ฟเวอร์ → แชท → settings → สลับภาษา → privacy) ไม่ล้น
+
 ## Production arena.aaiixz.com (#esport-prod · Kelvin อนุมัติ 1 ธ.ค. 2569 21:04)
 - Worker `aaiixz-arena` + D1 `aaiixz-arena` (สร้างเองตอน deploy ครั้งแรก) · custom domain arena.aaiixz.com (Cloudflare สร้าง record เฉพาะ arena) · Workers Free
 - deploy: Actions → **Deploy production (arena.aaiixz.com)** → Branch = main → confirm = `arena.aaiixz.com` → cron = on (off ถ้า deploy ล้มเพราะ cron ครบ 5 ตัว) · รันจาก branch อื่นจะถูกข้าม
