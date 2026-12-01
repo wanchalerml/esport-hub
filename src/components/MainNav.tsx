@@ -1,0 +1,33 @@
+import type { UI } from "@/i18n/ui";
+import { Icon, type IconName } from "./Icon";
+import { L } from "./L";
+import { Logo } from "./Logo";
+
+export type Tab = "chats" | "friends" | "servers" | "games" | "settings" | null;
+
+/**
+ * เมนูหลัก (#esport-responsive): มือถือ/แท็บเล็ต = แถบล่าง · คอม ≥1024 = แถบซ้าย (CSS ล้วน ไม่มี JS)
+ * 5 ปุ่มแบบ WhatsApp (#esport-friends) · Discover อยู่ในหน้าเซิร์ฟเวอร์ · แอดมินอยู่ในตั้งค่า
+ */
+export function MainNav({ u, tab }: { u: UI; tab: Tab }) {
+  const tabs: { key: Exclude<Tab, null>; href: string; label: string; icon: IconName }[] = [
+    { key: "chats", href: "/home", label: u.navChats, icon: "message-circle" },
+    { key: "friends", href: "/friends", label: u.navFriends, icon: "users" },
+    { key: "servers", href: "/servers", label: u.navServers, icon: "house" },
+    { key: "games", href: "/games", label: u.navGames, icon: "gamepad-2" },
+    { key: "settings", href: "/settings", label: u.navSettings, icon: "settings" },
+  ];
+  return (
+    <nav className="tabbar" aria-label="main">
+      <L href="/home" className="rail-logo" tabIndex={-1} aria-hidden>
+        <Logo size={40} decorative />
+      </L>
+      {tabs.map((x) => (
+        <L key={x.key} href={x.href} className={x.key === tab ? "tab on" : "tab"} aria-current={x.key === tab ? "page" : undefined}>
+          <Icon name={x.icon} size={22} />
+          <span>{x.label}</span>
+        </L>
+      ))}
+    </nav>
+  );
+}

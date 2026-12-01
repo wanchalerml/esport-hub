@@ -14,19 +14,19 @@ function when(ts: number | null): string {
   return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" });
 }
 
-export function ChatList({ u, chats }: { u: UI; chats: ChatRow[] }) {
+export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; chats: ChatRow[]; active?: string; refresh?: () => void; fab?: boolean }) {
   const [q, setQ] = useState("");
   const router = useRouter();
   // ข้อความล่าสุดเขียน D1 แบบหน่วงรวบ (≤ 15 วิ) → รีเฟรชรายการทุก 20 วิขณะเปิดหน้าอยู่ + ตอนกลับมาที่แอป
   useEffect(() => {
-    const tick = () => document.visibilityState === "visible" && router.refresh();
+    const tick = () => document.visibilityState === "visible" && (refresh ? refresh() : router.refresh());
     const t = setInterval(tick, 20_000);
     document.addEventListener("visibilitychange", tick);
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [router]);
+  }, [router, refresh]);
   const term = q.trim().toLowerCase();
   const rows = term ? chats.filter((c) => `${c.title} ${c.subtitle ?? ""} ${c.preview ?? ""}`.toLowerCase().includes(term)) : chats;
   return (
@@ -43,7 +43,7 @@ export function ChatList({ u, chats }: { u: UI; chats: ChatRow[] }) {
         <section className="chatlist">
           {rows.length === 0 && <p className="help">{u.noMatches}</p>}
           {rows.map((c) => (
-            <L key={c.room} href={`/c/${encodeURIComponent(c.room)}`} className="chatrow">
+            <L key={c.room} href={`/c/${encodeURIComponent(c.room)}`} className={c.room === active ? "chatrow on" : "chatrow"} aria-current={c.room === active ? "page" : undefined}>
               <Avatar name={c.title} />
               <span className="grow">
                 <span className="line1">
@@ -66,9 +66,11 @@ export function ChatList({ u, chats }: { u: UI; chats: ChatRow[] }) {
           ))}
         </section>
       )}
-      <L href="/new" className="fab" aria-label={u.newChat} title={u.newChat}>
-        <Icon name="square-pen" size={24} />
-      </L>
+      {fab && (
+        <L href="/new" className="fab" aria-label={u.newChat} title={u.newChat}>
+          <Icon name="square-pen" size={24} />
+        </L>
+      )}
     </>
   );
 }

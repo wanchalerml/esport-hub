@@ -3,6 +3,7 @@ import { InstallBanner } from "@/components/Install";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listChats } from "@/server/services/chats";
+import { Logo } from "@/components/Logo";
 import { ChatList } from "./ChatList";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,17 @@ export default async function HomePage() {
   const { ctx, me } = await requirePage("/home");
   const chats = await listChats(ctx);
   return (
-    <AppShell title={u.navChats} tab="chats" isAdmin={me.is_app_admin}>
+    <AppShell
+      title={u.navChats}
+      tab="chats"
+      isAdmin={me.is_app_admin}
+      split={
+        <div className="stack" style={{ textAlign: "center" }}>
+          <Logo size={88} decorative className="hero-logo" />
+          <p className="help">{u.selectChat}</p>
+        </div>
+      }
+    >
       <InstallBanner u={u} />
       <ChatList u={u} chats={chats} />
     </AppShell>

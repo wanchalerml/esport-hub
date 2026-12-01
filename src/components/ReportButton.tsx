@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { useEscape } from "@/lib/use-escape";
 
 const REASONS = ["spam", "harassment", "hate", "sexual", "minor_safety", "violence", "scam", "other"] as const;
 
@@ -20,6 +21,7 @@ export function ReportButton({
   small?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  useEscape(open, () => setOpen(false));
   const [state, setState] = useState<"idle" | "busy" | "sent" | "error">("idle");
   const [reason, setReason] = useState<string>("spam");
   const [details, setDetails] = useState("");

@@ -29,7 +29,7 @@ describe("ไอคอน UI", () => {
     const icon = src["../src/components/Icon.tsx"];
     expect(icon).toContain('"aria-label": label, title: label');
     expect(icon).toContain('aria-hidden="true"');
-    expect(src["../src/components/AppShell.tsx"]).toContain("<Icon name={x.icon}");
+    expect(src["../src/components/MainNav.tsx"]).toContain("<Icon name={x.icon}");
     const chat = src["../src/app/c/[room]/ChatRoomClient.tsx"];
     for (const n of ["PHONE_ICON", "VIDEO_ICON", "ATTACH_ICON", "STICKER_ICON", "SEND_ICON"]) expect(chat).toContain(`name={${n}}`);
     expect(chat).toContain('name="ellipsis"');

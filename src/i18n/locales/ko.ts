@@ -428,5 +428,6 @@ export const u: UI = {
   screenDesktopOnly: "화면 공유는 컴퓨터에서 할 수 있어요 (휴대폰은 시청 가능)",
   fullscreen: "전체 화면",
   sharingScreen: "화면 공유 중",
+  selectChat: "목록에서 채팅을 선택해 대화를 시작하세요",
   back: "뒤로",
 };

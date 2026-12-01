@@ -6,6 +6,8 @@ import { isFollowing, peerReadAt } from "@/server/services/chats";
 import { roomInfo } from "@/server/services/directory";
 import { relationWith } from "@/server/services/friends";
 import { listStickerPacks } from "@/server/services/stickers";
+import { MainNav } from "@/components/MainNav";
+import { ChatPane } from "./ChatPane";
 import { ChatRoomClient } from "./ChatRoomClient";
 
 export const dynamic = "force-dynamic";
@@ -25,18 +27,25 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
     const [rel, readAt, blocks] = await Promise.all([relationWith(ctx, other.id).catch(() => null), peerReadAt(ctx, room), listMyBlocks(ctx)]);
     peer = { id: other.id, isFriend: rel?.relation === "friends", readAt, iBlocked: blocks.some((b) => b.blocked_id === other.id) };
   }
+  // แท็บเล็ต ≥768: รายการแชท + ห้อง · คอม ≥1024: + แถบเมนูซ้าย · ≥1440: + แผงรายละเอียด (ใน ChatRoomClient)
   return (
-    <ChatRoomClient
-      u={u}
-      placeholder={t.messagePlaceholder}
-      deletedText={t.deleted}
-      sendText={t.send}
-      me={me.id}
-      info={info}
-      back={info.kind === "channel" ? `/s/${info.serverId}` : "/home"}
-      packs={packs}
-      peer={peer}
-      following={info.kind === "channel" ? await isFollowing(ctx, room) : false}
-    />
+    <div className="room-shell">
+      <MainNav u={u} tab={info.kind === "channel" ? "servers" : "chats"} />
+      <aside className="room-list">
+        <ChatPane u={u} active={room} />
+      </aside>
+      <ChatRoomClient
+        u={u}
+        placeholder={t.messagePlaceholder}
+        deletedText={t.deleted}
+        sendText={t.send}
+        me={me.id}
+        info={info}
+        back={info.kind === "channel" ? `/s/${info.serverId}` : "/home"}
+        packs={packs}
+        peer={peer}
+        following={info.kind === "channel" ? await isFollowing(ctx, room) : false}
+      />
+    </div>
   );
 }

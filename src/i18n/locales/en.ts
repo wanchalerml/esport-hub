@@ -426,5 +426,6 @@ export const u: UI = {
   screenDesktopOnly: "Screen sharing works from a computer (phones can still watch)",
   fullscreen: "Full screen",
   sharingScreen: "Sharing your screen",
+  selectChat: "Pick a chat from the list to start talking",
   back: "Back",
 };

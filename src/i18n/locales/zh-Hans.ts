@@ -428,5 +428,6 @@ export const u: UI = {
   screenDesktopOnly: "可在电脑上共享屏幕（手机仍可观看）",
   fullscreen: "全屏",
   sharingScreen: "正在共享屏幕",
+  selectChat: "从列表中选择一个聊天开始对话",
   back: "返回",
 };

@@ -48,8 +48,8 @@ const api = (p, path, body, method = "POST") =>
   );
 async function say(p, room, text) {
   await p.goto(`${BASE}/c/${encodeURIComponent(room)}`);
-  await p.waitForSelector(".composer input[type=text]");
-  await p.fill(".composer input[type=text]", text);
+  await p.waitForSelector(".composer textarea");
+  await p.fill(".composer textarea", text);
   await p.keyboard.press("Enter");
   await p.waitForSelector(`.bubble:has-text("${text}")`);
 }

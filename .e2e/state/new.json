@@ -2,20 +2,20 @@
   "cookies": [
     {
       "name": "__Host-eh_sid",
-      "value": "lCglX-_lCL-tI9quo843i31jB9jHHvWFuqM3bwm-PNU",
+      "value": "uKQP-wRJ7bT96ddyK3g_Ef-a5eFGUWTRIkhl8UtTrmc",
       "domain": "localhost",
       "path": "/",
-      "expires": 1798741555,
+      "expires": 1798743474,
       "httpOnly": true,
       "secure": true,
       "sameSite": "Lax"
     },
     {
       "name": "__Host-eh_csrf",
-      "value": "JrooPDWLxMuekSg4eggh026KklhP6NMF",
+      "value": "nIHJVm3N9c5Ni-h4HftlmyvT3DIgpZaW",
       "domain": "localhost",
       "path": "/",
-      "expires": 1798741555,
+      "expires": 1798743474,
       "httpOnly": false,
       "secure": true,
       "sameSite": "Strict"

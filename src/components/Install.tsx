@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { UI } from "@/i18n/ui";
 import { Logo } from "./Logo";
+import { useEscape } from "@/lib/use-escape";
 import { BANNER_KEY, installMode, showBanner, type InstallMode } from "@/lib/install";
 import { Icon, IconButton, iconButtonProps } from "./Icon";
 
@@ -68,6 +69,7 @@ function readDismissed(): number | null {
 
 function Guide({ u, kind, onClose }: { u: UI; kind: "ios" | "inapp" | "manual"; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
+  useEscape(true, onClose);
   return (
     <div className="install-sheet" role="dialog" aria-modal="true" aria-label={u.installApp} onClick={onClose}>
       <div className="card stack" onClick={(e) => e.stopPropagation()}>
