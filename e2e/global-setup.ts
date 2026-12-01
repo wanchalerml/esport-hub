@@ -1,0 +1,77 @@
+/** ข้อมูลสมมติสำหรับ E2E (DB ว่างใน .e2e/) — ผู้ใช้ 3 คน + เพื่อน + DM + กลุ่ม + เซิร์ฟเวอร์ + แอดมิน + คนยังไม่ onboard */
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { chromium, type Browser, type Page } from "@playwright/test";
+
+const BASE = "http://localhost:8790";
+export const STATE = ".e2e/state";
+
+async function login(b: Browser, who: string) {
+  const ctx = await b.newContext();
+  const p = await ctx.newPage();
+  await p.goto(`${BASE}/login`);
+  await p.fill("input[type=email]", `${who}@example.com`);
+  await p.click("form button.btn-primary");
+  await p.goto((await p.locator('a[href*="/api/auth/email/verify"]').getAttribute("href"))!);
+  return p;
+}
+async function signup(b: Browser, who: string, name: string) {
+  const p = await login(b, who);
+  await p.fill("input[name=birth_date]", "1998-04-10");
+  await p.fill("input[name=username]", who);
+  const dn = p.locator("input[name=display_name]");
+  if (await dn.count()) await dn.fill(name);
+  await p.check("input[name=accept_legal]");
+  await p.click("form button.btn-primary");
+  await p.waitForURL("**/home");
+  return p;
+}
+function api<T = any>(p: Page, path: string, body?: unknown, method = "POST"): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
+  return p.evaluate(
+    async ([path, body, method]) => {
+      const m = document.cookie.match(/__Host-eh_csrf=([^;]+)/);
+      const r = await fetch(path as string, {
+        method: method as string,
+        headers: { "Content-Type": "application/json", "x-csrf-token": m ? decodeURIComponent(m[1]) : "" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      return r.json();
+    },
+    [path, body, method] as const,
+  );
+}
+
+export default async function setup() {
+  mkdirSync(STATE, { recursive: true });
+  const b = await chromium.launch();
+  const nok = await signup(b, "e2e_nok", "Nok");
+  const ton = await signup(b, "e2e_ton", "Ton");
+  const mint = await signup(b, "e2e_mint", "Mint");
+  const token = (await api(nok, "/api/friends", null, "GET")).link.token;
+  for (const x of [ton, mint]) await api(x, "/api/friends/requests", { token });
+  for (const r of (await api(nok, "/api/friends", null, "GET")).requests.incoming) await api(nok, `/api/friends/requests/${r.request_id}/accept`, {});
+  const tonId = (await api(ton, "/api/me", null, "GET")).id;
+  const mintId = (await api(mint, "/api/me", null, "GET")).id;
+  const nokId = (await api(nok, "/api/me", null, "GET")).id;
+  const dm = `dm:${(await api(nok, "/api/dms", { user_id: tonId })).id}`;
+  const group = `dm:${(await api(nok, "/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
+  const srv = await api(nok, "/api/servers", { name: "Arena Fans", country_zone: "th", is_discoverable: true });
+  const ch = (await api(nok, `/api/servers/${srv.id}/channels`, null, "GET"))[0];
+  // ข้อความยาวไว้ทดสอบการตัดบรรทัด
+  await nok.goto(`${BASE}/c/${encodeURIComponent(dm)}`);
+  await nok.waitForSelector(".composer textarea");
+  for (const t of ["GG! 🎮", "https://arena.aaiixz.com/" + "a".repeat(120), "ข้อความยาวมาก ".repeat(30)]) {
+    await nok.fill(".composer textarea", t);
+    await nok.locator(".composer form button[type=submit]").click();
+  }
+  await nok.waitForSelector(".bubble");
+  // แอดมิน = nok (D1 local ไฟล์เดียวกับ wrangler dev)
+  execFileSync("npx", ["wrangler", "d1", "execute", "esport-hub", "--local", "--persist-to", ".e2e/d1", "--command", `INSERT OR IGNORE INTO app_admins (user_id, created_at) VALUES ('${nokId}', 0)`], { stdio: "ignore" });
+  await nok.context().storageState({ path: `${STATE}/nok.json` });
+  // ยังไม่ onboard
+  const fresh = await login(b, "e2e_new");
+  await fresh.waitForURL("**/onboarding**");
+  await fresh.context().storageState({ path: `${STATE}/new.json` });
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  await b.close();
+}

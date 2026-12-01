@@ -427,6 +427,7 @@ export const u = {
   screenDesktopOnly: "แชร์จอได้จากคอมพิวเตอร์ (มือถือดูจอคนอื่นได้ปกติ)",
   fullscreen: "เต็มจอ",
   sharingScreen: "กำลังแชร์จอ",
+  selectChat: "เลือกแชทจากรายการเพื่อเริ่มคุย",
   back: "ย้อนกลับ",
 };
 

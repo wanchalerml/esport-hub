@@ -12,6 +12,7 @@ import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { GroupMenu } from "./GroupMenu";
 import { VoiceRoom } from "./VoiceRoom";
 import { Icon, IconButton, iconButtonProps } from "@/components/Icon";
+import { BackLink } from "@/components/BackLink";
 
 const PAGE = 50;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
@@ -191,6 +192,51 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [msgs]);
 
+  // Esc ปิดเมนู/ตัวเลือกสติกเกอร์/เมนูข้อความ (#esport-responsive)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenu(false);
+      setPicker(false);
+      setSelected(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // คีย์บอร์ดมือถือ (iOS ไม่ย่อ dvh): ใช้ความสูง visualViewport จริง ช่องพิมพ์ไม่ถูกบัง
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement;
+    const fit = () => {
+      root.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
+      if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+    };
+    fit();
+    vv.addEventListener("resize", fit);
+    return () => {
+      vv.removeEventListener("resize", fit);
+      root.style.removeProperty("--vvh");
+    };
+  }, []);
+
+  const input = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    const el = input.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [text]);
+
+  /** คอม (เมาส์/คีย์บอร์ด): Enter ส่ง · Shift+Enter ขึ้นบรรทัด · จอสัมผัส: Enter ขึ้นบรรทัด กดปุ่มส่ง · ไม่ส่งระหว่างพิมพ์ IME */
+  function onComposerKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    e.preventDefault();
+    e.currentTarget.form?.requestSubmit();
+  }
+
   function send(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
@@ -230,7 +276,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     return (
       <div className="chat">
         <header className="app-top">
-          <L href={back} className="back" aria-label={u.back} title={u.back}><Icon name="arrow-left" /></L>
+          <BackLink href={back} label={u.back} />
           <h1 className="app-title">{info.title} <span className="badge">18+</span></h1>
         </header>
         <section className="card stack" style={{ margin: 16 }}>
@@ -255,9 +301,10 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   }
 
   return (
+    <div className="chat-wrap">
     <div className="chat">
       <header className="app-top">
-        <L href={back} className="back" aria-label={u.back} title={u.back}><Icon name="arrow-left" /></L>
+        <BackLink href={back} label={u.back} />
         <h1 className="app-title">
           {oneToOne && peer ? <L href={`/u/${peer.id}`} style={{ color: "inherit", textDecoration: "none" }}>{info.title}</L> : info.title}
           {info.serverName && <span className="help"> · {info.serverName}</span>}
@@ -343,7 +390,24 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           const mine = m.author_id === me;
           const canDelete = !m.deleted_at && (mine || info.canModerate);
           return (
-            <div key={m.id} className={mine ? "msg mine" : "msg"} style={{ opacity: m.deleted_at ? 0.55 : 1 }} onClick={() => setSelected((s) => (s === m.id ? null : m.id))}>
+            <div
+              key={m.id}
+              className={mine ? "msg mine" : "msg"}
+              style={{ opacity: m.deleted_at ? 0.55 : 1 }}
+              tabIndex={0}
+              aria-expanded={selected === m.id}
+              onClick={() => setSelected((s) => (s === m.id ? null : m.id))}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                e.preventDefault();
+                setSelected((s) => (s === m.id ? null : m.id));
+              }}
+              onContextMenu={(e) => {
+                if (!window.matchMedia("(pointer: fine)").matches) return;
+                e.preventDefault();
+                setSelected(m.id);
+              }}
+            >
               {!mine && !oneToOne && <Avatar name={who(m.author_id)} />}
               <div className="body">
                 {!mine && !oneToOne && (
@@ -451,13 +515,39 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                   if (f) void attach(f);
                 }}
               />
-              <input type="text" value={text} onChange={(e) => onType(e.target.value)} placeholder={placeholder} maxLength={4000} aria-label={placeholder} />
+              <textarea ref={input} rows={1} value={text} onChange={(e) => onType(e.target.value)} onKeyDown={onComposerKey} placeholder={placeholder} maxLength={4000} aria-label={placeholder} enterKeyHint="send" />
               <IconButton name="send" label={sendText} variant="accent" type="submit" />
             </form>
           </>
         )}
       </div>
     </div>
+      {/* คอม ≥1440: แผงรายละเอียด/สมาชิกด้านขวา (ซ่อนบนจอเล็กด้วย CSS) */}
+      <aside className="room-details" aria-label={u.members}>
+        <div className="stack">
+          <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
+            <Avatar name={info.title} />
+            <strong style={{ minWidth: 0, overflowWrap: "anywhere" }}>{info.title}</strong>
+          </div>
+          {info.serverName && <p className="help" style={{ margin: 0 }}>{info.serverName}</p>}
+          {oneToOne && peer && (
+            <L href={`/u/${peer.id}`} className="btn">
+              {u.viewProfile}
+            </L>
+          )}
+          <h2 className="section-title" style={{ margin: "8px 0 0" }}>
+            {u.members} · {online.length} {u.online}
+          </h2>
+          <ul className="member-list">
+            {info.people.slice(0, 100).map((p) => (
+              <li key={p.id} className={online.includes(p.id) ? "on" : undefined}>
+                <Avatar name={nameOf(p, p.id.slice(0, 6))} />
+                <span className="grow">{p.id === me ? u.you : nameOf(p, p.id.slice(0, 6))}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+    </div>
   );
 }
-

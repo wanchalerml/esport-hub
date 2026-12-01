@@ -6,6 +6,7 @@ import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { IconButton } from "@/components/Icon";
+import { useEscape } from "@/lib/use-escape";
 
 type Member = { id: string; username: string | null; display_name: string | null; is_creator: boolean };
 type Friend = { id: string; username: string | null; display_name: string | null };
@@ -19,6 +20,7 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
   const [picked, setPicked] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const errText = (x: unknown) => u.groupErrors[x instanceof Error ? x.message : ""] ?? u.error;
+  useEscape(open !== null, () => setOpen(null));
   const loadMembers = async () => setMembers(await api(`/api/dms/${threadId}/members`));
 
   return (

@@ -9,3 +9,8 @@ next-env.d.ts
 .open-next/
 .wrangler/
 .dev.vars
+
+# E2E (#esport-responsive)
+.e2e/
+test-results/
+playwright-report/

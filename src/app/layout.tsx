@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { NavTracker } from "@/components/BackLink";
 import { RegisterSW } from "@/components/RegisterSW";
 import { getDict, getLocale } from "@/i18n/server";
 import "./globals.css";
@@ -29,6 +30,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // คีย์บอร์ดมือถือย่อพื้นที่แทนการทับ (Chrome Android) · iOS ใช้ visualViewport ในหน้าแชท
+  interactiveWidget: "resizes-content",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -38,6 +41,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         {children}
         <RegisterSW />
+        <NavTracker />
       </body>
     </html>
   );
