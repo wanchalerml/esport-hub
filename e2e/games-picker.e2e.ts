@@ -1,0 +1,43 @@
+/** #esport-games-picker: ตัวเลือกเกมใน /settings — มือถือ = แผ่นล่าง · คอม = dialog · ค้นชื่อย่อ · ชิป ✕ · 5 ภาษา */
+import { expect, test } from "@playwright/test";
+
+const STATE = ".e2e/state";
+test.describe.configure({ mode: "serial" }); // ผู้ใช้เดียวกัน (เกมโปรด) → ทีละข้อ
+
+for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", { width: 1366, height: 768 }]] as const) {
+  for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
+    test(`ตัวเลือกเกม ${size} ${locale}`, async ({ browser }) => {
+      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport, storageState: `${STATE}/nok.json` });
+      await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
+      const page = await ctx.newPage();
+      await page.goto("/settings");
+      const fav = page.locator(".gp").nth(1);
+      // ล้างของเดิม
+      while (await fav.locator(".gp-chip button").count()) await fav.locator(".gp-chip button").first().click();
+      await fav.locator("button[aria-haspopup=dialog]").click();
+      const panel = page.locator(".gp-panel");
+      await expect(panel).toBeVisible();
+      const box = (await panel.boundingBox())!;
+      if (viewport.width < 768) expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(viewport.height - 2); // แผ่นล่าง
+      else expect(box.y).toBeGreaterThan(20); // dialog กลางจอ
+      expect(box.width).toBeLessThanOrEqual(viewport.width);
+      // หมวด: เกมในเครือ (Lumivara ก่อน) + ตามแนว + ทั้งหมด
+      await expect(panel.locator(".gp-list .gp-row").first()).toContainText("Lumivara");
+      await expect(panel.locator("details.gp-group").first()).toBeVisible();
+      // ค้นชื่อย่อ
+      await panel.locator("input[type=search]").fill("ff");
+      await panel.locator(".gp-row", { hasText: "Free Fire" }).click();
+      await panel.locator("input[type=search]").fill("mlbb");
+      await panel.locator(".gp-row", { hasText: "Mobile Legends" }).click();
+      await expect(panel.locator(".gp-chip")).toHaveCount(2);
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      await expect(fav.locator(".gp-chip")).toHaveCount(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      // บันทึกแล้ว (โหลดใหม่ยังอยู่)
+      await page.reload();
+      await expect(page.locator(".gp").nth(1).locator(".gp-chip")).toHaveCount(2);
+      await ctx.close();
+    });
+  }
+}

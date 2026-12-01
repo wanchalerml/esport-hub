@@ -9,6 +9,7 @@ import { invalid, notFound } from "../errors";
 import { activityOf, parseWeights, rankGames, type GameScore } from "../games/score";
 import { utcDay } from "../usage";
 import { joinDiscoverableServer } from "./servers";
+import { REAL_GAME_SQL, genreGroup, searchText, type GenreGroup } from "../games/catalog-rules";
 
 export interface GameRow {
   id: string;
@@ -40,10 +41,46 @@ export async function listCatalog(ctx: Ctx, q?: string | null) {
   return all<Pick<GameRow, "id" | "slug" | "name" | "cover_url" | "is_affiliate">>(
     ctx.db,
     term
-      ? "SELECT id, slug, name, cover_url, is_affiliate FROM games WHERE lower(name) LIKE ? ORDER BY is_affiliate DESC, name LIMIT 30"
-      : "SELECT id, slug, name, cover_url, is_affiliate FROM games ORDER BY is_affiliate DESC, name LIMIT 300",
+      ? `SELECT g.id, g.slug, g.name, g.cover_url, g.is_affiliate FROM games g WHERE ${REAL_GAME_SQL} AND (lower(g.name) LIKE ?1 OR lower(g.aliases) LIKE ?1) ORDER BY g.is_affiliate DESC, g.name LIMIT 30`
+      : `SELECT g.id, g.slug, g.name, g.cover_url, g.is_affiliate FROM games g WHERE ${REAL_GAME_SQL} ORDER BY g.is_affiliate DESC, g.name LIMIT 300`,
     ...(term ? [`%${term.replace(/[%_]/g, "")}%`] : []),
   );
+}
+
+export interface PickerGame {
+  id: string;
+  name: string;
+  slug: string;
+  group: GenreGroup;
+  affiliate: boolean;
+  /** ชื่อ + ชื่อย่อ + slug (ตัวพิมพ์เล็ก) สำหรับค้นหาฝั่งเครื่อง */
+  q: string;
+}
+
+/**
+ * ข้อมูลตัวเลือกเกม (#esport-games-picker) — คำขอเดียว: เกมจริงทั้งหมด + 12 อันดับในโซน
+ * ไม่ส่ง cover_url (รูปจากโดเมนอื่น = IP ผู้ใช้หลุด) · ตัวเลือกใช้ตัวอักษร + ไอคอนแนวเกมแทน
+ */
+export async function pickerCatalog(ctx: Ctx, zone: string) {
+  requireUser(ctx);
+  const [rows, ranking] = await Promise.all([
+    all<{ id: string; slug: string; name: string; genres: string; aliases: string; is_affiliate: number }>(
+      ctx.db,
+      `SELECT g.id, g.slug, g.name, g.genres, g.aliases, g.is_affiliate FROM games g WHERE ${REAL_GAME_SQL} ORDER BY g.name LIMIT 400`,
+    ),
+    zoneRanking(ctx, zone).catch(() => [] as RankedGame[]),
+  ]);
+  const games: PickerGame[] = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    slug: r.slug,
+    group: genreGroup(r.id, r.genres),
+    affiliate: r.is_affiliate === 1,
+    q: searchText(r.name, r.slug, r.aliases),
+  }));
+  // เกมในเครือ: Lumivara ก่อน
+  const affiliates = games.filter((g) => g.affiliate).sort((a, b) => (a.slug === "lumivara" ? -1 : b.slug === "lumivara" ? 1 : a.name.localeCompare(b.name)));
+  return { games, affiliates: affiliates.map((g) => g.id), popular: ranking.slice(0, 12).map((r) => r.gameId) };
 }
 
 export async function gameBySlug(ctx: Ctx, slug: string): Promise<GameRow> {
@@ -98,7 +135,7 @@ async function computeZoneRanking(ctx: Ctx, zone: string, limit: number): Promis
       zone,
     ),
     first<{ n: number }>(ctx.db, "SELECT count(*) AS n FROM profiles WHERE country_zone = ? AND onboarded_at IS NOT NULL", zone),
-    all<GameRow>(ctx.db, `SELECT ${GAME_COLS} FROM games g WHERE g.is_affiliate = 0`),
+    all<GameRow>(ctx.db, `SELECT ${GAME_COLS} FROM games g WHERE g.is_affiliate = 0 AND ${REAL_GAME_SQL}`),
   ]);
   const by = <T extends { game_id: string }>(rows: T[]) => new Map(rows.map((r) => [r.game_id, r]));
   const actM = by(act);

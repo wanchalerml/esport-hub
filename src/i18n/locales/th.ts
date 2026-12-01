@@ -428,6 +428,17 @@ export const u = {
   fullscreen: "เต็มจอ",
   sharingScreen: "กำลังแชร์จอ",
   selectChat: "เลือกแชทจากรายการเพื่อเริ่มคุย",
+  pickGame: "เลือกเกม",
+  gameSearch: "ค้นหาเกม เช่น rov, ff, mlbb, cs2",
+  affiliateSection: "เกมในเครือ AaiixZ",
+  popularSection: "ยอดนิยมในโซนคุณ",
+  genreSection: "ตามแนวเกม",
+  allGamesAZ: "ดูทั้งหมด A–Z",
+  gameLimit: "เลือกได้สูงสุด {n} เกม",
+  done: "เสร็จ",
+  removeItem: "ลบ",
+  changeGame: "เปลี่ยนเกม",
+  genreNames: { moba: "MOBA", fps: "ยิง / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "กีฬา / แข่งรถ", strategy: "วางแผน", casual: "สบาย ๆ / มือถือ", other: "อื่น ๆ" },
   back: "ย้อนกลับ",
 };
 

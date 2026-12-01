@@ -225,6 +225,7 @@ on("GET", "/api/admin/usage", async (st) => json(await usageReport(st.ctx)));
 on("GET", "/api/admin/media", async (st) => json(await Calls.mediaReport(st.ctx)));
 // ───────── เกม / LFG / กิลด์ (#esport-p3) ─────────
 on("GET", "/api/games", async (st, req) => json(await Games.listCatalog(st.ctx, new URL(req.url).searchParams.get("q"))));
+on("GET", "/api/games/picker", async (st, req) => json(await Games.pickerCatalog(st.ctx, new URL(req.url).searchParams.get("zone") ?? "th")));
 on("GET", "/api/games/ranking", async (st, req) => json(await Games.zoneRanking(st.ctx, new URL(req.url).searchParams.get("zone") ?? "th")));
 on("GET", "/api/games/affiliates", async (st) => json(await Games.affiliateGames(st.ctx)));
 on("GET", "/api/games/:slug", async (st, req, p) => json(await Games.gamePage(st.ctx, p.slug, new URL(req.url).searchParams.get("zone") ?? "th")));
