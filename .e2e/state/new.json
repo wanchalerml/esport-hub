@@ -1,0 +1,25 @@
+{
+  "cookies": [
+    {
+      "name": "__Host-eh_sid",
+      "value": "lCglX-_lCL-tI9quo843i31jB9jHHvWFuqM3bwm-PNU",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1798741555,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Host-eh_csrf",
+      "value": "JrooPDWLxMuekSg4eggh026KklhP6NMF",
+      "domain": "localhost",
+      "path": "/",
+      "expires": 1798741555,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Strict"
+    }
+  ],
+  "origins": []
+}
