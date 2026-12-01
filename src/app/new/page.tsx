@@ -1,0 +1,39 @@
+import { AppShell } from "@/components/AppShell";
+import { Avatar } from "@/components/Avatar";
+import { L } from "@/components/L";
+import { getDict } from "@/i18n/server";
+import { requirePage } from "@/lib/page-ctx";
+import { listFriends } from "@/server/services/friends";
+import { OpenDm } from "./OpenDm";
+
+export const dynamic = "force-dynamic";
+
+/** แชทใหม่แบบ WhatsApp (#esport-group-chat): กลุ่มใหม่ · เพิ่มเพื่อน · รายชื่อเพื่อน */
+export default async function NewChatPage() {
+  const { u } = await getDict();
+  const { ctx, me } = await requirePage("/new");
+  const friends = await listFriends(ctx);
+  return (
+    <AppShell title={u.newChatTitle} back="/home" tab="chats" isAdmin={me.is_app_admin}>
+      <section className="chatlist">
+        <L href="/new/group" className="chatrow">
+          <span className="avatar-icon" aria-hidden>👥</span>
+          <strong className="grow">{u.newGroup}</strong>
+        </L>
+        <L href="/friends" className="chatrow">
+          <span className="avatar-icon" aria-hidden>➕</span>
+          <strong className="grow">{u.addFriend}</strong>
+        </L>
+      </section>
+      <p className="help" style={{ margin: "16px 0 4px" }}>{u.friendsList}</p>
+      <section className="chatlist">
+        {friends.length === 0 && <p className="help">{u.noFriends}</p>}
+        {friends.map((f) => (
+          <OpenDm key={f.id} userId={f.id} label={f.display_name ?? f.username ?? "?"}>
+            <Avatar name={f.display_name ?? f.username} />
+          </OpenDm>
+        ))}
+      </section>
+    </AppShell>
+  );
+}

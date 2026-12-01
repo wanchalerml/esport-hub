@@ -11,6 +11,7 @@ export const DAILY_LIMITS = {
   invites: { normal: 20, fresh: 3, sql: "SELECT count(*) AS n FROM invites WHERE created_by = ? AND created_at > ?" },
   lfg: { normal: 10, fresh: 2, sql: "SELECT count(*) AS n FROM lfg_posts WHERE author_id = ? AND created_at > ?" },
   friend_requests: { normal: 20, fresh: 5, sql: "SELECT count(*) AS n FROM friend_requests WHERE from_id = ? AND created_at > ?" },
+  group_dms: { normal: 10, fresh: 2, sql: "SELECT count(*) AS n FROM dm_threads WHERE created_by = ? AND is_group = 1 AND created_at > ?" },
   feedback: { normal: 10, fresh: 3, sql: "SELECT count(*) AS n FROM feedback WHERE user_id = ? AND created_at > ?" },
 } as const;
 export const NEW_ACCOUNT_MS = 24 * 3600_000;

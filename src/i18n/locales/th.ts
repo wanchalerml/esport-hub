@@ -398,6 +398,28 @@ export const u = {
   installManual: "เปิดเมนูของเบราว์เซอร์ แล้วเลือก \"ติดตั้งแอป\" หรือ \"เพิ่มไปยังหน้าจอหลัก\"",
   installDone: "ติดตั้งแล้ว",
   close: "ปิด",
+  // ───── #esport-group-chat ─────
+  newChatTitle: "แชทใหม่",
+  createGroup: "สร้างกลุ่ม",
+  selectFriends: "เลือกเพื่อน 2–9 คน (รวมคุณไม่เกิน 10)",
+  selectedCount: "เลือกแล้ว",
+  groupTooBig: "กลุ่มสนทนามีได้สูงสุด 10 คน — ถ้าคนมากกว่านี้ สร้างเซิร์ฟเวอร์แทนดีกว่า",
+  createServerInstead: "สร้างเซิร์ฟเวอร์",
+  groupMembers: "สมาชิกกลุ่ม",
+  addToGroup: "เพิ่มเพื่อนเข้ากลุ่ม",
+  renameGroup: "เปลี่ยนชื่อกลุ่ม",
+  leaveGroup: "ออกจากกลุ่ม",
+  removeFromGroup: "เอาออก",
+  groupCreator: "ผู้สร้าง",
+  noFriendsToAdd: "ไม่มีเพื่อนที่เพิ่มได้",
+  groupErrors: {
+    dm_not_allowed: "มีบางคนที่เพิ่มไม่ได้ (ต้องเป็นเพื่อนหรืออยู่เซิร์ฟเวอร์เดียวกัน และไม่ได้บล็อกกัน)",
+    group_minor_protected: "เพิ่มไม่ได้: กลุ่มที่มีบัญชีอายุต่ำกว่า 18 ปี ทุกคนต้องรู้จักกัน (เป็นเพื่อนหรืออยู่เซิร์ฟเวอร์เดียวกัน)",
+    group_full: "กลุ่มเต็มแล้ว (สูงสุด 10 คน)",
+    group_size_invalid: "เลือกเพื่อน 2–9 คน",
+    group_creator_only: "เฉพาะผู้สร้างกลุ่มเอาคนออกได้",
+    daily_limit: "วันนี้สร้างกลุ่มครบจำนวนแล้ว ลองใหม่พรุ่งนี้",
+  } as Record<string, string>,
 };
 
 export type Dict = typeof t;

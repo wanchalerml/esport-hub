@@ -1,9 +1,10 @@
-import { canDm, isDmMember, requireActive, requireUser } from "../authz";
+import { ageGroupOf, canDm, isDmMember, requireActive, requireUser } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run, stmt, uuid } from "../db";
 import { forbidden, invalid, notFound } from "../errors";
 import { disconnectFromRooms } from "./rooms";
 import { rememberDmRoom } from "./room-history";
+import { assertDailyLimit } from "../safety/limits";
 
 export const GROUP_DM_MAX = 10;
 
@@ -40,6 +41,8 @@ export async function createGroupDm(ctx: Ctx, userIds: string[], name?: string |
   for (const o of others) {
     if (!(await canDm(ctx.db, uid, o, ctx.now()))) throw forbidden("dm_not_allowed");
   }
+  await assertGroupSafe(ctx, [uid], others);
+  await assertDailyLimit(ctx, uid, "group_dms");
   const id = uuid();
   const now = ctx.now();
   await ctx.db.batch([
@@ -78,4 +81,79 @@ export async function leaveGroupDm(ctx: Ctx, threadId: string) {
   if (!t || t.is_group !== 1) throw invalid("not_a_group");
   await ctx.db.batch([rememberDmRoom(ctx, threadId, uid), ctx.db.prepare("DELETE FROM dm_members WHERE thread_id = ? AND user_id = ?").bind(threadId, uid)]);
   await disconnectFromRooms(ctx, [`dm:${threadId}`], uid);
+}
+
+/**
+ * กลุ่มที่มีผู้เยาว์ (#esport-group-chat): ทุกคู่ที่มีผู้เยาว์อยู่ด้วยต้อง DM ถึงกันได้ (เพื่อน/เซิร์ฟเวอร์เดียวกัน)
+ * = ผู้เยาว์ไม่ถูกจับเข้ากลุ่มกับคนแปลกหน้า และคนแปลกหน้าไม่ถูกเพิ่มเข้ากลุ่มที่มีผู้เยาว์
+ */
+async function assertGroupSafe(ctx: Ctx, existing: string[], newcomers: string[]) {
+  const ids = [...existing, ...newcomers];
+  const rows = await all<{ id: string; birth_date: string | null }>(
+    ctx.db,
+    `SELECT id, birth_date FROM profiles WHERE id IN (${ids.map(() => "?").join(",")})`,
+    ...ids,
+  );
+  const minor = new Map(rows.map((r) => [r.id, ageGroupOf(r.birth_date, ctx.now()) !== "adult"]));
+  for (const n of newcomers) {
+    for (const m of ids) {
+      if (m === n) continue;
+      if ((minor.get(n) ?? true) || (minor.get(m) ?? true)) {
+        if (!(await canDm(ctx.db, n, m, ctx.now())) && !(await canDm(ctx.db, m, n, ctx.now()))) throw forbidden("group_minor_protected");
+      }
+    }
+  }
+}
+
+export interface GroupMember {
+  id: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  is_creator: boolean;
+}
+
+/** สมาชิกกลุ่ม (เห็นได้เฉพาะสมาชิก) */
+export async function groupMembers(ctx: Ctx, threadId: string): Promise<{ name: string | null; creator: string; members: GroupMember[] }> {
+  const uid = await requireActive(ctx);
+  const t = await first<{ is_group: number; name: string | null; created_by: string }>(ctx.db, "SELECT is_group, name, created_by FROM dm_threads WHERE id = ?", threadId);
+  if (!t || !(await isDmMember(ctx.db, threadId, uid))) throw notFound();
+  if (t.is_group !== 1) throw invalid("not_a_group");
+  const rows = await all<Omit<GroupMember, "is_creator">>(
+    ctx.db,
+    `SELECT p.id, p.username, p.display_name, p.avatar_url FROM dm_members m JOIN profiles p ON p.id = m.user_id
+     WHERE m.thread_id = ? ORDER BY m.joined_at`,
+    threadId,
+  );
+  return { name: t.name, creator: t.created_by, members: rows.map((r) => ({ ...r, is_creator: r.id === t.created_by })) };
+}
+
+/** เพิ่มคนเข้ากลุ่ม: สมาชิกคนไหนก็เพิ่มได้ · ต้อง DM ถึงคนที่เพิ่มได้ · รวม ≤ 10 · กฎผู้เยาว์ */
+export async function addGroupMembers(ctx: Ctx, threadId: string, userIds: string[]): Promise<number> {
+  const uid = await requireActive(ctx);
+  const t = await first<{ is_group: number }>(ctx.db, "SELECT is_group FROM dm_threads WHERE id = ?", threadId);
+  if (!t || !(await isDmMember(ctx.db, threadId, uid))) throw notFound();
+  if (t.is_group !== 1) throw invalid("not_a_group");
+  const current = (await all<{ user_id: string }>(ctx.db, "SELECT user_id FROM dm_members WHERE thread_id = ?", threadId)).map((r) => r.user_id);
+  const add = [...new Set(userIds)].filter((x) => !current.includes(x));
+  if (add.length === 0) return 0;
+  if (current.length + add.length > GROUP_DM_MAX) throw invalid("group_full");
+  for (const o of add) {
+    if (!(await canDm(ctx.db, uid, o, ctx.now()))) throw forbidden("dm_not_allowed");
+  }
+  await assertGroupSafe(ctx, current, add);
+  const now = ctx.now();
+  await ctx.db.batch(add.map((u) => stmt(ctx.db, "INSERT INTO dm_members (thread_id, user_id, joined_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", threadId, u, now)));
+  return add.length;
+}
+
+/** คนสร้างกลุ่มเอาสมาชิกออกได้ (บันทึก room_history ให้คนที่ถูกเอาออก · ตัด socket) */
+export async function removeGroupMember(ctx: Ctx, threadId: string, userId: string) {
+  const uid = await requireActive(ctx);
+  const t = await first<{ is_group: number; created_by: string }>(ctx.db, "SELECT is_group, created_by FROM dm_threads WHERE id = ?", threadId);
+  if (!t || !(await isDmMember(ctx.db, threadId, uid))) throw notFound();
+  if (t.is_group !== 1) throw invalid("not_a_group");
+  if (t.created_by !== uid || userId === uid) throw forbidden("group_creator_only");
+  await ctx.db.batch([rememberDmRoom(ctx, threadId, userId), ctx.db.prepare("DELETE FROM dm_members WHERE thread_id = ? AND user_id = ?").bind(threadId, userId)]);
+  await disconnectFromRooms(ctx, [`dm:${threadId}`], userId);
 }
