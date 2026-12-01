@@ -80,7 +80,12 @@
 **#esport-premium (เส้นเงิน · Kelvin #อนุญาต 2 ธ.ค. 00:13) — งานสุดท้ายของคิว ทำหลัง PR-S · PR แยก ห้ามรวม · รายงาน #esport-premium-r1**
 - สเปกเต็ม: แผน https://claude.ai/artifact/45wM5GYmCqfpsWNoUoMcwv หัวข้อ "Premium"
 - Arena Plus 59 บ/เดือน (ป้าย/กรอบ/แบนเนอร์/สีชื่อ/สถานะ · สติกเกอร์พิเศษ · กลุ่มแชท 25 คน · 1080p ในสาย โควตา 10 GB/เดือน = PREMIUM_VIDEO ต่อผู้ใช้) · Streamer Pack 299 บ = 100 ชม.-คนดู Go Live ในแอป ≤ 50 คนดู/ไลฟ์ (1080p นับ 2 เท่า · หมดแล้วหยุด ไม่ตัดเงินเพิ่ม) · Server Boost 99 บ/เดือน (ลิงก์เชิญสวย/แบนเนอร์/ห้องเสียงคุณภาพสูง · รูปเก็บ DO ไม่ใช้ R2) · ขายทั่วโลก ผู้ซื้อ ≥ 18
-- กฎเส้นเงิน: `PREMIUM_SALES_ENABLED=0` บน production (ปุ่มซื้อซ่อน) · ทดสอบ Stripe test mode บน preview เท่านั้น · เปิดสิทธิ์จาก webhook ที่ตรวจลายเซ็นแล้วเท่านั้น + idempotent (event id ไม่ซ้ำ) · ห้ามเก็บเลขบัตร · ไม่มีเหรียญ/โทเคนโอนได้/กาชา · < 18 ซื้อไม่ได้ (ตรวจฝั่ง server) · ยกเลิกต่ออายุเองได้ง่าย · Premium ข้ามกฎความปลอดภัยไม่ได้ (teen-by-default/บล็อก/18+/relay) · ทางรับเงิน Stripe Managed Payments หรือ Bisedd รอ KOOL review → ออกแบบ adapter สลับได้ · key/secret อยู่ใน Worker secrets เท่านั้น
+- กฎเส้นเงิน: `PREMIUM_SALES_ENABLED=0` บน production (ปุ่มซื้อซ่อน) · ทดสอบ Stripe test mode บน preview เท่านั้น · เปิดสิทธิ์จาก webhook ที่ตรวจลายเซ็นแล้วเท่านั้น + idempotent (event id ไม่ซ้ำ) · ห้ามเก็บเลขบัตร · ไม่มีเหรียญ/โทเคนโอนได้/กาชา · < 18 ซื้อไม่ได้ (ตรวจฝั่ง server) · ยกเลิกต่ออายุเองได้ง่าย · Premium ข้ามกฎความปลอดภัยไม่ได้ (teen-by-default/บล็อก/18+/relay) · key/secret อยู่ใน Worker secrets เท่านั้น
+- **ทางรับเงิน (Kelvin ตัดสิน 2 ธ.ค. 00:22 "เชื่อมผ่าน Stripe" · KOOL #arena-premium-stripe) — แทนข้อความ "Managed Payments หรือ Bisedd" เดิม:**
+  1. Stripe ของ HASHBX ตรง แบบเดียวกับ /delivery ลาวใน repo rrevx (Stripe Checkout คิดสกุลท้องถิ่น · บัตร) · **ไม่ใช้ MoR/Managed Payments** · บัญชี Stripe เดียวกับ rrevx/Bisedd → webhook Arena รับเฉพาะ `metadata.kind = arena_premium` ทิ้ง kind อื่นโดยไม่บันทึก + กันซ้ำด้วย event id
+  2. ผู้ซื้อไทย: พร้อมเพย์ผ่าน Bisedd Pay API + บัตร Stripe · ใบกำกับ ABB ผ่าน Bisedd (HASHBX จด VAT แล้ว) · ต่างประเทศ: บัตร Stripe + ใบเสร็จ Stripe · **ยังไม่เปิด Stripe Tax** (เงิน = Kelvin ตัดสินก่อน)
+  3. คงเดิม: `PREMIUM_SALES_ENABLED=0` · Stripe test mode เท่านั้น · Stripe secret Kelvin ตั้งเองใน Worker (ห้ามลงแชท/repo) · ทุก PR เงิน KOOL `#review` ก่อน merge · ห้าม merge/deploy เอง
+  - test เพิ่ม: event ที่ kind ไม่ใช่ arena_premium ถูกทิ้ง (ไม่เปิดสิทธิ์/ไม่บันทึก)
 - test เส้นเงินครบ: webhook ลายเซ็นปลอม · ซ้ำ · คืนเงิน (ถอนสิทธิ์) · หมดอายุ · โควตาหมด · < 18 · flag ปิด · ห้าม merge/deploy เอง — ต้อง `#review` ผ่าน KOOL + Kelvin สั่ง
 
 ## เฟส 1 เทียบแผนทีละข้อ (#esport-p1 · 1 ธ.ค. 2569)
