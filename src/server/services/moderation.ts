@@ -8,6 +8,7 @@ import type { Ctx } from "../ctx";
 import { all, run, uuid } from "../db";
 import { forbidden, invalid } from "../errors";
 import { disconnectFromRooms } from "./rooms";
+import { rememberServerRooms } from "./room-history";
 
 async function canActOn(ctx: Ctx, serverId: string, target: string): Promise<ServerRole | null> {
   const mine = await requireServerAdmin(ctx, serverId);
@@ -39,6 +40,7 @@ async function channelRooms(ctx: Ctx, serverId: string) {
 export async function banMember(ctx: Ctx, serverId: string, userId: string, reason?: string | null) {
   await canActOn(ctx, serverId, userId);
   await ctx.db.batch([
+    rememberServerRooms(ctx, serverId, userId),
     ctx.db
       .prepare("INSERT INTO server_bans (server_id, user_id, banned_by, reason, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
       .bind(serverId, userId, ctx.userId, reason ?? null, ctx.now()),

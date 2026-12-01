@@ -6,7 +6,7 @@ import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireR
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
 import { consumeEmailToken, requestEmailLink } from "./auth/email";
 import { createSession, destroySession } from "./auth/session";
-import { exportTraffic, recordSessionEnd, recordSessionStart } from "./safety/traffic";
+import { exportTraffic, recordSessionEnd, recordSessionStart, syncSuperAdmin } from "./safety/traffic";
 import { isNewAccount } from "./safety/limits";
 import * as Mod from "./services/moderation";
 import * as Safety from "./services/safety-admin";
@@ -96,6 +96,7 @@ function redirect(location: string, cookies: string[] = []) {
 async function afterLogin(ctx: Ctx, userId: string, next: string, req: Request) {
   const s = await createSession(ctx, userId);
   await recordSessionStart(ctx, s.token, userId, req);
+  await syncSuperAdmin(ctx, userId);
   const me = await getMyProfile({ ...ctx, userId });
   return redirect(me.onboarded_at ? next : `/onboarding?next=${encodeURIComponent(next)}`, sessionCookies(s.token, s.csrf, s.expires));
 }

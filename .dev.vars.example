@@ -27,3 +27,5 @@ DEV_EMAIL_ECHO=1
 # BETA_MODE=1
 # MEDIA_CAPABILITY_URLS=1
 # TRAFFIC_RETENTION_DAYS=90
+# SUPER_ADMIN_EMAILS=you@example.com   (production: ใส่เป็น Secret ใน dashboard)
+# TRAFFIC_PORT_HEADER=x-client-port     (เฉพาะเมื่อมี Transform Rule ใส่ header นี้)

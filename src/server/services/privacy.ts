@@ -1,6 +1,6 @@
 /**
  * PDPA (#esport-safety ข้อ 5): ดาวน์โหลดข้อมูลของฉัน (JSON) + ลบบัญชีเอง · บันทึกคำขอใน data_requests
- * ลบบัญชี = โปรไฟล์/ข้อความ (ห้องที่เป็นสมาชิก + เซิร์ฟเวอร์ที่ถูกแบน)/รูปสำรองใน DO/เซิร์ฟเวอร์ที่เป็นเจ้าของ/ทุกแถวใน D1
+ * ลบบัญชี = โปรไฟล์/ข้อความ (ทุกห้องที่เคยอยู่ ตาม room_history)/รูปสำรองใน DO/เซิร์ฟเวอร์ที่เป็นเจ้าของ/ทุกแถวใน D1
  * เหลือเฉพาะข้อมูลจราจร (traffic_sessions) จนครบกำหนดตามกฎหมาย + บันทึกคำขอ (data_requests)
  */
 import { requireUser } from "../authz";
@@ -8,17 +8,22 @@ import type { Ctx } from "../ctx";
 import { all, first, run, uuid } from "../db";
 import { invalid } from "../errors";
 import { deleteAccount } from "./consent";
+import { roomsEverOf } from "./room-history";
 
-async function roomsOf(ctx: Ctx, uid: string) {
-  return (
-    await all<{ room: string }>(
-      ctx.db,
-      `SELECT 'channel:' || c.id AS room FROM channels c JOIN members m ON m.server_id = c.server_id WHERE m.user_id = ?1
-       UNION SELECT 'channel:' || c.id FROM channels c JOIN server_bans b ON b.server_id = c.server_id WHERE b.user_id = ?1
-       UNION ALL SELECT 'dm:' || thread_id FROM dm_members WHERE user_id = ?1`,
-      uid,
-    )
-  ).map((r) => r.room);
+/** ชื่อห้องสำหรับไฟล์ส่งออก — ไม่ใส่ชื่อ/ข้อมูลของสมาชิกคนอื่น */
+async function roomLabels(ctx: Ctx, rooms: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const room of rooms) {
+    const [kind, id] = room.split(":");
+    if (kind === "channel") {
+      const r = await first<{ s: string; c: string }>(ctx.db, "SELECT s.name AS s, c.name AS c FROM channels c JOIN servers s ON s.id = c.server_id WHERE c.id = ?", id);
+      out[room] = r ? `${r.s} #${r.c}` : "(ห้องถูกลบแล้ว)";
+    } else {
+      const r = await first<{ is_group: number; name: string | null }>(ctx.db, "SELECT is_group, name FROM dm_threads WHERE id = ?", id);
+      out[room] = r?.is_group === 1 ? `กลุ่ม DM${r.name ? `: ${r.name}` : ""}` : "DM";
+    }
+  }
+  return out;
 }
 
 export async function exportMyData(ctx: Ctx) {
@@ -26,17 +31,21 @@ export async function exportMyData(ctx: Ctx) {
   const reqId = uuid();
   await run(ctx.db, "INSERT INTO data_requests (id, user_id, kind, created_at) VALUES (?, ?, 'export', ?)", reqId, uid, ctx.now());
   const q = <T>(sql: string) => all<T>(ctx.db, sql, uid);
-  const rooms = await roomsOf(ctx, uid);
-  const messages: Record<string, unknown[]> = {};
-  for (const room of rooms.slice(0, 200)) {
+  const rooms = await roomsEverOf(ctx, uid);
+  // ข้อความของเราเท่านั้น (ค้นตาม author ในทุกห้องที่เคยอยู่ รวมห้องที่ออก/ถูกเตะ/ถูกแบน/ออกกลุ่ม DM) + ชื่อห้อง/เวลา
+  const messages: { room: string; room_name: string; items: unknown[] }[] = [];
+  const found: [string, unknown[]][] = [];
+  for (const room of rooms.slice(0, 500)) {
     try {
       const ns = ctx.env.CHAT_ROOM;
       const list = await ns.get(ns.idFromName(room)).exportAuthor(uid);
-      if (list.length) messages[room] = list;
+      if (list.length) found.push([room, list]);
     } catch {
       // ห้องที่ไม่เคยเปิด
     }
   }
+  const labels = await roomLabels(ctx, found.map(([r]) => r));
+  for (const [room, items] of found) messages.push({ room, room_name: labels[room], items });
   const consent = await first<Record<string, unknown>>(
     ctx.db,
     "SELECT status, parent_email, consent_version, consent_locale, deadline_at, requested_at, granted_at, withdrawn_at FROM parental_consents WHERE user_id = ?",
@@ -62,7 +71,7 @@ export async function exportMyData(ctx: Ctx) {
     blocks: await q("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?"),
     reports_filed: await q("SELECT target_type, reason, status, created_at FROM reports WHERE reporter_id = ?"),
     feedback: await q("SELECT kind, message, created_at FROM feedback WHERE user_id = ?"),
-    traffic_sessions: await q("SELECT ip, user_agent, started_at, last_seen_at, ended_at FROM traffic_sessions WHERE user_id = ? ORDER BY started_at DESC LIMIT 1000"),
+    traffic_sessions: await q("SELECT ip, src_port, started_at, last_seen_at, ended_at FROM traffic_sessions WHERE user_id = ? ORDER BY started_at DESC LIMIT 1000"),
   };
   await run(ctx.db, "UPDATE data_requests SET completed_at = ? WHERE id = ?", ctx.now(), reqId);
   return data;

@@ -13,6 +13,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import { AppError, invalid, notFound } from "../errors";
 import { disconnectFromRooms } from "./rooms";
+import { rememberAuthorsOf, roomsEverOf } from "./room-history";
 
 export const CONSENT_WINDOW_MS = 14 * 24 * 3600_000;
 const MAX_SENDS = 5;
@@ -224,7 +225,6 @@ async function roomsOf(ctx: Ctx, userId: string): Promise<string[]> {
   const rows = await all<{ room: string }>(
     ctx.db,
     `SELECT 'channel:' || c.id AS room FROM channels c JOIN members m ON m.server_id = c.server_id WHERE m.user_id = ?1
-       UNION SELECT 'channel:' || c.id FROM channels c JOIN server_bans b ON b.server_id = c.server_id WHERE b.user_id = ?1
      UNION ALL SELECT 'dm:' || thread_id FROM dm_members WHERE user_id = ?1`,
     userId,
   );
@@ -233,7 +233,7 @@ async function roomsOf(ctx: Ctx, userId: string): Promise<string[]> {
 
 /** ลบบัญชีและข้อมูลทั้งหมด: ข้อความใน DO, เซิร์ฟเวอร์ที่เป็นเจ้าของ, แถวทั้งหมดใน D1 (ON DELETE CASCADE) */
 export async function deleteAccount(ctx: Ctx, userId: string): Promise<void> {
-  const rooms = await roomsOf(ctx, userId);
+  const rooms = await roomsEverOf(ctx, userId);
   const ns = ctx.env.CHAT_ROOM;
   await Promise.all(
     rooms.map(async (room) => {
@@ -244,6 +244,13 @@ export async function deleteAccount(ctx: Ctx, userId: string): Promise<void> {
       }
     }),
   );
+  // เซิร์ฟเวอร์ที่เป็นเจ้าของจะถูกลบ → จำผู้เขียนคนอื่นไว้ก่อน (ยังดาวน์โหลด/ลบข้อความตัวเองได้)
+  const owned = await all<{ room: string }>(
+    ctx.db,
+    "SELECT 'channel:' || c.id AS room FROM channels c JOIN servers s ON s.id = c.server_id WHERE s.owner_id = ?",
+    userId,
+  );
+  await rememberAuthorsOf(ctx, owned.map((r) => r.room));
   const email = await first<{ email: string | null }>(ctx.db, "SELECT email FROM users WHERE id = ?", userId);
   await ctx.db.batch([
     ctx.db.prepare("DELETE FROM servers WHERE owner_id = ?").bind(userId),

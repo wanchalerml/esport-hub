@@ -6,8 +6,8 @@ import { makeCtx } from "../src/server/ctx";
 import type { Env } from "../src/server/env";
 import { handleApi } from "../src/server/router";
 import { blockedHost, maskProfanity } from "../src/server/safety/filter";
-import { cleanupTraffic, exportTraffic } from "../src/server/safety/traffic";
-import { startDm } from "../src/server/services/dm";
+import { cleanupTraffic, exportTraffic, syncSuperAdmin } from "../src/server/safety/traffic";
+import { createGroupDm, leaveGroupDm, startDm } from "../src/server/services/dm";
 import * as Games from "../src/server/services/games";
 import { guildCreate, guildJoin, signLink } from "../src/server/services/guild";
 import * as Mod from "../src/server/services/moderation";
@@ -16,6 +16,7 @@ import { completeOnboarding } from "../src/server/services/profiles";
 import * as Safety from "../src/server/services/safety-admin";
 import * as S from "../src/server/services/servers";
 import { ageAccount, birthForAge, ctxOf, mkUser } from "./helpers";
+import wranglerRaw from "../wrangler.jsonc?raw";
 
 const ORIGIN = "https://example.com";
 const code = (c: string) => expect.objectContaining({ code: c });
@@ -188,14 +189,16 @@ describe("บัญชีใหม่ / rate limit / 18+", () => {
 });
 
 describe("ข้อมูลจราจร (พ.ร.บ.คอมพิวเตอร์ ม.26)", () => {
-  it("ล็อกอิน = บันทึก IP/UA ต่อ session · logout = เวลาจบ · ลบเมื่อครบ 90 วัน · ส่งออกเฉพาะ super admin", async () => {
+  it("ล็อกอิน = บันทึก IP ต่อ session (ไม่เก็บ UA) · logout = เวลาจบ · append-only · ลบเมื่อครบ 90 วัน · ส่งออกเฉพาะ super admin", async () => {
     const r = await SELF.fetch(`${ORIGIN}/api/auth/email`, { method: "POST", headers: { Origin: ORIGIN }, body: JSON.stringify({ email: "traffic@x.test" }) });
     const { devLink } = (await r.json()) as { devLink: string };
     const v = await SELF.fetch(devLink, { redirect: "manual", headers: { "CF-Connecting-IP": "203.0.113.7", "User-Agent": "TestUA/1.0" } });
     const sid = v.headers.getSetCookie().find((c) => c.startsWith("__Host-eh_sid="))!.split(";")[0].split("=")[1];
     const csrf = v.headers.getSetCookie().find((c) => c.startsWith("__Host-eh_csrf="))!.split(";")[0].split("=")[1];
-    const row = await env.DB.prepare("SELECT t.user_id, t.ip, t.user_agent, t.ended_at FROM traffic_sessions t JOIN users u ON u.id = t.user_id WHERE u.email = 'traffic@x.test'").first<{ user_id: string; ip: string; user_agent: string; ended_at: number | null }>();
-    expect(row).toMatchObject({ ip: "203.0.113.7", user_agent: "TestUA/1.0", ended_at: null });
+    const row = await env.DB.prepare("SELECT t.* FROM traffic_sessions t JOIN users u ON u.id = t.user_id WHERE u.email = 'traffic@x.test'").first<Record<string, unknown> & { user_id: string }>();
+    expect(row).toMatchObject({ ip: "203.0.113.7", src_port: null, ended_at: null });
+    expect(Object.keys(row!)).not.toContain("user_agent");
+    expect(JSON.stringify(row)).not.toContain("TestUA");
     await SELF.fetch(`${ORIGIN}/api/auth/logout`, { method: "POST", headers: { Cookie: `__Host-eh_sid=${sid}`, "x-csrf-token": csrf, Origin: ORIGIN } });
     const ended = await env.DB.prepare("SELECT ended_at FROM traffic_sessions WHERE user_id = ?").bind(row!.user_id).first<{ ended_at: number }>();
     expect(ended!.ended_at).toBeGreaterThan(0);
@@ -206,14 +209,52 @@ describe("ข้อมูลจราจร (พ.ร.บ.คอมพิวเ�
     expect((await exportTraffic(ctxOf(admin), { user_id: row!.user_id })).length).toBe(1);
     expect(await env.DB.prepare("SELECT count(*) AS n FROM admin_audit WHERE action = 'traffic_export'").first<{ n: number }>()).toMatchObject({ n: 1 });
 
-    const at89 = makeCtx(env, null);
-    at89.now = () => Date.now() + 89 * 24 * 3600_000;
-    await cleanupTraffic(at89);
-    expect(await env.DB.prepare("SELECT 1 AS x FROM traffic_sessions WHERE user_id = ?").bind(row!.user_id).first()).not.toBeNull();
-    const at91 = makeCtx(env, null);
-    at91.now = () => Date.now() + 91 * 24 * 3600_000;
-    await cleanupTraffic(at91);
-    expect(await env.DB.prepare("SELECT 1 AS x FROM traffic_sessions WHERE user_id = ?").bind(row!.user_id).first()).toBeNull();
+    // append-only: แก้ IP/เวลาเริ่ม/เวลาจบย้อนหลังไม่ได้ · ลบก่อน 90 วันไม่ได้
+    expect(await rpcErr(() => env.DB.prepare("UPDATE traffic_sessions SET ip = '1.1.1.1' WHERE user_id = ?").bind(row!.user_id).run())).toContain("traffic_append_only");
+    expect(await rpcErr(() => env.DB.prepare("UPDATE traffic_sessions SET started_at = 1 WHERE user_id = ?").bind(row!.user_id).run())).toContain("traffic_append_only");
+    expect(await rpcErr(() => env.DB.prepare("UPDATE traffic_sessions SET ended_at = ended_at + 1 WHERE user_id = ?").bind(row!.user_id).run())).toContain("traffic_append_only");
+    expect(await rpcErr(() => env.DB.prepare("DELETE FROM traffic_sessions WHERE user_id = ?").bind(row!.user_id).run())).toContain("traffic_retention");
+    // แถวเก่า 89 วันยังอยู่ · 91 วันถูกลบ
+    const day = 24 * 3600_000;
+    for (const [ref, age] of [["old89", 89], ["old91", 91]] as const)
+      await env.DB.prepare("INSERT INTO traffic_sessions (id, user_id, session_ref, ip, started_at, last_seen_at, ended_at) VALUES (?, ?, ?, '198.51.100.9', ?, ?, ?)")
+        .bind(crypto.randomUUID(), row!.user_id, ref, Date.now() - (age + 1) * day, Date.now() - age * day, Date.now() - age * day)
+        .run();
+    await cleanupTraffic(makeCtx(env, null));
+    const left = await env.DB.prepare("SELECT session_ref FROM traffic_sessions WHERE user_id = ? ORDER BY started_at").bind(row!.user_id).all<{ session_ref: string }>();
+    expect(left.results.map((r) => r.session_ref)).toEqual(["old89", expect.any(String)]);
+  });
+
+  it("SUPER_ADMIN_EMAILS: ล็อกอินอีเมลนี้ (ยืนยันแล้ว) = super admin อัตโนมัติ + audit · อีเมลไม่ยืนยันไม่ได้", async () => {
+    const cfg = (uid: string | null) => {
+      const c = ctxOf(uid);
+      c.env = { ...c.env, SUPER_ADMIN_EMAILS: " Boss@X.test , other@x.test" } as Env;
+      return c;
+    };
+    const boss = await loginWithIdentity(cfg(null), { provider: "email", email: "boss@x.test", emailVerified: true });
+    expect(await syncSuperAdmin(cfg(null), boss)).toBe(true);
+    expect(await env.DB.prepare("SELECT is_super FROM app_admins WHERE user_id = ?").bind(boss).first()).toMatchObject({ is_super: 1 });
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM admin_audit WHERE action = 'super_admin_granted' AND detail LIKE ?").bind(`%${boss}%`).first()).toMatchObject({ n: 1 });
+    await syncSuperAdmin(cfg(null), boss); // ซ้ำ = ไม่บันทึกซ้ำ
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM admin_audit WHERE action = 'super_admin_granted' AND detail LIKE ?").bind(`%${boss}%`).first()).toMatchObject({ n: 1 });
+    await expect(exportTraffic(cfg(boss), {})).resolves.toBeInstanceOf(Array);
+    // ผ่าน OAuth ที่อีเมลยังไม่ยืนยัน → ไม่ได้
+    const fake = await loginWithIdentity(cfg(null), { provider: "discord", providerAccountId: "d-other", email: "other@x.test", emailVerified: false });
+    expect(await syncSuperAdmin(cfg(null), fake)).toBe(false);
+    // ล็อกอินจริงผ่านลิงก์อีเมล → super อัตโนมัติ (ไม่ตั้ง env ในเทสต์ = ไม่ได้)
+    const r = await SELF.fetch(`${ORIGIN}/api/auth/email`, { method: "POST", headers: { Origin: ORIGIN }, body: JSON.stringify({ email: "nosuper@x.test" }) });
+    await SELF.fetch(((await r.json()) as { devLink: string }).devLink, { redirect: "manual" });
+    const ns = await env.DB.prepare("SELECT a.is_super FROM app_admins a JOIN users u ON u.id = a.user_id WHERE u.email = 'nosuper@x.test'").first();
+    expect(ns).toBeNull();
+  });
+
+  it("ค่าเริ่มต้น production: BETA_MODE=1 · MEDIA_CAPABILITY_URLS=1 · ไม่มีอีเมล super admin ใน repo · keep_vars", () => {
+    const cfg = JSON.parse((wranglerRaw as string).replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1")) as {
+      env: { production: { vars: Record<string, string>; keep_vars: boolean } };
+    };
+    expect(cfg.env.production.vars).toMatchObject({ BETA_MODE: "1", MEDIA_CAPABILITY_URLS: "1" });
+    expect(cfg.env.production.vars.SUPER_ADMIN_EMAILS).toBeUndefined();
+    expect(cfg.env.production.keep_vars).toBe(true);
   });
 });
 
@@ -242,6 +283,62 @@ describe("PDPA: ดาวน์โหลดข้อมูล + ลบบัญ�
     expect(await env.DB.prepare("SELECT 1 AS x FROM traffic_sessions WHERE user_id = ?").bind(me).first()).not.toBeNull();
     const reqs = await env.DB.prepare("SELECT kind, completed_at FROM data_requests WHERE user_id = ? ORDER BY created_at").bind(me).all<{ kind: string; completed_at: number }>();
     expect(reqs.results.map((r) => r.kind)).toEqual(["export", "export", "delete"]);
+  });
+});
+
+describe("PDPA: ข้อความในห้องที่ออกไปแล้ว", () => {
+  it("ถูกเตะ/ออกเอง/ถูกแบนแล้วปลด/ออกกลุ่ม DM/ห้องถูกลบ → ข้อความยังอยู่ในไฟล์ดาวน์โหลด และถูกลบตอนลบบัญชี · ไฟล์ไม่มีข้อความคนอื่น", async () => {
+    const me = await mkUser({ name: "hist_me" });
+    const other = await mkUser({ name: "hist_other" });
+    const kicked = await serverWith(me, other);
+    const left = await serverWith(me, other);
+    const banned = await serverWith(me, other);
+    const gone = await serverWith(me, other);
+    const rooms = [kicked.room, left.room, banned.room, gone.room];
+    for (const r of rooms) {
+      await stub(r).sendMessage(r, me, { content: `ของฉัน ${r}` });
+      await stub(r).sendMessage(r, other, { content: `ความลับคนอื่น ${r}` });
+    }
+    const third = await mkUser();
+    await S.joinDiscoverableServer(ctxOf(third), kicked.server);
+    const g = await createGroupDm(ctxOf(other), [me, third], "ทีม");
+    const dmRoom = `dm:${g}`;
+    await stub(dmRoom).sendMessage(dmRoom, me, { content: "ของฉันใน DM" });
+    await stub(dmRoom).sendMessage(dmRoom, other, { content: "ความลับคนอื่นใน DM" });
+
+    await S.kickMember(ctxOf(kicked.owner), kicked.server, me);
+    await S.leaveServer(ctxOf(me), left.server);
+    await Mod.banMember(ctxOf(banned.owner), banned.server, me, "x");
+    await Mod.unbanMember(ctxOf(banned.owner), banned.server, me);
+    await S.leaveServer(ctxOf(me), gone.server);
+    await S.deleteServer(ctxOf(gone.owner), gone.server);
+    await leaveGroupDm(ctxOf(me), g);
+
+    const data = await exportMyData(ctxOf(me));
+    const msgs = data.messages as { room: string; room_name: string; items: { content: string }[] }[];
+    const text = JSON.stringify(msgs);
+    for (const r of rooms) expect(text).toContain(`ของฉัน ${r}`);
+    expect(text).toContain("ของฉันใน DM");
+    expect(text).not.toContain("ความลับคนอื่น");
+    expect(text).not.toContain("hist_other");
+    expect(msgs.find((m) => m.room === kicked.room)!.room_name).toBe("Safe srv #general");
+    expect(msgs.find((m) => m.room === gone.room)!.room_name).toBe("(ห้องถูกลบแล้ว)");
+    expect(msgs.find((m) => m.room === dmRoom)!.room_name).toBe("กลุ่ม DM: ทีม");
+
+    await deleteMyAccount(ctxOf(me), "DELETE");
+    for (const r of [...rooms, dmRoom]) {
+      expect((await stub(r).exportAuthor(me)).length).toBe(0);
+      expect((await stub(r).exportAuthor(other)).length).toBe(1);
+    }
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM room_history WHERE user_id = ?").bind(me).first()).toMatchObject({ n: 0 });
+  });
+
+  it("เจ้าของลบบัญชี (เซิร์ฟเวอร์ถูกลบตาม) → สมาชิกยังดาวน์โหลดข้อความตัวเองได้", async () => {
+    const me = await mkUser();
+    const { owner, room } = await serverWith(me);
+    await stub(room).sendMessage(room, me, { content: "ข้อความก่อนเซิร์ฟเวอร์หาย" });
+    await deleteMyAccount(ctxOf(owner), "DELETE");
+    expect(JSON.stringify((await exportMyData(ctxOf(me))).messages)).toContain("ข้อความก่อนเซิร์ฟเวอร์หาย");
   });
 });
 

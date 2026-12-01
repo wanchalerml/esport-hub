@@ -3,6 +3,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run, stmt, uuid } from "../db";
 import { forbidden, invalid, notFound } from "../errors";
 import { disconnectFromRooms } from "./rooms";
+import { rememberDmRoom } from "./room-history";
 
 export const GROUP_DM_MAX = 10;
 
@@ -75,6 +76,6 @@ export async function leaveGroupDm(ctx: Ctx, threadId: string) {
   const uid = requireUser(ctx);
   const t = await first<{ is_group: number }>(ctx.db, "SELECT is_group FROM dm_threads WHERE id = ?", threadId);
   if (!t || t.is_group !== 1) throw invalid("not_a_group");
-  await run(ctx.db, "DELETE FROM dm_members WHERE thread_id = ? AND user_id = ?", threadId, uid);
+  await ctx.db.batch([rememberDmRoom(ctx, threadId, uid), ctx.db.prepare("DELETE FROM dm_members WHERE thread_id = ? AND user_id = ?").bind(threadId, uid)]);
   await disconnectFromRooms(ctx, [`dm:${threadId}`], uid);
 }

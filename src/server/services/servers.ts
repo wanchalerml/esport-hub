@@ -12,6 +12,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run, stmt, uuid } from "../db";
 import { forbidden, invalid, notFound } from "../errors";
 import { disconnectFromRooms } from "./rooms";
+import { rememberAuthorsOf, rememberServerRooms } from "./room-history";
 import { assertDailyLimit } from "../safety/limits";
 
 export interface ServerRow {
@@ -184,6 +185,7 @@ export async function updateServer(
 export async function deleteServer(ctx: Ctx, serverId: string) {
   await requireServerOwner(ctx, serverId);
   const rooms = await channelRooms(ctx, serverId);
+  await rememberAuthorsOf(ctx, rooms);
   await run(ctx.db, "DELETE FROM servers WHERE id = ?", serverId);
   await disconnectFromRooms(ctx, rooms, null);
 }
@@ -240,7 +242,7 @@ export async function leaveServer(ctx: Ctx, serverId: string) {
   const role = await serverRole(ctx.db, serverId, uid);
   if (!role) return;
   if (role === "owner") throw forbidden("owner_cannot_leave");
-  await run(ctx.db, "DELETE FROM members WHERE server_id = ? AND user_id = ?", serverId, uid);
+  await ctx.db.batch([rememberServerRooms(ctx, serverId, uid), stmt(ctx.db, "DELETE FROM members WHERE server_id = ? AND user_id = ?", serverId, uid)]);
   await disconnectFromRooms(ctx, await channelRooms(ctx, serverId), uid);
 }
 
@@ -259,7 +261,7 @@ export async function kickMember(ctx: Ctx, serverId: string, userId: string) {
   if (!theirs) return;
   const ok = (mine === "owner" && theirs !== "owner") || (mine === "admin" && theirs === "member");
   if (!ok) throw forbidden();
-  await run(ctx.db, "DELETE FROM members WHERE server_id = ? AND user_id = ?", serverId, userId);
+  await ctx.db.batch([rememberServerRooms(ctx, serverId, userId), stmt(ctx.db, "DELETE FROM members WHERE server_id = ? AND user_id = ?", serverId, userId)]);
   await run(ctx.db, "INSERT INTO mod_log (id, server_id, actor_id, action, target_user, created_at) VALUES (?, ?, ?, 'kick', ?, ?)", uuid(), serverId, ctx.userId, userId, ctx.now());
   await disconnectFromRooms(ctx, await channelRooms(ctx, serverId), userId);
 }
@@ -414,6 +416,7 @@ export async function updateChannel(ctx: Ctx, channelId: string, patch: { name?:
 
 export async function deleteChannel(ctx: Ctx, channelId: string) {
   await requireServerAdmin(ctx, await channelServer(ctx, channelId));
+  await rememberAuthorsOf(ctx, [`channel:${channelId}`]);
   await run(ctx.db, "DELETE FROM channels WHERE id = ?", channelId);
   await disconnectFromRooms(ctx, [`channel:${channelId}`], null);
 }

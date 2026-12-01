@@ -451,6 +451,11 @@ export class ChatRoom extends DurableObject<Env> {
       .map((r) => ({ id: r.id, content: r.content, attachments: r.attachments, sticker_id: r.sticker_id, created_at: r.created_at, edited_at: r.edited_at, deleted_at: r.deleted_at }));
   }
 
+  /** ผู้เขียนทั้งหมดในห้อง (ใช้บันทึกประวัติห้องก่อนลบห้อง/เซิร์ฟเวอร์ → PDPA ตามลบได้) */
+  async authors(): Promise<string[]> {
+    return this.sql.exec<{ a: string }>("SELECT DISTINCT author_id AS a FROM messages LIMIT 10000").toArray().map((r) => r.a);
+  }
+
   /** ลบข้อความทั้งหมดของผู้ใช้ (ลบบัญชี) + ตัด socket */
   async purgeAuthor(userId: string): Promise<number> {
     const n = this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE author_id = ?", userId).toArray()[0]?.n ?? 0;

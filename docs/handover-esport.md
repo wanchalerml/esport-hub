@@ -122,6 +122,10 @@
 - 0a `/games`: CPU คำนวณคะแนน ≈ 0.075 ms/คำขอ (1 โซน 300 เกม) + cache ผลต่อโซน 10 นาที (Cache API ไม่เขียน D1)
 - 0b ลิงก์กิลด์: nonce ใช้ครั้งเดียว (payload v2) · สมาชิกที่ถูกแบนเข้าผ่านลิงก์ไม่ได้
 - migration 0006 · test เพิ่ม 17 ข้อ (`test/safety.test.ts`) รวม 148
+- **#esport-safety-fix (migration 0007, test รวม 152):** CSAM Tool เปิดแล้ว → ทางเลือก A (`MEDIA_CAPABILITY_URLS=1`) + `BETA_MODE=1` เป็นค่าเริ่มต้น production (`keep_vars: true` กัน deploy ทับตัวแปรใน dashboard) ·
+  ข้อมูลจราจรตัด UA เหลือ user id/IP/source port (`TRAFFIC_PORT_HEADER` ถ้าตั้ง)/เวลา + append-only (trigger) · super admin จาก `SUPER_ADMIN_EMAILS` (อีเมลยืนยันแล้ว + audit) ·
+  PDPA: `room_history` จำห้องที่ออก/ถูกเตะ/ถูกแบน/ออกกลุ่ม DM/ห้องถูกลบ (ก่อนลบห้องอ่านรายชื่อผู้เขียนจาก DO) → ดาวน์โหลด/ลบข้อความครบ · ไฟล์ดาวน์โหลดมีแต่ข้อความเรา + ชื่อห้อง/เวลา
+  · หลัง deploy จริง: ตรวจ `/m/*` ได้ `cf-cache-status: HIT` และถูกสแกน ถ้าไม่ → ทางเลือก B (รอ Kelvin อนุมัติ R2)
 
 ## ขีดจำกัด Free ที่ต้องระวัง
 - Workers: 100k คำขอ/วัน **ต่อบัญชี** (รวม Worker ทุกตัวและ Pages Functions ของ rrevx ถ้าอยู่บัญชีเดียวกัน) · **CPU 10 ms/คำขอ** — หน้า SSR ของ Next อาจเกินบางครั้ง (ยังไม่ได้วัดบน Workers จริง) ถ้าเกินบ่อยจะเห็น error 1102
