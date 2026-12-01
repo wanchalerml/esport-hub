@@ -9,6 +9,7 @@ import { Avatar } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
 import type { CallSignal, ServerMsg } from "@/realtime/protocol";
 import { Icon } from "@/components/Icon";
+import { PHONE_ICON } from "@/lib/icon-style";
 
 const STATS_EVERY_MS = 5 * 60_000;
 
@@ -334,7 +335,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       <div className="call-actions">
         {phase === "incoming" ? (
           <>
-            <button className="call-btn ok" onClick={() => void accept()}><Icon name="phone" />{u.accept}</button>
+            <button className="call-btn ok" onClick={() => void accept()}><Icon name={PHONE_ICON} />{u.accept}</button>
             <button
               className="call-btn end"
               onClick={() => {

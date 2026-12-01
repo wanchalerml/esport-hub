@@ -1,6 +1,7 @@
 /** #esport-ui-icons: ไอคอนเส้น SVG ชุดเดียวทั้งแอป แทนอีโมจิบนปุ่ม · ป้าย 5 ภาษา · ไม่มีแอนิเมชันวน */
 import { describe, expect, it } from "vitest";
 import { ICONS } from "../src/lib/icon-data";
+import { ICON_STYLE } from "../src/lib/icon-style";
 import { GUIDE_ICON_LABEL, GUIDE_TOKEN, guidePlain, splitGuide } from "../src/guide/icons";
 import { loadGuide } from "../src/guide/text";
 import { locales as LOCALES } from "../src/i18n/dict";
@@ -30,9 +31,15 @@ describe("ไอคอน UI", () => {
     expect(icon).toContain('aria-hidden="true"');
     expect(src["../src/components/AppShell.tsx"]).toContain("<Icon name={x.icon}");
     const chat = src["../src/app/c/[room]/ChatRoomClient.tsx"];
-    for (const n of ["phone", "video", "camera", "smile", "ellipsis", "send"]) expect(chat).toContain(`name="${n}"`);
+    for (const n of ["PHONE_ICON", "VIDEO_ICON", "ATTACH_ICON", "STICKER_ICON", "SEND_ICON"]) expect(chat).toContain(`name={${n}}`);
+    expect(chat).toContain('name="ellipsis"');
     // ไม่มี aria-label ภาษาอังกฤษ hardcode
     for (const [f, s] of Object.entries(src)) expect(s, f).not.toMatch(/aria-label="back"/);
+  });
+
+  it("ไอคอนวิดีโอ/แนบรูป 3 แบบ (ก/ข/ค) + โทร/ส่ง/สติกเกอร์ชุดเดียวกัน · สลับที่ icon-style.ts", () => {
+    for (const n of ["video-a", "video-b", "video-c", "attach-a", "attach-b", "attach-c", "phone-d", "send-d", "sticker-d"]) expect(ICONS).toHaveProperty(n);
+    expect(ICON_STYLE).toEqual({ video: "a", attach: "a" });
   });
 
   it("ป้ายปุ่มไอคอนมีครบ 5 ภาษา", async () => {
@@ -50,11 +57,11 @@ describe("ไอคอน UI", () => {
       const { u } = await loadDict(l);
       for (const t of Object.values(g.topics))
         for (const s of t.steps) {
-          for (const m of s.matchAll(GUIDE_TOKEN)) expect(GUIDE_ICON_LABEL, `${l}: ${m[0]}`).toHaveProperty(m[1]);
+          for (const m of s.matchAll(GUIDE_TOKEN)) expect(Object.keys(GUIDE_ICON_LABEL), `${l}: ${m[0]}`).toContain(m[1]);
           expect(BUTTON_EMOJI.test(s.replace(/✓/g, "")), `${l}: ${s}`).toBe(false);
           expect(guidePlain(s, u)).not.toMatch(GUIDE_TOKEN);
         }
     }
-    expect(splitGuide("a {phone} b")).toEqual(["a ", { icon: "phone" }, " b"]);
+    expect(splitGuide("a {phone} b")).toEqual(["a ", { token: "phone", icon: "phone-d" }, " b"]);
   });
 });

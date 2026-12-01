@@ -12,6 +12,7 @@ import { csrfToken } from "@/lib/api";
 import type { ServerMsg, VoiceState, VoiceTrack } from "@/realtime/protocol";
 import type { CallConfig } from "@/server/calls/config";
 import { Icon, IconButton } from "@/components/Icon";
+import { VIDEO_ICON } from "@/lib/icon-style";
 
 const STATS_EVERY_MS = 5 * 60_000;
 
@@ -258,7 +259,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus }: Props) {
     <section className="voice">
       <div className="inline" style={{ justifyContent: "space-between" }}>
         <strong className="ilabel"><Icon name="volume-2" size={18} /> {u.voiceRoom} ({count})</strong>
-        {state && <span className="badge ilabel"><Icon name="video" size={14} /> {state.videoTiles}/{state.maxVideoTiles}</span>}
+        {state && <span className="badge ilabel"><Icon name={VIDEO_ICON} size={14} /> {state.videoTiles}/{state.maxVideoTiles}</span>}
       </div>
       {state && count > 0 && (
         <div className="inline" style={{ marginTop: 6 }}>
@@ -301,7 +302,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus }: Props) {
                 setMuted(!muted);
               }}
             />
-            <IconButton name={cam ? "video-off" : "video"} label={cam ? u.camOff : u.camOn} aria-pressed={cam} onClick={() => void toggleCam()} />
+            <IconButton name={cam ? "video-off" : VIDEO_ICON} label={cam ? u.camOff : u.camOn} aria-pressed={cam} onClick={() => void toggleCam()} />
             {canShareScreen() ? (
               <IconButton name="monitor-up" label={screen ? u.stopShare : u.shareScreen} aria-pressed={screen} onClick={() => void toggleScreen()} />
             ) : (
