@@ -2,7 +2,7 @@ import { getDict } from "@/i18n/server";
 import { L } from "./L";
 import { LangSwitch } from "./LangSwitch";
 
-type Tab = "servers" | "dm" | "games" | "discover" | "settings" | "admin" | null;
+type Tab = "chats" | "friends" | "servers" | "games" | "settings" | null;
 
 /** โครงหน้าแอป: หัว + เนื้อหา + เมนูล่าง (มือถือ 384px) */
 export async function AppShell({
@@ -21,14 +21,15 @@ export async function AppShell({
   wide?: boolean;
 }) {
   const { locale, t, u } = await getDict();
+  // เมนูล่างแบบ WhatsApp (#esport-friends): 5 ปุ่ม · Discover อยู่ในหน้าเซิร์ฟเวอร์ · แอดมินอยู่ในตั้งค่า
   const tabs: { key: Exclude<Tab, null>; href: string; label: string; icon: string }[] = [
-    { key: "servers", href: "/home", label: u.navServers, icon: "🏠" },
-    { key: "dm", href: "/dm", label: u.navDm, icon: "💬" },
+    { key: "chats", href: "/home", label: u.navChats, icon: "💬" },
+    { key: "friends", href: "/friends", label: u.navFriends, icon: "👥" },
+    { key: "servers", href: "/servers", label: u.navServers, icon: "🏠" },
     { key: "games", href: "/games", label: u.navGames, icon: "🎮" },
-    { key: "discover", href: "/discover", label: u.navDiscover, icon: "🧭" },
     { key: "settings", href: "/settings", label: u.navSettings, icon: "⚙️" },
   ];
-  if (isAdmin) tabs.push({ key: "admin", href: "/admin", label: u.navAdmin, icon: "🛡️" });
+  void isAdmin;
   return (
     <div className="app">
       <header className="app-top">

@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
+import { listMyBlocks } from "@/server/services/blocks";
+import { isFollowing, peerReadAt } from "@/server/services/chats";
 import { roomInfo } from "@/server/services/directory";
+import { relationWith } from "@/server/services/friends";
 import { listStickerPacks } from "@/server/services/stickers";
 import { ChatRoomClient } from "./ChatRoomClient";
 
@@ -15,6 +18,13 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
   const info = await roomInfo(ctx, room).catch(() => null);
   if (!info) notFound();
   const packs = await listStickerPacks(ctx);
+  // DM 1:1: คู่สนทนา + สถานะเพื่อน + เวลาอ่านล่าสุด (ติ๊กอ่านแล้ว)
+  let peer: { id: string; isFriend: boolean; readAt: number | null; iBlocked: boolean } | null = null;
+  const other = info.kind === "dm" && !info.isGroup ? info.people.find((p) => p.id !== me.id) : undefined;
+  if (other) {
+    const [rel, readAt, blocks] = await Promise.all([relationWith(ctx, other.id).catch(() => null), peerReadAt(ctx, room), listMyBlocks(ctx)]);
+    peer = { id: other.id, isFriend: rel?.relation === "friends", readAt, iBlocked: blocks.some((b) => b.blocked_id === other.id) };
+  }
   return (
     <ChatRoomClient
       u={u}
@@ -23,8 +33,10 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
       sendText={t.send}
       me={me.id}
       info={info}
-      back={info.kind === "channel" ? `/s/${info.serverId}` : "/dm"}
+      back={info.kind === "channel" ? `/s/${info.serverId}` : "/home"}
       packs={packs}
+      peer={peer}
+      following={info.kind === "channel" ? await isFollowing(ctx, room) : false}
     />
   );
 }

@@ -25,6 +25,10 @@ interface Props {
   info: RoomInfo;
   back: string;
   packs: StickerPack[];
+  /** DM 1:1 (#esport-friends): คู่สนทนา + เป็นเพื่อนไหม + เวลาที่อีกฝ่ายอ่านล่าสุด (ติ๊กอ่านแล้ว) */
+  peer?: { id: string; isFriend: boolean; readAt: number | null; iBlocked: boolean } | null;
+  /** ห้องเซิร์ฟเวอร์ที่ปักไว้ในรายการแชท */
+  following?: boolean;
 }
 
 /** ย่อรูปฝั่ง client (≤ 1280px, ≤ 1 MB) ก่อนอัปโหลด — ประหยัดพื้นที่และไม่ต้องมี R2 ก็ทดสอบได้ */
@@ -74,7 +78,11 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
   );
 }
 
-export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs }: Props) {
+export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following }: Props) {
+  const [peerRead, setPeerRead] = useState(peer?.readAt ?? 0);
+  const [menu, setMenu] = useState(false);
+  const [pinned, setPinned] = useState(!!following);
+  const oneToOne = info.kind === "dm" && !info.isGroup;
   const trusted = useMemo(() => new Set(info.trusted), [info.trusted]);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [nsfwOk, setNsfwOk] = useState(() => {
@@ -157,6 +165,9 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           setMsgs((x) => [...m.messages.filter((y) => !x.some((z) => z.id === y.id)), ...x]);
           setMore(m.messages.length >= PAGE);
         } else if (m.t === "presence") setOnline(m.online);
+        else if (m.t === "read") {
+          if (m.user_id !== me) setPeerRead((x) => Math.max(x, m.at));
+        }
         else if (m.t === "typing") {
           setTyping(m.user_id);
           setTimeout(() => setTyping((t) => (t === m.user_id ? null : t)), 4000);
@@ -246,7 +257,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       <header className="app-top">
         <L href={back} className="back" aria-label="back">←</L>
         <h1 className="app-title">
-          {info.title}
+          {oneToOne && peer ? <L href={`/u/${peer.id}`} style={{ color: "inherit", textDecoration: "none" }}>{info.title}</L> : info.title}
           {info.serverName && <span className="help"> · {info.serverName}</span>}
         </h1>
         {canCall && (
@@ -256,11 +267,58 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           </>
         )}
         {info.kind === "channel" && (
+          <button
+            className="btn-sm"
+            aria-pressed={pinned}
+            aria-label={pinned ? u.unfollow : u.follow}
+            title={pinned ? u.unfollow : u.follow}
+            onClick={async () => {
+              const next = !pinned;
+              setPinned(next);
+              await fetch("/api/follows", { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ room: info.room, follow: next }) });
+            }}
+          >
+            📌
+          </button>
+        )}
+        {info.kind === "channel" && (
           <button className="btn-sm" aria-label={u.voiceRoom} aria-pressed={voiceOpen} onClick={() => setVoiceOpen((x) => !x)}>🔊</button>
         )}
         <span className="badge">
           {online.length} {u.online}
         </span>
+        {oneToOne && peer && (
+          <span className="menu">
+            <button className="btn-sm" aria-label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)}>⋯</button>
+            {menu && (
+              <span className="menu-pop" role="menu">
+                <L href={`/u/${peer.id}`} role="menuitem">{u.viewProfile}</L>
+                {peer.isFriend && (
+                  <button
+                    role="menuitem"
+                    onClick={async () => {
+                      if (!confirm(`${u.unfriend}?`)) return;
+                      await fetch(`/api/friends/${peer.id}`, { method: "DELETE", headers: { "x-csrf-token": csrfToken() } });
+                      window.location.reload();
+                    }}
+                  >
+                    {u.unfriend}
+                  </button>
+                )}
+                <button
+                  role="menuitem"
+                  onClick={async () => {
+                    await fetch(`/api/blocks/${peer.id}`, { method: peer.iBlocked ? "DELETE" : "PUT", headers: { "x-csrf-token": csrfToken() } });
+                    window.location.reload();
+                  }}
+                >
+                  {peer.iBlocked ? u.unblock : u.block}
+                </button>
+                <ReportButton u={u} small targetType="user" targetId={peer.id} />
+              </span>
+            )}
+          </span>
+        )}
       </header>
       {info.kind === "dm" && !info.isGroup && (
         <DirectCall ref={call} u={u} room={info.room} peerName={info.title} sendWs={sendWs} bus={bus} />
@@ -283,14 +341,15 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           const mine = m.author_id === me;
           const canDelete = !m.deleted_at && (mine || info.canModerate);
           return (
-            <div key={m.id} className="msg" style={{ opacity: m.deleted_at ? 0.55 : 1 }} onClick={() => setSelected((s) => (s === m.id ? null : m.id))}>
-              <Avatar name={who(m.author_id)} />
+            <div key={m.id} className={mine ? "msg mine" : "msg"} style={{ opacity: m.deleted_at ? 0.55 : 1 }} onClick={() => setSelected((s) => (s === m.id ? null : m.id))}>
+              {!mine && !oneToOne && <Avatar name={who(m.author_id)} />}
               <div className="body">
-                <div className="meta">
-                  {mine ? <strong>{u.you}</strong> : <L href={`/u/${m.author_id}`} style={{ color: "inherit" }}><strong>{who(m.author_id)}</strong></L>} ·{" "}
-                  {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  {m.edited_at && !m.deleted_at && ` · ${u.edited}`}
-                </div>
+                {!mine && !oneToOne && (
+                  <div className="meta">
+                    <L href={`/u/${m.author_id}`} style={{ color: "inherit" }}><strong>{who(m.author_id)}</strong></L>
+                  </div>
+                )}
+                <div className="bubble">
                 {m.deleted_at ? (
                   <em className="help">{deletedText}</em>
                 ) : (
@@ -314,6 +373,17 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                     })}
                   </>
                 )}
+                </div>
+                <div className="stamp">
+                  {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  {m.edited_at && !m.deleted_at && ` · ${u.edited}`}
+                  {mine && oneToOne && !m.deleted_at && (
+                    <span className={m.created_at <= peerRead ? "tick read" : "tick"} aria-label={m.created_at <= peerRead ? u.msgRead : u.msgSent} title={m.created_at <= peerRead ? u.msgRead : u.msgSent}>
+                      {" "}
+                      {m.created_at <= peerRead ? "✓✓" : "✓"}
+                    </span>
+                  )}
+                </div>
                 {selected === m.id && !m.deleted_at && (
                   <div className="acts" onClick={(e) => e.stopPropagation()}>
                     {mine && m.content !== null && (

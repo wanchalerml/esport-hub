@@ -144,15 +144,22 @@ export async function isBlockedBetween(db: D1Database, a: string, b: string): Pr
   ));
 }
 
+export async function areFriends(db: D1Database, a: string, b: string): Promise<boolean> {
+  const [x, y] = a < b ? [a, b] : [b, a];
+  return !!(await first(db, "SELECT 1 AS x FROM friendships WHERE user_a = ? AND user_b = ?", x, y));
+}
+
 /**
  * teen-by-default:
  * - บล็อกกันฝั่งใดฝั่งหนึ่ง → ไม่ได้
+ * - เป็นเพื่อนกัน (#esport-friends · ผู้เยาว์เป็นเพื่อนได้เฉพาะผ่านลิงก์/QR ของตัวเองหรือเซิร์ฟเวอร์เดียวกัน) → ได้
  * - อยู่เซิร์ฟเวอร์เดียวกัน → ได้
  * - ไม่รู้จักกัน → ได้เฉพาะ ผู้ใหญ่ → ผู้ใหญ่ที่เปิดรับ DM คนแปลกหน้า (teen ไม่มีทางเปิดได้ และ teen ทักคนแปลกหน้าไม่ได้)
  */
 export async function canDm(db: D1Database, from: string, to: string, now: number): Promise<boolean> {
   if (from === to) return false;
   if (await isBlockedBetween(db, from, to)) return false;
+  if (await areFriends(db, from, to)) return true;
   if (await sharesServer(db, from, to)) return true;
   const [a, b] = await Promise.all([safetyOf(db, from), safetyOf(db, to)]);
   if (!a || !b) return false;

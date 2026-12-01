@@ -1,4 +1,7 @@
 import { AppShell } from "@/components/AppShell";
+import { L } from "@/components/L";
+import { myFriendPolicy } from "@/server/services/friends";
+import { FriendPolicy } from "./FriendPolicy";
 import { LangSwitch } from "@/components/LangSwitch";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
@@ -15,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const { u, t, locale } = await getDict();
   const { ctx, me } = await requirePage("/settings");
-  const [zones, blocks, reports, catalog, mine] = await Promise.all([listZones(ctx), listMyBlocks(ctx), listMyReports(ctx), listCatalog(ctx), myGames(ctx)]);
+  const [zones, blocks, reports, catalog, mine, policy] = await Promise.all([listZones(ctx), listMyBlocks(ctx), listMyReports(ctx), listCatalog(ctx), myGames(ctx), myFriendPolicy(ctx)]);
   return (
     <AppShell title={u.navSettings} tab="settings" isAdmin={me.is_app_admin}>
       <GamePrefs u={u} catalog={catalog.map((g) => ({ id: g.id, name: g.name }))} playing={mine.playing} favorites={mine.favorites} />
@@ -33,7 +36,15 @@ export default async function SettingsPage() {
         <LangSwitch locale={locale} label={t.language} wide />
         {locale !== "th" && locale !== "en" && <p className="help" style={{ margin: 0 }}>{t.langNote}</p>}
       </section>
+      <section className="card stack" style={{ marginTop: 12 }}>
+        <FriendPolicy u={u} initial={policy} />
+      </section>
       <SafetySettings u={u} />
+      {me.is_app_admin && (
+        <L href="/admin" className="btn" style={{ marginTop: 12 }}>
+          🛡️ {u.adminPanel}
+        </L>
+      )}
     </AppShell>
   );
 }

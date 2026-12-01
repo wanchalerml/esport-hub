@@ -33,6 +33,8 @@ import {
   type RequestState,
 } from "./http";
 import { blockUser, listMyBlocks, unblockUser } from "./services/blocks";
+import * as F from "./services/friends";
+import { listChats, setFollow } from "./services/chats";
 import { invitePreview, listContacts, usageReport } from "./services/directory";
 import * as Calls from "./services/calls";
 import * as Games from "./services/games";
@@ -267,6 +269,26 @@ on("GET", "/api/servers/:id/channels", async (st, _r, p) => json(await S.listCha
 on("POST", "/api/servers/:id/channels", async (st, req, p) => json({ id: await S.createChannel(st.ctx, p.id, await body(req)) }, 201));
 on("PATCH", "/api/channels/:id", async (st, req, p) => (await S.updateChannel(st.ctx, p.id, await body(req)), ok()));
 on("DELETE", "/api/channels/:id", async (st, _r, p) => (await S.deleteChannel(st.ctx, p.id), ok()));
+
+// ───────── เพื่อน + รายการแชท (#esport-friends) ─────────
+on("GET", "/api/chats", async (st) => json(await listChats(st.ctx)));
+on("PUT", "/api/follows", async (st, req) => {
+  const b = await body<{ room: string; follow: boolean }>(req);
+  await setFollow(st.ctx, String(b.room ?? ""), b.follow !== false);
+  return ok();
+});
+on("GET", "/api/friends", async (st) =>
+  json({ friends: await F.listFriends(st.ctx), requests: await F.listFriendRequests(st.ctx), link: await F.myFriendLink(st.ctx), policy: await F.myFriendPolicy(st.ctx) }),
+);
+on("GET", "/api/friends/search", async (st, req) => json(await F.searchPeople(st.ctx, new URL(req.url).searchParams.get("q") ?? "")));
+on("POST", "/api/friends/requests", async (st, req) => json(await F.sendFriendRequest(st.ctx, await body(req))));
+on("POST", "/api/friends/requests/:id/accept", async (st, _r, p) => json({ threadId: await F.acceptFriendRequest(st.ctx, p.id) }));
+on("POST", "/api/friends/requests/:id/decline", async (st, _r, p) => (await F.declineFriendRequest(st.ctx, p.id), ok()));
+on("POST", "/api/friends/requests/:id/cancel", async (st, _r, p) => (await F.cancelFriendRequest(st.ctx, p.id), ok()));
+on("DELETE", "/api/friends/:uid", async (st, _r, p) => (await F.unfriend(st.ctx, p.uid), ok()));
+on("POST", "/api/friends/link/rotate", async (st) => json(await F.rotateFriendLink(st.ctx)));
+on("PUT", "/api/friends/link", async (st, req) => json(await F.setFriendLinkEnabled(st.ctx, (await body<{ enabled: boolean }>(req)).enabled === true)));
+on("PUT", "/api/me/friend-policy", async (st, req) => (await F.setFriendPolicy(st.ctx, String((await body<{ policy: string }>(req)).policy ?? "")), ok()));
 
 // ───────── DM / บล็อก ─────────
 on("GET", "/api/dms", async (st) => json(await listMyDms(st.ctx)));

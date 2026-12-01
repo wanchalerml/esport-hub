@@ -366,7 +366,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
             onClick={run(async () => {
               if (!confirm(`${u.leaveServer}?`)) return;
               await api(`/api/servers/${server.id}/leave`, { method: "POST" });
-              window.location.href = "/home";
+              window.location.href = "/servers";
             })}
           >
             {u.leaveServer}
@@ -379,7 +379,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
             onClick={run(async () => {
               if (!confirm(u.confirmDelete)) return;
               await api(`/api/servers/${server.id}`, { method: "DELETE" });
-              window.location.href = "/home";
+              window.location.href = "/servers";
             })}
           >
             {u.deleteServer}

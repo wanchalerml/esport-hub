@@ -19,7 +19,7 @@ export default async function AdminPage() {
   if (!me.is_app_admin) notFound();
   const [open, reviewing, usage, media] = await Promise.all([reviewQueue(ctx, "open"), reviewQueue(ctx, "reviewing"), usageReport(ctx), mediaReport(ctx)]);
   return (
-    <AppShell title={u.navAdmin} tab="admin" isAdmin>
+    <AppShell title={u.navAdmin} tab="settings" isAdmin>
       <AdminSafety
         u={u}
         feedback={(await Safety.feedbackQueue(ctx)) as never}
