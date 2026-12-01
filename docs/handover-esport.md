@@ -86,6 +86,16 @@
   2. ผู้ซื้อไทย: พร้อมเพย์ผ่าน Bisedd Pay API + บัตร Stripe · ใบกำกับ ABB ผ่าน Bisedd (HASHBX จด VAT แล้ว) · ต่างประเทศ: บัตร Stripe + ใบเสร็จ Stripe · **ยังไม่เปิด Stripe Tax** (เงิน = Kelvin ตัดสินก่อน)
   3. คงเดิม: `PREMIUM_SALES_ENABLED=0` · Stripe test mode เท่านั้น · Stripe secret Kelvin ตั้งเองใน Worker (ห้ามลงแชท/repo) · ทุก PR เงิน KOOL `#review` ก่อน merge · ห้าม merge/deploy เอง
   - test เพิ่ม: event ที่ kind ไม่ใช่ arena_premium ถูกทิ้ง (ไม่เปิดสิทธิ์/ไม่บันทึก)
+- **เอกสาร/บัญชีผ่าน Bisedd (#esport-premium-bisedd · Kelvin 2 ธ.ค. 00:44 "ใช้ระบบ Stripe ผ่าน bisedd ได้เลย เชื่อมไว้แล้ว")**
+  - Stripe ของ HASHBX เชื่อมกับ Bisedd org RREVX แล้วทั้งโหมดทดสอบและจริง → Bisedd ซิงก์การชำระเงินจาก Stripe แล้วออกเอกสารเอง · **Arena ไม่สร้างใบกำกับ/ใบเสร็จเอง และไม่เรียก API เอกสารของ Bisedd**
+  - Checkout ต้องมีข้อมูลพอให้ Bisedd ออกเอกสาร: line item ชื่อแพ็กชัด ราคารวม VAT · Stripe เก็บอีเมลผู้ซื้อ · metadata `kind=arena_premium` + `plan` + arena user id เท่านั้น (ไม่ใส่ข้อมูลส่วนตัวเกินจำเป็น)
+  - พร้อมเพย์ผ่าน Bisedd Pay API คงเดิม · ที่เหลือคงเดิม: `PREMIUM_SALES_ENABLED=0` · test mode · webhook กันซ้ำ event id + ทิ้ง kind อื่น (rrevx delivery ใช้บัญชีเดียวกัน) · KOOL `#review` + Kelvin สั่งก่อน merge
+  - ตอนทดสอบ test mode: ตรวจว่ารายการขึ้นใน Bisedd โหมดทดสอบ (แชทแผนช่วยตรวจ)
+- **ราคา/ชื่อรายการ/เลขเอกสาร (#esport-premium-bisedd-2 · Kelvin ตัดสิน 2 ธ.ค. 00:52) — แทนข้อ "สกุลท้องถิ่น/สกุลอื่น" ด้านบน:**
+  - ราคาเป็น **THB อย่างเดียว** ทั้งไทยและต่างประเทศ (บัตรต่างประเทศจ่าย THB) · ไม่มีตัวตั้งค่าสกุลอื่น · หน้าซื้อแสดงราคาบาท (ภาษาอื่นแสดง "THB" + หมายเหตุว่าธนาคารผู้ออกบัตรแปลงค่าเงิน)
+  - แยกรายได้ใน Bisedd ด้วยชื่อรายการ (แบบรายรับ Lumivara) → ชื่อ Stripe Product/line item ขึ้นต้น `AaiixZ Arena – ` ทุกตัว ชื่อคงที่ ไม่ใส่ชื่อผู้ใช้/เซิร์ฟเวอร์: `AaiixZ Arena – Arena Plus (1 เดือน)` · `AaiixZ Arena – Streamer Pack (100 ชม.-คนดู)` · `AaiixZ Arena – Server Boost (1 เดือน)` · พร้อมเพย์ผ่าน Bisedd Pay API ใช้ชื่อรายการเดียวกัน
+  - **เลขเอกสาร: Arena ไม่ออก/ไม่แตะเลขเอกสารใด ๆ** ผู้ทำบัญชีออกเลขเองใน Bisedd
+  - test เพิ่ม: ชื่อ line item ทุกแผนขึ้นต้น "AaiixZ Arena – " และไม่มีข้อมูลผู้ใช้ · currency = thb เสมอ · metadata มีแค่ kind/plan/user id
 - test เส้นเงินครบ: webhook ลายเซ็นปลอม · ซ้ำ · คืนเงิน (ถอนสิทธิ์) · หมดอายุ · โควตาหมด · < 18 · flag ปิด · ห้าม merge/deploy เอง — ต้อง `#review` ผ่าน KOOL + Kelvin สั่ง
 
 ## เฟส 1 เทียบแผนทีละข้อ (#esport-p1 · 1 ธ.ค. 2569)
