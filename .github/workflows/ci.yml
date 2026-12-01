@@ -29,10 +29,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm exec playwright install --with-deps chromium webkit firefox
       - run: pnpm build:cf
-      - run: pnpm exec playwright test --project=webkit e2e/push.e2e.ts --grep "384px th" --retries=0 --workers=1
-        env: { CI: "1", E2E_DEBUG: "1" }
+      - run: pnpm e2e
+        env: { CI: "1" }
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: e2e-results, path: test-results, retention-days: 7 }

@@ -87,6 +87,16 @@ describe("Web Push crypto", () => {
   });
 });
 
+describe("service worker", () => {
+  it("มีตัวจัดการ push + notificationclick · เปิดเฉพาะ URL ในแอป · ไม่แสดงรูปจากข้อความ", () => {
+    const sw = Object.values(import.meta.glob("../public/sw.js", { query: "?raw", import: "default", eager: true }) as Record<string, string>)[0];
+    expect(sw).toContain('addEventListener("push"');
+    expect(sw).toContain('addEventListener("notificationclick"');
+    expect(sw).toContain('d.url.startsWith("/")');
+    expect(sw).not.toMatch(/image:\s/);
+  });
+});
+
 describe("การแจ้งเตือน", () => {
   it("ลงทะเบียนอุปกรณ์: ตรวจ endpoint/keys · ไม่มีคีย์ VAPID = enabled false", async () => {
     const ctx = ctxOf(await mkUser());

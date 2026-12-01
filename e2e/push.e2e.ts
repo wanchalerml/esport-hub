@@ -8,15 +8,9 @@ const dm = () => `/c/${encodeURIComponent((JSON.parse(readFileSync(`${STATE}/dat
 
 for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
   test(`หน้าแจ้งเตือน 384px ${locale}`, async ({ browser }) => {
-    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 384, height: 830 }, storageState: `${STATE}/nok.json` });
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/nok.json` });
     await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
     const page = await ctx.newPage();
-    if (process.env.E2E_DEBUG) {
-      page.on("framenavigated", (f) => f === page.mainFrame() && console.log(`[nav] ${f.url()}`));
-      page.on("console", (m) => console.log(`[console:${m.type()}] ${m.text()}`));
-      page.on("pageerror", (e) => console.log(`[pageerror] ${e.message}`));
-      page.on("response", (r) => r.status() >= 300 && console.log(`[resp ${r.status()}] ${r.url()}`));
-    }
     let asked = false;
     await page.exposeFunction("__asked", () => (asked = true));
     await page.addInitScript(() => {
@@ -34,7 +28,7 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
 
 for (const [w, h] of [[1366, 768], [375, 812]] as const) {
   test(`ปิดเสียงแชท ${w}`, async ({ browser }) => {
-    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: w, height: h }, storageState: `${STATE}/nok.json` });
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: w, height: h }, storageState: `${STATE}/nok.json` });
     const page = await ctx.newPage();
     await page.goto(dm());
     await page.waitForSelector(".composer textarea");
@@ -54,3 +48,4 @@ for (const [w, h] of [[1366, 768], [375, 812]] as const) {
     await ctx.close();
   });
 }
+

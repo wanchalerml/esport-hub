@@ -90,7 +90,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       });
 
       test("onboarding", async ({ browser }) => {
-        const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport, storageState: `${STATE}/new.json` });
+        const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport, storageState: `${STATE}/new.json` });
         await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
         const page = await ctx.newPage();
         await page.goto("/onboarding");
@@ -100,7 +100,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
 
       test("หน้าหลังล็อกอิน + ห้องแชท + ห้องเสียง + แอดมิน", async ({ browser }) => {
         const d = data();
-        const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport, storageState: `${STATE}/nok.json` });
+        const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport, storageState: `${STATE}/nok.json` });
         await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
         const page = await ctx.newPage();
         const room = (r: string) => `/c/${encodeURIComponent(r)}`;
@@ -133,7 +133,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
 
 test("คีย์บอร์ด: Enter ส่ง · Shift+Enter ขึ้นบรรทัด (คอม)", async ({ browser }) => {
   const d = data();
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: SIZES["1366"], storageState: `${STATE}/nok.json` });
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: SIZES["1366"], storageState: `${STATE}/nok.json` });
   const page = await ctx.newPage();
   await page.goto(`/c/${encodeURIComponent(d.group)}`);
   const box = page.locator(".composer textarea");
