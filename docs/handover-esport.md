@@ -58,6 +58,25 @@
 7. อีเมล: Resend → Add domain `arena.aaiixz.com` → เพิ่มเฉพาะ record ที่ Resend ให้ (`resend._domainkey.arena`, `send.arena`) — ไม่แตะ MX/SPF ของ aaiixz.com
 8. ถอนการผูก: Worker → Settings → Domains & Routes → ลบ custom domain (Cloudflare ลบเฉพาะ record ของ arena)
 
+## ⏭️ งานค้าง ส่งต่อแชท DEV ใหม่ (2 ธ.ค. 2569 · context แชทเดิมเต็ม)
+สถานะ main = 7ed8ac3 (รวม #1–#11) · migration ล่าสุด 0010 · test 202 · ทุก PR แตกจาก main ล่าสุด migration ต่อ 0011 · ห้าม merge/deploy เอง (ต้อง #esport-merge-okN จาก Kelvin) · 5 ภาษา + 384px + test สิทธิ์/วัยรุ่น/บล็อก + E2E · Workers Free (วัด CPU/คำขอ) · อัปเดตไฟล์นี้ทุก PR · รายงาน items to "Esport Hub แผน" (วางที่: AaiixZ Arena แผน v5)
+
+**#esport-discordlike (Kelvin 2 ธ.ค. 00:01 "ทำทั้งหมด") — แยก PR ตามลำดับ รายงาน #esport-discordlike-rA..rF**
+- **PR-A Web Push**: VAPID (secret ใน Worker: `VAPID_PUBLIC_KEY` var + `VAPID_PRIVATE_KEY` secret + `VAPID_SUBJECT` mailto · บอก Kelvin วิธีสร้างด้วย `npx web-push generate-vapid-keys` ในเครื่องตัวเอง) · ขอสิทธิ์หลังผู้ใช้กดเท่านั้น · แจ้ง DM/กลุ่ม/@แท็ก/คำขอเพื่อน/สายเข้า · ห้องเซิร์ฟเวอร์ค่าเริ่มต้น = เฉพาะ @แท็ก · ปิดเสียงต่อแชท · ไม่แสดงรูป + ตั้งซ่อนข้อความบนจอล็อกได้ · ส่งรวบผ่าน DO alarm ≤ 50 subrequest/ครั้ง (ห้าม Queues) · ลบ subscription 404/410 · iPhone ต้องติดตั้งแอปก่อน (แจ้งใน UI)
+- **PR-B** ตอบกลับ (อ้างข้อความ) · reaction อีโมจิ · @แท็ก (สมาชิกห้อง + @everyone/@here เฉพาะแอดมิน) · ปักหมุด (แอดมิน/คู่ DM) + รายการหมุด · แท็กคนที่บล็อกเรา/วัยรุ่นคนแปลกหน้า = ไม่แจ้ง
+- **PR-C** ห้องเสียงเข้าออกได้ตลอด: รายชื่อใต้ชื่อห้อง (พูด/ปิดไมค์) · กดเข้าทันที · แถบค้างล่างจอ · เอาคนเงียบนานออก · SFU จริง (REALTIME_APP_* ตั้งแล้ว 2 ธ.ค. 00:06) · นับเพดาน GB เดิม · **เพิ่มสายในกลุ่ม DM ด้วย** (ตอนนี้กลุ่มยังโทรไม่ได้ · แชร์จอกลุ่ม DM ค้างมาจาก #esport-screenshare)
+- **PR-D** กระทู้แตกจากข้อความ + ห้องฟอรัม (โพสต์หัวข้อ + แท็ก) · สิทธิ์ตามห้องแม่ · เก็บใน DO
+- **PR-E** กิจกรรม: ปุ่ม "สนใจ" + จำนวน + แจ้งเตือนก่อนเริ่ม (cron รายชั่วโมงเดิม/DO alarm ไม่เพิ่ม trigger) · โพล 2–10 ตัวเลือก เดี่ยว/หลาย หมดเวลา ผลสด · ห้ามเงิน/รางวัลเงิน/พนัน
+- **PR-F** ยศตั้งเอง (ชื่อ/สี/ลำดับ) + สิทธิ์ต่อห้อง/หมวด (เห็น/โพสต์/จัดการ/เข้าห้องเสียง) — ยศข้าม teen-by-default/บล็อก/18+ ไม่ได้ · หน้ากฎกลุ่มก่อนเข้า (กดยอมรับ บันทึกเวอร์ชัน) · ค้นหาข้อความ (FTS ใน DO ต่อห้อง + ค้นทั้งเซิร์ฟเวอร์จำกัด subrequest · ไม่คืนข้อความซ่อน/ห้องไม่มีสิทธิ์) · หมวดพับได้ + ลากเรียง · slowmode 5 วิ–6 ชม.
+- เสร็จครบ: รัน `scripts/guide-shots.mjs` ใหม่ + เพิ่มหัวข้อคู่มือ (รวมแชร์จอ)
+
+**#esport-live-embed PR-S (ทำต่อจาก PR-A) รายงาน #esport-live-embed-r1**
+- เชื่อมช่อง: Twitch OAuth (ยืนยันเจ้าของ · ใช้ `TWITCH_CLIENT_ID/SECRET` ตัวเดียวกับหน้าเกม) · **YouTube: ห้ามขอ youtube.readonly** → ยืนยันเจ้าของด้วยรหัสสั้นในคำอธิบายช่องชั่วคราว ตรวจด้วย API key ฟรี (channels.list · secret `YOUTUBE_API_KEY`) · Google OAuth คง openid/email/profile เท่านั้น · TikTok = ลิงก์โปรไฟล์อย่างเดียว
+- สถานะไลฟ์: Twitch EventSub webhook (stream.online/offline) + ตรวจลายเซ็น (`TWITCH_EVENTSUB_SECRET`) · YouTube ห้าม search API → วิธีประหยัด (เช่น RSS/feeds ของช่อง หรือ videos.list เฉพาะช่องที่เชื่อม ผ่าน cron เดิม ≤ 40 ภายนอก/รอบ) อธิบายในรายงาน
+- ป้าย 🔴 ที่โปรไฟล์/รายชื่อสมาชิก/ห้องเซิร์ฟเวอร์ (แอดมินเลือกห้องประกาศ)/หน้าเกม · player ฝัง (parent=arena.aaiixz.com · CSP frame-src เฉพาะ player.twitch.tv + www.youtube-nocookie.com) · TikTok = ลิงก์ออก
+- ความปลอดภัย: ป้ายไลฟ์ของวัยรุ่นเห็นเฉพาะเพื่อน/เซิร์ฟเวอร์เดียวกัน · รายงานไลฟ์ได้ · ไม่โชว์ mature ให้วัยรุ่น · ยกเลิกเชื่อม = ลบโทเคนทันที · อัปเดตร่าง /privacy (Twitch/YouTube เป็นผู้รับข้อมูลเมื่อผู้ใช้เลือกเชื่อม · ข้อเท็จจริงเท่านั้น) + legal-pack
+- Premium/Go Live ในแอป = ยังไม่ทำ รอ #อนุญาต
+
 ## เฟส 1 เทียบแผนทีละข้อ (#esport-p1 · 1 ธ.ค. 2569)
 | # | ข้อในแผน | สถานะ | หน้า / ที่อยู่ |
 | --- | --- | --- | --- |
