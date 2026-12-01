@@ -1,10 +1,10 @@
-import { LOGO_ALT, LOGO_SRC } from "@/lib/logo";
+import { LOGO_ALT, logoSrc } from "@/lib/logo";
 
-/** โลโก้แอป (#esport-logo) */
+/** โลโก้แอป (#esport-logo-banner) — เลือกระดับรายละเอียดตามขนาด */
 export function Logo({ size = 32, className, decorative }: { size?: number; className?: string; decorative?: boolean }) {
   return (
     <img
-      src={LOGO_SRC}
+      src={logoSrc(size)}
       alt={decorative ? "" : LOGO_ALT}
       width={size}
       height={size}

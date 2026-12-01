@@ -16,6 +16,7 @@ const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/icons/arena-icon-sm.svg", type: "image/svg+xml" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
     apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" },
