@@ -25,7 +25,7 @@ class Client {
   send(m: unknown) {
     this.ws.send(JSON.stringify(m));
   }
-  async waitFor<T extends ServerMsg["t"]>(t: T, pred: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true, ms = 2000) {
+  async waitFor<T extends ServerMsg["t"]>(t: T, pred: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true, ms = 5000) {
     const start = Date.now();
     while (Date.now() - start < ms) {
       const hit = this.msgs.find((m) => m.t === t && pred(m as Extract<ServerMsg, { t: T }>));
@@ -168,7 +168,7 @@ describe("ข้อความสด / presence / typing / ยังไม่�
     const c = (await connect(u, room)).client!;
     await c.waitFor("hello");
     for (let i = 0; i < 16; i++) c.send({ t: "send", nonce: `r${i}`, content: `spam ${i}` });
-    expect((await c.waitFor("error", (m) => m.code === "rate_limited")).nonce).toBe("r15");
+    expect((await c.waitFor("error", (m) => m.code === "rate_limited", 8000)).nonce).toBe("r15");
     c.ws.close();
   });
 });

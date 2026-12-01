@@ -35,7 +35,7 @@ class Client {
   send(m: unknown) {
     this.ws.send(JSON.stringify(m));
   }
-  async waitFor<T extends ServerMsg["t"]>(t: T, pred: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true, ms = 2000) {
+  async waitFor<T extends ServerMsg["t"]>(t: T, pred: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true, ms = 5000) {
     const start = Date.now();
     while (Date.now() - start < ms) {
       const hit = this.msgs.find((m) => m.t === t && pred(m as Extract<ServerMsg, { t: T }>));

@@ -358,6 +358,18 @@ describe("เบต้าปิด + ร่างกฎหมาย + แจ้�
     expect((await Safety.waitlistSummary(ctxOf(admin))).total).toBeGreaterThanOrEqual(1);
   });
 
+  it("BETA_MODE: super admin (SUPER_ADMIN_EMAILS) คนแรกสมัครได้โดยไม่ต้องมีโค้ด แล้วสร้างโค้ดเชิญได้ · คนทั่วไปยังต้องมีโค้ด", async () => {
+    const prod: Env = { ...env, BETA_MODE: "1", SUPER_ADMIN_EMAILS: "first-boss@x.test" };
+    const boss = await loginWithIdentity(makeCtx(prod, null), { provider: "email", email: "first-boss@x.test", emailVerified: true });
+    await syncSuperAdmin(makeCtx(prod, null), boss);
+    await completeOnboarding(makeCtx(prod, boss), { birth_date: "1990-01-01", country_zone: "th", username: "first_boss" });
+    const c = await Safety.createBetaCode(makeCtx(prod, boss), { max_uses: 5 });
+    expect(c).toMatch(/^BETA-/);
+    const other = await loginWithIdentity(makeCtx(prod, null), { provider: "email", email: "not-boss@x.test", emailVerified: true });
+    await syncSuperAdmin(makeCtx(prod, null), other);
+    await expect(completeOnboarding(makeCtx(prod, other), { birth_date: "1990-01-01", country_zone: "th", username: "not_boss" })).rejects.toEqual(code("beta_code_required"));
+  });
+
   it("onboarding ผ่าน API ต้องยอมรับร่างกฎหมาย → บันทึกเวอร์ชัน", async () => {
     const u = await mkUser({ onboard: false });
     const h = await headers(u);
