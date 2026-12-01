@@ -11,7 +11,7 @@
 | 4 | Durable Object `ChatRoom` (SQLite + WebSocket Hibernation) 1 ตัว/ห้อง: ข้อความสด, presence, typing, ยังไม่อ่าน | ✅ |
 | 5 | Auth ทำเอง: Google + Discord OAuth (state + PKCE) + ลิงก์อีเมล · cookie HttpOnly + CSRF | ✅ โค้ด · ⏳ รอ Kelvin ใส่ client/secret |
 | 6 | R2 รูปแนบ + สติกเกอร์ | ✅ โค้ด + test (miniflare) · ⏳ R2 ยังไม่เปิดบนบัญชี |
-| 7 | Test | ✅ 119 ข้อผ่าน (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6 + เฟส 1 8 + โทร 12) |
+| 7 | Test | ✅ 131 ข้อผ่าน (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6 + เฟส 1 8 + โทร 13 + เกม/LFG/กิลด์ 11) |
 | 8 | Preview workers.dev | ⏳ sandbox เข้า api.cloudflare.com ไม่ได้ → ตั้ง GitHub Actions แล้ว รอ secret |
 | name | #esport-name: ชื่อ AaiixZ Arena + env production arena.aaiixz.com (ยังไม่ผูก) + cookie host-only + CSP/CORS | ✅ test 6 ข้อ |
 | age | #esport-age: MIN_AGE 13 + ยินยอมผู้ปกครองไทย 13–19 + ถอน + ลบ 14 วัน | ✅ `migrations/0002_parental_consent.sql` + test 16 ข้อ |
@@ -98,6 +98,24 @@
 3. ถ้าขั้น 1–2 ขอผูกบัตร/อัปเกรดแพ็กเกจ → **หยุด** แล้วตัดสินเอง (ฟรี 1,000 GB/เดือน แล้ว $0.05/GB · Workers ยังเป็น Free)
 4. **แจ้งเตือนบิล $50 / $90**: dashboard → Manage Account → Notifications → Add → Billing → "Usage Based Billing" → เลือกบริการ Realtime/Calls → ตั้งเกณฑ์ 2,000 GB (≈ $50) และ 2,800 GB (≈ $90) ส่งเข้าอีเมล Kelvin (ชื่อเมนูอาจต่างเล็กน้อย — ยังไม่ได้ตรวจกับบัญชีจริง)
 5. (แนะนำ) `CF_ANALYTICS_TOKEN` สิทธิ์ Account Analytics: Read + `CF_ACCOUNT_ID` → มิเตอร์ใช้ยอดเรียกเก็บจริงของ Cloudflare คู่กับยอดที่ client วัด (ใช้ค่ามากกว่า)
+
+## เฟส 3 เกมยอดนิยม + หาทีม + กิลด์ Lumivara (#esport-p3)
+| # | งาน | สถานะ | ที่อยู่ |
+| --- | --- | --- | --- |
+| 0 | มิเตอร์ GB ปลอมค่าไม่ได้: ไบต์ที่ client รายงาน ≤ บิตเรตรับสูงสุด × เวลาในสาย/ห้อง × จำนวนสตรีม (+25%) · มี `CF_ANALYTICS_TOKEN` → ตัดวิดีโอตามยอด Cloudflare (client = ตัวเตือน) | ✅ test | DO `addStats`, `meter.enforcementBytes` |
+| 1 | `/games` อันดับต่อโซน: 60% กิจกรรมสมาชิก 7 วัน + 25% Twitch + 15% Steam · โซน > 5,000 คน สมาชิก 80% · น้ำหนักตั้งได้ `GAME_SCORE_WEIGHTS` | ✅ | `games/score.ts` (คำนวณตอนเปิดหน้า ไม่เขียน D1) |
+| 2 | กำลังเล่น + เกมโปรด (`/settings`) · ผูกเซิร์ฟเวอร์กับเกม · นับข้อความ/คนเข้ากลุ่ม/LFG ต่อเกมต่อโซน (ข้อความรวบเขียนจาก DO ตอน alarm) | ✅ | `game_activity_daily` |
+| 3 | Twitch Top Games + IGDB + Steam (ฟรี) → D1 · ไม่มี key = ข้อมูลสมาชิก + Steam ไม่ error | ✅ test (API จำลอง) | `games/ingest.ts` |
+| 4 | cron รายชั่วโมงตัวเดิม · ภายนอกทั้งรอบ ≤ 40 (เกม ≤ 33) · **CPU ประมวลผลต่อรอบ ≈ 0.95 ms** (Node, `scripts/measure-cron-cpu.mjs`) | ✅ | `scheduled.ts` |
+| 5 | `/g/<slug>`: กลุ่มยอดนิยมในโซน, หาทีม, กิจกรรม/ทัวร์นาเมนต์ (วันเวลาเท่านั้น), ปุ่ม "เข้ากลุ่มเกมนี้" | ✅ | |
+| 6 | LFG: เกม/แรงก์/โซน/ภาษา/เวลา หมดอายุเอง (1–72 ชม.) · เข้าร่วม = DM ตาม canDm · รวมเป็นกลุ่ม DM · วัยรุ่นเห็นเฉพาะโพสต์ที่ DM ถึงได้ · โพสต์วัยรุ่นเห็นเฉพาะคนเซิร์ฟเวอร์เดียวกัน · รายงาน/บล็อก | ✅ test | `services/lfg.ts` |
+| 7 | "เกมในเครือ AaiixZ" บน `/games` แยกจากอันดับ ติดป้าย · Lumivara เด่น · ลิงก์หน้าแรกเท่านั้น (ตัด path ทิ้ง) · ไม่มีลิงก์เติม Gold ทั้งวัยรุ่น/ผู้ใหญ่ | ✅ test | `affiliateHome` |
+| 8 | แม่แบบ "กิลด์ Lumivara" (ประกาศเฉพาะแอดมิน/แชท/หาปาร์ตี้/ห้องเสียง) · ลิงก์ HMAC จากเกม `/link/lumivara` · สเปกฝั่งเกม `docs/lumivara-link.md` | ✅ test | `services/guild.ts` |
+
+### รอ Kelvin (เฟส 3)
+1. **Twitch developer app (ฟรี)**: https://dev.twitch.tv/console → Register Your Application (Name: AaiixZ Arena, OAuth Redirect URL: `https://localhost` — ไม่ได้ใช้ล็อกอิน, Category: Website Integration, Client Type: Confidential) → ได้ Client ID + New Secret
+   → Worker → Settings → Variables and Secrets: `TWITCH_CLIENT_ID` + `TWITCH_CLIENT_SECRET` (Secret) — ใช้ทั้ง Twitch และ IGDB
+2. **`LUMIVARA_LINK_SECRET`**: สุ่มยาว ≥ 32 ไบต์ ใส่เป็น Secret ใน Worker ของ Arena และในเซิร์ฟเวอร์เกม Lumivara (ค่าเดียวกัน)
 
 ## ขีดจำกัด Free ที่ต้องระวัง
 - Workers: 100k คำขอ/วัน **ต่อบัญชี** (รวม Worker ทุกตัวและ Pages Functions ของ rrevx ถ้าอยู่บัญชีเดียวกัน) · **CPU 10 ms/คำขอ** — หน้า SSR ของ Next อาจเกินบางครั้ง (ยังไม่ได้วัดบน Workers จริง) ถ้าเกินบ่อยจะเห็น error 1102

@@ -4,7 +4,7 @@
  */
 import { isAppAdmin, requireActive, requireAppAdmin, requireRoom } from "../authz";
 import { GB, MONTHLY_CAP_GB, callConfig, dailyCapBytes } from "../calls/config";
-import { checkMediaAlerts, isVideoCapped, mediaAlerts, mediaMonth, mediaUsage } from "../calls/meter";
+import { checkMediaAlerts, enforcementBytes, isVideoCapped, mediaAlerts, mediaMonth, mediaUsage } from "../calls/meter";
 import { sfu, type SessionDescription, type TrackObject } from "../calls/sfu";
 import { iceServersFor } from "../calls/turn";
 import type { Ctx } from "../ctx";
@@ -138,7 +138,8 @@ export async function mediaReport(ctx: Ctx) {
     today,
     dailyCapBytes: cap,
     pct: Math.round((today.billable / cap) * 1000) / 10,
-    videoCapped: today.billable >= cap,
+    videoCapped: enforcementBytes(ctx.env, today) >= cap,
+    enforcement: ctx.env.CF_ANALYTICS_TOKEN && ctx.env.CF_ACCOUNT_ID ? "cloudflare" : "client",
     month,
     monthlyCapGb: MONTHLY_CAP_GB,
     alerts,

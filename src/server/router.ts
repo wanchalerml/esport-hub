@@ -24,6 +24,9 @@ import {
 import { blockUser, listMyBlocks, unblockUser } from "./services/blocks";
 import { invitePreview, listContacts, usageReport } from "./services/directory";
 import * as Calls from "./services/calls";
+import * as Games from "./services/games";
+import * as Lfg from "./services/lfg";
+import { guildCreate, guildJoin, guildState } from "./services/guild";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
 import { createGroupDm, leaveGroupDm, listMyDms, renameGroupDm, startDm } from "./services/dm";
 import { completeOnboarding, getMyProfile, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
@@ -62,7 +65,7 @@ const stub = (env: Env, room: string) => env.CHAT_ROOM.get(env.CHAT_ROOM.idFromN
 
 /** แปลง error จาก Durable Object (ข้าม RPC มาเป็น Error ธรรมดา) เป็น AppError */
 const DO_ERRORS: Record<string, number> = {
-  room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429,
+  room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429, announcements_only: 403,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
   too_many_attachments: 422, file_too_large: 413, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
 };
@@ -178,6 +181,34 @@ on("GET", "/api/invites/:code", async (st, _r, p) => json(await invitePreview(st
 on("GET", "/api/contacts", async (st) => json(await listContacts(st.ctx)));
 on("GET", "/api/admin/usage", async (st) => json(await usageReport(st.ctx)));
 on("GET", "/api/admin/media", async (st) => json(await Calls.mediaReport(st.ctx)));
+// ───────── เกม / LFG / กิลด์ (#esport-p3) ─────────
+on("GET", "/api/games", async (st, req) => json(await Games.listCatalog(st.ctx, new URL(req.url).searchParams.get("q"))));
+on("GET", "/api/games/ranking", async (st, req) => json(await Games.zoneRanking(st.ctx, new URL(req.url).searchParams.get("zone") ?? "th")));
+on("GET", "/api/games/affiliates", async (st) => json(await Games.affiliateGames(st.ctx)));
+on("GET", "/api/games/:slug", async (st, req, p) => json(await Games.gamePage(st.ctx, p.slug, new URL(req.url).searchParams.get("zone") ?? "th")));
+on("POST", "/api/games/:slug/join-group", async (st, req, p) => json({ id: await Games.joinGameGroup(st.ctx, p.slug, (await body<{ zone: string }>(req)).zone) }));
+on("GET", "/api/me/games", async (st) => json(await Games.myGames(st.ctx)));
+on("PUT", "/api/me/playing", async (st, req) => (await Games.setPlaying(st.ctx, (await body<{ game_id: string | null }>(req)).game_id ?? null), ok()));
+on("PUT", "/api/me/favorites", async (st, req) => (await Games.setFavorites(st.ctx, (await body<{ game_ids: string[] }>(req)).game_ids ?? []), ok()));
+on("GET", "/api/servers/:id/events", async (st, _r, p) => json(await Games.listServerEvents(st.ctx, p.id)));
+on("POST", "/api/servers/:id/events", async (st, req, p) => json({ id: await Games.createEvent(st.ctx, p.id, await body(req)) }, 201));
+on("DELETE", "/api/events/:id", async (st, _r, p) => (await Games.deleteEvent(st.ctx, p.id), ok()));
+on("GET", "/api/lfg", async (st, req) => {
+  const q = new URL(req.url).searchParams;
+  return json(await Lfg.listLfg(st.ctx, q.get("game") ?? "", q.get("zone") ?? "th"));
+});
+on("POST", "/api/lfg", async (st, req) => json({ id: await Lfg.createLfg(st.ctx, await body(req)) }, 201));
+on("POST", "/api/lfg/:id/join", async (st, _r, p) => json(await Lfg.joinLfg(st.ctx, p.id)));
+on("POST", "/api/lfg/:id/group", async (st, _r, p) => json(await Lfg.lfgGroup(st.ctx, p.id)));
+on("GET", "/api/lfg/:id/joiners", async (st, _r, p) => json(await Lfg.lfgJoiners(st.ctx, p.id)));
+on("POST", "/api/lfg/:id/close", async (st, _r, p) => (await Lfg.closeLfg(st.ctx, p.id), ok()));
+on("POST", "/api/lumivara/link", async (st, req) => {
+  const b = await body<{ guild?: unknown; name?: unknown; role?: unknown; exp?: unknown; sig?: unknown; action?: string }>(req);
+  if (b.action === "join") return json(await guildJoin(st.ctx, b));
+  if (b.action === "create") return json(await guildCreate(st.ctx, b));
+  return json(await guildState(st.ctx, b));
+});
+
 // ───────── โทร (#esport-p2) · signaling 1:1 อยู่ใน WebSocket ของห้อง DM ─────────
 on("GET", "/api/calls/config", async (st) => json(await Calls.getCallConfig(st.ctx)));
 on("GET", "/api/calls/ice", async (st, req) => json(await Calls.callIce(st.ctx, new URL(req.url).searchParams.get("room") ?? "")));

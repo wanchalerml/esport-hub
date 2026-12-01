@@ -19,3 +19,7 @@ DEV_EMAIL_ECHO=1
 # DEV_TURN_USER=arena
 # DEV_TURN_PASS=arena
 # DEV_TURN_FORCE_RELAY=1
+# เกม (ไม่บังคับ): Twitch developer app (ใช้กับ IGDB ด้วย) + ลิงก์กิลด์ Lumivara
+# TWITCH_CLIENT_ID=
+# TWITCH_CLIENT_SECRET=
+# LUMIVARA_LINK_SECRET=

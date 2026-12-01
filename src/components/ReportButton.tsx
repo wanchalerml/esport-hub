@@ -14,7 +14,7 @@ export function ReportButton({
   small,
 }: {
   u: UI;
-  targetType: "message" | "user" | "server";
+  targetType: "message" | "user" | "server" | "lfg";
   targetId: string;
   room?: string;
   small?: boolean;

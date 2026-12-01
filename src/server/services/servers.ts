@@ -22,14 +22,46 @@ export interface ServerRow {
   is_discoverable: number;
   member_count: number;
   created_at: number;
+  game_id: string | null;
+  template: string | null;
 }
 
-const SERVER_COLS = "s.id, s.owner_id, s.name, s.description, s.icon_url, s.country_zone, s.is_discoverable, s.member_count, s.created_at";
+const SERVER_COLS = "s.id, s.owner_id, s.name, s.description, s.icon_url, s.country_zone, s.is_discoverable, s.member_count, s.created_at, s.game_id, s.template";
 const CHANNEL_NAME_RE = /^[^\s]{1,32}$/;
+
+/** แม่แบบเซิร์ฟเวอร์ (#esport-p3): กิลด์ Lumivara = ประกาศ (เฉพาะแอดมิน) / แชท / หาปาร์ตี้ / ห้องเสียง · ผูกเกม Lumivara */
+export const TEMPLATES = {
+  lumivara_guild: {
+    game_id: "g-lumivara",
+    channels: [
+      { name: "ประกาศ", topic: "ประกาศจากหัวกิลด์", post_policy: "admins" },
+      { name: "แชท", topic: null, post_policy: "all" },
+      { name: "หาปาร์ตี้", topic: "หาเพื่อนลงดันเจี้ยน/บอส", post_policy: "all" },
+      { name: "ห้องเสียง", topic: "กด 🔊 เพื่อคุยเสียง", post_policy: "all" },
+    ],
+  },
+} as const;
+export type TemplateKey = keyof typeof TEMPLATES;
+
+async function assertGame(ctx: Ctx, gameId: string | null | undefined) {
+  if (gameId && !(await first(ctx.db, "SELECT 1 AS x FROM games WHERE id = ?", gameId))) throw invalid("invalid_game");
+}
+
+/** นับคนเข้ากลุ่มของเกม (1 แถว/การเข้า) */
+async function countJoin(ctx: Ctx, serverId: string) {
+  await run(
+    ctx.db,
+    `INSERT INTO game_activity_daily (day, zone, game_id, joins)
+     SELECT ?, country_zone, game_id, 1 FROM servers WHERE id = ? AND game_id IS NOT NULL
+     ON CONFLICT (day, zone, game_id) DO UPDATE SET joins = joins + 1`,
+    new Date(ctx.now()).toISOString().slice(0, 10),
+    serverId,
+  );
+}
 
 export async function createServer(
   ctx: Ctx,
-  input: { name: string; country_zone: string; description?: string | null; is_discoverable?: boolean },
+  input: { name: string; country_zone: string; description?: string | null; is_discoverable?: boolean; game_id?: string | null; template?: TemplateKey },
 ): Promise<string> {
   const uid = await requireActive(ctx);
   const name = input.name.trim();
@@ -38,13 +70,22 @@ export async function createServer(
   if (!(await first(ctx.db, "SELECT 1 AS x FROM country_zones WHERE code = ?", input.country_zone))) {
     throw invalid("invalid_zone");
   }
+  const tpl = input.template ? TEMPLATES[input.template] : null;
+  if (input.template && !tpl) throw invalid("invalid_template");
+  const gameId = tpl?.game_id ?? input.game_id ?? null;
+  await assertGame(ctx, gameId);
   const id = uuid();
   const now = ctx.now();
+  const channels = tpl
+    ? tpl.channels.map((c, i) =>
+        stmt(ctx.db, "INSERT INTO channels (id, server_id, name, topic, post_policy, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", uuid(), id, c.name, c.topic, c.post_policy, i, now),
+      )
+    : [stmt(ctx.db, "INSERT INTO channels (id, server_id, name, position, created_at) VALUES (?, ?, 'general', 0, ?)", uuid(), id, now)];
   await ctx.db.batch([
     stmt(
       ctx.db,
-      `INSERT INTO servers (id, owner_id, name, description, country_zone, is_discoverable, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO servers (id, owner_id, name, description, country_zone, is_discoverable, created_at, game_id, template)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       uid,
       name,
@@ -52,6 +93,8 @@ export async function createServer(
       input.country_zone,
       input.is_discoverable ? 1 : 0,
       now,
+      gameId,
+      input.template ?? null,
     ),
     stmt(
       ctx.db,
@@ -60,7 +103,7 @@ export async function createServer(
       uuid(), id, now, uuid(), id, now, uuid(), id, now,
     ),
     stmt(ctx.db, "INSERT INTO members (server_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?)", id, uid, now),
-    stmt(ctx.db, "INSERT INTO channels (id, server_id, name, position, created_at) VALUES (?, ?, 'general', 0, ?)", uuid(), id, now),
+    ...channels,
   ]);
   return id;
 }
@@ -107,7 +150,7 @@ export async function discoverServers(ctx: Ctx, zone?: string | null, limit = 50
 export async function updateServer(
   ctx: Ctx,
   serverId: string,
-  patch: { name?: string; description?: string | null; icon_url?: string | null; country_zone?: string; is_discoverable?: boolean },
+  patch: { name?: string; description?: string | null; icon_url?: string | null; country_zone?: string; is_discoverable?: boolean; game_id?: string | null },
 ) {
   await requireServerAdmin(ctx, serverId);
   const s = await getServer(ctx, serverId);
@@ -115,14 +158,16 @@ export async function updateServer(
   if (patch.country_zone && !(await first(ctx.db, "SELECT 1 AS x FROM country_zones WHERE code = ?", patch.country_zone))) {
     throw invalid("invalid_zone");
   }
+  if (patch.game_id !== undefined) await assertGame(ctx, patch.game_id);
   await run(
     ctx.db,
-    "UPDATE servers SET name = ?, description = ?, icon_url = ?, country_zone = ?, is_discoverable = ? WHERE id = ?",
+    "UPDATE servers SET name = ?, description = ?, icon_url = ?, country_zone = ?, is_discoverable = ?, game_id = ? WHERE id = ?",
     patch.name?.trim() ?? s.name,
     patch.description === undefined ? s.description : patch.description,
     patch.icon_url === undefined ? s.icon_url : patch.icon_url,
     patch.country_zone ?? s.country_zone,
     patch.is_discoverable === undefined ? s.is_discoverable : patch.is_discoverable ? 1 : 0,
+    patch.game_id === undefined ? s.game_id : patch.game_id,
     serverId,
   );
 }
@@ -159,6 +204,7 @@ export async function joinServer(ctx: Ctx, code: string): Promise<string> {
     uid,
     now,
   );
+  await countJoin(ctx, used.server_id);
   return used.server_id;
 }
 
@@ -167,13 +213,14 @@ export async function joinDiscoverableServer(ctx: Ctx, serverId: string): Promis
   if (!(await first(ctx.db, "SELECT 1 AS x FROM servers WHERE id = ? AND is_discoverable = 1", serverId))) {
     throw notFound("server_not_discoverable");
   }
-  await run(
+  const r = await run(
     ctx.db,
     "INSERT INTO members (server_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?) ON CONFLICT DO NOTHING",
     serverId,
     uid,
     ctx.now(),
   );
+  if (r.meta.changes) await countJoin(ctx, serverId);
   return serverId;
 }
 
@@ -286,9 +333,9 @@ export async function updateRole(ctx: Ctx, serverId: string, key: ServerRole, pa
 export async function listChannels(ctx: Ctx, serverId: string) {
   const uid = requireUser(ctx);
   await requireServerMember(ctx, serverId);
-  return all<{ id: string; name: string; topic: string | null; position: number; last_message_at: number | null; last_read_at: number | null }>(
+  return all<{ id: string; name: string; topic: string | null; position: number; post_policy: string; last_message_at: number | null; last_read_at: number | null }>(
     ctx.db,
-    `SELECT c.id, c.name, c.topic, c.position, c.last_message_at, r.last_read_at
+    `SELECT c.id, c.name, c.topic, c.position, c.post_policy, c.last_message_at, r.last_read_at
      FROM channels c LEFT JOIN read_states r ON r.user_id = ? AND r.room = 'channel:' || c.id
      WHERE c.server_id = ? ORDER BY c.position, c.created_at`,
     uid,
@@ -340,6 +387,19 @@ export async function deleteChannel(ctx: Ctx, channelId: string) {
   await requireServerAdmin(ctx, await channelServer(ctx, channelId));
   await run(ctx.db, "DELETE FROM channels WHERE id = ?", channelId);
   await disconnectFromRooms(ctx, [`channel:${channelId}`], null);
+}
+
+/** เพิ่มสมาชิกตรง (ใช้กับลิงก์กิลด์ที่ตรวจ HMAC แล้วเท่านั้น) */
+export async function addMemberVerified(ctx: Ctx, serverId: string): Promise<void> {
+  const uid = await requireActive(ctx);
+  const r = await run(
+    ctx.db,
+    "INSERT INTO members (server_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?) ON CONFLICT DO NOTHING",
+    serverId,
+    uid,
+    ctx.now(),
+  );
+  if (r.meta.changes) await countJoin(ctx, serverId);
 }
 
 /** room ของทุกห้องในเซิร์ฟเวอร์ (internal: ไม่ตรวจสิทธิ์ ใช้หลังตรวจแล้วเท่านั้น) */

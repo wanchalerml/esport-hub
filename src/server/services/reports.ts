@@ -3,12 +3,13 @@ import type { Ctx } from "../ctx";
 import { all, first, run, uuid } from "../db";
 import { forbidden, invalid, notFound } from "../errors";
 import { getServer } from "./servers";
+import { lfgSnapshot } from "./lfg";
 
 export const REPORT_REASONS = ["spam", "harassment", "hate", "sexual", "minor_safety", "violence", "scam", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export interface ReportInput {
-  target_type: "message" | "user" | "server";
+  target_type: "message" | "user" | "server" | "lfg";
   target_id: string;
   /** จำเป็นเมื่อ target_type = 'message' */
   room?: string;
@@ -32,6 +33,11 @@ export async function submitReport(ctx: Ctx, input: ReportInput): Promise<string
     if (!msg) throw forbidden("target_not_visible");
     snapshot = JSON.stringify({ ...msg, room: input.room });
     room = input.room;
+  } else if (input.target_type === "lfg") {
+    // โพสต์หาทีม → บันทึกเป็นรายงานผู้ใช้ (เจ้าของโพสต์) พร้อม snapshot โพสต์
+    const post = await lfgSnapshot(ctx, input.target_id);
+    snapshot = JSON.stringify({ lfg: post });
+    input = { ...input, target_type: "user", target_id: post.author_id };
   } else if (input.target_type === "user") {
     if (!(await first(ctx.db, "SELECT 1 AS x FROM profiles WHERE id = ?", input.target_id))) throw notFound();
   } else if (input.target_type === "server") {

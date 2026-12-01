@@ -5,15 +5,19 @@ import { listMyBlocks } from "@/server/services/blocks";
 import { listZones } from "@/server/services/profiles";
 import { listMyReports } from "@/server/services/reports";
 import { SettingsClient } from "./SettingsClient";
+import { GamePrefs } from "./GamePrefs";
+import { listCatalog, myGames } from "@/server/services/games";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const { u, t, locale } = await getDict();
   const { ctx, me } = await requirePage("/settings");
-  const [zones, blocks, reports] = await Promise.all([listZones(ctx), listMyBlocks(ctx), listMyReports(ctx)]);
+  const [zones, blocks, reports, catalog, mine] = await Promise.all([listZones(ctx), listMyBlocks(ctx), listMyReports(ctx), listCatalog(ctx), myGames(ctx)]);
   return (
     <AppShell title={u.navSettings} tab="settings" isAdmin={me.is_app_admin}>
+      <GamePrefs u={u} catalog={catalog.map((g) => ({ id: g.id, name: g.name }))} playing={mine.playing} favorites={mine.favorites} />
+      <div style={{ height: 12 }} />
       <SettingsClient
         u={u}
         t={t}

@@ -4,6 +4,8 @@ import { Avatar, nameOf } from "@/components/Avatar";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { relationTo } from "@/server/services/directory";
+import { publicGames } from "@/server/services/games";
+import { L } from "@/components/L";
 import { getPublicProfile } from "@/server/services/profiles";
 import { ProfileActions } from "./ProfileActions";
 
@@ -16,13 +18,23 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
   const { ctx, me } = await requirePage(`/u/${id}`);
   const p = await getPublicProfile(ctx, id).catch(() => null);
   if (!p) notFound();
-  const rel = await relationTo(ctx, id);
+  const [rel, games] = await Promise.all([relationTo(ctx, id), publicGames(ctx, id)]);
   return (
     <AppShell title={u.profile} back="/home" tab={null} isAdmin={me.is_app_admin}>
       <section className="card stack" style={{ textAlign: "center" }}>
         <div><Avatar name={nameOf(p)} size={72} /></div>
         <h2 style={{ margin: 0 }}>{nameOf(p)}</h2>
         <p className="help" style={{ margin: 0 }}>@{p.username} · {p.country_zone?.toUpperCase()}</p>
+        {games.playing && (
+          <p style={{ margin: 0 }}>
+            🎮 {u.playingNow}: <L href={`/g/${games.playing.slug}`}>{games.playing.name}</L>
+          </p>
+        )}
+        {games.favorites.length > 0 && (
+          <p className="help" style={{ margin: 0 }}>
+            ⭐ {games.favorites.map((g) => g.name).join(" · ")}
+          </p>
+        )}
       </section>
       {id !== me.id && <ProfileActions u={u} userId={id} iBlocked={rel.iBlocked} />}
     </AppShell>

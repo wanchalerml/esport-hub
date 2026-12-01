@@ -199,16 +199,17 @@ export async function roomAccess(db: D1Database, userId: string | null, room: st
   // บัญชีรอผู้ปกครองยินยอม / ถูกระงับ → เข้าห้องไม่ได้ทุกกรณี
   if (!(await isActive(db, userId))) return null;
   if (kind === "channel") {
-    const r = await first<{ server_id: string; role: ServerRole }>(
+    const r = await first<{ server_id: string; role: ServerRole; post_policy: string }>(
       db,
-      `SELECT c.server_id, m.role FROM channels c
+      `SELECT c.server_id, m.role, c.post_policy FROM channels c
        JOIN members m ON m.server_id = c.server_id AND m.user_id = ?
        WHERE c.id = ?`,
       userId,
       id,
     );
     if (!r) return null;
-    return { room, kind, id, serverId: r.server_id, canModerate: r.role !== "member", canPost: true };
+    // ห้องประกาศ (post_policy = admins): โพสต์ได้เฉพาะ owner/admin
+    return { room, kind, id, serverId: r.server_id, canModerate: r.role !== "member", canPost: r.post_policy !== "admins" || r.role !== "member" };
   }
   const t = await first<{ is_group: number; peer: string | null }>(
     db,

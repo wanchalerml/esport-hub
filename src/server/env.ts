@@ -38,4 +38,12 @@ export interface Env {
   DEV_TURN_USER?: string;
   DEV_TURN_PASS?: string;
   DEV_TURN_FORCE_RELAY?: string;
+  // ───── เกม (#esport-p3) ─────
+  /** Twitch developer app (ฟรี): ใช้ทั้ง Twitch Top Games และ IGDB */
+  TWITCH_CLIENT_ID?: string;
+  TWITCH_CLIENT_SECRET?: string;
+  /** น้ำหนักคะแนนเกม (JSON) ดู src/server/games/score.ts */
+  GAME_SCORE_WEIGHTS?: string;
+  /** ลิงก์ "คุยกับกิลด์บน Arena" จากเกม Lumivara (HMAC-SHA256) */
+  LUMIVARA_LINK_SECRET?: string;
 }

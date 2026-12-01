@@ -262,19 +262,44 @@ describe("ห้องเสียง/วิดีโอกลุ่ม (Cloudfl
 });
 
 describe("มิเตอร์ข้อมูล + เพดานรายวัน", () => {
-  it("client รายงานไบต์ทาง WebSocket → รวบเขียน D1 ตอน alarm", async () => {
-    const { a, room } = await pair();
-    const before = await mediaUsage(env);
+  it("ไม่ได้อยู่ในสาย → รายงานไบต์ไม่ถูกนับ · อยู่ในสาย → นับได้ไม่เกินบิตเรตสูงสุด × เวลา (ปลอมเลขใหญ่ไม่ได้)", async () => {
+    const { a, b, room } = await pair();
+    const stub = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(room));
     const ca = await connect(a, room);
     ca.send({ t: "media_stats", kind: "turn", bytes: 3_000_000 });
-    ca.send({ t: "media_stats", kind: "p2p", bytes: 9_000_000 });
-    ca.send({ t: "media_stats", kind: "sfu", bytes: 99 * GB }); // เกินขีดต่อครั้ง → ทิ้ง
     await new Promise((r) => setTimeout(r, 100));
-    await runDurableObjectAlarm(env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(room)));
+    expect((await stub.pendingStats()).turn).toBe(0);
+    const cb = await connect(b, room);
+    ca.send({ t: "call", action: "invite", callId: "m1", video: true });
+    await cb.waitFor("call", (m) => m.action === "invite");
+    cb.send({ t: "call", action: "accept", callId: "m1" });
+    await ca.waitFor("call", (m) => m.action === "accept");
+    const t0 = Date.now();
+    await new Promise((r) => setTimeout(r, 400));
+    ca.send({ t: "media_stats", kind: "turn", bytes: 99 * GB }); // ปลอม 99 GB
+    await new Promise((r) => setTimeout(r, 100));
+    const elapsed = (Date.now() - t0 + 200) / 1000;
+    const maxBytes = ((640_000 * 1.25) / 8) * elapsed; // เสียง+วิดีโอ 1 สตรีม
+    const got = (await stub.pendingStats()).turn;
+    expect(got).toBeGreaterThan(0);
+    expect(got).toBeLessThanOrEqual(maxBytes);
+    // ส่งซ้ำทันที: ช่วงเวลานี้ถูกนับไปแล้ว ได้แค่ส่วนที่เพิ่ม
+    ca.send({ t: "media_stats", kind: "turn", bytes: 99 * GB });
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await stub.pendingStats()).turn).toBeLessThan(got + ((640_000 * 1.25) / 8) * 0.3);
+    const before = await mediaUsage(env);
+    await runDurableObjectAlarm(stub);
     const after = await mediaUsage(env);
-    expect(after.turn - before.turn).toBe(3_000_000);
-    expect(after.p2p - before.p2p).toBe(9_000_000);
-    expect(after.sfu).toBe(before.sfu);
+    expect(after.turn - before.turn).toBeLessThan(GB / 1000);
+    cb.send({ t: "call", action: "hangup", callId: "m1" });
+  });
+
+  it("มี CF_ANALYTICS_TOKEN → ตัดวิดีโอตามยอด Cloudflare (ยอด client สูงแค่เตือน)", async () => {
+    const { enforcementBytes } = await import("../src/server/calls/meter");
+    const d = { day: "x", sfu: 150 * GB, turn: 0, p2p: 0, billable: 150 * GB, estimated: 150 * GB, cloudflare: 10 * GB };
+    expect(enforcementBytes({ CF_ANALYTICS_TOKEN: "t", CF_ACCOUNT_ID: "a" }, d)).toBe(10 * GB);
+    expect(enforcementBytes({}, d)).toBe(150 * GB);
+    expect(enforcementBytes({ CF_ANALYTICS_TOKEN: "t", CF_ACCOUNT_ID: "a" }, { ...d, cloudflare: null })).toBe(0);
   });
 
   it("≥ 80% → แจ้งเตือนแอดมินครั้งเดียว · ≥ 100% → ปิดวิดีโอกลุ่มใหม่ (เสียงยังได้)", async () => {

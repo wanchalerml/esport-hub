@@ -12,14 +12,16 @@ interface Props {
   u: UI;
   t: Dict;
   me: string;
-  server: { id: string; name: string; description: string | null; country_zone: string; is_discoverable: boolean; member_count: number; my_role: Role | null };
+  server: { id: string; name: string; description: string | null; country_zone: string; is_discoverable: boolean; member_count: number; my_role: Role | null; game_id: string | null };
+  events: { id: string; title: string; kind: string; starts_at: number; ends_at: number | null }[];
+  catalog: { id: string; name: string }[];
   channels: { id: string; name: string; topic: string | null; unread: boolean }[];
   members: { user_id: string; role: Role; nickname: string | null; username: string | null; display_name: string | null }[];
   invites: { code: string; max_uses: number | null; uses: number; expires_at: number | null; revoked_at: number | null }[];
   zones: { code: string; name: string }[];
 }
 
-export function ServerClient({ u, t, me, server, channels, members, invites, zones }: Props) {
+export function ServerClient({ u, t, me, server, channels, members, invites, zones, events, catalog }: Props) {
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const role = server.my_role;
@@ -184,6 +186,65 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
         </>
       )}
 
+      <h2 className="section-title">{u.events}</h2>
+      <section className="card list" style={{ padding: "4px 16px" }}>
+        {events.length === 0 && <p className="help">{u.noEvents}</p>}
+        {events.map((e) => (
+          <div key={e.id} className="row">
+            <span className="badge">{e.kind === "tournament" ? u.eventTournament : u.eventEvent}</span>
+            <span className="grow">
+              <strong>{e.title}</strong>
+              <br />
+              <span className="help">
+                {new Date(e.starts_at).toLocaleString()}
+                {e.ends_at ? ` – ${new Date(e.ends_at).toLocaleString()}` : ""}
+              </span>
+            </span>
+            {admin && (
+              <button
+                className="btn-sm danger"
+                onClick={run(async () => {
+                  await api(`/api/events/${e.id}`, { method: "DELETE" });
+                  reload();
+                })}
+              >
+                {u.delete}
+              </button>
+            )}
+          </div>
+        ))}
+      </section>
+      {admin && (
+        <details className="card" style={{ marginTop: 8 }}>
+          <summary><strong>+ {u.addEvent}</strong></summary>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              const ts = (k: string) => (f.get(k) ? new Date(String(f.get(k))).getTime() : null);
+              void run(async () => {
+                await api(`/api/servers/${server.id}/events`, {
+                  method: "POST",
+                  body: JSON.stringify({ title: f.get("title"), kind: f.get("kind"), starts_at: ts("starts"), ends_at: ts("ends") }),
+                });
+                reload();
+              })();
+            }}
+          >
+            <input name="title" required minLength={2} maxLength={80} placeholder={u.eventTitle} aria-label={u.eventTitle} />
+            <select name="kind" aria-label={u.eventKind} defaultValue="event">
+              <option value="event">{u.eventEvent}</option>
+              <option value="tournament">{u.eventTournament}</option>
+            </select>
+            <label>{u.eventStart}<input name="starts" type="datetime-local" required /></label>
+            <label>{u.eventEnd}<input name="ends" type="datetime-local" /></label>
+            <p className="help" style={{ margin: 0 }}>{u.eventNoFee}</p>
+            <button className="btn-sm primary">{u.addEvent}</button>
+          </form>
+        </details>
+      )}
+
       <h2 className="section-title">
         {u.members} ({members.length})
       </h2>
@@ -244,6 +305,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                     description: String(f.get("description") ?? "") || null,
                     country_zone: f.get("zone"),
                     is_discoverable: f.get("disc") === "on",
+                    game_id: String(f.get("game") ?? "") || null,
                   }),
                 });
                 reload();
@@ -256,6 +318,13 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
               {u.zone}
               <select name="zone" defaultValue={server.country_zone}>
                 {zones.map((z) => <option key={z.code} value={z.code}>{z.name}</option>)}
+              </select>
+            </label>
+            <label>
+              {u.game}
+              <select name="game" defaultValue={server.game_id ?? ""}>
+                <option value="">{u.noGame}</option>
+                {catalog.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </label>
             <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>

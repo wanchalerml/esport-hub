@@ -3,14 +3,25 @@ import type { Env } from "./env";
 import { cleanupExpired } from "./auth/oauth";
 import { purgeExpiredConsents } from "./services/consent";
 import { checkMediaAlerts, refreshCloudflareMedia } from "./calls/meter";
+import { runGamesIngest, type IngestReport } from "./games/ingest";
+import { cleanupLfg } from "./services/lfg";
 
-/** cron รายชั่วโมง (wrangler triggers.crons): ลบบัญชีที่ผู้ปกครองไม่ยินยอมภายใน 14 วัน + เก็บกวาด token หมดอายุ */
-export async function runScheduled(env: Env): Promise<void> {
+/**
+ * cron รายชั่วโมง (wrangler triggers.crons — ตัวเดียว ไม่เพิ่ม trigger)
+ * งบ subrequest ภายนอกต่อรอบ (Workers Free ≤ 50): มิเตอร์ Cloudflare 1 + อีเมลเตือนแอดมิน ≤ 6 + ข้อมูลเกม ≤ 33 = ≤ 40
+ */
+export const GAMES_FETCH_BUDGET = 33;
+
+export async function runScheduled(env: Env): Promise<{ purged: number; games: IngestReport }> {
   const ctx = makeCtx(env, null);
-  const n = await purgeExpiredConsents(ctx);
+  const purged = await purgeExpiredConsents(ctx);
   await cleanupExpired(ctx);
+  await cleanupLfg(ctx);
   // มิเตอร์ข้อมูลโทร: ดึงยอดจริงจาก Cloudflare (ถ้ามี token) แล้วตรวจเพดาน 80%/100%
   await refreshCloudflareMedia(env);
   await checkMediaAlerts(ctx);
-  console.log(`scheduled: purged ${n} accounts without parental consent`);
+  // ข้อมูลเกมภายนอก (Twitch/IGDB/Steam) — ไม่มี key ก็ทำงานต่อได้
+  const games = await runGamesIngest(env, { budget: GAMES_FETCH_BUDGET });
+  console.log(`scheduled: purged ${purged} · games fetches ${games.fetches} twitch=${games.twitch} igdb=${games.igdb} steam=${games.steam}`);
+  return { purged, games };
 }

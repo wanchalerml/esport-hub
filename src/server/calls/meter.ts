@@ -40,15 +40,30 @@ export interface MediaDay {
   sfu: number;
   turn: number;
   p2p: number;
-  /** ยอดที่คิดเงิน = max(วัดเอง, Cloudflare) ของ SFU + TURN */
+  /** ยอดเตือน = max(วัดเอง, Cloudflare) ของ SFU + TURN */
   billable: number;
+  /** ยอดจาก client (จำกัดเพดานต่อ session แล้ว) */
+  estimated: number;
+  /** ยอดจาก Cloudflare Analytics (null = ยังไม่มีข้อมูล) */
+  cloudflare: number | null;
 }
 
 function summarize(day: string, rows: { source: string; bytes: number }[]): MediaDay {
+  const has = (s: string) => rows.some((r) => r.source === s);
   const get = (s: string) => rows.find((r) => r.source === s)?.bytes ?? 0;
+  const estimated = get("sfu_est") + get("turn_est");
+  const cloudflare = has("sfu_cf") || has("turn_cf") ? get("sfu_cf") + get("turn_cf") : null;
   const sfu = Math.max(get("sfu_est"), get("sfu_cf"));
   const turn = Math.max(get("turn_est"), get("turn_cf"));
-  return { day, sfu, turn, p2p: get("p2p"), billable: sfu + turn };
+  return { day, sfu, turn, p2p: get("p2p"), billable: sfu + turn, estimated, cloudflare };
+}
+
+/**
+ * ยอดที่ใช้ตัดวิดีโอ (#esport-p3 ข้อ 0): มี CF_ANALYTICS_TOKEN → ใช้ยอด Cloudflare เป็นหลัก (client เป็นแค่ตัวเตือน)
+ * ไม่มี token → ใช้ยอดจาก client ที่ถูกจำกัดเพดานต่อ session แล้ว
+ */
+export function enforcementBytes(env: Pick<Env, "CF_ANALYTICS_TOKEN" | "CF_ACCOUNT_ID">, d: MediaDay): number {
+  return env.CF_ANALYTICS_TOKEN && env.CF_ACCOUNT_ID ? (d.cloudflare ?? 0) : d.estimated;
 }
 
 export async function mediaUsage(env: Env, now = Date.now()): Promise<MediaDay> {
@@ -68,7 +83,7 @@ export async function mediaMonth(env: Env, now = Date.now()) {
 
 /** ถึงเพดานวันนี้แล้ว → ห้ามเปิดวิดีโอกลุ่มใหม่ */
 export async function isVideoCapped(env: Env, now = Date.now()): Promise<boolean> {
-  return (await mediaUsage(env, now)).billable >= dailyCapBytes(env);
+  return enforcementBytes(env, await mediaUsage(env, now)) >= dailyCapBytes(env);
 }
 
 /** ดึงยอดจริงจาก Cloudflare (ถ้ามี token) — ชื่อ dataset ตาม GraphQL Analytics ของ Realtime (ยังไม่ได้ทดสอบกับบัญชีจริง) */
@@ -114,7 +129,7 @@ export async function checkMediaAlerts(ctx: Ctx): Promise<{ pct: number; raised:
     if (!r) continue;
     raised.push(level);
     const admins = (
-      await ctx.db.prepare("SELECT u.email FROM app_admins a JOIN users u ON u.id = a.user_id WHERE u.email IS NOT NULL").all<{ email: string }>()
+      await ctx.db.prepare("SELECT u.email FROM app_admins a JOIN users u ON u.id = a.user_id WHERE u.email IS NOT NULL ORDER BY a.created_at LIMIT 3").all<{ email: string }>()
     ).results;
     const gb = (use.billable / GB).toFixed(1);
     const text =

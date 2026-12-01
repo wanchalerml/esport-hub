@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/page-ctx";
 import { listZones } from "@/server/services/profiles";
 import { getServer, listChannels, listInvites, listMembers } from "@/server/services/servers";
 import { ServerClient } from "./ServerClient";
+import { listCatalog, listServerEvents } from "@/server/services/games";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +17,13 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
   if (!server) notFound();
   const member = !!server.my_role;
   const admin = server.my_role === "owner" || server.my_role === "admin";
-  const [channels, members, invites, zones] = await Promise.all([
+  const [channels, members, invites, zones, events, catalog] = await Promise.all([
     member ? listChannels(ctx, id) : Promise.resolve([]),
     member ? listMembers(ctx, id) : Promise.resolve([]),
     admin ? listInvites(ctx, id) : Promise.resolve([]),
     listZones(ctx),
+    member ? listServerEvents(ctx, id) : Promise.resolve([]),
+    admin ? listCatalog(ctx) : Promise.resolve([]),
   ]);
   return (
     <AppShell title={server.name} back="/home" tab="servers" isAdmin={me.is_app_admin}>
@@ -33,6 +36,8 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
         members={members}
         invites={invites as { code: string; max_uses: number | null; uses: number; expires_at: number | null; revoked_at: number | null }[]}
         zones={zones.map((z) => ({ code: z.code, name: locale === "th" ? z.name_th : z.name_en }))}
+        events={events}
+        catalog={catalog.map((g) => ({ id: g.id, name: g.name }))}
       />
     </AppShell>
   );

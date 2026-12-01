@@ -2,7 +2,7 @@ import { getDict } from "@/i18n/server";
 import { L } from "./L";
 import { LangSwitch } from "./LangSwitch";
 
-type Tab = "servers" | "dm" | "discover" | "settings" | "admin" | null;
+type Tab = "servers" | "dm" | "games" | "discover" | "settings" | "admin" | null;
 
 /** โครงหน้าแอป: หัว + เนื้อหา + เมนูล่าง (มือถือ 384px) */
 export async function AppShell({
@@ -24,6 +24,7 @@ export async function AppShell({
   const tabs: { key: Exclude<Tab, null>; href: string; label: string; icon: string }[] = [
     { key: "servers", href: "/home", label: u.navServers, icon: "🏠" },
     { key: "dm", href: "/dm", label: u.navDm, icon: "💬" },
+    { key: "games", href: "/games", label: u.navGames, icon: "🎮" },
     { key: "discover", href: "/discover", label: u.navDiscover, icon: "🧭" },
     { key: "settings", href: "/settings", label: u.navSettings, icon: "⚙️" },
   ];

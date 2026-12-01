@@ -17,7 +17,7 @@ export function pageCsp(origin: string): string {
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://lh3.googleusercontent.com https://cdn.discordapp.com",
+    "img-src 'self' data: blob: https://lh3.googleusercontent.com https://cdn.discordapp.com https://images.igdb.com https://static-cdn.jtvnw.net",
     "font-src 'self'",
     `connect-src 'self' ${ws}`,
     "manifest-src 'self'",
