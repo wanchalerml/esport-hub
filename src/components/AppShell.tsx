@@ -2,6 +2,7 @@ import { getDict } from "@/i18n/server";
 import { L } from "./L";
 import { InstallIcon } from "./Install";
 import { LangSwitch } from "./LangSwitch";
+import { Logo } from "./Logo";
 
 type Tab = "chats" | "friends" | "servers" | "games" | "settings" | null;
 
@@ -34,7 +35,7 @@ export async function AppShell({
   return (
     <div className="app">
       <header className="app-top">
-        {back ? <L href={back} className="back" aria-label="back">←</L> : <span className="brand-sm">{t.appName}</span>}
+        {back ? <L href={back} className="back" aria-label="back">←</L> : <L href="/home" className="brand-sm"><Logo size={30} /></L>}
         <h1 className="app-title">{title}</h1>
         <InstallIcon u={u} />
         <LangSwitch locale={locale} label={t.language} />

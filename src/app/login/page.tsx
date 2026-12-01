@@ -1,4 +1,5 @@
 import { Header } from "@/components/Header";
+import { Logo } from "@/components/Logo";
 import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { isBeta } from "@/server/services/safety-admin";
@@ -15,6 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="wrap">
       <Header />
       <section className="card stack">
+        <Logo size={72} className="hero-logo" />
         <h1 style={{ margin: 0, fontSize: 22 }}>{t.login}</h1>
         {sp.error && <p className="err">{(t.errors as Record<string, string>)[sp.error] ?? `${t.errors.generic} (${sp.error})`}</p>}
         <LoginForm

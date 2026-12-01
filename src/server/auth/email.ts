@@ -36,29 +36,47 @@ export async function requestEmailLink(ctx: Ctx, emailRaw: string, origin: strin
   );
   const link = `${origin}/api/auth/email/verify?token=${encodeURIComponent(token)}`;
   if (ctx.env.DEV_EMAIL_ECHO === "1") return { devLink: link };
-  await sendLoginEmail(ctx, email, link);
+  await sendLoginEmail(ctx, email, link, origin);
   return {};
 }
 
 /** ส่งอีเมลผ่าน Resend (แผนฟรี) — ใช้ทั้งลิงก์ล็อกอินและอีเมลผู้ปกครอง */
-export async function sendEmail(ctx: Ctx, to: string, subject: string, text: string) {
+export async function sendEmail(ctx: Ctx, to: string, subject: string, text: string, html?: string) {
   const key = ctx.env.RESEND_API_KEY;
   if (!key) throw new AppError("email_not_configured", 503);
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: ctx.env.EMAIL_FROM ?? "AaiixZ Arena <login@example.com>", to: [to], subject, text }),
+    body: JSON.stringify({ from: ctx.env.EMAIL_FROM ?? "AaiixZ Arena <login@example.com>", to: [to], subject, text, ...(html ? { html } : {}) }),
   });
   if (!res.ok) throw new AppError("email_send_failed", 502);
 }
 
-async function sendLoginEmail(ctx: Ctx, to: string, link: string) {
-  await sendEmail(
-    ctx,
-    to,
-    "ลิงก์เข้าสู่ระบบ AaiixZ Arena / Your AaiixZ Arena login link",
-    `กดลิงก์นี้เพื่อเข้าสู่ระบบ (ใช้ได้ 15 นาที ครั้งเดียว)\nUse this link to log in (valid 15 minutes, once):\n\n${link}\n\nถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร / If you didn't request this, ignore this email.`,
-  );
+const LOGIN_SUBJECT = "ลิงก์เข้าสู่ระบบ AaiixZ Arena / Your AaiixZ Arena login link";
+
+function loginText(link: string) {
+  return `กดลิงก์นี้เพื่อเข้าสู่ระบบ (ใช้ได้ 15 นาที ครั้งเดียว)\nUse this link to log in (valid 15 minutes, once):\n\n${link}\n\nถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร / If you didn't request this, ignore this email.`;
+}
+
+const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * อีเมลล็อกอินแบบ HTML พร้อมโลโก้ (#esport-logo) — รูปมาจาก origin ของแอปเอง (arena.aaiixz.com) เท่านั้น
+ * ใช้ PNG ที่สร้างจาก arena-icon.svg เพราะโปรแกรมอีเมลส่วนใหญ่ไม่แสดง SVG · ไม่มีรูป/ฟอนต์/ตัวติดตามจากโดเมนอื่น
+ */
+export function loginEmailHtml(link: string, origin: string): string {
+  const logo = `${origin}/icons/icon-192.png`;
+  return `<!doctype html><html><body style="margin:0;padding:24px;background:#0e1016;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#e8e8f0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#171a23;border-radius:16px">
+<tr><td style="padding:24px;text-align:center"><img src="${esc(logo)}" alt="AaiixZ Arena" width="72" height="72" style="border-radius:16px;display:inline-block"></td></tr>
+<tr><td style="padding:0 24px 8px;font-size:16px;line-height:1.6">กดปุ่มเพื่อเข้าสู่ระบบ (ใช้ได้ 15 นาที ครั้งเดียว)<br>Tap the button to log in (valid 15 minutes, once).</td></tr>
+<tr><td style="padding:16px 24px;text-align:center"><a href="${esc(link)}" style="display:inline-block;background:#6c47ff;color:#fff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px">เข้าสู่ระบบ / Log in</a></td></tr>
+<tr><td style="padding:0 24px 24px;font-size:13px;color:#9aa0b4">ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร / If you didn't request this, ignore this email.</td></tr>
+</table></body></html>`;
+}
+
+async function sendLoginEmail(ctx: Ctx, to: string, link: string, origin: string) {
+  await sendEmail(ctx, to, LOGIN_SUBJECT, loginText(link), loginEmailHtml(link, origin));
 }
 
 /** ใช้ token ได้ครั้งเดียว (UPDATE ... RETURNING แบบมีเงื่อนไข) */

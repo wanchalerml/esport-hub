@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Header } from "@/components/Header";
+import { Logo } from "@/components/Logo";
 import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { getMyProfile, listZones, needsBetaCode } from "@/server/services/profiles";
@@ -18,6 +19,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     <main className="wrap">
       <Header />
       <section className="card stack">
+        <Logo size={64} className="hero-logo" />
         <h1 style={{ margin: 0, fontSize: 22 }}>{t.onboardingTitle}</h1>
         <OnboardingForm
           t={t}

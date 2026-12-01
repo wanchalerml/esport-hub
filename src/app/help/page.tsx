@@ -1,5 +1,6 @@
 import { Header } from "@/components/Header";
 import { L } from "@/components/L";
+import { Logo } from "@/components/Logo";
 import { getDict } from "@/i18n/server";
 import { GUIDE_TOPICS, guideImage } from "@/guide/topics";
 import { loadGuide } from "@/guide/text";
@@ -13,7 +14,10 @@ export default async function HelpPage() {
   return (
     <main className="wrap guide">
       <Header />
-      <h1 style={{ fontSize: 22, margin: "0 0 4px" }}>{g.title}</h1>
+      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <Logo size={48} />
+        <h1 style={{ fontSize: 22, margin: 0 }}>{g.title}</h1>
+      </div>
       <p className="help" style={{ marginTop: 0 }}>{g.intro}</p>
       <nav className="card" aria-label={g.toc}>
         <strong>{g.toc}</strong>
