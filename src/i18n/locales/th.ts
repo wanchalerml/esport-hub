@@ -198,6 +198,7 @@ export const u = {
   leaveVoice: "ออกจากห้องเสียง",
   inVoice: "อยู่ในห้องเสียง",
   callErrors: {
+    screen_capped: "วันนี้ใช้ข้อมูลใกล้เพดานแล้ว ปิดแชร์จอชั่วคราว (เสียง/วิดีโอยังใช้ได้)",
     call_not_allowed: "โทรหาคนนี้ไม่ได้ (ต้องอยู่เซิร์ฟเวอร์เดียวกัน / ถูกบล็อก / บัญชียังไม่พร้อม)",
     peer_offline: "อีกฝ่ายไม่ได้เปิดแอปอยู่",
     call_busy: "อีกฝ่ายติดสายอยู่",
@@ -422,6 +423,10 @@ export const u = {
   } as Record<string, string>,
   // ───── #esport-guide ─────
   guideLink: "คู่มือการใช้งาน",
+  // ───── #esport-screenshare ─────
+  screenDesktopOnly: "แชร์จอได้จากคอมพิวเตอร์ (มือถือดูจอคนอื่นได้ปกติ)",
+  fullscreen: "เต็มจอ",
+  sharingScreen: "กำลังแชร์จอ",
 };
 
 export type Dict = typeof t;

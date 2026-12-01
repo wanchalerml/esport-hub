@@ -81,6 +81,11 @@ export async function mediaMonth(env: Env, now = Date.now()) {
   return { month, days, billable: days.reduce((n, d) => n + d.billable, 0), capBytes: MONTHLY_CAP_GB * GB };
 }
 
+/** #esport-screenshare: แชร์จอกินข้อมูลมากสุด → ปิดก่อนวิดีโอ เมื่อใช้ถึง 90% ของเพดานวัน */
+export async function isScreenCapped(env: Env, now = Date.now()): Promise<boolean> {
+  return enforcementBytes(env, await mediaUsage(env, now)) >= dailyCapBytes(env) * 0.9;
+}
+
 /** ถึงเพดานวันนี้แล้ว → ห้ามเปิดวิดีโอกลุ่มใหม่ */
 export async function isVideoCapped(env: Env, now = Date.now()): Promise<boolean> {
   return enforcementBytes(env, await mediaUsage(env, now)) >= dailyCapBytes(env);

@@ -199,6 +199,7 @@ export const u: UI = {
   leaveVoice: "ອອກຈາກຫ້ອງສຽງ",
   inVoice: "ຢູ່ໃນຫ້ອງສຽງ",
   callErrors: {
+    screen_capped: "ມື້ນີ້ໃຊ້ຂໍ້ມູນໃກ້ເພດານແລ້ວ ປິດແບ່ງປັນໜ້າຈໍຊົ່ວຄາວ (ສຽງ/ວິດີໂອຍັງໃຊ້ໄດ້)",
     call_not_allowed: "ເຈົ້າໂທຫາຄົນນີ້ບໍ່ໄດ້ (ຕ້ອງຢູ່ເຊີບເວີດຽວກັນ / ຖືກບລັອກ / ບັນຊີຍັງບໍ່ພ້ອມ)",
     peer_offline: "ລາວບໍ່ໄດ້ເປີດແອັບຢູ່",
     call_busy: "ລາວກຳລັງໂທສາຍອື່ນຢູ່",
@@ -423,4 +424,8 @@ export const u: UI = {
   },
   // ───── #esport-guide ─────
   guideLink: "ຄູ່ມືການໃຊ້ງານ",
+  // ───── #esport-screenshare ─────
+  screenDesktopOnly: "ແບ່ງປັນໜ້າຈໍໄດ້ຈາກຄອມພິວເຕີ (ມືຖືເບິ່ງໄດ້ປົກກະຕິ)",
+  fullscreen: "ເຕັມຈໍ",
+  sharingScreen: "ກຳລັງແບ່ງປັນໜ້າຈໍ",
 };

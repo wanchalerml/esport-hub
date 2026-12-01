@@ -312,14 +312,18 @@ describe("มิเตอร์ข้อมูล + เพดานรายว�
     expect(enforcementBytes({ CF_ANALYTICS_TOKEN: "t", CF_ACCOUNT_ID: "a" }, { ...d, cloudflare: null })).toBe(0);
   });
 
-  it("≥ 80% → แจ้งเตือนแอดมินครั้งเดียว · ≥ 100% → ปิดวิดีโอกลุ่มใหม่ (เสียงยังได้)", async () => {
+  it("≥ 80% → แจ้งเตือนแอดมินครั้งเดียว · ≥ 90% ปิดแชร์จอ · ≥ 100% → ปิดวิดีโอกลุ่มใหม่ (เสียงยังได้)", async () => {
+    const { isScreenCapped, isVideoCapped } = await import("../src/server/calls/meter");
     const day = utcDay();
     const cur = await mediaUsage(env);
     await addMediaBytes(env.DB, day, "sfu_est", Math.max(0, 85 * GB - cur.billable));
     const admin = await mkUser({ admin: true });
     expect((await checkMediaAlerts(ctxOf(admin))).raised).toEqual([80]);
     expect((await checkMediaAlerts(ctxOf(admin))).raised).toEqual([]);
-    await addMediaBytes(env.DB, day, "sfu_est", 20 * GB);
+    await addMediaBytes(env.DB, day, "sfu_est", 6 * GB); // 91% → แชร์จอปิด วิดีโอยังได้
+    expect(await isScreenCapped(env)).toBe(true);
+    expect(await isVideoCapped(env)).toBe(false);
+    await addMediaBytes(env.DB, day, "sfu_est", 14 * GB);
     expect((await checkMediaAlerts(ctxOf(admin))).raised).toEqual([100]);
 
     const owner = await mkUser();
@@ -333,6 +337,12 @@ describe("มิเตอร์ข้อมูล + เพดานรายว�
     const video = await post("publish", { room, sessionId, offer: { type: "offer", sdp: "v=0" }, tracks: [{ mid: "1", trackName: `${owner}:v`, kind: "video" }] });
     expect(video!.status).toBe(409);
     expect(await video!.json()).toEqual({ error: "video_capped" });
+    // #esport-screenshare: แชร์จอปิดก่อนวิดีโอ (ที่ 90% ก็ปิดแล้ว · ตอนนี้ 105%)
+    const scr = await post("publish", { room, sessionId, offer: { type: "offer", sdp: "v=0" }, tracks: [{ mid: "2", trackName: `${owner}:s`, kind: "screen" }] });
+    expect(scr!.status).toBe(409);
+    expect(await scr!.json()).toEqual({ error: "screen_capped" });
+    const cfg = (await (await handleApi(new Request(`${ORIGIN}/api/calls/config`, { headers: h }), RT))!.json()) as { screenCapped: boolean };
+    expect(cfg.screenCapped).toBe(true);
 
     const rep = (await (await handleApi(new Request(`${ORIGIN}/api/admin/media`, { headers: await headers(admin) }), RT))!.json()) as {
       videoCapped: boolean;

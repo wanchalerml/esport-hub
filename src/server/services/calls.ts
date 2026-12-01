@@ -4,7 +4,7 @@
  */
 import { isAppAdmin, requireActive, requireAppAdmin, requireRoom } from "../authz";
 import { GB, MONTHLY_CAP_GB, callConfig, dailyCapBytes } from "../calls/config";
-import { checkMediaAlerts, enforcementBytes, isVideoCapped, mediaAlerts, mediaMonth, mediaUsage } from "../calls/meter";
+import { checkMediaAlerts, enforcementBytes, isScreenCapped, isVideoCapped, mediaAlerts, mediaMonth, mediaUsage } from "../calls/meter";
 import { sfu, type SessionDescription, type TrackObject } from "../calls/sfu";
 import { callNeedsRelay, relayAvailable } from "../calls/relay";
 import { iceServersFor } from "../calls/turn";
@@ -29,7 +29,7 @@ async function viaDo<T>(p: Promise<T>): Promise<T> {
 
 export async function getCallConfig(ctx: Ctx) {
   await requireActive(ctx);
-  return { ...callConfig(ctx.env), videoCapped: await isVideoCapped(ctx.env, ctx.now()) };
+  return { ...callConfig(ctx.env), videoCapped: await isVideoCapped(ctx.env, ctx.now()), screenCapped: await isScreenCapped(ctx.env, ctx.now()) };
 }
 
 /** ICE servers: DM 1:1 = STUN + TURN (ถ้าตั้งค่า) · ห้องเสียง = STUN ของ Cloudflare */
@@ -88,6 +88,7 @@ export async function voicePublish(ctx: Ctx, input: PublishInput) {
   await mySession(ctx, a.room, uid, input.sessionId);
   const wantsVideo = input.tracks.some((t) => t.kind !== "audio");
   const capped = wantsVideo ? await isVideoCapped(ctx.env, ctx.now()) : false;
+  if (input.tracks.some((t) => t.kind === "screen") && (await isScreenCapped(ctx.env, ctx.now()))) throw new AppError("screen_capped", 409);
   const tracks = input.tracks.map((t) => ({ trackName: t.trackName, kind: t.kind }));
   const state = await viaDo(stub(ctx, a.room).voicePublish(a.room, uid, input.sessionId, tracks, capped));
   try {

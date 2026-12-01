@@ -39,3 +39,17 @@ describe("โหมดติดตั้งแอป", () => {
     }
   });
 });
+
+describe("#esport-screenshare", () => {
+  it("แชร์จอได้เฉพาะเบราว์เซอร์ที่มี getDisplayMedia (มือถือส่วนใหญ่ = ซ่อนปุ่ม)", async () => {
+    const { canShareScreen } = await import("../src/lib/install");
+    const g = globalThis as unknown as { navigator?: unknown };
+    const saved = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { value: { mediaDevices: { getDisplayMedia: () => 0 } }, configurable: true });
+    expect(canShareScreen()).toBe(true);
+    Object.defineProperty(globalThis, "navigator", { value: { mediaDevices: {} }, configurable: true });
+    expect(canShareScreen()).toBe(false);
+    if (saved) Object.defineProperty(globalThis, "navigator", saved);
+    void g;
+  });
+});

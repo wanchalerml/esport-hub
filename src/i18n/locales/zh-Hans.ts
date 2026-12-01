@@ -199,6 +199,7 @@ export const u: UI = {
   leaveVoice: "离开语音",
   inVoice: "语音中",
   callErrors: {
+    screen_capped: "今日流量接近上限，暂停屏幕共享（语音/视频仍可用）",
     call_not_allowed: "你无法呼叫此人（需在同一服务器 / 已被屏蔽 / 账号未就绪）",
     peer_offline: "对方没有打开应用",
     call_busy: "对方正在通话中",
@@ -423,4 +424,8 @@ export const u: UI = {
   },
   // ───── #esport-guide ─────
   guideLink: "使用指南",
+  // ───── #esport-screenshare ─────
+  screenDesktopOnly: "可在电脑上共享屏幕（手机仍可观看）",
+  fullscreen: "全屏",
+  sharingScreen: "正在共享屏幕",
 };

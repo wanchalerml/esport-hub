@@ -199,6 +199,7 @@ export const u: UI = {
   leaveVoice: "음성 나가기",
   inVoice: "음성 참여 중",
   callErrors: {
+    screen_capped: "오늘 데이터가 한도에 가까워 화면 공유를 잠시 막았어요 (음성/영상은 가능)",
     call_not_allowed: "이 사람에게 전화할 수 없어요 (같은 서버 필요 / 차단됨 / 계정 준비 안 됨)",
     peer_offline: "상대가 앱을 열어두지 않았어요",
     call_busy: "상대가 다른 통화 중이에요",
@@ -423,4 +424,8 @@ export const u: UI = {
   },
   // ───── #esport-guide ─────
   guideLink: "사용 가이드",
+  // ───── #esport-screenshare ─────
+  screenDesktopOnly: "화면 공유는 컴퓨터에서 할 수 있어요 (휴대폰은 시청 가능)",
+  fullscreen: "전체 화면",
+  sharingScreen: "화면 공유 중",
 };

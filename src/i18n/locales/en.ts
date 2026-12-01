@@ -197,6 +197,7 @@ export const u: UI = {
   leaveVoice: "Leave voice",
   inVoice: "In voice",
   callErrors: {
+    screen_capped: "Today's data is near the limit — screen sharing is paused (voice/video still work)",
     call_not_allowed: "You can't call this person (share a server / blocked / account not ready)",
     peer_offline: "They don't have the app open",
     call_busy: "They're on another call",
@@ -421,4 +422,8 @@ export const u: UI = {
   },
   // ───── #esport-guide ─────
   guideLink: "User guide",
+  // ───── #esport-screenshare ─────
+  screenDesktopOnly: "Screen sharing works from a computer (phones can still watch)",
+  fullscreen: "Full screen",
+  sharingScreen: "Sharing your screen",
 };
