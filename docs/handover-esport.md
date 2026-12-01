@@ -11,7 +11,7 @@
 | 4 | Durable Object `ChatRoom` (SQLite + WebSocket Hibernation) 1 ตัว/ห้อง: ข้อความสด, presence, typing, ยังไม่อ่าน | ✅ |
 | 5 | Auth ทำเอง: Google + Discord OAuth (state + PKCE) + ลิงก์อีเมล · cookie HttpOnly + CSRF | ✅ โค้ด · ⏳ รอ Kelvin ใส่ client/secret |
 | 6 | R2 รูปแนบ + สติกเกอร์ | ✅ โค้ด + test (miniflare) · ⏳ R2 ยังไม่เปิดบนบัญชี |
-| 7 | Test | ✅ 131 ข้อผ่าน (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6 + เฟส 1 8 + โทร 13 + เกม/LFG/กิลด์ 11) |
+| 7 | Test | ✅ 148 ข้อผ่าน (+ความปลอดภัย 17) · เดิม 131 (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6 + เฟส 1 8 + โทร 13 + เกม/LFG/กิลด์ 11) |
 | 8 | Preview workers.dev | ⏳ sandbox เข้า api.cloudflare.com ไม่ได้ → ตั้ง GitHub Actions แล้ว รอ secret |
 | name | #esport-name: ชื่อ AaiixZ Arena + env production arena.aaiixz.com (ยังไม่ผูก) + cookie host-only + CSP/CORS | ✅ test 6 ข้อ |
 | age | #esport-age: MIN_AGE 13 + ยินยอมผู้ปกครองไทย 13–19 + ถอน + ลบ 14 วัน | ✅ `migrations/0002_parental_consent.sql` + test 16 ข้อ |
@@ -116,6 +116,12 @@
 1. **Twitch developer app (ฟรี)**: https://dev.twitch.tv/console → Register Your Application (Name: AaiixZ Arena, OAuth Redirect URL: `https://localhost` — ไม่ได้ใช้ล็อกอิน, Category: Website Integration, Client Type: Confidential) → ได้ Client ID + New Secret
    → Worker → Settings → Variables and Secrets: `TWITCH_CLIENT_ID` + `TWITCH_CLIENT_SECRET` (Secret) — ใช้ทั้ง Twitch และ IGDB
 2. **`LUMIVARA_LINK_SECRET`**: สุ่มยาว ≥ 32 ไบต์ ใส่เป็น Secret ใน Worker ของ Arena และในเซิร์ฟเวอร์เกม Lumivara (ค่าเดียวกัน)
+
+## ชุดความปลอดภัยก่อนเบต้า — ประตู B (#esport-safety)
+เช็กลิสต์เต็ม + สถานะ + รายการทนาย: **`docs/gate-b-checklist.md`**
+- 0a `/games`: CPU คำนวณคะแนน ≈ 0.075 ms/คำขอ (1 โซน 300 เกม) + cache ผลต่อโซน 10 นาที (Cache API ไม่เขียน D1)
+- 0b ลิงก์กิลด์: nonce ใช้ครั้งเดียว (payload v2) · สมาชิกที่ถูกแบนเข้าผ่านลิงก์ไม่ได้
+- migration 0006 · test เพิ่ม 17 ข้อ (`test/safety.test.ts`) รวม 148
 
 ## ขีดจำกัด Free ที่ต้องระวัง
 - Workers: 100k คำขอ/วัน **ต่อบัญชี** (รวม Worker ทุกตัวและ Pages Functions ของ rrevx ถ้าอยู่บัญชีเดียวกัน) · **CPU 10 ms/คำขอ** — หน้า SSR ของ Next อาจเกินบางครั้ง (ยังไม่ได้วัดบน Workers จริง) ถ้าเกินบ่อยจะเห็น error 1102

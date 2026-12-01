@@ -103,3 +103,6 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .voice { border-bottom: 1px solid var(--line); padding: 8px 16px; background: var(--card); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
 .tiles video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; border-radius: 8px; }
+.blurbox { position: relative; display: block; padding: 0; border: 0; background: none; cursor: pointer; overflow: hidden; border-radius: 10px; margin-top: 4px; }
+.blurbox span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px;
+  color: #fff; font-size: 13px; background: rgba(0,0,0,.35); }

@@ -1,4 +1,5 @@
 import {
+  ageGroupOf,
   requireActive,
   requireServerAdmin,
   requireServerMember,
@@ -11,6 +12,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run, stmt, uuid } from "../db";
 import { forbidden, invalid, notFound } from "../errors";
 import { disconnectFromRooms } from "./rooms";
+import { assertDailyLimit } from "../safety/limits";
 
 export interface ServerRow {
   id: string;
@@ -24,9 +26,10 @@ export interface ServerRow {
   created_at: number;
   game_id: string | null;
   template: string | null;
+  profanity_filter: number;
 }
 
-const SERVER_COLS = "s.id, s.owner_id, s.name, s.description, s.icon_url, s.country_zone, s.is_discoverable, s.member_count, s.created_at, s.game_id, s.template";
+const SERVER_COLS = "s.id, s.owner_id, s.name, s.description, s.icon_url, s.country_zone, s.is_discoverable, s.member_count, s.created_at, s.game_id, s.template, s.profanity_filter";
 const CHANNEL_NAME_RE = /^[^\s]{1,32}$/;
 
 /** แม่แบบเซิร์ฟเวอร์ (#esport-p3): กิลด์ Lumivara = ประกาศ (เฉพาะแอดมิน) / แชท / หาปาร์ตี้ / ห้องเสียง · ผูกเกม Lumivara */
@@ -47,6 +50,11 @@ async function assertGame(ctx: Ctx, gameId: string | null | undefined) {
   if (gameId && !(await first(ctx.db, "SELECT 1 AS x FROM games WHERE id = ?", gameId))) throw invalid("invalid_game");
 }
 
+/** ถูกแบนจากเซิร์ฟเวอร์ → เข้าใหม่ไม่ได้ทุกทาง (ลิงก์เชิญ/ลิงก์กิลด์/Discover/เข้ากลุ่มเกม) */
+export async function assertNotBanned(ctx: Ctx, serverId: string, userId: string) {
+  if (await first(ctx.db, "SELECT 1 AS x FROM server_bans WHERE server_id = ? AND user_id = ?", serverId, userId)) throw forbidden("banned");
+}
+
 /** นับคนเข้ากลุ่มของเกม (1 แถว/การเข้า) */
 async function countJoin(ctx: Ctx, serverId: string) {
   await run(
@@ -64,6 +72,7 @@ export async function createServer(
   input: { name: string; country_zone: string; description?: string | null; is_discoverable?: boolean; game_id?: string | null; template?: TemplateKey },
 ): Promise<string> {
   const uid = await requireActive(ctx);
+  await assertDailyLimit(ctx, uid, "servers");
   const name = input.name.trim();
   if (name.length < 2 || name.length > 60) throw invalid("invalid_name");
   if (input.description && input.description.length > 500) throw invalid("invalid_description");
@@ -187,6 +196,7 @@ export async function joinServer(ctx: Ctx, code: string): Promise<string> {
   const now = ctx.now();
   const inv = await first<{ server_id: string }>(ctx.db, "SELECT server_id FROM invites WHERE code = ?", code);
   if (inv && (await serverRole(ctx.db, inv.server_id, uid))) return inv.server_id;
+  if (inv) await assertNotBanned(ctx, inv.server_id, uid);
   const used = await first<{ server_id: string }>(
     ctx.db,
     `UPDATE invites SET uses = uses + 1
@@ -213,6 +223,7 @@ export async function joinDiscoverableServer(ctx: Ctx, serverId: string): Promis
   if (!(await first(ctx.db, "SELECT 1 AS x FROM servers WHERE id = ? AND is_discoverable = 1", serverId))) {
     throw notFound("server_not_discoverable");
   }
+  await assertNotBanned(ctx, serverId, uid);
   const r = await run(
     ctx.db,
     "INSERT INTO members (server_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?) ON CONFLICT DO NOTHING",
@@ -238,6 +249,7 @@ export async function setMemberRole(ctx: Ctx, serverId: string, userId: string, 
   await requireServerOwner(ctx, serverId);
   if ((role !== "admin" && role !== "member") || userId === ctx.userId) throw invalid("invalid_role_change");
   await run(ctx.db, "UPDATE members SET role = ? WHERE server_id = ? AND user_id = ? AND role <> 'owner'", role, serverId, userId);
+  await run(ctx.db, "INSERT INTO mod_log (id, server_id, actor_id, action, target_user, reason, created_at) VALUES (?, ?, ?, 'role', ?, ?, ?)", uuid(), serverId, ctx.userId, userId, role, ctx.now());
 }
 
 /** owner เตะได้ทุกคนยกเว้น owner · admin เตะได้เฉพาะ member */
@@ -248,6 +260,7 @@ export async function kickMember(ctx: Ctx, serverId: string, userId: string) {
   const ok = (mine === "owner" && theirs !== "owner") || (mine === "admin" && theirs === "member");
   if (!ok) throw forbidden();
   await run(ctx.db, "DELETE FROM members WHERE server_id = ? AND user_id = ?", serverId, userId);
+  await run(ctx.db, "INSERT INTO mod_log (id, server_id, actor_id, action, target_user, created_at) VALUES (?, ?, ?, 'kick', ?, ?)", uuid(), serverId, ctx.userId, userId, ctx.now());
   await disconnectFromRooms(ctx, await channelRooms(ctx, serverId), userId);
 }
 
@@ -272,6 +285,7 @@ export async function setMyNickname(ctx: Ctx, serverId: string, nickname: string
 export async function createInvite(ctx: Ctx, serverId: string, opts: { max_uses?: number | null; expires_in_hours?: number | null } = {}) {
   const uid = requireUser(ctx);
   await requireServerAdmin(ctx, serverId);
+  await assertDailyLimit(ctx, uid, "invites");
   if (opts.max_uses != null && (!Number.isInteger(opts.max_uses) || opts.max_uses < 1)) throw invalid("invalid_max_uses");
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   const code = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -333,14 +347,18 @@ export async function updateRole(ctx: Ctx, serverId: string, key: ServerRole, pa
 export async function listChannels(ctx: Ctx, serverId: string) {
   const uid = requireUser(ctx);
   await requireServerMember(ctx, serverId);
-  return all<{ id: string; name: string; topic: string | null; position: number; post_policy: string; last_message_at: number | null; last_read_at: number | null }>(
+  const me = await first<{ birth_date: string | null }>(ctx.db, "SELECT birth_date FROM profiles WHERE id = ?", uid);
+  const adult = ageGroupOf(me?.birth_date ?? null, ctx.now()) === "adult";
+  const rows = await all<{ id: string; name: string; topic: string | null; position: number; post_policy: string; nsfw: number; last_message_at: number | null; last_read_at: number | null }>(
     ctx.db,
-    `SELECT c.id, c.name, c.topic, c.position, c.post_policy, c.last_message_at, r.last_read_at
+    `SELECT c.id, c.name, c.topic, c.position, c.post_policy, c.nsfw, c.last_message_at, r.last_read_at
      FROM channels c LEFT JOIN read_states r ON r.user_id = ? AND r.room = 'channel:' || c.id
      WHERE c.server_id = ? ORDER BY c.position, c.created_at`,
     uid,
     serverId,
   );
+  // ห้อง 18+: วัยรุ่นมองไม่เห็นเลย
+  return adult ? rows : rows.filter((c) => c.nsfw !== 1);
 }
 
 export async function createChannel(ctx: Ctx, serverId: string, input: { name: string; topic?: string | null }) {
@@ -368,19 +386,30 @@ async function channelServer(ctx: Ctx, channelId: string) {
   return c.server_id;
 }
 
-export async function updateChannel(ctx: Ctx, channelId: string, patch: { name?: string; topic?: string | null; position?: number }) {
+export async function updateChannel(ctx: Ctx, channelId: string, patch: { name?: string; topic?: string | null; position?: number; nsfw?: boolean }) {
   await requireServerAdmin(ctx, await channelServer(ctx, channelId));
   if (patch.name !== undefined && !CHANNEL_NAME_RE.test(patch.name)) throw invalid("invalid_channel_name");
   await run(
     ctx.db,
     `UPDATE channels SET name = coalesce(?, name), topic = CASE WHEN ? THEN ? ELSE topic END,
-       position = coalesce(?, position) WHERE id = ?`,
+       position = coalesce(?, position), nsfw = coalesce(?, nsfw) WHERE id = ?`,
     patch.name ?? null,
     patch.topic !== undefined ? 1 : 0,
     patch.topic ?? null,
     patch.position ?? null,
+    patch.nsfw === undefined ? null : patch.nsfw ? 1 : 0,
     channelId,
   );
+  if (patch.nsfw !== undefined) {
+    const sid = await channelServer(ctx, channelId);
+    await run(
+      ctx.db,
+      "INSERT INTO mod_log (id, server_id, actor_id, action, target_ref, reason, created_at) VALUES (?, ?, ?, 'nsfw', ?, ?, ?)",
+      uuid(), sid, ctx.userId, `channel:${channelId}`, patch.nsfw ? "on" : "off", ctx.now(),
+    );
+    // เปิด 18+ → ตัดทุก socket ให้ต่อใหม่ (ตรวจอายุใหม่) — วัยรุ่นจะเข้าไม่ได้
+    if (patch.nsfw) await disconnectFromRooms(ctx, [`channel:${channelId}`], null);
+  }
 }
 
 export async function deleteChannel(ctx: Ctx, channelId: string) {
@@ -392,6 +421,7 @@ export async function deleteChannel(ctx: Ctx, channelId: string) {
 /** เพิ่มสมาชิกตรง (ใช้กับลิงก์กิลด์ที่ตรวจ HMAC แล้วเท่านั้น) */
 export async function addMemberVerified(ctx: Ctx, serverId: string): Promise<void> {
   const uid = await requireActive(ctx);
+  await assertNotBanned(ctx, serverId, uid);
   const r = await run(
     ctx.db,
     "INSERT INTO members (server_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?) ON CONFLICT DO NOTHING",

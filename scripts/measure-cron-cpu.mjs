@@ -30,7 +30,10 @@ const games = 200;
 
 function round() {
   const t = m.parseTwitchTop(JSON.parse(top));
-  for (const g of t) m.nameKey(g.name), m.slugFromName(g.name);
+  for (const g of t) {
+    m.nameKey(g.name);
+    m.slugFromName(g.name);
+  }
   m.parseIgdb(JSON.parse(igdb));
   for (const s of steam) m.parseSteamPlayers(JSON.parse(s));
   // คะแนนทุกโซน (ปกติคำนวณตอนเปิดหน้า — วัดไว้เผื่อทำใน cron)
@@ -46,4 +49,16 @@ for (let i = 0; i < N; i++) round();
 const c = process.cpuUsage(c0);
 const ms = (c.user + c.system) / 1000 / N;
 console.log(`CPU ต่อรอบ (ประมวลผล cron เกม, Node ${process.version}, เฉลี่ย ${N} รอบ): ${ms.toFixed(3)} ms · เพดาน Workers Free 10 ms`);
+// /games ต่อคำขอ: คำนวณคะแนน 1 โซน (เกม 300 รายการ) + map + JSON (ส่วน CPU · D1 เป็น I/O)
+const games300 = Array.from({ length: 300 }, (_, i) => ({ gameId: "g" + i, activity: (i * 37) % 500, twitchRank: i < 100 ? i + 1 : null, steamPlayers: i % 3 ? i * 100 : null }));
+const meta = new Map(games300.map((g) => [g.gameId, { id: g.gameId, slug: g.gameId, name: "Game " + g.gameId, cover_url: null, genres: "[]", platforms: "[]" }]));
+function perRequest() {
+  const r = m.rankGames(games300, { zoneMembers: 3000 }).slice(0, 30).map((x) => ({ ...x, game: meta.get(x.gameId) }));
+  return JSON.stringify(r);
+}
+for (let i = 0; i < 50; i++) perRequest();
+const c1 = process.cpuUsage();
+for (let i = 0; i < N; i++) perRequest();
+const c2 = process.cpuUsage(c1);
+console.log(`CPU /games ต่อคำขอ (คำนวณคะแนน 1 โซน 300 เกม + JSON): ${((c2.user + c2.system) / 1000 / N).toFixed(3)} ms · ไม่รวม render หน้า Next`);
 rmSync(dir, { recursive: true, force: true });

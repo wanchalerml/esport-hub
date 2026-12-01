@@ -52,9 +52,31 @@ export async function gameBySlug(ctx: Ctx, slug: string): Promise<GameRow> {
   return g;
 }
 
-/** อันดับเกมยอดนิยมของโซน (ไม่รวมเกมในเครือ) */
-export async function zoneRanking(ctx: Ctx, zone: string, limit = 30): Promise<(GameScore & { game: GameRow })[]> {
+export type RankedGame = GameScore & { game: GameRow };
+const RANKING_TTL_S = 600;
+
+/**
+ * อันดับเกมยอดนิยมของโซน (ไม่รวมเกมในเครือ) — cache ผลต่อโซน 10 นาทีด้วย Cache API (#esport-safety 0a)
+ * ไม่เขียน D1 เพิ่ม · บน workers.dev Cache API ไม่ทำงาน (คำนวณใหม่ทุกครั้ง) แต่บนโดเมนจริงทำงาน
+ */
+export async function zoneRanking(ctx: Ctx, zone: string, limit = 30): Promise<RankedGame[]> {
   requireUser(ctx);
+  const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+  const key = new Request(`https://arena-cache.internal/games-ranking/${encodeURIComponent(zone)}?limit=${limit}`);
+  if (cache) {
+    const hit = await cache.match(key).catch(() => undefined);
+    if (hit) return (await hit.json()) as RankedGame[];
+  }
+  const result = await computeZoneRanking(ctx, zone, limit);
+  if (cache) {
+    await cache
+      .put(key, new Response(JSON.stringify(result), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${RANKING_TTL_S}` } }))
+      .catch(() => {});
+  }
+  return result;
+}
+
+async function computeZoneRanking(ctx: Ctx, zone: string, limit: number): Promise<RankedGame[]> {
   const since = utcDay(ctx.now() - 6 * 24 * 3600_000);
   const [act, ext, playing, favs, members, games] = await Promise.all([
     all<{ game_id: string; messages: number; joins: number; lfg: number }>(

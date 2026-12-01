@@ -12,7 +12,7 @@ import { completeOnboarding, getMyProfile, getPublicProfile, listZones, updateMy
 import { reviewQueue, reviewReport, submitReport } from "../src/server/services/reports";
 import { markRead } from "../src/server/services/rooms";
 import * as S from "../src/server/services/servers";
-import { birthForAge, ctxOf, mkUser } from "./helpers";
+import { ageAccount, birthForAge, ctxOf, mkUser } from "./helpers";
 
 const room = (kind: "channel" | "dm", id: string) => `${kind}:${id}`;
 const stub = (r: string) => env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(r));
@@ -33,6 +33,7 @@ let s1: string, s2: string, ch1: string, ch2: string, inv: string;
 beforeAll(async () => {
   A = await loginWithIdentity(ctxOf(null), { provider: "google", providerAccountId: "g-alice", email: "alice@x.test", emailVerified: true, name: "Alice" });
   await completeOnboarding(ctxOf(A), { birth_date: "1995-05-05", country_zone: "th", username: "Alice_01" });
+  await ageAccount(A);
   B = await mkUser();
   C = await mkUser({ zone: "vn" });
   // teen โซนอื่น (vn) = teen-by-default · teen โซนไทยทดสอบแยกใน consent.test.ts

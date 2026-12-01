@@ -3,6 +3,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import { invalid, notFound } from "../errors";
 import { consentRequired, startConsent } from "./consent";
+import { LEGAL_VERSION } from "@/legal/docs";
 
 export interface MyProfile {
   id: string;
@@ -97,6 +98,10 @@ export interface OnboardingInput {
   country_zone: string;
   username: string;
   display_name?: string | null;
+  /** ยอมรับร่างข้อกำหนด/นโยบาย/แนวปฏิบัติเวอร์ชันปัจจุบัน (บันทึกพร้อมเวอร์ชัน) */
+  accept_legal?: boolean;
+  /** BETA_MODE=1: โค้ดเชิญเบต้า (ใช้ครั้งแรกที่ onboard) */
+  beta_code?: string | null;
 }
 
 /** วันเกิดตั้งได้ครั้งเดียว · อายุ < MIN_AGE สมัครไม่ได้ · teen ปิด DM คนแปลกหน้า */
@@ -117,6 +122,11 @@ export async function completeOnboarding(ctx: Ctx, input: OnboardingInput): Prom
   await assertZone(ctx, input.country_zone);
   const taken = await first(ctx.db, "SELECT 1 AS x FROM profiles WHERE username = ? AND id <> ?", username, uid);
   if (taken) throw invalid("username_taken");
+  // เบต้าปิด: สมัครใหม่ต้องมีโค้ดเชิญเบต้า + เฉพาะโซนไทย (ตรวจครบทุกอย่างก่อน แล้วค่อยใช้โค้ด)
+  if (ctx.env.BETA_MODE === "1" && !me.onboarded_at) {
+    if (input.country_zone !== "th") throw invalid("beta_th_only");
+    await consumeBetaCode(ctx, String(input.beta_code ?? "").trim(), uid);
+  }
 
   const ageGroup = ageGroupOf(birth, now);
   // สถานะยินยอมไม่ลดลงเอง (ย้ายออกจากโซนไทยไม่ทำให้พ้นการยืนยัน)
@@ -142,6 +152,7 @@ export async function completeOnboarding(ctx: Ctx, input: OnboardingInput): Prom
     uid,
   );
   if (needConsent) await startConsent(ctx, uid);
+  if (input.accept_legal) await acceptLegal(ctx, uid);
   return getMyProfile(ctx);
 }
 
@@ -177,4 +188,28 @@ export async function updateMyProfile(ctx: Ctx, patch: ProfilePatch): Promise<My
     await startConsent(ctx, uid);
   }
   return getMyProfile(ctx);
+}
+
+/** บันทึกการยอมรับร่างกฎหมายต่อเวอร์ชัน (terms/privacy/guidelines) */
+export async function acceptLegal(ctx: Ctx, uid: string) {
+  await ctx.db.batch(
+    (["terms", "privacy", "guidelines"] as const).map((doc) =>
+      ctx.db
+        .prepare("INSERT INTO legal_acceptances (user_id, doc, version, accepted_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
+        .bind(uid, doc, LEGAL_VERSION, ctx.now()),
+    ),
+  );
+}
+
+/** ใช้โค้ดเบต้า 1 ครั้ง (UPDATE แบบมีเงื่อนไข กันใช้เกิน) */
+async function consumeBetaCode(ctx: Ctx, code: string, uid: string) {
+  if (!/^[A-Za-z0-9-]{4,40}$/.test(code)) throw invalid("beta_code_required");
+  const r = await first<{ code: string }>(
+    ctx.db,
+    "UPDATE beta_codes SET uses = uses + 1 WHERE code = ? AND uses < max_uses AND (expires_at IS NULL OR expires_at > ?) RETURNING code",
+    code,
+    ctx.now(),
+  );
+  if (!r) throw invalid("beta_code_invalid");
+  await run(ctx.db, "UPDATE profiles SET beta_code = ? WHERE id = ?", code, uid);
 }

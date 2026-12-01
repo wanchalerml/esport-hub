@@ -51,7 +51,40 @@ async function shrinkImage(file: File): Promise<Blob> {
   throw new Error("file_too_large");
 }
 
+const LINK_RE = /(https?:\/\/[^\s<>"']+)/g;
+const mediaSrc = (key: string, capability: boolean) => (capability ? `/m/${key.split("/").pop()}` : `/api/media/${key}`);
+
+/** ข้อความ + ลิงก์ (ผ่านหน้าเตือน /out) · วัยรุ่น: ลิงก์จากคนนอก trusted ถูกซ่อน */
+function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hiddenText: string }) {
+  const parts = text.split(LINK_RE);
+  return (
+    <div className="text">
+      {parts.map((p, i) =>
+        i % 2 === 1 ? (
+          hide ? (
+            <em key={i} className="help">{hiddenText}</em>
+          ) : (
+            <a key={i} href={`/out?url=${encodeURIComponent(p)}`} rel="noopener noreferrer nofollow">{p}</a>
+          )
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </div>
+  );
+}
+
 export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs }: Props) {
+  const trusted = useMemo(() => new Set(info.trusted), [info.trusted]);
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const [nsfwOk, setNsfwOk] = useState(() => {
+    if (!info.nsfw || typeof window === "undefined") return true;
+    try {
+      return localStorage.getItem(`nsfw-ok:${info.room}`) === "1";
+    } catch {
+      return false;
+    }
+  });
   const [msgs, setMsgs] = useState<Message[]>([]);
   const [online, setOnline] = useState<string[]>([]);
   const [typing, setTyping] = useState<string | null>(null);
@@ -127,7 +160,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         else if (m.t === "typing") {
           setTyping(m.user_id);
           setTimeout(() => setTyping((t) => (t === m.user_id ? null : t)), 4000);
-        } else if (m.t === "error") setStatus(m.code);
+        } else if (m.t === "error") setStatus(u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
       };
     };
     open();
@@ -139,7 +172,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       document.removeEventListener("visibilitychange", vis);
       ws.current?.close();
     };
-  }, [info.room, markRead, bus]);
+  }, [info.room, markRead, bus]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -170,13 +203,42 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         body: blob,
       });
       const r = (await res.json()) as { key?: string; error?: string };
-      if (!res.ok || !r.key) throw new Error(r.error ?? "upload_failed");
+      if (!res.ok || !r.key) throw new Error(u.safetyErrors[r.error ?? ""] ?? r.error ?? "upload_failed");
       sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [r.key] });
       setStatus("");
     } catch (e) {
       setStatus(`${u.error}: ${e instanceof Error ? e.message : ""}`);
     }
     setBusy(false);
+  }
+
+  // ห้อง 18+: ผู้ใหญ่ต้องกดยืนยันก่อนเข้า (วัยรุ่นเข้าไม่ได้ตั้งแต่ฝั่ง server)
+  if (!nsfwOk) {
+    return (
+      <div className="chat">
+        <header className="app-top">
+          <L href={back} className="back" aria-label="back">←</L>
+          <h1 className="app-title">{info.title} 🔞</h1>
+        </header>
+        <section className="card stack" style={{ margin: 16 }}>
+          <h2 style={{ margin: 0 }}>{u.nsfwConfirmTitle}</h2>
+          <p style={{ margin: 0 }}>{u.nsfwConfirmBody}</p>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              try {
+                localStorage.setItem(`nsfw-ok:${info.room}`, "1");
+              } catch {
+                // ไม่มี storage ก็เข้าได้รอบนี้
+              }
+              setNsfwOk(true);
+            }}
+          >
+            {u.enter}
+          </button>
+        </section>
+      </div>
+    );
   }
 
   return (
@@ -233,13 +295,23 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                   <em className="help">{deletedText}</em>
                 ) : (
                   <>
-                    {m.content && <div className="text">{m.content}</div>}
+                    {m.content && <Linkified text={m.content} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} />}
                     {m.sticker_id && stickers.get(m.sticker_id) && <img className="stk" src={stickers.get(m.sticker_id)} alt="sticker" />}
-                    {m.attachments.map((k) => (
-                      <a key={k} href={`/api/media/${k}`} target="_blank" rel="noreferrer">
-                        <img className="att" src={`/api/media/${k}`} alt="" loading="lazy" />
-                      </a>
-                    ))}
+                    {m.attachments.map((k) => {
+                      const src = mediaSrc(k, info.capabilityMedia);
+                      // วัยรุ่นเห็นรูปจากคนไม่รู้จักแบบเบลอ (แตะเพื่อดู)
+                      const blur = info.viewerTeen && !trusted.has(m.author_id) && !revealed.has(k);
+                      return blur ? (
+                        <button key={k} type="button" className="blurbox" onClick={(e) => (e.stopPropagation(), setRevealed((x) => new Set(x).add(k)))}>
+                          <img className="att" src={src} alt="" loading="lazy" style={{ filter: "blur(24px)" }} />
+                          <span>{u.tapToView}</span>
+                        </button>
+                      ) : (
+                        <a key={k} href={src} target="_blank" rel="noreferrer">
+                          <img className="att" src={src} alt="" loading="lazy" />
+                        </a>
+                      );
+                    })}
                   </>
                 )}
                 {selected === m.id && !m.deleted_at && (

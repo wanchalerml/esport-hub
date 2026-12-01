@@ -190,6 +190,12 @@ export interface RoomAccess {
   canModerate: boolean;
   /** ส่งข้อความได้ (DM 1:1 ที่บล็อกกัน = อ่านได้แต่ส่งไม่ได้) */
   canPost: boolean;
+  /** ถูกปิดเสียงชั่วคราวถึงเวลานี้ (ms) */
+  timeoutUntil?: number | null;
+  /** ห้อง 18+ */
+  nsfw?: boolean;
+  /** เซิร์ฟเวอร์เปิดตัวกรองคำหยาบ (DM เปิดเสมอ) */
+  profanityFilter?: boolean;
 }
 
 /** ตรวจว่า userId เข้าห้องนี้ได้ไหม → null = ไม่ได้ (ไม่บอกว่าห้องมีอยู่จริงหรือไม่) */
@@ -199,17 +205,33 @@ export async function roomAccess(db: D1Database, userId: string | null, room: st
   // บัญชีรอผู้ปกครองยินยอม / ถูกระงับ → เข้าห้องไม่ได้ทุกกรณี
   if (!(await isActive(db, userId))) return null;
   if (kind === "channel") {
-    const r = await first<{ server_id: string; role: ServerRole; post_policy: string }>(
+    const r = await first<{ server_id: string; role: ServerRole; post_policy: string; nsfw: number; timeout_until: number | null; profanity_filter: number; birth_date: string | null }>(
       db,
-      `SELECT c.server_id, m.role, c.post_policy FROM channels c
+      `SELECT c.server_id, m.role, c.post_policy, c.nsfw, m.timeout_until, s.profanity_filter, p.birth_date FROM channels c
        JOIN members m ON m.server_id = c.server_id AND m.user_id = ?
+       JOIN servers s ON s.id = c.server_id
+       JOIN profiles p ON p.id = m.user_id
        WHERE c.id = ?`,
       userId,
       id,
     );
     if (!r) return null;
-    // ห้องประกาศ (post_policy = admins): โพสต์ได้เฉพาะ owner/admin
-    return { room, kind, id, serverId: r.server_id, canModerate: r.role !== "member", canPost: r.post_policy !== "admins" || r.role !== "member" };
+    // ห้อง 18+: วัยรุ่น (และคนที่ยังไม่ยืนยันอายุ) มองไม่เห็นเลย
+    if (r.nsfw === 1 && ageGroupOf(r.birth_date, Date.now()) !== "adult") return null;
+    const now = Date.now();
+    const timedOut = r.timeout_until !== null && r.timeout_until > now;
+    // ห้องประกาศ (post_policy = admins): โพสต์ได้เฉพาะ owner/admin · ถูก timeout = โพสต์ไม่ได้
+    return {
+      room,
+      kind,
+      id,
+      serverId: r.server_id,
+      canModerate: r.role !== "member",
+      canPost: !timedOut && (r.post_policy !== "admins" || r.role !== "member"),
+      timeoutUntil: timedOut ? r.timeout_until : null,
+      nsfw: r.nsfw === 1,
+      profanityFilter: r.profanity_filter === 1,
+    };
   }
   const t = await first<{ is_group: number; peer: string | null }>(
     db,
@@ -223,7 +245,7 @@ export async function roomAccess(db: D1Database, userId: string | null, room: st
   );
   if (!t) return null;
   const blocked = t.is_group === 0 && t.peer ? await isBlockedBetween(db, userId, t.peer) : false;
-  return { room, kind, id, serverId: null, canModerate: false, canPost: !blocked };
+  return { room, kind, id, serverId: null, canModerate: false, canPost: !blocked, profanityFilter: true };
 }
 
 export async function requireRoom(ctx: Ctx, room: string): Promise<RoomAccess> {

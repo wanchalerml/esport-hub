@@ -1,17 +1,20 @@
 "use client";
 import { useState } from "react";
 import type { Dict } from "@/i18n/dict";
+import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 
 type Props = {
   t: Dict;
+  u: UI;
+  beta: boolean;
   next: string;
   hasBirthDate: boolean;
   defaults: { username: string; display_name: string; country_zone: string };
   zones: { code: string; name: string }[];
 };
 
-export function OnboardingForm({ t, next, hasBirthDate, defaults, zones }: Props) {
+export function OnboardingForm({ t, u, beta, next, hasBirthDate, defaults, zones }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const today = new Date().toISOString().slice(0, 10);
@@ -29,6 +32,8 @@ export function OnboardingForm({ t, next, hasBirthDate, defaults, zones }: Props
           country_zone: f.get("country_zone"),
           username: f.get("username"),
           display_name: f.get("display_name"),
+          accept_legal: f.get("accept_legal") === "on",
+          beta_code: f.get("beta_code") || null,
         }),
       });
       window.location.href = me.account_status === "pending_consent" ? "/consent" : next;
@@ -63,8 +68,22 @@ export function OnboardingForm({ t, next, hasBirthDate, defaults, zones }: Props
         {t.displayName}
         <input name="display_name" maxLength={40} defaultValue={defaults.display_name} />
       </label>
+      {beta && (
+        <label>
+          {u.betaCode}
+          <input name="beta_code" required autoComplete="off" placeholder="BETA-XXXXXXXXXX" />
+          <span className="help">{u.betaNote} · <a href="/waitlist">{u.joinWaitlist}</a></span>
+        </label>
+      )}
       <p className="help">{t.safetyNote}</p>
-      {error && <p className="err" role="alert">{t.errors[error as keyof Dict["errors"]] ?? t.errors.generic}</p>}
+      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400 }}>
+        <input type="checkbox" name="accept_legal" required style={{ width: "auto", minHeight: 0, margin: "4px 0 0" }} />
+        <span>
+          {u.acceptLegal} — <a href="/terms" target="_blank">{u.terms}</a> · <a href="/privacy" target="_blank">{u.privacy}</a> ·{" "}
+          <a href="/guidelines" target="_blank">{u.guidelines}</a>
+        </span>
+      </label>
+      {error && <p className="err" role="alert">{u.safetyErrors[error] ?? t.errors[error as keyof Dict["errors"]] ?? `${t.errors.generic} (${error})`}</p>}
       <button className="btn btn-primary" disabled={busy}>{t.save}</button>
     </form>
   );

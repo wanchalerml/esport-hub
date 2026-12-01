@@ -12,6 +12,9 @@ export default async function Landing() {
         <p style={{ margin: 0, color: "var(--muted)" }}>{t.tagline}</p>
         <Link className="btn btn-primary" href="/login">{t.getStarted}</Link>
       </section>
+      <p className="help" style={{ marginTop: 16, textAlign: "center" }}>
+        <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/guidelines">Guidelines</a> · <a href="/waitlist">Waitlist</a> (draft)
+      </p>
     </main>
   );
 }

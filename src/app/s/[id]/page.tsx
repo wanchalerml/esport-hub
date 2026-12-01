@@ -6,6 +6,8 @@ import { listZones } from "@/server/services/profiles";
 import { getServer, listChannels, listInvites, listMembers } from "@/server/services/servers";
 import { ServerClient } from "./ServerClient";
 import { listCatalog, listServerEvents } from "@/server/services/games";
+import { listBans, modLog } from "@/server/services/moderation";
+import { ModerationPanel } from "./ModerationPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +27,7 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
     member ? listServerEvents(ctx, id) : Promise.resolve([]),
     admin ? listCatalog(ctx) : Promise.resolve([]),
   ]);
+  const [bans, log] = admin ? await Promise.all([listBans(ctx, id), modLog(ctx, id)]) : [[], []];
   return (
     <AppShell title={server.name} back="/home" tab="servers" isAdmin={me.is_app_admin}>
       <ServerClient
@@ -39,6 +42,16 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
         events={events}
         catalog={catalog.map((g) => ({ id: g.id, name: g.name }))}
       />
+      {admin && (
+        <ModerationPanel
+          u={u}
+          serverId={id}
+          filterOn={server.profanity_filter === 1}
+          bans={bans}
+          log={log}
+          channels={channels.map((c) => ({ id: c.id, name: c.name, nsfw: c.nsfw === 1 }))}
+        />
+      )}
     </AppShell>
   );
 }

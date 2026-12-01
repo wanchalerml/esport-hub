@@ -1,5 +1,5 @@
 /** ข้อมูลประกอบหน้า UI เฟส 1: ตัวอย่างลิงก์เชิญ, รายชื่อคนที่ทัก DM ได้, ข้อมูลห้องแชท, สถานะบล็อก, ตัวนับคำขอ */
-import { isActive, requireActive, requireAppAdmin, requireRoom, requireUser } from "../authz";
+import { ageGroupOf, isActive, requireActive, requireAppAdmin, requireRoom, requireUser } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first } from "../db";
 import { notFound } from "../errors";
@@ -54,6 +54,13 @@ export interface RoomInfo {
   isGroup: boolean;
   /** คนที่อาจเป็นผู้เขียนข้อความในห้อง (แสดงชื่อแทน id) */
   people: PersonLite[];
+  /** ผู้ดูเป็นวัยรุ่น → ลิงก์/รูปจากคนนอก trusted ถูกซ่อน/เบลอ */
+  viewerTeen: boolean;
+  /** คนที่อยู่เซิร์ฟเวอร์เดียวกับผู้ดู (ห้องในเซิร์ฟเวอร์ = ทุกคน) */
+  trusted: string[];
+  nsfw: boolean;
+  /** รูปแนบใช้ URL สุ่ม /m/ (MEDIA_CAPABILITY_URLS) */
+  capabilityMedia: boolean;
 }
 
 export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
@@ -70,7 +77,21 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
        FROM members m JOIN profiles p ON p.id = m.user_id WHERE m.server_id = ? LIMIT 1000`,
       a.serverId,
     );
-    return { room, kind: "channel", title: `#${c?.name ?? ""}`, serverId: a.serverId, serverName: c?.server_name ?? null, canModerate: a.canModerate, canPost: a.canPost, isGroup: false, people };
+    return {
+      room,
+      kind: "channel",
+      title: `#${c?.name ?? ""}`,
+      serverId: a.serverId,
+      serverName: c?.server_name ?? null,
+      canModerate: a.canModerate,
+      canPost: a.canPost,
+      isGroup: false,
+      people,
+      viewerTeen: await isTeen(ctx),
+      trusted: people.map((p) => p.id),
+      nsfw: !!a.nsfw,
+      capabilityMedia: ctx.env.MEDIA_CAPABILITY_URLS === "1",
+    };
   }
   const uid = requireUser(ctx);
   const t = await first<{ is_group: number; name: string | null }>(ctx.db, "SELECT is_group, name FROM dm_threads WHERE id = ?", a.id);
@@ -81,7 +102,31 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
   );
   const others = people.filter((p) => p.id !== uid);
   const title = t?.name ?? (others.map((p) => p.display_name ?? p.username ?? "?").join(", ") || "DM");
-  return { room, kind: "dm", title, serverId: null, serverName: null, canModerate: false, canPost: a.canPost, isGroup: t?.is_group === 1, people };
+  const trusted = await all<{ id: string }>(
+    ctx.db,
+    `SELECT DISTINCT m2.user_id AS id FROM members m1 JOIN members m2 ON m2.server_id = m1.server_id WHERE m1.user_id = ?`,
+    uid,
+  );
+  return {
+    room,
+    kind: "dm",
+    title,
+    serverId: null,
+    serverName: null,
+    canModerate: false,
+    canPost: a.canPost,
+    isGroup: t?.is_group === 1,
+    people,
+    viewerTeen: await isTeen(ctx),
+    trusted: [uid, ...trusted.map((x) => x.id)],
+    nsfw: false,
+    capabilityMedia: ctx.env.MEDIA_CAPABILITY_URLS === "1",
+  };
+}
+
+async function isTeen(ctx: Ctx): Promise<boolean> {
+  const p = await first<{ birth_date: string | null }>(ctx.db, "SELECT birth_date FROM profiles WHERE id = ?", ctx.userId);
+  return ageGroupOf(p?.birth_date ?? null, ctx.now()) !== "adult";
 }
 
 /** สถานะระหว่างผู้ใช้ปัจจุบันกับอีกคน (หน้าโปรไฟล์) */

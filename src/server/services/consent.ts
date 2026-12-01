@@ -224,6 +224,7 @@ async function roomsOf(ctx: Ctx, userId: string): Promise<string[]> {
   const rows = await all<{ room: string }>(
     ctx.db,
     `SELECT 'channel:' || c.id AS room FROM channels c JOIN members m ON m.server_id = c.server_id WHERE m.user_id = ?1
+       UNION SELECT 'channel:' || c.id FROM channels c JOIN server_bans b ON b.server_id = c.server_id WHERE b.user_id = ?1
      UNION ALL SELECT 'dm:' || thread_id FROM dm_members WHERE user_id = ?1`,
     userId,
   );
@@ -246,6 +247,7 @@ export async function deleteAccount(ctx: Ctx, userId: string): Promise<void> {
   const email = await first<{ email: string | null }>(ctx.db, "SELECT email FROM users WHERE id = ?", userId);
   await ctx.db.batch([
     ctx.db.prepare("DELETE FROM servers WHERE owner_id = ?").bind(userId),
+    ctx.db.prepare("DELETE FROM media_tokens WHERE author_id = ?").bind(userId),
     ctx.db.prepare("DELETE FROM email_tokens WHERE email = ?").bind(email?.email ?? ""),
     ctx.db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
   ]);

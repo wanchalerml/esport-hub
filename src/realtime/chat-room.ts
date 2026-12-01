@@ -12,6 +12,7 @@ import { addMediaBytes } from "@/server/calls/meter";
 import { utcDay } from "@/server/usage";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
+import { blockedHost, loadSafetyLists, maskProfanity } from "@/server/safety/filter";
 import {
   ATTACHMENT_MIME,
   MAX_FALLBACK_BYTES,
@@ -46,6 +47,8 @@ const HISTORY_PAGE = 50;
 const FLUSH_DELAY_MS = 15_000;
 const RATE_WINDOW_MS = 10_000;
 const RATE_MAX = 15;
+const RATE_MAX_NEW = 5; // บัญชีใหม่ < 24 ชม.
+const NEW_ACCOUNT_MS = 24 * 3600_000;
 
 interface SocketState {
   userId: string;
@@ -253,10 +256,23 @@ export class ChatRoom extends DurableObject<Env> {
     return access;
   }
 
-  private rateLimit(userId: string) {
+  /** บัญชีอายุ < 24 ชม. (จำกัดเข้มกว่า) */
+  private async isNewAccount(userId: string): Promise<boolean> {
+    const r = await this.env.DB.prepare("SELECT created_at FROM users WHERE id = ?").bind(userId).first<{ created_at: number }>();
+    return !r || Date.now() - r.created_at < NEW_ACCOUNT_MS;
+  }
+
+  /** ลิงก์ในรายการดำ = ส่งไม่ได้ · คำหยาบ = *** (ตามค่าตั้งเซิร์ฟเวอร์ · DM เปิดเสมอ) */
+  private async screen(text: string, filterOn: boolean): Promise<string> {
+    const lists = await loadSafetyLists(this.env.DB);
+    if (blockedHost(text, lists.domains)) throw new Error("blocked_link");
+    return filterOn ? maskProfanity(text, lists.words).text : text;
+  }
+
+  private rateLimit(userId: string, newAccount = false) {
     const now = Date.now();
     const hits = (this.rate.get(userId) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
-    if (hits.length >= RATE_MAX) throw new Error("rate_limited");
+    if (hits.length >= (newAccount ? RATE_MAX_NEW : RATE_MAX)) throw new Error("rate_limited");
     hits.push(now);
     this.rate.set(userId, hits);
   }
@@ -270,8 +286,9 @@ export class ChatRoom extends DurableObject<Env> {
   ): Promise<Message> {
     this.ensureRoom(room);
     const access = await this.authorize(userId);
-    if (!access.canPost) throw new Error(access.kind === "channel" ? "announcements_only" : "blocked");
-    this.rateLimit(userId);
+    if (!access.canPost) throw new Error(access.timeoutUntil ? "timed_out" : access.kind === "channel" ? "announcements_only" : "blocked");
+    const newAccount = await this.isNewAccount(userId);
+    this.rateLimit(userId, newAccount);
     if (input.nonce) {
       const dup = this.sql.exec<Row>("SELECT * FROM messages WHERE author_id = ? AND nonce = ?", userId, input.nonce).toArray()[0];
       if (dup) return this.toMessage(dup);
@@ -286,8 +303,11 @@ export class ChatRoom extends DurableObject<Env> {
       const ext = key.split(".").pop() ?? "";
       if (!Object.values(ATTACHMENT_MIME).includes(ext)) throw new Error("invalid_attachment");
     }
+    // บัญชีใหม่ < 24 ชม. ส่งรูปใน DM ไม่ได้ (#esport-safety ข้อ 3)
+    if (attachments.length && access.kind === "dm" && newAccount) throw new Error("new_account_media");
     if (input.sticker_id && !(await isPublishedSticker(this.env.DB, input.sticker_id))) throw new Error("invalid_sticker");
     if (!content && attachments.length === 0 && !input.sticker_id) throw new Error("empty_message");
+    const safeContent = content ? await this.screen(content, access.profanityFilter !== false) : null;
     if (input.reply_to && !this.row(input.reply_to)) throw new Error("invalid_reply");
 
     const id = crypto.randomUUID();
@@ -297,7 +317,7 @@ export class ChatRoom extends DurableObject<Env> {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       userId,
-      content,
+      safeContent,
       JSON.stringify(attachments),
       input.sticker_id ?? null,
       input.reply_to ?? null,
@@ -314,14 +334,15 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   async editMessage(userId: string, id: string, content: string): Promise<Message> {
-    await this.authorize(userId);
+    const access = await this.authorize(userId);
+    if (!access.canPost) throw new Error(access.timeoutUntil ? "timed_out" : "forbidden");
     const r = this.row(id);
     if (!r || r.author_id !== userId) throw new Error("forbidden");
     if (r.deleted_at !== null) throw new Error("message_deleted");
     const c = content?.trim();
     if (!c && JSON.parse(r.attachments).length === 0 && !r.sticker_id) throw new Error("empty_message");
     if (c && c.length > MAX_CONTENT) throw new Error("content_too_long");
-    this.sql.exec("UPDATE messages SET content = ?, edited_at = ? WHERE id = ?", c || null, Date.now(), id);
+    this.sql.exec("UPDATE messages SET content = ?, edited_at = ? WHERE id = ?", c ? await this.screen(c, access.profanityFilter !== false) : null, Date.now(), id);
     const m = this.toMessage(this.row(id)!);
     this.broadcast({ t: "update", message: m });
     return m;
@@ -340,6 +361,21 @@ export class ChatRoom extends DurableObject<Env> {
     }
     if (r.deleted_at !== null) return true;
     this.sql.exec("UPDATE messages SET deleted_at = ?, deleted_by = ? WHERE id = ?", Date.now(), userId, id);
+    // ยกเลิก URL สุ่มของรูปในข้อความที่ถูกลบ (cache ฝั่ง CDN หมดเองภายใน ≤ 1 ชม.)
+    const keys = JSON.parse(r.attachments) as string[];
+    if (keys.length) {
+      await this.env.DB.prepare(`DELETE FROM media_tokens WHERE r2_key IN (${keys.map(() => "?").join(",")})`).bind(...keys).run();
+    }
+    // แอดมินเซิร์ฟเวอร์ลบข้อความคนอื่น → log การกระทำ
+    const room = this.room;
+    if (!bypassAsAppAdmin && r.author_id !== userId && room?.startsWith("channel:")) {
+      await this.env.DB.prepare(
+        `INSERT INTO mod_log (id, server_id, actor_id, action, target_user, target_ref, created_at)
+         SELECT ?, server_id, ?, 'delete_message', ?, ?, ? FROM channels WHERE id = ?`,
+      )
+        .bind(crypto.randomUUID(), userId, r.author_id, `${room}/${id}`, Date.now(), room.slice("channel:".length))
+        .run();
+    }
     this.broadcast({ t: "update", message: this.toMessage(this.row(id)!) });
     return true;
   }
@@ -405,6 +441,14 @@ export class ChatRoom extends DurableObject<Env> {
   async getBlob(key: string): Promise<{ type: string; data: ArrayBuffer } | null> {
     const r = this.sql.exec<{ type: string; data: ArrayBuffer }>("SELECT type, data FROM blobs WHERE key = ?", key).toArray()[0];
     return r ? { type: r.type, data: r.data } : null;
+  }
+
+  /** ข้อความของผู้ใช้ในห้องนี้ (ส่งออกข้อมูลตาม PDPA · ผู้เรียกตรวจสิทธิ์แล้ว) */
+  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; sticker_id: string | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
+    return this.sql
+      .exec<Row>("SELECT * FROM messages WHERE author_id = ? ORDER BY seq LIMIT 5000", userId)
+      .toArray()
+      .map((r) => ({ id: r.id, content: r.content, attachments: r.attachments, sticker_id: r.sticker_id, created_at: r.created_at, edited_at: r.edited_at, deleted_at: r.deleted_at }));
   }
 
   /** ลบข้อความทั้งหมดของผู้ใช้ (ลบบัญชี) + ตัด socket */

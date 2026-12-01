@@ -1,6 +1,8 @@
 /**
  * ลิงก์ "คุยกับกิลด์บน Arena" จากเกม Lumivara (#esport-p3 ข้อ 8) — สเปกฝั่งเกม: docs/lumivara-link.md
- * payload ที่เซ็น: "v1\n<guild>\n<name>\n<role>\n<exp>" ด้วย HMAC-SHA256(LUMIVARA_LINK_SECRET) เป็น hex
+ * payload ที่เซ็น: "v2\n<guild>\n<name>\n<role>\n<exp>\n<nonce>" ด้วย HMAC-SHA256(LUMIVARA_LINK_SECRET) เป็น hex
+ * - nonce ใช้ได้ครั้งเดียว (ตอนกดเข้า/สร้าง) กันส่งต่อลิงก์ให้คนนอกกิลด์ (#esport-safety 0b)
+ * - คนที่ถูกแบนจากเซิร์ฟเวอร์กิลด์เข้าผ่านลิงก์ไม่ได้
  * - exp = unix วินาที · ต้องยังไม่หมดอายุ และไม่ไกลกว่า 15 นาทีข้างหน้า
  * - มีเซิร์ฟเวอร์กิลด์แล้ว → พาเข้า · ยังไม่มี → หัวกิลด์ (role = leader) สร้างจากแม่แบบได้
  * ไม่แตะ repo/shop/ทางรับเงิน Gold ของ Lumivara
@@ -20,11 +22,12 @@ export interface LumivaraLink {
   name: string;
   role: "leader" | "member";
   exp: number;
+  nonce: string;
   sig: string;
 }
 
 export function linkPayload(l: Omit<LumivaraLink, "sig">): string {
-  return `v1\n${l.guild}\n${l.name}\n${l.role}\n${l.exp}`;
+  return `v2\n${l.guild}\n${l.name}\n${l.role}\n${l.exp}\n${l.nonce}`;
 }
 
 export async function signLink(secret: string, l: Omit<LumivaraLink, "sig">): Promise<string> {
@@ -41,15 +44,35 @@ export async function verifyLumivaraLink(env: Pick<Env, "LUMIVARA_LINK_SECRET">,
   const role = raw.role === "leader" ? "leader" : raw.role === "member" ? "member" : null;
   const exp = Number(raw.exp);
   const sig = String(raw.sig ?? "").toLowerCase();
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(guild) || name.length < 1 || name.length > 60 || !role || !Number.isInteger(exp) || !/^[0-9a-f]{64}$/.test(sig)) {
+  const nonce = String(raw.nonce ?? "");
+  if (
+    !/^[A-Za-z0-9_-]{1,64}$/.test(guild) || name.length < 1 || name.length > 60 || !role || !Number.isInteger(exp) ||
+    !/^[0-9a-f]{64}$/.test(sig) || !/^[A-Za-z0-9_-]{16,64}$/.test(nonce)
+  ) {
     throw invalid("link_invalid");
   }
-  const expected = await signLink(env.LUMIVARA_LINK_SECRET, { guild, name, role, exp });
+  const expected = await signLink(env.LUMIVARA_LINK_SECRET, { guild, name, role, exp, nonce });
   if (!safeEqual(expected, sig)) throw forbidden("link_invalid");
   const now = Math.floor(nowMs / 1000);
   if (exp <= now) throw forbidden("link_expired");
   if (exp > now + LINK_MAX_AHEAD_S) throw forbidden("link_invalid");
-  return { guild, name, role, exp };
+  return { guild, name, role, exp, nonce };
+}
+
+/** ใช้ nonce ครั้งเดียว (เขียนตอนกดเข้า/สร้างเท่านั้น · เปิดดูหน้าไม่นับ) */
+async function consumeNonce(ctx: Ctx, nonce: string, exp: number) {
+  const r = await first<{ nonce: string }>(
+    ctx.db,
+    "INSERT INTO guild_link_nonces (nonce, used_at, exp) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING nonce",
+    nonce,
+    ctx.now(),
+    exp,
+  );
+  if (!r) throw forbidden("link_used");
+}
+
+export async function cleanupNonces(ctx: Ctx) {
+  await run(ctx.db, "DELETE FROM guild_link_nonces WHERE exp < ?", Math.floor(ctx.now() / 1000) - 60);
 }
 
 export async function guildState(ctx: Ctx, raw: Partial<Record<keyof LumivaraLink, unknown>>) {
@@ -60,7 +83,8 @@ export async function guildState(ctx: Ctx, raw: Partial<Record<keyof LumivaraLin
     link.guild,
   );
   return {
-    link: { guild: link.guild, name: link.name, role: link.role },
+    link: { guild: link.guild, name: link.name, role: link.role, exp: link.exp, nonce: link.nonce },
+    used: !!(await first(ctx.db, "SELECT 1 AS x FROM guild_link_nonces WHERE nonce = ?", link.nonce)),
     serverId: g?.server_id ?? null,
     serverName: g?.name ?? null,
     isMember: g ? !!(await serverRole(ctx.db, g.server_id, ctx.userId)) : false,
@@ -72,6 +96,8 @@ export async function guildJoin(ctx: Ctx, raw: Partial<Record<keyof LumivaraLink
   await requireActive(ctx);
   const st = await guildState(ctx, raw);
   if (!st.serverId) throw new AppError("guild_server_missing", 404);
+  if (st.isMember) return { serverId: st.serverId };
+  await consumeNonce(ctx, st.link.nonce, st.link.exp);
   await addMemberVerified(ctx, st.serverId);
   return { serverId: st.serverId };
 }
@@ -82,6 +108,7 @@ export async function guildCreate(ctx: Ctx, raw: Partial<Record<keyof LumivaraLi
   const st = await guildState(ctx, raw);
   if (st.serverId) return { serverId: st.serverId, created: false };
   if (st.link.role !== "leader") throw forbidden("guild_leader_only");
+  await consumeNonce(ctx, st.link.nonce, st.link.exp);
   const zone = (await first<{ country_zone: string }>(ctx.db, "SELECT country_zone FROM profiles WHERE id = ?", uid))?.country_zone ?? "global";
   const serverId = await createServer(ctx, { name: `กิลด์ ${st.link.name}`.slice(0, 60), country_zone: zone, template: "lumivara_guild" });
   try {

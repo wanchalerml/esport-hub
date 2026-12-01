@@ -6,6 +6,9 @@ import { usageReport } from "@/server/services/directory";
 import { reviewQueue } from "@/server/services/reports";
 import { mediaReport } from "@/server/services/calls";
 import { AdminClient } from "./AdminClient";
+import { AdminSafety } from "./AdminSafety";
+import * as Safety from "@/server/services/safety-admin";
+import { isSuperAdmin } from "@/server/safety/traffic";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +20,16 @@ export default async function AdminPage() {
   const [open, reviewing, usage, media] = await Promise.all([reviewQueue(ctx, "open"), reviewQueue(ctx, "reviewing"), usageReport(ctx), mediaReport(ctx)]);
   return (
     <AppShell title={u.navAdmin} tab="admin" isAdmin>
+      <AdminSafety
+        u={u}
+        feedback={(await Safety.feedbackQueue(ctx)) as never}
+        errors={(await Safety.errorSummary(ctx)) as never}
+        lists={await Safety.safetyLists(ctx)}
+        codes={(await Safety.listBetaCodes(ctx)) as never}
+        waitlist={await Safety.waitlistSummary(ctx)}
+        betaMode={ctx.env.BETA_MODE === "1"}
+        isSuper={await isSuperAdmin(ctx)}
+      />
       <AdminClient u={u} reports={[...reviewing, ...open]} usage={usage} media={media} />
     </AppShell>
   );

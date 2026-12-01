@@ -6,6 +6,13 @@ import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireR
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
 import { consumeEmailToken, requestEmailLink } from "./auth/email";
 import { createSession, destroySession } from "./auth/session";
+import { exportTraffic, recordSessionEnd, recordSessionStart } from "./safety/traffic";
+import { isNewAccount } from "./safety/limits";
+import * as Mod from "./services/moderation";
+import * as Safety from "./services/safety-admin";
+import { recordServerError } from "./services/safety-admin";
+import { deleteMyAccount, exportMyData } from "./services/privacy";
+import { mediaKeyForToken, registerMediaToken } from "./services/media";
 import type { Ctx } from "./ctx";
 import type { Env } from "./env";
 import { AppError, forbidden, notFound } from "./errors";
@@ -66,6 +73,7 @@ const stub = (env: Env, room: string) => env.CHAT_ROOM.get(env.CHAT_ROOM.idFromN
 /** แปลง error จาก Durable Object (ข้าม RPC มาเป็น Error ธรรมดา) เป็น AppError */
 const DO_ERRORS: Record<string, number> = {
   room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429, announcements_only: 403,
+  timed_out: 403, blocked_link: 422, new_account_media: 403,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
   too_many_attachments: 422, file_too_large: 413, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
 };
@@ -85,8 +93,9 @@ function redirect(location: string, cookies: string[] = []) {
   return new Response(null, { status: 302, headers: h });
 }
 
-async function afterLogin(ctx: Ctx, userId: string, next: string) {
+async function afterLogin(ctx: Ctx, userId: string, next: string, req: Request) {
   const s = await createSession(ctx, userId);
+  await recordSessionStart(ctx, s.token, userId, req);
   const me = await getMyProfile({ ...ctx, userId });
   return redirect(me.onboarded_at ? next : `/onboarding?next=${encodeURIComponent(next)}`, sessionCookies(s.token, s.csrf, s.expires));
 }
@@ -110,7 +119,7 @@ on("GET", "/api/auth/callback/:provider", async (st, req, p, env) => {
     const r = await finishOAuth(st.ctx, p.provider as Provider, siteOrigin(env, req), q.get("code")!, q.get("state")!);
     await cleanupExpired(st.ctx);
     await purgeExpiredConsents(st.ctx);
-    return afterLogin(st.ctx, r.userId, r.next);
+    return afterLogin(st.ctx, r.userId, r.next, req);
   } catch (e) {
     return redirect(`/login?error=${e instanceof AppError ? e.code : "oauth"}`);
   }
@@ -122,12 +131,13 @@ on("POST", "/api/auth/email", async (st, req, _p, env) => {
 on("GET", "/api/auth/email/verify", async (st, req) => {
   try {
     const r = await consumeEmailToken(st.ctx, new URL(req.url).searchParams.get("token") ?? "");
-    return afterLogin(st.ctx, r.userId, r.next);
+    return afterLogin(st.ctx, r.userId, r.next, req);
   } catch {
     return redirect("/login?error=link_invalid");
   }
 });
 on("POST", "/api/auth/logout", async (st) => {
+  await recordSessionEnd(st.ctx, st.token);
   await destroySession(st.ctx.db, st.token);
   const h = new Headers({ "Content-Type": "application/json" });
   for (const c of clearSessionCookies()) h.append("Set-Cookie", c);
@@ -153,7 +163,12 @@ on("POST", "/api/consent/withdraw", async (st, req) => (await withdrawConsent(st
 // ───────── โปรไฟล์ ─────────
 on("GET", "/api/zones", async (st) => json(await listZones(st.ctx)));
 on("GET", "/api/me", async (st) => json(await getMyProfile(st.ctx)));
-on("POST", "/api/me/onboarding", async (st, req) => json(await completeOnboarding(st.ctx, await body(req))));
+on("POST", "/api/me/onboarding", async (st, req) => {
+  const b = await body<Parameters<typeof completeOnboarding>[1]>(req);
+  // ต้องกดยอมรับร่างข้อกำหนด/นโยบาย/แนวปฏิบัติ (บันทึกเวอร์ชัน)
+  if (b.accept_legal !== true) throw new AppError("legal_acceptance_required", 422);
+  return json(await completeOnboarding(st.ctx, b));
+});
 on("PATCH", "/api/me", async (st, req) => json(await updateMyProfile(st.ctx, await body(req))));
 on("GET", "/api/users/:id", async (st, _r, p) => json(await getPublicProfile(st.ctx, p.id)));
 
@@ -203,7 +218,7 @@ on("POST", "/api/lfg/:id/group", async (st, _r, p) => json(await Lfg.lfgGroup(st
 on("GET", "/api/lfg/:id/joiners", async (st, _r, p) => json(await Lfg.lfgJoiners(st.ctx, p.id)));
 on("POST", "/api/lfg/:id/close", async (st, _r, p) => (await Lfg.closeLfg(st.ctx, p.id), ok()));
 on("POST", "/api/lumivara/link", async (st, req) => {
-  const b = await body<{ guild?: unknown; name?: unknown; role?: unknown; exp?: unknown; sig?: unknown; action?: string }>(req);
+  const b = await body<{ guild?: unknown; name?: unknown; role?: unknown; exp?: unknown; nonce?: unknown; sig?: unknown; action?: string }>(req);
   if (b.action === "join") return json(await guildJoin(st.ctx, b));
   if (b.action === "create") return json(await guildCreate(st.ctx, b));
   return json(await guildState(st.ctx, b));
@@ -288,8 +303,12 @@ on("POST", "/api/upload", async (st, req, _p, env) => {
   const buf = await req.arrayBuffer();
   if (buf.byteLength === 0 || buf.byteLength > max) throw new AppError("file_too_large", 413);
   const key = `att/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${ext}`;
+  if (a.kind === "dm" && (await isNewAccount(st.ctx, uid))) throw new AppError("new_account_media", 403);
   if (env.MEDIA) await env.MEDIA.put(key, buf, { httpMetadata: { contentType: type } });
   else await viaDo(stub(env, a.room).putBlob(a.room, key, type, buf));
+  // URL สุ่ม (UUID v4 = 122 บิต) สำหรับโหมด cache ได้ (CSAM Scanning Tool) — เก็บไว้ทุกครั้งเพื่อสลับโหมดได้ทันที
+  const token = key.split("/").pop()!.split(".")[0];
+  await registerMediaToken(st.ctx, token, key, a.room, uid);
   return json({ key, url: `/api/media/${key}`, storage: env.MEDIA ? "r2" : "fallback" }, 201);
 });
 on("GET", "/api/media/:key+", async (st, _req, p, env) => {
@@ -326,6 +345,81 @@ on("GET", "/api/media/:key+", async (st, _req, p, env) => {
   throw notFound();
 });
 
+// ───────── รูปแนบแบบ URL สุ่ม cache ได้ (MEDIA_CAPABILITY_URLS=1) — ไม่ต้องล็อกอิน: รู้ URL = ดูได้ ─────────
+on("GET", "/m/:file", async (st, req, p, env) => {
+  const [token, ext] = p.file.split(".");
+  const key = await mediaKeyForToken(st.ctx, token ?? "");
+  if (!key || !key.endsWith(`.${ext}`)) throw notFound();
+  const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+  const hit = cache ? await cache.match(req).catch(() => undefined) : undefined;
+  if (hit) return hit;
+  const [, kind, id] = key.split("/");
+  let body: ArrayBuffer | ReadableStream | null = null;
+  let type = "application/octet-stream";
+  if (env.MEDIA) {
+    const obj = await env.MEDIA.get(key);
+    if (obj) [body, type] = [obj.body, obj.httpMetadata?.contentType ?? type];
+  }
+  if (!body) {
+    const blob = await stub(env, `${kind}:${id}`).getBlob(key);
+    if (blob) [body, type] = [blob.data, blob.type];
+  }
+  if (!body) throw notFound();
+  const res = new Response(body, {
+    headers: { "Content-Type": type, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline", "X-Robots-Tag": "noindex" },
+  });
+  if (cache) await cache.put(req, res.clone()).catch(() => {});
+  return res;
+});
+
+// ───────── ความปลอดภัย (#esport-safety) ─────────
+on("GET", "/api/servers/:id/moderation", async (st, _r, p) => json({ bans: await Mod.listBans(st.ctx, p.id), log: await Mod.modLog(st.ctx, p.id) }));
+on("PUT", "/api/servers/:id/bans/:uid", async (st, req, p) => (await Mod.banMember(st.ctx, p.id, p.uid, (await body<{ reason?: string }>(req)).reason), ok()));
+on("DELETE", "/api/servers/:id/bans/:uid", async (st, _r, p) => (await Mod.unbanMember(st.ctx, p.id, p.uid), ok()));
+on("PUT", "/api/servers/:id/timeouts/:uid", async (st, req, p) => {
+  const b = await body<{ minutes: number; reason?: string }>(req);
+  await Mod.timeoutMember(st.ctx, p.id, p.uid, b.minutes, b.reason);
+  return ok();
+});
+on("PUT", "/api/servers/:id/filter", async (st, req, p) => (await Mod.setProfanityFilter(st.ctx, p.id, !!(await body<{ on: boolean }>(req)).on), ok()));
+on("GET", "/api/me/export", async (st) => {
+  const data = await exportMyData(st.ctx);
+  return new Response(JSON.stringify(data, null, 2), {
+    headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": 'attachment; filename="aaiixz-arena-my-data.json"', "Cache-Control": "no-store" },
+  });
+});
+on("POST", "/api/me/delete", async (st, req) => {
+  await deleteMyAccount(st.ctx, String((await body<{ confirm: string }>(req)).confirm ?? ""));
+  const h = new Headers({ "Content-Type": "application/json" });
+  for (const c of clearSessionCookies()) h.append("Set-Cookie", c);
+  return new Response('{"ok":true}', { headers: h });
+});
+on("POST", "/api/feedback", async (st, req) => json({ id: await Safety.submitFeedback(st.ctx, await body(req), req.headers.get("User-Agent")) }, 201));
+on("POST", "/api/waitlist", async (st, req) => (await Safety.joinWaitlist(st.ctx, await body(req)), ok()));
+on("GET", "/api/admin/safety", async (st) => json(await Safety.safetyLists(st.ctx)));
+on("POST", "/api/admin/safety/words", async (st, req) => {
+  const b = await body<{ word: string; lang: "th" | "en" }>(req);
+  await Safety.addWord(st.ctx, String(b.word ?? ""), b.lang);
+  return ok();
+});
+on("DELETE", "/api/admin/safety/words/:word", async (st, _r, p) => (await Safety.removeWord(st.ctx, p.word), ok()));
+on("POST", "/api/admin/safety/domains", async (st, req) => {
+  const b = await body<{ domain: string; reason?: string }>(req);
+  await Safety.addDomain(st.ctx, String(b.domain ?? ""), b.reason);
+  return ok();
+});
+on("DELETE", "/api/admin/safety/domains/:domain", async (st, _r, p) => (await Safety.removeDomain(st.ctx, p.domain), ok()));
+on("GET", "/api/admin/beta-codes", async (st) => json(await Safety.listBetaCodes(st.ctx)));
+on("POST", "/api/admin/beta-codes", async (st, req) => json({ code: await Safety.createBetaCode(st.ctx, await body(req)) }, 201));
+on("GET", "/api/admin/waitlist", async (st) => json(await Safety.waitlistSummary(st.ctx)));
+on("GET", "/api/admin/feedback", async (st) => json(await Safety.feedbackQueue(st.ctx)));
+on("POST", "/api/admin/feedback/:id/done", async (st, _r, p) => (await Safety.closeFeedback(st.ctx, p.id), ok()));
+on("GET", "/api/admin/errors", async (st) => json(await Safety.errorSummary(st.ctx)));
+on("GET", "/api/admin/traffic", async (st, req) => {
+  const q = new URL(req.url).searchParams;
+  return json(await exportTraffic(st.ctx, { user_id: q.get("user"), from: Number(q.get("from")) || null, to: Number(q.get("to")) || null }));
+});
+
 /** WebSocket ห้องแชท: ตรวจ Origin + session + สิทธิ์ห้อง แล้วส่งต่อ DO พร้อม header ที่ Worker ตั้งเอง */
 async function realtime(st: RequestState, req: Request, room: string, env: Env): Promise<Response> {
   if (req.headers.get("Upgrade") !== "websocket") return json({ error: "expected_websocket" }, 426);
@@ -338,11 +432,12 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
 }
 
 /** บัญชีรอผู้ปกครองยินยอม/ถูกระงับ ใช้ได้เฉพาะ endpoint เหล่านี้ (หน้ารอยืนยัน) */
-const LIMITED_ALLOW = [/^\/api\/auth\//, /^\/api\/consent(\/|$)/, /^\/api\/zones$/, /^\/api\/me$/];
+const LIMITED_ALLOW = [/^\/api\/auth\//, /^\/api\/consent(\/|$)/, /^\/api\/zones$/, /^\/api\/me$/, /^\/api\/me\/(export|delete)$/, /^\/api\/feedback$/, /^\/api\/waitlist$/];
 
 /** คืน null ถ้าไม่ใช่ /api/* (ให้ Next.js จัดการ) */
 export async function handleApi(req: Request, env: Env): Promise<Response | null> {
-  if (!new URL(req.url).pathname.startsWith("/api/")) return null;
+  const path = new URL(req.url).pathname;
+  if (!path.startsWith("/api/") && !path.startsWith("/m/")) return null;
   if (req.method === "OPTIONS") return preflight(env, req);
   return withSecurity(await routeApi(req, env), env, req, "api");
 }
@@ -372,6 +467,12 @@ async function routeApi(req: Request, env: Env): Promise<Response> {
     }
     return json({ error: "not_found" }, 404);
   } catch (e) {
-    return errorResponse(e);
+    const res = errorResponse(e);
+    if (res.status >= 500) {
+      // สรุป error ฝั่ง server ลง D1 (Workers Logs ฟรีเก็บแค่ 3 วัน) · path แทน id ด้วย :id
+      const route = url.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, ":id").replace(/\/(channel|dm)(%3A|:)[^/]+/g, "/:room").slice(0, 100);
+      await recordServerError(env, `${req.method} ${route} ${res.status}`, e instanceof Error ? e.message : String(e));
+    }
+    return res;
   }
 }

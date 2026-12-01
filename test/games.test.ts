@@ -199,7 +199,8 @@ describe("กิลด์ Lumivara", () => {
   const SECRET = "test-link-secret";
   const lenv: Env = { ...env, LUMIVARA_LINK_SECRET: SECRET };
   async function link(role: "leader" | "member", over: Partial<{ guild: string; exp: number }> = {}) {
-    const base = { guild: over.guild ?? "G123", name: "Starfall", role, exp: over.exp ?? Math.floor(Date.now() / 1000) + 300 };
+    // v2: มี nonce (ใช้ได้ครั้งเดียว)
+    const base = { guild: over.guild ?? "G123", name: "Starfall", role, exp: over.exp ?? Math.floor(Date.now() / 1000) + 300, nonce: crypto.randomUUID().replace(/-/g, "") };
     return { ...base, sig: await signLink(SECRET, base) };
   }
 

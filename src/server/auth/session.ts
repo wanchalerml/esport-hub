@@ -2,6 +2,7 @@ import type { Ctx } from "../ctx";
 import { first, run, uuid } from "../db";
 import { ensureProfile } from "../services/profiles";
 import { randomToken, safeEqual, sha256 } from "./crypto";
+import { touchSession } from "../safety/traffic";
 
 export const SESSION_COOKIE = "__Host-eh_sid";
 export const CSRF_COOKIE = "__Host-eh_csrf";
@@ -44,6 +45,7 @@ export async function readSession(db: D1Database, token: string | undefined | nu
   if (!s || s.expires_at <= now) return null;
   if (now - s.last_seen_at > TOUCH_EVERY_MS) {
     await run(db, "UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id_hash = ?", now, now + SESSION_TTL_MS, hash);
+    await touchSession(db, token, now);
   }
   return { userId: s.user_id, csrf: s.csrf };
 }

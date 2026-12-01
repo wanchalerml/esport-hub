@@ -46,4 +46,11 @@ export interface Env {
   GAME_SCORE_WEIGHTS?: string;
   /** ลิงก์ "คุยกับกิลด์บน Arena" จากเกม Lumivara (HMAC-SHA256) */
   LUMIVARA_LINK_SECRET?: string;
+  // ───── ความปลอดภัย (#esport-safety) ─────
+  /** เก็บข้อมูลจราจรกี่วัน (ขั้นต่ำ 90) */
+  TRAFFIC_RETENTION_DAYS?: string;
+  /** "1" = เบต้าปิด: สมัครต้องมีโค้ดเชิญเบต้า + เฉพาะโซนไทย */
+  BETA_MODE?: string;
+  /** "1" = รูปแนบใช้ URL สุ่มที่ cache ได้ (ให้ CSAM Scanning Tool สแกน) — ดู docs/gate-b-checklist.md */
+  MEDIA_CAPABILITY_URLS?: string;
 }

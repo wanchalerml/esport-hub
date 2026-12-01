@@ -11,6 +11,7 @@ import { all, first, run, uuid } from "../db";
 import { forbidden, invalid, notFound } from "../errors";
 import { utcDay } from "../usage";
 import { createGroupDm, startDm } from "./dm";
+import { assertDailyLimit } from "../safety/limits";
 
 const MAX_OPEN_PER_USER = 3;
 
@@ -55,6 +56,7 @@ export async function createLfg(ctx: Ctx, input: LfgInput): Promise<string> {
   const zone = input.zone ?? me?.country_zone ?? "global";
   if (!(await first(ctx.db, "SELECT 1 AS x FROM country_zones WHERE code = ?", zone))) throw invalid("invalid_zone");
   const now = ctx.now();
+  await assertDailyLimit(ctx, uid, "lfg");
   const open = await first<{ n: number }>(ctx.db, "SELECT count(*) AS n FROM lfg_posts WHERE author_id = ? AND closed_at IS NULL AND expires_at > ?", uid, now);
   if ((open?.n ?? 0) >= MAX_OPEN_PER_USER) throw invalid("too_many_open_posts");
   const hours = Math.min(Math.max(Math.round(input.expires_hours ?? 24), 1), 72);

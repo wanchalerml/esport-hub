@@ -27,6 +27,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           }}
         />
       </section>
+      <p className="help" style={{ marginTop: 16, textAlign: "center" }}>
+        <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/guidelines">Guidelines</a> · <a href="/waitlist">Waitlist</a> (draft)
+      </p>
     </main>
   );
 }

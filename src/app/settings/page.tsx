@@ -6,6 +6,7 @@ import { listZones } from "@/server/services/profiles";
 import { listMyReports } from "@/server/services/reports";
 import { SettingsClient } from "./SettingsClient";
 import { GamePrefs } from "./GamePrefs";
+import { SafetySettings } from "./SafetySettings";
 import { listCatalog, myGames } from "@/server/services/games";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function SettingsPage() {
         blocks={blocks}
         reports={reports}
       />
+      <SafetySettings u={u} />
     </AppShell>
   );
 }

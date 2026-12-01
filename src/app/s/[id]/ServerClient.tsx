@@ -33,7 +33,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
       await fn();
     } catch (e) {
       const c = e instanceof Error ? e.message : "generic";
-      setErr(t.errors[c as keyof Dict["errors"]] ?? `${u.error} (${c})`);
+      setErr(u.safetyErrors[c] ?? t.errors[c as keyof Dict["errors"]] ?? `${u.error} (${c})`);
     }
   };
 
@@ -271,6 +271,30 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                 >
                   {m.role === "admin" ? u.makeMember : u.makeAdmin}
                 </button>
+              )}
+              {canKick && (
+                <>
+                  <button
+                    className="btn-sm"
+                    onClick={run(async () => {
+                      await api(`/api/servers/${server.id}/timeouts/${m.user_id}`, { method: "PUT", body: JSON.stringify({ minutes: 10 }) });
+                      reload();
+                    })}
+                  >
+                    {u.timeout10}
+                  </button>
+                  <button
+                    className="btn-sm danger"
+                    onClick={run(async () => {
+                      const reason = prompt(`${u.ban}: ${u.reason}`) ?? "";
+                      if (!confirm(`${u.ban}?`)) return;
+                      await api(`/api/servers/${server.id}/bans/${m.user_id}`, { method: "PUT", body: JSON.stringify({ reason }) });
+                      reload();
+                    })}
+                  >
+                    {u.ban}
+                  </button>
+                </>
               )}
               {canKick && (
                 <button
