@@ -3,7 +3,8 @@
  * ผู้ให้บริการ: HASHBX GLOBAL COMPANY LIMITED · เปลี่ยนข้อความ = เพิ่มเวอร์ชันใหม่ (การยอมรับผูกกับเวอร์ชัน)
  */
 export type LegalDoc = "privacy" | "terms" | "guidelines";
-export const LEGAL_VERSION = "draft-2026-12-01";
+/** r2 (#esport-teen-relay): เพิ่มหัวข้อการโทร (ผู้เยาว์ผ่านเซิร์ฟเวอร์เสมอ) + ตัด user agent ออกจากข้อมูลจราจร */
+export const LEGAL_VERSION = "draft-2026-12-01-r2";
 export const PROVIDER = { name: "HASHBX GLOBAL COMPANY LIMITED", address: "78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900" };
 
 type Section = { h: string; p: string[] };
@@ -15,7 +16,8 @@ export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
       title: "นโยบายความเป็นส่วนตัว (ร่าง)",
       sections: [
         { h: "ผู้ควบคุมข้อมูล", p: [`${PROVIDER.name} (“เรา”) ${PROVIDER.address} ให้บริการ AaiixZ Arena (arena.aaiixz.com)`] },
-        { h: "ข้อมูลที่เก็บ", p: ["อีเมล, บัญชีที่ใช้ล็อกอิน (Google/Discord), วันเกิด (ไม่แสดงให้ผู้อื่น), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง", "ข้อความ รูป สติกเกอร์ที่คุณส่ง, เซิร์ฟเวอร์/ห้องที่เข้าร่วม, เกมที่เล่น/เกมโปรด, โพสต์หาทีม, รายงานที่ส่ง", "ผู้ใช้โซนไทยอายุ 13–19 ปี: อีเมลผู้ปกครอง เวลาและเวอร์ชันข้อความที่ผู้ปกครองยินยอม", "ข้อมูลจราจรคอมพิวเตอร์ต่อการเข้าสู่ระบบ: IP, user agent, เวลาเริ่ม/จบ (ตาม พ.ร.บ.คอมพิวเตอร์ ม.26) เก็บอย่างน้อย 90 วัน แยกจากเนื้อหา"] },
+        { h: "ข้อมูลที่เก็บ", p: ["อีเมล, บัญชีที่ใช้ล็อกอิน (Google/Discord), วันเกิด (ไม่แสดงให้ผู้อื่น), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง", "ข้อความ รูป สติกเกอร์ที่คุณส่ง, เซิร์ฟเวอร์/ห้องที่เข้าร่วม, เกมที่เล่น/เกมโปรด, โพสต์หาทีม, รายงานที่ส่ง", "ผู้ใช้โซนไทยอายุ 13–19 ปี: อีเมลผู้ปกครอง เวลาและเวอร์ชันข้อความที่ผู้ปกครองยินยอม", "ข้อมูลจราจรคอมพิวเตอร์ต่อการเข้าสู่ระบบ: IP, เวลาเริ่ม/จบ (ตาม พ.ร.บ.คอมพิวเตอร์ ม.26) เก็บอย่างน้อย 90 วัน แยกจากเนื้อหา"] },
+        { h: "การโทร", p: ["สายโทร 1:1 ระหว่างผู้ใหญ่อาจเชื่อมต่อตรงระหว่างอุปกรณ์ ทำให้คู่สายเห็นที่อยู่ IP ของกันและกัน", "สายที่มีผู้ใช้อายุต่ำกว่า 18 ปี (หรือผู้ใช้โซนไทยอายุต่ำกว่า 20 ปี) และห้องเสียงกลุ่ม ส่งผ่านเซิร์ฟเวอร์ของ Cloudflare เสมอ คู่สายจะไม่เห็น IP ของกัน", "เราไม่บันทึกเสียงหรือภาพจากการโทร"] },
         { h: "วัตถุประสงค์", p: ["ให้บริการแชท/โทร/ชุมชน, ความปลอดภัยของผู้ใช้ (โดยเฉพาะผู้เยาว์), ตรวจสอบรายงาน, ปฏิบัติตามกฎหมาย"] },
         { h: "ผู้ประมวลผลข้อมูล", p: ["Cloudflare (โฮสต์/ฐานข้อมูล/การโทร), Resend (ส่งอีเมล), Google/Discord (ล็อกอินเมื่อคุณเลือก)"] },
         { h: "สิทธิของคุณ", p: ["ดาวน์โหลดข้อมูลของคุณ และลบบัญชีได้เองในหน้าตั้งค่า (ข้อมูลจราจรที่กฎหมายบังคับเก็บจะลบเมื่อครบกำหนด)", "ขอแก้ไข คัดค้าน หรือร้องเรียนต่อสำนักงานคณะกรรมการคุ้มครองข้อมูลส่วนบุคคล"] },
@@ -26,7 +28,8 @@ export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
       title: "Privacy Policy (draft)",
       sections: [
         { h: "Data controller", p: [`${PROVIDER.name} (“we”), ${PROVIDER.address}, operates AaiixZ Arena (arena.aaiixz.com).`] },
-        { h: "Data we collect", p: ["Email, login provider (Google/Discord), date of birth (never shown to others), country zone, username/display name", "Messages, images and stickers you send, servers/rooms you join, games you play, LFG posts, reports you file", "Thailand-zone users aged 13–19: parent email, time and text version of parental consent", "Computer traffic data per login session: IP, user agent, start/end time (Thai Computer Crime Act s.26), kept at least 90 days, separate from content"] },
+        { h: "Data we collect", p: ["Email, login provider (Google/Discord), date of birth (never shown to others), country zone, username/display name", "Messages, images and stickers you send, servers/rooms you join, games you play, LFG posts, reports you file", "Thailand-zone users aged 13–19: parent email, time and text version of parental consent", "Computer traffic data per login session: IP, start/end time (Thai Computer Crime Act s.26), kept at least 90 days, separate from content"] },
+        { h: "Calls", p: ["1:1 calls between adults may connect directly between devices, so each side can see the other's IP address", "Calls that include a user under 18 (or a Thailand-zone user under 20), and group voice rooms, always go through Cloudflare servers, so participants do not see each other's IP address", "We do not record call audio or video"] },
         { h: "Purposes", p: ["Providing chat/calls/community, user safety (especially minors), handling reports, legal compliance"] },
         { h: "Processors", p: ["Cloudflare (hosting/database/calls), Resend (email), Google/Discord (login when you choose)"] },
         { h: "Your rights", p: ["Download your data and delete your account in Settings (legally required traffic data is deleted when its retention ends)", "Request correction, object, or complain to the Thai PDPC"] },

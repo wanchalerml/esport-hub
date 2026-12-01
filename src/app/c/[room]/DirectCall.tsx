@@ -105,6 +105,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
 
   const makePc = async () => {
     const res = await fetch(`/api/calls/ice?room=${encodeURIComponent(room)}`);
+    if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "not_allowed");
     const { iceServers, forceRelay } = (await res.json()) as { iceServers: RTCIceServer[]; forceRelay?: boolean };
     const p = new RTCPeerConnection({ iceServers, iceTransportPolicy: forceRelay ? "relay" : "all" });
     pc.current = p;
@@ -167,10 +168,28 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         return;
       }
       if (m.callId !== callId.current) return;
+      if (m.action === "limits") {
+        // สายที่มีผู้เยาว์ผ่านเซิร์ฟเวอร์เสมอ · ถึงเพดานข้อมูล = เหลือเสียง
+        if (m.relay) setNote(u.callRelayNote);
+        if (!m.video) {
+          setVideo(false);
+          for (const t of local.current?.getVideoTracks() ?? []) {
+            t.stop();
+            local.current?.removeTrack(t);
+          }
+          if (m.relay) setNote(`${u.callRelayNote} · ${u.callErrors.video_capped}`);
+        }
+        return;
+      }
       if (m.action === "accept") {
         void (async () => {
           setPhase("connecting");
-          const p = await makePc();
+          const p = await makePc().catch(async (e: Error) => {
+            await cleanup(u.callErrors[e.message] ?? u.callErrors.not_allowed);
+            sendWs({ t: "call", action: "hangup", callId: m.callId });
+            return null;
+          });
+          if (!p) return;
           const offer = await p.createOffer();
           await p.setLocalDescription(offer);
           sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "offer", sdp: offer.sdp } } });
@@ -207,9 +226,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       setPhase("connecting");
       await makePc();
       sendWs({ t: "call", action: "accept", callId: callId.current });
-    } catch {
+    } catch (e) {
       sendWs({ t: "call", action: "decline", callId: callId.current });
-      await cleanup(u.callErrors.permission);
+      await cleanup(u.callErrors[e instanceof Error ? e.message : ""] ?? u.callErrors.permission);
     }
   };
 

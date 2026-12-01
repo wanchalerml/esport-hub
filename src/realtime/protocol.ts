@@ -65,6 +65,8 @@ export type ServerMsg =
   | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string; from: string }
   | { t: "call"; action: "signal"; callId: string; from: string; data: CallSignal }
   | { t: "call"; action: "end"; callId: string; reason: string }
+  // สายที่มีผู้เยาว์: relay เท่านั้น · video=false = ถึงเพดานข้อมูลวันนี้ เหลือเสียง (#esport-teen-relay)
+  | { t: "call"; action: "limits"; callId: string; relay: boolean; video: boolean }
   | { t: "voice"; state: VoiceState };
 
 /** รูปที่แนบได้ (mime → นามสกุล) · ≤ 5 MB */

@@ -1,5 +1,5 @@
 /** #esport-p2: โทร 1:1 (signaling), TURN, ห้องเสียงกลุ่ม 8 จอ, เพดานข้อมูล, สิทธิ์ teen/pending/บล็อก/ถอนยินยอม */
-import { env, runDurableObjectAlarm, SELF } from "cloudflare:test";
+import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSession } from "../src/server/auth/session";
 import { GB } from "../src/server/calls/config";
@@ -62,6 +62,15 @@ async function pair(opts: { bBirth?: string; bZone?: string } = {}) {
   await S.joinDiscoverableServer(ctxOf(b), server);
   const dm = await startDm(ctxOf(a), b);
   return { a, b, server, room: `dm:${dm}` };
+}
+
+/** ตั้ง TURN ให้ DO ของห้องนี้ (env ของ test ไม่มี TURN) — ใช้กับสายที่มีผู้เยาว์ */
+async function withTurn(room: string, turn = true) {
+  const stub = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(room));
+  await runInDurableObject(stub, (inst) => {
+    const o = inst as unknown as { env: Env };
+    o.env = turn ? { ...o.env, TURN_KEY_ID: "k1", TURN_KEY_API_TOKEN: "t1" } : { ...o.env, TURN_KEY_ID: undefined, TURN_KEY_API_TOKEN: undefined };
+  });
 }
 
 let sfuCalls: { url: string; body: unknown }[] = [];
@@ -186,6 +195,7 @@ describe("สิทธิ์โทร = สิทธิ์ DM (teen-by-default)"
       body: JSON.stringify({ token: new URL(devLink!).searchParams.get("token"), decision: "grant", version: (await import("../src/consent/texts")).CURRENT_CONSENT_VERSION, locale: "th" }),
     });
     const { devWithdrawLink } = (await grant.json()) as { devWithdrawLink: string };
+    await withTurn(room); // สายที่มีผู้เยาว์ต้องมี TURN
     const ca = await connect(a, room);
     const cb = await connect(b, room);
     ca.send({ t: "call", action: "invite", callId: "w1", video: true });
@@ -334,5 +344,121 @@ describe("มิเตอร์ข้อมูล + เพดานรายว�
     const tomorrow = makeCtx(env, owner);
     tomorrow.now = () => Date.now() + 24 * 3600_000;
     expect((await mediaUsage(env, tomorrow.now())).billable).toBe(0);
+  });
+});
+
+describe("#esport-teen-relay: สายที่มีผู้เยาว์ผ่าน TURN เท่านั้น", () => {
+  const SDP = [
+    "v=0",
+    "o=- 1 2 IN IP4 192.168.1.20",
+    "s=-",
+    "a=group:BUNDLE 0 1",
+    "m=audio 50000 UDP/TLS/RTP/SAVPF 111",
+    "c=IN IP4 203.0.113.9",
+    "a=rtcp:9 IN IP4 203.0.113.9",
+    "a=mid:0",
+    "a=candidate:1 1 udp 2122260223 192.168.1.20 50000 typ host generation 0",
+    "a=candidate:2 1 udp 1686052607 203.0.113.9 50000 typ srflx raddr 192.168.1.20 rport 50000",
+    "a=candidate:3 1 udp 41885439 198.51.100.7 3478 typ relay raddr 203.0.113.9 rport 50000",
+    "m=video 50000 UDP/TLS/RTP/SAVPF 96",
+    "c=IN IP4 203.0.113.9",
+    "a=mid:1",
+  ].join("\r\n");
+  const host = { candidate: "candidate:1 1 udp 2122260223 192.168.1.20 50000 typ host generation 0", sdpMid: "0" };
+  const srflx = { candidate: "candidate:2 1 udp 1686052607 203.0.113.9 50000 typ srflx raddr 192.168.1.20 rport 50000", sdpMid: "0" };
+  const prflx = { candidate: "candidate:4 1 udp 1 203.0.113.10 50001 typ prflx", sdpMid: "0" };
+  const relay = { candidate: "candidate:3 1 udp 41885439 198.51.100.7 3478 typ relay raddr 203.0.113.9 rport 50000", sdpMid: "0" };
+
+  async function call(opts: { bBirth?: string; bZone?: string; aBirth?: string; bThaiGranted?: boolean }, video = true) {
+    const p = await pair(opts);
+    if (opts.aBirth) await env.DB.prepare("UPDATE profiles SET birth_date = ? WHERE id = ?").bind(opts.aBirth, p.a).run();
+    // ไทย < 20 ที่ผู้ปกครองยินยอมแล้ว (ใช้งานได้ แต่ยังนับเป็นผู้เยาว์สำหรับการโทร)
+    if (opts.bThaiGranted) await env.DB.prepare("UPDATE profiles SET country_zone = 'th', parental_consent = 'granted' WHERE id = ?").bind(p.b).run();
+    await withTurn(p.room);
+    const ca = await connect(p.a, p.room);
+    const cb = await connect(p.b, p.room);
+    ca.send({ t: "call", action: "invite", callId: "r1", video });
+    await cb.waitFor("call", (m) => m.action === "invite");
+    cb.send({ t: "call", action: "accept", callId: "r1" });
+    await ca.waitFor("call", (m) => m.action === "accept");
+    return { ...p, ca, cb };
+  }
+  const signals = (c: Client) => c.msgs.filter((m) => m.t === "call" && m.action === "signal") as Extract<ServerMsg, { action: "signal" }>[];
+
+  for (const [name, opts] of [
+    ["วัยรุ่น 15 (โซนอื่น) ↔ ผู้ใหญ่", { bBirth: birthForAge(15), bZone: "vn" }],
+    ["ไทย 19 (ผู้ปกครองยินยอมแล้ว) ↔ ผู้ใหญ่", { bBirth: birthForAge(19), bZone: "vn", bThaiGranted: true }],
+    ["วัยรุ่น ↔ วัยรุ่น", { bBirth: birthForAge(16), bZone: "vn", aBirth: birthForAge(17) }],
+  ] as const) {
+    it(`${name}: แจ้ง relay · DO ทิ้ง candidate host/srflx/prflx · SDP ไม่มี IP จริง`, async () => {
+      const { ca, cb } = await call(opts);
+      expect(await ca.waitFor("call", (m) => m.action === "limits")).toMatchObject({ relay: true });
+      expect(await cb.waitFor("call", (m) => m.action === "limits")).toMatchObject({ relay: true });
+      // client ที่ถูกแก้ส่ง host/srflx/prflx มา (ทั้งสองฝั่ง)
+      for (const c of [host, srflx, prflx, relay]) ca.send({ t: "call", action: "signal", callId: "r1", data: { candidate: c } });
+      for (const c of [host, srflx]) cb.send({ t: "call", action: "signal", callId: "r1", data: { candidate: c } });
+      ca.send({ t: "call", action: "signal", callId: "r1", data: { sdp: { type: "offer", sdp: SDP } } });
+      await cb.waitFor("call", (m) => m.action === "signal" && "data" in m && !!m.data.sdp);
+      await new Promise((r) => setTimeout(r, 100));
+      const got = signals(cb);
+      expect(got.filter((m) => m.data.candidate).map((m) => m.data.candidate!.candidate)).toEqual([relay.candidate]);
+      expect(signals(ca).filter((m) => m.data.candidate)).toHaveLength(0);
+      const sdp = got.find((m) => m.data.sdp)!.data.sdp!.sdp;
+      expect(sdp).toContain("typ relay");
+      expect(sdp).not.toMatch(/typ (host|srflx|prflx)/);
+      expect(sdp).not.toContain("203.0.113.9 50000 typ");
+      expect(sdp).not.toContain("c=IN IP4 203.0.113.9");
+      expect(sdp).toContain("c=IN IP4 0.0.0.0");
+    });
+  }
+
+  it("ผู้ใหญ่ ↔ ผู้ใหญ่: ต่อตรงได้ (ไม่กรอง candidate)", async () => {
+    const { ca, cb } = await call({});
+    expect(await ca.waitFor("call", (m) => m.action === "limits")).toMatchObject({ relay: false });
+    ca.send({ t: "call", action: "signal", callId: "r1", data: { candidate: host } });
+    expect(((await cb.waitFor("call", (m) => m.action === "signal")) as Extract<ServerMsg, { action: "signal" }>).data.candidate?.candidate).toBe(host.candidate);
+  });
+
+  it("ICE: ผู้เยาว์ = TURN อย่างเดียว + forceRelay · ไม่มี TURN = 403 relay_unavailable (ไม่ตกกลับ P2P) · ผู้ใหญ่ = STUN ได้", async () => {
+    const { a, b, room } = await pair({ bBirth: birthForAge(15), bZone: "vn" });
+    const turnEnv: Env = { ...env, TURN_KEY_ID: "k1", TURN_KEY_API_TOKEN: "t1" };
+    const get = async (uid: string, e: Env) => handleApi(new Request(`${ORIGIN}/api/calls/ice?room=${encodeURIComponent(room)}`, { headers: await headers(uid) }), e);
+    for (const uid of [a, b]) {
+      const body = (await (await get(uid, turnEnv))!.json()) as { iceServers: { urls: string | string[] }[]; forceRelay: boolean };
+      expect(body.forceRelay).toBe(true);
+      expect(body.iceServers.every((s) => [s.urls].flat().some((u) => u.startsWith("turn")))).toBe(true);
+      expect(JSON.stringify(body.iceServers)).not.toContain("stun.cloudflare.com");
+      const r = await get(uid, env);
+      expect(r!.status).toBe(403);
+      expect(await r!.json()).toMatchObject({ error: "relay_unavailable" });
+    }
+    const adults = await pair();
+    const ok = (await (await handleApi(new Request(`${ORIGIN}/api/calls/ice?room=${encodeURIComponent(adults.room)}`, { headers: await headers(adults.a) }), env))!.json()) as { forceRelay?: boolean };
+    expect(ok.forceRelay).toBeFalsy();
+  });
+
+  it("ไม่มี TURN: วัยรุ่นโทร 1:1 ไม่ได้ (DO ปฏิเสธ invite) · ผู้ใหญ่โทรได้", async () => {
+    const { a, b, room } = await pair({ bBirth: birthForAge(16), bZone: "vn" });
+    await withTurn(room, false);
+    const ca = await connect(a, room);
+    const cb = await connect(b, room);
+    ca.send({ t: "call", action: "invite", callId: "n1", video: false });
+    expect((await ca.waitFor("error")).code).toBe("relay_unavailable");
+    cb.send({ t: "call", action: "invite", callId: "n2", video: false });
+    expect((await cb.waitFor("error")).code).toBe("relay_unavailable");
+    expect(cb.msgs.some((m) => m.t === "call" && m.action === "invite")).toBe(false);
+  });
+
+  it("ถึงเพดานข้อมูลวันนี้: สายวัยรุ่นเหลือเสียง (ปิด m=video) ไม่ตกกลับ P2P", async () => {
+    const cur = await mediaUsage(env);
+    await addMediaBytes(env.DB, utcDay(), "sfu_est", Math.max(0, 101 * GB - cur.billable));
+    const { ca, cb } = await call({ bBirth: birthForAge(15), bZone: "vn" }, true);
+    expect(await cb.waitFor("call", (m) => m.action === "invite")).toMatchObject({ video: false });
+    expect(await ca.waitFor("call", (m) => m.action === "limits")).toMatchObject({ relay: true, video: false });
+    ca.send({ t: "call", action: "signal", callId: "r1", data: { sdp: { type: "offer", sdp: SDP } } });
+    const sdp = ((await cb.waitFor("call", (m) => m.action === "signal" && "data" in m && !!m.data.sdp)) as Extract<ServerMsg, { action: "signal" }>).data.sdp!.sdp;
+    expect(sdp).toContain("m=video 0 ");
+    expect(sdp).toContain("a=group:BUNDLE 0\r\n");
+    expect(sdp).not.toMatch(/typ (host|srflx)/);
   });
 });

@@ -8,7 +8,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { canDm, isActive, roomAccess } from "@/server/authz";
 import { MAX_VIDEO_TILES } from "@/server/calls/config";
-import { addMediaBytes } from "@/server/calls/meter";
+import { addMediaBytes, isVideoCapped } from "@/server/calls/meter";
+import { callNeedsRelay, isRelayCandidate, relayAvailable, sanitizeRelaySdp } from "@/server/calls/relay";
 import { utcDay } from "@/server/usage";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
@@ -29,6 +30,8 @@ interface ActiveCall {
   caller: string;
   callee: string;
   video: boolean;
+  /** มีผู้เยาว์ในสาย → ส่งต่อเฉพาะ candidate relay + ล้าง IP ใน SDP */
+  relay?: boolean;
   state: "ringing" | "active";
   at: number;
 }
@@ -570,8 +573,15 @@ export class ChatRoom extends DurableObject<Env> {
       if (this.getCall()) return fail("call_busy");
       if (!this.online().includes(peer)) return fail("peer_offline");
       if (typeof msg.callId !== "string" || msg.callId.length > 64) return fail("bad_call");
-      this.setCall({ id: msg.callId, caller: userId, callee: peer, video: !!msg.video, state: "ringing", at: Date.now() });
-      this.sendTo(peer, { t: "call", action: "invite", callId: msg.callId, from: userId, video: !!msg.video });
+      // ผู้เยาว์ในสาย → ต้องผ่าน TURN เสมอ · ไม่มี TURN = โทรไม่ได้ (ห้ามตกกลับเป็น P2P)
+      const relay = await callNeedsRelay(this.env.DB, userId, peer, Date.now());
+      if (relay && !relayAvailable(this.env)) return fail("relay_unavailable");
+      // relay นับเข้างบ Realtime/TURN · ถึงเพดานวันนี้ = เหลือเสียง
+      const video = !!msg.video && !(relay && (await isVideoCapped(this.env)));
+      this.setCall({ id: msg.callId, caller: userId, callee: peer, video, relay, state: "ringing", at: Date.now() });
+      this.sendTo(userId, { t: "call", action: "limits", callId: msg.callId, relay, video });
+      this.sendTo(peer, { t: "call", action: "invite", callId: msg.callId, from: userId, video });
+      this.sendTo(peer, { t: "call", action: "limits", callId: msg.callId, relay, video });
       return;
     }
     const c = this.getCall();
@@ -594,7 +604,13 @@ export class ChatRoom extends DurableObject<Env> {
       return;
     }
     if (msg.action === "signal") {
-      this.sendTo(other, { t: "call", action: "signal", callId: c.id, from: userId, data: (msg.data ?? {}) as CallSignal });
+      const data = (msg.data ?? {}) as CallSignal;
+      if (c.relay) {
+        // บังคับฝั่ง server: client ที่ถูกแก้ส่ง host/srflx มาก็ถูกทิ้ง
+        if (data.candidate?.candidate && !isRelayCandidate(data.candidate.candidate)) return;
+        if (data.sdp?.sdp) data.sdp = { type: data.sdp.type, sdp: sanitizeRelaySdp(String(data.sdp.sdp), { noVideo: !c.video }) };
+      }
+      this.sendTo(other, { t: "call", action: "signal", callId: c.id, from: userId, data });
     }
   }
 

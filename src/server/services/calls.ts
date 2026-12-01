@@ -6,6 +6,7 @@ import { isAppAdmin, requireActive, requireAppAdmin, requireRoom } from "../auth
 import { GB, MONTHLY_CAP_GB, callConfig, dailyCapBytes } from "../calls/config";
 import { checkMediaAlerts, enforcementBytes, isVideoCapped, mediaAlerts, mediaMonth, mediaUsage } from "../calls/meter";
 import { sfu, type SessionDescription, type TrackObject } from "../calls/sfu";
+import { callNeedsRelay, relayAvailable } from "../calls/relay";
 import { iceServersFor } from "../calls/turn";
 import type { Ctx } from "../ctx";
 import { first } from "../db";
@@ -39,7 +40,14 @@ export async function callIce(ctx: Ctx, room: string) {
     const t = await first<{ is_group: number }>(ctx.db, "SELECT is_group FROM dm_threads WHERE id = ?", a.id);
     if (!t || t.is_group !== 0) throw forbidden("call_not_dm");
     if (!a.canPost) throw forbidden("call_not_allowed");
-    return iceServersFor(ctx.env);
+    // มีผู้เยาว์ในสาย → relay เท่านั้น (ตัด STUN · ไม่มี TURN = โทรไม่ได้ ห้ามตกกลับเป็น P2P)
+    const peer = await first<{ user_id: string }>(ctx.db, "SELECT user_id FROM dm_members WHERE thread_id = ? AND user_id <> ?", a.id, ctx.userId);
+    const relay = await callNeedsRelay(ctx.db, ctx.userId!, peer?.user_id ?? ctx.userId!, ctx.now());
+    if (relay && !relayAvailable(ctx.env)) throw forbidden("relay_unavailable");
+    const ice = await iceServersFor(ctx.env);
+    if (!relay) return ice;
+    if (!ice.turn) throw forbidden("relay_unavailable");
+    return { ...ice, iceServers: ice.iceServers.filter((s) => [s.urls].flat().some((u) => /^turns?:/.test(u))), forceRelay: true, relay: true };
   }
   return { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }], turn: false };
 }

@@ -127,6 +127,13 @@
   PDPA: `room_history` จำห้องที่ออก/ถูกเตะ/ถูกแบน/ออกกลุ่ม DM/ห้องถูกลบ (ก่อนลบห้องอ่านรายชื่อผู้เขียนจาก DO) → ดาวน์โหลด/ลบข้อความครบ · ไฟล์ดาวน์โหลดมีแต่ข้อความเรา + ชื่อห้อง/เวลา
   · หลัง deploy จริง: ตรวจ `/m/*` ได้ `cf-cache-status: HIT` และถูกสแกน ถ้าไม่ → ทางเลือก B (รอ Kelvin อนุมัติ R2)
 
+## สายที่มีผู้เยาว์ผ่าน relay (#esport-teen-relay · Kelvin เลือก ค 1 ธ.ค. 2569)
+- ผู้เยาว์ = อายุ < 18 ทุกโซน + โซนไทย < 20 (ไม่รู้วันเกิด = ผู้เยาว์) · สาย 1:1 ที่มีผู้เยาว์ฝั่งใดฝั่งหนึ่ง → `/api/calls/ice` คืน TURN อย่างเดียว + forceRelay ทั้งสองฝั่ง
+- DO บังคับเอง: ทิ้ง candidate host/srflx/prflx · SDP ตัด a=candidate ที่ไม่ใช่ relay + c=/a=rtcp เป็น 0.0.0.0 · ไม่มี TURN = invite/ICE ถูกปฏิเสธ `relay_unavailable`
+- ถึงเพดานข้อมูลวัน: สายผู้เยาว์เหลือเสียง (invite video=false + m=video port 0) ไม่ตกกลับ P2P · relay นับเข้ามิเตอร์ turn เดิม
+- E2E coturn: วัยรุ่น↔ผู้ใหญ่ = relay/relay ทั้งคู่ (remote candidate มีแต่ relay) · ผู้ใหญ่↔ผู้ใหญ่ = host ตรง · ไม่มี TURN = ข้อความแจ้ง โทรไม่ได้
+- ร่าง /privacy `draft-2026-12-01-r2` (หัวข้อการโทร + ตัด UA)
+
 ## Preview (#esport-preview · 1 ธ.ค. 2569)
 - URL: https://esport-hub-preview.wanchalerml7.workers.dev (Worker `esport-hub-preview`, D1 `esport-hub`, cron `17 * * * *` ลงได้ ไม่เกินโควตา cron) · R2 ปิด (รูปเก็บใน DO)
 - deploy: push branch `claude/**` (ที่แก้โค้ด) หรือ Actions → Deploy preview → Run workflow · ผล smoke test อยู่ในสรุป workflow (sandbox ของ DEV เข้า workers.dev ไม่ได้)
