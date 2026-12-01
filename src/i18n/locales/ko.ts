@@ -11,7 +11,6 @@ export const t: Dict = {
   logout: "로그아웃",
   getStarted: "시작하기",
   continueGoogle: "Google로 계속하기",
-  continueDiscord: "Discord로 계속하기",
   orEmail: "또는 이메일 사용",
   email: "이메일",
   sendLink: "로그인 링크 보내기",

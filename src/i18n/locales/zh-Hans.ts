@@ -11,7 +11,6 @@ export const t: Dict = {
   logout: "退出登录",
   getStarted: "开始使用",
   continueGoogle: "使用 Google 继续",
-  continueDiscord: "使用 Discord 继续",
   orEmail: "或使用邮箱",
   email: "邮箱",
   sendLink: "发送登录链接",

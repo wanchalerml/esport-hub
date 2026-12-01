@@ -9,7 +9,6 @@ export const t: Dict = {
   logout: "Log out",
   getStarted: "Get started",
   continueGoogle: "Continue with Google",
-  continueDiscord: "Continue with Discord",
   orEmail: "or use email",
   email: "Email",
   sendLink: "Send login link",

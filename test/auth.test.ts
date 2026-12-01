@@ -90,8 +90,8 @@ describe("session / CSRF", () => {
   });
 });
 
-describe("OAuth (Google / Discord)", () => {
-  const oauthEnv = { ...env, GOOGLE_CLIENT_ID: "gid", GOOGLE_CLIENT_SECRET: "gsecret", DISCORD_CLIENT_ID: "did", DISCORD_CLIENT_SECRET: "dsecret" };
+describe("OAuth (Google เท่านั้น · #esport-no-discord)", () => {
+  const oauthEnv = { ...env, GOOGLE_CLIENT_ID: "gid", GOOGLE_CLIENT_SECRET: "gsecret" };
 
   it("ยังไม่ตั้ง client → 503 oauth_not_configured", async () => {
     const r = await SELF.fetch(`${ORIGIN}/api/auth/google/start`, { redirect: "manual" });
@@ -127,16 +127,25 @@ describe("OAuth (Google / Discord)", () => {
   it("ผูกบัญชี: อีเมลยืนยันแล้วตรงกัน → บัญชีเดียวกัน · อีเมลไม่ยืนยัน → บัญชีใหม่", async () => {
     const ctx = ctxOf(null);
     const a = await loginWithIdentity(ctx, { provider: "email", email: "link@x.test", emailVerified: true });
-    const b = await loginWithIdentity(ctx, { provider: "discord", providerAccountId: "d-1", email: "link@x.test", emailVerified: true });
+    const b = await loginWithIdentity(ctx, { provider: "google", providerAccountId: "g-link-1", email: "link@x.test", emailVerified: true });
     expect(b).toBe(a);
-    const c = await loginWithIdentity(ctx, { provider: "discord", providerAccountId: "d-2", email: "link@x.test", emailVerified: false });
+    const c = await loginWithIdentity(ctx, { provider: "google", providerAccountId: "g-link-2", email: "link@x.test", emailVerified: false });
     expect(c).not.toBe(a);
-    expect(await loginWithIdentity(ctx, { provider: "discord", providerAccountId: "d-1", email: null, emailVerified: false })).toBe(a);
+    expect(await loginWithIdentity(ctx, { provider: "google", providerAccountId: "g-link-1", email: null, emailVerified: false })).toBe(a);
   });
 
   it("callback ที่ state ผิด → กลับหน้า login พร้อม error", async () => {
-    const r = await SELF.fetch(`${ORIGIN}/api/auth/callback/discord?code=x&state=y`, { redirect: "manual" });
+    const r = await SELF.fetch(`${ORIGIN}/api/auth/callback/google?code=x&state=y`, { redirect: "manual" });
     expect(r.headers.get("Location")).toMatch(/^\/login\?error=/);
+  });
+
+  it("Discord ถูกเอาออก: /api/auth/discord/start และ callback = 404 · หน้า login ทุกภาษาไม่มี Discord", async () => {
+    for (const path of ["/api/auth/discord/start", "/api/auth/callback/discord?code=x&state=y"]) {
+      expect((await SELF.fetch(`${ORIGIN}${path}`, { redirect: "manual" })).status).toBe(404);
+    }
+    const raw = import.meta.glob(["../src/i18n/locales/*.ts", "../src/app/login/*.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    expect(Object.keys(raw).length).toBeGreaterThan(5);
+    for (const [f, src] of Object.entries(raw)) expect(src.toLowerCase().includes("discord"), f).toBe(false);
   });
 });
 

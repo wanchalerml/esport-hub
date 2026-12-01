@@ -239,7 +239,7 @@ describe("ข้อมูลจราจร (พ.ร.บ.คอมพิวเ�
     expect(await env.DB.prepare("SELECT count(*) AS n FROM admin_audit WHERE action = 'super_admin_granted' AND detail LIKE ?").bind(`%${boss}%`).first()).toMatchObject({ n: 1 });
     await expect(exportTraffic(cfg(boss), {})).resolves.toBeInstanceOf(Array);
     // ผ่าน OAuth ที่อีเมลยังไม่ยืนยัน → ไม่ได้
-    const fake = await loginWithIdentity(cfg(null), { provider: "discord", providerAccountId: "d-other", email: "other@x.test", emailVerified: false });
+    const fake = await loginWithIdentity(cfg(null), { provider: "google", providerAccountId: "g-other", email: "other@x.test", emailVerified: false });
     expect(await syncSuperAdmin(cfg(null), fake)).toBe(false);
     // ล็อกอินจริงผ่านลิงก์อีเมล → super อัตโนมัติ (ไม่ตั้ง env ในเทสต์ = ไม่ได้)
     const r = await SELF.fetch(`${ORIGIN}/api/auth/email`, { method: "POST", headers: { Origin: ORIGIN }, body: JSON.stringify({ email: "nosuper@x.test" }) });

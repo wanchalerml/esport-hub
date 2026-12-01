@@ -17,8 +17,6 @@ export interface Env {
   // secrets (wrangler secret put / dashboard เท่านั้น)
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
-  DISCORD_CLIENT_ID?: string;
-  DISCORD_CLIENT_SECRET?: string;
   RESEND_API_KEY?: string;
   /** ตัวนับคำขอทั้งบัญชี (ไม่บังคับ): token สิทธิ์ Account Analytics Read + account id */
   CF_ANALYTICS_TOKEN?: string;

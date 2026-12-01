@@ -10,7 +10,6 @@ export const t = {
   logout: "ออกจากระบบ",
   getStarted: "เริ่มใช้งาน",
   continueGoogle: "ดำเนินการต่อด้วย Google",
-  continueDiscord: "ดำเนินการต่อด้วย Discord",
   orEmail: "หรือใช้อีเมล",
   email: "อีเมล",
   sendLink: "ส่งลิงก์เข้าสู่ระบบ",

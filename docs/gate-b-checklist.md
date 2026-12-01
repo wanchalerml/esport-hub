@@ -79,7 +79,7 @@ PR: เฟส 0–3 (#2–#4) + ชุดความปลอดภัย (#5 �
 7. การส่งข้อมูลไปต่างประเทศ (Cloudflare/Resend)
 
 ## 🟡 รอ Kelvin (รวมทุกเฟส)
-GitHub secrets (preview) · Realtime/TURN (เงิน) · Resend + ยืนยันโดเมน · OAuth Google/Discord · Twitch app · `LUMIVARA_LINK_SECRET` ·
+GitHub secrets (preview) · Realtime/TURN (เงิน) · Resend + ยืนยันโดเมน · OAuth Google · Twitch app · `LUMIVARA_LINK_SECRET` ·
 ใส่ `SUPER_ADMIN_EMAILS` = อีเมลตัวเอง: Worker `aaiixz-arena` → Settings → Variables and Secrets → Add → Type **Secret** (กัน deploy ทับ + ไม่โชว์อีเมล) → ล็อกอินด้วยอีเมลนั้น 1 ครั้ง ·
 (ถ้าทนายว่าต้องเก็บ port) Rules → Transform Rules → Modify Request Header → Set dynamic `x-client-port` = `cf.edge.client_port` เฉพาะ host arena.aaiixz.com แล้วตั้ง var `TRAFFIC_PORT_HEADER=x-client-port` ·
 ตรวจ CSAM สแกน /m/* หลัง deploy

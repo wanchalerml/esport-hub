@@ -11,7 +11,6 @@ export const t: Dict = {
   logout: "ອອກຈາກລະບົບ",
   getStarted: "ເລີ່ມໃຊ້ງານ",
   continueGoogle: "ສືບຕໍ່ດ້ວຍ Google",
-  continueDiscord: "ສືບຕໍ່ດ້ວຍ Discord",
   orEmail: "ຫຼື ໃຊ້ອີເມວ",
   email: "ອີເມວ",
   sendLink: "ສົ່ງລິ້ງເຂົ້າສູ່ລະບົບ",

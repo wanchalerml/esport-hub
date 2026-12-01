@@ -110,7 +110,7 @@ async function afterLogin(ctx: Ctx, userId: string, next: string, req: Request) 
   return redirect(me.onboarded_at ? next : `/onboarding?next=${encodeURIComponent(next)}`, cookies);
 }
 
-const PROVIDERS = new Set(["google", "discord"]);
+const PROVIDERS = new Set(["google"]);
 
 // ───────── Auth ─────────
 on("GET", "/api/auth/session", async (st) =>

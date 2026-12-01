@@ -1,7 +1,7 @@
 # ชุดเอกสารส่งทนาย — AaiixZ Arena
 
 > **ร่าง ไม่ใช่ฉบับจริง** · ยังไม่เปิดให้บริการ · เอกสารนี้ใช้ขอความเห็นทางกฎหมายเท่านั้น ห้ามเผยแพร่เป็นข้อกำหนด/นโยบายฉบับจริง
-> สร้างจากโค้ด: commit `1097a30` · 2026-12-01 · เวอร์ชันกฎหมาย `draft-2026-12-01-r2` · ยินยอมผู้ปกครอง `draft-2026-12-01-arena`
+> สร้างจากโค้ด: commit `b8c8112` · 2026-12-01 · เวอร์ชันกฎหมาย `draft-2026-12-01-r3` · ยินยอมผู้ปกครอง `draft-2026-12-01-arena`
 > ไม่มี secret/token/ข้อมูลผู้ใช้จริงในไฟล์นี้ · ข้อความในหัวข้อ 3 คัดลอกจากโค้ดคำต่อคำด้วย `node scripts/legal-pack.mjs` (ทีมพัฒนาไม่ได้เรียบเรียงใหม่)
 
 **วิธีอ่าน:** หัวข้อ 1–2, 4 = ภาพรวมและข้อเท็จจริงของระบบ · หัวข้อ 3 = ถ้อยคำร่างทั้งหมดที่ผู้ใช้/ผู้ปกครองเห็น · **หัวข้อ 5 = คำถามที่ขอให้ทนายตอบ** (ใช่/ไม่ + สิ่งที่ต้องแก้)
@@ -32,7 +32,7 @@
 
 | ข้อมูล | วัตถุประสงค์ | ฐานกฎหมายที่คิดไว้ | ระยะเวลาเก็บ (ตามโค้ดตอนนี้) | ส่งให้ภายนอก |
 | --- | --- | --- | --- | --- |
-| อีเมล, สถานะยืนยันอีเมล, บัญชีที่ใช้ล็อกอิน (Google/Discord id) | ล็อกอิน/ติดต่อ | สัญญา | จนลบบัญชี | Google/Discord (ตอนผู้ใช้เลือกล็อกอิน) · Resend (ส่งลิงก์ล็อกอิน) |
+| อีเมล, สถานะยืนยันอีเมล, บัญชีที่ใช้ล็อกอิน (Google id) | ล็อกอิน/ติดต่อ | สัญญา | จนลบบัญชี | Google (ตอนผู้ใช้เลือกล็อกอิน) · Resend (ส่งลิงก์ล็อกอิน) |
 | วันเกิด, กลุ่มอายุ, โซนประเทศ | ตรวจอายุขั้นต่ำ/ผู้เยาว์, แยกโซน | กฎหมาย + ประโยชน์โดยชอบ (คุ้มครองผู้เยาว์) | จนลบบัญชี · ไม่แสดงให้ผู้อื่น | — |
 | ชื่อผู้ใช้, ชื่อที่แสดง, รูปโปรไฟล์ | แสดงตัวตนในชุมชน | สัญญา | จนลบบัญชี | — |
 | อีเมลผู้ปกครอง, เวลา/ภาษา/เวอร์ชันข้อความที่ยินยอม/ถอน | ความยินยอมผู้ปกครอง (ผู้ใช้ไทย 13–19) | กฎหมาย (ม.20) | จนลบบัญชี · ไม่ยินยอมใน 14 วัน = ลบทั้งหมด | Resend (ส่งอีเมลถึงผู้ปกครอง) |
@@ -57,7 +57,7 @@
 | --- | --- | --- |
 | Cloudflare (Workers, D1, Durable Objects, Realtime/TURN, CDN, CSAM Scanning Tool) | ทุกอย่างที่อยู่ในตารางข้างบน + IP ทุกคำขอ | สหรัฐฯ (บริษัท) · ศูนย์ข้อมูลทั่วโลก |
 | Resend | อีเมลผู้รับ + เนื้ออีเมล (ลิงก์ล็อกอิน, อีเมลถึงผู้ปกครอง) | สหรัฐฯ |
-| Google, Discord (OAuth) | เฉพาะเมื่อผู้ใช้เลือกล็อกอินด้วยบริการนั้น: เราได้รับอีเมล/ชื่อ/รูปจากเขา | สหรัฐฯ |
+| Google (OAuth) | เฉพาะเมื่อผู้ใช้เลือกล็อกอินด้วยบริการนั้น: เราได้รับอีเมล/ชื่อ/รูปจากเขา | สหรัฐฯ |
 | Twitch/IGDB, Steam | **ไม่ได้รับข้อมูลผู้ใช้** — ระบบดึงเฉพาะข้อมูลเกม (ชื่อเกม/จำนวนผู้เล่นรวม) จากฝั่งเซิร์ฟเวอร์ | สหรัฐฯ |
 
 **สิทธิเจ้าของข้อมูลที่ทำในระบบแล้ว:** ดาวน์โหลดข้อมูลของฉัน (ไฟล์ JSON: โปรไฟล์ + ข้อความของตัวเองในทุกห้องที่เคยอยู่ + ชื่อห้อง/เวลา ไม่มีข้อความ/ชื่อคนอื่น) · ลบบัญชีเอง (ลบโปรไฟล์ ข้อความ รูป เซิร์ฟเวอร์ที่เป็นเจ้าของ · เหลือข้อมูลจราจรจนครบกำหนด) · บันทึกทุกคำขอ
@@ -112,7 +112,7 @@
 > ถอนความยินยอมได้ทุกเมื่อ (บัญชีจะถูกระงับทันที) / Withdraw at any time (the account is suspended immediately):
 > <ลิงก์ถอนความยินยอม>
 
-### 3.3 /privacy — เวอร์ชัน `draft-2026-12-01-r2`
+### 3.3 /privacy — เวอร์ชัน `draft-2026-12-01-r3`
 แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
 
 **TH — นโยบายความเป็นส่วนตัว (ร่าง)**
@@ -121,7 +121,7 @@
 - HASHBX GLOBAL COMPANY LIMITED (“เรา”) 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900 ให้บริการ AaiixZ Arena (arena.aaiixz.com)
 
 *ข้อมูลที่เก็บ*
-- อีเมล, บัญชีที่ใช้ล็อกอิน (Google/Discord), วันเกิด (ไม่แสดงให้ผู้อื่น), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง
+- อีเมล, บัญชีที่ใช้ล็อกอิน (Google), วันเกิด (ไม่แสดงให้ผู้อื่น), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง
 - ข้อความ รูป สติกเกอร์ที่คุณส่ง, เซิร์ฟเวอร์/ห้องที่เข้าร่วม, เกมที่เล่น/เกมโปรด, โพสต์หาทีม, รายงานที่ส่ง
 - ผู้ใช้โซนไทยอายุ 13–19 ปี: อีเมลผู้ปกครอง เวลาและเวอร์ชันข้อความที่ผู้ปกครองยินยอม
 - ข้อมูลจราจรคอมพิวเตอร์ต่อการเข้าสู่ระบบ: IP, เวลาเริ่ม/จบ (ตาม พ.ร.บ.คอมพิวเตอร์ ม.26) เก็บอย่างน้อย 90 วัน แยกจากเนื้อหา
@@ -135,7 +135,7 @@
 - ให้บริการแชท/โทร/ชุมชน, ความปลอดภัยของผู้ใช้ (โดยเฉพาะผู้เยาว์), ตรวจสอบรายงาน, ปฏิบัติตามกฎหมาย
 
 *ผู้ประมวลผลข้อมูล*
-- Cloudflare (โฮสต์/ฐานข้อมูล/การโทร), Resend (ส่งอีเมล), Google/Discord (ล็อกอินเมื่อคุณเลือก)
+- Cloudflare (โฮสต์/ฐานข้อมูล/การโทร), Resend (ส่งอีเมล), Google (ล็อกอินเมื่อคุณเลือก)
 
 *สิทธิของคุณ*
 - ดาวน์โหลดข้อมูลของคุณ และลบบัญชีได้เองในหน้าตั้งค่า (ข้อมูลจราจรที่กฎหมายบังคับเก็บจะลบเมื่อครบกำหนด)
@@ -150,7 +150,7 @@
 - HASHBX GLOBAL COMPANY LIMITED (“we”), 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900, operates AaiixZ Arena (arena.aaiixz.com).
 
 *Data we collect*
-- Email, login provider (Google/Discord), date of birth (never shown to others), country zone, username/display name
+- Email, login provider (Google), date of birth (never shown to others), country zone, username/display name
 - Messages, images and stickers you send, servers/rooms you join, games you play, LFG posts, reports you file
 - Thailand-zone users aged 13–19: parent email, time and text version of parental consent
 - Computer traffic data per login session: IP, start/end time (Thai Computer Crime Act s.26), kept at least 90 days, separate from content
@@ -164,7 +164,7 @@
 - Providing chat/calls/community, user safety (especially minors), handling reports, legal compliance
 
 *Processors*
-- Cloudflare (hosting/database/calls), Resend (email), Google/Discord (login when you choose)
+- Cloudflare (hosting/database/calls), Resend (email), Google (login when you choose)
 
 *Your rights*
 - Download your data and delete your account in Settings (legally required traffic data is deleted when its retention ends)
@@ -173,7 +173,7 @@
 *Retention*
 - Account/messages: until you delete your account · Traffic data: 90 days (or as the law requires) · Accounts without parental consent within 14 days: deleted
 
-### 3.4 /terms — เวอร์ชัน `draft-2026-12-01-r2`
+### 3.4 /terms — เวอร์ชัน `draft-2026-12-01-r3`
 แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
 
 **TH — ข้อกำหนดการใช้งาน (ร่าง)**
@@ -216,7 +216,7 @@
 *Liability*
 - Provided as is during beta — draft, wording pending legal review
 
-### 3.5 /guidelines — เวอร์ชัน `draft-2026-12-01-r2`
+### 3.5 /guidelines — เวอร์ชัน `draft-2026-12-01-r3`
 แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
 
 **TH — แนวปฏิบัติชุมชน (ร่าง)**
@@ -255,12 +255,12 @@
 *Enforcement*
 - Server admins can delete messages, time out or ban · Our team reviews reports and may suspend accounts
 
-### 3.6 ข้อความยอมรับตอนสมัคร (หน้า /onboarding) — บันทึกเวอร์ชัน `draft-2026-12-01-r2` ต่อเอกสาร 3 ฉบับ
+### 3.6 ข้อความยอมรับตอนสมัคร (หน้า /onboarding) — บันทึกเวอร์ชัน `draft-2026-12-01-r3` ต่อเอกสาร 3 ฉบับ
 - TH: ☐ ฉันยอมรับข้อกำหนดการใช้งาน นโยบายความเป็นส่วนตัว และแนวปฏิบัติชุมชน (ร่าง)
 - EN: ☐ I accept the Terms of Service, Privacy Policy and Community Guidelines (draft)
 - ช่วงเบต้า TH: “ช่วงเบต้าปิด: เปิดเฉพาะโซนไทย และต้องมีโค้ดเชิญ” · EN: “Closed beta: Thailand zone only, invite code required”
 
-### 3.7 ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน `draft-2026-12-01-r2` + เวลา
+### 3.7 ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน `draft-2026-12-01-r3` + เวลา
 - หัวข้อ TH: รอคิวเบต้า AaiixZ Arena · EN: AaiixZ Arena beta waitlist
 - TH: ☐ ยินยอมให้เก็บอีเมลเพื่อแจ้งเมื่อเปิดรับ (ถอนได้ทุกเมื่อ)
 - EN: ☐ I agree you may keep my email to tell me when sign-ups open (withdraw any time)
@@ -297,7 +297,7 @@
 **5.2 นโยบายความเป็นส่วนตัว (/privacy)**
 1. ครบตาม PDPA ม.23 ไหม (ผู้ควบคุม, วัตถุประสงค์, ฐานกฎหมาย, ระยะเวลา, ผู้รับข้อมูล, สิทธิ, ช่องทางติดต่อ) · ต้องเพิ่มฐานกฎหมายรายข้อไหม
 2. ~~ร่าง /privacy ยังเขียนว่าเก็บ user agent~~ → **แก้แล้วในร่าง `draft-2026-12-01-r2`** (ตัด user agent ออกตามระบบ) — ทนายยืนยันถ้อยคำ
-3. ร่างระบุผู้ประมวลผลเพียง Cloudflare/Resend/Google/Discord — ต้องระบุ CSAM Scanning Tool และ Twitch/IGDB/Steam (ไม่รับข้อมูลผู้ใช้) ด้วยไหม
+3. ร่างระบุผู้ประมวลผลเพียง Cloudflare/Resend/Google — ต้องระบุ CSAM Scanning Tool และ Twitch/IGDB/Steam (ไม่รับข้อมูลผู้ใช้) ด้วยไหม
 4. ต้องมีช่องทางติดต่อ/เจ้าหน้าที่คุ้มครองข้อมูล (DPO) ไหม (ร่างยังไม่มีอีเมลติดต่อ)
 5. ระยะเวลาที่ “ยังไม่กำหนด” ในหัวข้อ 2 (ข้อความที่ถูกซ่อน, mod log, waitlist, แจ้งบั๊ก, บันทึกคำขอ, บันทึกผู้ดูแล) ควรกำหนดเท่าไร
 6. รายงานที่ผู้ใช้ส่งเก็บ “ภาพข้อความตอนรายงาน” ไว้เป็นหลักฐาน แม้ผู้ถูกรายงานลบบัญชีแล้ว — ทำได้ไหม ต้องแจ้งอย่างไร
@@ -321,7 +321,7 @@
 3. ห้อง 18+ ใช้การยืนยันอายุจากวันเกิดที่ผู้ใช้กรอกเอง + กดยืนยันก่อนเข้า — พอไหม
 
 **5.6 การส่งข้อมูลไปต่างประเทศ (PDPA ม.28–29)**
-1. ใช้ Cloudflare/Resend/Google/Discord (สหรัฐฯ) — ต้องมีมาตรการใด (สัญญา DPA/SCC ของผู้ให้บริการ, ความยินยอม, ข้อยกเว้น) และต้องเขียนใน /privacy อย่างไร
+1. ใช้ Cloudflare/Resend/Google (สหรัฐฯ) — ต้องมีมาตรการใด (สัญญา DPA/SCC ของผู้ให้บริการ, ความยินยอม, ข้อยกเว้น) และต้องเขียนใน /privacy อย่างไร
 2. ควรตั้ง jurisdiction/ตำแหน่งข้อมูลของ Cloudflare ให้อยู่ภูมิภาคใดไหม (ตอนนี้ยังไม่ตั้ง)
 
 **5.7 ธุรกิจบริการแพลตฟอร์มดิจิทัล (DPS · พ.ร.ฎ. ปี 2565 / ETDA)**

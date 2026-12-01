@@ -9,7 +9,7 @@
 | 2 | D1: schema 16 ตาราง (Postgres → SQLite) + ตาราง auth 5 ตาราง | ✅ `migrations/0001_init.sql` |
 | 3 | แทน RLS: `src/server/authz.ts` + `services/*` · ESLint ห้ามหน้า/route query ตรง | ✅ |
 | 4 | Durable Object `ChatRoom` (SQLite + WebSocket Hibernation) 1 ตัว/ห้อง: ข้อความสด, presence, typing, ยังไม่อ่าน | ✅ |
-| 5 | Auth ทำเอง: Google + Discord OAuth (state + PKCE) + ลิงก์อีเมล · cookie HttpOnly + CSRF | ✅ โค้ด · ⏳ รอ Kelvin ใส่ client/secret |
+| 5 | Auth ทำเอง: Google OAuth (state + PKCE) + ลิงก์อีเมล (Discord เอาออกแล้ว #esport-no-discord 1 ธ.ค. 2569) · cookie HttpOnly + CSRF | ✅ โค้ด · ⏳ รอ Kelvin ใส่ client/secret |
 | 6 | R2 รูปแนบ + สติกเกอร์ | ✅ โค้ด + test (miniflare) · ⏳ R2 ยังไม่เปิดบนบัญชี |
 | 7 | Test | ✅ 148 ข้อผ่าน (+ความปลอดภัย 17) · เดิม 131 (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6 + เฟส 1 8 + โทร 13 + เกม/LFG/กิลด์ 11) |
 | 8 | Preview workers.dev | ⏳ sandbox เข้า api.cloudflare.com ไม่ได้ → ตั้ง GitHub Actions แล้ว รอ secret |
@@ -54,7 +54,7 @@
 3. API token (ตัวเดียวกับ preview) เพิ่มสิทธิ์ Zone: Workers Routes Edit + DNS Edit โดย Zone Resources = **เฉพาะ aaiixz.com**
 4. GitHub → esport-hub → Actions → "Deploy production (arena.aaiixz.com)" → Run workflow → พิมพ์ `arena.aaiixz.com`
 5. ตรวจ: DNS มี record ใหม่ `arena` (Worker) แค่ตัวเดียว record อื่นเหมือนเดิม · เปิด https://arena.aaiixz.com ได้
-6. Worker `aaiixz-arena` → Settings → Variables and Secrets: ใส่ `GOOGLE_*`, `DISCORD_*`, `RESEND_API_KEY` (แยกจาก preview) · OAuth redirect = `https://arena.aaiixz.com/api/auth/callback/google` และ `/discord`
+6. Worker `aaiixz-arena` → Settings → Variables and Secrets: ใส่ `GOOGLE_*`, `RESEND_API_KEY` (แยกจาก preview) · OAuth redirect = `https://arena.aaiixz.com/api/auth/callback/google`
 7. อีเมล: Resend → Add domain `arena.aaiixz.com` → เพิ่มเฉพาะ record ที่ Resend ให้ (`resend._domainkey.arena`, `send.arena`) — ไม่แตะ MX/SPF ของ aaiixz.com
 8. ถอนการผูก: Worker → Settings → Domains & Routes → ลบ custom domain (Cloudflare ลบเฉพาะ record ของ arena)
 
@@ -133,7 +133,7 @@
 - ไอคอนแอป "AZ" ชั่วคราว: เปลี่ยนที่ `scripts/make-icons.py` หรือวางไฟล์ `public/icons/icon-192.png` (192×192), `icon-512.png` (512×512), `icon-512-maskable.png` (512×512 โลโก้อยู่ในวงกลมกลาง 80%) PNG พื้นทึบ
 
 ## เพดานสมัครต่อ IP + Waitlist (#esport-signup-cap · 1 ธ.ค. 2569)
-- สร้างบัญชีใหม่ได้ ≤ `SIGNUP_PER_IP_DAY` (ค่าเริ่มต้น 10) ต่อ IP ต่อ 24 ชม. ทุกช่องทาง (Google/Discord/ลิงก์อีเมล) · ตรวจใน `loginWithIdentity` ก่อนสร้างบัญชี · ล็อกอินบัญชีเดิมไม่ถูกกั้น
+- สร้างบัญชีใหม่ได้ ≤ `SIGNUP_PER_IP_DAY` (ค่าเริ่มต้น 10) ต่อ IP ต่อ 24 ชม. ทุกช่องทาง (Google/ลิงก์อีเมล) · ตรวจใน `loginWithIdentity` ก่อนสร้างบัญชี · ล็อกอินบัญชีเดิมไม่ถูกกั้น
 - เก็บ sha256(IP) + เวลา ใน `signup_ips` (migration 0010) ไม่ผูกบัญชี · cron ลบเกิน 2 วัน · เกินเพดาน = /login?error=signup_ip_limit (ข้อความ 5 ภาษา)
 - BETA_MODE=0: ซ่อนลิงก์ Waitlist (หน้าแรก/login) · /waitlist = 404 · POST /api/waitlist = waitlist_closed
 
@@ -159,7 +159,7 @@
 - ค่าใน wrangler.jsonc: SITE_URL, BETA_MODE=0 (#esport-open Kelvin 1 ธ.ค. 22:20: ทุกคนสมัครได้ทุกโซน · ตัวแปรที่อยู่ใน wrangler.jsonc ถูก deploy ทับค่าใน dashboard เสมอ → เปลี่ยนต้องแก้ที่ไฟล์), MEDIA_CAPABILITY_URLS=1, keep_vars (ตัวแปรใน dashboard ไม่ถูก deploy ทับ) · preview-login ปิดเสมอ (SITE_URL aaiixz.com)
 - Worker secrets/vars ที่ Kelvin ใส่เอง (Worker aaiixz-arena → Settings → Variables and Secrets):
   - จำเป็น: `SUPER_ADMIN_EMAILS` (อีเมล Google ของ Kelvin) · `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` (redirect `https://arena.aaiixz.com/api/auth/callback/google`)
-  - ตามต้องการ: `DISCORD_CLIENT_ID/SECRET` · `RESEND_API_KEY` (ล็อกอินอีเมล/อีเมลผู้ปกครอง — ต้องยืนยันโดเมนที่ Resend = เพิ่ม DNS record → Kelvin ตัดสิน) · `TURN_KEY_ID` + `TURN_KEY_API_TOKEN` (โทร 1:1 ผู้เยาว์ต้องมี) · `REALTIME_APP_ID/SECRET` (ห้องเสียงกลุ่ม) · `CF_ANALYTICS_TOKEN` + `CF_ACCOUNT_ID` · `TWITCH_CLIENT_ID/SECRET` · `LUMIVARA_LINK_SECRET`
+  - ตามต้องการ: `RESEND_API_KEY` (ล็อกอินอีเมล/อีเมลผู้ปกครอง — ต้องยืนยันโดเมนที่ Resend = เพิ่ม DNS record → Kelvin ตัดสิน) · `TURN_KEY_ID` + `TURN_KEY_API_TOKEN` (โทร 1:1 ผู้เยาว์ต้องมี) · `REALTIME_APP_ID/SECRET` (ห้องเสียงกลุ่ม) · `CF_ANALYTICS_TOKEN` + `CF_ACCOUNT_ID` · `TWITCH_CLIENT_ID/SECRET` · `LUMIVARA_LINK_SECRET`
   - ห้ามตั้ง: `PREVIEW_LOGIN_SECRET`, `DEV_*`
 - โค้ดเชิญชุดแรก: ล็อกอินด้วยอีเมลใน SUPER_ADMIN_EMAILS (super admin ข้ามโค้ดเบต้าได้) → onboarding โซนไทย → /admin → "โค้ดเชิญเบต้า" ใส่จำนวนครั้ง/วันหมดอายุ → สร้าง → ส่งโค้ดให้ผู้ทดสอบ
 
@@ -194,7 +194,7 @@
 0. (ไม่บังคับ) ตัวนับคำขอทั้งบัญชี: สร้าง token สิทธิ์ **Account Analytics: Read** → ใส่เป็น Worker secret `CF_ANALYTICS_TOKEN` + var `CF_ACCOUNT_ID` (ไม่ใส่ = เห็นเฉพาะยอดของ Arena เอง)
 1. **GitHub secrets** (repo esport-hub → Settings → Secrets and variables → Actions): `CLOUDFLARE_API_TOKEN` (สิทธิ์: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Account Settings Read) · `CLOUDFLARE_ACCOUNT_ID`
 2. **R2 (เงิน)**: เปิด R2 ใน dashboard อาจต้องผูกวิธีชำระเงินแม้ใช้ฟรี → Kelvin ตัดสิน · ถ้าเปิด สร้าง bucket `esport-hub-media` แล้ว CI ผูกให้เอง
-3. **OAuth**: หลังได้ URL preview → Google/Discord redirect URI = `<URL>/api/auth/callback/google` และ `/discord` · ใส่ secret ใน Worker: `GOOGLE_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET`
+3. **OAuth**: หลังได้ URL preview → Google redirect URI = `<URL>/api/auth/callback/google` · ใส่ secret ใน Worker: `GOOGLE_CLIENT_ID/SECRET`
 4. **อีเมล**: สมัคร Resend ฟรี + ยืนยันโดเมน → secret `RESEND_API_KEY` + แก้ `EMAIL_FROM`
 5. ทนายตรวจข้อความยินยอมร่าง (th/en) ก่อนเปิดเบต้า
 6. ตั้ง default branch ของ repo เป็น `main` (เครื่อง DEV ตั้งไม่ได้)

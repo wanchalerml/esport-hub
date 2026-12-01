@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 
-type Labels = { google: string; discord: string; orEmail: string; email: string; sendLink: string; linkSent: string; generic: string };
+type Labels = { google: string; orEmail: string; email: string; sendLink: string; linkSent: string; generic: string };
 
 export function LoginForm({ next, labels }: { next: string; labels: Labels }) {
   const [email, setEmail] = useState("");
@@ -25,7 +25,6 @@ export function LoginForm({ next, labels }: { next: string; labels: Labels }) {
   return (
     <div className="stack">
       <a className="btn" href={`/api/auth/google/start${q}`}>{labels.google}</a>
-      <a className="btn" href={`/api/auth/discord/start${q}`}>{labels.discord}</a>
       <p className="divider">{labels.orEmail}</p>
       <form onSubmit={magicLink} className="stack">
         <label>

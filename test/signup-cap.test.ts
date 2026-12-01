@@ -18,7 +18,7 @@ describe("เพดานสมัครต่อ IP ต่อวัน", () => 
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) ids.push(await loginWithIdentity(at(e, ip), { provider: "google", providerAccountId: `g-cap-${i}`, email: `cap${i}@x.test`, emailVerified: true }));
     await expect(loginWithIdentity(at(e, ip), { provider: "email", email: "cap-over@x.test", emailVerified: true })).rejects.toEqual(code("signup_ip_limit"));
-    await expect(loginWithIdentity(at(e, ip), { provider: "discord", providerAccountId: "d-cap", email: null, emailVerified: false })).rejects.toEqual(code("signup_ip_limit"));
+    await expect(loginWithIdentity(at(e, ip), { provider: "google", providerAccountId: "g-cap-new", email: null, emailVerified: false })).rejects.toEqual(code("signup_ip_limit"));
     // บัญชีเดิม (provider เดิม / อีเมลเดิม) ไม่ถูกกั้น
     expect(await loginWithIdentity(at(e, ip), { provider: "google", providerAccountId: "g-cap-0", email: "cap0@x.test", emailVerified: true })).toBe(ids[0]);
     expect(await loginWithIdentity(at(e, ip), { provider: "email", email: "cap1@x.test", emailVerified: true })).toBe(ids[1]);

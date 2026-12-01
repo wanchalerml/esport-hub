@@ -5,7 +5,8 @@ import { b64url, randomToken, sha256 } from "./crypto";
 import { safeNext } from "./email";
 import { loginWithIdentity } from "./session";
 
-export type Provider = "google" | "discord";
+/** ล็อกอินด้วย Google เท่านั้น (+ ลิงก์อีเมล) — เอา Discord ออก (#esport-no-discord · Kelvin 1 ธ.ค. 2569) */
+export type Provider = "google";
 const STATE_TTL_MS = 10 * 60_000;
 
 const CONF = {
@@ -14,16 +15,12 @@ const CONF = {
     token: "https://oauth2.googleapis.com/token",
     scope: "openid email profile",
   },
-  discord: {
-    authorize: "https://discord.com/oauth2/authorize",
-    token: "https://discord.com/api/oauth2/token",
-    scope: "identify email",
-  },
 } as const;
 
 function creds(ctx: Ctx, p: Provider) {
-  const id = p === "google" ? ctx.env.GOOGLE_CLIENT_ID : ctx.env.DISCORD_CLIENT_ID;
-  const secret = p === "google" ? ctx.env.GOOGLE_CLIENT_SECRET : ctx.env.DISCORD_CLIENT_SECRET;
+  void p;
+  const id = ctx.env.GOOGLE_CLIENT_ID;
+  const secret = ctx.env.GOOGLE_CLIENT_SECRET;
   if (!id || !secret) throw new AppError("oauth_not_configured", 503);
   return { id, secret };
 }
@@ -85,30 +82,16 @@ export async function finishOAuth(ctx: Ctx, p: Provider, origin: string, code: s
   const { access_token } = (await tokenRes.json()) as { access_token?: string };
   if (!access_token) throw new AppError("oauth_token_failed", 502);
 
-  if (p === "google") {
-    const r = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${access_token}` } });
-    if (!r.ok) throw new AppError("oauth_profile_failed", 502);
-    const u = (await r.json()) as { sub: string; email?: string; email_verified?: boolean; name?: string; picture?: string };
-    const userId = await loginWithIdentity(ctx, {
-      provider: "google",
-      providerAccountId: u.sub,
-      email: u.email ?? null,
-      emailVerified: !!u.email_verified,
-      name: u.name,
-      avatarUrl: u.picture,
-    });
-    return { userId, next: st.next_path };
-  }
-  const r = await fetch("https://discord.com/api/users/@me", { headers: { Authorization: `Bearer ${access_token}` } });
+  const r = await fetch("https://openidconnect.googleapis.com/v1/userinfo", { headers: { Authorization: `Bearer ${access_token}` } });
   if (!r.ok) throw new AppError("oauth_profile_failed", 502);
-  const u = (await r.json()) as { id: string; username: string; global_name?: string | null; email?: string | null; verified?: boolean; avatar?: string | null };
+  const u = (await r.json()) as { sub: string; email?: string; email_verified?: boolean; name?: string; picture?: string };
   const userId = await loginWithIdentity(ctx, {
-    provider: "discord",
-    providerAccountId: u.id,
+    provider: "google",
+    providerAccountId: u.sub,
     email: u.email ?? null,
-    emailVerified: !!u.verified,
-    name: u.global_name ?? u.username,
-    avatarUrl: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png` : null,
+    emailVerified: !!u.email_verified,
+    name: u.name,
+    avatarUrl: u.picture,
   });
   return { userId, next: st.next_path };
 }

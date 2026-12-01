@@ -68,7 +68,7 @@ export function csrfOk(session: Session | null, header: string | null): boolean 
 export async function loginWithIdentity(
   ctx: Ctx,
   id: {
-    provider: "google" | "discord" | "email";
+    provider: "google" | "email";
     providerAccountId?: string;
     email: string | null;
     emailVerified: boolean;
