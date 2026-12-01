@@ -421,4 +421,6 @@ export const u: UI = {
     group_creator_only: "그룹을 만든 사람만 내보낼 수 있어요",
     daily_limit: "오늘 만들 수 있는 그룹 수를 다 썼어요. 내일 다시 시도하세요",
   },
+  // ───── #esport-guide ─────
+  guideLink: "사용 가이드",
 };

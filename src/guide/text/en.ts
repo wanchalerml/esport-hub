@@ -1,0 +1,83 @@
+/** User guide — English */
+import type { GuideText } from "../topics";
+
+export const guide: GuideText = {
+  title: "User guide",
+  intro: "Get started with AaiixZ Arena step by step, with screenshots (screenshots show sample data)",
+  toc: "Contents",
+  legalNote: "For details on personal data, terms and community guidelines, see the pages below",
+  topics: {
+    login: {
+      title: "Sign up / Log in",
+      steps: [
+        "Tap \"Continue with Google\" to sign in with your Google account",
+        "Or enter your email and tap \"Send login link\", then open the link in the email · The first time, enter your date of birth, username and country zone",
+      ],
+    },
+    install: {
+      title: "Install the app on your phone",
+      steps: [
+        "Android / Chrome: tap \"Install app\" in the bar at the top of the chat page, then confirm",
+        "iPhone / iPad (Safari): tap the Share button, then choose \"Add to Home Screen\" · If you opened the page from LINE or Facebook, copy the link and open it in Chrome/Safari first",
+      ],
+    },
+    friends: {
+      title: "Add friends",
+      steps: [
+        "Open the \"Friends\" tab and have your friend scan your QR code, or tap \"Share link\" to send it via LINE/WhatsApp",
+        "Or type @username in the search box, then tap \"Add friend\"",
+        "When a friend sends you a request, tap \"Accept\" and the chat opens right away",
+      ],
+    },
+    chat: {
+      title: "Chat, stickers and photos",
+      steps: [
+        "Type a message in the box at the bottom and tap \"Send\" · Blue ✓✓ = the other person has read it",
+        "Tap 😀 to send a sticker or 📷 to send a photo · Tap one of your own messages to edit or delete it",
+      ],
+    },
+    group: {
+      title: "Create a group chat",
+      steps: [
+        "On the chat page, tap the ✎ button in the bottom-right corner, then choose \"New group\"",
+        "Select 2–9 friends, name the group, then tap \"Create group\" · Tap ⋯ in the group to see members, add friends or leave the group",
+      ],
+    },
+    server: {
+      title: "Create servers, rooms and invite links",
+      steps: [
+        "Open the \"Servers\" tab, enter a name and tap create · Or tap \"Discover servers\" to join a public server",
+        "Inside a server, admins can add rooms and create invite links to send to friends",
+      ],
+    },
+    calls: {
+      title: "Voice / video calls and voice rooms",
+      steps: [
+        "In a direct chat, tap 📞 for a voice call or 🎥 for a video call",
+        "In a server room, tap 🔊 to join the group voice room",
+      ],
+    },
+    games: {
+      title: "Games and looking for group (LFG)",
+      steps: [
+        "The \"Games\" tab shows popular games in your zone · Tap a game to see its details",
+        "On a game page, post an LFG, add your rank/play time, then wait for people to join · Posts expire automatically",
+      ],
+    },
+    language: {
+      title: "Change language and country zone",
+      steps: ["Go to \"Settings\", pick a language under Language, and change your country zone in your profile details"],
+    },
+    safety: {
+      title: "Safety",
+      steps: [
+        "In a chat, tap ⋯ to block or report · Tap a message and choose \"Report\" to flag inappropriate content",
+        "Accounts under 18 never receive messages from strangers · Users aged 13–19 in the Thailand zone need a parent's or guardian's consent by email before using the app",
+      ],
+    },
+    data: {
+      title: "Download your data / Delete your account",
+      steps: ["In \"Settings\", tap \"Download my data\" to get a file of your data, or tap \"Delete my account\" and type to confirm"],
+    },
+  },
+};

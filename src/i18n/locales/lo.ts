@@ -421,4 +421,6 @@ export const u: UI = {
     group_creator_only: "ສະເພາະຜູ້ສ້າງກຸ່ມເອົາຄົນອອກໄດ້",
     daily_limit: "ມື້ນີ້ສ້າງກຸ່ມຄົບຈຳນວນແລ້ວ ລອງໃໝ່ມື້ອື່ນ",
   },
+  // ───── #esport-guide ─────
+  guideLink: "ຄູ່ມືການໃຊ້ງານ",
 };

@@ -48,7 +48,7 @@ export function GameClient({ u, me, teen, slug, gameId, zone, hasGroups, lfg }: 
       <h2 className="section-title">{u.lfgTitle}</h2>
       {teen && <p className="help" style={{ marginTop: 0 }}>{u.lfgTeenNote}</p>}
       <details className="card">
-        <summary><strong>+ {u.lfgNew}</strong></summary>
+        <summary data-guide="lfg"><strong>+ {u.lfgNew}</strong></summary>
         <form
           className="stack"
           onSubmit={async (e) => {

@@ -420,6 +420,8 @@ export const u = {
     group_creator_only: "เฉพาะผู้สร้างกลุ่มเอาคนออกได้",
     daily_limit: "วันนี้สร้างกลุ่มครบจำนวนแล้ว ลองใหม่พรุ่งนี้",
   } as Record<string, string>,
+  // ───── #esport-guide ─────
+  guideLink: "คู่มือการใช้งาน",
 };
 
 export type Dict = typeof t;

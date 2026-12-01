@@ -22,6 +22,9 @@ export default async function SettingsPage() {
   const [zones, blocks, reports, catalog, mine, policy] = await Promise.all([listZones(ctx), listMyBlocks(ctx), listMyReports(ctx), listCatalog(ctx), myGames(ctx), myFriendPolicy(ctx)]);
   return (
     <AppShell title={u.navSettings} tab="settings" isAdmin={me.is_app_admin}>
+      <L href="/help" className="btn" style={{ marginBottom: 12 }}>
+        📖 {u.guideLink}
+      </L>
       <GamePrefs u={u} catalog={catalog.map((g) => ({ id: g.id, name: g.name }))} playing={mine.playing} favorites={mine.favorites} />
       <div style={{ height: 12 }} />
       <SettingsClient

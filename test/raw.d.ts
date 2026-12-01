@@ -6,5 +6,5 @@ declare module "*?raw" {
 
 /** vite import.meta.glob (ใช้ใน test/i18n.test.ts) */
 interface ImportMeta {
-  glob(pattern: string | string[], opts: { query: string; import: string; eager: true }): Record<string, unknown>;
+  glob(pattern: string | string[], opts: { query: string; import: string; eager: boolean }): Record<string, unknown>;
 }

@@ -1,0 +1,46 @@
+import { Header } from "@/components/Header";
+import { L } from "@/components/L";
+import { getDict } from "@/i18n/server";
+import { GUIDE_TOPICS, guideImage } from "@/guide/topics";
+import { loadGuide } from "@/guide/text";
+
+export const dynamic = "force-dynamic";
+
+/** คู่มือการใช้งาน (#esport-guide) — อ่านได้โดยไม่ต้องล็อกอิน · รูปหน้าจอจากข้อมูลตัวอย่าง */
+export default async function HelpPage() {
+  const { locale, u } = await getDict();
+  const g = await loadGuide(locale);
+  return (
+    <main className="wrap guide">
+      <Header />
+      <h1 style={{ fontSize: 22, margin: "0 0 4px" }}>{g.title}</h1>
+      <p className="help" style={{ marginTop: 0 }}>{g.intro}</p>
+      <nav className="card" aria-label={g.toc}>
+        <strong>{g.toc}</strong>
+        <ol className="guide-toc">
+          {GUIDE_TOPICS.map((t) => (
+            <li key={t.id}>
+              <a href={`#${t.id}`}>{g.topics[t.id].title}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      {GUIDE_TOPICS.map((t) => (
+        <section key={t.id} id={t.id} className="card stack guide-topic">
+          <h2>{g.topics[t.id].title}</h2>
+          <ol className="guide-steps">
+            {g.topics[t.id].steps.map((s, i) => (
+              <li key={i}>
+                <p>{s}</p>
+                <img src={guideImage(locale, t.id, i + 1)} alt={s} width={384} height={830} loading="lazy" />
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
+      <p className="help">
+        {g.legalNote} <L href="/privacy">{u.privacy}</L> · <L href="/terms">{u.terms}</L> · <L href="/guidelines">{u.guidelines}</L>
+      </p>
+    </main>
+  );
+}
