@@ -9,3 +9,13 @@ DEV_EMAIL_ECHO=1
 # ตัวนับคำขอทั้งบัญชี (ไม่บังคับ)
 # CF_ANALYTICS_TOKEN=
 # CF_ACCOUNT_ID=
+# โทร (ไม่บังคับ): Cloudflare Realtime SFU + TURN
+# REALTIME_APP_ID=
+# REALTIME_APP_SECRET=
+# TURN_KEY_ID=
+# TURN_KEY_API_TOKEN=
+# ทดสอบ TURN ในเครื่องด้วย coturn (ห้ามตั้งบน preview/production)
+# DEV_TURN_URL=turn:127.0.0.1:3478?transport=udp
+# DEV_TURN_USER=arena
+# DEV_TURN_PASS=arena
+# DEV_TURN_FORCE_RELAY=1

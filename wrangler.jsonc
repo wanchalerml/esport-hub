@@ -10,8 +10,8 @@
   "preview_urls": false,
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "observability": { "enabled": true },
-  // cron รายวัน 03:17 UTC: ลบบัญชีที่ผู้ปกครองไม่ยินยอมภายใน 14 วัน (Free มี cron ได้ 5 ตัว/บัญชี)
-  "triggers": { "crons": ["17 3 * * *"] },
+  // cron รายชั่วโมง (นาทีที่ 17): ลบบัญชีที่ผู้ปกครองไม่ยินยอมใน 14 วัน + มิเตอร์ข้อมูลโทร/แจ้งเตือน (Free มี cron ได้ 5 ตัว/บัญชี · 24 คำขอ/วัน)
+  "triggers": { "crons": ["17 * * * *"] },
   "d1_databases": [
     { "binding": "DB", "database_name": "esport-hub", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],
@@ -21,7 +21,9 @@
   "vars": {
     "MIN_AGE": "13",
     "PARENTAL_CONSENT_TH_UNDER20": "1",
-    "EMAIL_FROM": "AaiixZ Arena <onboarding@resend.dev>"
+    "EMAIL_FROM": "AaiixZ Arena <onboarding@resend.dev>",
+    "MEDIA_DAILY_CAP_GB": "100",
+    "PREMIUM_VIDEO_ENABLED": "0"
   },
   // R2 ว่างไว้ก่อน (เปิด R2 = Kelvin ตัดสิน) · CI ใส่ binding MEDIA ให้อัตโนมัติถ้ามี bucket "esport-hub-media"
   "r2_buckets": [],
@@ -38,12 +40,14 @@
         { "binding": "DB", "database_name": "aaiixz-arena", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
       ],
       "durable_objects": { "bindings": [{ "name": "CHAT_ROOM", "class_name": "ChatRoom" }] },
-      "triggers": { "crons": ["17 3 * * *"] },
+      "triggers": { "crons": ["17 * * * *"] },
       "vars": {
         "SITE_URL": "https://arena.aaiixz.com",
         "MIN_AGE": "13",
         "PARENTAL_CONSENT_TH_UNDER20": "1",
-        "EMAIL_FROM": "AaiixZ Arena <login@arena.aaiixz.com>"
+        "EMAIL_FROM": "AaiixZ Arena <login@arena.aaiixz.com>",
+        "MEDIA_DAILY_CAP_GB": "100",
+        "PREMIUM_VIDEO_ENABLED": "0"
       },
       "r2_buckets": []
     }

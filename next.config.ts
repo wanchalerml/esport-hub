@@ -19,5 +19,5 @@ const nextConfig: NextConfig = {
 
 export default nextConfig;
 
-// ให้ `next dev` ใช้ binding (D1/DO/R2) ของ wrangler ในเครื่อง
-initOpenNextCloudflareForDev();
+// ให้ `next dev` ใช้ binding (D1/DO/R2) ของ wrangler ในเครื่อง — เฉพาะตอน dev (ตอน build ไม่ต้องเปิด state ในเครื่อง)
+if (process.env.NODE_ENV === "development") initOpenNextCloudflareForDev();

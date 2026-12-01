@@ -22,7 +22,21 @@ interface Usage {
   account: null | { error: string } | { total: number; pagesFunctions: number; workers: { script: string; requests: number }[] };
 }
 
-export function AdminClient({ u, reports, usage }: { u: UI; reports: Report[]; usage: Usage }) {
+interface Media {
+  gb: number;
+  today: { day: string; sfu: number; turn: number; p2p: number; billable: number };
+  dailyCapBytes: number;
+  pct: number;
+  videoCapped: boolean;
+  month: { month: string; billable: number; capBytes: number };
+  monthlyCapGb: number;
+  alerts: { level: number; created_at: number }[];
+  configured: { sfu: boolean; turn: boolean; analytics: boolean };
+}
+
+export function AdminClient({ u, reports, usage, media }: { u: UI; reports: Report[]; usage: Usage; media: Media }) {
+  const gb = (b: number) => (b / media.gb).toFixed(b < media.gb ? 3 : 1);
+  const monthPct = Math.min(100, Math.round((media.month.billable / media.month.capBytes) * 1000) / 10);
   const [done, setDone] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const acc = usage.account && "total" in usage.account ? usage.account : null;
@@ -62,6 +76,38 @@ export function AdminClient({ u, reports, usage }: { u: UI; reports: Report[]; u
           ))}
         </details>
         <p className="help" style={{ margin: 0 }}>{u.freeLimit}: {usage.limit.toLocaleString()}/day</p>
+      </section>
+
+      <h2 className="section-title">{u.mediaTitle}</h2>
+      <section className="card stack">
+        {media.videoCapped ? (
+          <p className="banner" style={{ margin: 0 }}>{u.mediaCapped}</p>
+        ) : media.alerts.some((a) => a.level === 80) ? (
+          <p className="banner" style={{ margin: 0 }}>{u.mediaAlert80}</p>
+        ) : null}
+        <div>
+          <strong>
+            {u.mediaToday}: {gb(media.today.billable)} GB
+          </strong>{" "}
+          / {gb(media.dailyCapBytes)} GB ({media.pct}%)
+          <div className="meter">
+            <span style={{ width: `${Math.min(100, media.pct)}%`, background: media.pct >= 80 ? "var(--danger)" : undefined }} />
+          </div>
+          <p className="help" style={{ margin: "4px 0 0" }}>
+            SFU {gb(media.today.sfu)} GB · TURN {gb(media.today.turn)} GB · P2P ({u.direct}) {gb(media.today.p2p)} GB
+          </p>
+        </div>
+        <div>
+          <strong>
+            {u.mediaMonth} ({media.month.month}): {gb(media.month.billable)} GB
+          </strong>{" "}
+          / {media.monthlyCapGb.toLocaleString()} GB ({monthPct}%)
+          <div className="meter"><span style={{ width: `${monthPct}%` }} /></div>
+        </div>
+        <p className="help" style={{ margin: 0 }}>
+          Realtime SFU: {media.configured.sfu ? "✓" : u.mediaNotConfigured} · TURN: {media.configured.turn ? "✓" : u.mediaNotConfigured} · Analytics:{" "}
+          {media.configured.analytics ? "✓" : u.mediaNotConfigured}
+        </p>
       </section>
 
       <h2 className="section-title">{u.reviewQueue} ({reports.length})</h2>

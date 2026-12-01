@@ -23,6 +23,7 @@ import {
 } from "./http";
 import { blockUser, listMyBlocks, unblockUser } from "./services/blocks";
 import { invitePreview, listContacts, usageReport } from "./services/directory";
+import * as Calls from "./services/calls";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
 import { createGroupDm, leaveGroupDm, listMyDms, renameGroupDm, startDm } from "./services/dm";
 import { completeOnboarding, getMyProfile, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
@@ -176,6 +177,16 @@ on("DELETE", "/api/invites/:code", async (st, _r, p) => (await S.revokeInvite(st
 on("GET", "/api/invites/:code", async (st, _r, p) => json(await invitePreview(st.ctx, p.code)));
 on("GET", "/api/contacts", async (st) => json(await listContacts(st.ctx)));
 on("GET", "/api/admin/usage", async (st) => json(await usageReport(st.ctx)));
+on("GET", "/api/admin/media", async (st) => json(await Calls.mediaReport(st.ctx)));
+// ───────── โทร (#esport-p2) · signaling 1:1 อยู่ใน WebSocket ของห้อง DM ─────────
+on("GET", "/api/calls/config", async (st) => json(await Calls.getCallConfig(st.ctx)));
+on("GET", "/api/calls/ice", async (st, req) => json(await Calls.callIce(st.ctx, new URL(req.url).searchParams.get("room") ?? "")));
+on("POST", "/api/calls/voice/join", async (st, req) => json(await Calls.voiceJoin(st.ctx, (await body<{ room: string }>(req)).room)));
+on("POST", "/api/calls/voice/publish", async (st, req) => json(await Calls.voicePublish(st.ctx, await body(req))));
+on("POST", "/api/calls/voice/pull", async (st, req) => json(await Calls.voicePull(st.ctx, await body(req))));
+on("POST", "/api/calls/voice/renegotiate", async (st, req) => json(await Calls.voiceRenegotiate(st.ctx, await body(req))));
+on("POST", "/api/calls/voice/unpublish", async (st, req) => json(await Calls.voiceUnpublish(st.ctx, await body(req))));
+on("POST", "/api/calls/voice/leave", async (st, req) => json(await Calls.voiceLeave(st.ctx, (await body<{ room: string }>(req)).room)));
 on("POST", "/api/invites/:code/join", async (st, _r, p) => json({ id: await S.joinServer(st.ctx, p.code) }));
 on("GET", "/api/servers/:id/roles", async (st, _r, p) => json(await S.listRoles(st.ctx, p.id)));
 on("PATCH", "/api/servers/:id/roles/:key", async (st, req, p) =>

@@ -1,0 +1,310 @@
+"use client";
+/**
+ * ห้องเสียง/วิดีโอกลุ่มใน channel ผ่าน Cloudflare Realtime SFU
+ * - เสียงฟรีไม่จำกัด · วิดีโอฟรี 360p simulcast (h = 360p, l = 180p) ≤ 8 จอ · แชร์จอ 720p/15fps
+ * - สถานะห้อง (ใครอยู่/track ไหน) มาทาง WebSocket ของห้องเดิม · คุยกับ SFU ผ่าน /api/calls/voice/* (secret อยู่ฝั่ง server)
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Avatar, nameOf } from "@/components/Avatar";
+import type { UI } from "@/i18n/ui";
+import { csrfToken } from "@/lib/api";
+import type { ServerMsg, VoiceState, VoiceTrack } from "@/realtime/protocol";
+import type { CallConfig } from "@/server/calls/config";
+
+const STATS_EVERY_MS = 5 * 60_000;
+
+interface Props {
+  u: UI;
+  me: string;
+  room: string;
+  people: Map<string, { display_name: string | null; username: string | null }>;
+  sendWs: (m: unknown) => void;
+  bus: EventTarget;
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`/api/calls/voice/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? "error");
+  return data;
+}
+
+interface Tile {
+  key: string;
+  userId: string;
+  kind: VoiceTrack["kind"];
+  stream: MediaStream;
+}
+
+export function VoiceRoom({ u, me, room, people, sendWs, bus }: Props) {
+  const [joined, setJoined] = useState(false);
+  const [state, setState] = useState<VoiceState | null>(null);
+  const [tiles, setTiles] = useState<Tile[]>([]);
+  const [muted, setMuted] = useState(false);
+  const [cam, setCam] = useState(false);
+  const [screen, setScreen] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const pc = useRef<RTCPeerConnection | null>(null);
+  const session = useRef<string | null>(null);
+  const cfg = useRef<CallConfig | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const pulled = useRef(new Map<string, { mid?: string; userId: string; kind: VoiceTrack["kind"] }>());
+  const localTracks = useRef(new Map<string, { sender: RTCRtpTransceiver; track: MediaStreamTrack; kind: VoiceTrack["kind"] }>());
+  const reported = useRef(0);
+  const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const showErr = (e: unknown) => {
+    const c = e instanceof Error ? e.message : "error";
+    setErr(u.callErrors[c] ?? `${u.error} (${c})`);
+  };
+  /** ต่อคิว negotiation ทีละงาน (กัน SDP ชนกัน) */
+  const serial = <T,>(fn: () => Promise<T>) => {
+    const p = queue.current.then(fn, fn);
+    queue.current = p.catch(() => {});
+    return p;
+  };
+
+  const report = useCallback(async () => {
+    if (!pc.current) return;
+    let received = 0;
+    (await pc.current.getStats()).forEach((s) => {
+      if (s.type === "inbound-rtp") received += s.bytesReceived ?? 0;
+    });
+    const delta = received - reported.current;
+    if (delta > 0) {
+      sendWs({ t: "media_stats", kind: "sfu", bytes: delta });
+      reported.current = received;
+    }
+  }, [sendWs]);
+
+  /** ดึง track ของคนอื่นที่ยังไม่ได้ดึง (simulcast: จอเยอะ → ชั้นเล็ก) */
+  const syncPulls = useCallback(
+    (st: VoiceState) =>
+      serial(async () => {
+        const p = pc.current;
+        if (!p || !session.current) return;
+        const want = st.participants
+          .filter((x) => x.user_id !== me)
+          .flatMap((x) => x.tracks.map((t) => ({ sessionId: x.session_id, trackName: t.trackName, userId: x.user_id, kind: t.kind })));
+        const fresh = want.filter((w) => !pulled.current.has(w.trackName));
+        // คนที่ออก/ปิดกล้อง → เอา tile ออก
+        const live = new Set(want.map((w) => w.trackName));
+        for (const k of [...pulled.current.keys()]) if (!live.has(k)) pulled.current.delete(k);
+        setTiles((ts) => ts.filter((t) => t.userId === me || live.has(t.key)));
+        if (fresh.length === 0) return;
+        const rid = st.videoTiles > 4 ? "l" : "h";
+        const res = await post<{ requiresImmediateRenegotiation?: boolean; sessionDescription?: RTCSessionDescriptionInit; tracks?: { trackName: string; mid?: string }[] }>("pull", {
+          room,
+          sessionId: session.current,
+          tracks: fresh.map((f) => ({ sessionId: f.sessionId, trackName: f.trackName, ...(f.kind === "video" ? { rid } : {}) })),
+        });
+        for (const f of fresh) {
+          const mid = res.tracks?.find((t) => t.trackName === f.trackName)?.mid;
+          pulled.current.set(f.trackName, { mid, userId: f.userId, kind: f.kind });
+        }
+        if (res.requiresImmediateRenegotiation && res.sessionDescription) {
+          await p.setRemoteDescription(res.sessionDescription);
+          const ans = await p.createAnswer();
+          await p.setLocalDescription(ans);
+          await post("renegotiate", { room, sessionId: session.current, answer: { type: "answer", sdp: ans.sdp } });
+        }
+      }),
+    [me, room],
+  );
+
+  useEffect(() => {
+    const h = (e: Event) => {
+      const m = (e as CustomEvent<ServerMsg>).detail;
+      if (m.t !== "voice") return;
+      setState(m.state);
+      if (joined) void syncPulls(m.state).catch(showErr);
+      // ถูกเอาออกจากห้อง (เตะ/ถอนยินยอม/หลุด)
+      if (joined && !m.state.participants.some((p) => p.user_id === me)) void leave(false);
+    };
+    bus.addEventListener("msg", h);
+    return () => bus.removeEventListener("msg", h);
+  });
+
+  /** ส่ง track ขึ้น SFU (เสียง/กล้อง/จอ แยกคำขอ) — ถูกปฏิเสธ = ย้อน SDP + ปิด track */
+  const publish = (track: MediaStreamTrack, kind: VoiceTrack["kind"], encodings?: RTCRtpEncodingParameters[]) =>
+    serial(async () => {
+      const p = pc.current!;
+      const tr = p.addTransceiver(track, { direction: "sendonly", sendEncodings: encodings });
+      const offer = await p.createOffer();
+      await p.setLocalDescription(offer);
+      const trackName = `${me}:${kind}:${crypto.randomUUID().slice(0, 8)}`;
+      try {
+        const res = await post<{ answer: RTCSessionDescriptionInit }>("publish", {
+          room,
+          sessionId: session.current,
+          offer: { type: "offer", sdp: offer.sdp },
+          tracks: [{ mid: tr.mid, trackName, kind }],
+        });
+        await p.setRemoteDescription(res.answer);
+        localTracks.current.set(trackName, { sender: tr, track, kind });
+        if (kind !== "audio") setTiles((ts) => [...ts, { key: trackName, userId: me, kind, stream: new MediaStream([track]) }]);
+        return trackName;
+      } catch (e) {
+        await p.setLocalDescription({ type: "rollback" }).catch(() => {});
+        tr.stop();
+        track.stop();
+        throw e;
+      }
+    });
+
+  const unpublish = (kind: VoiceTrack["kind"]) =>
+    serial(async () => {
+      const entries = [...localTracks.current].filter(([, v]) => v.kind === kind);
+      for (const [name, v] of entries) {
+        v.track.stop();
+        v.sender.stop();
+        localTracks.current.delete(name);
+      }
+      setTiles((ts) => ts.filter((t) => !entries.some(([n]) => n === t.key)));
+      if (entries.length) {
+        await post("unpublish", { room, sessionId: session.current, mids: entries.map(([, v]) => v.sender.mid).filter(Boolean), trackNames: entries.map(([n]) => n) });
+      }
+    });
+
+  async function join() {
+    setErr(null);
+    try {
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const j = await post<{ sessionId: string; state: VoiceState; config: CallConfig & { videoCapped: boolean } }>("join", { room });
+      session.current = j.sessionId;
+      cfg.current = j.config;
+      const p = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }], bundlePolicy: "max-bundle" });
+      pc.current = p;
+      p.ontrack = (e) => {
+        const mid = e.transceiver.mid;
+        const hit = [...pulled.current].find(([, v]) => v.mid === mid);
+        if (!hit) return;
+        const [key, v] = hit;
+        if (v.kind === "audio") {
+          const a = new Audio();
+          a.srcObject = new MediaStream([e.track]);
+          void a.play().catch(() => {});
+        } else setTiles((ts) => [...ts.filter((t) => t.key !== key), { key, userId: v.userId, kind: v.kind, stream: new MediaStream([e.track]) }]);
+      };
+      setJoined(true);
+      setState(j.state);
+      await publish(mic.getAudioTracks()[0], "audio", [{ maxBitrate: j.config.audioMaxBitrate }]);
+      await syncPulls(j.state);
+      statsTimer.current = setInterval(() => void report(), STATS_EVERY_MS);
+    } catch (e) {
+      showErr(e instanceof DOMException ? new Error("permission") : e);
+      await leave(false);
+    }
+  }
+
+  async function leave(notify = true) {
+    if (statsTimer.current) clearInterval(statsTimer.current);
+    statsTimer.current = null;
+    await report().catch(() => {});
+    if (notify && session.current) await post("leave", { room }).catch(() => {});
+    for (const v of localTracks.current.values()) v.track.stop();
+    localTracks.current.clear();
+    pulled.current.clear();
+    pc.current?.close();
+    pc.current = null;
+    session.current = null;
+    reported.current = 0;
+    setJoined(false);
+    setTiles([]);
+    setCam(false);
+    setScreen(false);
+  }
+
+  useEffect(() => () => void leave(true), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function toggleCam() {
+    setErr(null);
+    if (cam) return void (await unpublish("video"), setCam(false));
+    const c = cfg.current!;
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: c.camera.width }, height: { ideal: c.camera.height }, frameRate: { max: c.camera.frameRate } } });
+      await publish(s.getVideoTracks()[0], "video", [
+        { rid: "h", maxBitrate: c.camera.maxBitrate },
+        { rid: "l", scaleResolutionDownBy: 2, maxBitrate: c.simulcastLowBitrate },
+      ]);
+      setCam(true);
+    } catch (e) {
+      showErr(e instanceof DOMException ? new Error("permission") : e);
+    }
+  }
+
+  async function toggleScreen() {
+    setErr(null);
+    if (screen) return void (await unpublish("screen"), setScreen(false));
+    const c = cfg.current!;
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: c.screen.width }, height: { max: c.screen.height }, frameRate: { max: c.screen.frameRate } }, audio: false });
+      const t = s.getVideoTracks()[0];
+      t.onended = () => void unpublish("screen").then(() => setScreen(false));
+      await publish(t, "screen", [{ maxBitrate: c.screen.maxBitrate }]);
+      setScreen(true);
+    } catch (e) {
+      showErr(e instanceof DOMException ? new Error("permission") : e);
+    }
+  }
+
+  const count = state?.participants.length ?? 0;
+  return (
+    <section className="voice">
+      <div className="inline" style={{ justifyContent: "space-between" }}>
+        <strong>🔊 {u.voiceRoom} ({count})</strong>
+        {state && <span className="badge">🎥 {state.videoTiles}/{state.maxVideoTiles}</span>}
+      </div>
+      {state && count > 0 && (
+        <div className="inline" style={{ marginTop: 6 }}>
+          {state.participants.map((p) => (
+            <span key={p.user_id} className="inline" style={{ gap: 4 }}>
+              <Avatar name={nameOf(people.get(p.user_id), "?")} size={22} />
+              <span className="help">{p.user_id === me ? u.you : nameOf(people.get(p.user_id), "?")}</span>
+            </span>
+          ))}
+        </div>
+      )}
+      {tiles.length > 0 && (
+        <div className="tiles">
+          {tiles.map((t) => (
+            <video
+              key={t.key}
+              autoPlay
+              playsInline
+              muted
+              ref={(el) => {
+                if (el && el.srcObject !== t.stream) el.srcObject = t.stream;
+              }}
+              title={t.userId === me ? u.you : nameOf(people.get(t.userId), "?")}
+            />
+          ))}
+        </div>
+      )}
+      <div className="inline" style={{ marginTop: 8 }}>
+        {!joined ? (
+          <button className="btn-sm primary" onClick={() => void join()}>{u.joinVoice}</button>
+        ) : (
+          <>
+            <button
+              className="btn-sm"
+              onClick={() => {
+                for (const v of localTracks.current.values()) if (v.kind === "audio") v.track.enabled = muted;
+                setMuted(!muted);
+              }}
+            >
+              {muted ? u.unmute : u.mute}
+            </button>
+            <button className="btn-sm" onClick={() => void toggleCam()}>{cam ? u.camOff : u.camOn}</button>
+            <button className="btn-sm" onClick={() => void toggleScreen()}>{screen ? u.stopShare : u.shareScreen}</button>
+            <button className="btn-sm danger" onClick={() => void leave(true)}>{u.leaveVoice}</button>
+          </>
+        )}
+      </div>
+      {err && <p className="err" style={{ margin: "6px 0 0" }}>{err}</p>}
+    </section>
+  );
+}

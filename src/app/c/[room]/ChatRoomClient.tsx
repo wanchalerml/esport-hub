@@ -8,6 +8,8 @@ import { csrfToken } from "@/lib/api";
 import type { Message, ServerMsg } from "@/realtime/protocol";
 import type { RoomInfo } from "@/server/services/directory";
 import type { StickerPack } from "@/server/services/stickers";
+import { DirectCall, type DirectCallHandle } from "./DirectCall";
+import { VoiceRoom } from "./VoiceRoom";
 
 const PAGE = 50;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
@@ -65,6 +67,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const lastRead = useRef(0);
   const stick = useRef(true);
   const fileInput = useRef<HTMLInputElement | null>(null);
+  /** ส่งต่อข้อความ WebSocket ของการโทร/ห้องเสียงให้ component โทร (ใช้ socket เดียวกัน ไม่เปิดเพิ่ม) */
+  const bus = useMemo(() => new EventTarget(), []);
+  const call = useRef<DirectCallHandle | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const canCall = info.kind === "dm" && !info.isGroup && info.canPost;
 
   const people = useMemo(() => new Map(info.people.map((p) => [p.id, p])), [info.people]);
   const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s.url] as const))), [packs]);
@@ -99,6 +106,10 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       };
       s.onmessage = (e) => {
         const m = JSON.parse(e.data) as ServerMsg;
+        if (m.t === "call" || m.t === "voice" || (m.t === "error" && /^(call_|peer_|no_call)/.test(m.code))) {
+          bus.dispatchEvent(new CustomEvent("msg", { detail: m }));
+          if (m.t !== "error") return;
+        }
         if (m.t === "hello") {
           setMsgs(m.history);
           setMore(m.history.length >= PAGE);
@@ -128,7 +139,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       document.removeEventListener("visibilitychange", vis);
       ws.current?.close();
     };
-  }, [info.room, markRead]);
+  }, [info.room, markRead, bus]);
 
   useEffect(() => {
     if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -176,10 +187,23 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           {info.title}
           {info.serverName && <span className="help"> · {info.serverName}</span>}
         </h1>
+        {canCall && (
+          <>
+            <button className="btn-sm" aria-label={u.callAudio} title={u.callAudio} onClick={() => call.current?.start(false)}>📞</button>
+            <button className="btn-sm" aria-label={u.callVideo} title={u.callVideo} onClick={() => call.current?.start(true)}>🎥</button>
+          </>
+        )}
+        {info.kind === "channel" && (
+          <button className="btn-sm" aria-label={u.voiceRoom} aria-pressed={voiceOpen} onClick={() => setVoiceOpen((x) => !x)}>🔊</button>
+        )}
         <span className="badge">
           {online.length} {u.online}
         </span>
       </header>
+      {info.kind === "dm" && !info.isGroup && (
+        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} sendWs={sendWs} bus={bus} />
+      )}
+      {info.kind === "channel" && voiceOpen && <VoiceRoom u={u} me={me} room={info.room} people={people} sendWs={sendWs} bus={bus} />}
       <div
         className="msgs"
         ref={list}

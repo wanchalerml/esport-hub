@@ -36,7 +36,8 @@ export const BASE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Frame-Options": "DENY",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  // โทร (#esport-p2): อนุญาตกล้อง/ไมค์/แชร์จอเฉพาะเว็บเราเอง
+  "Permissions-Policy": "camera=(self), microphone=(self), display-capture=(self), geolocation=()",
   "Cross-Origin-Opener-Policy": "same-origin",
 };
 

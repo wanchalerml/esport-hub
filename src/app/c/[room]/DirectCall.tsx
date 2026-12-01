@@ -1,0 +1,272 @@
+"use client";
+/**
+ * โทร 1:1 ใน DM: WebRTC P2P ตรง · signaling ผ่าน WebSocket ของห้อง DM (ไม่มี polling)
+ * ICE = STUN ของ Cloudflare + TURN (credential อายุสั้น) — ICE เลือก relay เฉพาะเมื่อต่อตรงไม่ได้
+ */
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { Avatar } from "@/components/Avatar";
+import type { UI } from "@/i18n/ui";
+import type { CallSignal, ServerMsg } from "@/realtime/protocol";
+
+const STATS_EVERY_MS = 5 * 60_000;
+
+type Phase = "idle" | "outgoing" | "incoming" | "connecting" | "active";
+export interface DirectCallHandle {
+  start(video: boolean): void;
+}
+
+interface Props {
+  u: UI;
+  room: string;
+  peerName: string;
+  sendWs: (m: unknown) => void;
+  bus: EventTarget;
+}
+
+/** ไบต์ที่รับ + ต่อผ่าน TURN หรือไม่ (จาก candidate pair ที่ใช้อยู่) */
+export async function readStats(pc: RTCPeerConnection): Promise<{ received: number; sent: number; relay: boolean }> {
+  const stats = await pc.getStats();
+  let received = 0;
+  let sent = 0;
+  let relay = false;
+  let pairId: string | undefined;
+  stats.forEach((s) => {
+    if (s.type === "transport" && s.selectedCandidatePairId) pairId = s.selectedCandidatePairId;
+  });
+  stats.forEach((s) => {
+    if (s.type === "inbound-rtp") received += s.bytesReceived ?? 0;
+    if (s.type === "outbound-rtp") sent += s.bytesSent ?? 0;
+    if (s.type === "candidate-pair" && (s.id === pairId || (!pairId && s.nominated && s.state === "succeeded"))) {
+      const local = stats.get(s.localCandidateId);
+      const remote = stats.get(s.remoteCandidateId);
+      relay = local?.candidateType === "relay" || remote?.candidateType === "relay";
+    }
+  });
+  return { received, sent, relay };
+}
+
+export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, sendWs, bus }, ref) {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [video, setVideo] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [relay, setRelay] = useState<boolean | null>(null);
+  const [usedMb, setUsedMb] = useState(0);
+  const [note, setNote] = useState<string | null>(null);
+  const callId = useRef<string | null>(null);
+  const pc = useRef<RTCPeerConnection | null>(null);
+  const local = useRef<MediaStream | null>(null);
+  const pending = useRef<RTCIceCandidateInit[]>([]);
+  const reported = useRef(0);
+  const remoteVideo = useRef<HTMLVideoElement | null>(null);
+  const localVideo = useRef<HTMLVideoElement | null>(null);
+  const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const uiTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const report = useCallback(async (send = true) => {
+    if (!pc.current) return;
+    const s = await readStats(pc.current).catch(() => null);
+    if (!s) return;
+    setRelay(s.relay);
+    setUsedMb(Math.round(((s.received + s.sent) / 1e6) * 10) / 10);
+    if (!send) return; // อัปเดตตัวเลขบนจออย่างเดียว (getStats ในเครื่อง ไม่มีคำขอ)
+    const delta = s.received - reported.current;
+    if (delta > 0) {
+      sendWs({ t: "media_stats", kind: s.relay ? "turn" : "p2p", bytes: delta });
+      reported.current = s.received;
+    }
+  }, [sendWs]);
+
+  const cleanup = useCallback(
+    async (msg?: string) => {
+      if (statsTimer.current) clearInterval(statsTimer.current);
+      if (uiTimer.current) clearInterval(uiTimer.current);
+      statsTimer.current = null;
+      uiTimer.current = null;
+      await report();
+      pc.current?.close();
+      pc.current = null;
+      local.current?.getTracks().forEach((t) => t.stop());
+      local.current = null;
+      callId.current = null;
+      pending.current = [];
+      reported.current = 0;
+      setPhase("idle");
+      setRelay(null);
+      if (msg) setNote(msg);
+    },
+    [report],
+  );
+
+  const getMedia = async (withVideo: boolean) => {
+    const cfg = withVideo ? { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24 } } : false;
+    local.current = await navigator.mediaDevices.getUserMedia({ audio: true, video: cfg });
+    if (localVideo.current) localVideo.current.srcObject = local.current;
+  };
+
+  const makePc = async () => {
+    const res = await fetch(`/api/calls/ice?room=${encodeURIComponent(room)}`);
+    const { iceServers, forceRelay } = (await res.json()) as { iceServers: RTCIceServer[]; forceRelay?: boolean };
+    const p = new RTCPeerConnection({ iceServers, iceTransportPolicy: forceRelay ? "relay" : "all" });
+    pc.current = p;
+    for (const t of local.current?.getTracks() ?? []) {
+      const sender = p.addTrack(t, local.current!);
+      if (t.kind === "video") {
+        const params = sender.getParameters();
+        params.encodings = [{ maxBitrate: 500_000 }]; // 360p ฟรี
+        void sender.setParameters(params).catch(() => {});
+      }
+    }
+    p.onicecandidate = (e) => sendWs({ t: "call", action: "signal", callId: callId.current, data: { candidate: e.candidate?.toJSON() ?? null } });
+    p.ontrack = (e) => {
+      if (remoteVideo.current) remoteVideo.current.srcObject = e.streams[0] ?? new MediaStream([e.track]);
+    };
+    p.onconnectionstatechange = () => {
+      if (p.connectionState === "connected") {
+        setPhase("active");
+        void report();
+        if (!statsTimer.current) statsTimer.current = setInterval(() => void report(), STATS_EVERY_MS);
+        if (!uiTimer.current) uiTimer.current = setInterval(() => void report(false), 5000);
+      }
+      if (p.connectionState === "failed") void cleanup(u.callEnded);
+    };
+    return p;
+  };
+
+  const onSignal = useCallback(async (data: CallSignal) => {
+    const p = pc.current;
+    if (!p) return;
+    if (data.sdp) {
+      await p.setRemoteDescription(data.sdp);
+      for (const c of pending.current) await p.addIceCandidate(c).catch(() => {});
+      pending.current = [];
+      if (data.sdp.type === "offer") {
+        const ans = await p.createAnswer();
+        await p.setLocalDescription(ans);
+        sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "answer", sdp: ans.sdp } } });
+      }
+    } else if (data.candidate) {
+      if (p.remoteDescription) await p.addIceCandidate(data.candidate).catch(() => {});
+      else pending.current.push(data.candidate);
+    }
+  }, [sendWs]);
+
+  useEffect(() => {
+    const h = (e: Event) => {
+      const m = (e as CustomEvent<ServerMsg>).detail;
+      if (m.t === "error" && callId.current && phase === "outgoing") {
+        void cleanup(u.callErrors[m.code] ?? m.code);
+        return;
+      }
+      if (m.t !== "call") return;
+      if (m.action === "invite") {
+        if (callId.current) return; // ติดสายอยู่
+        callId.current = m.callId;
+        setVideo(m.video);
+        setNote(null);
+        setPhase("incoming");
+        return;
+      }
+      if (m.callId !== callId.current) return;
+      if (m.action === "accept") {
+        void (async () => {
+          setPhase("connecting");
+          const p = await makePc();
+          const offer = await p.createOffer();
+          await p.setLocalDescription(offer);
+          sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "offer", sdp: offer.sdp } } });
+        })();
+      } else if (m.action === "signal") void onSignal(m.data);
+      else if (m.action === "decline" || m.action === "hangup") void cleanup(u.callEnded);
+      else if (m.action === "end") void cleanup(u.callErrors[m.reason] ?? u.callEnded);
+    };
+    bus.addEventListener("msg", h);
+    return () => bus.removeEventListener("msg", h);
+  });
+
+  useImperativeHandle(ref, () => ({
+    start: (withVideo: boolean) => {
+      if (callId.current) return;
+      void (async () => {
+        try {
+          setNote(null);
+          setVideo(withVideo);
+          await getMedia(withVideo);
+          callId.current = crypto.randomUUID();
+          setPhase("outgoing");
+          sendWs({ t: "call", action: "invite", callId: callId.current, video: withVideo });
+        } catch {
+          await cleanup(u.callErrors.permission);
+        }
+      })();
+    },
+  }));
+
+  const accept = async () => {
+    try {
+      await getMedia(video);
+      setPhase("connecting");
+      await makePc();
+      sendWs({ t: "call", action: "accept", callId: callId.current });
+    } catch {
+      sendWs({ t: "call", action: "decline", callId: callId.current });
+      await cleanup(u.callErrors.permission);
+    }
+  };
+
+  if (phase === "idle") return note ? <p className="help" style={{ margin: "4px 16px" }} onClick={() => setNote(null)}>{note}</p> : null;
+
+  return (
+    <div className="call-overlay" role="dialog" aria-label={u.callVideo}>
+      <video ref={remoteVideo} className="call-remote" autoPlay playsInline style={{ display: video && phase === "active" ? "block" : "none" }} />
+      {!(video && phase === "active") && (
+        <div className="call-center">
+          <Avatar name={peerName} size={96} />
+          <h2>{peerName}</h2>
+        </div>
+      )}
+      {video && <video ref={localVideo} className="call-local" autoPlay playsInline muted />}
+      <p className="call-status">
+        {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
+        {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${u.dataUsed} ${usedMb} MB`}
+      </p>
+      <div className="call-actions">
+        {phase === "incoming" ? (
+          <>
+            <button className="call-btn ok" onClick={() => void accept()}>{u.accept}</button>
+            <button
+              className="call-btn end"
+              onClick={() => {
+                sendWs({ t: "call", action: "decline", callId: callId.current });
+                void cleanup();
+              }}
+            >
+              {u.decline}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              className="call-btn"
+              onClick={() => {
+                const a = local.current?.getAudioTracks()[0];
+                if (a) a.enabled = muted;
+                setMuted(!muted);
+              }}
+            >
+              {muted ? u.unmute : u.mute}
+            </button>
+            <button
+              className="call-btn end"
+              onClick={() => {
+                sendWs({ t: "call", action: "hangup", callId: callId.current });
+                void cleanup(u.callEnded);
+              }}
+            >
+              {u.hangup}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+});

@@ -22,7 +22,34 @@ export type ClientMsg =
   | { t: "history"; before?: number | null }
   | { t: "send"; nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null }
   | { t: "edit"; id: string; content: string }
-  | { t: "delete"; id: string };
+  | { t: "delete"; id: string }
+  // ───── โทร 1:1 (DM) — signaling ผ่าน WebSocket เดิม ─────
+  | { t: "call"; action: "invite"; callId: string; video: boolean }
+  | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string }
+  | { t: "call"; action: "signal"; callId: string; data: CallSignal }
+  // ───── รายงานไบต์ที่วัดจาก getStats (มิเตอร์ข้อมูล) ─────
+  | { t: "media_stats"; kind: "sfu" | "turn" | "p2p"; bytes: number };
+
+export interface CallSignal {
+  sdp?: { type: "offer" | "answer"; sdp: string };
+  candidate?: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null } | null;
+}
+
+export interface VoiceTrack {
+  trackName: string;
+  kind: "audio" | "video" | "screen";
+}
+export interface VoiceParticipant {
+  user_id: string;
+  session_id: string;
+  joined_at: number;
+  tracks: VoiceTrack[];
+}
+export interface VoiceState {
+  participants: VoiceParticipant[];
+  videoTiles: number;
+  maxVideoTiles: number;
+}
 
 export type ServerMsg =
   | { t: "hello"; room: string; history: Message[]; online: string[] }
@@ -33,7 +60,12 @@ export type ServerMsg =
   | { t: "typing"; user_id: string }
   | { t: "presence"; online: string[] }
   | { t: "ack"; nonce?: string; id: string }
-  | { t: "error"; code: string; nonce?: string };
+  | { t: "error"; code: string; nonce?: string }
+  | { t: "call"; action: "invite"; callId: string; from: string; video: boolean }
+  | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string; from: string }
+  | { t: "call"; action: "signal"; callId: string; from: string; data: CallSignal }
+  | { t: "call"; action: "end"; callId: string; reason: string }
+  | { t: "voice"; state: VoiceState };
 
 /** รูปที่แนบได้ (mime → นามสกุล) · ≤ 5 MB */
 export const ATTACHMENT_MIME: Record<string, string> = {

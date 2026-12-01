@@ -11,7 +11,7 @@
 | 4 | Durable Object `ChatRoom` (SQLite + WebSocket Hibernation) 1 ตัว/ห้อง: ข้อความสด, presence, typing, ยังไม่อ่าน | ✅ |
 | 5 | Auth ทำเอง: Google + Discord OAuth (state + PKCE) + ลิงก์อีเมล · cookie HttpOnly + CSRF | ✅ โค้ด · ⏳ รอ Kelvin ใส่ client/secret |
 | 6 | R2 รูปแนบ + สติกเกอร์ | ✅ โค้ด + test (miniflare) · ⏳ R2 ยังไม่เปิดบนบัญชี |
-| 7 | Test | ✅ 107 ข้อผ่าน (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6 + เฟส 1 8) |
+| 7 | Test | ✅ 119 ข้อผ่าน (สิทธิ์ 56 ข้อเดิมครบ + DO/WebSocket 13 + auth 11 + ยินยอมผู้ปกครอง 16 + security 6 + เฟส 1 8 + โทร 12) |
 | 8 | Preview workers.dev | ⏳ sandbox เข้า api.cloudflare.com ไม่ได้ → ตั้ง GitHub Actions แล้ว รอ secret |
 | name | #esport-name: ชื่อ AaiixZ Arena + env production arena.aaiixz.com (ยังไม่ผูก) + cookie host-only + CSP/CORS | ✅ test 6 ข้อ |
 | age | #esport-age: MIN_AGE 13 + ยินยอมผู้ปกครองไทย 13–19 + ถอน + ลบ 14 วัน | ✅ `migrations/0002_parental_consent.sql` + test 16 ข้อ |
@@ -69,6 +69,35 @@
 | 10 | วันเกิด, teen-by-default, รายงาน/บล็อก, คิวรีวิวแอดมิน | ✅ | รายงาน: ข้อความ (แตะข้อความ)/ผู้ใช้/เซิร์ฟเวอร์ · บล็อก: `/u/<id>`, เลิกบล็อกใน `/settings` · `/admin` คิวรีวิว + ซ่อนข้อความ |
 | – | รูปแนบโดยไม่มี R2 | ✅ | เก็บใน SQLite ของห้อง (DO) ≤ 1 MB/รูป · client ย่อรูปเหลือ ≤ 1280px ก่อนส่ง · มี R2 เมื่อไรใช้ R2 อัตโนมัติ |
 | – | ลดคำขอ + ตัวนับรายวัน | ✅ | ปิด prefetch ของลิงก์ทั้งหมด · manifest/ไอคอน/สติกเกอร์เป็น static · ไม่มี polling (WebSocket + reconnect แบบถอยเวลา) · typing ≤ 1 ครั้ง/3 วิ · read ≤ 1 ครั้ง/5 วิ · รูปแนบ cache 7 วัน · `/admin` แสดงคำขอวันนี้/14 วัน + ทั้งบัญชี (ถ้าตั้ง `CF_ANALYTICS_TOKEN`) |
+
+## เฟส 2 โทรเสียง/วิดีโอ (#esport-p2 · Kelvin อนุมัติ ง2 ง3 1 ธ.ค. 2569)
+| # | งาน | สถานะ | ที่อยู่ |
+| --- | --- | --- | --- |
+| 1 | โทร 1:1 WebRTC P2P + TURN เฉพาะต่อตรงไม่ได้ · signaling ผ่าน DO ของ DM | ✅ ทดสอบจริงในเบราว์เซอร์ (ต่อตรง + ผ่าน TURN ด้วย coturn) | `DirectCall.tsx`, DO `onCall` |
+| 2 | ห้องเสียงกลุ่มใน channel ผ่าน Cloudflare Realtime SFU | ✅ โค้ด + test (mock API) · ⏳ ยังไม่ได้ต่อ SFU จริง (รอ secret) | `VoiceRoom.tsx`, `services/calls.ts`, `calls/sfu.ts` |
+| 3 | วิดีโอกลุ่มฟรี ≤ 360p, ≤ 8 จอ, simulcast · 720p/HD = flag พรีเมียม ปิดไว้ | ✅ จอที่ 9 ได้เสียงแต่ถูกปฏิเสธวิดีโอ (test) | `calls/config.ts` `PREMIUM_VIDEO_ENABLED=0` |
+| 4 | แชร์จอกลุ่ม 720p/15fps | ✅ โค้ด (นับเป็น 1 จอใน 8) | `VoiceRoom.tsx` |
+| 5 | สิทธิ์โทร = สิทธิ์ DM (teen-by-default) · pending/บล็อก/ระงับโทรไม่ได้ · ถอนยินยอม = ตัดสาย | ✅ test | DO `callAllowed` |
+| 6 | มิเตอร์ GB ขาออก/วัน (Realtime + TURN) ใน /admin · เพดาน 100 GB/วัน, 3,000 GB/เดือน | ✅ | `calls/meter.ts`, `/admin` |
+| 7 | ≥ 80% แจ้งแอดมิน (ครั้งเดียว/วัน, อีเมลถ้ามี Resend + แถบเตือนใน /admin) · ≥ 100% ปิดวิดีโอกลุ่มใหม่ถึงวันถัดไป (เสียงได้) | ✅ test | `checkMediaAlerts` (cron รายชั่วโมง + ตอนเปิดวิดีโอ) |
+| 8 | signaling ผ่าน WebSocket เดิม ไม่มี polling · Workers Free | ✅ | cron เปลี่ยนเป็นรายชั่วโมง (24 คำขอ/วัน) |
+
+### ข้อมูลที่วัดจริง (Chromium กล้อง/ไมค์จำลอง, เครื่อง DEV, 31.5 วินาทีต่อสาย, รวมสองทิศทาง)
+| สาย | ไบต์ที่มิเตอร์บันทึก | ต่อชั่วโมง/สาย |
+| --- | --- | --- |
+| วิดีโอ 1:1 ต่อตรง 640×360 | 1.61 MB (p2p) | ≈ 0.18 GB (ไม่เสียเงิน: ไม่ผ่าน Cloudflare) |
+| วิดีโอ 1:1 ผ่าน TURN (บังคับ relay, coturn ในเครื่อง) | 1.72 MB (turn_est) | ≈ 0.20 GB |
+| เสียง 1:1 ต่อตรง | 0.19 MB (p2p) | ≈ 0.02 GB |
+- ภาพจำลองนิ่งกว่ากล้องจริง → กล้องจริงสูงสุดตามเพดาน bitrate 500 kbps/ทิศ ≈ 0.45 GB/ชม./ทิศ
+- SFU กลุ่ม (คำนวณ ยังไม่ได้วัด): 8 คนเปิดกล้อง (ดึงชั้นเล็ก 150 kbps) ≈ 8 × 7 × 150 kbps ≈ 3.8 GB/ชม./ห้อง · ห้องเสียง 10 คน ≈ 10 × 9 × 32 kbps ≈ 1.3 GB/ชม. → เพดาน 100 GB/วัน ≈ 26 ชั่วโมง-ห้องวิดีโอ 8 จอ
+
+### รอ Kelvin (เงิน — เปิดเอง)
+1. **Realtime SFU**: Cloudflare dashboard → Realtime → SFU → Create application → ได้ App ID + App Token
+   → Worker (preview/production) → Settings → Variables and Secrets: `REALTIME_APP_ID` (Text) + `REALTIME_APP_SECRET` (Secret)
+2. **TURN**: Realtime → TURN → Create TURN key → ได้ Key ID + API Token → Secret `TURN_KEY_ID` + `TURN_KEY_API_TOKEN`
+3. ถ้าขั้น 1–2 ขอผูกบัตร/อัปเกรดแพ็กเกจ → **หยุด** แล้วตัดสินเอง (ฟรี 1,000 GB/เดือน แล้ว $0.05/GB · Workers ยังเป็น Free)
+4. **แจ้งเตือนบิล $50 / $90**: dashboard → Manage Account → Notifications → Add → Billing → "Usage Based Billing" → เลือกบริการ Realtime/Calls → ตั้งเกณฑ์ 2,000 GB (≈ $50) และ 2,800 GB (≈ $90) ส่งเข้าอีเมล Kelvin (ชื่อเมนูอาจต่างเล็กน้อย — ยังไม่ได้ตรวจกับบัญชีจริง)
+5. (แนะนำ) `CF_ANALYTICS_TOKEN` สิทธิ์ Account Analytics: Read + `CF_ACCOUNT_ID` → มิเตอร์ใช้ยอดเรียกเก็บจริงของ Cloudflare คู่กับยอดที่ client วัด (ใช้ค่ามากกว่า)
 
 ## ขีดจำกัด Free ที่ต้องระวัง
 - Workers: 100k คำขอ/วัน **ต่อบัญชี** (รวม Worker ทุกตัวและ Pages Functions ของ rrevx ถ้าอยู่บัญชีเดียวกัน) · **CPU 10 ms/คำขอ** — หน้า SSR ของ Next อาจเกินบางครั้ง (ยังไม่ได้วัดบน Workers จริง) ถ้าเกินบ่อยจะเห็น error 1102

@@ -13,6 +13,7 @@ Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare
 - อายุ: MIN_AGE=13 ทุกโซน · โซนไทย 13–19 ต้องผู้ปกครองยินยอมก่อนใช้งาน (`services/consent.ts`, ไม่ยินยอมใน 14 วัน = ลบ, ถอน = ระงับ) · ข้อความยินยอม `src/consent/texts.ts` เป็นร่าง รอทนายตรวจ
 - ข้อมูลอายุ (`birth_date`) ห้ามคืนให้คนอื่น (`PUBLIC_PROFILE_COLUMNS`) · teen (<18) ปิด DM คนแปลกหน้าเสมอ · ลบข้อความ = ซ่อน (เก็บไว้ให้คิวรีวิว)
 - ชื่อแอป = AaiixZ Arena · cookie ต้องเป็น `__Host-` (host-only ห้าม `Domain=.aaiixz.com`) · CORS/CSP/Origin เฉพาะ arena · บัญชีแยกจากเกม aaiixz.com · ห้ามแตะ DNS record อื่นของ aaiixz.com
+- โทร (เฟส 2): 1:1 = P2P + TURN · กลุ่ม = Cloudflare Realtime SFU · วิดีโอฟรี ≤ 360p ≤ 8 จอ · พรีเมียม (`PREMIUM_VIDEO_ENABLED`) ปิดไว้ ห้ามเปิดขาย · เพดานข้อมูล 100 GB/วัน (`MEDIA_DAILY_CAP_GB`) ถึงแล้วปิดวิดีโอกลุ่มใหม่
 - ห้าม secret ลง repo: Worker secrets ใส่ที่ Cloudflare dashboard · token deploy อยู่ใน GitHub secrets · local ใช้ `.dev.vars` (ดู `.dev.vars.example`)
 - ส่งงานเป็น PR + ลิงก์ preview + test ที่ผ่าน
 

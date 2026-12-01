@@ -23,4 +23,19 @@ export interface Env {
   /** ตัวนับคำขอทั้งบัญชี (ไม่บังคับ): token สิทธิ์ Account Analytics Read + account id */
   CF_ANALYTICS_TOKEN?: string;
   CF_ACCOUNT_ID?: string;
+  // ───── โทร (#esport-p2) ─────
+  /** Cloudflare Realtime SFU: app id (var) + app secret (secret) */
+  REALTIME_APP_ID?: string;
+  REALTIME_APP_SECRET?: string;
+  /** Cloudflare Realtime TURN: key id + API token ของ key (secret) */
+  TURN_KEY_ID?: string;
+  TURN_KEY_API_TOKEN?: string;
+  /** เพดานข้อมูลขาออกต่อวัน (GB) ค่าเริ่มต้น 100 · "1" = เปิดวิดีโอพรีเมียม (ปิดไว้ ยังไม่ขาย) */
+  MEDIA_DAILY_CAP_GB?: string;
+  PREMIUM_VIDEO_ENABLED?: string;
+  /** ทดสอบ TURN ในเครื่อง (coturn) เท่านั้น */
+  DEV_TURN_URL?: string;
+  DEV_TURN_USER?: string;
+  DEV_TURN_PASS?: string;
+  DEV_TURN_FORCE_RELAY?: string;
 }

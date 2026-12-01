@@ -6,10 +6,33 @@
  * - ทุกการส่ง/แก้/ลบ ตรวจสิทธิ์ซ้ำกับ D1 ผ่าน authz.roomAccess (สมาชิก/บล็อก/สถานะบัญชี) — ไม่เชื่อ client
  */
 import { DurableObject } from "cloudflare:workers";
-import { isActive, roomAccess } from "@/server/authz";
+import { canDm, isActive, roomAccess } from "@/server/authz";
+import { MAX_VIDEO_TILES } from "@/server/calls/config";
+import { addMediaBytes } from "@/server/calls/meter";
+import { utcDay } from "@/server/usage";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
-import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, type ClientMsg, type Message, type ServerMsg } from "./protocol";
+import {
+  ATTACHMENT_MIME,
+  MAX_FALLBACK_BYTES,
+  type CallSignal,
+  type ClientMsg,
+  type Message,
+  type ServerMsg,
+  type VoiceState,
+  type VoiceTrack,
+} from "./protocol";
+
+interface ActiveCall {
+  id: string;
+  caller: string;
+  callee: string;
+  video: boolean;
+  state: "ringing" | "active";
+  at: number;
+}
+const RING_TIMEOUT_MS = 45_000;
+const MAX_STATS_BYTES = 5 * 1_000_000_000; // กันค่าปลอมจาก client (ต่อครั้ง)
 
 const MAX_CONTENT = 4000;
 const MAX_ATTACHMENTS = 10;
@@ -63,6 +86,8 @@ export class ChatRoom extends DurableObject<Env> {
       CREATE UNIQUE INDEX IF NOT EXISTS messages_nonce ON messages (author_id, nonce) WHERE nonce IS NOT NULL;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
       -- รูปแนบสำรองเมื่อยังไม่เปิด R2 (#esport-p1) · key เดียวกับ R2
+      -- ห้องเสียงกลุ่ม (channel): ผู้ร่วม + track ที่ส่งขึ้น SFU (#esport-p2)
+      CREATE TABLE IF NOT EXISTS voice (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, joined_at INTEGER NOT NULL, tracks TEXT NOT NULL DEFAULT '[]');
       CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL);
     `);
   }
@@ -150,6 +175,13 @@ export class ChatRoom extends DurableObject<Env> {
         case "delete":
           await this.hideMessage(msg.id, st.userId, false);
           return;
+        case "call":
+          await this.onCall(ws, st.userId, msg);
+          return;
+        case "media_stats":
+          this.addStats(msg.kind, msg.bytes);
+          await this.scheduleFlush();
+          return;
         default:
           return this.send(ws, { t: "error", code: "unknown_type" });
       }
@@ -167,6 +199,9 @@ export class ChatRoom extends DurableObject<Env> {
       // ปิดแล้ว
     }
     this.broadcast({ t: "presence", online: this.online(ws) });
+    // หลุดครบทุก socket → ออกจากสาย/ห้องเสียง
+    const uid = (ws.deserializeAttachment() as SocketState | null)?.userId;
+    if (uid && !this.online(ws).includes(uid)) this.dropUserFromCalls(uid, "disconnected");
   }
 
   async webSocketError(ws: WebSocket) {
@@ -384,7 +419,219 @@ export class ChatRoom extends DurableObject<Env> {
       }
     }
     if (sockets.length) this.broadcast({ t: "presence", online: this.online() });
+    // ถูกเตะ/บล็อก/ถอนยินยอม → ตัดสายทันที + ออกจากห้องเสียง
+    if (userId) this.dropUserFromCalls(userId, "revoked");
+    else {
+      this.endCall("room_closed");
+      this.sql.exec("DELETE FROM voice");
+    }
     return sockets.length;
+  }
+
+  // ═════════════════════ โทร 1:1 (DM) ═════════════════════
+
+  private getCall(): ActiveCall | null {
+    const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call'").toArray()[0];
+    if (!r) return null;
+    const c = JSON.parse(r.value) as ActiveCall;
+    if (c.state === "ringing" && Date.now() - c.at > RING_TIMEOUT_MS) {
+      this.sql.exec("DELETE FROM meta WHERE key = 'call'");
+      return null;
+    }
+    return c;
+  }
+
+  private setCall(c: ActiveCall | null) {
+    if (c) this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('call', ?)", JSON.stringify(c));
+    else this.sql.exec("DELETE FROM meta WHERE key = 'call'");
+  }
+
+  private sendTo(userId: string, msg: ServerMsg) {
+    for (const ws of this.ctx.getWebSockets(userId)) this.send(ws, msg);
+  }
+
+  private endCall(reason: string) {
+    const c = this.getCall();
+    if (!c) return;
+    this.setCall(null);
+    const m: ServerMsg = { t: "call", action: "end", callId: c.id, reason };
+    this.sendTo(c.caller, m);
+    this.sendTo(c.callee, m);
+  }
+
+  private dropUserFromCalls(userId: string, reason: string) {
+    const c = this.getCall();
+    if (c && (c.caller === userId || c.callee === userId)) this.endCall(reason);
+    if (this.sql.exec("SELECT 1 FROM voice WHERE user_id = ?", userId).toArray().length) {
+      this.sql.exec("DELETE FROM voice WHERE user_id = ?", userId);
+      this.broadcast({ t: "voice", state: this.voiceState() });
+    }
+  }
+
+  /** คู่สนทนาของ DM 1:1 (null = ไม่ใช่ DM 1:1) */
+  private async dmPeer(userId: string): Promise<string | null> {
+    const room = this.room;
+    if (!room?.startsWith("dm:")) return null;
+    const id = room.slice(3);
+    const r = await this.env.DB.prepare(
+      `SELECT t.is_group, (SELECT user_id FROM dm_members WHERE thread_id = t.id AND user_id <> ? LIMIT 1) AS peer
+       FROM dm_threads t WHERE t.id = ?`,
+    )
+      .bind(userId, id)
+      .first<{ is_group: number; peer: string | null }>();
+    return r && r.is_group === 0 ? r.peer : null;
+  }
+
+  /**
+   * สิทธิ์โทร = สิทธิ์ส่ง DM ตอนนี้ (teen-by-default เดียวกับ DM):
+   * ห้องเข้าได้ + บัญชี active + ไม่บล็อก + canDm (เซิร์ฟเวอร์เดียวกัน หรือผู้ใหญ่ทั้งคู่ที่เปิดรับคนแปลกหน้า) · อีกฝ่ายต้อง active
+   */
+  private async callAllowed(from: string, to: string): Promise<boolean> {
+    const access = await roomAccess(this.env.DB, from, this.room ?? "").catch(() => null);
+    if (!access?.canPost) return false;
+    if (!(await isActive(this.env.DB, from)) || !(await isActive(this.env.DB, to))) return false;
+    return canDm(this.env.DB, from, to, Date.now());
+  }
+
+  private async onCall(ws: WebSocket, userId: string, msg: Extract<ClientMsg, { t: "call" }>) {
+    const fail = (code: string) => this.send(ws, { t: "error", code });
+    if (msg.action === "invite") {
+      const peer = await this.dmPeer(userId);
+      if (!peer) return fail("call_not_dm");
+      if (!(await this.callAllowed(userId, peer))) return fail("call_not_allowed");
+      if (this.getCall()) return fail("call_busy");
+      if (!this.online().includes(peer)) return fail("peer_offline");
+      if (typeof msg.callId !== "string" || msg.callId.length > 64) return fail("bad_call");
+      this.setCall({ id: msg.callId, caller: userId, callee: peer, video: !!msg.video, state: "ringing", at: Date.now() });
+      this.sendTo(peer, { t: "call", action: "invite", callId: msg.callId, from: userId, video: !!msg.video });
+      return;
+    }
+    const c = this.getCall();
+    if (!c || c.id !== msg.callId || (c.caller !== userId && c.callee !== userId)) return fail("no_call");
+    const other = c.caller === userId ? c.callee : c.caller;
+    if (msg.action === "accept") {
+      if (userId !== c.callee || c.state !== "ringing") return fail("no_call");
+      if (!(await this.callAllowed(userId, other))) {
+        this.endCall("not_allowed");
+        return;
+      }
+      this.setCall({ ...c, state: "active", at: Date.now() });
+      this.sendTo(other, { t: "call", action: "accept", callId: c.id, from: userId });
+      return;
+    }
+    if (msg.action === "decline" || msg.action === "hangup") {
+      this.setCall(null);
+      this.sendTo(other, { t: "call", action: msg.action, callId: c.id, from: userId });
+      return;
+    }
+    if (msg.action === "signal") {
+      this.sendTo(other, { t: "call", action: "signal", callId: c.id, from: userId, data: (msg.data ?? {}) as CallSignal });
+    }
+  }
+
+  // ═════════════════════ ห้องเสียงกลุ่ม (SFU) — เรียกจาก Worker หลังตรวจสิทธิ์ ═════════════════════
+
+  voiceState(): VoiceState {
+    const rows = this.sql
+      .exec<{ user_id: string; session_id: string; joined_at: number; tracks: string }>("SELECT * FROM voice ORDER BY joined_at")
+      .toArray();
+    const participants = rows.map((r) => ({ ...r, tracks: JSON.parse(r.tracks) as VoiceTrack[] }));
+    const videoTiles = participants.reduce((n, p) => n + p.tracks.filter((t) => t.kind !== "audio").length, 0);
+    return { participants, videoTiles, maxVideoTiles: MAX_VIDEO_TILES };
+  }
+
+  async voiceJoin(room: string, userId: string, sessionId: string): Promise<VoiceState> {
+    this.ensureRoom(room);
+    if (!room.startsWith("channel:")) throw new Error("voice_channel_only");
+    await this.authorize(userId);
+    this.sql.exec(
+      "INSERT INTO voice (user_id, session_id, joined_at, tracks) VALUES (?, ?, ?, '[]') ON CONFLICT (user_id) DO UPDATE SET session_id = excluded.session_id, joined_at = excluded.joined_at, tracks = '[]'",
+      userId,
+      sessionId,
+      Date.now(),
+    );
+    const st = this.voiceState();
+    this.broadcast({ t: "voice", state: st });
+    return st;
+  }
+
+  async voiceSession(room: string, userId: string): Promise<string | null> {
+    this.ensureRoom(room);
+    return this.sql.exec<{ session_id: string }>("SELECT session_id FROM voice WHERE user_id = ?", userId).toArray()[0]?.session_id ?? null;
+  }
+
+  /**
+   * จองช่องส่ง track ขึ้น SFU · วิดีโอ/แชร์จอรวมกัน ≤ 8 จอ · videoCapped = ถึงเพดานข้อมูลวันนี้ (ปิดวิดีโอใหม่ เสียงได้)
+   * ทั้งคำขอผ่านหรือไม่ผ่านพร้อมกัน (client ส่งเสียงกับวิดีโอแยกคำขอ)
+   */
+  async voicePublish(room: string, userId: string, sessionId: string, tracks: VoiceTrack[], videoCapped: boolean): Promise<VoiceState> {
+    this.ensureRoom(room);
+    await this.authorize(userId);
+    const me = this.sql.exec<{ session_id: string; tracks: string }>("SELECT session_id, tracks FROM voice WHERE user_id = ?", userId).toArray()[0];
+    if (!me || me.session_id !== sessionId) throw new Error("not_in_voice");
+    const mine = JSON.parse(me.tracks) as VoiceTrack[];
+    const add = tracks.filter((t) => !mine.some((m) => m.trackName === t.trackName));
+    const newVideo = add.filter((t) => t.kind !== "audio").length;
+    if (newVideo > 0) {
+      if (videoCapped) throw new Error("video_capped");
+      if (this.voiceState().videoTiles + newVideo > MAX_VIDEO_TILES) throw new Error("video_slots_full");
+    }
+    this.sql.exec("UPDATE voice SET tracks = ? WHERE user_id = ?", JSON.stringify([...mine, ...add]), userId);
+    const st = this.voiceState();
+    this.broadcast({ t: "voice", state: st });
+    return st;
+  }
+
+  async voiceUnpublish(room: string, userId: string, trackNames: string[]): Promise<VoiceState> {
+    this.ensureRoom(room);
+    const me = this.sql.exec<{ tracks: string }>("SELECT tracks FROM voice WHERE user_id = ?", userId).toArray()[0];
+    if (me) {
+      const left = (JSON.parse(me.tracks) as VoiceTrack[]).filter((t) => !trackNames.includes(t.trackName));
+      this.sql.exec("UPDATE voice SET tracks = ? WHERE user_id = ?", JSON.stringify(left), userId);
+    }
+    const st = this.voiceState();
+    this.broadcast({ t: "voice", state: st });
+    return st;
+  }
+
+  async voiceLeave(room: string, userId: string): Promise<VoiceState> {
+    this.ensureRoom(room);
+    this.sql.exec("DELETE FROM voice WHERE user_id = ?", userId);
+    const st = this.voiceState();
+    this.broadcast({ t: "voice", state: st });
+    return st;
+  }
+
+  /** track ที่ขอดึงต้องเป็นของคนในห้องนี้จริง (กันดึงสื่อข้ามห้อง) */
+  async voiceTracksExist(room: string, pulls: { sessionId: string; trackName: string }[]): Promise<boolean> {
+    this.ensureRoom(room);
+    const st = this.voiceState();
+    return pulls.every((p) => st.participants.some((x) => x.session_id === p.sessionId && x.tracks.some((t) => t.trackName === p.trackName)));
+  }
+
+  // ═════════════════════ มิเตอร์ข้อมูล: รวบไบต์จาก client แล้วเขียน D1 ตอน alarm ═════════════════════
+
+  private addStats(kind: "sfu" | "turn" | "p2p", bytes: number) {
+    if (!["sfu", "turn", "p2p"].includes(kind) || !(bytes > 0) || bytes > MAX_STATS_BYTES) return;
+    const key = `media_${kind}`;
+    const cur = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = ?", key).toArray()[0]?.value ?? "0");
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", key, String(cur + Math.round(bytes)));
+  }
+
+  private async flushStats() {
+    const day = utcDay();
+    for (const [kind, source] of [
+      ["sfu", "sfu_est"],
+      ["turn", "turn_est"],
+      ["p2p", "p2p"],
+    ] as const) {
+      const key = `media_${kind}`;
+      const v = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = ?", key).toArray()[0]?.value ?? "0");
+      if (v > 0) {
+        await addMediaBytes(this.env.DB, day, source, v);
+        this.sql.exec("DELETE FROM meta WHERE key = ?", key);
+      }
+    }
   }
 
   // ───────── หน่วงรวบการเขียน last_message_at ลง D1 (ประหยัดโควตาเขียนของ Free) ─────────
@@ -400,6 +647,7 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   async flushNow() {
+    await this.flushStats();
     const room = this.room;
     const last = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'last_message_at'").toArray()[0];
     if (!room || !last) return;
