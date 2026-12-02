@@ -41,6 +41,12 @@ export interface Env {
   FILE_DAILY_MB?: string;
   FILE_TTL_DAYS?: string;
   AI_MOCK?: string;
+  /** แอดมิน AI (#esport-ai-admin): สวิตช์ "1" = เปิด (ต้องมี ANTHROPIC_API_KEY = Worker secret ที่ Kelvin วางเอง) · เพดาน USD/เดือน (ตัดที่ 90%) · คำถาม/คน/วัน · เก็บบทสนทนากี่วัน */
+  AI_ADMIN_ENABLED?: string;
+  ANTHROPIC_API_KEY?: string;
+  AI_ADMIN_MONTHLY_USD?: string;
+  AI_ADMIN_USER_DAILY?: string;
+  AI_ADMIN_RETENTION_DAYS?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;

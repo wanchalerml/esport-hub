@@ -7,6 +7,7 @@ import { reviewQueue } from "@/server/services/reports";
 import { mediaReport } from "@/server/services/calls";
 import { AdminClient } from "./AdminClient";
 import { AdminSafety } from "./AdminSafety";
+import { L } from "@/components/L";
 import * as Safety from "@/server/services/safety-admin";
 import { isSuperAdmin } from "@/server/safety/traffic";
 
@@ -20,6 +21,7 @@ export default async function AdminPage() {
   const [open, reviewing, usage, media] = await Promise.all([reviewQueue(ctx, "open"), reviewQueue(ctx, "reviewing"), usageReport(ctx), mediaReport(ctx)]);
   return (
     <AppShell title={u.navAdmin} tab="settings" isAdmin>
+      <L href="/admin/support" className="btn" style={{ marginBottom: 12 }}>{u.sup.adminUi.title}</L>
       <AdminSafety
         u={u}
         feedback={(await Safety.feedbackQueue(ctx)) as never}

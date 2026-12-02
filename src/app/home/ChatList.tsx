@@ -6,6 +6,7 @@ import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import type { ChatRow } from "@/server/services/chats";
 import { Icon } from "@/components/Icon";
+import { RobotHead } from "@/components/RobotAvatar";
 import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
 import { canPreload } from "@/lib/local-store";
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
@@ -41,6 +42,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
   const router = useRouter();
   // realtime (#esport-realtime): ข้อความใหม่ขึ้นในรายการทันที (ลำดับ/ตัวอย่าง/ยังไม่อ่าน) ไม่ต้องรีเฟรช
   const [list, setList] = useState(chats);
+  const [supportNew, setSupportNew] = useState(false);
   useEffect(() => setList(chats), [chats]);
   const reload = () => (refresh ? refresh() : router.refresh());
   usePreloadTop(list.map((c) => c.room), (href) => router.prefetch(href, { kind: PrefetchKind.FULL }));
@@ -57,6 +59,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
         return [next, ...cur.filter((c) => c.room !== ev.room)];
       });
     }
+    if (ev.t === "support" && ev.from === "admin") setSupportNew(true);
     if (ev.t === "read") setList((cur) => cur.map((c) => (c.room === ev.room ? { ...c, unread: false } : c)));
   });
   // สำรอง: realtime หลุด = ถามทุก 60 วิ + ตอนกลับมาที่แอป
@@ -86,6 +89,20 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
         </section>
       ) : (
         <section className="chatlist">
+          {/* แชทแอดมิน AI ปักหมุดบนสุด (#esport-ai-admin) */}
+          <L href="/support" className={active === "support" ? "chatrow pinned-ai on" : "chatrow pinned-ai"} data-testid="support-row">
+            <RobotHead size={44} />
+            <span className="grow">
+              <span className="line1">
+                <strong className="title">{u.sup.title} <span className="ai-chip">AI</span></strong>
+                <Icon name="pin" size={14} className="icon-inline" />
+              </span>
+              <span className="line2">
+                <span className="preview">{u.sup.pinned}</span>
+                {supportNew && <span className="dot" aria-label="unread" />}
+              </span>
+            </span>
+          </L>
           {rows.length === 0 && <p className="help">{u.noMatches}</p>}
           {rows.map((c) => (
             <L key={c.room} href={`/c/${encodeURIComponent(c.room)}`} className={c.room === active ? "chatrow on" : "chatrow"} aria-current={c.room === active ? "page" : undefined}>

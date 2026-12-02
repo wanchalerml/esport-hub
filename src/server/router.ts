@@ -54,6 +54,7 @@ import { preflight, withSecurity } from "./security";
 import * as PS from "./services/profile-settings";
 import * as Push from "./services/push";
 import * as Files from "./services/files";
+import * as Support from "./services/support";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
@@ -336,6 +337,33 @@ on("GET", "/api/push", async (st) => json(await Push.pushStatus(st.ctx)));
 on("POST", "/api/push/subscriptions", async (st, req) => json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req))));
 on("DELETE", "/api/push/subscriptions", async (st, req) => json(await Push.unsubscribe(st.ctx, String((await body<{ endpoint: string }>(req)).endpoint ?? ""))));
 on("PUT", "/api/push/prefs", async (st, req) => json(await Push.setHideContent(st.ctx, !!(await body<{ hide_content: boolean }>(req)).hide_content)));
+// ───────── แชทแอดมิน AI (#esport-ai-admin) ─────────
+on("GET", "/api/support", async (st) => json(await Support.mySupport(st.ctx)));
+on("POST", "/api/support/notice", async (st) => json(await Support.ackNotice(st.ctx)));
+on("POST", "/api/support/read", async (st) => json(await Support.markSupportRead(st.ctx)));
+on("POST", "/api/support/human", async (st, req) => json(await Support.requestHuman(st.ctx, (await body<{ lang?: string }>(req)).lang)));
+on("PUT", "/api/support/messages/:id/rating", async (st, req, p) => json(await Support.rateMessage(st.ctx, p.id, Number((await body<{ rating: number }>(req)).rating))));
+/** ถาม: ตอบเป็น SSE (ข้อความไหลทีละชิ้น) · error ก่อนเริ่ม = event error */
+on("POST", "/api/support/ask", async (st, req) => {
+  const input = await body<{ text?: string; lang?: string }>(req);
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const w = writable.getWriter();
+  const enc = new TextEncoder();
+  const emit = (e: Support.AskEvent) => void w.write(enc.encode(`data: ${JSON.stringify(e)}\n\n`)).catch(() => {});
+  const run = Support.askSupport(st.ctx, input, emit)
+    .catch((e: unknown) => emit({ t: "error", code: e instanceof AppError ? e.code : "server_error" }))
+    .finally(() => void w.close().catch(() => {}));
+  void run;
+  return new Response(readable, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
+});
+on("GET", "/api/admin/support", async (st) => json(await Support.adminSupportOverview(st.ctx)));
+on("GET", "/api/admin/support/threads/:id", async (st, _req, p) => json(await Support.adminThread(st.ctx, p.id)));
+on("POST", "/api/admin/support/threads/:id/reply", async (st, req, p) => json(await Support.adminReply(st.ctx, p.id, (await body<{ text: string }>(req)).text)));
+on("PUT", "/api/admin/support/threads/:id/status", async (st, req, p) => json(await Support.adminSetStatus(st.ctx, p.id, (await body<{ status: string }>(req)).status)));
+on("POST", "/api/admin/support/kb", async (st, req) => json(await Support.adminSaveKb(st.ctx, await body(req))));
+on("DELETE", "/api/admin/support/kb/:id", async (st, _req, p) => json(await Support.adminDeleteKb(st.ctx, p.id)));
+on("PUT", "/api/admin/support/persona", async (st, req) => json(await Support.adminSetPersona(st.ctx, await body(req))));
+
 on("GET", "/api/push/mutes/:room", async (st, _req, p) => json({ muted: await Push.isMuted(st.ctx, decodeURIComponent(p.room)) }));
 on("PUT", "/api/push/mutes/:room", async (st, req, p) => {
   const b = await body<{ minutes?: number | null; muted: boolean }>(req);

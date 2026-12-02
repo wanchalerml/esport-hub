@@ -8,6 +8,7 @@ import { cleanupLfg } from "./services/lfg";
 import { cleanupTraffic } from "./safety/traffic";
 import { cleanupNonces } from "./services/guild";
 import { cleanupSignupIps } from "./safety/signup-cap";
+import { cleanupSupport } from "./services/support";
 
 /**
  * cron รายชั่วโมง (wrangler triggers.crons — ตัวเดียว ไม่เพิ่ม trigger)
@@ -24,6 +25,7 @@ export async function runScheduled(env: Env): Promise<{ purged: number; games: I
   await cleanupTraffic(ctx);
   await cleanupNonces(ctx);
   await cleanupSignupIps(ctx);
+  await cleanupSupport(ctx); // แชทแอดมิน AI เกินระยะเก็บ (#esport-ai-admin)
   // มิเตอร์ข้อมูลโทร: ดึงยอดจริงจาก Cloudflare (ถ้ามี token) แล้วตรวจเพดาน 80%/100%
   await refreshCloudflareMedia(env);
   await checkMediaAlerts(ctx);

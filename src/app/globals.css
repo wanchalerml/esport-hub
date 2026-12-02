@@ -518,3 +518,61 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .call-quality.q-good { color: #3ddc84; } .call-quality.q-good .bars i { opacity: 1; }
 .call-quality.q-fair { color: #ffc24b; } .call-quality.q-fair .bars i:nth-child(-n+2) { opacity: 1; }
 .call-quality.q-weak { color: #ff6b6b; } .call-quality.q-weak .bars i:nth-child(1) { opacity: 1; }
+
+/* ───── #esport-ai-avatar: หุ่นแอดมิน AI (ตา LED + ท่าทาง · CSS ล้วน) ───── */
+.robot { display: block; flex: none; overflow: visible; }
+.robot .rb-head, .robot .rb-body, .robot .rb-arm-r, .robot .rb-arm-l { transform-box: fill-box; }
+.robot .rb-head { transform-origin: 50% 90%; }
+.robot .rb-arm-r { transform-origin: 50% 5%; }
+.robot .rb-body { transform-origin: 50% 100%; }
+.robot .rb-eyes { transform-box: fill-box; transform-origin: center; }
+.robot .rb-blink { animation: rb-blink 4.2s infinite; }
+.robot .rb-talk rect { transform-box: fill-box; transform-origin: center; animation: rb-talk .32s infinite alternate; }
+.robot .rb-talk rect + rect { animation-delay: .12s; }
+.robot .rb-think { animation: rb-look 1.6s ease-in-out infinite alternate; }
+.robot .rb-slow { animation: rb-pulse 2.4s ease-in-out infinite; }
+.robot .rb-listen { animation: rb-pulse 1.1s ease-in-out infinite; }
+.robot .rb-heart { animation: rb-beat .9s ease-in-out infinite; }
+.robot[data-gesture="breathe"] .rb-body { animation: rb-breathe 3.6s ease-in-out infinite; }
+.robot[data-gesture="tilt"] .rb-head { animation: rb-tilt 1.8s ease-in-out infinite alternate; }
+.robot[data-gesture="nod"] .rb-head { animation: rb-nod .5s ease-in-out 3; }
+.robot[data-gesture="shake"] .rb-head { animation: rb-shake .45s ease-in-out 3; }
+.robot[data-gesture="wave"] .rb-arm-r { animation: rb-wave .55s ease-in-out 4 alternate; }
+@keyframes rb-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes rb-talk { from { transform: scaleY(.45); } to { transform: scaleY(1.15); } }
+@keyframes rb-look { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -2px); } }
+@keyframes rb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes rb-beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+@keyframes rb-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.012); } }
+@keyframes rb-tilt { from { transform: rotate(-7deg); } to { transform: rotate(4deg); } }
+@keyframes rb-nod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+@keyframes rb-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+@keyframes rb-wave { from { transform: rotate(0); } to { transform: rotate(-150deg); } }
+@media (prefers-reduced-motion: reduce) { .robot *, .robot { animation: none !important; } }
+
+/* แชทแอดมิน AI */
+.support-hero { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 8px 0 4px; }
+.support-msg { display: flex; gap: 8px; align-items: flex-end; margin: 8px 0; }
+.support-msg.mine { justify-content: flex-end; }
+.support-msg .bubble { max-width: min(78%, 520px); white-space: pre-wrap; overflow-wrap: anywhere; }
+.support-msg .ai-label { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); margin-top: 4px; flex-wrap: wrap; }
+.support-msg.system .bubble { background: transparent; border: 1px dashed var(--line); color: var(--muted); font-size: 13px; }
+.support-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.support-actions button { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; min-height: 28px; }
+.support-actions button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.support-notice { border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 14px; display: grid; gap: 8px; }
+.chatrow.pinned-ai .title { display: inline-flex; align-items: center; gap: 6px; }
+.ai-chip { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 6px; background: #1F5BFF; color: #fff; }
+.support-room { display: flex; flex-direction: column; height: calc(var(--vvh, 100dvh) - 150px); min-height: 360px; margin: -8px -16px 0; }
+@media (min-width: 1024px) { .support-room { height: calc(var(--vvh, 100dvh) - 90px); } }
+.support-room .msgs { gap: 2px; }
+.support-room .composer textarea { flex: 1; resize: none; min-height: 40px; }
+.eye-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+.eye-grid figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.support-msg .bubble { display: inline-block; padding: 8px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.support-msg.mine .bubble { background: color-mix(in srgb, var(--accent) 18%, var(--card)); border-color: transparent; border-bottom-left-radius: 14px; border-bottom-right-radius: 4px; }
+.support-msg.admin .bubble { border-color: #1F5BFF; }
+.support-msg > div { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.support-msg.mine > div { align-items: flex-end; }
+.support-msg > div { max-width: 82%; }
+.support-msg .bubble { max-width: 100%; }

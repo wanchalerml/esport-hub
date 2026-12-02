@@ -25,12 +25,20 @@ export default async function SettingsPage() {
           <div className="settings-more">
             <SettingsNav u={u} />
           </div>
+          <L href="/support" className="btn" style={{ marginTop: 12 }} data-testid="settings-support">
+            <Icon name="message-circle" size={20} /> {u.sup.entry}
+          </L>
           <L href="/help" className="btn" style={{ marginTop: 12 }}>
             <Icon name="book-open" size={20} /> {u.guideLink}
           </L>
           {me.is_app_admin && (
             <L href="/admin" className="btn" style={{ marginTop: 12 }}>
               <Icon name="shield" size={20} /> {u.adminPanel}
+            </L>
+          )}
+          {me.is_app_admin && (
+            <L href="/admin/support" className="btn" style={{ marginTop: 12 }}>
+              <Icon name="message-circle" size={20} /> {u.sup.adminUi.title}
             </L>
           )}
         </div>
