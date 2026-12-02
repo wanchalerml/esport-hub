@@ -7,6 +7,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { canDm, isActive, roomAccess } from "@/server/authz";
+import type { FileMeta } from "./protocol";
 import { MAX_VIDEO_TILES } from "@/server/calls/config";
 import { addMediaBytes, isVideoCapped } from "@/server/calls/meter";
 import { callNeedsRelay, isRelayCandidate, relayAvailable, sanitizeRelaySdp } from "@/server/calls/relay";
@@ -103,6 +104,8 @@ export class ChatRoom extends DurableObject<Env> {
       );
       CREATE UNIQUE INDEX IF NOT EXISTS messages_nonce ON messages (author_id, nonce) WHERE nonce IS NOT NULL;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS files (key TEXT PRIMARY KEY, author TEXT NOT NULL, name TEXT NOT NULL, ext TEXT NOT NULL, size INTEGER NOT NULL, chunks INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS file_chunks (key TEXT NOT NULL, idx INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (key, idx));
       CREATE TABLE IF NOT EXISTS translations (message_id TEXT NOT NULL, lang TEXT NOT NULL, text TEXT NOT NULL, source TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (message_id, lang));
       CREATE TABLE IF NOT EXISTS push_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, author TEXT NOT NULL, target TEXT, content TEXT, created_at INTEGER NOT NULL);
       -- รูปแนบสำรองเมื่อยังไม่เปิด R2 (#esport-p1) · key เดียวกับ R2
@@ -135,6 +138,7 @@ export class ChatRoom extends DurableObject<Env> {
       author_id: r.author_id,
       content: hidden ? null : r.content,
       attachments: hidden ? [] : (JSON.parse(r.attachments) as string[]),
+      files: hidden ? [] : this.fileMetas(JSON.parse(r.attachments) as string[]),
       sticker_id: hidden ? null : r.sticker_id,
       reply_to: r.reply_to,
       edited_at: r.edited_at,
@@ -316,8 +320,16 @@ export class ChatRoom extends DurableObject<Env> {
     const attachments = input.attachments ?? [];
     if (!Array.isArray(attachments) || attachments.length > MAX_ATTACHMENTS) throw new Error("too_many_attachments");
     const prefix = `att/${access.kind}/${access.id}/${userId}/`;
+    const filePrefix = `file/${access.kind}/${access.id}/${userId}/`;
     for (const key of attachments) {
-      if (typeof key !== "string" || !key.startsWith(prefix) || key.includes("..")) throw new Error("invalid_attachment");
+      if (typeof key !== "string" || key.includes("..")) throw new Error("invalid_attachment");
+      if (key.startsWith(filePrefix)) {
+        // ไฟล์ทั่วไป (#esport-files): ต้องอัปโหลดเข้าห้องนี้โดยผู้ส่งเอง และยังไม่หมดอายุ
+        const f = this.sql.exec<{ gone: number }>("SELECT gone FROM files WHERE key = ? AND author = ?", key, userId).toArray()[0];
+        if (!f || f.gone) throw new Error("invalid_attachment");
+        continue;
+      }
+      if (!key.startsWith(prefix)) throw new Error("invalid_attachment");
       const ext = key.split(".").pop() ?? "";
       if (!Object.values(ATTACHMENT_MIME).includes(ext)) throw new Error("invalid_attachment");
     }
@@ -390,6 +402,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (r.deleted_at !== null) return true;
     this.sql.exec("UPDATE messages SET deleted_at = ?, deleted_by = ? WHERE id = ?", Date.now(), userId, id);
     this.sql.exec("DELETE FROM translations WHERE message_id = ?", id); // ข้อความถูกซ่อน = ลบคำแปลด้วย
+    await this.dropFiles((JSON.parse(r.attachments) as string[]).filter((k) => k.startsWith("file/"))); // ลบข้อความ = ลบไฟล์ (#esport-files)
     // ยกเลิก URL สุ่มของรูปในข้อความที่ถูกลบ (cache ฝั่ง CDN หมดเองภายใน ≤ 1 ชม.)
     const keys = JSON.parse(r.attachments) as string[];
     if (keys.length) {
@@ -473,12 +486,88 @@ export class ChatRoom extends DurableObject<Env> {
     return r ? { type: r.type, data: r.data } : null;
   }
 
+  // ───────── ไฟล์ทั่วไป (#esport-files) — เก็บเป็น chunk ≤ 1 MB (ค่าใน DO SQLite ≤ 2 MB) · ผู้เรียก (router) ตรวจสิทธิ์+ชนิดไฟล์แล้ว ─────────
+
+  async putFile(room: string, key: string, meta: { author: string; name: string; ext: string; ttlMs: number }, data: ArrayBuffer): Promise<FileMeta> {
+    this.ensureRoom(room);
+    const [, kind, id, author] = key.split("/");
+    if (`${kind}:${id}` !== room || author !== meta.author) throw new Error("invalid_attachment");
+    const CHUNK = 1024 * 1024;
+    const n = Math.ceil(data.byteLength / CHUNK);
+    for (let i = 0; i < n; i++) this.sql.exec("INSERT INTO file_chunks (key, idx, data) VALUES (?, ?, ?)", key, i, data.slice(i * CHUNK, (i + 1) * CHUNK));
+    const now = Date.now();
+    this.sql.exec(
+      "INSERT INTO files (key, author, name, ext, size, chunks, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      key, meta.author, meta.name, meta.ext, data.byteLength, n, now, now + meta.ttlMs,
+    );
+    await this.scheduleFlush(); // ใช้ alarm เดิมเก็บกวาดไฟล์หมดอายุ
+    return this.fileMetas([key])[0];
+  }
+
+  /** ข้อมูลไฟล์ + เนื้อไฟล์ (null = ไม่มี/หมดอายุ/ถูกลบ) */
+  async getFile(key: string): Promise<{ meta: FileMeta; author: string; data: ArrayBuffer } | null> {
+    const f = this.sql.exec<{ author: string; chunks: number; gone: number; expires_at: number }>("SELECT author, chunks, gone, expires_at FROM files WHERE key = ?", key).toArray()[0];
+    if (!f || f.gone) return null;
+    if (f.expires_at <= Date.now()) {
+      await this.dropFiles([key]);
+      return null;
+    }
+    const parts = this.sql.exec<{ data: ArrayBuffer }>("SELECT data FROM file_chunks WHERE key = ? ORDER BY idx", key).toArray().map((r) => new Uint8Array(r.data));
+    const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0));
+    let o = 0;
+    for (const p of parts) {
+      out.set(p, o);
+      o += p.length;
+    }
+    return { meta: this.fileMetas([key])[0], author: f.author, data: out.buffer };
+  }
+
+  private fileMetas(keys: string[]): FileMeta[] {
+    const now = Date.now();
+    return keys
+      .filter((k) => k.startsWith("file/"))
+      .map((k) => this.sql.exec<{ key: string; name: string; ext: string; size: number; expires_at: number; gone: number }>("SELECT key, name, ext, size, expires_at, gone FROM files WHERE key = ?", k).toArray()[0])
+      .filter(Boolean)
+      .map((f) => ({ key: f.key, name: f.name, ext: f.ext, size: f.size, expires_at: f.expires_at, gone: f.gone === 1 || f.expires_at <= now }));
+  }
+
+  /** ลบเนื้อไฟล์ (คงชื่อ/ขนาดไว้ให้การ์ดบอกว่าหมดอายุ) + ลดตัวนับพื้นที่ทั้งบัญชี */
+  private async dropFiles(keys: string[]) {
+    let bytes = 0;
+    let n = 0;
+    for (const k of keys) {
+      const f = this.sql.exec<{ size: number; gone: number }>("SELECT size, gone FROM files WHERE key = ?", k).toArray()[0];
+      if (!f || f.gone) continue;
+      this.sql.exec("DELETE FROM file_chunks WHERE key = ?", k);
+      this.sql.exec("UPDATE files SET gone = 1 WHERE key = ?", k);
+      bytes += f.size;
+      n++;
+    }
+    if (n) await this.env.DB.prepare("UPDATE file_storage SET bytes = max(0, bytes - ?), files = max(0, files - ?) WHERE id = 1").bind(bytes, n).run();
+  }
+
+  /** เก็บกวาดไฟล์หมดอายุ (เรียกจาก alarm) */
+  private async expireFiles() {
+    const keys = this.sql.exec<{ key: string }>("SELECT key FROM files WHERE gone = 0 AND expires_at <= ? LIMIT 200", Date.now()).toArray().map((r) => r.key);
+    if (keys.length) await this.dropFiles(keys);
+  }
+
   /** ข้อความของผู้ใช้ในห้องนี้ (ส่งออกข้อมูลตาม PDPA · ผู้เรียกตรวจสิทธิ์แล้ว) */
-  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; sticker_id: string | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
+  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
     return this.sql
       .exec<Row>("SELECT * FROM messages WHERE author_id = ? ORDER BY seq LIMIT 5000", userId)
       .toArray()
-      .map((r) => ({ id: r.id, content: r.content, attachments: r.attachments, sticker_id: r.sticker_id, created_at: r.created_at, edited_at: r.edited_at, deleted_at: r.deleted_at }));
+      .map((r) => ({
+        id: r.id,
+        content: r.content,
+        attachments: r.attachments,
+        // ไฟล์ของเรา (#esport-files): ชื่อ/ขนาด/อายุ + ลิงก์ดาวน์โหลด (ล็อกอินแล้วเปิดได้จนหมดอายุ)
+        files: this.fileMetas(JSON.parse(r.attachments) as string[]).map((f) => ({ ...f, download: f.gone ? null : `/api/files/${f.key}` })),
+        sticker_id: r.sticker_id,
+        created_at: r.created_at,
+        edited_at: r.edited_at,
+        deleted_at: r.deleted_at,
+      }));
   }
 
   /** ผู้เขียนทั้งหมดในห้อง (ใช้บันทึกประวัติห้องก่อนลบห้อง/เซิร์ฟเวอร์ → PDPA ตามลบได้) */
@@ -529,6 +618,7 @@ export class ChatRoom extends DurableObject<Env> {
     const n = this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE author_id = ?", userId).toArray()[0]?.n ?? 0;
     this.sql.exec("DELETE FROM translations WHERE message_id IN (SELECT id FROM messages WHERE author_id = ?)", userId);
     this.sql.exec("DELETE FROM messages WHERE author_id = ?", userId);
+    await this.dropFiles(this.sql.exec<{ key: string }>("SELECT key FROM files WHERE author = ? AND gone = 0", userId).toArray().map((f) => f.key));
     this.sql.exec("DELETE FROM blobs WHERE key LIKE ?", `att/%/%/${userId}/%`);
     await this.clearPreviewIf((p) => p.author === userId);
     await this.disconnect(userId);
@@ -960,6 +1050,7 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   async flushNow() {
+    await this.expireFiles();
     await this.flushStats();
     await this.flushGameActivity();
     const room = this.room;

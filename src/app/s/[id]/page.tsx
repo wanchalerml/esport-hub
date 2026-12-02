@@ -49,7 +49,7 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
           filterOn={server.profanity_filter === 1}
           bans={bans}
           log={log}
-          channels={channels.map((c) => ({ id: c.id, name: c.name, nsfw: c.nsfw === 1 }))}
+          channels={channels.map((c) => ({ id: c.id, name: c.name, nsfw: c.nsfw === 1, allowFiles: c.allow_files !== 0 }))}
         />
       )}
     </AppShell>

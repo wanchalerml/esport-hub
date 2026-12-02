@@ -65,8 +65,8 @@ export default async function setup() {
     await nok.locator(".composer form button[type=submit]").click();
   }
   await nok.waitForSelector(".bubble");
-  // แอดมิน = nok (D1 local ไฟล์เดียวกับ wrangler dev)
-  execFileSync("npx", ["wrangler", "d1", "execute", "esport-hub", "--local", "--config", "wrangler.local.jsonc", "--persist-to", ".e2e/d1", "--command", `INSERT OR IGNORE INTO app_admins (user_id, created_at) VALUES ('${nokId}', 0)`], { stdio: "ignore" });
+  // แอดมิน = nok · nok/ton เป็นบัญชีเก่า > 24 ชม. (ส่งไฟล์ได้ · #esport-files) (D1 local ไฟล์เดียวกับ wrangler dev)
+  execFileSync("npx", ["wrangler", "d1", "execute", "esport-hub", "--local", "--config", "wrangler.local.jsonc", "--persist-to", ".e2e/d1", "--command", `INSERT OR IGNORE INTO app_admins (user_id, created_at) VALUES ('${nokId}', 0); UPDATE users SET created_at = created_at - 172800000 WHERE id IN ('${nokId}', '${tonId}')`], { stdio: "ignore" });
   await nok.context().storageState({ path: `${STATE}/nok.json` });
   await ton.context().storageState({ path: `${STATE}/ton.json` });
   // ยังไม่ onboard

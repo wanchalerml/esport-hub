@@ -418,3 +418,18 @@ input[type=range] { padding: 0; min-height: 32px; }
 .composer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 860px; margin: 0 auto 4px; }
 .tr-auto { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; font-size: 12px; color: var(--muted); white-space: nowrap; min-height: 28px; }
 .tr-auto input { width: auto; min-height: 0; margin: 0; }
+
+/* ───── #esport-files: การ์ดไฟล์ · แถบอัปโหลด · ลากวาง ───── */
+.file-card { display: flex; align-items: center; gap: 10px; margin-top: 4px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); max-width: 340px; min-width: 0; }
+.file-card.off { opacity: .7; }
+.file-card > svg { flex: none; color: var(--accent); }
+.file-card.off > svg { color: inherit; }
+.file-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.file-card .ibtn { flex: none; }
+.file-card .help { margin-top: 0; }
+.upbar { display: flex; align-items: center; gap: 8px; padding: 6px 4px; max-width: 860px; margin: 0 auto 6px; min-width: 0; }
+.upbar progress { width: 90px; flex: none; }
+.chat { position: relative; }
+.drop-hint { position: absolute; inset: 8px; z-index: 30; display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; text-align: center; padding: 16px;
+  border: 2px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--bg) 85%, transparent); pointer-events: none; }

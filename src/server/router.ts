@@ -51,6 +51,8 @@ import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtim
 import { preflight, withSecurity } from "./security";
 import * as PS from "./services/profile-settings";
 import * as Push from "./services/push";
+import * as Files from "./services/files";
+import { FILE_TYPES } from "./files/detect";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
 interface Route {
@@ -81,7 +83,7 @@ const stub = (env: Env, room: string) => env.CHAT_ROOM.get(env.CHAT_ROOM.idFromN
 /** แปลง error จาก Durable Object (ข้าม RPC มาเป็น Error ธรรมดา) เป็น AppError */
 const DO_ERRORS: Record<string, number> = {
   room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429, announcements_only: 403,
-  timed_out: 403, blocked_link: 422, new_account_media: 403,
+  timed_out: 403, blocked_link: 422, new_account_media: 403, new_account_files: 403,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
   too_many_attachments: 422, file_too_large: 413, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
 };
@@ -414,6 +416,46 @@ on("POST", "/api/upload", async (st, req, _p, env) => {
   const token = key.split("/").pop()!.split(".")[0];
   await registerMediaToken(st.ctx, token, key, a.room, uid);
   return json({ key, url: `/api/media/${key}`, storage: env.MEDIA ? "r2" : "fallback" }, 201);
+});
+// #esport-files: แนบไฟล์ทั่วไป — body = เนื้อไฟล์ · ?room=&name= · ตรวจชนิดจริง/ขนาด/ต่อวัน/ห้องปิดไฟล์/บัญชีใหม่
+on("POST", "/api/files", async (st, req, _p, env) => {
+  const uid = await requireActive(st.ctx);
+  const q = new URL(req.url).searchParams;
+  const a = await requireRoom(st.ctx, q.get("room") ?? "");
+  if (!a.canPost) throw forbidden("blocked");
+  if (!(await Files.filesAllowedIn(st.ctx.db, a.kind, a.id))) throw forbidden("files_disabled");
+  if (await isNewAccount(st.ctx, uid)) throw new AppError("new_account_files", 403);
+  const lim = Files.fileLimits(env);
+  if (Number(req.headers.get("Content-Length") ?? "0") > lim.maxBytes) throw new AppError("file_too_large", 413);
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength === 0 || buf.byteLength > lim.maxBytes) throw new AppError("file_too_large", 413);
+  const vet = await Files.vetFile(st.ctx, q.get("name") ?? "file", new Uint8Array(buf));
+  if (!(await Files.reserveDaily(st.ctx, uid, buf.byteLength))) throw new AppError("file_daily_limit", 429);
+  const key = `file/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${vet.ext}`;
+  const meta = await viaDo(stub(env, a.room).putFile(a.room, key, { author: uid, name: vet.name, ext: vet.ext, ttlMs: lim.ttlMs }, buf));
+  return json(meta, 201);
+});
+// ดาวน์โหลด: เฉพาะสมาชิกห้อง · ผู้เยาว์รับเฉพาะจากคนรู้จัก · attachment + nosniff + CSP sandbox (ไม่ render ในหน้าเว็บ)
+on("GET", "/api/files/:key+", async (st, _req, p, env) => {
+  const uid = requireUser(st.ctx);
+  const key = decodeURIComponent(p.key);
+  const [head, kind, id, author] = key.split("/");
+  if (head !== "file" || key.includes("..") || !author) throw notFound();
+  const a = await requireRoom(st.ctx, `${kind}:${id}`);
+  if (!(await Files.mayReceiveFile(st.ctx, uid, author))) throw forbidden("file_hidden");
+  const f = await viaDo(stub(env, a.room).getFile(key));
+  if (!f) return json({ error: "file_expired" }, 410);
+  const ascii = f.meta.name.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
+  return new Response(f.data, {
+    headers: {
+      "Content-Type": FILE_TYPES[f.meta.ext as keyof typeof FILE_TYPES] ?? "application/octet-stream",
+      "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.meta.name)}`,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox; default-src 'none'",
+      "Cache-Control": "private, no-store",
+      "X-Robots-Tag": "noindex",
+    },
+  });
 });
 on("GET", "/api/media/:key+", async (st, _req, p, env) => {
   const key = decodeURIComponent(p.key);
