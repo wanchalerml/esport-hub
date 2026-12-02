@@ -37,6 +37,7 @@ import * as F from "./services/friends";
 import { listChats, setFollow } from "./services/chats";
 import { invitePreview, listContacts, usageReport } from "./services/directory";
 import * as Calls from "./services/calls";
+import * as Presence from "./services/presence";
 import * as Games from "./services/games";
 import * as Lfg from "./services/lfg";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
@@ -255,6 +256,8 @@ on("POST", "/api/lumivara/link", async (st, req) => {
 });
 
 // ───────── โทร (#esport-p2) · signaling 1:1 อยู่ใน WebSocket ของห้อง DM ─────────
+// สายเข้าจากหน้าอื่นในแอป (#esport-call-offline) — เฉพาะสายที่โทรหาตัวเอง
+on("GET", "/api/calls/incoming", async (st) => json({ calls: await Presence.incomingCalls(st.ctx) }));
 on("GET", "/api/calls/config", async (st) => json(await Calls.getCallConfig(st.ctx)));
 on("GET", "/api/calls/ice", async (st, req) => json(await Calls.callIce(st.ctx, new URL(req.url).searchParams.get("room") ?? "")));
 on("POST", "/api/calls/voice/join", async (st, req) => json(await Calls.voiceJoin(st.ctx, (await body<{ room: string }>(req)).room)));
@@ -531,6 +534,7 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
   const a = await roomAccess(st.ctx.db, st.ctx.userId, room).catch(() => null);
   if (!a || !(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "room_forbidden" }, 403);
   const hidden = await PS.hidesOnline(st.ctx.db, st.ctx.userId);
+  await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()); // เห็นล่าสุด (≤ 1 ครั้ง/5 นาที)
   const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0", "x-eh-hidden": hidden ? "1" : "0" });
   return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
 }
