@@ -13,6 +13,7 @@ import { GroupMenu } from "./GroupMenu";
 import { StickerImg, StickerPicker } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
 import dynamic from "next/dynamic";
+import { clock, uploadVoice, VoiceBubble, VoiceRecorder, type VoiceClip } from "./Voice";
 import { FILE_ACCEPT, FileCard, uploadFile, UploadBar, type Upload } from "./Files";
 // ห้องเสียง (WebRTC/SFU) โหลดเมื่อเปิดใช้เท่านั้น (#esport-speed) — DM/แชทปกติไม่ต้องโหลดโค้ดนี้
 const VoiceRoom = dynamic(() => import("./VoiceRoom").then((m) => m.VoiceRoom), { ssr: false });
@@ -390,6 +391,24 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     setBusy(false);
   }
 
+  /** ข้อความเสียง (#esport-voice-msg): อัปโหลดผ่านระบบไฟล์ → ส่งเป็นข้อความ · ล้มเหลว = เก็บคลิปไว้ในเครื่องให้กดส่งซ้ำ */
+  const [voiceSending, setVoiceSending] = useState(false);
+  const [voiceFailed, setVoiceFailed] = useState<VoiceClip[]>([]);
+  async function sendVoice(c: VoiceClip) {
+    setVoiceSending(true);
+    try {
+      const key = await uploadVoice(info.room, c.blob, c.dur, c.wave);
+      sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [key] });
+      stick.current = true;
+      setStatus("");
+    } catch (e) {
+      setVoiceFailed((x) => [...x, c]);
+      const code = e instanceof Error ? e.message : "";
+      setStatus(u.safetyErrors[code] ?? u.voiceFailedRetry);
+    }
+    setVoiceSending(false);
+  }
+
   /** ไฟล์ทั่วไป (#esport-files): ตรวจขนาดก่อน · อัปโหลดมี progress/ยกเลิก · server ตรวจชนิดจริงอีกชั้น */
   async function attachDoc(file: File) {
     if (upload) return;
@@ -652,9 +671,13 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                       </div>
                     )}
                     {m.sticker_id && stickers.get(m.sticker_id) && <StickerImg s={stickers.get(m.sticker_id)!} label={u.stickerReplay} />}
-                    {(m.files ?? []).map((f) => (
-                      <FileCard key={f.key} u={u} f={f} mine={mine} hidden={hiddenFiles.has(m.author_id)} authorName={who(m.author_id)} />
-                    ))}
+                    {(m.files ?? []).map((f) =>
+                      f.voice ? (
+                        <VoiceBubble key={f.key} u={u} f={f} mine={mine} hidden={hiddenFiles.has(m.author_id)} room={info.room} />
+                      ) : (
+                        <FileCard key={f.key} u={u} f={f} mine={mine} hidden={hiddenFiles.has(m.author_id)} authorName={who(m.author_id)} />
+                      ),
+                    )}
                     {m.attachments.filter((k) => !k.startsWith("file/")).map((k) => {
                       const src = mediaSrc(k, info.capabilityMedia);
                       // วัยรุ่นเห็นรูปจากคนไม่รู้จักแบบเบลอ (แตะเพื่อดู)
@@ -746,6 +769,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         ) : (
           <>
             {upload && <UploadBar u={u} up={upload} />}
+            {voiceFailed.map((c, i) => (
+              <button key={i} type="button" className="voice-retry" onClick={() => (setVoiceFailed((x) => x.filter((y) => y !== c)), void sendVoice(c))}>
+                <Icon name="mic" size={16} /> {u.voiceFailedRetry} ({clock(c.dur)})
+              </button>
+            ))}
             {picker && (
               <StickerPicker
                 u={u}
@@ -791,7 +819,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 }}
               />
               <textarea ref={input} rows={1} value={text} onChange={(e) => onType(e.target.value)} onKeyDown={onComposerKey} placeholder={placeholder} maxLength={4000} aria-label={placeholder} enterKeyHint="send" />
-              <IconButton name={SEND_ICON} label={sendText} variant="accent" type="submit" />
+              {text.trim() ? (
+                <IconButton name={SEND_ICON} label={sendText} variant="accent" type="submit" />
+              ) : (
+                <VoiceRecorder u={u} disabled={!!voiceSending} onClip={(c) => void sendVoice(c)} onError={setStatus} />
+              )}
             </form>
           </>
         )}
