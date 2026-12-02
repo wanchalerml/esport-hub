@@ -351,9 +351,9 @@ export async function listChannels(ctx: Ctx, serverId: string) {
   await requireServerMember(ctx, serverId);
   const me = await first<{ birth_date: string | null }>(ctx.db, "SELECT birth_date FROM profiles WHERE id = ?", uid);
   const adult = ageGroupOf(me?.birth_date ?? null, ctx.now()) === "adult";
-  const rows = await all<{ id: string; name: string; topic: string | null; position: number; post_policy: string; nsfw: number; last_message_at: number | null; last_read_at: number | null }>(
+  const rows = await all<{ id: string; name: string; topic: string | null; position: number; post_policy: string; nsfw: number; allow_files: number; last_message_at: number | null; last_read_at: number | null }>(
     ctx.db,
-    `SELECT c.id, c.name, c.topic, c.position, c.post_policy, c.nsfw, c.last_message_at, r.last_read_at
+    `SELECT c.id, c.name, c.topic, c.position, c.post_policy, c.nsfw, c.allow_files, c.last_message_at, r.last_read_at
      FROM channels c LEFT JOIN read_states r ON r.user_id = ? AND r.room = 'channel:' || c.id
      WHERE c.server_id = ? ORDER BY c.position, c.created_at`,
     uid,
@@ -388,18 +388,19 @@ async function channelServer(ctx: Ctx, channelId: string) {
   return c.server_id;
 }
 
-export async function updateChannel(ctx: Ctx, channelId: string, patch: { name?: string; topic?: string | null; position?: number; nsfw?: boolean }) {
+export async function updateChannel(ctx: Ctx, channelId: string, patch: { name?: string; topic?: string | null; position?: number; nsfw?: boolean; allow_files?: boolean }) {
   await requireServerAdmin(ctx, await channelServer(ctx, channelId));
   if (patch.name !== undefined && !CHANNEL_NAME_RE.test(patch.name)) throw invalid("invalid_channel_name");
   await run(
     ctx.db,
     `UPDATE channels SET name = coalesce(?, name), topic = CASE WHEN ? THEN ? ELSE topic END,
-       position = coalesce(?, position), nsfw = coalesce(?, nsfw) WHERE id = ?`,
+       position = coalesce(?, position), nsfw = coalesce(?, nsfw), allow_files = coalesce(?, allow_files) WHERE id = ?`,
     patch.name ?? null,
     patch.topic !== undefined ? 1 : 0,
     patch.topic ?? null,
     patch.position ?? null,
     patch.nsfw === undefined ? null : patch.nsfw ? 1 : 0,
+    patch.allow_files === undefined ? null : patch.allow_files ? 1 : 0, // #esport-files
     channelId,
   );
   if (patch.nsfw !== undefined) {

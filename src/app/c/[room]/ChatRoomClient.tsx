@@ -13,6 +13,7 @@ import { GroupMenu } from "./GroupMenu";
 import { StickerImg, StickerPicker } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
 import { VoiceRoom } from "./VoiceRoom";
+import { FILE_ACCEPT, FileCard, uploadFile, UploadBar, type Upload } from "./Files";
 import { Icon, IconButton, iconButtonProps } from "@/components/Icon";
 import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
@@ -135,6 +136,10 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const lastRead = useRef(0);
   const stick = useRef(true);
   const fileInput = useRef<HTMLInputElement | null>(null);
+  const docInput = useRef<HTMLInputElement | null>(null);
+  const [upload, setUpload] = useState<Upload | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const hiddenFiles = useMemo(() => new Set(info.filesHiddenFrom), [info.filesHiddenFrom]);
   /** ส่งต่อข้อความ WebSocket ของการโทร/ห้องเสียงให้ component โทร (ใช้ socket เดียวกัน ไม่เปิดเพิ่ม) */
   const bus = useMemo(() => new EventTarget(), []);
   const call = useRef<DirectCallHandle | null>(null);
@@ -347,6 +352,35 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     setBusy(false);
   }
 
+  /** ไฟล์ทั่วไป (#esport-files): ตรวจขนาดก่อน · อัปโหลดมี progress/ยกเลิก · server ตรวจชนิดจริงอีกชั้น */
+  async function attachDoc(file: File) {
+    if (upload) return;
+    if (file.size > info.files.maxBytes) {
+      setStatus(`${u.error}: ${u.safetyErrors.file_too_large}`);
+      return;
+    }
+    try {
+      const key = await uploadFile(
+        info.room,
+        file,
+        (loaded, total) => setUpload((x) => (x ? { ...x, loaded, total } : x)),
+        (xhr) => setUpload({ name: file.name, loaded: 0, total: file.size, xhr }),
+      );
+      sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [key] });
+      setStatus("");
+      stick.current = true;
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      setStatus(code === "aborted" ? u.fileCancelled : `${u.error}: ${u.safetyErrors[code] ?? code}`);
+    }
+    setUpload(null);
+  }
+  function pickDropped(f: File) {
+    if (/^image\/(jpeg|png|webp|gif)$/.test(f.type)) void attach(f);
+    else if (info.files.allowed) void attachDoc(f);
+    else setStatus(u.filesDisabledHere);
+  }
+
   // ห้อง 18+: ผู้ใหญ่ต้องกดยืนยันก่อนเข้า (วัยรุ่นเข้าไม่ได้ตั้งแต่ฝั่ง server)
   if (!nsfwOk) {
     return (
@@ -378,7 +412,31 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
 
   return (
     <div className="chat-wrap">
-    <div className="chat">
+    <div
+      className={dragging ? "chat dragging" : "chat"}
+      onDragOver={(e) => {
+        if (!info.canPost || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragging(false);
+      }}
+      onDrop={(e) => {
+        if (!info.canPost) return;
+        e.preventDefault();
+        setDragging(false);
+        const f = e.dataTransfer.files?.[0];
+        if (f) pickDropped(f);
+      }}
+    >
+      {dragging && (
+        <div className="drop-hint" aria-hidden>
+          <Icon name="paperclip" size={32} />
+          <strong>{u.fileDropHere}</strong>
+          <span>{u.fileTypesHelp.replace("{mb}", String(Math.round(info.files.maxBytes / 1024 / 1024))).replace("{days}", String(info.files.ttlDays))}</span>
+        </div>
+      )}
       <header className="app-top">
         <BackLink href={back} label={u.back} />
         <h1 className="app-title">
@@ -550,7 +608,10 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                       </div>
                     )}
                     {m.sticker_id && stickers.get(m.sticker_id) && <StickerImg s={stickers.get(m.sticker_id)!} label={u.stickerReplay} />}
-                    {m.attachments.map((k) => {
+                    {(m.files ?? []).map((f) => (
+                      <FileCard key={f.key} u={u} f={f} mine={mine} hidden={hiddenFiles.has(m.author_id)} authorName={who(m.author_id)} />
+                    ))}
+                    {m.attachments.filter((k) => !k.startsWith("file/")).map((k) => {
                       const src = mediaSrc(k, info.capabilityMedia);
                       // วัยรุ่นเห็นรูปจากคนไม่รู้จักแบบเบลอ (แตะเพื่อดู)
                       const blur = info.viewerTeen && !trusted.has(m.author_id) && !revealed.has(k);
@@ -622,6 +683,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           <p className="help">{u.cannotPost}</p>
         ) : (
           <>
+            {upload && <UploadBar u={u} up={upload} />}
             {picker && (
               <StickerPicker
                 u={u}
@@ -635,6 +697,25 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             )}
             <form onSubmit={send}>
               <IconButton name={ATTACH_ICON} label={u.attach} disabled={busy} onClick={() => fileInput.current?.click()} />
+              <IconButton
+                name="paperclip"
+                className="clip-btn"
+                label={info.files.allowed ? u.attachFile : u.filesDisabledHere}
+                disabled={!!upload || !info.files.allowed}
+                onClick={() => docInput.current?.click()}
+              />
+              <input
+                ref={docInput}
+                type="file"
+                accept={FILE_ACCEPT}
+                hidden
+                data-testid="file-input"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void attachDoc(f);
+                }}
+              />
               <IconButton name={STICKER_ICON} label={u.stickers} aria-expanded={picker} onClick={() => setPicker((x) => !x)} />
               <input
                 ref={fileInput}
