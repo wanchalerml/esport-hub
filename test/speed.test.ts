@@ -45,3 +45,24 @@ describe("cache session", () => {
     expect(await readSession(env.DB, s.token)).toBeNull();
   });
 });
+
+describe("โหมดอ่านอย่างเดียวช่วงย้าย D1 (#esport-d1-apac)", () => {
+  it("อ่านได้ · เขียนทุกแบบ (run/INSERT…RETURNING/batch) = 503 maintenance", async () => {
+    const u = await mkUser();
+    const st: ReqStats = { d1: 0, d1Ms: 0, reads: new Map(), readonly: true };
+    const db = timeDb(env.DB, st);
+    expect(await db.prepare("SELECT id FROM profiles WHERE id = ?").bind(u).first()).toEqual({ id: u });
+    const err = async (p: () => Promise<unknown>) => {
+      try {
+        await p();
+        return "no_error";
+      } catch (e) {
+        return `${(e as { code?: string }).code}/${(e as { status?: number }).status}`;
+      }
+    };
+    expect(await err(() => db.prepare("UPDATE profiles SET display_name = 'x' WHERE id = ?").bind(u).run())).toBe("maintenance/503");
+    expect(await err(() => db.prepare("INSERT INTO feedback (id, message, created_at) VALUES ('a', 'b', 0) RETURNING id").first())).toBe("maintenance/503");
+    expect(await err(() => db.batch([db.prepare("DELETE FROM profiles WHERE id = ?").bind(u)]))).toBe("maintenance/503");
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM profiles WHERE id = ?").bind(u).first()).toEqual({ n: 1 });
+  });
+});

@@ -20,7 +20,7 @@ export default {
     if (rawEnv.PERF_SQL === "1") (globalThis as { __PERF_SQL?: boolean }).__PERF_SQL = true;
     if (rawEnv.PERF_SQL === "1") console.log("[req]", new URL(request.url).pathname);
     // Server-Timing (#esport-speed): นับเวลา D1 ต่อคำขอ
-    const st: ReqStats = { d1: 0, d1Ms: 0, reads: new Map() };
+    const st: ReqStats = { d1: 0, d1Ms: 0, reads: new Map(), readonly: rawEnv.D1_READONLY === "1" };
     const env: Env = { ...rawEnv, DB: timeDb(rawEnv.DB, st) };
     countRequest(env, ctx);
     const api = await handleApi(request, env);
@@ -31,6 +31,7 @@ export default {
     return out;
   },
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (env.D1_READONLY === "1") return; // ช่วงย้าย D1: ข้ามรอบนี้ (รอบหน้าทำต่อ)
     ctx.waitUntil(runScheduled(env));
   },
 } satisfies ExportedHandler<Env>;

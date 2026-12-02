@@ -317,6 +317,7 @@ export const u: UI = {
   userIdOptional: "user id (ບໍ່ບັງຄັບ)",
   timedOut: "ເຈົ້າຖືກຫ້າມແຊັດຊົ່ວຄາວ",
   safetyErrors: {
+    maintenance: "ກຳລັງຍ້າຍລະບົບ ບັນທຶກບໍ່ໄດ້ຊົ່ວຄາວ ລອງໃໝ່ອີກບໍ່ເທົ່າໃດນາທີ",
     file_type_not_allowed: "ສົ່ງໄຟລ໌ປະເພດນີ້ບໍ່ໄດ້ (ຮັບ PDF, TXT, CSV, Word, Excel, PowerPoint, MP3, M4A · ບໍ່ຮັບມາໂຄຣ/ສະຄຣິບ/zip)",
     file_too_large: "ໄຟລ໌ໃຫຍ່ເກີນກຳນົດ",
     file_daily_limit: "ມື້ນີ້ສົ່ງໄຟລ໌ຄົບໂຄຕາແລ້ວ ລອງໃໝ່ມື້ອື່ນ",
@@ -468,6 +469,8 @@ export const u: UI = {
   lastSeenAgo: "ເຫັນລ່າສຸດ {t}",
   incomingCallFrom: "{name} ກຳລັງໂທຫາທ່ານ",
   openToAnswer: "ຮັບສາຍ",
+  // ───── #esport-d1-apac ─────
+  maintenanceBanner: "ກຳລັງຍ້າຍລະບົບໃຫ້ໄວຂຶ້ນ (ບໍ່ເທົ່າໃດນາທີ) — ອ່ານ ແລະ ແຊັດໄດ້ຕາມປົກກະຕິ ແຕ່ບັນທຶກການຕັ້ງຄ່າ/ໝູ່/ເຊີບເວີໃໝ່ຍັງບໍ່ໄດ້ຊົ່ວຄາວ",
   selectChat: "ເລືອກແຊັດຈາກລາຍການເພື່ອເລີ່ມລົມ",
   aiNeurons: "Workers AI (ແປພາສາ) ມື້ນີ້",
   aiRequests: "ຄັ້ງ",

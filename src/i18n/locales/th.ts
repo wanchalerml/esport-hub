@@ -316,6 +316,7 @@ export const u = {
   userIdOptional: "user id (ไม่บังคับ)",
   timedOut: "คุณถูกปิดเสียงชั่วคราว",
   safetyErrors: {
+    maintenance: "กำลังย้ายระบบ บันทึกไม่ได้ชั่วคราว ลองใหม่อีกไม่กี่นาที",
     file_type_not_allowed: "ไฟล์ชนิดนี้ส่งไม่ได้ (รับ PDF, TXT, CSV, Word, Excel, PowerPoint, MP3, M4A · ไม่รับไฟล์มีมาโคร/สคริปต์/zip)",
     file_too_large: "ไฟล์ใหญ่เกินกำหนด",
     file_daily_limit: "วันนี้ส่งไฟล์ครบโควตาแล้ว ลองใหม่พรุ่งนี้",
@@ -467,6 +468,8 @@ export const u = {
   lastSeenAgo: "เห็นล่าสุด {t}",
   incomingCallFrom: "{name} กำลังโทรหาคุณ",
   openToAnswer: "รับสาย",
+  // ───── #esport-d1-apac ─────
+  maintenanceBanner: "กำลังย้ายระบบให้เร็วขึ้น (ไม่กี่นาที) — อ่านและแชทได้ตามปกติ แต่บันทึกการตั้งค่า/เพื่อน/เซิร์ฟเวอร์ใหม่ยังไม่ได้ชั่วคราว",
   selectChat: "เลือกแชทจากรายการเพื่อเริ่มคุย",
   aiNeurons: "Workers AI (แปลภาษา) วันนี้",
   aiRequests: "ครั้ง",

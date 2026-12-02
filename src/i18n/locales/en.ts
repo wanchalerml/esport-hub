@@ -315,6 +315,7 @@ export const u: UI = {
   userIdOptional: "user id (optional)",
   timedOut: "You are temporarily muted",
   safetyErrors: {
+    maintenance: "Saving is paused while we move servers. Try again in a few minutes.",
     file_type_not_allowed: "This file type isn't allowed (PDF, TXT, CSV, Word, Excel, PowerPoint, MP3, M4A only; no macros, scripts or archives)",
     file_too_large: "File is too large",
     file_daily_limit: "Daily file limit reached. Try again tomorrow",
@@ -466,6 +467,8 @@ export const u: UI = {
   lastSeenAgo: "Last seen {t}",
   incomingCallFrom: "{name} is calling you",
   openToAnswer: "Answer",
+  // ───── #esport-d1-apac ─────
+  maintenanceBanner: "We're moving servers to make the app faster (a few minutes). You can read and chat, but saving settings, friends or new servers is paused.",
   selectChat: "Pick a chat from the list to start talking",
   aiNeurons: "Workers AI (translation) today",
   aiRequests: "requests",

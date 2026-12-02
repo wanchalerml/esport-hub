@@ -17,6 +17,7 @@ import { isPublishedSticker } from "@/server/services/stickers";
 import { deliver, messageRecipients, PUSH_BUDGET, pushKeys } from "@/server/services/push";
 import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
 import { hasPushDevice } from "@/server/services/presence";
+import { timeDb } from "@/server/timing";
 import { blockedHost, loadSafetyLists, maskProfanity } from "@/server/safety/filter";
 import {
   ATTACHMENT_MIME,
@@ -94,6 +95,8 @@ export class ChatRoom extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // ช่วงย้าย D1 (#esport-d1-apac): DO ห้ามเขียน D1 (กัน D1 เก่าเปลี่ยนหลัง export → checksum ไม่ตรง) · secret เปลี่ยน = DO เริ่มใหม่อ่านค่านี้
+    if (env.D1_READONLY === "1") (this as unknown as { env: Env }).env = { ...env, DB: timeDb(env.DB, { d1: 0, d1Ms: 0, readonly: true }) };
     this.sql = ctx.storage.sql;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS messages (
@@ -497,7 +500,10 @@ export class ChatRoom extends DurableObject<Env> {
        ON CONFLICT (user_id, room) DO UPDATE SET last_read_at = excluded.last_read_at`,
     )
       .bind(userId, room, at)
-      .run();
+      .run()
+      .catch((e: { code?: string }) => {
+        if (e.code !== "maintenance") throw e; // ช่วงย้าย D1: ข้าม (อ่านครั้งหน้าบันทึกใหม่)
+      });
   }
 
   // ───────── รูปแนบสำรอง (ไม่มี R2) — ผู้เรียก (router) ตรวจสิทธิ์ห้องแล้ว ─────────
@@ -812,7 +818,9 @@ export class ChatRoom extends DurableObject<Env> {
            ON CONFLICT (callee_id, room) DO UPDATE SET caller_id = excluded.caller_id, call_id = excluded.call_id, video = excluded.video, expires_at = excluded.expires_at`,
         )
           .bind(peer, this.room, userId, msg.callId, video ? 1 : 0, now + RING_TIMEOUT_MS)
-          .run();
+          .run()
+          .catch(() => {});
+        // ช่วงย้าย D1 (อ่านอย่างเดียว) เขียนไม่ได้ = ข้ามแถบสายเข้าหน้าอื่น แต่สาย/push ยังทำงาน
         push = !!pushKeys(this.env) && (await hasPushDevice(this.env.DB, peer));
         if (push) await this.queuePush("call", userId, peer, video ? "video" : "audio");
       }
@@ -1063,6 +1071,11 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   async alarm() {
+    // ช่วงย้าย D1 (อ่านอย่างเดียว · #esport-d1-apac): เลื่อนการเขียน D1 ออกไป 30 วิ (ข้อความในห้องยังส่ง/รับได้ตามปกติ)
+    if (this.env.D1_READONLY === "1") {
+      await this.ctx.storage.setAlarm(Date.now() + 30_000);
+      return;
+    }
     const hadPush = (this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM push_outbox").toArray()[0]?.n ?? 0) > 0;
     await this.sendPushes();
     const due = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'flush_due'").toArray()[0]?.value ?? 0);

@@ -1,0 +1,166 @@
+# ย้าย D1 ไป APAC (#esport-d1-apac · Kelvin เลือก (ข) 2 ธ.ค. 2569) — ฟรีทั้งหมด · ไม่ลบ D1 เก่า (เก็บไว้ rollback ≥ 7 วัน)
+# move:     สร้าง <db>-apac (location apac) → โหมดอ่านอย่างเดียว → export เก่า → import ใหม่ → เทียบทุกตาราง (แถว + sha256)
+#           → ทำเครื่องหมาย cutover → deploy (ci-wrangler-config เลือกตัวใหม่) → smoke → ปิดโหมดอ่านอย่างเดียว
+#           ขั้นไหนพัง = ย้อนกลับเอง (ใช้ D1 เดิม + ปิดโหมดอ่าน) แล้ว fail
+# rollback: ใช้ D1 เดิม (ข้อมูลที่เขียนลงตัวใหม่หลังย้ายจะไม่ตามกลับ — ดูจำนวนแถวใน summary)
+# secrets/vars ของ Worker ไม่แตะ (นอกจาก D1_READONLY ชั่วคราว) · ทำ preview ก่อน production เสมอ
+name: Move D1 to APAC
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Worker"
+        type: choice
+        options: ["preview", "production"]
+        default: "preview"
+      action:
+        description: "move = ย้าย · rollback = กลับไปใช้ D1 เดิม"
+        type: choice
+        options: ["move", "rollback"]
+        default: "move"
+      confirm:
+        description: "พิมพ์ move-d1-<target> (เช่น move-d1-preview)"
+        required: true
+permissions:
+  contents: read
+concurrency:
+  # ไม่ชนกับ deploy ปกติของ Worker เดียวกัน
+  group: ${{ inputs.target == 'production' && 'deploy-production' || 'deploy-preview' }}
+  cancel-in-progress: false
+jobs:
+  move:
+    if: inputs.confirm == format('move-d1-{0}', inputs.target)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TARGET: ${{ inputs.target }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: ตั้งค่า
+        id: c
+        run: |
+          if [ "$TARGET" = production ]; then
+            echo "old=aaiixz-arena" >> "$GITHUB_OUTPUT"; echo "worker=aaiixz-arena" >> "$GITHUB_OUTPUT"
+            echo "envflag=--env production" >> "$GITHUB_OUTPUT"; echo "url=https://arena.aaiixz.com" >> "$GITHUB_OUTPUT"
+            echo "cfgarg=--env production" >> "$GITHUB_OUTPUT"
+          else
+            echo "old=esport-hub" >> "$GITHUB_OUTPUT"; echo "worker=esport-hub-preview" >> "$GITHUB_OUTPUT"
+            echo "envflag=" >> "$GITHUB_OUTPUT"; echo "url=https://esport-hub-preview.wanchalerml7.workers.dev" >> "$GITHUB_OUTPUT"
+            echo "cfgarg=" >> "$GITHUB_OUTPUT"
+          fi
+      - name: เตรียมสคริปต์ช่วย
+        run: |
+          cat > "$RUNNER_TEMP/h.sh" <<'EOS'
+          W="npx wrangler"
+          uuid() { $W d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name===process.argv[1]);console.log(d?d.uuid:"")})' "$1"; }
+          sqlr() { $W d1 execute "$1" --remote --yes --command "$2" > /dev/null; }
+          readonly_on() { printf '1' | $W secret put D1_READONLY --name "$WORKER" > /dev/null; }
+          readonly_off() { $W secret delete D1_READONLY --name "$WORKER" --force > /dev/null 2>&1 || true; }
+          deploy() {
+            git checkout -- wrangler.jsonc
+            node scripts/ci-wrangler-config.mjs $CFGARG
+            $W d1 migrations apply DB --remote $ENVFLAG
+            $W deploy $ENVFLAG > /tmp/deploy.log 2>&1 || { tail -20 /tmp/deploy.log; return 1; }
+            if grep -qi "unexpected fields" /tmp/deploy.log; then echo "::error::wrangler config warning"; return 1; fi
+          }
+          smoke() {
+            sleep 15
+            for p in /api/zones /api/auth/session / /login; do
+              c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$URL$p")
+              echo "- smoke $p → $c" | tee -a "$GITHUB_STEP_SUMMARY"
+              [ "$c" = 200 ] || return 1
+            done
+            st=$(curl -s -o /dev/null -D - "$URL/api/zones" | grep -i '^server-timing:' | tr -d '\r')
+            echo "- Server-Timing /api/zones: ${st#*: }" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          EOS
+          {
+            echo "WORKER=${{ steps.c.outputs.worker }}"; echo "URL=${{ steps.c.outputs.url }}"
+            echo "ENVFLAG=${{ steps.c.outputs.envflag }}"; echo "CFGARG=${{ steps.c.outputs.cfgarg }}"
+            echo "OLD=${{ steps.c.outputs.old }}"; echo "NEW=${{ steps.c.outputs.old }}-apac"
+          } >> "$GITHUB_ENV"
+          pnpm build:cf > /tmp/build.log 2>&1 || { tail -30 /tmp/build.log; exit 1; }
+      - name: rollback
+        if: inputs.action == 'rollback'
+        run: |
+          . "$RUNNER_TEMP/h.sh"
+          echo "### rollback $TARGET → $OLD" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(uuid "$NEW")" ]; then
+            sqlr "$NEW" "CREATE TABLE IF NOT EXISTS _d1_cutover (state TEXT NOT NULL, at INTEGER NOT NULL)"
+            sqlr "$NEW" "INSERT INTO _d1_cutover (state, at) VALUES ('rolled_back', $(date +%s%3N))"
+          fi
+          deploy
+          readonly_off
+          smoke
+      - name: move
+        if: inputs.action == 'move'
+        run: |
+          set -e
+          . "$RUNNER_TEMP/h.sh"
+          echo "### move $TARGET: $OLD → $NEW (apac)" | tee -a "$GITHUB_STEP_SUMMARY"
+          OLD_ID=$(uuid "$OLD"); [ -n "$OLD_ID" ] || { echo "::error::ไม่พบ $OLD"; exit 1; }
+          NEW_ID=$(uuid "$NEW")
+          if [ -n "$NEW_ID" ]; then
+            st=$($W d1 execute "$NEW" --remote --json --command "SELECT state FROM _d1_cutover ORDER BY at DESC LIMIT 1" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].results[0].state)}catch{console.log("")}})')
+            [ "$st" = done ] && { echo "::error::$TARGET ย้ายไปแล้ว ($NEW ใช้งานอยู่) — ไม่ทำซ้ำ"; exit 1; }
+            # ตัวใหม่ที่ค้างจากรอบก่อน (ยังไม่เคยใช้จริง หรือถูก rollback) = ล้างตารางให้ว่างก่อน import
+            tables=$($W d1 execute "$NEW" --remote --json --command "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].results.map(r=>r.name).join(" ")))')
+            if [ -n "$tables" ]; then
+              sqlstmt="PRAGMA defer_foreign_keys = on;"; for t in $tables; do sqlstmt="$sqlstmt DROP TABLE IF EXISTS \"$t\";"; done
+              sqlr "$NEW" "$sqlstmt"
+              echo "- ล้างตาราง $NEW ที่ค้างจากรอบก่อน" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            $W d1 create "$NEW" --location apac > /dev/null
+            NEW_ID=$(uuid "$NEW")
+          fi
+          loc=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$NEW_ID" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).result?.running_in_region??"?"))')
+          echo "- D1 ใหม่: \`$NEW\` id \`$NEW_ID\` · primary **$loc**" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "NEW_ID=$NEW_ID" >> "$GITHUB_ENV"; echo "OLD_ID=$OLD_ID" >> "$GITHUB_ENV"
+
+          rollback() {
+            echo "::error::$1 → ย้อนกลับใช้ D1 เดิม" ; echo "- ❌ $1 → ย้อนกลับ" | tee -a "$GITHUB_STEP_SUMMARY"
+            sqlr "$NEW" "CREATE TABLE IF NOT EXISTS _d1_cutover (state TEXT NOT NULL, at INTEGER NOT NULL)" || true
+            sqlr "$NEW" "INSERT INTO _d1_cutover (state, at) VALUES ('rolled_back', $(date +%s%3N))" || true
+            deploy || true
+            readonly_off
+            exit 1
+          }
+
+          # ── เริ่มโหมดอ่านอย่างเดียว ──
+          T0=$(date +%s)
+          readonly_on
+          echo "- $(date -u +%H:%M:%S) UTC เปิดโหมดอ่านอย่างเดียว" | tee -a "$GITHUB_STEP_SUMMARY"
+          sleep 20   # ให้ version ใหม่ (มี D1_READONLY) ขึ้นครบทุก colo + DO เริ่มใหม่
+          $W d1 export "$OLD" --remote --output "$RUNNER_TEMP/dump.sql" > /dev/null || rollback "export ไม่สำเร็จ"
+          echo "- export $(wc -c < "$RUNNER_TEMP/dump.sql") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          $W d1 execute "$NEW" --remote --yes --file "$RUNNER_TEMP/dump.sql" > /tmp/import.log 2>&1 || { tail -5 /tmp/import.log; rollback "import ไม่สำเร็จ"; }
+          rm -f "$RUNNER_TEMP/dump.sql"
+          node scripts/d1-compare.mjs "$OLD_ID" "$NEW_ID" || rollback "ข้อมูลไม่ตรง"
+          sqlr "$NEW" "CREATE TABLE IF NOT EXISTS _d1_cutover (state TEXT NOT NULL, at INTEGER NOT NULL)"
+          sqlr "$NEW" "INSERT INTO _d1_cutover (state, at) VALUES ('done', $(date +%s%3N))"
+          deploy || rollback "deploy ไม่สำเร็จ"
+          grep -q "$NEW" wrangler.jsonc || rollback "config ไม่ได้ชี้ D1 ใหม่"
+          smoke || rollback "smoke ไม่ผ่าน"
+          readonly_off
+          T1=$(date +%s)
+          echo "- $(date -u +%H:%M:%S) UTC ปิดโหมดอ่านอย่างเดียว · **หยุดบันทึก $((T1 - T0)) วินาที**" | tee -a "$GITHUB_STEP_SUMMARY"
+          sleep 10
+          smoke || echo "::warning::smoke หลังปิดโหมดอ่านไม่ผ่าน — ตรวจด่วน (ยังไม่ย้อนกลับอัตโนมัติเพราะอาจมีข้อมูลใหม่แล้ว)"
+      - name: ตรวจ secrets/vars ครบ
+        if: always()
+        run: |
+          out=$(npx wrangler secret list --name "$WORKER" 2>/dev/null || true)
+          for k in VAPID_PRIVATE_KEY VAPID_PUBLIC_KEY VAPID_SUBJECT; do
+            printf '%s' "$out" | grep -q "$k" && echo "- $k ✅" || echo "- $k ❌ หาย"
+          done | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '%s' "$out" | grep -q D1_READONLY && echo "- ⚠️ D1_READONLY ยังค้าง" | tee -a "$GITHUB_STEP_SUMMARY" || echo "- D1_READONLY ไม่ค้าง ✅" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -317,6 +317,7 @@ export const u: UI = {
   userIdOptional: "用户 ID（选填）",
   timedOut: "你已被暂时禁言",
   safetyErrors: {
+    maintenance: "服务器迁移中，暂时无法保存，请几分钟后再试。",
     file_type_not_allowed: "不允许此文件类型（仅限 PDF、TXT、CSV、Word、Excel、PowerPoint、MP3、M4A；不接受宏、脚本或压缩包）",
     file_too_large: "文件过大",
     file_daily_limit: "已达今日文件上限，请明天再试",
@@ -468,6 +469,8 @@ export const u: UI = {
   lastSeenAgo: "最后在线 {t}",
   incomingCallFrom: "{name} 正在呼叫你",
   openToAnswer: "接听",
+  // ───── #esport-d1-apac ─────
+  maintenanceBanner: "正在迁移服务器以提升速度（几分钟）。可以正常阅读和聊天，但暂时无法保存设置、好友或新服务器。",
   selectChat: "从列表中选择一个聊天开始对话",
   aiNeurons: "Workers AI（翻译）今日",
   aiRequests: "次",

@@ -3,6 +3,7 @@
  * ห่อ D1 ด้วย Proxy นับเวลาเฉพาะ first/all/run/raw/batch/exec (ไม่แตะผลลัพธ์/สิทธิ์)
  * ดูได้ใน DevTools → Network → Timing หรือ `curl -sI` (ไม่มีข้อมูลผู้ใช้ใน header)
  */
+import { AppError } from "./errors";
 export interface ReqStats {
   d1: number;
   d1Ms: number;
@@ -10,6 +11,12 @@ export interface ReqStats {
   dedup?: number;
   /** cache อ่านซ้ำเฉพาะในคำขอนี้ · เขียนอะไรก็ตาม = ล้าง (ไม่ข้ามคำขอ ไม่ข้ามผู้ใช้) */
   reads?: Map<string, Promise<unknown>>;
+  /** โหมดอ่านอย่างเดียวช่วงย้าย D1 (#esport-d1-apac): เขียน = 503 maintenance */
+  readonly?: boolean;
+}
+
+function blockWrite(st: ReqStats) {
+  if (st.readonly) throw new AppError("maintenance", 503);
 }
 
 const TIMED = new Set(["first", "all", "run", "raw"]);
@@ -50,6 +57,7 @@ function timeStmt<T extends object>(stmt: T, st: ReqStats, sql: string, params: 
         }
         // เขียน = ล้าง cache อ่านของคำขอนี้ (อ่านหลังเขียนต้องเห็นค่าใหม่)
         return (...a: unknown[]) => {
+          if (prop === "run" || !READ_ONLY.test(sql)) blockWrite(st);
           st.reads?.clear();
           return run(...a);
         };
@@ -71,6 +79,7 @@ export function timeDb(db: D1Database, st: ReqStats): D1Database {
         };
       if (prop === "batch" || prop === "exec") {
         return async (...a: unknown[]) => {
+          blockWrite(st);
           st.reads?.clear();
           const t = performance.now();
           try {

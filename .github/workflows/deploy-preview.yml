@@ -38,7 +38,7 @@ jobs:
         run: node scripts/ci-wrangler-config.mjs
       - if: steps.s.outputs.skip != '1'
         name: D1 migrations
-        run: npx wrangler d1 migrations apply esport-hub --remote
+        run: npx wrangler d1 migrations apply DB --remote
       - if: steps.s.outputs.skip != '1'
         name: Deploy
         run: |

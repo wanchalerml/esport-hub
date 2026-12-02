@@ -12,12 +12,30 @@ const BUCKET = prod ? "aaiixz-arena-media" : "esport-hub-media";
 const wr = (...args) => execFileSync("npx", ["wrangler", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const summary = (line) => process.env.GITHUB_STEP_SUMMARY && appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + "\n");
 
-const findDb = () => JSON.parse(wr("d1", "list", "--json")).find((d) => d.name === DB_NAME);
-let db = findDb();
+const list = () => JSON.parse(wr("d1", "list", "--json"));
+const findDb = (name) => list().find((d) => d.name === name);
+
+/**
+ * ย้าย D1 ไป APAC (#esport-d1-apac): ถ้ามี `<ชื่อ>-apac` ที่ workflow "Move D1 to APAC" ตรวจครบแล้ว (ตาราง _d1_cutover state=done)
+ * → ใช้ตัวใหม่ · ย้อนกลับ = state อื่น → กลับไปใช้ตัวเดิม (ไม่ลบตัวไหนเลย)
+ */
+function cutoverDone(name) {
+  try {
+    const out = JSON.parse(wr("d1", "execute", name, "--remote", "--json", "--command", "SELECT state FROM _d1_cutover ORDER BY at DESC LIMIT 1"));
+    return out?.[0]?.results?.[0]?.state === "done";
+  } catch {
+    return false; // ยังไม่มีตาราง = ยังไม่ย้าย
+  }
+}
+const APAC = `${DB_NAME}-apac`;
+const apac = findDb(APAC);
+const useName = apac && cutoverDone(APAC) ? APAC : DB_NAME;
+let db = findDb(useName);
 if (!db) {
-  console.log(`creating D1 ${DB_NAME}`);
-  wr("d1", "create", DB_NAME);
-  db = findDb();
+  // สร้างใหม่ = APAC เสมอ (ผู้ใช้หลักอยู่ไทย/ลาว)
+  console.log(`creating D1 ${useName} (location apac)`);
+  wr("d1", "create", useName, "--location", "apac");
+  db = findDb(useName);
 }
 if (!db?.uuid) throw new Error("D1 database not found after create");
 
@@ -33,12 +51,12 @@ const cfg = readFileSync("wrangler.jsonc", "utf8");
 const cut = cfg.indexOf('"env": {');
 let [head, tail] = cut < 0 ? [cfg, ""] : [cfg.slice(0, cut), cfg.slice(cut)];
 const patch = (part) => {
-  part = part.replace(/("database_name":\s*"[^"]+",\s*"database_id":\s*)"[^"]*"/, `$1"${db.uuid}"`);
+  part = part.replace(/"database_name":\s*"[^"]+",\s*"database_id":\s*"[^"]*"/, `"database_name": "${useName}", "database_id": "${db.uuid}"`);
   if (hasBucket) part = part.replace(/"r2_buckets":\s*\[\]/, `"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "${BUCKET}" }]`);
   return part;
 };
 if (prod) tail = patch(tail);
 else head = patch(head);
 writeFileSync("wrangler.jsonc", head + tail);
-console.log(`${prod ? "production" : "preview"}: D1 ${DB_NAME} = ${db.uuid} · R2 ${hasBucket ? "on" : "off"}`);
-summary(`- ${prod ? "production" : "preview"} · D1: \`${DB_NAME}\` · R2: ${hasBucket ? "เปิด" : "ยังไม่เปิด (รูป/สติกเกอร์ปิดอยู่)"}`);
+console.log(`${prod ? "production" : "preview"}: D1 ${useName} = ${db.uuid} · R2 ${hasBucket ? "on" : "off"}`);
+summary(`- ${prod ? "production" : "preview"} · D1: \`${useName}\` · R2: ${hasBucket ? "เปิด" : "ยังไม่เปิด (รูป/สติกเกอร์ปิดอยู่)"}`);

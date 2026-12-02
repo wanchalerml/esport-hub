@@ -4,6 +4,8 @@ import type { ChatRoom } from "@/realtime/chat-room";
 export interface Env {
   /** dev: พิมพ์ SQL ทุกคำขอ (วัดความเร็ว) */
   PERF_SQL?: string;
+  /** "1" = โหมดอ่านอย่างเดียวช่วงย้าย D1 (ตั้ง/ลบโดย workflow Move D1 to APAC เท่านั้น) */
+  D1_READONLY?: string;
   DB: D1Database;
   CHAT_ROOM: DurableObjectNamespace<ChatRoom>;
   /** R2 (ไม่บังคับ: ถ้ายังไม่เปิด R2 ฟีเจอร์รูป/สติกเกอร์จะปิด) */

@@ -317,6 +317,7 @@ export const u: UI = {
   userIdOptional: "user id (선택)",
   timedOut: "일시적으로 채팅이 금지되었어요",
   safetyErrors: {
+    maintenance: "서버 이전 중이라 잠시 저장할 수 없어요. 몇 분 후 다시 시도해 주세요.",
     file_type_not_allowed: "허용되지 않는 파일 형식입니다 (PDF, TXT, CSV, Word, Excel, PowerPoint, MP3, M4A만 가능, 매크로·스크립트·압축 파일 불가)",
     file_too_large: "파일이 너무 큽니다",
     file_daily_limit: "오늘 파일 한도에 도달했습니다. 내일 다시 시도하세요",
@@ -468,6 +469,8 @@ export const u: UI = {
   lastSeenAgo: "마지막 접속 {t}",
   incomingCallFrom: "{name}님이 전화하고 있어요",
   openToAnswer: "받기",
+  // ───── #esport-d1-apac ─────
+  maintenanceBanner: "앱을 더 빠르게 하기 위해 서버를 옮기는 중이에요(몇 분). 읽기와 채팅은 되지만 설정·친구·새 서버 저장은 잠시 멈춰요.",
   selectChat: "목록에서 채팅을 선택해 대화를 시작하세요",
   aiNeurons: "Workers AI(번역) 오늘",
   aiRequests: "회",

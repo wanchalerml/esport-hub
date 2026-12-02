@@ -47,7 +47,7 @@ jobs:
           node -e 'const fs=require("fs");const f="wrangler.jsonc";let s=fs.readFileSync(f,"utf8");const i=s.indexOf("\"env\": {");s=s.slice(0,i)+s.slice(i).replace(/"triggers":\s*\{\s*"crons":\s*\[[^\]]*\]\s*\},?/,"\"triggers\": { \"crons\": [] },");fs.writeFileSync(f,s)'
           echo "- cron: ปิด (เลือก off)" >> "$GITHUB_STEP_SUMMARY"
       - name: D1 migrations
-        run: npx wrangler d1 migrations apply aaiixz-arena --remote --env production
+        run: npx wrangler d1 migrations apply DB --remote --env production
       - name: Deploy
         run: |
           npx wrangler deploy --env production 2>&1 | tee deploy.log
