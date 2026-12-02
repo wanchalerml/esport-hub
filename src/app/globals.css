@@ -508,3 +508,12 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
   display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 999px; background: var(--card);
   border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 14px; max-width: calc(100vw - 32px); }
 @media (min-width: 1024px) { .update-toast { bottom: 24px; } }
+
+/* #esport-call-quality: ตัวบอกสัญญาณในสาย (ดี/พอใช้/อ่อน) */
+.call-quality { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; font-size: 13px; }
+.call-quality .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.call-quality .bars i { width: 3px; border-radius: 1px; background: currentColor; opacity: .3; }
+.call-quality .bars i:nth-child(1) { height: 4px; } .call-quality .bars i:nth-child(2) { height: 8px; } .call-quality .bars i:nth-child(3) { height: 12px; }
+.call-quality.q-good { color: #3ddc84; } .call-quality.q-good .bars i { opacity: 1; }
+.call-quality.q-fair { color: #ffc24b; } .call-quality.q-fair .bars i:nth-child(-n+2) { opacity: 1; }
+.call-quality.q-weak { color: #ff6b6b; } .call-quality.q-weak .bars i:nth-child(1) { opacity: 1; }

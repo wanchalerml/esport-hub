@@ -5,6 +5,7 @@
  * - สถานะห้อง (ใครอยู่/track ไหน) มาทาง WebSocket ของห้องเดิม · คุยกับ SFU ผ่าน /api/calls/voice/* (secret อยู่ฝั่ง server)
  */
 import { canShareScreen } from "@/lib/install";
+import { audioConstraints, dataSaverOn, tuneSender } from "@/lib/call-quality";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
@@ -101,7 +102,8 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
         for (const k of [...pulled.current.keys()]) if (!live.has(k)) pulled.current.delete(k);
         setTiles((ts) => ts.filter((t) => t.userId === me || live.has(t.key)));
         if (fresh.length === 0) return;
-        const rid = st.videoTiles > 4 ? "l" : "h";
+        // ชั้นที่พอดี (#esport-call-quality): จอเยอะ/ประหยัดเน็ต/ไม่ได้ดูอยู่ = ชั้นเล็ก · จอน้อย = ชั้นเต็ม (≤360p ง3)
+        const rid = st.videoTiles > 4 || dataSaverOn() || document.visibilityState === "hidden" ? "l" : "h";
         const res = await post<{ requiresImmediateRenegotiation?: boolean; sessionDescription?: RTCSessionDescriptionInit; tracks?: { trackName: string; mid?: string }[] }>("pull", {
           room,
           sessionId: session.current,
@@ -139,6 +141,19 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
     serial(async () => {
       const p = pc.current!;
       const tr = p.addTransceiver(track, { direction: "sendonly", sendEncodings: encodings });
+      // เสียง priority สูง · กล้องลดความละเอียดก่อนเฟรม · แชร์จอคงความคม (ไม่แตะ encodings simulcast)
+      {
+        const prm = tr.sender.getParameters() as RTCRtpSendParameters & { degradationPreference?: string };
+        if (kind !== "audio") {
+          prm.degradationPreference = kind === "screen" ? "maintain-resolution" : "maintain-framerate";
+          try {
+            track.contentHint = kind === "screen" ? "detail" : "motion";
+          } catch {
+            // ไม่รองรับ
+          }
+          await tr.sender.setParameters(prm).catch(() => {});
+        } else await tuneSender(tr.sender, { maxBitrate: encodings?.[0]?.maxBitrate });
+      }
       const offer = await p.createOffer();
       await p.setLocalDescription(offer);
       const trackName = `${me}:${kind}:${crypto.randomUUID().slice(0, 8)}`;
@@ -178,7 +193,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
   async function join() {
     setErr(null);
     try {
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints() });
       const j = await post<{ sessionId: string; state: VoiceState; config: CallConfig & { videoCapped: boolean } }>("join", { room });
       session.current = j.sessionId;
       cfg.current = j.config;
@@ -233,7 +248,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
     try {
       const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: c.camera.width }, height: { ideal: c.camera.height }, frameRate: { max: c.camera.frameRate } } });
       await publish(s.getVideoTracks()[0], "video", [
-        { rid: "h", maxBitrate: c.camera.maxBitrate },
+        { rid: "h", maxBitrate: dataSaverOn() ? Math.min(c.camera.maxBitrate, 300_000) : c.camera.maxBitrate },
         { rid: "l", scaleResolutionDownBy: 2, maxBitrate: c.simulcastLowBitrate },
       ]);
       setCam(true);

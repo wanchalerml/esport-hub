@@ -11,6 +11,11 @@ import type { UI } from "@/i18n/ui";
 import type { CallSignal, ServerMsg } from "@/realtime/protocol";
 import { Icon } from "@/components/Icon";
 import { PHONE_ICON } from "@/lib/icon-style";
+import { AUDIO_KBPS, AUDIO_SAVER_KBPS, audioConstraints, createLinkMeter, createVideoGuard, dataSaverOn, preferCodecs, tuneOpus, tuneSender, videoCaps, type Quality } from "@/lib/call-quality";
+
+const QUALITY_EVERY_MS = 2000;
+/** E2E เท่านั้น: วัดตัวเลข "ก่อน" (ค่าเดิม) เทียบกับ "หลัง" ในเบราว์เซอร์เดียวกัน */
+const qualityOff = () => !!(globalThis as { __callQualityOff?: boolean }).__callQualityOff;
 
 const STATS_EVERY_MS = 5 * 60_000;
 
@@ -76,6 +81,37 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   /** รอสาย ~30 วิ แล้ววางเอง = การ์ด "ไม่มีผู้รับสาย" (#esport-call-offline) */
   const ringTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [ringNote, setRingNote] = useState<string | null>(null);
+  // คุณภาพสาย (#esport-call-quality): ตัวบอกสัญญาณ · ภาพปิดชั่วคราวเมื่อเน็ตแย่มาก · ประหยัดเน็ต · อีกฝั่งไม่ได้ดู = ลดภาพ
+  const [quality, setQuality] = useState<Quality | null>(null);
+  const [videoPaused, setVideoPaused] = useState(false);
+  const qTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const saver = useRef(false);
+  const peerViewing = useRef(true);
+  const lastCaps = useRef("");
+  const relayOnly = useRef(false);
+  const lastLink = useRef<{ relay: boolean; paused: boolean; codec: string | null }>({ relay: false, paused: false, codec: null });
+  /** SDP ที่ส่งให้อีกฝั่ง: ขอ Opus FEC/DTX/บิตเรตเสียงพูด (fmtp = สิ่งที่ฝั่งเราอยากรับ) */
+  const wire = (sdp: string | undefined) => (qualityOff() ? sdp ?? "" : tuneOpus(sdp ?? "", saver.current ? AUDIO_SAVER_KBPS : AUDIO_KBPS));
+
+  /** ปรับภาพตามเส้นทาง (P2P ≤720p · TURN 360p ง3) + ประหยัดเน็ต + อีกฝั่งดูอยู่ไหม + เน็ตแย่มาก */
+  const applyVideo = useCallback(async (relayNow: boolean, paused: boolean, codec: string | null = null) => {
+    const p = pc.current;
+    const sender = p?.getSenders().find((x) => x.track?.kind === "video");
+    if (!sender?.track) return;
+    const screen = shareTracks.current.includes(sender.track);
+    const caps = videoCaps({ relay: relayNow || relayOnly.current || !!(window as unknown as { __force360?: boolean }).__force360, saver: saver.current, codec }); // __force360 = E2E เทียบที่คุณภาพเท่ากัน
+    const viewing = peerViewing.current;
+    const key = `${screen}|${caps.height}|${caps.maxBitrate}|${viewing}|${paused}`;
+    if (key === lastCaps.current) return;
+    lastCaps.current = key;
+    if (!screen) await sender.track.applyConstraints({ width: { ideal: caps.width }, height: { ideal: caps.height }, frameRate: { max: caps.frameRate } }).catch(() => {});
+    await tuneSender(sender, {
+      screen,
+      maxBitrate: !viewing ? 100_000 : screen ? 1_200_000 : caps.maxBitrate,
+      scaleDown: !viewing && !screen ? 4 : undefined,
+      active: !paused,
+    });
+  }, []);
 
   const report = useCallback(async (send = true) => {
     if (!pc.current) return;
@@ -99,6 +135,13 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       setRingNote(null);
       if (statsTimer.current) clearInterval(statsTimer.current);
       if (uiTimer.current) clearInterval(uiTimer.current);
+      if (qTimer.current) clearInterval(qTimer.current);
+      qTimer.current = null;
+      setQuality(null);
+      setVideoPaused(false);
+      lastCaps.current = "";
+      peerViewing.current = true;
+      relayOnly.current = false;
       for (const t of shareTracks.current) t.stop();
       shareTracks.current = [];
       setSharing(false);
@@ -121,8 +164,11 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   );
 
   const getMedia = async (withVideo: boolean) => {
-    const cfg = withVideo ? { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24 } } : false;
-    local.current = await navigator.mediaDevices.getUserMedia({ audio: true, video: cfg });
+    saver.current = dataSaverOn();
+    // เริ่มที่ 360p (ยังไม่รู้เส้นทาง) → ต่อตรง P2P ได้ค่อยขยับขึ้น 720p
+    const c = videoCaps({ relay: true, saver: saver.current });
+    const cfg = withVideo ? { width: { ideal: c.width }, height: { ideal: c.height }, frameRate: { ideal: c.frameRate } } : false;
+    local.current = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: cfg });
     if (localVideo.current) localVideo.current.srcObject = local.current;
   };
 
@@ -132,14 +178,18 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const { iceServers, forceRelay } = (await res.json()) as { iceServers: RTCIceServer[]; forceRelay?: boolean };
     const p = new RTCPeerConnection({ iceServers, iceTransportPolicy: forceRelay ? "relay" : "all" });
     pc.current = p;
+    relayOnly.current = !!forceRelay;
+    if ((window as unknown as { __callStats?: unknown[] }).__callStats) (window as unknown as { __callPc?: RTCPeerConnection }).__callPc = p; // E2E
     for (const t of local.current?.getTracks() ?? []) {
       const sender = p.addTrack(t, local.current!);
-      if (t.kind === "video") {
-        const params = sender.getParameters();
-        params.encodings = [{ maxBitrate: 500_000 }]; // 360p ฟรี
-        void sender.setParameters(params).catch(() => {});
+      if (qualityOff()) {
+        if (t.kind === "video") await sender.setParameters({ ...sender.getParameters(), encodings: [{ maxBitrate: 500_000 }] }).catch(() => {});
+        continue;
       }
+      // เสียง priority สูง · ภาพเริ่ม 360p/500k (ง3) จนรู้ว่าต่อตรง
+      await tuneSender(sender, t.kind === "audio" ? { maxBitrate: (saver.current ? AUDIO_SAVER_KBPS : AUDIO_KBPS) * 1000 } : { maxBitrate: videoCaps({ relay: true, saver: saver.current }).maxBitrate });
     }
+    if (!qualityOff()) await preferCodecs(p);
     p.onicecandidate = (e) => sendWs({ t: "call", action: "signal", callId: callId.current, data: { candidate: e.candidate?.toJSON() ?? null } });
     p.ontrack = (e) => {
       if (e.track.kind === "video") {
@@ -154,6 +204,21 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         void report();
         if (!statsTimer.current) statsTimer.current = setInterval(() => void report(), STATS_EVERY_MS);
         if (!uiTimer.current) uiTimer.current = setInterval(() => void report(false), 5000);
+        if (!qTimer.current) {
+          const measure = createLinkMeter();
+          const guard = createVideoGuard();
+          qTimer.current = setInterval(() => {
+            void measure(p).then((st) => {
+              if (!st) return;
+              setQuality(st.quality);
+              const paused = guard(st.quality);
+              setVideoPaused(paused);
+              lastLink.current = { relay: st.relay, paused, codec: st.videoCodec };
+              if (!qualityOff()) void applyVideo(st.relay, paused, st.videoCodec);
+              (window as unknown as { __callStats?: unknown[] }).__callStats?.push(st); // E2E อ่านตัวเลข
+            });
+          }, (window as unknown as { __qualityMs?: number }).__qualityMs ?? QUALITY_EVERY_MS);
+        }
       }
       if (p.connectionState === "failed") void cleanup(u.callEnded);
     };
@@ -168,15 +233,40 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       for (const c of pending.current) await p.addIceCandidate(c).catch(() => {});
       pending.current = [];
       if (data.sdp.type === "offer") {
+        if (!qualityOff()) await preferCodecs(p);
         const ans = await p.createAnswer();
         await p.setLocalDescription(ans);
-        sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "answer", sdp: ans.sdp } } });
+        sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "answer", sdp: wire(ans.sdp) } } });
       }
+    } else if (data.view) {
+      // อีกฝั่งพับจอ/ไม่ได้ดู = ลดภาพที่ส่ง (ประหยัดเน็ตทั้งสองฝั่ง) · กลับมาดู = คืนความคม
+      peerViewing.current = data.view === "on";
+      lastCaps.current = "";
+      void applyVideo(lastLink.current.relay, lastLink.current.paused, lastLink.current.codec);
     } else if (data.candidate) {
       if (p.remoteDescription) await p.addIceCandidate(data.candidate).catch(() => {});
       else pending.current.push(data.candidate);
     }
-  }, [sendWs]);
+  }, [sendWs, applyVideo]);
+
+  // พับจอ/สลับแอป/หน้าต่างเล็กมาก = บอกอีกฝั่งให้ลดภาพที่ส่งมา (เราไม่ได้ดู) · กลับมา = คืน
+  useEffect(() => {
+    if (phase !== "active") return;
+    let last = "on";
+    const tell = () => {
+      const small = window.innerWidth * window.innerHeight < 200 * 150;
+      const v = document.visibilityState === "hidden" || small ? "off" : "on";
+      if (v === last) return;
+      last = v;
+      sendWs({ t: "call", action: "signal", callId: callId.current, data: { view: v } });
+    };
+    document.addEventListener("visibilitychange", tell);
+    window.addEventListener("resize", tell);
+    return () => {
+      document.removeEventListener("visibilitychange", tell);
+      window.removeEventListener("resize", tell);
+    };
+  }, [phase, sendWs]);
 
   useEffect(() => {
     const h = (e: Event) => {
@@ -234,7 +324,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           if (!p) return;
           const offer = await p.createOffer();
           await p.setLocalDescription(offer);
-          sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "offer", sdp: offer.sdp } } });
+          sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "offer", sdp: wire(offer.sdp) } } });
         })();
       } else if (m.action === "signal") void onSignal(m.data);
       else if (m.action === "decline" || m.action === "hangup") void cleanup(u.callEnded);
@@ -272,7 +362,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const renegotiate = async (p: RTCPeerConnection) => {
     const offer = await p.createOffer();
     await p.setLocalDescription(offer);
-    sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "offer", sdp: offer.sdp } } });
+    sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "offer", sdp: wire(offer.sdp) } } });
   };
 
   const stopShare = async () => {
@@ -280,7 +370,10 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     for (const t of shareTracks.current) t.stop();
     if (p) {
       const vs = p.getSenders().find((x) => x.track && shareTracks.current.includes(x.track));
-      if (camBefore.current && vs) await vs.replaceTrack(camBefore.current).catch(() => {});
+      if (camBefore.current && vs) {
+        await vs.replaceTrack(camBefore.current).catch(() => {});
+        lastCaps.current = "";
+      }
       else {
         for (const x of p.getSenders()) if (x.track && shareTracks.current.includes(x.track)) p.removeTrack(x);
         await renegotiate(p).catch(() => {});
@@ -309,11 +402,11 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       if (camSender) {
         camBefore.current = camSender.track;
         await camSender.replaceTrack(v);
+        lastCaps.current = "";
+        await tuneSender(camSender, { screen: true, maxBitrate: 1_200_000 }); // ตัวหนังสือคม
       } else {
         const sender = p.addTrack(v, s);
-        const params = sender.getParameters();
-        params.encodings = [{ maxBitrate: 1_200_000 }];
-        void sender.setParameters(params).catch(() => {});
+        await tuneSender(sender, { screen: true, maxBitrate: 1_200_000 });
         needNego = true;
       }
       if (a) {
@@ -367,6 +460,14 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
         {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${u.dataUsed} ${usedMb} MB`}
         {sharing && ` · ${u.sharingScreen}`}
+        {phase === "active" && quality && (
+          <span className={`call-quality q-${quality}`} data-quality={quality} title={u.callQualityTitle}>
+            <span className="bars" aria-hidden><i /><i /><i /></span>
+            {u.callQuality[quality]}
+          </span>
+        )}
+        {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
+        {phase === "active" && saver.current && <span className="help"> · {u.dataSaverOnNote}</span>}
         {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
         {phase === "active" && !canShareScreen() && <span className="help"> · {u.screenDesktopOnly}</span>}
       </p>
