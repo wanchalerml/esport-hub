@@ -455,6 +455,9 @@ export const u = {
   // ───── #esport-realtime ─────
   sending: "กำลังส่ง…",
   sendFailedRetry: "ส่งไม่สำเร็จ · แตะเพื่อส่งใหม่",
+  groupCall: "โทรกลุ่ม",
+  groupCallLive: "สายกลุ่มกำลังคุย ({n} คน) · แตะเพื่อเข้า",
+  voiceLive: "ห้องเสียงมีคนอยู่ ({n} คน) · แตะเพื่อเข้า",
   selectChat: "เลือกแชทจากรายการเพื่อเริ่มคุย",
   aiNeurons: "Workers AI (แปลภาษา) วันนี้",
   aiRequests: "ครั้ง",

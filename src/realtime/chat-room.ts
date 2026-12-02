@@ -183,6 +183,9 @@ export class ChatRoom extends DurableObject<Env> {
     server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1", hidden: request.headers.get("x-eh-hidden") === "1", at: Date.now() } satisfies SocketState);
     this.send(server, { t: "hello", room, history: this.history(null), online: this.online() });
     this.broadcast({ t: "presence", online: this.online() });
+    // ห้องเสียง/สายกลุ่มกำลังคุย → แถบ "แตะเพื่อเข้า" ขึ้นทันทีที่เปิดห้อง
+    const vs = this.voiceState();
+    if (vs.participants.length) this.send(server, { t: "voice", state: vs });
     // เปิดแอปจากแจ้งเตือนสายเข้า → เด้งหน้ารับสายทันที
     const c = this.getCall();
     if (c && c.state === "ringing" && c.callee === userId) {
@@ -684,6 +687,7 @@ export class ChatRoom extends DurableObject<Env> {
       this.rememberVoiceLeft(userId);
       this.sql.exec("DELETE FROM voice WHERE user_id = ?", userId);
       this.broadcast({ t: "voice", state: this.voiceState() });
+      this.groupCallMaybeEnded();
     }
   }
 
@@ -837,8 +841,10 @@ export class ChatRoom extends DurableObject<Env> {
 
   async voiceJoin(room: string, userId: string, sessionId: string): Promise<VoiceState> {
     this.ensureRoom(room);
-    if (!room.startsWith("channel:")) throw new Error("voice_channel_only");
+    // ห้องเซิร์ฟเวอร์ + แชทกลุ่ม (#esport-ring-groupcall) · DM 1:1 ใช้สาย P2P/TURN เดิม (Worker ตรวจ is_group แล้ว)
+    if (!room.startsWith("channel:") && !room.startsWith("dm:")) throw new Error("voice_channel_only");
     await this.authorize(userId);
+    const wasEmpty = this.voiceState().participants.length === 0;
     this.sql.exec(
       "INSERT INTO voice (user_id, session_id, joined_at, tracks) VALUES (?, ?, ?, '[]') ON CONFLICT (user_id) DO UPDATE SET session_id = excluded.session_id, joined_at = excluded.joined_at, tracks = '[]'",
       userId,
@@ -847,6 +853,10 @@ export class ChatRoom extends DurableObject<Env> {
     );
     const st = this.voiceState();
     this.broadcast({ t: "voice", state: st });
+    if (room.startsWith("dm:")) {
+      if (wasEmpty) await this.ringGroup(userId);
+      else this.markGroupAnswered(userId);
+    }
     return st;
   }
 
@@ -895,7 +905,56 @@ export class ChatRoom extends DurableObject<Env> {
     this.sql.exec("DELETE FROM voice WHERE user_id = ?", userId);
     const st = this.voiceState();
     this.broadcast({ t: "voice", state: st });
+    this.groupCallMaybeEnded();
     return st;
+  }
+
+  // ───────── โทรกลุ่มใน DM กลุ่ม (#esport-ring-groupcall) ─────────
+
+  /** คนแรกเข้าห้องเสียง = เรียกสมาชิกทุกคนพร้อมกัน (ยกเว้นคนที่บล็อกกับคนโทร) ผ่าน UserHub + push */
+  private async ringGroup(starter: string) {
+    const room = this.room!;
+    const id = room.slice(3);
+    const callId = `g-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 6)}`;
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('gcall', ?)", JSON.stringify({ id: callId, starter, at: Date.now(), answered: false }));
+    const rows = await this.env.DB.prepare(
+      `SELECT d.user_id AS id FROM dm_members d WHERE d.thread_id = ?1 AND d.user_id <> ?2
+         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = d.user_id AND b.blocked_id = ?2) OR (b.blocker_id = ?2 AND b.blocked_id = d.user_id))`,
+    )
+      .bind(id, starter)
+      .all<{ id: string }>();
+    const ids = rows.results.map((r) => r.id);
+    if (!ids.length) return;
+    const who = await this.env.DB.prepare("SELECT coalesce(display_name, username) AS name FROM profiles WHERE id = ?").bind(starter).first<{ name: string | null }>();
+    this.ctx.waitUntil(notifyUsers(this.env, ids, { t: "call", action: "ring", room, callId, from: starter, name: who?.name ?? null, video: false, group: true }));
+    if (pushKeys(this.env)) for (const uid of ids) await this.queuePush("call", starter, uid, `audio|${callId}`);
+  }
+
+  private groupCall(): { id: string; starter: string; at: number; answered: boolean } | null {
+    const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'gcall'").toArray()[0];
+    return r ? JSON.parse(r.value) : null;
+  }
+
+  private markGroupAnswered(userId: string) {
+    const g = this.groupCall();
+    if (!g || g.answered || g.starter === userId) return;
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('gcall', ?)", JSON.stringify({ ...g, answered: true }));
+  }
+
+  /** ห้องเสียงกลุ่มว่าง = จบสาย: หยุดเสียงเรียกทุกคน · ไม่มีใครรับ = การ์ด "สายที่ไม่ได้รับ" ในแชทกลุ่ม */
+  private groupCallMaybeEnded() {
+    const room = this.room;
+    if (!room?.startsWith("dm:") || this.voiceState().participants.length > 0) return;
+    const g = this.groupCall();
+    if (!g) return;
+    this.sql.exec("DELETE FROM meta WHERE key = 'gcall'");
+    this.ctx.waitUntil(
+      (async () => {
+        const rows = await this.env.DB.prepare("SELECT user_id AS id FROM dm_members WHERE thread_id = ? AND user_id <> ?").bind(room.slice(3), g.starter).all<{ id: string }>();
+        await notifyUsers(this.env, rows.results.map((r) => r.id), { t: "call", action: "end", room, callId: g.id, reason: "ended" });
+      })().catch(() => {}),
+    );
+    if (!g.answered) this.missedCall({ id: g.id, caller: g.starter, callee: "", video: false, state: "ringing", at: g.at }, "no_answer");
   }
 
   /** track ที่ขอดึงต้องเป็นของคนในห้องนี้จริง (กันดึงสื่อข้ามห้อง) */

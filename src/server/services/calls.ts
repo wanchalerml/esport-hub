@@ -55,7 +55,12 @@ export async function callIce(ctx: Ctx, room: string) {
 async function voiceRoom(ctx: Ctx, room: string) {
   const uid = await requireActive(ctx);
   const a = await requireRoom(ctx, room);
-  if (a.kind !== "channel") throw invalid("voice_channel_only");
+  if (a.kind !== "channel") {
+    // แชทกลุ่ม (≤ 10 คน) โทรกลุ่มผ่าน SFU เดิมได้ · DM 1:1 ใช้สายตรง (P2P/TURN)
+    const t = await first<{ is_group: number }>(ctx.db, "SELECT is_group FROM dm_threads WHERE id = ?", a.id);
+    if (!t || t.is_group !== 1) throw invalid("voice_channel_only");
+    if (!a.canPost) throw forbidden("call_not_allowed");
+  }
   return { uid, a };
 }
 

@@ -23,6 +23,8 @@ interface Props {
   people: Map<string, { display_name: string | null; username: string | null }>;
   sendWs: (m: unknown) => void;
   bus: EventTarget;
+  /** เปิดมาแล้วเข้าห้องเลย (กดโทรกลุ่ม/รับสายกลุ่ม) */
+  autoJoin?: boolean;
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
@@ -43,8 +45,9 @@ interface Tile {
   stream: MediaStream;
 }
 
-export function VoiceRoom({ u, me, room, people, sendWs, bus }: Props) {
+export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props) {
   const [joined, setJoined] = useState(false);
+  const autoDone = useRef(false);
   const [state, setState] = useState<VoiceState | null>(null);
   const [tiles, setTiles] = useState<Tile[]>([]);
   const [muted, setMuted] = useState(false);
@@ -255,6 +258,12 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus }: Props) {
   }
 
   const count = state?.participants.length ?? 0;
+  useEffect(() => {
+    if (!autoJoin || autoDone.current) return;
+    autoDone.current = true;
+    void join();
+  }, [autoJoin]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <section className="voice">
       <div className="inline" style={{ justifyContent: "space-between" }}>

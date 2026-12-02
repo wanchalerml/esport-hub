@@ -89,7 +89,7 @@ export function IncomingCall({ u }: { u: UI }) {
   const accept = () => {
     const r = ring;
     setRing(null);
-    router.push(`/c/${encodeURIComponent(r.room)}?answer=${encodeURIComponent(r.callId)}`);
+    router.push(r.group ? `/c/${encodeURIComponent(r.room)}?join=voice` : `/c/${encodeURIComponent(r.room)}?answer=${encodeURIComponent(r.callId)}`);
   };
   if (quiet) {
     return (

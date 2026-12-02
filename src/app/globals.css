@@ -448,3 +448,5 @@ input[type=range] { padding: 0; min-height: 32px; }
 @keyframes ring-pulse { 0% { box-shadow: 0 0 0 0 rgba(139, 109, 255, .55); } 100% { box-shadow: 0 0 0 28px rgba(139, 109, 255, 0); } }
 @media (prefers-reduced-motion: reduce) { .ring-pulse { animation: none; } }
 .ring-screen .call-actions { display: flex; gap: 48px; }
+.voice-live-bar { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }

@@ -456,6 +456,9 @@ export const u: UI = {
   // ───── #esport-realtime ─────
   sending: "发送中…",
   sendFailedRetry: "发送失败 · 点按重试",
+  groupCall: "群组通话",
+  groupCallLive: "群组通话进行中（{n} 人）· 点按加入",
+  voiceLive: "语音房有人（{n} 人）· 点按加入",
   selectChat: "从列表中选择一个聊天开始对话",
   aiNeurons: "Workers AI（翻译）今日",
   aiRequests: "次",

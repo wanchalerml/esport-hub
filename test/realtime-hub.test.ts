@@ -133,4 +133,28 @@ describe("UserHub", () => {
     hb.ws.close();
     ra.ws.close();
   });
+
+  it("โทรกลุ่ม: คนแรกเข้าห้องเสียง = เรียกสมาชิกพร้อมกัน (ยกเว้นคนที่บล็อก) · ไม่มีใครรับ + ออกหมด = จบ + การ์ดในแชทกลุ่ม · DM 1:1 ใช้ห้องเสียงไม่ได้", async () => {
+    const [a, b, c] = [await mkUser({ name: "Lead" }), await mkUser(), await mkUser()];
+    for (const [x, y] of [[a, b], [a, c], [b, c]]) await befriend(x, y);
+    const g = `dm:${await createGroupDm(ctxOf(a), [b, c], "Squad")}`;
+    await blockUser(ctxOf(c), a);
+    const hb = await hub(b);
+    const hc = await hub(c);
+    const stub = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(g));
+    await stub.voiceJoin(g, a, "sess-a");
+    const ring = (await hb.wait(isEv("call"))) as Extract<HubServerMsg, { t: "ev" }>;
+    expect(ring.ev).toMatchObject({ action: "ring", group: true, room: g, name: "Lead" });
+    await new Promise((x) => setTimeout(x, 150));
+    expect(hc.msgs.some(isEv("call"))).toBe(false);
+    const rb = await room(b, g);
+    expect(rb.msgs.find((m) => m.t === "voice")).toBeTruthy(); // แถบ "สายกลุ่มกำลังคุย"
+    await stub.voiceLeave(g, a);
+    await hb.wait((m) => m.t === "ev" && m.ev.t === "call" && m.ev.action === "end");
+    await rb.wait((m) => m.t === "message" && !!m.message.call);
+    const dm = `dm:${await startDm(ctxOf(a), b)}`;
+    const r = await SELF.fetch(`${ORIGIN}/api/calls/voice/join`, { method: "POST", headers: { ...(await headers(a)), "Content-Type": "application/json" }, body: JSON.stringify({ room: dm }) });
+    expect(r.status).toBe(422);
+    for (const s of [hb, hc, rb]) s.ws.close();
+  });
 });

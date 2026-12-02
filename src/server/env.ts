@@ -7,6 +7,8 @@ export interface Env {
   PERF_SQL?: string;
   /** "1" = โหมดอ่านอย่างเดียวช่วงย้าย D1 (ตั้ง/ลบโดย workflow Move D1 to APAC เท่านั้น) */
   D1_READONLY?: string;
+  /** dev/E2E: SFU ปลอม (ใช้ได้เฉพาะเมื่อ DEV_EMAIL_ECHO=1) */
+  SFU_MOCK?: string;
   DB: D1Database;
   CHAT_ROOM: DurableObjectNamespace<ChatRoom>;
   /** WebSocket ต่อผู้ใช้ (#esport-realtime) */

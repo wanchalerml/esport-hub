@@ -454,6 +454,9 @@ export const u: UI = {
   // ───── #esport-realtime ─────
   sending: "Sending…",
   sendFailedRetry: "Not sent · tap to retry",
+  groupCall: "Group call",
+  groupCallLive: "Group call in progress ({n}) · tap to join",
+  voiceLive: "Voice room active ({n}) · tap to join",
   selectChat: "Pick a chat from the list to start talking",
   aiNeurons: "Workers AI (translation) today",
   aiRequests: "requests",

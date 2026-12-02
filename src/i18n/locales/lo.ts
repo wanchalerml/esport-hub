@@ -456,6 +456,9 @@ export const u: UI = {
   // ───── #esport-realtime ─────
   sending: "ກຳລັງສົ່ງ…",
   sendFailedRetry: "ສົ່ງບໍ່ສຳເລັດ · ແຕະເພື່ອສົ່ງໃໝ່",
+  groupCall: "ໂທກຸ່ມ",
+  groupCallLive: "ສາຍກຸ່ມກຳລັງລົມ ({n} ຄົນ) · ແຕະເພື່ອເຂົ້າ",
+  voiceLive: "ຫ້ອງສຽງມີຄົນຢູ່ ({n} ຄົນ) · ແຕະເພື່ອເຂົ້າ",
   selectChat: "ເລືອກແຊັດຈາກລາຍການເພື່ອເລີ່ມລົມ",
   aiNeurons: "Workers AI (ແປພາສາ) ມື້ນີ້",
   aiRequests: "ຄັ້ງ",

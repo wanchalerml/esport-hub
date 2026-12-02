@@ -143,6 +143,30 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const call = useRef<DirectCallHandle | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const canCall = info.kind === "dm" && !info.isGroup && info.canPost;
+  // โทรกลุ่มในแชทกลุ่ม (#esport-ring-groupcall) ผ่านห้องเสียง SFU เดียวกับห้องเซิร์ฟเวอร์
+  const canGroupCall = info.kind === "dm" && info.isGroup && info.canPost;
+  const hasVoice = info.kind === "channel" || canGroupCall;
+  const [autoJoin, setAutoJoin] = useState(false);
+  const [voiceCount, setVoiceCount] = useState(0);
+  useEffect(() => {
+    const h = (e: Event) => {
+      const m = (e as CustomEvent<ServerMsg>).detail;
+      if (m.t === "voice") setVoiceCount(m.state.participants.length);
+    };
+    bus.addEventListener("msg", h);
+    return () => bus.removeEventListener("msg", h);
+  }, [bus]);
+  // กดรับสายกลุ่มจากจอสายเข้า (?join=voice) = เข้าห้องเสียงเลย
+  useEffect(() => {
+    if (!hasVoice || new URLSearchParams(location.search).get("join") !== "voice") return;
+    history.replaceState(null, "", location.pathname);
+    setAutoJoin(true);
+    setVoiceOpen(true);
+  }, [hasVoice]);
+  const startGroupCall = () => {
+    setAutoJoin(true);
+    setVoiceOpen(true);
+  };
 
   // สถานะคู่สนทนา (#esport-call-offline): "ออนไลน์" / "เห็นล่าสุด 10 นาทีที่แล้ว" (คนที่ปิดแสดงออนไลน์ = ไม่แสดง) · ไม่นับตัวเอง
   const othersOnline = online.filter((x) => x !== me).length;
@@ -400,6 +424,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           {info.serverName && <span className="help"> · {info.serverName}</span>}
           {oneToOne && peer && peerStatus && <span className="peer-status">{peerStatus}</span>}
         </h1>
+        {canGroupCall && <IconButton name={PHONE_ICON} label={u.groupCall} variant="accent" onClick={startGroupCall} />}
         {canCall && (
           <>
             <IconButton name={PHONE_ICON} label={u.callAudio} variant="accent" onClick={() => call.current?.start(false)} />
@@ -488,7 +513,12 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       {info.kind === "dm" && !info.isGroup && (
         <DirectCall ref={call} u={u} room={info.room} peerName={info.title} sendWs={sendWs} bus={bus} />
       )}
-      {info.kind === "channel" && voiceOpen && <VoiceRoom u={u} me={me} room={info.room} people={people} sendWs={sendWs} bus={bus} />}
+      {hasVoice && !voiceOpen && voiceCount > 0 && (
+        <button type="button" className="voice-live-bar" onClick={startGroupCall}>
+          <Icon name="volume-2" size={18} /> {(canGroupCall ? u.groupCallLive : u.voiceLive).replace("{n}", String(voiceCount))}
+        </button>
+      )}
+      {hasVoice && voiceOpen && <VoiceRoom u={u} me={me} room={info.room} people={people} sendWs={sendWs} bus={bus} autoJoin={autoJoin} />}
       <div
         className="msgs"
         ref={list}
