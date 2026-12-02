@@ -426,6 +426,8 @@ export const u: UI = {
   screenDesktopOnly: "Screen sharing works from a computer (phones can still watch)",
   fullscreen: "Full screen",
   sharingScreen: "Sharing your screen",
+  // ───── #open-source-todo (AGPL-3.0 ข้อ 13) ─────
+  sourceCode: "Source code (AGPL-3.0)",
   // ───── #esport-call-offline ─────
   calleeNotOpenPushed: "They don't have the app open — we sent a call notification. Waiting…",
   calleeNotOpenNoPush: "They don't have the app open and haven't turned on notifications — wait a bit or leave a message",

@@ -427,6 +427,8 @@ export const u = {
   screenDesktopOnly: "แชร์จอได้จากคอมพิวเตอร์ (มือถือดูจอคนอื่นได้ปกติ)",
   fullscreen: "เต็มจอ",
   sharingScreen: "กำลังแชร์จอ",
+  // ───── #open-source-todo (AGPL-3.0 ข้อ 13) ─────
+  sourceCode: "ซอร์สโค้ด (AGPL-3.0)",
   // ───── #esport-call-offline ─────
   calleeNotOpenPushed: "อีกฝ่ายยังไม่ได้เปิดแอป — ส่งแจ้งเตือนสายเข้าแล้ว รอรับสาย…",
   calleeNotOpenNoPush: "อีกฝ่ายยังไม่ได้เปิดแอป และยังไม่เปิดแจ้งเตือน — รอสักครู่ หรือส่งข้อความไว้",

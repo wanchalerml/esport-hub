@@ -428,6 +428,8 @@ export const u: UI = {
   screenDesktopOnly: "ແບ່ງປັນໜ້າຈໍໄດ້ຈາກຄອມພິວເຕີ (ມືຖືເບິ່ງໄດ້ປົກກະຕິ)",
   fullscreen: "ເຕັມຈໍ",
   sharingScreen: "ກຳລັງແບ່ງປັນໜ້າຈໍ",
+  // ───── #open-source-todo (AGPL-3.0 ข้อ 13) ─────
+  sourceCode: "ຊອສໂຄດ (AGPL-3.0)",
   // ───── #esport-call-offline ─────
   calleeNotOpenPushed: "ອີກຝ່າຍຍັງບໍ່ໄດ້ເປີດແອັບ — ສົ່ງແຈ້ງເຕືອນສາຍເຂົ້າແລ້ວ ລໍຖ້າຮັບສາຍ…",
   calleeNotOpenNoPush: "ອີກຝ່າຍຍັງບໍ່ໄດ້ເປີດແອັບ ແລະ ຍັງບໍ່ເປີດແຈ້ງເຕືອນ — ລໍຖ້າບຶດໜຶ່ງ ຫຼື ສົ່ງຂໍ້ຄວາມໄວ້",
