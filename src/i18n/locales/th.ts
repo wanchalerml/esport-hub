@@ -428,6 +428,8 @@ export const u = {
   fullscreen: "เต็มจอ",
   sharingScreen: "กำลังแชร์จอ",
   selectChat: "เลือกแชทจากรายการเพื่อเริ่มคุย",
+  pickCategory: "เลือกหมวดเกม",
+  pickCategoryHint: "เลือกหมวดก่อน แล้วรายชื่อเกมจะขึ้น · หรือพิมพ์ค้นหาได้ทุกหมวด",
   stickerSearch: "ค้นหาสติกเกอร์",
   stickerRecent: "ใช้ล่าสุด",
   stickerReplay: "แตะเพื่อเล่นใหม่",
@@ -441,7 +443,7 @@ export const u = {
   done: "เสร็จ",
   removeItem: "ลบ",
   changeGame: "เปลี่ยนเกม",
-  genreNames: { moba: "MOBA", fps: "ยิง / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "กีฬา / แข่งรถ", strategy: "วางแผน", casual: "สบาย ๆ / มือถือ", other: "อื่น ๆ" },
+  genreNames: { moba: "MOBA", fps: "ยิง / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "กีฬา / แข่งรถ", strategy: "วางแผน", casual: "สบาย ๆ / มือถือ", survival: "เอาตัวรอด / สยองขวัญ", other: "อื่น ๆ" },
   back: "ย้อนกลับ",
 };
 

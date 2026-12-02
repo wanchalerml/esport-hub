@@ -55,6 +55,8 @@ export interface PickerGame {
   affiliate: boolean;
   /** ชื่อ + ชื่อย่อ + slug (ตัวพิมพ์เล็ก) สำหรับค้นหาฝั่งเครื่อง */
   q: string;
+  /** ลำดับความนิยมในโซน (1 = นิยมสุด · 0 = ยังไม่มีอันดับ) — รายชื่อในหมวดเรียงตามนี้ ไม่ใช่ A–Z */
+  rank: number;
 }
 
 /**
@@ -68,15 +70,17 @@ export async function pickerCatalog(ctx: Ctx, zone: string) {
       ctx.db,
       `SELECT g.id, g.slug, g.name, g.genres, g.aliases, g.is_affiliate FROM games g WHERE ${REAL_GAME_SQL} ORDER BY g.name LIMIT 400`,
     ),
-    zoneRanking(ctx, zone).catch(() => [] as RankedGame[]),
+    zoneRanking(ctx, zone, 400).catch(() => [] as RankedGame[]),
   ]);
+  const rankOf = new Map(ranking.map((r, i) => [r.gameId, i + 1]));
   const games: PickerGame[] = rows.map((r) => ({
     id: r.id,
     name: r.name,
     slug: r.slug,
-    group: genreGroup(r.id, r.genres),
+    group: genreGroup(r.id, r.genres, r.name),
     affiliate: r.is_affiliate === 1,
     q: searchText(r.name, r.slug, r.aliases),
+    rank: rankOf.get(r.id) ?? 0,
   }));
   // เกมในเครือ: Lumivara ก่อน
   const affiliates = games.filter((g) => g.affiliate).sort((a, b) => (a.slug === "lumivara" ? -1 : b.slug === "lumivara" ? 1 : a.name.localeCompare(b.name)));

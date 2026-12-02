@@ -28,7 +28,7 @@ export function isRealGame(g: { id: string; name: string; igdb_id?: number | nul
 }
 
 /** แนวเกมสำหรับหมวดในตัวเลือก */
-export const GENRE_GROUPS = ["moba", "fps", "br", "rpg", "sports", "strategy", "casual"] as const;
+export const GENRE_GROUPS = ["moba", "fps", "br", "rpg", "sports", "strategy", "casual", "survival"] as const;
 export type GenreGroup = (typeof GENRE_GROUPS)[number] | "other";
 
 const SEED_GROUP: Record<string, GenreGroup> = {
@@ -38,7 +38,10 @@ const SEED_GROUP: Record<string, GenreGroup> = {
   "g-genshin": "rpg", "g-hsr": "rpg", "g-lumivara": "rpg",
   "g-tft": "strategy",
   "g-minecraft": "casual", "g-roblox": "casual",
+  "g-rust": "survival",
 };
+// เอาตัวรอด/สยองขวัญ: IGDB เก็บเป็น theme (เราไม่ได้ดึง) → ดูจากชื่อเกม
+const SURVIVAL_NAME = /horror|survival|zombie|resident evil|phasmophobia|lethal company|dead by daylight|outlast|silent hill|dayz|ark|subnautica|the forest|sons of the forest|valheim|7 days to die|project zomboid/i;
 // IGDB genres.name → แนว (ลำดับสำคัญ: ตัวแรกที่ตรง)
 const IGDB_GROUP: [RegExp, GenreGroup][] = [
   [/moba/i, "moba"],
@@ -50,8 +53,9 @@ const IGDB_GROUP: [RegExp, GenreGroup][] = [
   [/puzzle|arcade|card|quiz|platform|simulator|indie|music|pinball/i, "casual"],
 ];
 
-export function genreGroup(id: string, genresJson: string | null | undefined): GenreGroup {
+export function genreGroup(id: string, genresJson: string | null | undefined, name = ""): GenreGroup {
   if (SEED_GROUP[id]) return SEED_GROUP[id];
+  if (name && SURVIVAL_NAME.test(name)) return "survival";
   let genres: string[] = [];
   try {
     const v = JSON.parse(genresJson ?? "[]");

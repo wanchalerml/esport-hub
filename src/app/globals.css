@@ -358,3 +358,6 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 .lumi-hero { display: flex; justify-content: center; margin-bottom: 8px; }
 .lumi-hero img { width: min(320px, 80%); height: auto; }
 img.gp-tile { object-fit: cover; padding: 0; }
+/* #esport-games-picker-2: ขั้น 1 เลือกหมวด (dropdown) → ขั้น 2 รายชื่อ */
+.gp-cat select { margin-top: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

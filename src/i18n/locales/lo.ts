@@ -429,6 +429,8 @@ export const u: UI = {
   fullscreen: "ເຕັມຈໍ",
   sharingScreen: "ກຳລັງແບ່ງປັນໜ້າຈໍ",
   selectChat: "ເລືອກແຊັດຈາກລາຍການເພື່ອເລີ່ມລົມ",
+  pickCategory: "ເລືອກໝວດເກມ",
+  pickCategoryHint: "ເລືອກໝວດກ່ອນ ແລ້ວລາຍຊື່ເກມຈະຂຶ້ນ · ຫຼື ພິມຊອກຫາໄດ້ທຸກໝວດ",
   stickerSearch: "ຊອກຫາສະຕິກເກີ",
   stickerRecent: "ໃຊ້ຫຼ້າສຸດ",
   stickerReplay: "ແຕະເພື່ອຫຼິ້ນຄືນ",
@@ -442,6 +444,6 @@ export const u: UI = {
   done: "ແລ້ວ",
   removeItem: "ລຶບ",
   changeGame: "ປ່ຽນເກມ",
-  genreNames: { moba: "MOBA", fps: "ຍິງ / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "ກິລາ / ແຂ່ງລົດ", strategy: "ວາງແຜນ", casual: "ສະບາຍໆ / ມືຖື", other: "ອື່ນໆ" },
+  genreNames: { moba: "MOBA", fps: "ຍິງ / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "ກິລາ / ແຂ່ງລົດ", strategy: "ວາງແຜນ", casual: "ສະບາຍໆ / ມືຖື", survival: "ເອົາຕົວລອດ / ສະຫຍອງຂວັນ", other: "ອື່ນໆ" },
   back: "ກັບຄືນ",
 };

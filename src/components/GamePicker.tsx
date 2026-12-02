@@ -7,7 +7,10 @@ import { Icon } from "./Icon";
 import { LUMIVARA_ALT, LUMIVARA_ID, lumivaraIcon } from "@/lib/game-art";
 
 type Catalog = { games: PickerGame[]; affiliates: string[]; popular: string[] };
-const GROUPS = ["moba", "fps", "br", "rpg", "sports", "strategy", "casual", "other"] as const;
+const GROUPS = ["moba", "fps", "br", "rpg", "sports", "strategy", "casual", "survival", "other"] as const;
+type Section = "" | "affiliate" | "popular" | (typeof GROUPS)[number];
+/** เรียงตามความนิยมในโซน (มีอันดับก่อน) แล้วค่อยชื่อ */
+const byPopularity = (a: PickerGame, b: PickerGame) => (a.rank || 1e9) - (b.rank || 1e9) || a.name.localeCompare(b.name);
 
 // แคชในหน้า (เปิดตัวเลือกซ้ำไม่ยิงคำขอใหม่)
 const cache = new Map<string, Promise<Catalog>>();
@@ -65,6 +68,7 @@ export function GamePicker({
   const [cat, setCat] = useState<Catalog | null>(null);
   const [err, setErr] = useState(false);
   const [q, setQ] = useState("");
+  const [section, setSection] = useState<Section>("");
   const search = useRef<HTMLInputElement | null>(null);
   useEscape(open, () => setOpen(false));
   useEffect(() => {
@@ -152,35 +156,31 @@ export function GamePicker({
               )}
               {cat && !term && (
                 <>
-                  {cat.affiliates.length > 0 && (
-                    <section>
-                      <h3 className="section-title">{u.affiliateSection}</h3>
-                      <ul className="gp-list">{list(cat.affiliates).map(row)}</ul>
-                    </section>
+                  {/* ขั้น 1: เลือกหมวด · ขั้น 2: รายชื่อในหมวด (เรียงตามความนิยมในโซน) — ไม่กางทั้งหมดอีก (#esport-games-picker-2) */}
+                  <label className="gp-cat">
+                    <span className="sr-only">{u.pickCategory}</span>
+                    <select value={section} onChange={(e) => setSection(e.target.value as Section)} aria-label={u.pickCategory}>
+                      <option value="">{u.pickCategory}</option>
+                      {cat.affiliates.length > 0 && <option value="affiliate">{u.affiliateSection} ({cat.affiliates.length})</option>}
+                      {cat.popular.length > 0 && <option value="popular">{u.popularSection} ({cat.popular.length})</option>}
+                      {GROUPS.map((gr) => {
+                        const n = cat.games.filter((g) => g.group === gr && !g.affiliate).length;
+                        return n ? <option key={gr} value={gr}>{u.genreNames[gr]} ({n})</option> : null;
+                      })}
+                    </select>
+                  </label>
+                  {section === "" ? (
+                    <p className="help">{u.pickCategoryHint}</p>
+                  ) : (
+                    <ul className="gp-list">
+                      {(section === "affiliate"
+                        ? list(cat.affiliates)
+                        : section === "popular"
+                          ? list(cat.popular)
+                          : cat.games.filter((g) => g.group === section && !g.affiliate).sort(byPopularity)
+                      ).map(row)}
+                    </ul>
                   )}
-                  {cat.popular.length > 0 && (
-                    <section>
-                      <h3 className="section-title">{u.popularSection}</h3>
-                      <ul className="gp-list">{list(cat.popular).map(row)}</ul>
-                    </section>
-                  )}
-                  <h3 className="section-title">{u.genreSection}</h3>
-                  {GROUPS.map((gr) => {
-                    const gs = cat.games.filter((g) => g.group === gr && !g.affiliate);
-                    if (!gs.length) return null;
-                    return (
-                      <details key={gr} className="gp-group">
-                        <summary>
-                          <span className={`gp-dot gp-${gr}`} aria-hidden /> {u.genreNames[gr]} <span className="help">({gs.length})</span>
-                        </summary>
-                        <ul className="gp-list">{gs.map(row)}</ul>
-                      </details>
-                    );
-                  })}
-                  <details className="gp-group">
-                    <summary>{u.allGamesAZ} <span className="help">({cat.games.length})</span></summary>
-                    <ul className="gp-list">{[...cat.games].sort((a, b) => a.name.localeCompare(b.name)).map(row)}</ul>
-                  </details>
                 </>
               )}
             </div>

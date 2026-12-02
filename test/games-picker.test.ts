@@ -117,3 +117,16 @@ describe("#esport-lumivara-logo", () => {
     expect(sec).not.toMatch(/img-src[^"]*(igdb|jtvnw|lumivara)/);
   });
 });
+
+describe("#esport-games-picker-2", () => {
+  it("หมวดเอาตัวรอด/สยองขวัญ · รายชื่อในหมวดมีลำดับความนิยมในโซน (rank) ไม่ใช่ A–Z", async () => {
+    expect(genreGroup("g-rust", "[]")).toBe("survival");
+    expect(genreGroup("t-x", '["Adventure"]', "Phasmophobia")).toBe("survival");
+    const uid = await mkUser({ zone: "my" });
+    await setPlaying(ctxOf(uid), "g-rov");
+    const pick = await pickerCatalog(ctxOf(uid), "my"); // โซนที่ยังไม่ถูก cache ในไฟล์นี้
+    const rov = pick.games.find((g) => g.id === "g-rov")!;
+    expect(rov.rank).toBeGreaterThan(0);
+    expect(pick.games.every((g) => typeof g.rank === "number")).toBe(true);
+  });
+});

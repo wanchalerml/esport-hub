@@ -21,9 +21,14 @@ for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", {
       if (viewport.width < 768) expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(viewport.height - 2); // แผ่นล่าง
       else expect(box.y).toBeGreaterThan(20); // dialog กลางจอ
       expect(box.width).toBeLessThanOrEqual(viewport.width);
-      // หมวด: เกมในเครือ (Lumivara ก่อน) + ตามแนว + ทั้งหมด
+      // ขั้น 1 เลือกหมวด (ยังไม่กางรายชื่อ) → ขั้น 2 รายชื่อในหมวด
+      await expect(panel.locator(".gp-list")).toHaveCount(0);
+      const sel = panel.locator(".gp-cat select");
+      await sel.selectOption("affiliate");
       await expect(panel.locator(".gp-list .gp-row").first()).toContainText("Lumivara");
-      await expect(panel.locator("details.gp-group").first()).toBeVisible();
+      await sel.selectOption("moba");
+      await expect(panel.locator(".gp-list .gp-row", { hasText: "Arena of Valor" })).toHaveCount(1);
+      expect(await sel.locator("option").count()).toBeGreaterThan(5);
       // ค้นชื่อย่อ
       await panel.locator("input[type=search]").fill("ff");
       await panel.locator(".gp-row", { hasText: "Free Fire" }).click();

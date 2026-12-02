@@ -427,6 +427,8 @@ export const u: UI = {
   fullscreen: "Full screen",
   sharingScreen: "Sharing your screen",
   selectChat: "Pick a chat from the list to start talking",
+  pickCategory: "Choose a category",
+  pickCategoryHint: "Pick a category to see its games · or search across all",
   stickerSearch: "Search stickers",
   stickerRecent: "Recent",
   stickerReplay: "Tap to replay",
@@ -440,6 +442,6 @@ export const u: UI = {
   done: "Done",
   removeItem: "Remove",
   changeGame: "Change game",
-  genreNames: { moba: "MOBA", fps: "Shooter / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "Sports / Racing", strategy: "Strategy", casual: "Casual / Mobile", other: "Other" },
+  genreNames: { moba: "MOBA", fps: "Shooter / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "Sports / Racing", strategy: "Strategy", casual: "Casual / Mobile", survival: "Survival / Horror", other: "Other" },
   back: "Back",
 };
