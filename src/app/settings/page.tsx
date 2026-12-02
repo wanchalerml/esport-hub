@@ -26,7 +26,7 @@ export default async function SettingsPage() {
       <L href="/help" className="btn" style={{ marginBottom: 12 }}>
         <Icon name="book-open" size={20} /> {u.guideLink}
       </L>
-      <GamePrefs u={u} catalog={catalog.map((g) => ({ id: g.id, name: g.name }))} playing={mine.playing} favorites={mine.favorites} />
+      <GamePrefs u={u} zone={me.country_zone ?? "th"} names={Object.fromEntries(catalog.map((g) => [g.id, g.name]))} playing={mine.playing} favorites={mine.favorites} />
       <div style={{ height: 12 }} />
       <SettingsClient
         u={u}

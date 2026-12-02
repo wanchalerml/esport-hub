@@ -225,6 +225,7 @@ on("GET", "/api/admin/usage", async (st) => json(await usageReport(st.ctx)));
 on("GET", "/api/admin/media", async (st) => json(await Calls.mediaReport(st.ctx)));
 // ───────── เกม / LFG / กิลด์ (#esport-p3) ─────────
 on("GET", "/api/games", async (st, req) => json(await Games.listCatalog(st.ctx, new URL(req.url).searchParams.get("q"))));
+on("GET", "/api/games/picker", async (st, req) => json(await Games.pickerCatalog(st.ctx, new URL(req.url).searchParams.get("zone") ?? "th")));
 on("GET", "/api/games/ranking", async (st, req) => json(await Games.zoneRanking(st.ctx, new URL(req.url).searchParams.get("zone") ?? "th")));
 on("GET", "/api/games/affiliates", async (st) => json(await Games.affiliateGames(st.ctx)));
 on("GET", "/api/games/:slug", async (st, req, p) => json(await Games.gamePage(st.ctx, p.slug, new URL(req.url).searchParams.get("zone") ?? "th")));
@@ -396,6 +397,20 @@ on("GET", "/api/media/:key+", async (st, _req, p, env) => {
 });
 
 // ───────── รูปแนบแบบ URL สุ่ม cache ได้ (MEDIA_CAPABILITY_URLS=1) — ไม่ต้องล็อกอิน: รู้ URL = ดูได้ ─────────
+// ปกเกม (#esport-lumivara-logo): Worker ดึงแทนเบราว์เซอร์ (IP ผู้ใช้ไม่หลุดไป Twitch/IGDB) + Cache API ฟรี
+on("GET", "/m/c/:game", async (_st, req, p, env) => {
+  const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+  const hit = cache ? await cache.match(req).catch(() => undefined) : undefined;
+  if (hit) return hit;
+  const src = await Games.coverUrlOf(env.DB, decodeURIComponent(p.game));
+  if (!src) throw notFound();
+  const up = await fetch(src, { headers: { Accept: "image/webp,image/jpeg,image/png" } });
+  const type = up.headers.get("content-type") ?? "";
+  if (!up.ok || !/^image\/(jpeg|png|webp)$/.test(type.split(";")[0])) throw notFound();
+  const res = new Response(up.body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } });
+  if (cache) await cache.put(req, res.clone()).catch(() => {});
+  return res;
+});
 on("GET", "/m/:file", async (st, req, p, env) => {
   const [token, ext] = p.file.split(".");
   const key = await mediaKeyForToken(st.ctx, token ?? "");

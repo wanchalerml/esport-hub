@@ -1,0 +1,70 @@
+/** #esport-games-picker: ตัวเลือกเกมใน /settings — มือถือ = แผ่นล่าง · คอม = dialog · ค้นชื่อย่อ · ชิป ✕ · 5 ภาษา */
+import { expect, test } from "@playwright/test";
+
+const STATE = ".e2e/state";
+test.describe.configure({ mode: "serial" }); // ผู้ใช้เดียวกัน (เกมโปรด) → ทีละข้อ
+
+for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", { width: 1366, height: 768 }]] as const) {
+  for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
+    test(`ตัวเลือกเกม ${size} ${locale}`, async ({ browser, browserName }) => {
+      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport, storageState: `${STATE}/nok.json` });
+      await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
+      const page = await ctx.newPage();
+      await page.goto("/settings");
+      const fav = page.locator(".gp").nth(1);
+      // ล้างของเดิม
+      while (await fav.locator(".gp-chip button").count()) await fav.locator(".gp-chip button").first().click();
+      await fav.locator("button[aria-haspopup=dialog]").click();
+      const panel = page.locator(".gp-panel");
+      await expect(panel).toBeVisible();
+      const box = (await panel.boundingBox())!;
+      if (viewport.width < 768) expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(viewport.height - 2); // แผ่นล่าง
+      else expect(box.y).toBeGreaterThan(20); // dialog กลางจอ
+      expect(box.width).toBeLessThanOrEqual(viewport.width);
+      // ขั้น 1 เลือกหมวด (ยังไม่กางรายชื่อ) → ขั้น 2 รายชื่อในหมวด
+      await expect(panel.locator(".gp-list")).toHaveCount(0);
+      const sel = panel.locator(".gp-cat select");
+      await sel.selectOption("affiliate");
+      await expect(panel.locator(".gp-list .gp-row").first()).toContainText("Lumivara");
+      await sel.selectOption("moba");
+      await expect(panel.locator(".gp-list .gp-row", { hasText: "Arena of Valor" })).toHaveCount(1);
+      expect(await sel.locator("option").count()).toBeGreaterThan(5);
+      // ค้นชื่อย่อ
+      await panel.locator("input[type=search]").fill("ff");
+      await panel.locator(".gp-row", { hasText: "Free Fire" }).click();
+      await panel.locator("input[type=search]").fill("mlbb");
+      await panel.locator(".gp-row", { hasText: "Mobile Legends" }).click();
+      await expect(panel.locator(".gp-chip")).toHaveCount(2);
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      await expect(fav.locator(".gp-chip")).toHaveCount(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      // บันทึกแล้ว (โหลดใหม่ยังอยู่) — ทำเฉพาะ Chromium: ทุกเบราว์เซอร์ใช้ผู้ใช้ทดสอบคนเดียวกันพร้อมกัน
+      if (browserName !== "chromium") return void (await ctx.close());
+      await page.waitForLoadState("networkidle");
+      await page.reload();
+      await expect(page.locator(".gp").nth(1).locator(".gp-chip")).toHaveCount(2);
+      await ctx.close();
+    });
+  }
+}
+
+// #esport-lumivara-logo: /games มีโลโก้ Lumivara (static ของเรา) · ไม่มีรูปโหลดจากโดเมนอื่น · 384px × 5 ภาษา
+for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
+  test(`/games โลโก้ Lumivara 384px ${locale}`, async ({ browser }) => {
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/nok.json` });
+    await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
+    const page = await ctx.newPage();
+    const foreign: string[] = [];
+    page.on("request", (r) => r.resourceType() === "image" && !r.url().startsWith("https://localhost:8790") && !r.url().startsWith("data:") && foreign.push(r.url()));
+    await page.goto("/games");
+    const logo = page.locator('img[alt="Lumivara Online"]').first();
+    await expect(logo).toBeVisible();
+    expect(await logo.evaluate((i: HTMLImageElement) => i.naturalWidth > 0 && i.src.includes("/games/lumivara-logo.webp"))).toBe(true);
+    await page.goto("/g/lumivara");
+    await expect(page.locator('img[alt="Lumivara Online"]').first()).toBeVisible();
+    expect(foreign).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await ctx.close();
+  });
+}
