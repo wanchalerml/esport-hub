@@ -472,6 +472,8 @@ export const u: UI = {
   linkedLogins: "로그인 계정",
   profileLimited: "이 프로필은 친구에게만 자세히 보입니다",
   bannerNames: { violet: "보라", sunset: "노을", ocean: "바다", forest: "숲", gold: "골드", night: "밤" },
+  pickCategory: "카테고리 선택",
+  pickCategoryHint: "카테고리를 고르면 게임 목록이 나옵니다 · 또는 전체 검색",
   stickerSearch: "스티커 검색",
   stickerRecent: "최근 사용",
   stickerReplay: "탭하여 다시 재생",
@@ -485,6 +487,6 @@ export const u: UI = {
   done: "완료",
   removeItem: "삭제",
   changeGame: "게임 변경",
-  genreNames: { moba: "MOBA", fps: "슈팅 / FPS", br: "배틀로얄", rpg: "RPG / MMO", sports: "스포츠 / 레이싱", strategy: "전략", casual: "캐주얼 / 모바일", other: "기타" },
+  genreNames: { moba: "MOBA", fps: "슈팅 / FPS", br: "배틀로얄", rpg: "RPG / MMO", sports: "스포츠 / 레이싱", strategy: "전략", casual: "캐주얼 / 모바일", survival: "생존 / 공포", other: "기타" },
   back: "뒤로",
 };

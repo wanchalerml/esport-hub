@@ -6,7 +6,7 @@
  */
 import type { Env } from "../env";
 import { nameKey } from "./score";
-import { NON_GAME_KEYS } from "./catalog-rules";
+import { isGambling, NON_GAME_KEYS } from "./catalog-rules";
 
 export class BudgetExceeded extends Error {
   constructor() {
@@ -111,7 +111,7 @@ export async function runGamesIngest(env: Env, opts: { now?: number; budget?: nu
           const existing = (await db.prepare("SELECT slug, name_key FROM games").all<{ slug: string; name_key: string }>()).results;
           const slugOwner = new Map(existing.map((x) => [x.slug, x.name_key]));
           // หมวดที่ไม่ใช่เกม (Just Chatting, ASMR ...) ไม่เพิ่มเข้าแคตตาล็อก (#esport-games-picker)
-          top.filter((g) => !NON_GAME_KEYS.has(nameKey(g.name))).forEach((g, i) => {
+          top.filter((g) => !NON_GAME_KEYS.has(nameKey(g.name)) && !isGambling(g.name)).forEach((g, i) => {
             const key = nameKey(g.name) || `twitch${g.id}`;
             const id = `t-${g.id}`;
             let slug = slugFromName(g.name);

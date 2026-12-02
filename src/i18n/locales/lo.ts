@@ -472,6 +472,8 @@ export const u: UI = {
   linkedLogins: "ບັນຊີທີ່ໃຊ້ລັອກອິນ",
   profileLimited: "ໂປຣໄຟລ໌ນີ້ສະແດງລາຍລະອຽດສະເພາະໝູ່",
   bannerNames: { violet: "ມ່ວງ", sunset: "ຕາເວັນຕົກ", ocean: "ທະເລ", forest: "ປ່າ", gold: "ຄຳ", night: "ກາງຄືນ" },
+  pickCategory: "ເລືອກໝວດເກມ",
+  pickCategoryHint: "ເລືອກໝວດກ່ອນ ແລ້ວລາຍຊື່ເກມຈະຂຶ້ນ · ຫຼື ພິມຊອກຫາໄດ້ທຸກໝວດ",
   stickerSearch: "ຊອກຫາສະຕິກເກີ",
   stickerRecent: "ໃຊ້ຫຼ້າສຸດ",
   stickerReplay: "ແຕະເພື່ອຫຼິ້ນຄືນ",
@@ -485,6 +487,6 @@ export const u: UI = {
   done: "ແລ້ວ",
   removeItem: "ລຶບ",
   changeGame: "ປ່ຽນເກມ",
-  genreNames: { moba: "MOBA", fps: "ຍິງ / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "ກິລາ / ແຂ່ງລົດ", strategy: "ວາງແຜນ", casual: "ສະບາຍໆ / ມືຖື", other: "ອື່ນໆ" },
+  genreNames: { moba: "MOBA", fps: "ຍິງ / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "ກິລາ / ແຂ່ງລົດ", strategy: "ວາງແຜນ", casual: "ສະບາຍໆ / ມືຖື", survival: "ເອົາຕົວລອດ / ສະຫຍອງຂວັນ", other: "ອື່ນໆ" },
   back: "ກັບຄືນ",
 };

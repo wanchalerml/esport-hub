@@ -386,3 +386,13 @@ textarea { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px;
 .handle-row { border-top: 1px solid var(--line); padding-top: 10px; }
 .handles { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .btn-sm { gap: 6px; }
+/* ───── #esport-lumivara-logo: เกมในเครือ Lumivara (โลโก้ static ใน repo) ───── */
+.lumi-card { flex-wrap: wrap; justify-content: center; text-align: center; gap: 10px; }
+.lumi-card .lumi-logo { display: block; flex: 1 1 100%; }
+.lumi-card .lumi-logo img { display: block; width: min(240px, 70%); height: auto; margin: 0 auto; }
+.lumi-hero { display: flex; justify-content: center; margin-bottom: 8px; }
+.lumi-hero img { width: min(320px, 80%); height: auto; }
+img.gp-tile { object-fit: cover; padding: 0; }
+/* #esport-games-picker-2: ขั้น 1 เลือกหมวด (dropdown) → ขั้น 2 รายชื่อ */
+.gp-cat select { margin-top: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

@@ -472,6 +472,8 @@ export const u: UI = {
   linkedLogins: "登录账户",
   profileLimited: "此资料仅向好友显示详情",
   bannerNames: { violet: "紫色", sunset: "日落", ocean: "海洋", forest: "森林", gold: "金色", night: "夜晚" },
+  pickCategory: "选择游戏类别",
+  pickCategoryHint: "先选择类别再显示游戏 · 或直接搜索全部",
   stickerSearch: "搜索贴纸",
   stickerRecent: "最近使用",
   stickerReplay: "点按重播",
@@ -485,6 +487,6 @@ export const u: UI = {
   done: "完成",
   removeItem: "移除",
   changeGame: "更换游戏",
-  genreNames: { moba: "MOBA", fps: "射击 / FPS", br: "大逃杀", rpg: "RPG / MMO", sports: "体育 / 竞速", strategy: "策略", casual: "休闲 / 手游", other: "其他" },
+  genreNames: { moba: "MOBA", fps: "射击 / FPS", br: "大逃杀", rpg: "RPG / MMO", sports: "体育 / 竞速", strategy: "策略", casual: "休闲 / 手游", survival: "生存 / 恐怖", other: "其他" },
   back: "返回",
 };

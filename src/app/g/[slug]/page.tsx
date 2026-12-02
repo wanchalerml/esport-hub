@@ -7,6 +7,7 @@ import { requirePage } from "@/lib/page-ctx";
 import { gamePage } from "@/server/services/games";
 import { listLfg } from "@/server/services/lfg";
 import { GameClient } from "./GameClient";
+import { gameArt, LUMIVARA_ALT, LUMIVARA_ID, LUMIVARA_LOGO, lumivaraIcon } from "@/lib/game-art";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +24,19 @@ export default async function GamePage({ params, searchParams }: { params: Promi
   const platforms = JSON.parse(page.game.platforms) as string[];
   return (
     <AppShell title={page.game.name} back={`/games?zone=${zone}`} tab="games" isAdmin={me.is_app_admin}>
+      {page.game.id === LUMIVARA_ID && (
+        <div className="lumi-hero">
+          <img src={LUMIVARA_LOGO} alt={LUMIVARA_ALT} width={400} height={291} />
+        </div>
+      )}
       <section className="card inline" style={{ alignItems: "flex-start" }}>
-        {page.game.cover_url ? <img src={page.game.cover_url} alt="" width={72} height={96} style={{ borderRadius: 6, objectFit: "cover" }} /> : <Avatar name={page.game.name} size={72} />}
+        {page.game.id === LUMIVARA_ID ? (
+          <img src={lumivaraIcon(128)} alt={LUMIVARA_ALT} width={72} height={72} style={{ borderRadius: 12 }} />
+        ) : gameArt(page.game) ? (
+          <img src={gameArt(page.game)!} alt="" width={72} height={96} style={{ borderRadius: 6, objectFit: "cover" }} />
+        ) : (
+          <Avatar name={page.game.name} size={72} />
+        )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2 style={{ margin: 0 }}>{page.game.name}</h2>
           {page.game.is_affiliate === 1 && <span className="badge">{u.affiliateTitle}</span>}

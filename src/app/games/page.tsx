@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/page-ctx";
 import { affiliateGames, zoneRanking } from "@/server/services/games";
 import { listZones } from "@/server/services/profiles";
 import { Icon } from "@/components/Icon";
+import { gameArt, LUMIVARA_ALT, LUMIVARA_ID, LUMIVARA_LOGO } from "@/lib/game-art";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
         {ranking.map((r, i) => (
           <L key={r.gameId} href={`/g/${r.game.slug}?zone=${zone}`} className="row">
             <strong style={{ width: 22, textAlign: "right" }}>{i + 1}</strong>
-            {r.game.cover_url ? <img src={r.game.cover_url} alt="" width={32} height={42} style={{ borderRadius: 4, objectFit: "cover" }} loading="lazy" /> : <Avatar name={r.game.name} />}
+            {gameArt(r.game, 32) ? <img src={gameArt(r.game, 32)!} alt="" width={32} height={42} style={{ borderRadius: 4, objectFit: "cover" }} loading="lazy" /> : <Avatar name={r.game.name} />}
             <span className="grow">
               <strong>{r.game.name}</strong>
               <br />
@@ -52,8 +53,14 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
           <section className="card stack" aria-label={u.affiliateTitle}>
             <p className="help" style={{ margin: 0 }}>{u.affiliateNote}</p>
             {affiliates.map((a) => (
-              <div key={a.id} className="row">
-                <Avatar name={a.name} />
+              <div key={a.id} className={a.id === LUMIVARA_ID ? "row lumi-card" : "row"}>
+                {a.id === LUMIVARA_ID ? (
+                  <L href={`/g/${a.slug}?zone=${zone}`} className="lumi-logo">
+                    <img src={LUMIVARA_LOGO} alt={LUMIVARA_ALT} width={240} height={174} />
+                  </L>
+                ) : (
+                  <Avatar name={a.name} />
+                )}
                 <span className="grow" style={{ whiteSpace: "normal" }}>
                   <L href={`/g/${a.slug}?zone=${zone}`} style={{ color: "inherit" }}><strong>{a.name}</strong></L>
                   {a.featured && <span className="badge" style={{ marginLeft: 6 }}>{u.featured}</span>}

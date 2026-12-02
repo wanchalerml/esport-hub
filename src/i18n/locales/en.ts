@@ -470,6 +470,8 @@ export const u: UI = {
   linkedLogins: "Login accounts",
   profileLimited: "This profile shows details to friends only",
   bannerNames: { violet: "Violet", sunset: "Sunset", ocean: "Ocean", forest: "Forest", gold: "Gold", night: "Night" },
+  pickCategory: "Choose a category",
+  pickCategoryHint: "Pick a category to see its games · or search across all",
   stickerSearch: "Search stickers",
   stickerRecent: "Recent",
   stickerReplay: "Tap to replay",
@@ -483,6 +485,6 @@ export const u: UI = {
   done: "Done",
   removeItem: "Remove",
   changeGame: "Change game",
-  genreNames: { moba: "MOBA", fps: "Shooter / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "Sports / Racing", strategy: "Strategy", casual: "Casual / Mobile", other: "Other" },
+  genreNames: { moba: "MOBA", fps: "Shooter / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "Sports / Racing", strategy: "Strategy", casual: "Casual / Mobile", survival: "Survival / Horror", other: "Other" },
   back: "Back",
 };
