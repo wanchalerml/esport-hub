@@ -64,7 +64,8 @@ jobs:
         run: |
           sleep 20
           echo "### Smoke test https://arena.aaiixz.com" | tee -a "$GITHUB_STEP_SUMMARY"
-          for p in / /login /privacy /terms /guidelines /waitlist /preview-login /api/zones /api/auth/session /api/auth/preview-login; do
+          # หน้าที่ต้องล็อกอิน: ไม่ล็อกอิน = 307 ไป /login (404 = หน้าหาย) · /sw.js = 200
+          for p in / /login /privacy /terms /guidelines /waitlist /preview-login /api/zones /api/auth/session /api/auth/preview-login /home /friends /friends/add /settings /sw.js; do
             r=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "https://arena.aaiixz.com$p" || echo ERR)
             echo "- $p → $r" | tee -a "$GITHUB_STEP_SUMMARY"
           done
