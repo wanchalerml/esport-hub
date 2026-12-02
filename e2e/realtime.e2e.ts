@@ -55,8 +55,8 @@ test("ข้อความใหม่ขึ้นในรายการแ�
   console.log(`chat list update ${ms} ms`);
   expect(ms).toBeLessThanOrEqual(1000);
   // แถวเด้งขึ้นบนสุด + จุดยังไม่อ่าน
-  await expect(reader.page.locator(".chatrow").first()).toContainText(tag);
-  await expect(reader.page.locator(".chatrow").first().locator(".dot, .unread-count")).toBeVisible(); // app-badge: เลขแทนจุด
+  await expect(reader.page.locator(".chatrow:not(.pinned-ai)").first()).toContainText(tag);
+  await expect(reader.page.locator(".chatrow:not(.pinned-ai)").first().locator(".dot, .unread-count")).toBeVisible(); // app-badge: เลขแทนจุด
   await reader.page.screenshot({ path: `${SHOTS}/chatlist-live-384.png` });
   await sender.ctx.close();
   await reader.ctx.close();

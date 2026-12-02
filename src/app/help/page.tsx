@@ -55,6 +55,13 @@ export default async function HelpPage() {
           </ol>
         </section>
       ))}
+      <p>
+        <L href="/support" className="btn">{u.sup.entry}</L>
+      </p>
+      <p className="help">
+        {/* เครดิตหุ่น (CC BY-SA 4.0 · อ้างถึงตามจริง "based on KOOLAB" ตาม TRADEMARKS.md · ไม่ใช้โลโก้) */}
+        <a href="https://github.com/wanchalerml/kool-robot-open" target="_blank" rel="noopener noreferrer">{u.sup.credit}</a>
+      </p>
       <p className="help">
         {g.legalNote} <L href="/privacy">{u.privacy}</L> · <L href="/terms">{u.terms}</L> · <L href="/guidelines">{u.guidelines}</L> · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
       </p>

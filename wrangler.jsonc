@@ -31,7 +31,10 @@
     "PARENTAL_CONSENT_TH_UNDER20": "1",
     "EMAIL_FROM": "AaiixZ Arena <onboarding@resend.dev>",
     "MEDIA_DAILY_CAP_GB": "100",
-    "PREMIUM_VIDEO_ENABLED": "0"
+    "PREMIUM_VIDEO_ENABLED": "0",
+    // #esport-ai-admin: preview ไม่มี key → ปิด (ทดสอบด้วย mock ใน CI)
+    "AI_ADMIN_ENABLED": "0",
+    "AI_ADMIN_MONTHLY_USD": "30"
   },
   // R2 ว่างไว้ก่อน (เปิด R2 = Kelvin ตัดสิน) · CI ใส่ binding MEDIA ให้อัตโนมัติถ้ามี bucket "esport-hub-media"
   "r2_buckets": [],
@@ -60,7 +63,13 @@
         // #esport-open (Kelvin 1 ธ.ค. 2569 22:20): ทุกคนสมัครได้ไม่ต้องมีโค้ดเชิญ · BETA_MODE=1 = กลับไปเบต้าปิด (โค้ด + เฉพาะโซนไทย)
         // รูปแนบ URL สุ่ม cache ได้ให้ CSAM Scanning Tool สแกน (ทางเลือก A · #esport-safety-fix)
         "BETA_MODE": "0",
-        "MEDIA_CAPABILITY_URLS": "1"
+        "MEDIA_CAPABILITY_URLS": "1",
+        // #esport-ai-admin (ok15): สวิตช์แอดมิน AI · "1" = เปิด (ANTHROPIC_API_KEY = Worker secret ที่ Kelvin วางเอง)
+        // เพดาน $30/เดือน (Kelvin 3 ธ.ค. 2569 · ห้ามเปลี่ยนเอง) ตัดที่ 90% = $27 → ตอบจากคลัง + ส่งแอดมิน
+        "AI_ADMIN_ENABLED": "0",
+        "AI_ADMIN_MONTHLY_USD": "30",
+        "AI_ADMIN_USER_DAILY": "30",
+        "AI_ADMIN_RETENTION_DAYS": "90"
         // SUPER_ADMIN_EMAILS / TRAFFIC_PORT_HEADER: Kelvin ใส่ใน dashboard (ไม่ใส่อีเมลลง repo)
       },
       "r2_buckets": []

@@ -67,7 +67,7 @@ test.describe("อัด/ส่ง (Chromium + ไมค์จำลอง)", ()
     const before = await bubbles(s.page);
     await hold(s.page, 1800);
     await expect.poll(() => bubbles(s.page), { timeout: 8000 }).toBe(before + 1);
-    await expect(reader.page.locator(".chatrow").first()).toContainText("🎤 0:0", { timeout: 3000 });
+    await expect(reader.page.locator(".chatrow:not(.pinned-ai)").first()).toContainText("🎤 0:0", { timeout: 3000 });
     await s.page.screenshot({ path: `${SHOTS}/sent-384.png` });
     // อีกฝั่งเปิดห้องแล้วเล่น
     await reader.page.goto(`${BASE}${roomPath(data().dm)}`);

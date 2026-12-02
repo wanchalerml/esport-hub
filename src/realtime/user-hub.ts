@@ -19,7 +19,9 @@ export type HubEvent =
   | { t: "rooms" }
   /** สายเข้า (1:1 หรือกลุ่ม) · end = จบ/รับจากเครื่องอื่น/หมดเวลา → หยุดเสียงเรียก */
   | { t: "call"; action: "ring"; room: string; callId: string; from: string; name: string | null; video: boolean; group: boolean }
-  | { t: "call"; action: "end"; room: string; callId: string; reason: string };
+  | { t: "call"; action: "end"; room: string; callId: string; reason: string }
+  /** แชทแอดมิน AI (#esport-ai-admin): admin = แอดมินตอบ (ผู้ใช้) · user = มีเคสใหม่/ข้อความใหม่ (แอดมิน) */
+  | { t: "support"; at: number; from: "admin" | "user" };
 
 /** ตัวเลขยังไม่อ่าน (#esport-app-badge): รวม + ต่อห้อง */
 export interface Badge {

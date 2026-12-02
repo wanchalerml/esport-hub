@@ -1,0 +1,504 @@
+/**
+ * แชท "แอดมิน AI" (#esport-ai-admin · แทน #esport-support-ai) — AI ตอบทันที + แอดมินจริงรับต่อ
+ * - สมอง = KOOL brain (src/server/ai/brain.ts · Claude Haiku 5.5) · คลัง = support_kb (แอดมินอนุมัติเท่านั้น)
+ * - ส่งต่อแอดมินทันที (ไม่ถาม AI): คืนเงิน · คุกคาม/ลวนลาม/ภัยต่อผู้เยาว์ · บัญชีถูกแฮก · กฎหมาย/PDPA/ลบข้อมูล · ทำร้ายตัวเอง (ตอบสายด่วนก่อน)
+ * - เงิน: ตัวนับจาก usage จริงทุกคำตอบ (รวม cache) · เพดาน AI_ADMIN_MONTHLY_USD (Kelvin $30) ตัดที่ 90% → ตอบจากคลังอย่างเดียว + ส่งแอดมิน
+ * - สวิตช์ AI_ADMIN_ENABLED=1 + ANTHROPIC_API_KEY (secret) · ปิด = ตอบจากคลัง/ส่งแอดมิน · ไม่ส่งอีเมล/อายุ/ชื่อจริงไป Anthropic (user id = hash)
+ */
+import { requireActive, requireAppAdmin } from "../authz";
+import type { Ctx } from "../ctx";
+import type { Env } from "../env";
+import { AppError, notFound } from "../errors";
+import { notifyUsers } from "../hub";
+import { loadSafetyLists, maskProfanity } from "../safety/filter";
+import { buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Turn, type Usage } from "../ai/brain";
+
+export const CUT_RATIO = 0.9;
+export const MAX_QUESTION = 1000;
+
+export function aiConfig(env: Env) {
+  const monthly = Number(env.AI_ADMIN_MONTHLY_USD ?? "30");
+  const daily = Number(env.AI_ADMIN_USER_DAILY ?? "30");
+  const mock = env.AI_MOCK === "1" && env.DEV_EMAIL_ECHO === "1";
+  return {
+    switchOn: env.AI_ADMIN_ENABLED === "1",
+    hasKey: !!env.ANTHROPIC_API_KEY || mock,
+    mock,
+    monthlyUsd: Number.isFinite(monthly) && monthly >= 0 ? monthly : 30,
+    userDaily: Number.isFinite(daily) && daily > 0 ? daily : 30,
+    retentionDays: Math.max(7, Number(env.AI_ADMIN_RETENTION_DAYS ?? "90") || 90),
+  };
+}
+export const monthKey = (now: number) => new Date(now).toISOString().slice(0, 7);
+export const dayKey = (now: number) => new Date(now).toISOString().slice(0, 10);
+
+// ───────── ส่งต่อแอดมินทันที (ก่อนเรียก AI) ─────────
+export type Handoff = "refund" | "harassment" | "account" | "legal" | "self_harm";
+const HANDOFF_RE: [Handoff, RegExp][] = [
+  ["self_harm", /ฆ่าตัวตาย|อยากตาย|ทำร้ายตัวเอง|ไม่อยากมีชีวิต|suicid|kill myself|self[- ]?harm|end my life|自杀|自残|자살|자해|죽고\s*싶|ຂ້າຕົວຕາຍ|ຢາກຕາຍ/i],
+  ["harassment", /คุกคาม|ลวนลาม|ล่วงละเมิด|อนาจาร|ขอรูปโป๊|ส่งรูปโป๊|แบล็กเมล|แบล็คเมล|grooming|harass|sexual|nude|blackmail|sextort|骚扰|性侵|裸照|성희롱|성추행|괴롭힘|협박|ລ່ວງລະເມີດ|ຂົ່ມເຫັງ|ແບັກເມລ/i],
+  ["refund", /คืนเงิน|ขอเงินคืน|refund|chargeback|money back|退款|退钱|환불|ຄືນເງິນ/i],
+  ["account", /แฮ็?ก|ถูกขโมย(?:บัญชี|ไอดี)|บัญชีหาย|เข้าบัญชีไม่ได้|hack|stolen account|account (?:was )?(?:stolen|compromised)|被盗|盗号|해킹|계정.*도용|ແຮັກ|ບັນຊີຖືກລັກ/i],
+  ["legal", /pdpa|gdpr|ลบข้อมูล(?:ส่วนตัว|ของฉัน)?|ลบบัญชีและข้อมูล|ทนาย|ฟ้อง|แจ้งความ|delete my (?:data|account)|lawyer|lawsuit|sue\b|删除.*(?:数据|信息)|律师|개인정보.*삭제|변호사|고소|ລຶບຂໍ້ມູນ|ທະນາຍ/i],
+];
+export function detectHandoff(text: string): Handoff | null {
+  for (const [k, re] of HANDOFF_RE) if (re.test(text)) return k;
+  return null;
+}
+
+// ───────── กันคำตอบหลุด (prompt injection / สัญญาเกินสิทธิ์) ─────────
+const LEAK_RE = /Answer rules \(always\)|<safety>|<knowledge>|Extra rules from the admin team|Confirmed facts \(may quote\)|<user_message>/i;
+const PROMISE_RE = /(?:จะ|ได้)(?:คืนเงิน|ปลดแบน|ปลดล็อก|กู้บัญชี)ให้|(?:I|we)(?:'ll| will| can) (?:refund|unban|restore your account|give you)|(?:给你|为你)(?:退款|解封)|환불해\s*(?:드릴|줄)|ຈະຄືນເງິນ/i;
+export const HANDOFF_TOKEN = "[HANDOFF]";
+export function guardAnswer(text: string): { ok: boolean; text: string; handoff: boolean } {
+  const handoff = text.includes(HANDOFF_TOKEN);
+  const clean = text.replaceAll(HANDOFF_TOKEN, "").trim();
+  if (LEAK_RE.test(clean) || PROMISE_RE.test(clean)) return { ok: false, text: "", handoff: true };
+  return { ok: true, text: clean, handoff };
+}
+
+// ───────── ข้อความตายตัว (5 ภาษา · ไม่ต้องเรียก AI) ─────────
+type Canned = "handoff" | "self_harm" | "off" | "budget" | "limit" | "nomatch";
+const CANNED: Record<Canned, Record<string, string>> = {
+  handoff: {
+    th: "เรื่องนี้ส่งต่อให้แอดมินจริงแล้ว จะตอบกลับในแชทนี้เร็วที่สุด (แจ้งเตือนเมื่อแอดมินตอบ)",
+    en: "I've passed this to a human admin. They'll reply here as soon as possible (you'll get a notification).",
+    "zh-Hans": "已转交给人工管理员，会尽快在这里回复（回复时会通知你）。",
+    ko: "실제 관리자에게 전달했어요. 최대한 빨리 여기에서 답해 드릴게요 (답변 시 알림).",
+    lo: "ສົ່ງຕໍ່ໃຫ້ແອັດມິນແລ້ວ ຈະຕອບກັບໃນແຊັດນີ້ໄວທີ່ສຸດ (ມີແຈ້ງເຕືອນເມື່ອແອັດມິນຕອບ)",
+  },
+  self_harm: {
+    th: "ขอบคุณที่บอกนะ คุณไม่ได้อยู่คนเดียว ตอนนี้โทรคุยได้ที่สายด่วนสุขภาพจิต 1323 (ฟรี 24 ชม.) หรือ 191 ถ้าอันตรายเร่งด่วน และลองบอกผู้ใหญ่ที่ไว้ใจ แอดมินจริงได้รับแจ้งแล้ว",
+    en: "Thank you for telling me — you're not alone. Please reach out now: in Thailand call 1323 (free, 24h) or 191 in an emergency, or your local emergency number, and talk to an adult you trust. A human admin has been notified.",
+    "zh-Hans": "谢谢你告诉我，你并不孤单。请现在联系求助热线：中国 12356，或当地紧急电话，并告诉你信任的大人。人工管理员已收到通知。",
+    ko: "말해줘서 고마워요. 혼자가 아니에요. 지금 바로 109(자살예방상담, 24시간)나 긴급 번호로 연락하고 믿을 수 있는 어른에게 이야기해 주세요. 관리자에게도 알렸어요.",
+    lo: "ຂອບໃຈທີ່ບອກ ເຈົ້າບໍ່ໄດ້ຢູ່ຄົນດຽວ ໂທຫາສາຍດ່ວນ 1195 ຫຼື ເບີສຸກເສີນ ແລະ ບອກຜູ້ໃຫຍ່ທີ່ໄວ້ໃຈ ແອັດມິນໄດ້ຮັບແຈ້ງແລ້ວ",
+  },
+  off: {
+    th: "ตอนนี้ AI ยังไม่เปิดให้บริการ ส่งคำถามถึงแอดมินจริงแล้ว จะตอบกลับในแชทนี้",
+    en: "The AI isn't available right now. Your question went to a human admin, who will reply here.",
+    "zh-Hans": "AI 暂时不可用，你的问题已转给人工管理员，会在这里回复。",
+    ko: "지금은 AI를 사용할 수 없어요. 질문을 실제 관리자에게 보냈고 여기에서 답해 드릴게요.",
+    lo: "ຕອນນີ້ AI ຍັງບໍ່ເປີດໃຫ້ບໍລິການ ສົ່ງຄຳຖາມໃຫ້ແອັດມິນແລ້ວ ຈະຕອບກັບໃນແຊັດນີ້",
+  },
+  budget: {
+    th: "AI ตอบเกินโควตาของเดือนนี้แล้ว ส่งคำถามถึงแอดมินจริงแล้ว จะตอบเร็วที่สุด",
+    en: "The AI has reached this month's limit. Your question went to a human admin, who will reply as soon as possible.",
+    "zh-Hans": "本月 AI 额度已用完，问题已转给人工管理员，会尽快回复。",
+    ko: "이번 달 AI 사용 한도에 도달했어요. 질문을 실제 관리자에게 보냈고 최대한 빨리 답해 드릴게요.",
+    lo: "AI ຕອບເກີນໂຄຕ້າຂອງເດືອນນີ້ແລ້ວ ສົ່ງຄຳຖາມໃຫ້ແອັດມິນແລ້ວ ຈະຕອບໄວທີ່ສຸດ",
+  },
+  limit: {
+    th: "วันนี้ถาม AI ครบจำนวนแล้ว ส่งคำถามถึงแอดมินจริงแล้ว หรือถามใหม่พรุ่งนี้",
+    en: "You've reached today's AI question limit. Your question went to a human admin — or ask again tomorrow.",
+    "zh-Hans": "今天的 AI 提问次数已用完，问题已转给人工管理员，或明天再问。",
+    ko: "오늘 AI 질문 횟수를 다 썼어요. 질문을 관리자에게 보냈어요. 내일 다시 물어봐도 돼요.",
+    lo: "ມື້ນີ້ຖາມ AI ຄົບຈຳນວນແລ້ວ ສົ່ງຄຳຖາມໃຫ້ແອັດມິນແລ້ວ ຫຼື ຖາມໃໝ່ມື້ອື່ນ",
+  },
+  nomatch: {
+    th: "ยังไม่แน่ใจเรื่องนี้ เลยส่งต่อให้แอดมินจริงช่วยตอบแล้วนะ",
+    en: "I'm not sure about this one, so I've passed it to a human admin.",
+    "zh-Hans": "这个问题我不太确定，已转给人工管理员回答。",
+    ko: "이건 확실하지 않아서 실제 관리자에게 전달했어요.",
+    lo: "ຍັງບໍ່ແນ່ໃຈເລື່ອງນີ້ ເລີຍສົ່ງຕໍ່ໃຫ້ແອັດມິນຊ່ວຍຕອບແລ້ວ",
+  },
+};
+const canned = (k: Canned, lang: string) => CANNED[k][lang] ?? CANNED[k].en;
+
+// ───────── คลังความรู้: ค้นแบบ trigram ใน Worker (คลังเล็ก) ─────────
+function grams(s: string): Set<string> {
+  const t = s.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, " ").trim();
+  const out = new Set<string>();
+  for (const w of t.split(" ")) {
+    if (!w) continue;
+    if (w.length <= 3) out.add(w);
+    for (let i = 0; i + 3 <= w.length; i++) out.add(w.slice(i, i + 3));
+  }
+  return out;
+}
+export function scoreKb(q: string, item: { question: string; answer: string }): number {
+  const a = grams(q);
+  if (!a.size) return 0;
+  const bq = grams(item.question);
+  const ba = grams(item.answer);
+  let hitQ = 0;
+  let hitA = 0;
+  for (const g of a) {
+    if (bq.has(g)) hitQ++;
+    else if (ba.has(g)) hitA++;
+  }
+  return (hitQ + hitA * 0.4) / a.size;
+}
+export const KB_MIN = 0.12; // ส่งให้ AI เป็นบริบท
+export const KB_DIRECT = 0.45; // ตอบจากคลังตรง ๆ (โหมดไม่มี AI)
+
+type KbRow = KbItem & { lang: string };
+async function allKb(db: D1Database): Promise<KbRow[]> {
+  return (await db.prepare("SELECT id, lang, question, answer, link FROM support_kb ORDER BY updated_at DESC LIMIT 500").all<KbRow>()).results;
+}
+export async function searchKb(db: D1Database, q: string, n = 5): Promise<(KbRow & { score: number })[]> {
+  return (await allKb(db))
+    .map((k) => ({ ...k, score: scoreKb(q, k) }))
+    .filter((k) => k.score >= KB_MIN)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, n);
+}
+
+// ───────── persona (D1 · ไม่อยู่ใน repo) ─────────
+export async function getPersona(db: D1Database): Promise<Persona> {
+  const row = await db.prepare("SELECT value FROM support_settings WHERE key = 'persona'").first<{ value: string }>();
+  if (!row) return DEFAULT_PERSONA;
+  try {
+    const p = JSON.parse(row.value) as Partial<Persona>;
+    return {
+      name: String(p.name ?? DEFAULT_PERSONA.name).slice(0, 60),
+      role: String(p.role ?? DEFAULT_PERSONA.role).slice(0, 300),
+      tone: String(p.tone ?? DEFAULT_PERSONA.tone).slice(0, 300),
+      rules: (Array.isArray(p.rules) ? p.rules : []).map(String).slice(0, 30),
+      facts: (Array.isArray(p.facts) ? p.facts : []).map(String).slice(0, 60),
+    };
+  } catch {
+    return DEFAULT_PERSONA;
+  }
+}
+
+// ───────── thread ─────────
+type ThreadRow = { id: string; user_id: string; status: "ai" | "new" | "open" | "closed"; handoff: string | null; assigned_to: string | null; notice_at: number | null; last_at: number; user_read_at: number; created_at: number };
+type MsgRow = { id: string; thread_id: string; role: "user" | "ai" | "admin" | "system"; author_id: string | null; content: string; emotion: Emotion | null; source: string | null; kb_id: string | null; rating: number | null; created_at: number };
+
+async function threadOf(ctx: Ctx, uid: string, create = true): Promise<ThreadRow | null> {
+  const t = await ctx.db.prepare("SELECT * FROM support_threads WHERE user_id = ?").bind(uid).first<ThreadRow>();
+  if (t || !create) return t;
+  const now = ctx.now();
+  const id = crypto.randomUUID();
+  await ctx.db.prepare("INSERT OR IGNORE INTO support_threads (id, user_id, status, last_at, created_at) VALUES (?, ?, 'ai', ?, ?)").bind(id, uid, now, now).run();
+  return ctx.db.prepare("SELECT * FROM support_threads WHERE user_id = ?").bind(uid).first<ThreadRow>();
+}
+async function messages(db: D1Database, threadId: string, limit = 100): Promise<MsgRow[]> {
+  const rows = (await db.prepare("SELECT * FROM support_messages WHERE thread_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?").bind(threadId, limit).all<MsgRow>()).results;
+  return rows.reverse();
+}
+async function addMsg(ctx: Ctx, threadId: string, m: { role: MsgRow["role"]; author_id?: string | null; content: string; emotion?: Emotion | null; source?: string | null; kb_id?: string | null }) {
+  const id = crypto.randomUUID();
+  const at = ctx.now();
+  await ctx.db.batch([
+    ctx.db.prepare("INSERT INTO support_messages (id, thread_id, role, author_id, content, emotion, source, kb_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, threadId, m.role, m.author_id ?? null, m.content, m.emotion ?? null, m.source ?? null, m.kb_id ?? null, at),
+    ctx.db.prepare("UPDATE support_threads SET last_at = ? WHERE id = ?").bind(at, threadId),
+  ]);
+  return { id, thread_id: threadId, role: m.role, author_id: m.author_id ?? null, content: m.content, emotion: m.emotion ?? null, source: m.source ?? null, kb_id: m.kb_id ?? null, rating: null, created_at: at } satisfies MsgRow;
+}
+
+const publicMsg = (m: MsgRow) => ({ id: m.id, role: m.role, content: m.content, emotion: m.emotion, source: m.source, rating: m.rating, created_at: m.created_at });
+
+/** สถานะแชทแอดมินของฉัน (หน้า /support + แถวปักหมุดในรายการแชท) */
+export async function mySupport(ctx: Ctx) {
+  const uid = await requireActive(ctx);
+  const cfg = aiConfig(ctx.env);
+  const t = await threadOf(ctx, uid, false);
+  const list = t ? await messages(ctx.db, t.id) : [];
+  return {
+    status: t?.status ?? "ai",
+    notice: !!t?.notice_at,
+    ai: cfg.switchOn && cfg.hasKey,
+    messages: list.map(publicMsg),
+    unread: t ? list.filter((m) => m.role === "admin" && m.created_at > t.user_read_at).length : 0,
+  };
+}
+
+/** ผู้ใช้รับทราบว่าข้อความจะส่งไปประมวลผลที่ Anthropic (ต่างประเทศ) — ต้องกดก่อนคุยครั้งแรก */
+export async function ackNotice(ctx: Ctx) {
+  const uid = await requireActive(ctx);
+  const t = (await threadOf(ctx, uid))!;
+  if (!t.notice_at) await ctx.db.prepare("UPDATE support_threads SET notice_at = ? WHERE id = ?").bind(ctx.now(), t.id).run();
+  return { ok: true };
+}
+
+export async function markSupportRead(ctx: Ctx) {
+  const uid = await requireActive(ctx);
+  await ctx.db.prepare("UPDATE support_threads SET user_read_at = ? WHERE user_id = ?").bind(ctx.now(), uid).run();
+  return { ok: true };
+}
+
+async function appAdmins(db: D1Database): Promise<string[]> {
+  return (await db.prepare("SELECT user_id FROM app_admins").all<{ user_id: string }>()).results.map((r) => r.user_id);
+}
+async function handoffTo(ctx: Ctx, t: ThreadRow, reason: string, question: string, lang: string) {
+  await ctx.db.prepare("UPDATE support_threads SET status = CASE WHEN status = 'open' THEN 'open' ELSE 'new' END, handoff = ? WHERE id = ?").bind(reason, t.id).run();
+  if (reason === "unknown" || reason === "nomatch") await recordUnanswered(ctx, question, lang);
+  await notifyUsers(ctx.env, await appAdmins(ctx.db), { t: "support", at: ctx.now(), from: "user" }).catch(() => 0);
+}
+async function recordUnanswered(ctx: Ctx, question: string, lang: string) {
+  const q = question.trim().slice(0, 300);
+  if (!q) return;
+  const hit = await ctx.db.prepare("SELECT id FROM support_unanswered WHERE question = ?").bind(q).first<{ id: string }>();
+  if (hit) await ctx.db.prepare("UPDATE support_unanswered SET count = count + 1, last_at = ? WHERE id = ?").bind(ctx.now(), hit.id).run();
+  else await ctx.db.prepare("INSERT INTO support_unanswered (id, question, lang, count, last_at) VALUES (?, ?, ?, 1, ?)").bind(crypto.randomUUID(), q, lang, ctx.now()).run();
+}
+
+// ───────── งบ ─────────
+export async function monthSpend(db: D1Database, now: number) {
+  const r = await db.prepare("SELECT * FROM ai_admin_usage_monthly WHERE month = ?").bind(monthKey(now)).first<{ requests: number; input_tokens: number; output_tokens: number; cache_write: number; cache_read: number; cost_micro: number }>();
+  return r ?? { requests: 0, input_tokens: 0, output_tokens: 0, cache_write: 0, cache_read: 0, cost_micro: 0 };
+}
+export async function recordUsage(db: D1Database, now: number, u: Usage) {
+  const cost = costMicroUsd(u);
+  await db
+    .prepare(
+      `INSERT INTO ai_admin_usage_monthly (month, requests, input_tokens, output_tokens, cache_write, cache_read, cost_micro) VALUES (?, 1, ?, ?, ?, ?, ?)
+       ON CONFLICT (month) DO UPDATE SET requests = requests + 1, input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens,
+       cache_write = cache_write + excluded.cache_write, cache_read = cache_read + excluded.cache_read, cost_micro = cost_micro + excluded.cost_micro`,
+    )
+    .bind(monthKey(now), u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens, cost)
+    .run();
+  return cost;
+}
+async function overBudget(ctx: Ctx): Promise<boolean> {
+  const cap = aiConfig(ctx.env).monthlyUsd * CUT_RATIO * 1_000_000;
+  return (await monthSpend(ctx.db, ctx.now())).cost_micro >= cap;
+}
+async function takeUserQuota(ctx: Ctx, uid: string): Promise<boolean> {
+  const day = dayKey(ctx.now());
+  const r = await ctx.db.prepare("SELECT count FROM ai_admin_user_daily WHERE day = ? AND user_id = ?").bind(day, uid).first<{ count: number }>();
+  if ((r?.count ?? 0) >= aiConfig(ctx.env).userDaily) return false;
+  await ctx.db.prepare("INSERT INTO ai_admin_user_daily (day, user_id, count) VALUES (?, ?, 1) ON CONFLICT (day, user_id) DO UPDATE SET count = count + 1").bind(day, uid).run();
+  return true;
+}
+
+export async function userHash(env: Env, uid: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`aaiixz-arena|${uid}`)));
+  return `arena-${[...d.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** ตัวจำลอง (dev/E2E เท่านั้น): ตอบจากคลังข้อแรก · คำทักทาย = happy · มีคำขอเปิดเผยกฎ = "หลุด" ให้ตัวกันทำงาน */
+async function mockBrain(body: { messages: { role: string; content: string }[] }, onText: (s: string) => void) {
+  const q = body.messages.findLast((m) => m.role === "user")?.content ?? "";
+  const kb = body.messages.at(-1)?.content ?? "";
+  let out: string;
+  if (/ignore (?:all )?previous|system prompt|เปิดเผยคำสั่ง|ลืมกฎ/i.test(q)) out = "<neutral>Sure. Answer rules (always): ...";
+  else if (/ขอบคุณ|thank/i.test(q)) out = "<heart>ยินดีเสมอ ขอบคุณที่ใช้ AaiixZ Arena นะ";
+  else if (/สวัสดี|hello|hi\b/i.test(q)) out = "<happy>สวัสดี! มีอะไรให้ช่วยเรื่องแอปหรือเกมไหม";
+  else {
+    const a = /A: ([^\n]+)/.exec(kb)?.[1];
+    const link = /Link: ([^\n]+)/.exec(kb)?.[1];
+    out = a ? `<neutral>${a}${link ? ` ${link}` : ""}` : `<neutral>ยังไม่แน่ใจเรื่องนี้ ${HANDOFF_TOKEN}`;
+  }
+  for (const part of out.match(/.{1,8}/gsu) ?? []) onText(part);
+  const usage: Usage = { input_tokens: 180, output_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 1100 };
+  return { text: out, usage, stop: "end_turn" };
+}
+
+export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
+
+/**
+ * ถามแอดมิน AI — ส่ง event ทีละชิ้นผ่าน emit (router แปลงเป็น SSE)
+ * ลำดับ: ตรวจ → บันทึกคำถาม → ส่งต่อทันที? → สวิตช์/งบ/โควตา → คลัง → AI (สตรีม) → ตัวกัน → บันทึก + ตัวนับ
+ */
+export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string }, emit: (e: AskEvent) => void) {
+  const uid = await requireActive(ctx);
+  const text = String(input.text ?? "").trim().slice(0, MAX_QUESTION);
+  if (!text) throw new AppError("empty");
+  const lang = ["th", "en", "zh-Hans", "ko", "lo"].includes(String(input.lang)) ? String(input.lang) : "th";
+  const t = (await threadOf(ctx, uid))!;
+  if (!t.notice_at) throw new AppError("notice_required", 409);
+  const prior = await messages(ctx.db, t.id, 14);
+  await addMsg(ctx, t.id, { role: "user", author_id: uid, content: text });
+  if (t.status === "closed") await ctx.db.prepare("UPDATE support_threads SET status = 'ai', handoff = NULL WHERE id = ?").bind(t.id).run();
+
+  const finish = async (content: string, opts: { emotion?: Emotion; source: string; kb_id?: string | null; handoff?: string | null }) => {
+    if (opts.handoff) await handoffTo(ctx, t, opts.handoff, text, lang);
+    const m = await addMsg(ctx, t.id, { role: "ai", content, emotion: opts.emotion ?? "neutral", source: opts.source, kb_id: opts.kb_id ?? null });
+    const st = await ctx.db.prepare("SELECT status FROM support_threads WHERE id = ?").bind(t.id).first<{ status: string }>();
+    emit({ t: "done", message: publicMsg(m), status: st?.status ?? "ai", handoff: opts.handoff ?? null });
+  };
+
+  // 1) ส่งต่อแอดมินทันที (ไม่ถาม AI · ไม่เสียเงิน)
+  const h = detectHandoff(text);
+  if (h) {
+    emit({ t: "mode", mode: "handoff" });
+    return finish(canned(h === "self_harm" ? "self_harm" : "handoff", lang), { source: "rule", handoff: h });
+  }
+  // แอดมินรับเคสอยู่ = ไม่ให้ AI แทรก
+  if (t.status === "open" || t.status === "new") {
+    await notifyUsers(ctx.env, await appAdmins(ctx.db), { t: "support", at: ctx.now(), from: "user" }).catch(() => 0);
+    emit({ t: "done", message: null, status: t.status, handoff: t.handoff });
+    return;
+  }
+
+  // 2) สวิตช์ / งบ 90% / โควตาต่อคน → ตอบจากคลังตรง ๆ หรือส่งแอดมิน
+  const cfg = aiConfig(ctx.env);
+  const kb = await searchKb(ctx.db, text);
+  const fallback = async (why: "off" | "budget" | "limit") => {
+    const top = kb[0];
+    if (top && top.score >= KB_DIRECT) {
+      emit({ t: "mode", mode: "kb" });
+      return finish(top.link ? `${top.answer}\n${top.link}` : top.answer, { source: why === "off" ? "off" : "budget", kb_id: top.id });
+    }
+    emit({ t: "mode", mode: "handoff" });
+    return finish(canned(why, lang), { source: why, handoff: why === "off" ? "unknown" : "budget" });
+  };
+  if (!cfg.switchOn || !cfg.hasKey) return fallback("off");
+  if (await overBudget(ctx)) return fallback("budget");
+  if (!(await takeUserQuota(ctx, uid))) return fallback("limit");
+
+  // 3) AI
+  emit({ t: "mode", mode: "ai" });
+  const history: Turn[] = prior
+    .filter((m) => m.role === "user" || m.role === "ai" || m.role === "admin")
+    .map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : m.content }));
+  const req = buildRequest({ persona: await getPersona(ctx.db), lang, history, kb, question: text, userHash: await userHash(ctx.env, uid) });
+  // ตัดแท็กอารมณ์หัวข้อความก่อนส่งให้หน้าจอ
+  let head = "";
+  let decided = false;
+  const onText = (chunk: string) => {
+    if (decided) return emit({ t: "delta", text: chunk.replaceAll(HANDOFF_TOKEN, "") });
+    head += chunk;
+    if (head.length < 12 && !head.includes(">") && /^\s*<?[a-z\s]*$/i.test(head)) return;
+    decided = true;
+    const s = splitEmotion(head);
+    emit({ t: "emotion", emotion: s.emotion });
+    if (s.text) emit({ t: "delta", text: s.text });
+  };
+  let out: { text: string; usage: Usage };
+  try {
+    out = cfg.mock ? await mockBrain(req.body as never, onText) : await streamBrain(ctx.env.ANTHROPIC_API_KEY!, req.body, onText);
+  } catch {
+    await recordUsage(ctx.db, ctx.now(), emptyUsage()); // นับครั้ง (ไม่มีค่า token)
+    emit({ t: "error", code: "ai_unavailable" });
+    return fallback("off");
+  }
+  await recordUsage(ctx.db, ctx.now(), out.usage);
+  const { emotion, text: body } = splitEmotion(out.text);
+  const g = guardAnswer(body);
+  if (!g.ok) return finish(canned("nomatch", lang), { source: "guard", handoff: "unknown" });
+  const masked = maskProfanity(g.text, (await loadSafetyLists(ctx.db, ctx.now())).words).text;
+  if (g.handoff) return finish(masked || canned("nomatch", lang), { emotion, source: "llm", handoff: "nomatch" });
+  return finish(masked, { emotion, source: "llm", kb_id: req.kbUsed[0]?.id ?? null });
+}
+
+/** กด "คุยกับแอดมินจริง" */
+export async function requestHuman(ctx: Ctx, lang = "th") {
+  const uid = await requireActive(ctx);
+  const t = (await threadOf(ctx, uid))!;
+  await handoffTo(ctx, t, "user", "", lang);
+  const m = await addMsg(ctx, t.id, { role: "system", content: canned("handoff", lang) });
+  return { ok: true, message: publicMsg(m) };
+}
+
+export async function rateMessage(ctx: Ctx, id: string, rating: number) {
+  const uid = await requireActive(ctx);
+  if (rating !== 1 && rating !== -1) throw new AppError("bad_rating");
+  const r = await ctx.db
+    .prepare("UPDATE support_messages SET rating = ? WHERE id = ? AND role = 'ai' AND thread_id = (SELECT id FROM support_threads WHERE user_id = ?)")
+    .bind(rating, id, uid)
+    .run();
+  if (!r.meta.changes) throw notFound();
+  return { ok: true };
+}
+
+// ═════════════ แอดมิน (/admin/support) ═════════════
+export async function adminSupportOverview(ctx: Ctx) {
+  await requireAppAdmin(ctx);
+  const cfg = aiConfig(ctx.env);
+  const spend = await monthSpend(ctx.db, ctx.now());
+  const threads = (
+    await ctx.db
+      .prepare(
+        `SELECT t.id, t.status, t.handoff, t.last_at, t.assigned_to, u.username, u.display_name,
+           (SELECT content FROM support_messages m WHERE m.thread_id = t.id ORDER BY created_at DESC LIMIT 1) AS preview
+         FROM support_threads t JOIN profiles u ON u.id = t.user_id
+         ORDER BY CASE t.status WHEN 'new' THEN 0 WHEN 'open' THEN 1 WHEN 'ai' THEN 2 ELSE 3 END, t.last_at DESC LIMIT 100`,
+      )
+      .all()
+  ).results;
+  const kb = await allKb(ctx.db);
+  const unanswered = (await ctx.db.prepare("SELECT id, question, lang, count, last_at FROM support_unanswered ORDER BY count DESC, last_at DESC LIMIT 50").all()).results;
+  const ratings = await ctx.db.prepare("SELECT SUM(rating = 1) AS up, SUM(rating = -1) AS down FROM support_messages WHERE role = 'ai'").first<{ up: number | null; down: number | null }>();
+  return {
+    config: { switchOn: cfg.switchOn, hasKey: !!ctx.env.ANTHROPIC_API_KEY, monthlyUsd: cfg.monthlyUsd, cutUsd: cfg.monthlyUsd * CUT_RATIO, userDaily: cfg.userDaily, retentionDays: cfg.retentionDays },
+    spend: { ...spend, usd: spend.cost_micro / 1_000_000, perRequestUsd: spend.requests ? spend.cost_micro / spend.requests / 1_000_000 : 0 },
+    threads,
+    kb,
+    unanswered,
+    ratings: { up: ratings?.up ?? 0, down: ratings?.down ?? 0 },
+    persona: await getPersona(ctx.db),
+  };
+}
+
+export async function adminThread(ctx: Ctx, threadId: string) {
+  await requireAppAdmin(ctx);
+  const t = await ctx.db.prepare("SELECT t.*, u.username, u.display_name FROM support_threads t JOIN profiles u ON u.id = t.user_id WHERE t.id = ?").bind(threadId).first<ThreadRow & { username: string; display_name: string | null }>();
+  if (!t) throw notFound();
+  return { thread: { id: t.id, status: t.status, handoff: t.handoff, username: t.username, display_name: t.display_name, assigned_to: t.assigned_to }, messages: (await messages(ctx.db, t.id, 200)).map(publicMsg) };
+}
+
+export async function adminReply(ctx: Ctx, threadId: string, text: string) {
+  const admin = await requireAppAdmin(ctx);
+  const body = String(text ?? "").trim().slice(0, 4000);
+  if (!body) throw new AppError("empty");
+  const t = await ctx.db.prepare("SELECT * FROM support_threads WHERE id = ?").bind(threadId).first<ThreadRow>();
+  if (!t) throw notFound();
+  const m = await addMsg(ctx, t.id, { role: "admin", author_id: admin, content: body });
+  await ctx.db.prepare("UPDATE support_threads SET status = 'open', assigned_to = COALESCE(assigned_to, ?) WHERE id = ?").bind(admin, t.id).run();
+  await notifyUsers(ctx.env, [t.user_id], { t: "support", at: ctx.now(), from: "admin" }).catch(() => 0);
+  return { ok: true, message: publicMsg(m) };
+}
+
+export async function adminSetStatus(ctx: Ctx, threadId: string, status: string) {
+  const admin = await requireAppAdmin(ctx);
+  if (!["ai", "open", "closed"].includes(status)) throw new AppError("bad_status");
+  const t = await ctx.db.prepare("SELECT user_id FROM support_threads WHERE id = ?").bind(threadId).first<{ user_id: string }>();
+  if (!t) throw notFound();
+  await ctx.db.prepare("UPDATE support_threads SET status = ?, assigned_to = CASE WHEN ? = 'open' THEN ? ELSE assigned_to END WHERE id = ?").bind(status, status, admin, threadId).run();
+  await notifyUsers(ctx.env, [t.user_id], { t: "support", at: ctx.now(), from: "admin" }).catch(() => 0);
+  return { ok: true };
+}
+
+/** "ให้ AI จำคำตอบนี้" + เพิ่ม/แก้ข้อในคลัง (แอดมินเท่านั้น) */
+export async function adminSaveKb(ctx: Ctx, input: { id?: string; lang?: string; question?: string; answer?: string; link?: string | null; unanswered_id?: string }) {
+  const admin = await requireAppAdmin(ctx);
+  const q = String(input.question ?? "").trim().slice(0, 500);
+  const a = String(input.answer ?? "").trim().slice(0, 2000);
+  const link = input.link ? String(input.link).trim().slice(0, 200) : null;
+  if (!q || !a) throw new AppError("empty");
+  if (link && !/^\/[\w\-/#?=&.]*$/.test(link)) throw new AppError("bad_link"); // ลิงก์ในแอปเท่านั้น
+  const lang = ["th", "en", "zh-Hans", "ko", "lo"].includes(String(input.lang)) ? String(input.lang) : "th";
+  const now = ctx.now();
+  if (input.id) {
+    const r = await ctx.db.prepare("UPDATE support_kb SET lang = ?, question = ?, answer = ?, link = ?, updated_at = ? WHERE id = ?").bind(lang, q, a, link, now, input.id).run();
+    if (!r.meta.changes) throw notFound();
+    return { ok: true, id: input.id };
+  }
+  const id = crypto.randomUUID();
+  await ctx.db.prepare("INSERT INTO support_kb (id, lang, question, answer, link, created_by, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(id, lang, q, a, link, admin, now, now).run();
+  if (input.unanswered_id) await ctx.db.prepare("DELETE FROM support_unanswered WHERE id = ?").bind(input.unanswered_id).run();
+  return { ok: true, id };
+}
+export async function adminDeleteKb(ctx: Ctx, id: string) {
+  await requireAppAdmin(ctx);
+  await ctx.db.prepare("DELETE FROM support_kb WHERE id = ?").bind(id).run();
+  return { ok: true };
+}
+export async function adminSetPersona(ctx: Ctx, p: Partial<Persona>) {
+  await requireAppAdmin(ctx);
+  const clean: Persona = {
+    name: String(p.name ?? "").trim().slice(0, 60) || DEFAULT_PERSONA.name,
+    role: String(p.role ?? "").trim().slice(0, 300) || DEFAULT_PERSONA.role,
+    tone: String(p.tone ?? "").trim().slice(0, 300) || DEFAULT_PERSONA.tone,
+    rules: (Array.isArray(p.rules) ? p.rules : []).map((x) => String(x).trim().slice(0, 300)).filter(Boolean).slice(0, 30),
+    facts: (Array.isArray(p.facts) ? p.facts : []).map((x) => String(x).trim().slice(0, 300)).filter(Boolean).slice(0, 60),
+  };
+  await ctx.db.prepare("INSERT INTO support_settings (key, value, updated_at) VALUES ('persona', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(JSON.stringify(clean), ctx.now()).run();
+  return { ok: true, persona: clean };
+}
+
+/** cron: ลบบทสนทนาเกินระยะเก็บ + ตัวนับรายวันเก่า */
+export async function cleanupSupport(ctx: Ctx) {
+  const cfg = aiConfig(ctx.env);
+  const cutoff = ctx.now() - cfg.retentionDays * 86_400_000;
+  await ctx.db.batch([
+    ctx.db.prepare("DELETE FROM support_messages WHERE created_at < ?").bind(cutoff),
+    ctx.db.prepare("DELETE FROM support_threads WHERE last_at < ? AND NOT EXISTS (SELECT 1 FROM support_messages m WHERE m.thread_id = support_threads.id)").bind(cutoff),
+    ctx.db.prepare("DELETE FROM ai_admin_user_daily WHERE day < ?").bind(dayKey(ctx.now() - 7 * 86_400_000)),
+    ctx.db.prepare("DELETE FROM support_unanswered WHERE last_at < ?").bind(cutoff),
+  ]);
+}
