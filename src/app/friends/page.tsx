@@ -7,7 +7,7 @@ import { FriendsClient } from "./FriendsClient";
 
 export const dynamic = "force-dynamic";
 
-/** เพื่อน (#esport-friends): QR/ลิงก์ของฉัน · สแกน QR · ค้น @username · คำขอ · รายชื่อเพื่อน */
+/** เพื่อน (#esport-friends · #esport-add-friend): ปุ่ม + เพิ่มเพื่อน · คำขอ · รายชื่อเพื่อน (QR/ลิงก์/สแกน/ค้นหา อยู่ที่ /friends/add) */
 export default async function FriendsPage() {
   const { u } = await getDict();
   const { ctx, me } = await requirePage("/friends");
