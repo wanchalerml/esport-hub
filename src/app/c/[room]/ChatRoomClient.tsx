@@ -124,6 +124,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     }
   });
   const [msgs, setMsgs] = useState<Message[]>([]);
+  const [pending, setPending] = useState<{ nonce: string; content: string; failed: boolean; at: number }[]>([]);
   const [online, setOnline] = useState<string[]>([]);
   const [typing, setTyping] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -147,6 +148,30 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const call = useRef<DirectCallHandle | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const canCall = info.kind === "dm" && !info.isGroup && info.canPost;
+  // โทรกลุ่มในแชทกลุ่ม (#esport-ring-groupcall) ผ่านห้องเสียง SFU เดียวกับห้องเซิร์ฟเวอร์
+  const canGroupCall = info.kind === "dm" && info.isGroup && info.canPost;
+  const hasVoice = info.kind === "channel" || canGroupCall;
+  const [autoJoin, setAutoJoin] = useState(false);
+  const [voiceCount, setVoiceCount] = useState(0);
+  useEffect(() => {
+    const h = (e: Event) => {
+      const m = (e as CustomEvent<ServerMsg>).detail;
+      if (m.t === "voice") setVoiceCount(m.state.participants.length);
+    };
+    bus.addEventListener("msg", h);
+    return () => bus.removeEventListener("msg", h);
+  }, [bus]);
+  // กดรับสายกลุ่มจากจอสายเข้า (?join=voice) = เข้าห้องเสียงเลย
+  useEffect(() => {
+    if (!hasVoice || new URLSearchParams(location.search).get("join") !== "voice") return;
+    history.replaceState(null, "", location.pathname);
+    setAutoJoin(true);
+    setVoiceOpen(true);
+  }, [hasVoice]);
+  const startGroupCall = () => {
+    setAutoJoin(true);
+    setVoiceOpen(true);
+  };
 
   // สถานะคู่สนทนา (#esport-call-offline): "ออนไลน์" / "เห็นล่าสุด 10 นาทีที่แล้ว" (คนที่ปิดแสดงออนไลน์ = ไม่แสดง) · ไม่นับตัวเอง
   const othersOnline = online.filter((x) => x !== me).length;
@@ -233,7 +258,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         else if (m.t === "typing") {
           setTyping(m.user_id);
           setTimeout(() => setTyping((t) => (t === m.user_id ? null : t)), 4000);
-        } else if (m.t === "error") setStatus(u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
+        } else if (m.t === "ack") setPending((p) => p.filter((x) => x.nonce !== m.nonce));
+        else if (m.t === "error") {
+          if (m.nonce) setPending((p) => p.map((x) => (x.nonce === m.nonce ? { ...x, failed: true } : x)));
+          setStatus(u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
+        }
       };
     };
     open();
@@ -320,12 +349,19 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     e.currentTarget.form?.requestSubmit();
   }
 
+  /** ส่งแบบ optimistic (#esport-realtime): ขึ้นทันที → ยืนยันเมื่อ server ตอบ · ไม่ได้คำตอบ 10 วิ/ถูกปฏิเสธ = ส่งไม่สำเร็จ แตะเพื่อส่งใหม่ */
+  function sendOptimistic(content: string, nonce = crypto.randomUUID()) {
+    setPending((p) => [...p.filter((x) => x.nonce !== nonce), { nonce, content, failed: false, at: Date.now() }]);
+    const ok = ws.current?.readyState === WebSocket.OPEN;
+    if (ok) ws.current!.send(JSON.stringify({ t: "send", nonce, content }));
+    setTimeout(() => setPending((p) => p.map((x) => (x.nonce === nonce ? { ...x, failed: true } : x))), ok ? 10_000 : 0);
+    stick.current = true;
+  }
   function send(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
-    sendWs({ t: "send", nonce: crypto.randomUUID(), content: text });
+    sendOptimistic(text);
     setText("");
-    stick.current = true;
   }
   function onType(v: string) {
     setText(v);
@@ -446,6 +482,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           {info.serverName && <span className="help"> · {info.serverName}</span>}
           {oneToOne && peer && peerStatus && <span className="peer-status">{peerStatus}</span>}
         </h1>
+        {canGroupCall && <IconButton name={PHONE_ICON} label={u.groupCall} variant="accent" onClick={startGroupCall} />}
         {canCall && (
           <>
             <IconButton name={PHONE_ICON} label={u.callAudio} variant="accent" onClick={() => call.current?.start(false)} />
@@ -534,7 +571,12 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       {info.kind === "dm" && !info.isGroup && (
         <DirectCall ref={call} u={u} room={info.room} peerName={info.title} sendWs={sendWs} bus={bus} />
       )}
-      {info.kind === "channel" && voiceOpen && <VoiceRoom u={u} me={me} room={info.room} people={people} sendWs={sendWs} bus={bus} />}
+      {hasVoice && !voiceOpen && voiceCount > 0 && (
+        <button type="button" className="voice-live-bar" onClick={startGroupCall}>
+          <Icon name="volume-2" size={18} /> {(canGroupCall ? u.groupCallLive : u.voiceLive).replace("{n}", String(voiceCount))}
+        </button>
+      )}
+      {hasVoice && voiceOpen && <VoiceRoom u={u} me={me} room={info.room} people={people} sendWs={sendWs} bus={bus} autoJoin={autoJoin} />}
       <div
         className="msgs"
         ref={list}
@@ -663,6 +705,24 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             </div>
           );
         })}
+        {pending.map((p) => (
+          <div key={p.nonce} className="msg mine pending" data-state={p.failed ? "failed" : "sending"}>
+            <div className="body">
+              <div className="bubble">
+                <div className="text">{p.content}</div>
+              </div>
+              <div className="stamp">
+                {p.failed ? (
+                  <button type="button" className="tr-link" onClick={() => sendOptimistic(p.content, p.nonce)}>
+                    {u.sendFailedRetry}
+                  </button>
+                ) : (
+                  u.sending
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
       <div className="composer">
         <div className="composer-top">

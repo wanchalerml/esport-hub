@@ -471,6 +471,20 @@ export const u: UI = {
   openToAnswer: "받기",
   // ───── #esport-d1-apac ─────
   maintenanceBanner: "앱을 더 빠르게 하기 위해 서버를 옮기는 중이에요(몇 분). 읽기와 채팅은 되지만 설정·친구·새 서버 저장은 잠시 멈춰요.",
+  // ───── #esport-ring-groupcall ─────
+  incomingGroupCall: "그룹 통화 수신",
+  ringTitle: "벨소리",
+  ringSound: "전화가 오면 벨소리 재생 (이 기기)",
+  ringDnd: "방해 금지 — 소리·진동 없이 작은 배너만",
+  ringTest: "벨소리 들어보기",
+  ringTestStop: "정지",
+  ringClosedAppNote: "앱을 닫았거나 화면이 잠겨 있으면 기기의 일반 알림음으로 전화를 알려요 (웹앱은 전화 앱처럼 긴 벨소리를 낼 수 없어요). 먼저 위에서 알림을 켜 주세요.",
+  // ───── #esport-realtime ─────
+  sending: "보내는 중…",
+  sendFailedRetry: "전송 실패 · 눌러서 다시 보내기",
+  groupCall: "그룹 통화",
+  groupCallLive: "그룹 통화 중 ({n}명) · 눌러서 참여",
+  voiceLive: "음성방 사용 중 ({n}명) · 눌러서 참여",
   selectChat: "목록에서 채팅을 선택해 대화를 시작하세요",
   aiNeurons: "Workers AI(번역) 오늘",
   aiRequests: "회",

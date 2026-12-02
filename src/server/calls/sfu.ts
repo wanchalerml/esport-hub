@@ -44,7 +44,9 @@ async function call<T>(env: Env, method: string, path: string, body?: unknown): 
 }
 
 export const sfu = {
-  newSession: (env: Env) => call<{ sessionId: string }>(env, "POST", "/sessions/new"),
+  // dev/E2E เท่านั้น (SFU_MOCK + DEV_EMAIL_ECHO): สร้าง session ปลอม ทดสอบเรียก/เข้าห้องได้โดยไม่มีคีย์ Realtime
+  newSession: (env: Env) =>
+    env.SFU_MOCK === "1" && env.DEV_EMAIL_ECHO === "1" ? Promise.resolve({ sessionId: `mock-${crypto.randomUUID()}` }) : call<{ sessionId: string }>(env, "POST", "/sessions/new"),
   newTracks: (env: Env, sessionId: string, body: { sessionDescription?: SessionDescription; tracks: TrackObject[] }) =>
     call<TracksResponse>(env, "POST", `/sessions/${encodeURIComponent(sessionId)}/tracks/new`, body),
   renegotiate: (env: Env, sessionId: string, sessionDescription: SessionDescription) =>

@@ -455,3 +455,15 @@ input[type=range] { padding: 0; min-height: 32px; }
 /* ───── #esport-d1-apac: แถบแจ้งย้ายระบบ ───── */
 .maint-banner { position: sticky; top: 0; z-index: 70; padding: 8px 16px; text-align: center; font-size: 13px; background: #fff4d6; color: #5a4300; border-bottom: 1px solid #f0d58a; }
 @media (prefers-color-scheme: dark) { .maint-banner { background: #3a2f0b; color: #ffe9a8; border-color: #6b5413; } }
+
+/* ───── #esport-ring-groupcall: จอสายเข้าเต็มจอ ───── */
+.ring-screen { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 64px) 24px calc(env(safe-area-inset-bottom, 0px) + 48px); background: #0e1016; color: #fff; text-align: center; }
+.ring-center h2 { margin: 18px 0 6px; font-size: 26px; }
+.ring-center p { margin: 0; opacity: .8; }
+.ring-pulse { display: inline-block; border-radius: 50%; animation: ring-pulse 1.4s ease-out infinite; }
+@keyframes ring-pulse { 0% { box-shadow: 0 0 0 0 rgba(139, 109, 255, .55); } 100% { box-shadow: 0 0 0 28px rgba(139, 109, 255, 0); } }
+@media (prefers-reduced-motion: reduce) { .ring-pulse { animation: none; } }
+.ring-screen .call-actions { display: flex; gap: 48px; }
+.voice-live-bar { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }

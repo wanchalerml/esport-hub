@@ -6,6 +6,7 @@ import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import type { ChatRow } from "@/server/services/chats";
 import { Icon } from "@/components/Icon";
+import { useHub, useHubConnected } from "@/lib/use-hub";
 
 function when(ts: number | null): string {
   if (!ts) return "";
@@ -17,18 +18,39 @@ function when(ts: number | null): string {
 export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; chats: ChatRow[]; active?: string; refresh?: () => void; fab?: boolean }) {
   const [q, setQ] = useState("");
   const router = useRouter();
-  // ข้อความล่าสุดเขียน D1 แบบหน่วงรวบ (≤ 15 วิ) → รีเฟรชรายการทุก 20 วิขณะเปิดหน้าอยู่ + ตอนกลับมาที่แอป
+  // realtime (#esport-realtime): ข้อความใหม่ขึ้นในรายการทันที (ลำดับ/ตัวอย่าง/ยังไม่อ่าน) ไม่ต้องรีเฟรช
+  const [list, setList] = useState(chats);
+  useEffect(() => setList(chats), [chats]);
+  const reload = () => (refresh ? refresh() : router.refresh());
+  useHub((ev) => {
+    if (ev.t === "rooms" || ev.t === "resync") return reload();
+    if (ev.t === "chat") {
+      setList((cur) => {
+        const row = cur.find((c) => c.room === ev.room);
+        if (!row) {
+          queueMicrotask(reload); // ห้องใหม่ที่ยังไม่อยู่ในรายการ
+          return cur;
+        }
+        const next = { ...row, last_at: ev.at, preview: ev.preview, preview_author: ev.authorName, unread: !ev.mine && ev.room !== active };
+        return [next, ...cur.filter((c) => c.room !== ev.room)];
+      });
+    }
+    if (ev.t === "read") setList((cur) => cur.map((c) => (c.room === ev.room ? { ...c, unread: false } : c)));
+  });
+  // สำรอง: realtime หลุด = ถามทุก 60 วิ + ตอนกลับมาที่แอป
+  const live = useHubConnected();
   useEffect(() => {
-    const tick = () => document.visibilityState === "visible" && (refresh ? refresh() : router.refresh());
-    const t = setInterval(tick, 20_000);
+    if (live) return;
+    const tick = () => document.visibilityState === "visible" && reload();
+    const t = setInterval(tick, 60_000);
     document.addEventListener("visibilitychange", tick);
     return () => {
       clearInterval(t);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [router, refresh]);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   const term = q.trim().toLowerCase();
-  const rows = term ? chats.filter((c) => `${c.title} ${c.subtitle ?? ""} ${c.preview ?? ""}`.toLowerCase().includes(term)) : chats;
+  const rows = term ? list.filter((c) => `${c.title} ${c.subtitle ?? ""} ${c.preview ?? ""}`.toLowerCase().includes(term)) : list;
   return (
     <>
       <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u.chatSearch} aria-label={u.chatSearch} />

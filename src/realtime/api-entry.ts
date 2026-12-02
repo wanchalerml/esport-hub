@@ -5,6 +5,7 @@ import { countRequest } from "@/server/usage";
 import type { Env } from "@/server/env";
 
 export { ChatRoom } from "./chat-room";
+export { UserHub } from "./user-hub";
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

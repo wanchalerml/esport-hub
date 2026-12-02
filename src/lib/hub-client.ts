@@ -1,0 +1,122 @@
+"use client";
+/**
+ * WebSocket เส้นเดียวต่อแท็บ (#esport-realtime) — ทุกหน้าในแอปฟัง event เดียวกัน
+ * - หลุด = ต่อใหม่เอง (backoff 1→30 วิ) · กลับมาที่แอป/เน็ตกลับ = ต่อทันที + sync ส่วนที่พลาดด้วย seq
+ * - ping ทุก 25 วิ (server ตอบเองไม่ปลุก DO) · ซ่อนแอป > 60 วิ = ปิด (ประหยัด) · กลับมาเปิดใหม่
+ * - ไม่ได้ล็อกอิน (401/403) = เลิกต่อ · พลาดเยอะเกิน = event "resync" ให้หน้าโหลดข้อมูลใหม่
+ */
+import type { HubEvent, HubServerMsg } from "@/realtime/user-hub";
+
+type Listener = (ev: HubEvent | { t: "resync" } | { t: "status"; connected: boolean }) => void;
+
+const listeners = new Set<Listener>();
+let ws: WebSocket | null = null;
+let seq = 0;
+let delay = 1000;
+let retry: ReturnType<typeof setTimeout> | undefined;
+let pinger: ReturnType<typeof setInterval> | undefined;
+let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+let started = false;
+let stopped = false;
+let connected = false;
+
+const emit: Listener = (e) => {
+  for (const l of listeners) {
+    try {
+      l(e);
+    } catch {
+      // ผู้ฟังพังไม่กระทบคนอื่น
+    }
+  }
+};
+
+function setConnected(v: boolean) {
+  if (connected === v) return;
+  connected = v;
+  emit({ t: "status", connected: v });
+}
+
+function open() {
+  clearTimeout(retry);
+  if (stopped || (ws && ws.readyState <= WebSocket.OPEN)) return;
+  const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/hub`);
+  ws = s;
+  s.onopen = () => {
+    delay = 1000;
+    clearInterval(pinger);
+    pinger = setInterval(() => s.readyState === WebSocket.OPEN && s.send('{"t":"ping"}'), 25_000);
+  };
+  s.onmessage = (e) => {
+    let m: HubServerMsg;
+    try {
+      m = JSON.parse(e.data as string) as HubServerMsg;
+    } catch {
+      return;
+    }
+    if (m.t === "hello") {
+      setConnected(true);
+      // ต่อใหม่หลังหลุด: ขอ event ที่พลาด
+      if (seq > 0 && m.seq > seq) s.send(JSON.stringify({ t: "sync", after: seq }));
+      else if (seq === 0) seq = m.seq;
+    } else if (m.t === "ev") {
+      if (m.seq <= seq) return;
+      seq = m.seq;
+      emit(m.ev);
+    } else if (m.t === "sync") {
+      if (m.full) emit({ t: "resync" });
+      for (const x of m.events) {
+        if (x.seq <= seq) continue;
+        seq = x.seq;
+        emit(x.ev);
+      }
+      seq = Math.max(seq, m.seq);
+    }
+  };
+  s.onclose = (e) => {
+    if (ws === s) ws = null;
+    clearInterval(pinger);
+    setConnected(false);
+    if (e.code === 4003 || stopped) return;
+    if (document.visibilityState === "hidden") return; // ต่อเมื่อกลับมาที่แอป
+    retry = setTimeout(open, delay);
+    delay = Math.min(delay * 2, 30_000);
+  };
+}
+
+function start() {
+  if (started || typeof window === "undefined") return;
+  started = true;
+  // ตรวจก่อนว่าล็อกอินไหม (WebSocket บอกสถานะ 401 ไม่ได้)
+  fetch("/api/auth/session", { cache: "no-store" })
+    .then((r) => r.json() as Promise<{ user?: unknown; userId?: unknown }>)
+    .then((s) => {
+      if (!s || (!s.user && !s.userId)) {
+        stopped = true;
+        return;
+      }
+      open();
+    })
+    .catch(() => open());
+  const wake = () => {
+    clearTimeout(sleepTimer);
+    if (document.visibilityState === "hidden") {
+      sleepTimer = setTimeout(() => ws?.close(1000, "background"), 60_000);
+      return;
+    }
+    delay = 1000;
+    if (!ws || ws.readyState > WebSocket.OPEN) open();
+    else if (ws.readyState === WebSocket.OPEN) ws.send('{"t":"ping"}');
+  };
+  document.addEventListener("visibilitychange", wake);
+  window.addEventListener("online", wake);
+  window.addEventListener("pageshow", wake);
+}
+
+/** ฟัง event ทุกหน้า · คืนฟังก์ชันเลิกฟัง */
+export function onHub(l: Listener): () => void {
+  start();
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+export const hubConnected = () => connected;

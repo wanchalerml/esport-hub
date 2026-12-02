@@ -471,6 +471,20 @@ export const u: UI = {
   openToAnswer: "接听",
   // ───── #esport-d1-apac ─────
   maintenanceBanner: "正在迁移服务器以提升速度（几分钟）。可以正常阅读和聊天，但暂时无法保存设置、好友或新服务器。",
+  // ───── #esport-ring-groupcall ─────
+  incomingGroupCall: "群组来电",
+  ringTitle: "来电铃声",
+  ringSound: "来电时响铃（本设备）",
+  ringDnd: "勿扰——不响铃不振动，只显示小横幅",
+  ringTest: "试听铃声",
+  ringTestStop: "停止",
+  ringClosedAppNote: "应用关闭或锁屏时，手机会以普通通知音提示来电（网页应用无法播放电话式长铃声）。请先开启上方的通知。",
+  // ───── #esport-realtime ─────
+  sending: "发送中…",
+  sendFailedRetry: "发送失败 · 点按重试",
+  groupCall: "群组通话",
+  groupCallLive: "群组通话进行中（{n} 人）· 点按加入",
+  voiceLive: "语音房有人（{n} 人）· 点按加入",
   selectChat: "从列表中选择一个聊天开始对话",
   aiNeurons: "Workers AI（翻译）今日",
   aiRequests: "次",

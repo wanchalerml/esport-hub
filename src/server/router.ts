@@ -38,6 +38,7 @@ import { listChats, setFollow } from "./services/chats";
 import { invitePreview, listContacts, usageReport } from "./services/directory";
 import * as Calls from "./services/calls";
 import * as Presence from "./services/presence";
+import { hubOf, kickUser } from "./hub";
 import * as Games from "./services/games";
 import * as Lfg from "./services/lfg";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
@@ -161,9 +162,10 @@ on("POST", "/api/auth/preview-login", async (st, req) => {
   for (const c of res.headers.getSetCookie()) h.append("Set-Cookie", c);
   return new Response(JSON.stringify({ next: res.headers.get("Location") }), { headers: h });
 });
-on("POST", "/api/auth/logout", async (st) => {
+on("POST", "/api/auth/logout", async (st, _req, _p, env) => {
   await recordSessionEnd(st.ctx, st.token);
   await destroySession(st.ctx.db, st.token);
+  if (st.ctx.userId) await kickUser(env, st.ctx.userId, "logout"); // แท็บอื่นต่อใหม่เองถ้ายังล็อกอินอยู่
   const h = new Headers({ "Content-Type": "application/json" });
   for (const c of clearSessionCookies()) h.append("Set-Cookie", c);
   return new Response('{"ok":true}', { headers: h });
@@ -258,6 +260,13 @@ on("POST", "/api/lumivara/link", async (st, req) => {
 });
 
 // ───────── โทร (#esport-p2) · signaling 1:1 อยู่ใน WebSocket ของห้อง DM ─────────
+// ปฏิเสธสายจากจอสายเข้า (#esport-ring-groupcall) — ต้องเป็นสมาชิกห้อง + เป็นคนที่ถูกเรียก (DO ตรวจซ้ำ)
+on("POST", "/api/calls/decline", async (st, req, _p, env) => {
+  const uid = requireUser(st.ctx);
+  const b = await body<{ room?: string; callId?: string }>(req);
+  const a = await requireRoom(st.ctx, String(b.room ?? ""));
+  return json({ ok: await viaDo(stub(env, a.room).declineCall(a.room, uid, String(b.callId ?? "").slice(0, 64))) });
+});
 // สายเข้าจากหน้าอื่นในแอป (#esport-call-offline) — เฉพาะสายที่โทรหาตัวเอง
 on("GET", "/api/calls/incoming", async (st) => json({ calls: await Presence.incomingCalls(st.ctx) }));
 on("GET", "/api/calls/config", async (st) => json(await Calls.getCallConfig(st.ctx)));
@@ -583,6 +592,16 @@ on("GET", "/api/admin/traffic", async (st, req) => {
   return json(await exportTraffic(st.ctx, { user_id: q.get("user"), from: Number(q.get("from")) || null, to: Number(q.get("to")) || null }));
 });
 
+/** WebSocket ต่อผู้ใช้ (#esport-realtime): Origin + session + บัญชี active → UserHub ของตัวเองเท่านั้น */
+async function hubSocket(st: RequestState, req: Request, env: Env): Promise<Response> {
+  if (req.headers.get("Upgrade") !== "websocket") return json({ error: "expected_websocket" }, 426);
+  if (!sameOrigin(env, req)) return json({ error: "csrf_origin" }, 403);
+  if (!st.ctx.userId) return json({ error: "not_authenticated" }, 401);
+  if (!(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "forbidden" }, 403);
+  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId });
+  return hubOf(env, st.ctx.userId).fetch(new Request("https://do/hub", { headers }));
+}
+
 /** WebSocket ห้องแชท: ตรวจ Origin + session + สิทธิ์ห้อง แล้วส่งต่อ DO พร้อม header ที่ Worker ตั้งเอง */
 async function realtime(st: RequestState, req: Request, room: string, env: Env): Promise<Response> {
   if (req.headers.get("Upgrade") !== "websocket") return json({ error: "expected_websocket" }, 426);
@@ -613,6 +632,7 @@ async function routeApi(req: Request, env: Env): Promise<Response> {
     const st = await loadRequest(env, req);
     const rt = url.pathname.match(/^\/api\/rt\/([^/]+)$/);
     if (rt && req.method === "GET") return await realtime(st, req, decodeURIComponent(rt[1]), env);
+    if (url.pathname === "/api/hub" && req.method === "GET") return await hubSocket(st, req, env);
     const csrf = checkCsrf(env, req, st);
     if (csrf) throw csrf;
     const allowedWhileLimited =
