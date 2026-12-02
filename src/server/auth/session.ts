@@ -58,8 +58,13 @@ export async function readSession(db: D1Database, token: string | undefined | nu
   );
   if (!s || s.expires_at <= now) return null;
   if (now - s.last_seen_at > TOUCH_EVERY_MS) {
-    await run(db, "UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id_hash = ?", now, now + SESSION_TTL_MS, hash);
-    await touchSession(db, token, now);
+    try {
+      await run(db, "UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id_hash = ?", now, now + SESSION_TTL_MS, hash);
+      await touchSession(db, token, now);
+    } catch (e) {
+      // ช่วงย้าย D1 (อ่านอย่างเดียว): ต่ออายุรอบหน้าแทน ไม่ทำให้หน้าพัง
+      if ((e as { code?: string }).code !== "maintenance") throw e;
+    }
   }
   const out = { userId: s.user_id, csrf: s.csrf };
   if (sessionCache.size > 2000) sessionCache.clear();

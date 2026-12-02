@@ -315,6 +315,7 @@ export const u: UI = {
   userIdOptional: "user id (optional)",
   timedOut: "You are temporarily muted",
   safetyErrors: {
+    maintenance: "Saving is paused while we move servers. Try again in a few minutes.",
     blocked_link: "This link is on the dangerous list and can't be sent",
     new_account_media: "New accounts (under 24 h) can't send images in DMs yet",
     timed_out: "You are temporarily muted in this server",
@@ -440,6 +441,8 @@ export const u: UI = {
   lastSeenAgo: "Last seen {t}",
   incomingCallFrom: "{name} is calling you",
   openToAnswer: "Answer",
+  // ───── #esport-d1-apac ─────
+  maintenanceBanner: "We're moving servers to make the app faster (a few minutes). You can read and chat, but saving settings, friends or new servers is paused.",
   selectChat: "Pick a chat from the list to start talking",
   aiNeurons: "Workers AI (translation) today",
   aiRequests: "requests",

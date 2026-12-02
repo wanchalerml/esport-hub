@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { NavTracker } from "@/components/BackLink";
 import { RegisterSW } from "@/components/RegisterSW";
 import { getDict, getLocale } from "@/i18n/server";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,9 +38,18 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
+  // ช่วงย้ายฐานข้อมูล (#esport-d1-apac): แจ้งทุกหน้าว่าอ่าน/แชทได้ แต่บันทึกบางอย่างไม่ได้ชั่วคราว
+  const { env } = await getCloudflareContext({ async: true });
+  const maintenance = (env as unknown as { D1_READONLY?: string }).D1_READONLY === "1";
+  const { u } = maintenance ? await getDict() : { u: null };
   return (
     <html lang={locale}>
       <body>
+        {maintenance && u && (
+          <div className="maint-banner" role="status">
+            {u.maintenanceBanner}
+          </div>
+        )}
         {children}
         <RegisterSW />
         <NavTracker />

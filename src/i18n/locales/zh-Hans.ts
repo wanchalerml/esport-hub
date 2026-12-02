@@ -317,6 +317,7 @@ export const u: UI = {
   userIdOptional: "用户 ID（选填）",
   timedOut: "你已被暂时禁言",
   safetyErrors: {
+    maintenance: "服务器迁移中，暂时无法保存，请几分钟后再试。",
     blocked_link: "此链接在危险列表中，无法发送",
     new_account_media: "新账号（注册未满 24 小时）暂时无法在私信中发送图片",
     timed_out: "你在此服务器中已被暂时禁言",
@@ -442,6 +443,8 @@ export const u: UI = {
   lastSeenAgo: "最后在线 {t}",
   incomingCallFrom: "{name} 正在呼叫你",
   openToAnswer: "接听",
+  // ───── #esport-d1-apac ─────
+  maintenanceBanner: "正在迁移服务器以提升速度（几分钟）。可以正常阅读和聊天，但暂时无法保存设置、好友或新服务器。",
   selectChat: "从列表中选择一个聊天开始对话",
   aiNeurons: "Workers AI（翻译）今日",
   aiRequests: "次",

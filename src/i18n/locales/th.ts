@@ -316,6 +316,7 @@ export const u = {
   userIdOptional: "user id (ไม่บังคับ)",
   timedOut: "คุณถูกปิดเสียงชั่วคราว",
   safetyErrors: {
+    maintenance: "กำลังย้ายระบบ บันทึกไม่ได้ชั่วคราว ลองใหม่อีกไม่กี่นาที",
     blocked_link: "ลิงก์นี้อยู่ในรายการอันตราย ส่งไม่ได้",
     new_account_media: "บัญชีใหม่ (ไม่ถึง 24 ชม.) ยังส่งรูปใน DM ไม่ได้",
     timed_out: "คุณถูกปิดเสียงชั่วคราวในเซิร์ฟเวอร์นี้",
@@ -441,6 +442,8 @@ export const u = {
   lastSeenAgo: "เห็นล่าสุด {t}",
   incomingCallFrom: "{name} กำลังโทรหาคุณ",
   openToAnswer: "รับสาย",
+  // ───── #esport-d1-apac ─────
+  maintenanceBanner: "กำลังย้ายระบบให้เร็วขึ้น (ไม่กี่นาที) — อ่านและแชทได้ตามปกติ แต่บันทึกการตั้งค่า/เพื่อน/เซิร์ฟเวอร์ใหม่ยังไม่ได้ชั่วคราว",
   selectChat: "เลือกแชทจากรายการเพื่อเริ่มคุย",
   aiNeurons: "Workers AI (แปลภาษา) วันนี้",
   aiRequests: "ครั้ง",
