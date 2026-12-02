@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useEscape } from "@/lib/use-escape";
 import { Avatar } from "@/components/Avatar";
 import { GamePicker } from "@/components/GamePicker";
 import { Icon } from "@/components/Icon";
@@ -13,18 +14,55 @@ const BANNERS = ["violet", "sunset", "ocean", "forest", "gold", "night"] as cons
 const EXPIRY: [keyof UI & `expiry${string}`, number | null][] = [["expiryNever", null], ["expiry1h", 60], ["expiry4h", 240], ["expiry24h", 1440], ["expiry7d", 10080]];
 const AVATAR_PX = 256;
 
-/** ครอปสี่เหลี่ยมจัตุรัสกลางภาพ + ย่อ 256px เป็น WebP ในเครื่อง (≤ 200 KB) ก่อนส่ง */
-async function squareWebp(file: File): Promise<Blob> {
-  const bmp = await createImageBitmap(file);
-  const side = Math.min(bmp.width, bmp.height);
+type Crop = { zoom: number; x: number; y: number };
+
+/** ครอปสี่เหลี่ยมจัตุรัส (ซูม/เลื่อนได้) + ย่อ 256px เป็น WebP ในเครื่อง (≤ 200 KB) ก่อนส่ง */
+function drawCrop(c: HTMLCanvasElement, bmp: ImageBitmap, crop: Crop, px = AVATAR_PX) {
+  const side = Math.min(bmp.width, bmp.height) / crop.zoom;
+  const maxX = bmp.width - side;
+  const maxY = bmp.height - side;
+  c.width = c.height = px;
+  c.getContext("2d")!.drawImage(bmp, (maxX * (crop.x + 1)) / 2, (maxY * (crop.y + 1)) / 2, side, side, 0, 0, px, px);
+}
+async function cropWebp(bmp: ImageBitmap, crop: Crop): Promise<Blob> {
   const c = document.createElement("canvas");
-  c.width = c.height = AVATAR_PX;
-  c.getContext("2d")!.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, AVATAR_PX, AVATAR_PX);
+  drawCrop(c, bmp, crop);
   for (const q of [0.85, 0.7, 0.5]) {
     const b = await new Promise<Blob | null>((r) => c.toBlob(r, "image/webp", q));
     if (b && b.size <= 200 * 1024) return b;
   }
   throw new Error("avatar_too_large");
+}
+
+/** หน้าต่างครอป: ซูม + เลื่อน (ใช้ได้ทั้งนิ้ว/เมาส์/คีย์บอร์ด) */
+function CropDialog({ u, bmp, onCancel, onDone }: { u: UI; bmp: ImageBitmap; onCancel: () => void; onDone: (b: Blob) => void }) {
+  const [crop, setCrop] = useState<Crop>({ zoom: 1, x: 0, y: 0 });
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    if (canvas.current) drawCrop(canvas.current, bmp, crop, 240);
+  }, [bmp, crop]);
+  useEscape(true, onCancel);
+  const range = (k: keyof Crop, label: string, min: number, max: number) => (
+    <label>
+      {label}
+      <input type="range" min={min} max={max} step={0.01} value={crop[k]} onChange={(e) => setCrop({ ...crop, [k]: Number(e.target.value) })} />
+    </label>
+  );
+  return (
+    <div className="gp-sheet" role="dialog" aria-modal="true" aria-label={u.cropTitle} onClick={onCancel}>
+      <div className="gp-panel stack" onClick={(e) => e.stopPropagation()}>
+        <strong>{u.cropTitle}</strong>
+        <canvas ref={canvas} className="crop-preview" width={240} height={240} />
+        {range("zoom", u.zoomLabel, 1, 3)}
+        {range("x", u.moveX, -1, 1)}
+        {range("y", u.moveY, -1, 1)}
+        <div className="inline">
+          <button type="button" className="btn" onClick={onCancel}>{u.cancel}</button>
+          <button type="button" className="btn btn-primary" onClick={async () => onDone(await cropWebp(bmp, crop))}>{u.usePhoto}</button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** ตั้งค่าโปรไฟล์ (#esport-profile) */
@@ -33,6 +71,30 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement | null>(null);
+  const camera = useRef<HTMLInputElement | null>(null);
+  const [cropping, setCropping] = useState<ImageBitmap | null>(null);
+  const upload = async (blob: Blob) => {
+    setCropping(null);
+    setBusy(true);
+    try {
+      const res = await fetch("/api/me/avatar", { method: "POST", headers: { "Content-Type": blob.type, "x-csrf-token": csrfToken() }, body: blob });
+      const r = (await res.json()) as Settings & { error?: string };
+      if (!res.ok) throw new Error(r.error ?? "upload_failed");
+      setS(r);
+      setMsg(`${u.save} ✓`);
+    } catch (x) {
+      err(x);
+    }
+    setBusy(false);
+  };
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      setCropping(await createImageBitmap(f));
+    } catch (x) {
+      err(x);
+    }
+  };
   const [expiry, setExpiry] = useState<number | null>(null);
   const err = (x: unknown) => setMsg(`${u.error}: ${(u.safetyErrors as Record<string, string>)[x instanceof Error ? x.message : ""] ?? (x instanceof Error ? x.message : "")}`);
   const call = async (path: string, init: RequestInit) => {
@@ -51,7 +113,10 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
       <section className="card stack">
         <div className={`banner-preview banner-${s.banner}`} aria-hidden />
         <div className="profile-head">
-          {s.avatar ? <img className="avatar-img" src={s.avatar} alt="" width={72} height={72} /> : <Avatar name={s.display_name ?? s.username} size={72} />}
+          <button type="button" className="avatar-btn" onClick={() => file.current?.click()} aria-label={`${u.avatarLabel} · ${u.tapToChange}`} title={u.tapToChange} disabled={busy}>
+            {s.avatar ? <img className="avatar-img" src={s.avatar} alt="" width={96} height={96} /> : <Avatar name={s.display_name ?? s.username} size={96} />}
+            <span className="avatar-edit" aria-hidden><Icon name="camera-phone" size={18} /></span>
+          </button>
           <div className="grow">
             <strong>{s.display_name}</strong>
             <div className="help">@{s.username}</div>
@@ -82,29 +147,11 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
                 {u.removePhoto}
               </button>
             )}
-            <input
-              ref={file}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              hidden
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (!f) return;
-                setBusy(true);
-                try {
-                  const blob = await squareWebp(f);
-                  const res = await fetch("/api/me/avatar", { method: "POST", headers: { "Content-Type": blob.type, "x-csrf-token": csrfToken() }, body: blob });
-                  const r = (await res.json()) as Settings & { error?: string };
-                  if (!res.ok) throw new Error(r.error ?? "upload_failed");
-                  setS(r);
-                  setMsg(`${u.save} ✓`);
-                } catch (x) {
-                  err(x);
-                }
-                setBusy(false);
-              }}
-            />
+            <button type="button" className="btn-sm" disabled={busy} onClick={() => camera.current?.click()}>
+              <Icon name="camera-phone" size={18} /> {u.takePhoto}
+            </button>
+            <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void pick(f); }} />
+            <input ref={camera} type="file" accept="image/*" capture="user" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void pick(f); }} />
           </div>
         </fieldset>
       </section>
@@ -224,6 +271,7 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
         <Icon name="users" size={20} /> {u.viewAsOthers}
       </L>
       {msg && <p className="help" role="status">{msg}</p>}
+      {cropping && <CropDialog u={u} bmp={cropping} onCancel={() => setCropping(null)} onDone={upload} />}
     </div>
   );
 }
