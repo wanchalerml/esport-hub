@@ -144,7 +144,8 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await ip.close();
     // เพื่อน
     await p.goto(`${BASE}/friends`);
-    await shot(p, L, "friends-1", ".card button.primary");
+    await shot(p, L, "friends-1", "[data-testid=add-friend-btn]");
+    await p.goto(`${BASE}/friends/add`);
     await p.fill("input[type=search]", "fah");
     await p.waitForSelector(".person");
     await shot(p, L, "friends-2", ".person button.primary");

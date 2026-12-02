@@ -24,7 +24,7 @@ export const guide: GuideText = {
     friends: {
       title: "Add friends",
       steps: [
-        "Open the \"Friends\" tab and have your friend scan your QR code, or tap \"Share link\" to send it via LINE/WhatsApp",
+        "Open the \"Friends\" tab and tap \"+ Add friend\" at the top → have your friend scan your QR code, or tap \"Share link\" to send it via LINE/WhatsApp",
         "Or type @username in the search box, then tap \"Add friend\"",
         "When a friend sends you a request, tap \"Accept\" and the chat opens right away",
       ],
