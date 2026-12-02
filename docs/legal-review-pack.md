@@ -1,7 +1,7 @@
 # ชุดเอกสารส่งทนาย — AaiixZ Arena
 
 > **ร่าง ไม่ใช่ฉบับจริง** · ยังไม่เปิดให้บริการ · เอกสารนี้ใช้ขอความเห็นทางกฎหมายเท่านั้น ห้ามเผยแพร่เป็นข้อกำหนด/นโยบายฉบับจริง
-> สร้างจากโค้ด: commit `f317e08` · 2026-12-02 · เวอร์ชันกฎหมาย `draft-2026-12-01-r3` · ยินยอมผู้ปกครอง `draft-2026-12-01-arena`
+> สร้างจากโค้ด: commit `a58b3af` · 2026-12-02 · เวอร์ชันกฎหมาย `draft-2026-12-01-r3` · ยินยอมผู้ปกครอง `draft-2026-12-01-arena`
 > ไม่มี secret/token/ข้อมูลผู้ใช้จริงในไฟล์นี้ · ข้อความในหัวข้อ 3 คัดลอกจากโค้ดคำต่อคำด้วย `node scripts/legal-pack.mjs` (ทีมพัฒนาไม่ได้เรียบเรียงใหม่)
 
 **วิธีอ่าน:** หัวข้อ 1–2, 4 = ภาพรวมและข้อเท็จจริงของระบบ · หัวข้อ 3 = ถ้อยคำร่างทั้งหมดที่ผู้ใช้/ผู้ปกครองเห็น · **หัวข้อ 5 = คำถามที่ขอให้ทนายตอบ** (ใช่/ไม่ + สิ่งที่ต้องแก้)
@@ -150,7 +150,7 @@
 - ระบบตรวจชนิดไฟล์จริงแต่ไม่มีการสแกนไวรัส — โปรดเปิดเฉพาะไฟล์จากคนที่ไว้ใจ
 
 *ผู้ประมวลผลข้อมูล*
-- Cloudflare (โฮสต์/ฐานข้อมูล/การโทร · Workers AI แปลข้อความในแชทเมื่อคุณกดแปลหรือเปิดแปลอัตโนมัติ — ส่งเฉพาะข้อความที่จะแปล ไม่ใช้ฝึกโมเดล · เบราว์เซอร์ที่แปลในเครื่องได้จะไม่ส่งออก), Resend (ส่งอีเมล), Google (ล็อกอินเมื่อคุณเลือก)
+- Cloudflare (โฮสต์/ฐานข้อมูล/การโทร · Workers AI แปลข้อความในแชทเมื่อคุณกดแปลหรือเปิดแปลอัตโนมัติ และถอดข้อความเสียงเป็นตัวอักษรเมื่อมีคนกด “แสดงข้อความ” (เสียงไม่ออกนอก Cloudflare · ผลถอดลบพร้อมคลิปเมื่อครบ 90 วัน) — ส่งเฉพาะข้อความที่จะแปล ไม่ใช้ฝึกโมเดล · เบราว์เซอร์ที่แปลในเครื่องได้จะไม่ส่งออก), Resend (ส่งอีเมล), Google (ล็อกอินเมื่อคุณเลือก)
 
 *สิทธิของคุณ*
 - ดาวน์โหลดข้อมูลของคุณ และลบบัญชีได้เองในหน้าตั้งค่า (ข้อมูลจราจรที่กฎหมายบังคับเก็บจะลบเมื่อครบกำหนด)
@@ -185,7 +185,7 @@
 - File types are checked but files are not virus-scanned — only open files from people you trust
 
 *Processors*
-- Cloudflare (hosting/database/calls · Workers AI translates chat messages when you tap Translate or turn on auto-translate — only the message being translated is sent, not used for training · browsers that translate on-device send nothing), Resend (email), Google (login when you choose)
+- Cloudflare (hosting/database/calls · Workers AI translates chat messages when you tap Translate or turn on auto-translate, and transcribes a voice message when someone taps “Show text” (audio stays within Cloudflare · transcripts are deleted with the clip after 90 days) — only the message being translated is sent, not used for training · browsers that translate on-device send nothing), Resend (email), Google (login when you choose)
 
 *Your rights*
 - Download your data and delete your account in Settings (legally required traffic data is deleted when its retention ends)
