@@ -6,6 +6,7 @@ import { ReportButton } from "@/components/ReportButton";
 import type { Dict } from "@/i18n/dict";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { GamePicker } from "@/components/GamePicker";
 
 type Role = "owner" | "admin" | "member";
 interface Props {
@@ -22,6 +23,7 @@ interface Props {
 }
 
 export function ServerClient({ u, t, me, server, channels, members, invites, zones, events, catalog }: Props) {
+  const [gameId, setGameId] = useState<string[]>(server.game_id ? [server.game_id] : []);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const role = server.my_role;
@@ -344,13 +346,22 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                 {zones.map((z) => <option key={z.code} value={z.code}>{z.name}</option>)}
               </select>
             </label>
-            <label>
-              {u.game}
-              <select name="game" defaultValue={server.game_id ?? ""}>
-                <option value="">{u.noGame}</option>
-                {catalog.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-            </label>
+            <div>
+              <strong style={{ fontSize: 14 }}>{u.game}</strong>
+              <input type="hidden" name="game" value={gameId[0] ?? ""} />
+              <div style={{ marginTop: 6 }}>
+                <GamePicker
+                  u={u}
+                  zone={server.country_zone}
+                  value={gameId}
+                  names={Object.fromEntries(catalog.map((g) => [g.id, g.name]))}
+                  max={1}
+                  label={u.pickGame}
+                  emptyText={u.noGame}
+                  onChange={setGameId}
+                />
+              </div>
+            </div>
             <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
               <input type="checkbox" name="disc" defaultChecked={server.is_discoverable} style={{ width: "auto", minHeight: 0, margin: 0 }} /> {t.showInDiscover}
             </label>

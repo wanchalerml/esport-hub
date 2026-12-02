@@ -322,3 +322,110 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 .stk-tabs img { display: block; }
 .stk-grid button { min-height: 44px; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
 .stk-grid .help { grid-column: 1 / -1; }
+/* ───── #esport-games-picker: ตัวเลือกเกม (แผ่นล่างบนมือถือ · dialog บนคอม) ───── */
+.gp-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.gp-chip { display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); font-size: 14px; max-width: 100%; }
+.gp-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-chip button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border: 0; background: none; color: var(--fg); cursor: pointer; border-radius: 999px; }
+.gp-sheet { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .5); display: flex; align-items: flex-end; justify-content: center; }
+.gp-panel { width: 100%; max-width: 560px; max-height: 88dvh; display: flex; flex-direction: column; gap: 10px; background: var(--card); color: var(--fg);
+  border-radius: 18px 18px 0 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border: 1px solid var(--line); }
+.gp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gp-panel .search { margin-bottom: 0; }
+.gp-body { overflow-y: auto; overscroll-behavior: contain; min-height: 120px; }
+.gp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gp-row { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px; border: 0; background: none; color: var(--fg);
+  font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.gp-row .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gp-row.on { background: var(--glass); color: var(--accent); font-weight: 700; }
+.gp-row:disabled { opacity: .45; cursor: default; }
+@media (hover: hover) { .gp-row:not(:disabled):hover { background: var(--glass); } }
+.gp-tile { flex: none; width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: #fff; }
+.gp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.gp-moba { background: #7c4dff; } .gp-fps { background: #d9363e; } .gp-br { background: #c26a00; } .gp-rpg { background: #2f7d5b; }
+.gp-sports { background: #1f6fd1; } .gp-strategy { background: #7a5a2c; } .gp-casual { background: #b5367c; } .gp-other { background: #5b6070; }
+.gp-group > summary { min-height: 44px; gap: 8px; font-weight: 600; }
+@media (min-width: 768px) {
+  .gp-sheet { align-items: center; }
+  .gp-panel { border-radius: 18px; max-height: 80dvh; }
+}
+.gp-panel .section-title { text-transform: none; letter-spacing: 0; }
+
+/* ───── #esport-profile: หน้าตั้งค่า (มือถือ = รายการ · คอม = แถบซ้าย) + โปรไฟล์ ───── */
+.settings-nav { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.settings-link { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--line); }
+.settings-link:last-child { border-bottom: 0; }
+.settings-link .icon { color: var(--accent); }
+.settings-link .chev { transform: rotate(180deg); color: var(--muted); }
+.settings-link.on { background: var(--glass); font-weight: 700; }
+.settings-nav.rail { display: none; }
+.settings-body { min-width: 0; }
+@media (min-width: 1024px) {
+  .app-main:has(.settings-layout) { max-width: 1000px; }
+  .settings-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .settings-nav.rail { display: flex; position: sticky; top: 76px; }
+}
+fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.plain > legend { font-weight: 600; font-size: 14px; padding: 0; margin-bottom: 6px; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; min-height: 44px; }
+label.radio { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; min-height: 44px; }
+label.radio input, label.check input { width: auto; min-height: 0; margin: 0; }
+textarea { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; resize: vertical; }
+.profile-head { display: flex; gap: 12px; align-items: flex-end; margin-top: -36px; padding-left: 8px; }
+.profile-head .grow { min-width: 0; padding-bottom: 2px; overflow-wrap: anywhere; }
+.avatar-img { border-radius: 50%; object-fit: cover; border: 3px solid var(--card); background: var(--line); flex: none; }
+.banner-preview { height: 72px; border-radius: 12px; margin: -8px -8px 0; }
+.banner-violet { background: linear-gradient(135deg, #7c4dff, #3d63f5); }
+.banner-sunset { background: linear-gradient(135deg, #ff7a59, #b5367c); }
+.banner-ocean { background: linear-gradient(135deg, #1f6fd1, #2ec4b6); }
+.banner-forest { background: linear-gradient(135deg, #2f7d5b, #8bc34a); }
+.banner-gold { background: linear-gradient(135deg, #f5b83d, #c26a00); }
+.banner-night { background: linear-gradient(135deg, #1a1033, #3a2f6b); }
+.banner-chip { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.banner-chip input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #fff; }
+.handle-row { border-top: 1px solid var(--line); padding-top: 10px; }
+.handles { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.btn-sm { gap: 6px; }
+/* #esport-discordlike PR-A: ปุ่มปิดแจ้งเตือนในหัว DM 1:1 · จอแคบย้ายไปเมนู ⋯ */
+.menu-pop .menu-mute { display: none; }
+@media (max-width: 419px) {
+  .hdr-mute { display: none !important; }
+  .menu-pop .menu-mute { display: block; }
+}
+/* ───── #esport-lumivara-logo: เกมในเครือ Lumivara (โลโก้ static ใน repo) ───── */
+.lumi-card { flex-wrap: wrap; justify-content: center; text-align: center; gap: 10px; }
+.lumi-card .lumi-logo { display: block; flex: 1 1 100%; }
+.lumi-card .lumi-logo img { display: block; width: min(240px, 70%); height: auto; margin: 0 auto; }
+.lumi-hero { display: flex; justify-content: center; margin-bottom: 8px; }
+.lumi-hero img { width: min(320px, 80%); height: auto; }
+img.gp-tile { object-fit: cover; padding: 0; }
+/* #esport-games-picker-2: ขั้น 1 เลือกหมวด (dropdown) → ขั้น 2 รายชื่อ */
+.gp-cat select { margin-top: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* #esport-profile-2: รูปโปรไฟล์ใหญ่กดเปลี่ยนได้ + ครอป */
+.avatar-btn { position: relative; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; flex: none; }
+.avatar-btn .avatar-edit { position: absolute; right: 0; bottom: 0; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--grad); color: #fff; border: 2px solid var(--card); }
+.crop-preview { width: 240px; height: 240px; border-radius: 50%; margin: 0 auto; display: block; background: var(--line); }
+input[type=range] { padding: 0; min-height: 32px; }
+.profile-head { margin-top: -48px; }
+@media (min-width: 1024px) { .settings-more { display: none; } }
+
+/* ───── #esport-translate ───── */
+.tr-bar { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tr-link { background: none; border: 0; padding: 4px 0; min-height: 28px; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.tr-tag { display: inline-block; padding: 0 6px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); font-size: 11px; }
+.composer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 860px; margin: 0 auto 4px; }
+.tr-auto { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; font-size: 12px; color: var(--muted); white-space: nowrap; min-height: 28px; }
+.tr-auto input { width: auto; min-height: 0; margin: 0; }
+/* ───── #esport-call-offline: สถานะคู่สนทนา · การ์ดสายที่ไม่ได้รับ · สายเข้าจากหน้าอื่น ───── */
+.app-title .peer-status { display: block; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.call-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 2px; }
+.call-card > svg { flex: none; color: var(--danger); }
+.call-ring-note { display: block; font-size: 14px; opacity: .9; margin-top: 6px; max-width: 34ch; margin-inline: auto; }
+.incoming-call { position: fixed; z-index: 60; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px); max-width: 480px; margin: 0 auto;
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line);
+  box-shadow: 0 8px 28px rgba(0,0,0,.22); }
+.incoming-call > svg { color: var(--accent); flex: none; }
+.incoming-call .btn { flex: none; width: auto; min-height: 40px; padding: 0 16px; white-space: nowrap; }
+.incoming-call .grow { flex: 1; min-width: 0; }

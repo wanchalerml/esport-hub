@@ -54,6 +54,11 @@ export default async function setup() {
   const mintId = (await api(mint, "/api/me", null, "GET")).id;
   const nokId = (await api(nok, "/api/me", null, "GET")).id;
   const dm = `dm:${(await api(nok, "/api/dms", { user_id: tonId })).id}`;
+  // คู่แยกสำหรับทดสอบโทร (#esport-call-offline) — ไม่ชนกับเทสต์อื่นที่เปิด DM nok↔ton อยู่พร้อมกัน
+  const tonToken = (await api(ton, "/api/friends", null, "GET")).link.token;
+  await api(mint, "/api/friends/requests", { token: tonToken });
+  for (const r of (await api(ton, "/api/friends", null, "GET")).requests.incoming) await api(ton, `/api/friends/requests/${r.request_id}/accept`, {});
+  const callDm = `dm:${(await api(ton, "/api/dms", { user_id: mintId })).id}`;
   const group = `dm:${(await api(nok, "/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
   const srv = await api(nok, "/api/servers", { name: "Arena Fans", country_zone: "th", is_discoverable: true });
   const ch = (await api(nok, `/api/servers/${srv.id}/channels`, null, "GET"))[0];
@@ -66,12 +71,14 @@ export default async function setup() {
   }
   await nok.waitForSelector(".bubble");
   // แอดมิน = nok (D1 local ไฟล์เดียวกับ wrangler dev)
-  execFileSync("npx", ["wrangler", "d1", "execute", "esport-hub", "--local", "--persist-to", ".e2e/d1", "--command", `INSERT OR IGNORE INTO app_admins (user_id, created_at) VALUES ('${nokId}', 0)`], { stdio: "ignore" });
+  execFileSync("npx", ["wrangler", "d1", "execute", "esport-hub", "--local", "--config", "wrangler.local.jsonc", "--persist-to", ".e2e/d1", "--command", `INSERT OR IGNORE INTO app_admins (user_id, created_at) VALUES ('${nokId}', 0)`], { stdio: "ignore" });
   await nok.context().storageState({ path: `${STATE}/nok.json` });
+  await ton.context().storageState({ path: `${STATE}/ton.json` });
+  await mint.context().storageState({ path: `${STATE}/mint.json` });
   // ยังไม่ onboard
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, callDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }

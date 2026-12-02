@@ -4,6 +4,7 @@ import type { Ctx } from "../ctx";
 import { all, first } from "../db";
 import { notFound } from "../errors";
 import { FREE_DAILY_REQUESTS, accountUsage, utcDay } from "../usage";
+import { aiUsageToday } from "../translate/core";
 
 export interface PersonLite {
   id: string;
@@ -153,5 +154,7 @@ export async function usageReport(ctx: Ctx) {
     self: days,
     selfToday: days.filter((d) => d.day === today).reduce((n, d) => n + d.requests, 0),
     account: await accountUsage(ctx.env, ctx.now()),
+    // #esport-translate: neurons ของ Workers AI วันนี้ (ประมาณการจากการแปลของแอปนี้ · โควตาฟรีใช้ร่วมทั้งบัญชี)
+    ai: await aiUsageToday(ctx.db, ctx.now()),
   };
 }

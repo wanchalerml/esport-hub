@@ -5,12 +5,13 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 
 /** PDPA (ดาวน์โหลด/ลบบัญชี) + แจ้งบั๊ก + ลิงก์ร่างกฎหมาย */
-export function SafetySettings({ u }: { u: UI }) {
+export function SafetySettings({ u, part }: { u: UI; part: "feedback" | "data" }) {
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState("");
   return (
     <>
+      {part === "feedback" && <>
       <h2 className="section-title">{u.reportBug}</h2>
       <form
         className="card stack"
@@ -36,6 +37,8 @@ export function SafetySettings({ u }: { u: UI }) {
         {err && <p className="err">{err}</p>}
       </form>
 
+      </>}
+      {part === "data" && <>
       <h2 className="section-title">{u.myData}</h2>
       <section className="card stack">
         <a className="btn" href="/api/me/export" download data-guide="download">{u.downloadData}</a>
@@ -60,6 +63,7 @@ export function SafetySettings({ u }: { u: UI }) {
           <a href="/privacy">{u.privacy}</a> · <a href="/terms">{u.terms}</a> · <a href="/guidelines">{u.guidelines}</a> ({u.draftLegal}) · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
         </p>
       </section>
+      </>}
     </>
   );
 }

@@ -2,6 +2,7 @@ import type { UI } from "@/i18n/ui";
 import { Icon, type IconName } from "./Icon";
 import { L } from "./L";
 import { Logo } from "./Logo";
+import { IncomingCall } from "./IncomingCall";
 
 export type Tab = "chats" | "friends" | "servers" | "games" | "settings" | null;
 
@@ -18,6 +19,8 @@ export function MainNav({ u, tab }: { u: UI; tab: Tab }) {
     { key: "settings", href: "/settings", label: u.navSettings, icon: "settings" },
   ];
   return (
+    <>
+    <IncomingCall u={u} />
     <nav className="tabbar" aria-label="main">
       <L href="/home" className="rail-logo" tabIndex={-1} aria-hidden>
         <Logo size={40} decorative />
@@ -29,5 +32,6 @@ export function MainNav({ u, tab }: { u: UI; tab: Tab }) {
         </L>
       ))}
     </nav>
+    </>
   );
 }

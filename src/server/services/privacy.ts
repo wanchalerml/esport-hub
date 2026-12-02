@@ -58,7 +58,7 @@ export async function exportMyData(ctx: Ctx) {
     login_providers: await q("SELECT provider, created_at FROM auth_accounts WHERE user_id = ?"),
     profile: await first(
       ctx.db,
-      "SELECT username, display_name, avatar_url, country_zone, birth_date, age_group, allow_stranger_dm, parental_consent, onboarded_at, playing_game_id, created_at FROM profiles WHERE id = ?",
+      "SELECT username, display_name, avatar_url, avatar_mode, bio, status_emoji, status_text, status_expires_at, banner, username_changed_at, profile_visibility, show_online, show_playing, country_zone, birth_date, age_group, allow_stranger_dm, friend_requests_from, locale, parental_consent, onboarded_at, playing_game_id, playing_since, created_at FROM profiles WHERE id = ?",
       uid,
     ),
     parental_consent: consent ? { ...consent, parent_email: consent.parent_email ? "(เก็บไว้ ไม่แสดงในไฟล์นี้)" : null } : null,
@@ -68,6 +68,13 @@ export async function exportMyData(ctx: Ctx) {
     messages,
     lfg_posts: await q("SELECT id, game_id, zone, rank, language, play_time, note, created_at, expires_at FROM lfg_posts WHERE author_id = ?"),
     favorite_games: await q("SELECT game_id, created_at FROM favorite_games WHERE user_id = ?"),
+    // #esport-profile: ไอดีในเกม + รูปโปรไฟล์ที่อัปโหลด (ตัวไฟล์เป็น base64)
+    game_handles: await q("SELECT game_id, handle, visibility, updated_at FROM game_handles WHERE user_id = ?"),
+    avatar_upload: await avatarExport(ctx, uid),
+    // #esport-discordlike PR-A: อุปกรณ์ที่รับแจ้งเตือน (ตัด endpoint ให้เหลือแค่ผู้ให้บริการ) + ค่าแจ้งเตือน + แชทที่ปิดเสียง
+    push_devices: (await q("SELECT endpoint, created_at, last_ok_at FROM push_subscriptions WHERE user_id = ?")).map((r) => ({ ...(r as Record<string, unknown>), endpoint: String((r as { endpoint: string }).endpoint).replace(/^(https:\/\/[^/]+\/).*/, "$1…") })),
+    push_prefs: await first(ctx.db, "SELECT hide_content, updated_at FROM push_prefs WHERE user_id = ?", uid),
+    chat_mutes: await q("SELECT room, until, created_at FROM chat_mutes WHERE user_id = ?"),
     blocks: await q("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?"),
     reports_filed: await q("SELECT target_type, reason, status, created_at FROM reports WHERE reporter_id = ?"),
     feedback: await q("SELECT kind, message, created_at FROM feedback WHERE user_id = ?"),
@@ -85,4 +92,12 @@ export async function deleteMyAccount(ctx: Ctx, confirm: string) {
   await run(ctx.db, "INSERT INTO data_requests (id, user_id, kind, created_at) VALUES (?, ?, 'delete', ?)", reqId, uid, ctx.now());
   await deleteAccount(ctx, uid);
   await run(ctx.db, "UPDATE data_requests SET completed_at = ? WHERE id = ?", ctx.now(), reqId);
+}
+
+async function avatarExport(ctx: Ctx, uid: string) {
+  const a = await first<{ mime: string; data: ArrayBuffer; bytes: number; updated_at: number }>(ctx.db, "SELECT mime, data, bytes, updated_at FROM avatars WHERE user_id = ?", uid);
+  if (!a) return null;
+  let bin = "";
+  for (const b of new Uint8Array(a.data)) bin += String.fromCharCode(b);
+  return { mime: a.mime, bytes: a.bytes, updated_at: a.updated_at, data_base64: btoa(bin) };
 }

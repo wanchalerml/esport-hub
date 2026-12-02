@@ -1,0 +1,123 @@
+/** #esport-profile: ตั้งค่าโปรไฟล์ · ชื่อแอบอ้าง · ตัวกรอง · username 30 วัน · รูป · ไอดีเกม · ผู้เยาว์เห็นเฉพาะเพื่อน · PDPA */
+import { env, SELF } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import * as PS from "../src/server/services/profile-settings";
+import { resetSafetyCache } from "../src/server/safety/filter";
+import { exportMyData } from "../src/server/services/privacy";
+import { birthForAge, ctxOf, mkUser } from "./helpers";
+
+const code = (c: string) => expect.objectContaining({ code: c });
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+async function friends(a: string, b: string) {
+  const [x, y] = a < b ? [a, b] : [b, a];
+  await env.DB.prepare("INSERT INTO friendships (user_a, user_b, created_at) VALUES (?, ?, 0)").bind(x, y).run();
+}
+
+describe("โปรไฟล์", () => {
+  it("แนะนำตัว ≤160 · สถานะหมดอายุได้ · แบนเนอร์สำเร็จรูปเท่านั้น", async () => {
+    const ctx = ctxOf(await mkUser());
+    const r = await PS.updateProfileDetails(ctx, { bio: "สายซัพ RoV", status_emoji: "🎮", status_text: "ranked", status_minutes: 60, banner: "ocean" });
+    expect(r).toMatchObject({ bio: "สายซัพ RoV", status: { emoji: "🎮", text: "ranked" }, banner: "ocean" });
+    await expect(PS.updateProfileDetails(ctx, { bio: "x".repeat(161) })).rejects.toEqual(code("too_long"));
+    await expect(PS.updateProfileDetails(ctx, { banner: "https://evil" })).rejects.toEqual(code("invalid_banner"));
+    await expect(PS.updateProfileDetails(ctx, { status_emoji: "hello" })).rejects.toEqual(code("invalid_emoji"));
+    const later = { ...ctx, now: () => Date.now() + 61 * 60_000 };
+    expect((await PS.myProfileSettings(later)).status).toBeNull();
+  });
+
+  it("ชื่อแอบอ้างทีมงาน/แบรนด์/เกมในเครือ = ปฏิเสธ", async () => {
+    const ctx = ctxOf(await mkUser());
+    for (const n of ["Admin", "AaiixZ Official", "arena_support", "Lumivara GM", "ทีมงาน", "m0derator"]) {
+      await expect(PS.updateProfileDetails(ctx, { display_name: n }), n).rejects.toEqual(code("reserved_name"));
+    }
+    await expect(PS.changeUsername(ctx, "arena_admin")).rejects.toEqual(code("reserved_name"));
+    expect(PS.isReservedName("modern_gamer")).toBe(true); // ขึ้นต้น mod = กันไว้ก่อน
+    expect(PS.isReservedName("kaimook")).toBe(false);
+  });
+
+  it("ตัวกรองคำหยาบ + ลิงก์ดำ ใช้กับ ชื่อ/แนะนำตัว/สถานะ/ไอดีเกม", async () => {
+    await env.DB.prepare("INSERT INTO safety_words (word, lang, added_by, created_at) VALUES ('badword', 'en', NULL, 0) ON CONFLICT DO NOTHING").run();
+    await env.DB.prepare("INSERT INTO blocked_domains (domain, reason, added_by, created_at) VALUES ('scam.example', NULL, NULL, 0) ON CONFLICT DO NOTHING").run();
+    resetSafetyCache();
+    const ctx = ctxOf(await mkUser());
+    expect((await PS.updateProfileDetails(ctx, { bio: "you badword" })).bio).toBe("you ***");
+    await expect(PS.updateProfileDetails(ctx, { status_text: "free skins scam.example" })).rejects.toEqual(code("blocked_link"));
+    await expect(PS.setGameHandle(ctx, "g-rov", "visit scam.example", "everyone")).rejects.toEqual(code("blocked_link"));
+  });
+
+  it("@username เปลี่ยนได้ 1 ครั้ง / 30 วัน · ซ้ำไม่ได้", async () => {
+    const ctx = ctxOf(await mkUser());
+    const name = `n${Date.now().toString(36)}`;
+    await PS.changeUsername(ctx, name);
+    await expect(PS.changeUsername(ctx, `${name}x`)).rejects.toEqual(code("username_cooldown"));
+    const in31 = { ...ctx, now: () => Date.now() + 31 * 24 * 3600_000 };
+    expect((await PS.changeUsername(in31, `${name}x`)).username).toBe(`${name}x`);
+    await expect(PS.changeUsername(ctxOf(await mkUser()), `${name}x`)).rejects.toEqual(code("username_taken"));
+  });
+
+  it("รูปโปรไฟล์: ตรวจหัวไฟล์จริง · ≤200KB · URL ลับ /m/a/<token> · ลบได้", async () => {
+    const ctx = ctxOf(await mkUser());
+    await expect(PS.uploadAvatar(ctx, new TextEncoder().encode("<svg onload=x>").buffer as ArrayBuffer)).rejects.toEqual(code("invalid_image"));
+    await expect(PS.uploadAvatar(ctx, new Uint8Array(200 * 1024 + 1).buffer)).rejects.toEqual(code("avatar_too_large"));
+    const r = await PS.uploadAvatar(ctx, PNG.buffer);
+    expect(r.avatar).toMatch(/^\/m\/a\/[A-Za-z0-9_-]{32}$/);
+    const res = await SELF.fetch(`https://arena.test${r.avatar}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("cache-control")).toContain("public");
+    await PS.deleteAvatar(ctx);
+    expect((await PS.myProfileSettings(ctx)).avatar).toBeNull();
+    await expect(PS.setAvatarMode(ctx, "google")).rejects.toEqual(code("no_google_avatar"));
+  });
+
+  it("ผู้เยาว์: โปรไฟล์/ไอดีเกม เห็นเฉพาะเพื่อน/เซิร์ฟเวอร์เดียวกัน เปิดกว้างไม่ได้ · ไม่คืนวันเกิด", async () => {
+    const teen = await mkUser({ birth: birthForAge(15), zone: "sg" });
+    const stranger = await mkUser();
+    const friend = await mkUser();
+    await friends(teen, friend);
+    expect((await PS.setPrivacy(ctxOf(teen), { profile_visibility: "everyone" })).profile_visibility).toBe("friends");
+    await PS.updateProfileDetails(ctxOf(teen), { bio: "hi" });
+    const h = await PS.setGameHandle(ctxOf(teen), "g-rov", "TeenRoV", "everyone");
+    expect(h.handles[0].visibility).toBe("friends");
+    const asStranger = await PS.profileView(ctxOf(stranger), teen);
+    expect(asStranger).toMatchObject({ full: false, bio: null, status: null, handles: [] });
+    const asFriend = await PS.profileView(ctxOf(friend), teen);
+    expect(asFriend).toMatchObject({ full: true, bio: "hi" });
+    expect(asFriend.handles.map((x) => x.handle)).toEqual(["TeenRoV"]);
+    expect(JSON.stringify(asFriend)).not.toMatch(/birth|age_group/);
+  });
+
+  it("ผู้ใหญ่: ไอดีเกม ทุกคน/เพื่อน/ซ่อน · ดูแบบที่คนอื่นเห็น · บล็อกกันแล้วเห็นแค่ชื่อ", async () => {
+    const a = await mkUser();
+    const b = await mkUser();
+    await PS.setGameHandle(ctxOf(a), "g-valorant", "Ace#TH1", "everyone");
+    await PS.setGameHandle(ctxOf(a), "g-cs2", "steam_ace", "friends");
+    await PS.setGameHandle(ctxOf(a), "g-lol", "secret", "hidden");
+    expect((await PS.profileView(ctxOf(b), a)).handles.map((x) => x.handle)).toEqual(["Ace#TH1"]);
+    expect((await PS.profileView(ctxOf(a), a, { asStranger: true })).handles.map((x) => x.handle)).toEqual(["Ace#TH1"]);
+    await env.DB.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 0)").bind(a, b).run();
+    expect(await PS.profileView(ctxOf(b), a)).toMatchObject({ full: false, handles: [], bio: null });
+  });
+
+  it("ปิดแสดงสถานะออนไลน์ → Worker ส่ง x-eh-hidden ให้ DO (ไม่อยู่ในรายชื่อออนไลน์)", async () => {
+    const uid = await mkUser();
+    expect(await PS.hidesOnline(env.DB, uid)).toBe(false);
+    await PS.setPrivacy(ctxOf(uid), { show_online: false });
+    expect(await PS.hidesOnline(env.DB, uid)).toBe(true);
+  });
+
+  it("PDPA: ดาวน์โหลดมี แนะนำตัว/สถานะ/ไอดีเกม/รูปที่อัปโหลด · ลบบัญชีแล้วรูป+ไอดีเกมหาย", async () => {
+    const uid = await mkUser();
+    const ctx = ctxOf(uid);
+    await PS.updateProfileDetails(ctx, { bio: "about me" });
+    await PS.setGameHandle(ctx, "g-rov", "Me", "friends");
+    await PS.uploadAvatar(ctx, PNG.buffer);
+    const out = (await exportMyData(ctx)) as Record<string, unknown> & { profile: { bio: string }; game_handles: unknown[]; avatar_upload: { data_base64: string } };
+    expect(out.profile.bio).toBe("about me");
+    expect(out.game_handles).toHaveLength(1);
+    expect(out.avatar_upload.data_base64.length).toBeGreaterThan(0);
+    await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(uid).run();
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM avatars WHERE user_id = ?").bind(uid).first("n")).toBe(0);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM game_handles WHERE user_id = ?").bind(uid).first("n")).toBe(0);
+  });
+});

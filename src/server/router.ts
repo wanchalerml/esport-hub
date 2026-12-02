@@ -37,6 +37,7 @@ import * as F from "./services/friends";
 import { listChats, setFollow } from "./services/chats";
 import { invitePreview, listContacts, usageReport } from "./services/directory";
 import * as Calls from "./services/calls";
+import * as Presence from "./services/presence";
 import * as Games from "./services/games";
 import * as Lfg from "./services/lfg";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
@@ -49,6 +50,8 @@ import * as S from "./services/servers";
 import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
 import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
 import { preflight, withSecurity } from "./security";
+import * as PS from "./services/profile-settings";
+import * as Push from "./services/push";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
 interface Route {
@@ -225,6 +228,7 @@ on("GET", "/api/admin/usage", async (st) => json(await usageReport(st.ctx)));
 on("GET", "/api/admin/media", async (st) => json(await Calls.mediaReport(st.ctx)));
 // ───────── เกม / LFG / กิลด์ (#esport-p3) ─────────
 on("GET", "/api/games", async (st, req) => json(await Games.listCatalog(st.ctx, new URL(req.url).searchParams.get("q"))));
+on("GET", "/api/games/picker", async (st, req) => json(await Games.pickerCatalog(st.ctx, new URL(req.url).searchParams.get("zone") ?? "th")));
 on("GET", "/api/games/ranking", async (st, req) => json(await Games.zoneRanking(st.ctx, new URL(req.url).searchParams.get("zone") ?? "th")));
 on("GET", "/api/games/affiliates", async (st) => json(await Games.affiliateGames(st.ctx)));
 on("GET", "/api/games/:slug", async (st, req, p) => json(await Games.gamePage(st.ctx, p.slug, new URL(req.url).searchParams.get("zone") ?? "th")));
@@ -252,6 +256,8 @@ on("POST", "/api/lumivara/link", async (st, req) => {
 });
 
 // ───────── โทร (#esport-p2) · signaling 1:1 อยู่ใน WebSocket ของห้อง DM ─────────
+// สายเข้าจากหน้าอื่นในแอป (#esport-call-offline) — เฉพาะสายที่โทรหาตัวเอง
+on("GET", "/api/calls/incoming", async (st) => json({ calls: await Presence.incomingCalls(st.ctx) }));
 on("GET", "/api/calls/config", async (st) => json(await Calls.getCallConfig(st.ctx)));
 on("GET", "/api/calls/ice", async (st, req) => json(await Calls.callIce(st.ctx, new URL(req.url).searchParams.get("room") ?? "")));
 on("POST", "/api/calls/voice/join", async (st, req) => json(await Calls.voiceJoin(st.ctx, (await body<{ room: string }>(req)).room)));
@@ -288,6 +294,57 @@ on("POST", "/api/friends/requests/:id/cancel", async (st, _r, p) => (await F.can
 on("DELETE", "/api/friends/:uid", async (st, _r, p) => (await F.unfriend(st.ctx, p.uid), ok()));
 on("POST", "/api/friends/link/rotate", async (st) => json(await F.rotateFriendLink(st.ctx)));
 on("PUT", "/api/friends/link", async (st, req) => json(await F.setFriendLinkEnabled(st.ctx, (await body<{ enabled: boolean }>(req)).enabled === true)));
+// #esport-translate: แปลข้อความ (ตรวจสิทธิ์อ่านห้อง → DO แปล+cache) · ภาษาปลายทาง = ภาษา UI ของผู้อ่าน
+on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
+  const uid = requireUser(st.ctx);
+  const room = decodeURIComponent(p.room);
+  const a = await roomAccess(st.ctx.db, uid, room);
+  if (!a) throw forbidden("room_forbidden");
+  const b = await body<{ message_id: string; target: string; auto?: boolean }>(req);
+  try {
+    return json(await stub(env, a.room).translateMessage(a.room, uid, String(b.message_id ?? ""), String(b.target ?? "en"), !!b.auto));
+  } catch (e) {
+    // โควตาหมด/หยุดอัตโนมัติ/ยาวเกิน = แจ้งสุภาพ (ไม่ใช่ error 500)
+    const code = e instanceof Error ? e.message : "translate_failed";
+    return json({ error: code }, ["translate_quota", "auto_paused", "translate_user_limit"].includes(code) ? 429 : 400);
+  }
+});
+// #esport-discordlike PR-A: แจ้งเตือน push
+on("GET", "/api/push", async (st) => json(await Push.pushStatus(st.ctx)));
+on("POST", "/api/push/subscriptions", async (st, req) => json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req))));
+on("DELETE", "/api/push/subscriptions", async (st, req) => json(await Push.unsubscribe(st.ctx, String((await body<{ endpoint: string }>(req)).endpoint ?? ""))));
+on("PUT", "/api/push/prefs", async (st, req) => json(await Push.setHideContent(st.ctx, !!(await body<{ hide_content: boolean }>(req)).hide_content)));
+on("GET", "/api/push/mutes/:room", async (st, _req, p) => json({ muted: await Push.isMuted(st.ctx, decodeURIComponent(p.room)) }));
+on("PUT", "/api/push/mutes/:room", async (st, req, p) => {
+  const b = await body<{ minutes?: number | null; muted: boolean }>(req);
+  return json(await Push.setMute(st.ctx, decodeURIComponent(p.room), b.muted ? (b.minutes ?? null) : false));
+});
+// #esport-profile: ตั้งค่าโปรไฟล์ + ความเป็นส่วนตัว
+on("GET", "/api/me/profile", async (st) => json(await PS.myProfileSettings(st.ctx)));
+on("PATCH", "/api/me/profile", async (st, req) => json(await PS.updateProfileDetails(st.ctx, await body<PS.ProfileDetails>(req))));
+on("PUT", "/api/me/username", async (st, req) => json(await PS.changeUsername(st.ctx, String((await body<{ username: string }>(req)).username ?? ""))));
+on("PUT", "/api/me/avatar-mode", async (st, req) => json(await PS.setAvatarMode(st.ctx, String((await body<{ mode: string }>(req)).mode ?? ""))));
+on("POST", "/api/me/avatar", async (st, req) => json(await PS.uploadAvatar(st.ctx, await req.arrayBuffer())));
+on("DELETE", "/api/me/avatar", async (st) => json(await PS.deleteAvatar(st.ctx)));
+on("PUT", "/api/me/game-handles/:game", async (st, req, p) => {
+  const b = await body<{ handle: string | null; visibility: string }>(req);
+  return json(await PS.setGameHandle(st.ctx, p.game, b.handle ?? null, String(b.visibility ?? "friends")));
+});
+on("PUT", "/api/me/privacy", async (st, req) => json(await PS.setPrivacy(st.ctx, await body<PS.PrivacyPatch>(req))));
+on("GET", "/api/profiles/:id", async (st, req, p) => json(await PS.profileView(st.ctx, p.id, { asStranger: new URL(req.url).searchParams.get("as") === "public" })));
+// รูปโปรไฟล์ = URL ลับ + cache สาธารณะ (แบบรูปแนบ /m/ → Cloudflare CSAM Scanning Tool สแกนได้)
+on("GET", "/m/a/:token", async (_st, req, p, env) => {
+  const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+  const hit = cache ? await cache.match(req).catch(() => undefined) : undefined;
+  if (hit) return hit;
+  const a = await PS.avatarByToken(env.DB, p.token);
+  if (!a) throw notFound();
+  const res = new Response(a.data, {
+    headers: { "Content-Type": a.mime, "Cache-Control": "public, max-age=86400, immutable", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline", "X-Robots-Tag": "noindex" },
+  });
+  if (cache) await cache.put(req, res.clone()).catch(() => {});
+  return res;
+});
 on("PUT", "/api/me/friend-policy", async (st, req) => (await F.setFriendPolicy(st.ctx, String((await body<{ policy: string }>(req)).policy ?? "")), ok()));
 
 // ───────── DM / บล็อก ─────────
@@ -396,6 +453,20 @@ on("GET", "/api/media/:key+", async (st, _req, p, env) => {
 });
 
 // ───────── รูปแนบแบบ URL สุ่ม cache ได้ (MEDIA_CAPABILITY_URLS=1) — ไม่ต้องล็อกอิน: รู้ URL = ดูได้ ─────────
+// ปกเกม (#esport-lumivara-logo): Worker ดึงแทนเบราว์เซอร์ (IP ผู้ใช้ไม่หลุดไป Twitch/IGDB) + Cache API ฟรี
+on("GET", "/m/c/:game", async (_st, req, p, env) => {
+  const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+  const hit = cache ? await cache.match(req).catch(() => undefined) : undefined;
+  if (hit) return hit;
+  const src = await Games.coverUrlOf(env.DB, decodeURIComponent(p.game));
+  if (!src) throw notFound();
+  const up = await fetch(src, { headers: { Accept: "image/webp,image/jpeg,image/png" } });
+  const type = up.headers.get("content-type") ?? "";
+  if (!up.ok || !/^image\/(jpeg|png|webp)$/.test(type.split(";")[0])) throw notFound();
+  const res = new Response(up.body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } });
+  if (cache) await cache.put(req, res.clone()).catch(() => {});
+  return res;
+});
 on("GET", "/m/:file", async (st, req, p, env) => {
   const [token, ext] = p.file.split(".");
   const key = await mediaKeyForToken(st.ctx, token ?? "");
@@ -477,7 +548,9 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
   if (!st.ctx.userId) return json({ error: "not_authenticated" }, 401);
   const a = await roomAccess(st.ctx.db, st.ctx.userId, room).catch(() => null);
   if (!a || !(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "room_forbidden" }, 403);
-  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0" });
+  const hidden = await PS.hidesOnline(st.ctx.db, st.ctx.userId);
+  await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()); // เห็นล่าสุด (≤ 1 ครั้ง/5 นาที)
+  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0", "x-eh-hidden": hidden ? "1" : "0" });
   return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
 }
 

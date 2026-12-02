@@ -48,6 +48,9 @@ export async function readStats(pc: RTCPeerConnection): Promise<{ received: numb
   return { received, sent, relay };
 }
 
+/** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
+export const RING_MS = 30_000;
+
 export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, sendWs, bus }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [video, setVideo] = useState(false);
@@ -69,6 +72,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const shareTracks = useRef<MediaStreamTrack[]>([]);
   const camBefore = useRef<MediaStreamTrack | null>(null);
   const uiTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** รอสาย ~30 วิ แล้ววางเอง = การ์ด "ไม่มีผู้รับสาย" (#esport-call-offline) */
+  const ringTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [ringNote, setRingNote] = useState<string | null>(null);
 
   const report = useCallback(async (send = true) => {
     if (!pc.current) return;
@@ -86,6 +92,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
 
   const cleanup = useCallback(
     async (msg?: string) => {
+      if (ringTimer.current) clearTimeout(ringTimer.current);
+      ringTimer.current = null;
+      setRingNote(null);
       if (statsTimer.current) clearInterval(statsTimer.current);
       if (uiTimer.current) clearInterval(uiTimer.current);
       for (const t of shareTracks.current) t.stop();
@@ -184,6 +193,11 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         return;
       }
       if (m.callId !== callId.current) return;
+      if (m.action === "ringing") {
+        // อีกฝ่ายไม่ได้เปิดห้องนี้: บอกชัดว่าส่งแจ้งเตือนแล้วหรือยังไม่เปิดแจ้งเตือน · เปิดแอปมาแล้ว (here) = ล้างข้อความ
+        setRingNote(m.here ? null : m.push ? u.calleeNotOpenPushed : u.calleeNotOpenNoPush);
+        return;
+      }
       if (m.action === "limits") {
         // สายที่มีผู้เยาว์ผ่านเซิร์ฟเวอร์เสมอ · ถึงเพดานข้อมูล = เหลือเสียง
         if (m.relay) setNote(u.callRelayNote);
@@ -198,6 +212,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         return;
       }
       if (m.action === "accept") {
+        if (ringTimer.current) clearTimeout(ringTimer.current);
+        ringTimer.current = null;
+        setRingNote(null);
         void (async () => {
           setPhase("connecting");
           const p = await makePc().catch(async (e: Error) => {
@@ -229,6 +246,12 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           callId.current = crypto.randomUUID();
           setPhase("outgoing");
           sendWs({ t: "call", action: "invite", callId: callId.current, video: withVideo });
+          const id = callId.current;
+          ringTimer.current = setTimeout(() => {
+            if (callId.current !== id) return;
+            sendWs({ t: "call", action: "hangup", callId: id, reason: "no_answer" });
+            void cleanup(u.noAnswer);
+          }, RING_MS);
         } catch {
           await cleanup(u.callErrors.permission);
         }
@@ -330,6 +353,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
         {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${u.dataUsed} ${usedMb} MB`}
         {sharing && ` · ${u.sharingScreen}`}
+        {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
         {phase === "active" && !canShareScreen() && <span className="help"> · {u.screenDesktopOnly}</span>}
       </p>
       <div className="call-actions">

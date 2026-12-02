@@ -13,10 +13,14 @@ import { callNeedsRelay, isRelayCandidate, relayAvailable, sanitizeRelaySdp } fr
 import { utcDay } from "@/server/usage";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
+import { deliver, messageRecipients, PUSH_BUDGET, pushKeys } from "@/server/services/push";
+import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
+import { hasPushDevice } from "@/server/services/presence";
 import { blockedHost, loadSafetyLists, maskProfanity } from "@/server/safety/filter";
 import {
   ATTACHMENT_MIME,
   MAX_FALLBACK_BYTES,
+  type CallCard,
   type CallSignal,
   type ClientMsg,
   type Message,
@@ -36,6 +40,10 @@ interface ActiveCall {
   at: number;
 }
 const RING_TIMEOUT_MS = 45_000;
+/** socket ที่ไม่ ping เกินนี้ (แอปพักหลัง/มือถือหลับ แต่ TCP ยังไม่ขาด) = ไม่นับออนไลน์ (#esport-call-offline) */
+export const STALE_SOCKET_MS = 75_000;
+const PING = JSON.stringify({ t: "ping" });
+const PONG = JSON.stringify({ t: "pong" });
 /**
  * เพดานไบต์ที่ client รายงานได้ (#esport-p3 ข้อ 0): บิตเรตรับสูงสุดที่เป็นไปได้ × เวลาที่อยู่ในสาย/ห้อง × จำนวนสตรีม
  * (เผื่อ overhead 25%) — ส่งเลขเกินจริงก็ถูกตัดเหลือเท่านี้ จึงไปปิดวิดีโอของคนอื่นไม่ได้
@@ -48,6 +56,8 @@ const MAX_CONTENT = 4000;
 const MAX_ATTACHMENTS = 10;
 const HISTORY_PAGE = 50;
 const FLUSH_DELAY_MS = 15_000;
+/** แจ้งเตือน push: รวบส่งหลังข้อความ ~1.5 วิ (#esport-discordlike PR-A) */
+const PUSH_DELAY_MS = 1_500;
 const RATE_WINDOW_MS = 10_000;
 const RATE_MAX = 15;
 const RATE_MAX_NEW = 5; // บัญชีใหม่ < 24 ชม.
@@ -56,6 +66,10 @@ const NEW_ACCOUNT_MS = 24 * 3600_000;
 interface SocketState {
   userId: string;
   canModerate: boolean;
+  /** ปิด "แสดงสถานะออนไลน์" (#esport-profile) — ไม่อยู่ในรายชื่อออนไลน์ที่ส่งให้คนอื่น */
+  hidden?: boolean;
+  /** เวลาที่ socket ยังมีชีวิตล่าสุด (ตอนเปิด/ส่งข้อความ) · ping ตอบอัตโนมัติไม่ปลุก DO → ใช้ getWebSocketAutoResponseTimestamp */
+  at?: number;
 }
 
 interface Row {
@@ -97,11 +111,19 @@ export class ChatRoom extends DurableObject<Env> {
       );
       CREATE UNIQUE INDEX IF NOT EXISTS messages_nonce ON messages (author_id, nonce) WHERE nonce IS NOT NULL;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS translations (message_id TEXT NOT NULL, lang TEXT NOT NULL, text TEXT NOT NULL, source TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (message_id, lang));
+      CREATE TABLE IF NOT EXISTS push_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, author TEXT NOT NULL, target TEXT, content TEXT, created_at INTEGER NOT NULL);
       -- รูปแนบสำรองเมื่อยังไม่เปิด R2 (#esport-p1) · key เดียวกับ R2
       -- ห้องเสียงกลุ่ม (channel): ผู้ร่วม + track ที่ส่งขึ้น SFU (#esport-p2)
       CREATE TABLE IF NOT EXISTS voice (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, joined_at INTEGER NOT NULL, tracks TEXT NOT NULL DEFAULT '[]');
       CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL);
     `);
+    // การ์ดสายที่ไม่ได้รับ (#esport-call-offline)
+    if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "call")) {
+      this.sql.exec("ALTER TABLE messages ADD COLUMN call TEXT");
+    }
+    // heartbeat: ตอบ ping โดยไม่ปลุก DO (ไม่กินโควตา request ของ Free) · เวลาล่าสุดอ่านได้จาก getWebSocketAutoResponseTimestamp
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
   }
 
   // ───────── ข้อมูลห้อง ─────────
@@ -132,6 +154,7 @@ export class ChatRoom extends DurableObject<Env> {
       edited_at: r.edited_at,
       deleted_at: r.deleted_at,
       created_at: r.created_at,
+      ...(r.call ? { call: JSON.parse(String(r.call)) as CallCard } : {}),
     };
   }
 
@@ -151,14 +174,22 @@ export class ChatRoom extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server, [userId]);
-    server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1" } satisfies SocketState);
+    server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1", hidden: request.headers.get("x-eh-hidden") === "1", at: Date.now() } satisfies SocketState);
     this.send(server, { t: "hello", room, history: this.history(null), online: this.online() });
     this.broadcast({ t: "presence", online: this.online() });
+    // เปิดแอปจากแจ้งเตือนสายเข้า → เด้งหน้ารับสายทันที
+    const c = this.getCall();
+    if (c && c.state === "ringing" && c.callee === userId) {
+      this.send(server, { t: "call", action: "invite", callId: c.id, from: c.caller, video: c.video });
+      this.send(server, { t: "call", action: "limits", callId: c.id, relay: !!c.relay, video: c.video });
+      this.sendTo(c.caller, { t: "call", action: "ringing", callId: c.id, here: true, push: false });
+    }
     return new Response(null, { status: 101, webSocket: client });
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const st = ws.deserializeAttachment() as SocketState;
+    if (Date.now() - (st.at ?? 0) > 20_000) ws.serializeAttachment({ ...st, at: Date.now() });
     let msg: ClientMsg;
     try {
       msg = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
@@ -217,7 +248,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.broadcast({ t: "presence", online: this.online(ws) });
     // หลุดครบทุก socket → ออกจากสาย/ห้องเสียง
     const uid = (ws.deserializeAttachment() as SocketState | null)?.userId;
-    if (uid && !this.online(ws).includes(uid)) this.dropUserFromCalls(uid, "disconnected");
+    if (uid && !this.online(ws, true).includes(uid)) this.dropUserFromCalls(uid, "disconnected");
   }
 
   async webSocketError(ws: WebSocket) {
@@ -244,13 +275,29 @@ export class ChatRoom extends DurableObject<Env> {
     }
   }
 
-  private online(exclude?: WebSocket): string[] {
+  /** รายชื่อออนไลน์ที่ส่งให้ client (ไม่รวมคนปิดสถานะออนไลน์) · withHidden = ใช้ภายใน DO (เช่นส่งสาย) */
+  private online(exclude?: WebSocket, withHidden = false): string[] {
     const ids = new Set<string>();
+    const now = Date.now();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === exclude) continue;
-      ids.add((ws.deserializeAttachment() as SocketState).userId);
+      const st = ws.deserializeAttachment() as SocketState;
+      if (st.hidden && !withHidden) continue;
+      if (!this.alive(ws, st, now)) continue;
+      ids.add(st.userId);
     }
     return [...ids];
+  }
+
+  /** socket ยังมีคนอยู่จริง: ping ล่าสุด/ส่งข้อความล่าสุด ไม่เกิน STALE_SOCKET_MS (แอปที่พักหลังไม่นับ) */
+  private alive(ws: WebSocket, st: SocketState, now = Date.now()): boolean {
+    let ping = 0;
+    try {
+      ping = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+    } catch {
+      ping = 0;
+    }
+    return now - Math.max(st.at ?? now, ping) <= STALE_SOCKET_MS;
   }
 
   // ───────── ตรวจสิทธิ์ (ทุกครั้ง กับ D1) ─────────
@@ -339,6 +386,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.setLastPreview({ id, author: userId, text: preview });
     // นับข้อความต่อเกม (#esport-p3): สะสมใน DO แล้วเขียน D1 ครั้งเดียวตอน alarm
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
+    await this.queuePush("msg", userId, null, preview);
     await this.scheduleFlush();
     return m;
   }
@@ -352,6 +400,7 @@ export class ChatRoom extends DurableObject<Env> {
     const c = content?.trim();
     if (!c && JSON.parse(r.attachments).length === 0 && !r.sticker_id) throw new Error("empty_message");
     if (c && c.length > MAX_CONTENT) throw new Error("content_too_long");
+    this.sql.exec("DELETE FROM translations WHERE message_id = ?", id);
     this.sql.exec("UPDATE messages SET content = ?, edited_at = ? WHERE id = ?", c ? await this.screen(c, access.profanityFilter !== false) : null, Date.now(), id);
     const m = this.toMessage(this.row(id)!);
     this.broadcast({ t: "update", message: m });
@@ -376,6 +425,7 @@ export class ChatRoom extends DurableObject<Env> {
     }
     if (r.deleted_at !== null) return true;
     this.sql.exec("UPDATE messages SET deleted_at = ?, deleted_by = ? WHERE id = ?", Date.now(), userId, id);
+    this.sql.exec("DELETE FROM translations WHERE message_id = ?", id); // ข้อความถูกซ่อน = ลบคำแปลด้วย
     // ยกเลิก URL สุ่มของรูปในข้อความที่ถูกลบ (cache ฝั่ง CDN หมดเองภายใน ≤ 1 ชม.)
     const keys = JSON.parse(r.attachments) as string[];
     if (keys.length) {
@@ -473,8 +523,47 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** ลบข้อความทั้งหมดของผู้ใช้ (ลบบัญชี) + ตัด socket */
+  // ═════════════════════ แปลข้อความ (#esport-translate) ═════════════════════
+  private gameNames: string[] | null = null;
+
+  /**
+   * แปลข้อความเป็นภาษา UI ของผู้อ่าน — ตรวจสิทธิ์อ่านห้องกับ D1 ทุกครั้ง · cache ต่อ (ข้อความ, ภาษา) ในห้องนี้ (คนอ่านหลายคน = แปลครั้งเดียว)
+   * auto = แปลอัตโนมัติ (หยุดเมื่อโควตาวันนี้ ≥ 80%) · กดแปลเองได้จนโควตาหมด
+   */
+  async translateMessage(room: string, userId: string, messageId: string, uiLocale: string, auto: boolean): Promise<{ text: string; source: string; cached: boolean }> {
+    this.ensureRoom(room);
+    await this.authorize(userId);
+    const r = this.row(messageId);
+    if (!r || r.deleted_at !== null || !r.content) throw new Error("message_unavailable");
+    const target = UI_TO_LANG[uiLocale] ?? "en";
+    const source = detectLang(r.content);
+    if (source === target || source === "unknown") return { text: r.content, source, cached: true };
+    const hit = this.sql.exec<{ text: string; source: string }>("SELECT text, source FROM translations WHERE message_id = ? AND lang = ?", messageId, target).toArray()[0];
+    if (hit) return { ...hit, cached: true };
+    if (r.content.length > MAX_CHARS) throw new Error("too_long_to_translate");
+    const db = this.env.DB;
+    const usage = await aiUsageToday(db);
+    if (usage.neurons >= usage.limit) throw new Error("translate_quota");
+    if (auto && usage.neurons >= usage.limit * AUTO_STOP_RATIO) throw new Error("auto_paused");
+    const day = usage.day;
+    const mine = await db.prepare("SELECT n FROM translate_user_daily WHERE day = ? AND user_id = ?").bind(day, userId).first<{ n: number }>();
+    if ((mine?.n ?? 0) >= USER_DAILY_LIMIT) throw new Error("translate_user_limit");
+    if (!this.gameNames) this.gameNames = (await db.prepare("SELECT name FROM games WHERE id LIKE 'g-%'").all<{ name: string }>()).results.map((g) => g.name.replace(/\s*\(.*\)$/, ""));
+    const p = protect(r.content, this.gameNames);
+    const raw = await runModel(this.env, p.text, source, target);
+    // ตัวกรองคำหยาบ/ลิงก์ดำ ใช้กับคำแปลด้วย
+    const text = await this.screen(restore(raw, p.slots), true).catch(() => restore(raw, p.slots).replace(/https?:\/\/\S+/g, "***"));
+    this.sql.exec("INSERT OR REPLACE INTO translations (message_id, lang, text, source, created_at) VALUES (?, ?, ?, ?, ?)", messageId, target, text, source, Date.now());
+    await db.batch([
+      db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests) VALUES (?, ?, 1) ON CONFLICT (day) DO UPDATE SET neurons = neurons + excluded.neurons, requests = requests + 1").bind(day, estimateNeurons(p.text, raw)),
+      db.prepare("INSERT INTO translate_user_daily (day, user_id, n) VALUES (?, ?, 1) ON CONFLICT (day, user_id) DO UPDATE SET n = n + 1").bind(day, userId),
+    ]);
+    return { text, source, cached: false };
+  }
+
   async purgeAuthor(userId: string): Promise<number> {
     const n = this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE author_id = ?", userId).toArray()[0]?.n ?? 0;
+    this.sql.exec("DELETE FROM translations WHERE message_id IN (SELECT id FROM messages WHERE author_id = ?)", userId);
     this.sql.exec("DELETE FROM messages WHERE author_id = ?", userId);
     this.sql.exec("DELETE FROM blobs WHERE key LIKE ?", `att/%/%/${userId}/%`);
     await this.clearPreviewIf((p) => p.author === userId);
@@ -510,14 +599,36 @@ export class ChatRoom extends DurableObject<Env> {
     const c = JSON.parse(r.value) as ActiveCall;
     if (c.state === "ringing" && Date.now() - c.at > RING_TIMEOUT_MS) {
       this.sql.exec("DELETE FROM meta WHERE key = 'call'");
+      this.missedCall(c, "no_answer");
       return null;
     }
     return c;
   }
 
   private setCall(c: ActiveCall | null) {
+    const prev = c ? null : this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call'").toArray()[0];
     if (c) this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('call', ?)", JSON.stringify(c));
     else this.sql.exec("DELETE FROM meta WHERE key = 'call'");
+    // สายเรียกเข้าหน้าอื่น: รับ/จบ = ลบแถว (ไม่รอให้หมดอายุ)
+    const done = c && c.state === "active" ? c : prev ? (JSON.parse(prev.value) as ActiveCall) : null;
+    if (done) this.ctx.waitUntil(this.env.DB.prepare("DELETE FROM call_invites WHERE callee_id = ? AND room = ?").bind(done.callee, this.room ?? "").run().catch(() => {}));
+  }
+
+  /** การ์ด "สายที่ไม่ได้รับ" ในแชททั้งสองฝั่ง (ผู้เขียน = คนโทร · มีปุ่มโทรกลับ) */
+  private missedCall(c: ActiveCall, status: CallCard["status"]) {
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    this.sql.exec(
+      "INSERT INTO messages (id, author_id, content, attachments, call, created_at) VALUES (?, ?, NULL, '[]', ?, ?)",
+      id,
+      c.caller,
+      JSON.stringify({ status, video: c.video } satisfies CallCard),
+      now,
+    );
+    this.broadcast({ t: "message", message: this.toMessage(this.row(id)!) });
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_message_at', ?)", String(now));
+    this.setLastPreview({ id, author: c.caller, text: c.video ? "📹" : "📞" });
+    this.ctx.waitUntil(this.scheduleFlush());
   }
 
   private sendTo(userId: string, msg: ServerMsg) {
@@ -538,6 +649,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (!c) return;
     this.rememberEnded(c);
     this.setCall(null);
+    if (c.state === "ringing") this.missedCall(c, "no_answer");
     const m: ServerMsg = { t: "call", action: "end", callId: c.id, reason };
     this.sendTo(c.caller, m);
     this.sendTo(c.callee, m);
@@ -545,7 +657,9 @@ export class ChatRoom extends DurableObject<Env> {
 
   private dropUserFromCalls(userId: string, reason: string) {
     const c = this.getCall();
-    if (c && (c.caller === userId || c.callee === userId)) this.endCall(reason);
+    // คนรับที่ยังไม่รับสายปิดแอป = สายยังเรียกต่อ (รอ push/เปิดแอปใหม่) · ยกเว้นถูกถอนสิทธิ์
+    const ringingCallee = c?.state === "ringing" && c.callee === userId && reason === "disconnected";
+    if (c && (c.caller === userId || c.callee === userId) && !ringingCallee) this.endCall(reason);
     if (this.sql.exec("SELECT 1 FROM voice WHERE user_id = ?", userId).toArray().length) {
       this.rememberVoiceLeft(userId);
       this.sql.exec("DELETE FROM voice WHERE user_id = ?", userId);
@@ -585,17 +699,34 @@ export class ChatRoom extends DurableObject<Env> {
       if (!peer) return fail("call_not_dm");
       if (!(await this.callAllowed(userId, peer))) return fail("call_not_allowed");
       if (this.getCall()) return fail("call_busy");
-      if (!this.online().includes(peer)) return fail("peer_offline");
       if (typeof msg.callId !== "string" || msg.callId.length > 64) return fail("bad_call");
       // ผู้เยาว์ในสาย → ต้องผ่าน TURN เสมอ · ไม่มี TURN = โทรไม่ได้ (ห้ามตกกลับเป็น P2P)
       const relay = await callNeedsRelay(this.env.DB, userId, peer, Date.now());
       if (relay && !relayAvailable(this.env)) return fail("relay_unavailable");
       // relay นับเข้างบ Realtime/TURN · ถึงเพดานวันนี้ = เหลือเสียง
       const video = !!msg.video && !(relay && (await isVideoCapped(this.env)));
-      this.setCall({ id: msg.callId, caller: userId, callee: peer, video, relay, state: "ringing", at: Date.now() });
+      const now = Date.now();
+      this.setCall({ id: msg.callId, caller: userId, callee: peer, video, relay, state: "ringing", at: now });
       this.sendTo(userId, { t: "call", action: "limits", callId: msg.callId, relay, video });
-      this.sendTo(peer, { t: "call", action: "invite", callId: msg.callId, from: userId, video });
-      this.sendTo(peer, { t: "call", action: "limits", callId: msg.callId, relay, video });
+      // คู่สายเปิดห้องนี้อยู่ (socket ยังมีชีวิต) → เด้งทันที · ไม่อยู่ → push สายเข้า + หน้าอื่นในแอปเด้ง (call_invites) แล้วรอ ~30 วิ
+      const here = this.online(undefined, true).includes(peer);
+      for (const ws of this.ctx.getWebSockets(peer)) {
+        if (!this.alive(ws, ws.deserializeAttachment() as SocketState, now)) continue;
+        this.send(ws, { t: "call", action: "invite", callId: msg.callId, from: userId, video });
+        this.send(ws, { t: "call", action: "limits", callId: msg.callId, relay, video });
+      }
+      let push = false;
+      if (!here) {
+        await this.env.DB.prepare(
+          `INSERT INTO call_invites (callee_id, room, caller_id, call_id, video, expires_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (callee_id, room) DO UPDATE SET caller_id = excluded.caller_id, call_id = excluded.call_id, video = excluded.video, expires_at = excluded.expires_at`,
+        )
+          .bind(peer, this.room, userId, msg.callId, video ? 1 : 0, now + RING_TIMEOUT_MS)
+          .run();
+        push = !!pushKeys(this.env) && (await hasPushDevice(this.env.DB, peer));
+        if (push) await this.queuePush("call", userId, peer, video ? "video" : "audio");
+      }
+      this.sendTo(userId, { t: "call", action: "ringing", callId: msg.callId, here, push });
       return;
     }
     const c = this.getCall();
@@ -614,6 +745,8 @@ export class ChatRoom extends DurableObject<Env> {
     if (msg.action === "decline" || msg.action === "hangup") {
       this.rememberEnded(c);
       this.setCall(null);
+      // ยังไม่ได้รับสาย: คนโทรวาง/หมดเวลา = ไม่มีผู้รับ · คนรับกดปฏิเสธ = ปฏิเสธ
+      if (c.state === "ringing") this.missedCall(c, msg.action === "decline" ? "declined" : "no_answer");
       this.sendTo(other, { t: "call", action: msg.action, callId: c.id, from: userId });
       return;
     }
@@ -822,13 +955,88 @@ export class ChatRoom extends DurableObject<Env> {
   // ───────── หน่วงรวบการเขียน last_message_at ลง D1 (ประหยัดโควตาเขียนของ Free) ─────────
 
   private async scheduleFlush() {
-    if ((await this.ctx.storage.getAlarm()) === null) {
-      await this.ctx.storage.setAlarm(Date.now() + FLUSH_DELAY_MS);
-    }
+    const due = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'flush_due'").toArray()[0];
+    if (!due) this.sql.exec("INSERT INTO meta (key, value) VALUES ('flush_due', ?)", String(Date.now() + FLUSH_DELAY_MS));
+    await this.armAlarm();
+  }
+
+  /** alarm เดียวของ DO = เวลาที่เร็วที่สุดระหว่าง push ที่รอส่ง กับรอบเขียน D1 */
+  private async armAlarm() {
+    const due = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'flush_due'").toArray()[0]?.value ?? 0);
+    // สายเข้า = ส่งทันที · ข้อความ = รวบ ~1.5 วิ
+    const push = this.sql.exec<{ t: number | null }>(`SELECT min(CASE kind WHEN 'call' THEN created_at - ${PUSH_DELAY_MS} ELSE created_at END) AS t FROM push_outbox`).toArray()[0]?.t;
+    const times = [due || Infinity, push ? push + PUSH_DELAY_MS : Infinity];
+    const next = Math.min(...times);
+    if (next === Infinity) return;
+    const cur = await this.ctx.storage.getAlarm();
+    if (cur === null || cur > next) await this.ctx.storage.setAlarm(Math.max(next, Date.now() + 50));
   }
 
   async alarm() {
-    await this.flushNow();
+    const hadPush = (this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM push_outbox").toArray()[0]?.n ?? 0) > 0;
+    await this.sendPushes();
+    const due = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'flush_due'").toArray()[0]?.value ?? 0);
+    // alarm นี้ตั้งไว้เพื่อ flush (ไม่มี push ค้าง) หรือถึงเวลา flush แล้ว
+    if (due && (!hadPush || due <= Date.now() + 100)) {
+      this.sql.exec("DELETE FROM meta WHERE key = 'flush_due'");
+      await this.flushNow();
+    }
+    await this.armAlarm();
+  }
+
+  // ═════════════════════ แจ้งเตือน push (#esport-discordlike PR-A) ═════════════════════
+
+  private async queuePush(kind: "msg" | "call", author: string, target: string | null, content: string | null) {
+    if (!this.room || !pushKeys(this.env)) return;
+    this.sql.exec("INSERT INTO push_outbox (kind, author, target, content, created_at) VALUES (?, ?, ?, ?, ?)", kind, author, target, content, Date.now());
+    await this.armAlarm();
+  }
+
+  /** ส่งรวบ ≤ PUSH_BUDGET ต่อรอบ · เหลือ = รอบถัดไป · คนที่เปิดห้องอยู่ = ไม่ต้องแจ้ง */
+  private async sendPushes() {
+    const room = this.room;
+    if (!room) return;
+    let budget = PUSH_BUDGET;
+    const jobs = this.sql.exec<{ id: number; kind: string; author: string; target: string | null; content: string | null }>("SELECT * FROM push_outbox ORDER BY id LIMIT 20").toArray();
+    if (!jobs.length) return;
+    const here = new Set(this.online(undefined, true));
+    const names = new Map<string, string>();
+    const nameOf = async (uid: string) => {
+      if (!names.has(uid)) {
+        const r = await this.env.DB.prepare("SELECT display_name, username FROM profiles WHERE id = ?").bind(uid).first<{ display_name: string | null; username: string | null }>();
+        names.set(uid, r?.display_name || (r?.username ? `@${r.username}` : "AaiixZ Arena"));
+      }
+      return names.get(uid)!;
+    };
+    const roomTitle = await this.pushRoomTitle(room);
+    for (const j of jobs) {
+      if (budget <= 0) break;
+      const users =
+        j.kind === "call"
+          ? j.target && !here.has(j.target) ? [j.target] : []
+          : (await messageRecipients(this.env.DB, room, j.author, j.content)).filter((u) => !here.has(u));
+      const who = await nameOf(j.author);
+      budget -= await deliver(this.env, {
+        users,
+        room,
+        title: roomTitle ? `${who} · ${roomTitle}` : who,
+        body: j.kind === "call" ? (j.content === "video" ? "📹" : "📞") : (j.content ?? ""),
+        url: `/c/${encodeURIComponent(room)}`,
+        urgent: j.kind === "call" || room.startsWith("dm:"),
+        ttl: j.kind === "call" ? 30 : 86400,
+      }, budget);
+      this.sql.exec("DELETE FROM push_outbox WHERE id = ?", j.id);
+    }
+  }
+
+  private async pushRoomTitle(room: string): Promise<string | null> {
+    const [kind, id] = room.split(":");
+    if (kind === "channel") {
+      const r = await this.env.DB.prepare("SELECT c.name, s.name AS server FROM channels c JOIN servers s ON s.id = c.server_id WHERE c.id = ?").bind(id).first<{ name: string; server: string }>();
+      return r ? `#${r.name} (${r.server})` : null;
+    }
+    const r = await this.env.DB.prepare("SELECT is_group, name FROM dm_threads WHERE id = ?").bind(id).first<{ is_group: number; name: string | null }>();
+    return r?.is_group ? r.name ?? null : null;
   }
 
   async flushNow() {

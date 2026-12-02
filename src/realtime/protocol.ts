@@ -13,6 +13,14 @@ export interface Message {
   edited_at: number | null;
   deleted_at: number | null;
   created_at: number;
+  /** การ์ดสายที่ไม่ได้รับ (#esport-call-offline) · ผู้เขียน = คนโทร */
+  call?: CallCard;
+}
+
+export interface CallCard {
+  /** no_answer = ไม่มีคนรับ/คนโทรวางก่อน · declined = ปฏิเสธ */
+  status: "no_answer" | "declined";
+  video: boolean;
 }
 
 export type ClientMsg =
@@ -25,7 +33,7 @@ export type ClientMsg =
   | { t: "delete"; id: string }
   // ───── โทร 1:1 (DM) — signaling ผ่าน WebSocket เดิม ─────
   | { t: "call"; action: "invite"; callId: string; video: boolean }
-  | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string }
+  | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string; reason?: "no_answer" }
   | { t: "call"; action: "signal"; callId: string; data: CallSignal }
   // ───── รายงานไบต์ที่วัดจาก getStats (มิเตอร์ข้อมูล) ─────
   | { t: "media_stats"; kind: "sfu" | "turn" | "p2p"; bytes: number };
@@ -68,6 +76,8 @@ export type ServerMsg =
   | { t: "call"; action: "end"; callId: string; reason: string }
   // สายที่มีผู้เยาว์: relay เท่านั้น · video=false = ถึงเพดานข้อมูลวันนี้ เหลือเสียง (#esport-teen-relay)
   | { t: "call"; action: "limits"; callId: string; relay: boolean; video: boolean }
+  // คู่สายไม่ได้เปิดห้องนี้: here=false · push=true ส่งแจ้งเตือนสายเข้าแล้ว (#esport-call-offline)
+  | { t: "call"; action: "ringing"; callId: string; here: boolean; push: boolean }
   | { t: "voice"; state: VoiceState };
 
 /** รูปที่แนบได้ (mime → นามสกุล) · ≤ 5 MB */
