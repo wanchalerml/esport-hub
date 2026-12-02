@@ -1,0 +1,121 @@
+# ตั้งคีย์แจ้งเตือน push (VAPID) ให้ Worker โดยไม่ต้องใช้ terminal (#esport-vapid-workflow · Kelvin 2 ธ.ค. 2569 "#esport-vapid-ok")
+# กดเอง: Actions → Setup VAPID keys → Run workflow → เลือกเป้าหมาย + พิมพ์ setup-vapid
+# - สร้างคู่คีย์ P-256 ใหม่ใน runner (WebCrypto ของ Node) → wrangler secret put ทั้ง 3 ค่าบน Worker ที่เลือก (token เดิมใน GitHub secrets)
+# - private key ไม่ออก log/summary/artifact (::add-mask:: + ส่งทาง stdin) · summary แสดงแค่ชื่อตัวแปร + public key
+# - มีคีย์อยู่แล้ว = หยุด (กันหมุนคีย์โดยไม่ตั้งใจ — อุปกรณ์ที่สมัครไว้จะต้องเปิดแจ้งเตือนใหม่) เว้นเลือก rotate
+# - ตั้งเป็น secret ทั้งหมด: ไม่ไปทับ/ลบ vars อื่นของ Worker (deploy ถัดไปใช้ keep_vars ตามเดิม)
+# - ไม่ใส่อีเมลส่วนตัวไว้ใน repo (repo สาธารณะ): ช่องอีเมลว่าง = ใช้ https://arena.aaiixz.com เป็น VAPID subject
+name: Setup VAPID keys
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Worker ที่จะตั้งคีย์"
+        type: choice
+        options: ["preview", "production", "both"]
+        default: "preview"
+      confirm:
+        description: "พิมพ์ setup-vapid เพื่อยืนยัน"
+        required: true
+      contact:
+        description: "อีเมลติดต่อสำหรับ push service (ไม่บังคับ · ว่าง = https://arena.aaiixz.com)"
+        required: false
+        default: ""
+      rotate:
+        description: "หมุนคีย์ใหม่แม้มีอยู่แล้ว (อุปกรณ์เดิมต้องเปิดแจ้งเตือนใหม่)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: setup-vapid
+  cancel-in-progress: false
+jobs:
+  setup:
+    if: inputs.confirm == 'setup-vapid'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TARGET: ${{ inputs.target }}
+      CONTACT: ${{ inputs.contact }}
+      ROTATE: ${{ inputs.rotate }}
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::error::ไม่มี CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID ใน GitHub secrets"; exit 1; fi
+      - name: Workers ที่เลือก
+        id: w
+        run: |
+          case "$TARGET" in
+            preview) echo "names=esport-hub-preview" >> "$GITHUB_OUTPUT" ;;
+            production) echo "names=aaiixz-arena" >> "$GITHUB_OUTPUT" ;;
+            both) echo "names=esport-hub-preview aaiixz-arena" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::target ไม่ถูกต้อง"; exit 1 ;;
+          esac
+          if [ -n "$CONTACT" ]; then
+            if ! printf '%s' "$CONTACT" | grep -Eq '^(mailto:)?[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'; then echo "::error::อีเมลไม่ถูกต้อง"; exit 1; fi
+            case "$CONTACT" in mailto:*) S="$CONTACT" ;; *) S="mailto:$CONTACT" ;; esac
+          else
+            S="https://arena.aaiixz.com"
+          fi
+          echo "subject=$S" >> "$GITHUB_OUTPUT"
+      - name: มีคีย์อยู่แล้วไหม (กันหมุนโดยไม่ตั้งใจ)
+        run: |
+          for n in ${{ steps.w.outputs.names }}; do
+            out=$(npx -y wrangler@4 secret list --name "$n" 2>/dev/null || true)
+            if printf '%s' "$out" | grep -q '"VAPID_PUBLIC_KEY"\|VAPID_PUBLIC_KEY'; then
+              if [ "$ROTATE" != "true" ]; then
+                echo "::error::$n มี VAPID_PUBLIC_KEY อยู่แล้ว — ไม่ทำอะไร (ถ้าตั้งใจเปลี่ยนคีย์ ให้ติ๊ก rotate)"
+                echo "- $n: มีคีย์อยู่แล้ว ไม่ได้เปลี่ยน" >> "$GITHUB_STEP_SUMMARY"
+                exit 1
+              fi
+              echo "- $n: มีคีย์อยู่แล้ว → หมุนคีย์ใหม่ (rotate)" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+      - name: สร้างคู่คีย์ P-256 + ตั้งบน Worker
+        env:
+          SUBJECT: ${{ steps.w.outputs.subject }}
+        run: |
+          umask 077
+          K="$RUNNER_TEMP/vapid"
+          mkdir -p "$K"
+          node -e '
+            (async () => {
+              const fs = require("fs");
+              const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+              const jwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+              const raw = Buffer.from(await crypto.subtle.exportKey("raw", kp.publicKey));
+              fs.writeFileSync(process.argv[1] + "/priv", jwk.d);
+              fs.writeFileSync(process.argv[1] + "/pub", raw.toString("base64url"));
+            })();
+          ' "$K"
+          PRIV=$(cat "$K/priv")
+          echo "::add-mask::$PRIV"
+          PUB=$(cat "$K/pub")
+          [ ${#PRIV} -eq 43 ] && [ ${#PUB} -eq 87 ] || { echo "::error::สร้างคีย์ไม่สำเร็จ"; exit 1; }
+          for n in ${{ steps.w.outputs.names }}; do
+            printf '%s' "$PRIV" | npx -y wrangler@4 secret put VAPID_PRIVATE_KEY --name "$n" > /dev/null
+            printf '%s' "$PUB" | npx -y wrangler@4 secret put VAPID_PUBLIC_KEY --name "$n" > /dev/null
+            printf '%s' "$SUBJECT" | npx -y wrangler@4 secret put VAPID_SUBJECT --name "$n" > /dev/null
+            echo "- $n: ตั้ง VAPID_PRIVATE_KEY (secret) · VAPID_PUBLIC_KEY · VAPID_SUBJECT แล้ว" >> "$GITHUB_STEP_SUMMARY"
+          done
+          rm -rf "$K"
+          {
+            echo ""
+            echo "public key (เปิดเผยได้): \`$PUB\`"
+            echo "subject: \`$SUBJECT\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke (ชื่อคีย์ครบบน Worker)
+        run: |
+          for n in ${{ steps.w.outputs.names }}; do
+            out=$(npx -y wrangler@4 secret list --name "$n")
+            for k in VAPID_PRIVATE_KEY VAPID_PUBLIC_KEY VAPID_SUBJECT; do
+              printf '%s' "$out" | grep -q "$k" || { echo "::error::$n ไม่มี $k"; exit 1; }
+            done
+            echo "- $n: smoke ผ่าน (มีคีย์ครบ 3 ตัว) → หน้า /settings/notifications ควรกดเปิดแจ้งเตือนได้ (ไม่ขึ้น ยังไม่เปิดบนเซิร์ฟเวอร์นี้)" >> "$GITHUB_STEP_SUMMARY"
+          done
