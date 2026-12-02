@@ -510,6 +510,10 @@ export const u: UI = {
   voiceTranscribeQuota: "Today's transcription limit is reached — you can still play the audio",
   voiceTranscribeUserLimit: "You've reached your transcription limit for today",
   voiceFailedRetry: "Voice message not sent · tap to retry",
+  // ───── #esport-app-badge ─────
+  unreadMessages: "unread messages",
+  badgeSetting: "Show unread count on the app icon (this device)",
+  badgeHelp: "Counts DMs, groups and missed calls · server channels only when you're @mentioned · muted chats don't count · some phones show a dot or count notifications instead (install the app and turn on notifications)",
   selectChat: "Pick a chat from the list to start talking",
   aiNeurons: "Workers AI (translation) today",
   aiRequests: "requests",

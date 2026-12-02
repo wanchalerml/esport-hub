@@ -157,4 +157,27 @@ describe("UserHub", () => {
     expect(r.status).toBe(422);
     for (const s of [hb, hc, rb]) s.ws.close();
   });
+
+  it("ตัวเลขยังไม่อ่าน: DM นับ · อ่านแล้ว = 0 · ปิดเสียงไม่นับ · ห้องเซิร์ฟเวอร์นับเฉพาะ @แท็ก", async () => {
+    const a = await mkUser();
+    const b = await mkUser();
+    await befriend(a, b);
+    const r = `dm:${await startDm(ctxOf(a), b)}`;
+    const hb = await hub(b);
+    const ra = await room(a, r);
+    for (const n of ["1", "2", "3"]) ra.send({ t: "send", nonce: `b${n}`, content: `msg ${n}` });
+    await hb.wait((m) => m.t === "ev" && m.badge.total === 3);
+    expect((hb.msgs.at(-1) as Extract<HubServerMsg, { t: "ev" }>).badge.rooms[r]).toBe(3);
+    // b เปิดห้องแล้วอ่าน → 0 ทุกแท็บ
+    const rb = await room(b, r);
+    rb.send({ t: "read" });
+    await hb.wait((m) => m.t === "ev" && m.ev.t === "read" && m.badge.total === 0);
+    // ปิดเสียง → ข้อความใหม่ขึ้นในรายการ แต่ไม่นับ
+    await env.DB.prepare("INSERT INTO chat_mutes (user_id, room, until, created_at) VALUES (?, ?, NULL, 0)").bind(b, r).run();
+    const before = hb.msgs.length;
+    ra.send({ t: "send", nonce: "m1", content: "muted msg" });
+    const ev = (await hb.wait((m) => m.t === "ev" && m.ev.t === "chat" && hb.msgs.indexOf(m) >= before)) as Extract<HubServerMsg, { t: "ev" }>;
+    expect(ev.badge.total).toBe(0);
+    for (const s of [hb, ra, rb]) s.ws.close();
+  });
 });

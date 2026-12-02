@@ -512,6 +512,10 @@ export const u: UI = {
   voiceTranscribeQuota: "오늘 받아쓰기 한도에 도달했어요 — 음성은 계속 들을 수 있어요",
   voiceTranscribeUserLimit: "오늘 받아쓰기 한도를 다 썼어요",
   voiceFailedRetry: "음성 전송 실패 · 눌러서 다시 보내기",
+  // ───── #esport-app-badge ─────
+  unreadMessages: "읽지 않은 메시지",
+  badgeSetting: "앱 아이콘에 읽지 않은 수 표시 (이 기기)",
+  badgeHelp: "DM·그룹·부재중 전화를 세요 · 서버 채널은 나를 @멘션한 경우만 · 음소거한 채팅은 제외 · 일부 기기는 점으로 표시하거나 알림 수로 세요 (앱 설치 + 알림 켜기 필요)",
   selectChat: "목록에서 채팅을 선택해 대화를 시작하세요",
   aiNeurons: "Workers AI(번역) 오늘",
   aiRequests: "회",

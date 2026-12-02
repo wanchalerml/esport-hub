@@ -432,7 +432,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
     await this.queuePush("msg", userId, null, preview);
     // รายการแชทของสมาชิกอัปเดตเองทันที (#esport-realtime) — ไม่รอ push/ไม่ต้องรีเฟรช
-    this.ctx.waitUntil(this.notifyChat(userId, now, preview).catch(() => {}));
+    this.ctx.waitUntil(this.notifyChat(userId, now, preview, safeContent).catch(() => {}));
     await this.scheduleFlush();
     return m;
   }
@@ -535,6 +535,8 @@ export class ChatRoom extends DurableObject<Env> {
       .catch((e: { code?: string }) => {
         if (e.code !== "maintenance") throw e; // ช่วงย้าย D1: ข้าม (อ่านครั้งหน้าบันทึกใหม่)
       });
+    // เลขบนไอคอน/แจ้งเตือนของห้องนี้หายทุกเครื่อง (#esport-app-badge) — hub ไม่ส่งซ้ำถ้าไม่มีค้าง
+    this.ctx.waitUntil(notifyUsers(this.env, [userId], { t: "read", room, at }).catch(() => 0));
   }
 
   // ───────── รูปแนบสำรอง (ไม่มี R2) — ผู้เรียก (router) ตรวจสิทธิ์ห้องแล้ว ─────────
@@ -802,6 +804,8 @@ export class ChatRoom extends DurableObject<Env> {
     this.broadcast({ t: "message", message: this.toMessage(this.row(id)!) });
     this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_message_at', ?)", String(now));
     this.setLastPreview({ id, author: c.caller, text: c.video ? "📹" : "📞" });
+    // สายที่ไม่ได้รับนับเป็นยังไม่อ่าน + รายการแชทอีกฝั่งอัปเดต
+    this.ctx.waitUntil(this.notifyChat(c.caller, now, c.video ? "📹" : "📞").catch(() => {}));
     this.ctx.waitUntil(this.scheduleFlush());
   }
 
@@ -846,7 +850,7 @@ export class ChatRoom extends DurableObject<Env> {
    * ผู้รับ event รายการแชท: DM/กลุ่ม = สมาชิกทุกคน (ไม่รวมคนที่บล็อกกับผู้ส่ง) · ห้องเซิร์ฟเวอร์ = คนที่ปักห้องไว้ในรายการแชท
    * ไม่รวมผู้ส่ง · คนที่เปิดห้องนี้อยู่ได้ข้อความทาง WebSocket ห้องแล้ว แต่หน้าอื่น/แท็บอื่นของเขาต้องรู้ด้วย → ส่งทุกคน (≤ MAX_FANOUT)
    */
-  private async notifyChat(author: string, at: number, preview: string) {
+  private async notifyChat(author: string, at: number, preview: string, content: string | null = null) {
     const room = this.room;
     if (!room) return;
     const [kind, id] = room.split(":");
@@ -859,10 +863,29 @@ export class ChatRoom extends DurableObject<Env> {
             .bind(id, author)
             .all<{ id: string }>()
         : await this.env.DB.prepare("SELECT user_id AS id FROM room_follows WHERE room = ?1 AND user_id <> ?2 LIMIT 200").bind(room, author).all<{ id: string }>();
-    const ids = rows.results.map((r) => r.id);
+    // ห้องเซิร์ฟเวอร์: คนที่ถูก @แท็ก (เข้าห้องได้ · ไม่บล็อก · ผู้เยาว์ไม่โดนคนแปลกหน้าแท็ก) ได้ event + นับเลขบนไอคอน
+    const mentioned = kind === "channel" ? new Set(await messageRecipients(this.env.DB, room, author, content)) : new Set<string>();
+    const ids = [...new Set([...rows.results.map((r) => r.id), ...mentioned])];
     if (!ids.length) return;
+    // ห้องที่ปิดเสียง = ไม่นับเลข (ยังเห็นข้อความใหม่ในรายการ)
+    const muted = new Set(
+      (
+        await this.env.DB.prepare(`SELECT user_id FROM chat_mutes WHERE room = ? AND (until IS NULL OR until > ?) AND user_id IN (${ids.map(() => "?").join(",")})`)
+          .bind(room, Date.now(), ...ids)
+          .all<{ user_id: string }>()
+      ).results.map((r) => r.user_id),
+    );
     const a = await this.env.DB.prepare("SELECT coalesce(display_name, username) AS name FROM profiles WHERE id = ?").bind(author).first<{ name: string | null }>();
-    await notifyUsers(this.env, ids, { t: "chat", room, at, preview: preview || null, author, authorName: a?.name ?? null, mine: false });
+    await notifyUsers(this.env, ids, (uid) => ({
+      t: "chat",
+      room,
+      at,
+      preview: preview || null,
+      author,
+      authorName: a?.name ?? null,
+      mine: false,
+      count: !muted.has(uid) && (kind === "dm" || mentioned.has(uid)),
+    }));
   }
 
   /** คู่สนทนาของ DM 1:1 (null = ไม่ใช่ DM 1:1) */

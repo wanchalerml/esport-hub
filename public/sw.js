@@ -9,7 +9,7 @@ const OFFLINE_HTML =
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== STATIC).map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== STATIC && k !== "arena-meta").map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -62,7 +62,57 @@ self.addEventListener("push", (e) => {
     ];
   }
   if (d.kind === "call_end") opts.silent = true;
-  e.waitUntil(self.registration.showNotification(d.title || "AaiixZ Arena", opts));
+  e.waitUntil(
+    (async () => {
+      // ข้อความ (#esport-app-badge): รวมแจ้งเตือนต่อแชท "(3) …" แทนที่ของเดิม · เลขบนไอคอน +1 ต่อจากค่าที่แอปบอกไว้ล่าสุด
+      if (!d.kind) {
+        const prev = (await self.registration.getNotifications({ tag: opts.tag })).find((n) => n.data && n.data.count);
+        const count = ((prev && prev.data.count) || 0) + 1;
+        opts.data.count = count;
+        if (count > 1) opts.body = d.hidden ? `(${count})` : `(${count}) ${opts.body}`;
+        const st = await badgeState();
+        if (st.on) {
+          st.total = Math.min(999, (st.total || 0) + 1);
+          await saveBadge(st);
+          if (self.navigator.setAppBadge) await self.navigator.setAppBadge(st.total).catch(() => {});
+        }
+      }
+      await self.registration.showNotification(d.title || "AaiixZ Arena", opts);
+    })(),
+  );
+});
+
+// ค่าเลขบนไอคอนล่าสุด (เก็บใน Cache Storage เพราะ service worker ถูกปิด/เปิดใหม่ได้ตลอด)
+const BADGE_URL = "/__badge-state";
+async function badgeState() {
+  try {
+    const r = await (await caches.open("arena-meta")).match(BADGE_URL);
+    return r ? await r.json() : { total: 0, on: true };
+  } catch (_) {
+    return { total: 0, on: true };
+  }
+}
+async function saveBadge(st) {
+  try {
+    await (await caches.open("arena-meta")).put(BADGE_URL, new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } }));
+  } catch (_) {
+    // ไม่มีพื้นที่ = ข้าม
+  }
+}
+// แอปบอกค่าจริง (จาก realtime) → ตั้งตาม + ปิดแจ้งเตือนของแชทที่อ่านแล้ว
+self.addEventListener("message", (e) => {
+  const m = e.data || {};
+  if (m.t !== "badge") return;
+  e.waitUntil(
+    (async () => {
+      await saveBadge({ total: m.on ? m.total : 0, on: !!m.on });
+      const unread = new Set(m.unread || []);
+      for (const n of await self.registration.getNotifications()) {
+        const kind = n.data && n.data.kind;
+        if (!kind && !unread.has(n.tag)) n.close();
+      }
+    })(),
+  );
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

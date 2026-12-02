@@ -3,6 +3,8 @@ import { Icon, type IconName } from "./Icon";
 import { L } from "./L";
 import { Logo } from "./Logo";
 import { IncomingCall } from "./IncomingCall";
+import { BadgeSync } from "./BadgeSync";
+import { ChatsCount } from "./ChatsCount";
 import { TabLink } from "./TabLink";
 
 export type Tab = "chats" | "friends" | "servers" | "games" | "settings" | null;
@@ -22,6 +24,7 @@ export function MainNav({ u, tab }: { u: UI; tab: Tab }) {
   return (
     <>
     <IncomingCall u={u} />
+    <BadgeSync />
     <nav className="tabbar" aria-label="main">
       <L href="/home" className="rail-logo" tabIndex={-1} aria-hidden>
         <Logo size={40} decorative />
@@ -30,6 +33,7 @@ export function MainNav({ u, tab }: { u: UI; tab: Tab }) {
         <TabLink key={x.key} href={x.href} className={x.key === tab ? "tab on" : "tab"} current={x.key === tab}>
           <Icon name={x.icon} size={22} />
           <span>{x.label}</span>
+          {x.key === "chats" && <ChatsCount label={u.unreadMessages} />}
         </TabLink>
       ))}
     </nav>

@@ -56,7 +56,7 @@ test("ข้อความใหม่ขึ้นในรายการแ�
   expect(ms).toBeLessThanOrEqual(1000);
   // แถวเด้งขึ้นบนสุด + จุดยังไม่อ่าน
   await expect(reader.page.locator(".chatrow").first()).toContainText(tag);
-  await expect(reader.page.locator(".chatrow").first().locator(".dot")).toBeVisible();
+  await expect(reader.page.locator(".chatrow").first().locator(".dot, .unread-count")).toBeVisible(); // app-badge: เลขแทนจุด
   await reader.page.screenshot({ path: `${SHOTS}/chatlist-live-384.png` });
   await sender.ctx.close();
   await reader.ctx.close();

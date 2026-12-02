@@ -1,12 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { UI } from "@/i18n/ui";
+import { BADGE_KEY, badgeEnabled } from "@/components/BadgeSync";
 import { ringPrefs, setDnd, setRingSound, startRinging, stopRinging, unlockAudio } from "@/lib/ring";
 
 /** เสียงเรียกเข้า (#esport-ring-groupcall) — ตั้งค่าต่อเครื่อง · ลองฟังได้ */
 export function RingSettings({ u }: { u: UI }) {
   const [p, setP] = useState({ sound: true, dnd: false });
   const [testing, setTesting] = useState(false);
+  const [badgeOn, setBadgeOn] = useState(true);
+  useEffect(() => setBadgeOn(badgeEnabled()), []);
   useEffect(() => {
     setP(ringPrefs());
     unlockAudio();
@@ -38,6 +41,23 @@ export function RingSettings({ u }: { u: UI }) {
         {testing ? u.ringTestStop : u.ringTest}
       </button>
       <p className="help" style={{ margin: 0 }}>{u.ringClosedAppNote}</p>
+      <label className="check" data-guide="badge">
+        <input
+          type="checkbox"
+          checked={badgeOn}
+          onChange={(e) => {
+            try {
+              localStorage.setItem(BADGE_KEY, e.target.checked ? "1" : "0");
+            } catch {
+              // ไม่มี storage
+            }
+            setBadgeOn(e.target.checked);
+            window.dispatchEvent(new Event("badge-pref"));
+          }}
+        />{" "}
+        {u.badgeSetting}
+      </label>
+      <p className="help" style={{ margin: 0 }}>{u.badgeHelp}</p>
     </section>
   );
 }
