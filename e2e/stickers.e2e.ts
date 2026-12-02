@@ -9,7 +9,7 @@ const room = () => `/c/${encodeURIComponent((JSON.parse(readFileSync(`${STATE}/d
 
 for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
   test(`สติกเกอร์ 384px ${locale}`, async ({ browser }) => {
-    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 384, height: 830 }, storageState: `${STATE}/nok.json` });
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/nok.json` });
     await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
     const page = await ctx.newPage();
     await page.goto(room());
@@ -39,7 +39,7 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
 }
 
 test("ลดการเคลื่อนไหว: สติกเกอร์ในข้อความเป็นภาพนิ่ง", async ({ browser }) => {
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 384, height: 830 }, storageState: `${STATE}/nok.json`, reducedMotion: "reduce" });
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/nok.json`, reducedMotion: "reduce" });
   const page = await ctx.newPage();
   await page.goto(room());
   await page.locator(".composer button:has(svg[data-icon^=sticker])").click();
