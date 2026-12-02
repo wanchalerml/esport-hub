@@ -18,7 +18,7 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
     return (
       <section className="card stack empty">
         <p className="help" style={{ margin: 0 }}>{u.noFriends}</p>
-        <L href="/friends" className="btn btn-primary"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
+        <L href="/friends/add" className="btn btn-primary"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
       </section>
     );
   return (

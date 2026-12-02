@@ -81,7 +81,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
         <section className="card stack empty">
           <strong>{u.noChatsTitle}</strong>
           <p className="help" style={{ margin: 0 }}>{u.noChatsBody}</p>
-          <L href="/friends" className="btn btn-primary"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
+          <L href="/friends/add" className="btn btn-primary"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
           <L href="/help" className="help ilabel"><Icon name="book-open" size={16} /> {u.guideLink}</L>
         </section>
       ) : (
