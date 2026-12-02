@@ -13,7 +13,10 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
       await expect(a).toContainText("AGPL-3.0");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     }
-    if (locale === "th") await page.goto("/"), await page.screenshot({ path: "docs/review/source-link-384.png" });
+    if (locale === "th") {
+      await page.goto("/");
+      await page.screenshot({ path: "docs/review/source-link-384.png" });
+    }
     await ctx.close();
   });
 }
