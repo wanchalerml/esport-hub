@@ -14,6 +14,21 @@ import { serverTiming, takeCold, timeDb, type ReqStats } from "./src/server/timi
 export { ChatRoom } from "./src/realtime/chat-room";
 export { UserHub } from "./src/realtime/user-hub";
 
+/**
+ * ป้ายผู้ใช้สำหรับ service worker (#esport-instant): hash ของ session + ภาษา (ไม่ใช่ข้อมูลส่วนตัว อ่านย้อนไม่ได้)
+ * ใส่เฉพาะหน้า HTML ที่โหลดสำเร็จ → SW แยก cache ตามผู้ใช้ · เปลี่ยนผู้ใช้/ภาษา = ล้างของเก่า · ไม่มี session = ไม่ cache
+ */
+async function tagUser(req: Request, res: Response) {
+  if (res.status !== 200 || !(res.headers.get("content-type") ?? "").includes("text/html")) return;
+  const cookie = req.headers.get("cookie") ?? "";
+  const sid = /(?:^|;\s*)__Host-eh_sid=([^;]+)/.exec(cookie)?.[1];
+  if (!sid) return;
+  const lang = /(?:^|;\s*)lang=([^;]+)/.exec(cookie)?.[1] ?? "";
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`arena-sw|${sid}|${lang}`)));
+  res.headers.set("x-arena-u", [...d.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join(""));
+  res.headers.append("Vary", "Cookie");
+}
+
 export default {
   async fetch(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
     const t0 = performance.now();
@@ -28,6 +43,7 @@ export default {
     const res = api ?? withSecurity(await nextHandler.fetch(request, env, ctx), env, request, "page");
     if (res.status === 101 || res.webSocket) return res;
     const out = new Response(res.body, res);
+    await tagUser(request, out);
     out.headers.set("Server-Timing", serverTiming(st, performance.now() - t0, cold));
     return out;
   },

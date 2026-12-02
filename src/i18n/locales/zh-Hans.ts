@@ -516,6 +516,11 @@ export const u: UI = {
   unreadMessages: "条未读消息",
   badgeSetting: "在应用图标上显示未读数（本设备）",
   badgeHelp: "统计私信、群组和未接来电 · 服务器频道仅统计 @提及你的消息 · 静音聊天不计入 · 部分手机显示圆点或按通知数计算（需安装应用并开启通知）",
+  // ───── #esport-instant ─────
+  newVersion: "有新版本",
+  reloadNow: "立即更新",
+  offlineSaved: "离线 — 显示保存在本设备上的消息",
+  queuedOffline: "联网后自动发送",
   selectChat: "从列表中选择一个聊天开始对话",
   aiNeurons: "Workers AI（翻译）今日",
   aiRequests: "次",

@@ -4,6 +4,7 @@ import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { isBeta } from "@/server/services/safety-admin";
 import { LoginForm } from "./LoginForm";
+import { WipeLocal } from "@/components/WipeLocal";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="wrap">
       <Header />
+      <WipeLocal />
       <section className="card stack">
         <Logo size={72} className="hero-logo" />
         <h1 style={{ margin: 0, fontSize: 22 }}>{t.login}</h1>

@@ -5,6 +5,7 @@ import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
+import { loadQueue, loadRoom, saveQueue, saveRoom } from "@/lib/local-store";
 import type { Message, ServerMsg } from "@/realtime/protocol";
 import type { RoomInfo } from "@/server/services/directory";
 import type { StickerPack } from "@/server/services/stickers";
@@ -125,7 +126,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     }
   });
   const [msgs, setMsgs] = useState<Message[]>([]);
-  const [pending, setPending] = useState<{ nonce: string; content: string; failed: boolean; at: number }[]>([]);
+  const [pending, setPending] = useState<{ nonce: string; content: string; failed: boolean; at: number; queued?: boolean }[]>([]);
+  // ข้อมูลในเครื่อง (#esport-instant): เปิดห้องเห็นข้อความล่าสุดทันที (แม้ออฟไลน์) → hello จาก server แทนที่ทั้งชุด (ไม่ซ้ำ/ข้อความที่ถูกลบหายด้วย)
+  const [fromCache, setFromCache] = useState(false);
+  const [live, setLive] = useState(false);
+  const synced = useRef(false);
   const [online, setOnline] = useState<string[]>([]);
   const [typing, setTyping] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -194,6 +199,35 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s] as const))), [packs]);
   const who = (id: string) => (id === me ? u.you : nameOf(people.get(id), id.slice(0, 6)));
 
+  useEffect(() => {
+    synced.current = false;
+    setFromCache(false);
+    let alive = true;
+    void loadRoom<Message>(me, info.room).then((cached) => {
+      if (!alive || synced.current || !cached?.length) return;
+      setMsgs(cached);
+      setFromCache(true);
+    });
+    void loadQueue(me, info.room).then((q) => {
+      if (!alive || !q.length) return;
+      setPending((p) => [...p, ...q.filter((x) => !p.some((y) => y.nonce === x.nonce)).map((x) => ({ ...x, failed: false, queued: true }))]);
+      if (synced.current && ws.current?.readyState === WebSocket.OPEN) for (const x of q) ws.current.send(JSON.stringify({ t: "send", nonce: x.nonce, content: x.content }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [me, info.room]);
+  // เก็บข้อความล่าสุดลงเครื่อง (หลัง sync กับ server แล้วเท่านั้น)
+  useEffect(() => {
+    if (!synced.current) return;
+    const t = setTimeout(() => void saveRoom(me, info.room, msgs), 400);
+    return () => clearTimeout(t);
+  }, [msgs, me, info.room]);
+  // คิวส่งตอนออฟไลน์: เก็บไว้ในเครื่อง → เปิดแอปใหม่ก็ยังส่งต่อ (nonce เดิม = server ไม่ลงซ้ำ)
+  useEffect(() => {
+    void saveQueue(me, info.room, pending.filter((p) => p.queued && !p.failed).map(({ nonce, content, at }) => ({ nonce, content, at })));
+  }, [pending, me, info.room]);
+
   const sendWs = (m: unknown) => {
     if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify(m));
   };
@@ -225,7 +259,10 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         }, PING_EVERY_MS);
       };
       s.onclose = (e) => {
-        if (ws.current === s) clearInterval(pinger);
+        if (ws.current === s) {
+          clearInterval(pinger);
+          setLive(false);
+        }
         if (stop || asleep || ws.current !== s) return;
         if (e.code === 4003) return setStatus("access revoked");
         setStatus("reconnecting…");
@@ -240,7 +277,15 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           if (m.t !== "error") return;
         }
         if (m.t === "hello") {
+          synced.current = true;
+          setFromCache(false);
+          setLive(true);
           setMsgs(m.history);
+          // ส่งข้อความที่ค้างในคิว (ออฟไลน์/ต่อใหม่) — nonce เดิม server ไม่ลงซ้ำ
+          setPending((p) => {
+            for (const x of p) if (x.queued && !x.failed) s.send(JSON.stringify({ t: "send", nonce: x.nonce, content: x.content }));
+            return p;
+          });
           setMore(m.history.length >= PAGE);
           setOnline(m.online);
           lastRead.current = 0;
@@ -261,7 +306,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           setTimeout(() => setTyping((t) => (t === m.user_id ? null : t)), 4000);
         } else if (m.t === "ack") setPending((p) => p.filter((x) => x.nonce !== m.nonce));
         else if (m.t === "error") {
-          if (m.nonce) setPending((p) => p.map((x) => (x.nonce === m.nonce ? { ...x, failed: true } : x)));
+          if (m.nonce) setPending((p) => p.map((x) => (x.nonce === m.nonce ? { ...x, failed: true, queued: false } : x)));
           setStatus(u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
         }
       };
@@ -352,10 +397,13 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
 
   /** ส่งแบบ optimistic (#esport-realtime): ขึ้นทันที → ยืนยันเมื่อ server ตอบ · ไม่ได้คำตอบ 10 วิ/ถูกปฏิเสธ = ส่งไม่สำเร็จ แตะเพื่อส่งใหม่ */
   function sendOptimistic(content: string, nonce = crypto.randomUUID()) {
-    setPending((p) => [...p.filter((x) => x.nonce !== nonce), { nonce, content, failed: false, at: Date.now() }]);
-    const ok = ws.current?.readyState === WebSocket.OPEN;
-    if (ok) ws.current!.send(JSON.stringify({ t: "send", nonce, content }));
-    setTimeout(() => setPending((p) => p.map((x) => (x.nonce === nonce ? { ...x, failed: true } : x))), ok ? 10_000 : 0);
+    const ok = ws.current?.readyState === WebSocket.OPEN && synced.current;
+    // ออฟไลน์ = เข้าคิว ส่งเองเมื่อเน็ตกลับ (ไม่ขึ้น "ส่งไม่สำเร็จ") · ออนไลน์แต่ server ไม่ตอบ 10 วิ = ส่งไม่สำเร็จ แตะส่งใหม่
+    setPending((p) => [...p.filter((x) => x.nonce !== nonce), { nonce, content, failed: false, at: Date.now(), queued: true }]);
+    if (ok) {
+      ws.current!.send(JSON.stringify({ t: "send", nonce, content }));
+      setTimeout(() => setPending((p) => p.map((x) => (x.nonce === nonce && !x.failed && navigator.onLine ? { ...x, failed: true } : x))), 10_000);
+    }
     stick.current = true;
   }
   function send(e: React.FormEvent) {
@@ -729,7 +777,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           );
         })}
         {pending.map((p) => (
-          <div key={p.nonce} className="msg mine pending" data-state={p.failed ? "failed" : "sending"}>
+          <div key={p.nonce} className="msg mine pending" data-state={p.failed ? "failed" : p.queued && !live ? "queued" : "sending"}>
             <div className="body">
               <div className="bubble">
                 <div className="text">{p.content}</div>
@@ -739,6 +787,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                   <button type="button" className="tr-link" onClick={() => sendOptimistic(p.content, p.nonce)}>
                     {u.sendFailedRetry}
                   </button>
+                ) : p.queued && !live ? (
+                  u.queuedOffline
                 ) : (
                   u.sending
                 )}
@@ -750,7 +800,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       <div className="composer">
         <div className="composer-top">
           <p className="help" style={{ margin: 0, minHeight: 16 }}>
-            {typing && typing !== me ? `${who(typing)} ${u.typing}` : status}
+            {typing && typing !== me ? `${who(typing)} ${u.typing}` : fromCache && status ? u.offlineSaved : status}
           </p>
           <label className="tr-auto">
             <input

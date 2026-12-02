@@ -1,37 +1,180 @@
-// Service worker ขั้นต่ำ: ทำให้ติดตั้งเป็นแอปได้ + หน้า offline
-// ไม่ cache ข้อมูลแชท/API (ข้อมูลส่วนตัว) — cache เฉพาะไฟล์ static ของ Next
+// Service worker (#esport-instant): app shell ในเครื่อง + หน้าแอปของผู้ใช้แบบ "เห็นทันทีแล้วค่อยอัปเดต"
+// - ไฟล์ static ของ Next (มี hash) = cache-first ถาวร (จำกัดจำนวน) → เปิดแอปไม่ต้องรอเซิร์ฟเวอร์
+// - หน้า 5 แท็บ + ห้องแชท (HTML) = แยก cache ตามผู้ใช้ (x-arena-u = hash ของ session ไม่ใช่ข้อมูลส่วนตัว)
+//   เสิร์ฟจากเครื่องทันที → โหลดของใหม่เบื้องหลัง → บอกแอปให้ refresh ข้อมูลจริง
+// - ไม่ cache API/ไฟล์แนบ/เสียง · ออกจากระบบ/session หมด/เปลี่ยนผู้ใช้ = ล้าง cache ของผู้ใช้ทั้งหมด
+const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 const STATIC = "static-v1";
+const STATIC_MAX = 400;
+const PAGES = "arena-pages"; // เนื้อหาของผู้ใช้ที่ล็อกอินอยู่ (มี tag ผู้ใช้ใน meta)
+const PAGES_MAX = 40;
+const META = "arena-meta";
+const TAB_PATHS = ["/home", "/friends", "/servers", "/games", "/settings"];
 const OFFLINE_HTML =
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<title>Offline</title><body style="font-family:system-ui;padding:24px;background:#0e1016;color:#eceef5">' +
   "<h1>ออฟไลน์ / Offline</h1><p>ไม่มีอินเทอร์เน็ต ลองใหม่อีกครั้ง<br>No connection. Please try again.</p></body>";
 
+function isPage(path) {
+  return TAB_PATHS.includes(path) || /^\/c\/[^/]+$/.test(path);
+}
+
+async function metaGet(key, def) {
+  try {
+    const r = await (await caches.open(META)).match("/__" + key);
+    return r ? await r.json() : def;
+  } catch (_) {
+    return def;
+  }
+}
+async function metaSet(key, val) {
+  try {
+    await (await caches.open(META)).put("/__" + key, new Response(JSON.stringify(val), { headers: { "Content-Type": "application/json" } }));
+  } catch (_) {
+    // พื้นที่เต็ม = ข้าม
+  }
+}
+
+/** ล้างเนื้อหาของผู้ใช้ทั้งหมด (ไม่แตะไฟล์ static/เลขบนไอคอน) */
+async function wipeUser() {
+  await caches.delete(PAGES);
+  await metaSet("user", null);
+}
+
+async function trim(name, max) {
+  const c = await caches.open(name);
+  const keys = await c.keys();
+  for (let i = 0; i < keys.length - max; i++) await c.delete(keys[i]); // เก่าสุดก่อน (ลำดับตามที่ใส่)
+}
+
+async function notify(msg) {
+  for (const w of await self.clients.matchAll({ type: "window" })) w.postMessage(msg);
+}
+
+/** โหลดหน้าจากเซิร์ฟเวอร์แล้วเก็บไว้ (ถ้าเป็นผู้ใช้คนเดิม) · คืน response จริง */
+async function fetchPage(req, key) {
+  const res = await fetch(req);
+  const tag = res.headers.get("x-arena-u");
+  const ctype = res.headers.get("content-type") || "";
+  if (res.type === "opaqueredirect" || res.redirected || res.status === 401 || res.status === 403) {
+    // session หมด/ถูกระงับ/ไปหน้า login → ไม่เหลือข้อมูลเก่าในเครื่อง
+    await wipeUser();
+    return { res, changed: true, gone: true };
+  }
+  if (!res.ok || !tag || !ctype.includes("text/html")) return { res, changed: false };
+  const cur = await metaGet("user", null);
+  if (cur !== tag) {
+    await caches.delete(PAGES);
+    await metaSet("user", tag);
+  }
+  const c = await caches.open(PAGES);
+  const old = await c.match(key);
+  const body = await res.clone().text();
+  const prev = old ? await old.text() : null;
+  await c.delete(key); // ย้ายไปท้าย = ใช้ล่าสุด
+  await c.put(key, new Response(body, { headers: { "Content-Type": ctype, "x-arena-u": tag, "x-arena-at": String(Date.now()) } }));
+  await trim(PAGES, PAGES_MAX);
+  return { res, changed: prev !== null && stripVolatile(prev) !== stripVolatile(body) };
+}
+
+/** ส่วนที่เปลี่ยนทุกครั้ง (nonce/เวลา build) ไม่นับว่า "เนื้อหาเปลี่ยน" */
+function stripVolatile(html) {
+  return html.replace(/nonce="[^"]*"/g, "").replace(/"b":"[^"]*"/g, "");
+}
+
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== STATIC && k !== "arena-meta").map((k) => caches.delete(k))))
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => ![STATIC, PAGES, META].includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin === self.location.origin && url.pathname.startsWith("/_next/static/")) {
+  if (url.origin !== self.location.origin) return;
+  // ไฟล์ที่มีเวอร์ชัน/ไม่เปลี่ยน: JS/CSS ของ build · ไอคอน · สติกเกอร์ · ปกเกม (ภาพสาธารณะ ไม่ใช่ข้อมูลผู้ใช้)
+  if (/^\/(_next\/static|icons|stickers|games)\//.test(url.pathname)) {
     e.respondWith(
       caches.open(STATIC).then(async (c) => {
         const hit = await c.match(req);
         if (hit) return hit;
         const res = await fetch(req);
-        if (res.ok) c.put(req, res.clone());
+        if (res.ok) {
+          await c.put(req, res.clone());
+          trim(STATIC, STATIC_MAX).catch(() => {});
+        }
         return res;
       }),
     );
     return;
   }
-  if (req.mode === "navigate") {
-    e.respondWith(fetch(req).catch(() => new Response(OFFLINE_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } })));
+  if (req.mode !== "navigate") return;
+  if (url.pathname === "/login") e.waitUntil(wipeUser()); // หน้าเข้าสู่ระบบ = ไม่มีผู้ใช้ในเครื่อง
+  if (!isPage(url.pathname)) {
+    e.respondWith(fetch(req).catch(() => offline()));
+    return;
   }
+  const key = url.origin + url.pathname; // ไม่รวม query (?answer= ฯลฯ ใช้หน้าเดียวกัน)
+  e.respondWith(
+    (async () => {
+      const user = await metaGet("user", null);
+      const hit = user ? await (await caches.open(PAGES)).match(key) : null;
+      const net = fetchPage(req, key);
+      if (hit && hit.headers.get("x-arena-u") === user) {
+        // เห็นทันทีจากเครื่อง → ของใหม่มาแล้วบอกแอป (เปลี่ยน = refresh ข้อมูล · ผู้ใช้หมด = โหลดใหม่ไป login)
+        e.waitUntil(
+          net
+            .then((r) => {
+              if (r.gone) return notify({ t: "sw-reload" });
+              if (r.changed) return notify({ t: "sw-fresh", path: url.pathname });
+            })
+            .catch(() => {}),
+        );
+        return hit;
+      }
+      try {
+        return (await net).res;
+      } catch (_) {
+        return offline();
+      }
+    })(),
+  );
+});
+
+function offline() {
+  return new Response(OFFLINE_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+
+// คำสั่งจากแอป: ล้าง cache ผู้ใช้ (logout/เปลี่ยนภาษา) · เตรียมหน้า 5 แท็บ + ห้องบนสุดไว้ตอนว่าง (แอปเช็ก Wi-Fi/ประหยัดดาต้าแล้ว)
+self.addEventListener("message", (e) => {
+  const m = e.data || {};
+  if (m.t === "wipe") e.waitUntil(wipeUser());
+  if (m.t === "warm" && Array.isArray(m.paths)) {
+    e.waitUntil(
+      (async () => {
+        const user = await metaGet("user", null);
+        if (!user) return;
+        const c = await caches.open(PAGES);
+        for (const p of m.paths.slice(0, 10)) {
+          if (typeof p !== "string" || !isPage(p)) continue;
+          const key = self.location.origin + p;
+          const hit = await c.match(key);
+          if (hit && Date.now() - Number(hit.headers.get("x-arena-at") || 0) < 30 * 60_000) continue; // สดอยู่ ไม่ยิงซ้ำ (ประหยัดโควตา)
+          try {
+            await fetchPage(new Request(key, { credentials: "same-origin", redirect: "manual" }), key);
+          } catch (_) {
+            return; // เน็ตหลุด = หยุด
+          }
+        }
+      })(),
+    );
+  }
+  if (m.t === "version" && e.source) e.source.postMessage({ t: "sw-version", v: VERSION });
 });
 
 // ───── แจ้งเตือน push (#esport-discordlike PR-A) — ไม่แสดงรูปจากข้อความ · ซ่อนข้อความบนจอล็อกได้ (server ส่ง hidden) ─────
@@ -86,7 +229,7 @@ self.addEventListener("push", (e) => {
 const BADGE_URL = "/__badge-state";
 async function badgeState() {
   try {
-    const r = await (await caches.open("arena-meta")).match(BADGE_URL);
+    const r = await (await caches.open(META)).match(BADGE_URL);
     return r ? await r.json() : { total: 0, on: true };
   } catch (_) {
     return { total: 0, on: true };
@@ -94,7 +237,7 @@ async function badgeState() {
 }
 async function saveBadge(st) {
   try {
-    await (await caches.open("arena-meta")).put(BADGE_URL, new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } }));
+    await (await caches.open(META)).put(BADGE_URL, new Response(JSON.stringify(st), { headers: { "Content-Type": "application/json" } }));
   } catch (_) {
     // ไม่มีพื้นที่ = ข้าม
   }

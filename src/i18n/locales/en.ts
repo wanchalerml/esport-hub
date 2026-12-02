@@ -514,6 +514,11 @@ export const u: UI = {
   unreadMessages: "unread messages",
   badgeSetting: "Show unread count on the app icon (this device)",
   badgeHelp: "Counts DMs, groups and missed calls · server channels only when you're @mentioned · muted chats don't count · some phones show a dot or count notifications instead (install the app and turn on notifications)",
+  // ───── #esport-instant ─────
+  newVersion: "A new version is available",
+  reloadNow: "Update now",
+  offlineSaved: "Offline — showing messages saved on this device",
+  queuedOffline: "Will send when you're back online",
   selectChat: "Pick a chat from the list to start talking",
   aiNeurons: "Workers AI (translation) today",
   aiRequests: "requests",

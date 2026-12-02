@@ -166,7 +166,8 @@ on("POST", "/api/auth/logout", async (st, _req, _p, env) => {
   await recordSessionEnd(st.ctx, st.token);
   await destroySession(st.ctx.db, st.token);
   if (st.ctx.userId) await kickUser(env, st.ctx.userId, "logout"); // แท็บอื่นต่อใหม่เองถ้ายังล็อกอินอยู่
-  const h = new Headers({ "Content-Type": "application/json" });
+  // ล้าง Cache Storage ของเครื่องนี้ด้วย (#esport-instant · หน้าเก็บของผู้ใช้) — IndexedDB แอปล้างเอง (ไม่ใช้ "storage" เพราะจะลบการแจ้งเตือน)
+  const h = new Headers({ "Content-Type": "application/json", "Clear-Site-Data": '"cache"' });
   for (const c of clearSessionCookies()) h.append("Set-Cookie", c);
   return new Response('{"ok":true}', { headers: h });
 });
@@ -585,7 +586,8 @@ on("GET", "/api/me/export", async (st) => {
 });
 on("POST", "/api/me/delete", async (st, req) => {
   await deleteMyAccount(st.ctx, String((await body<{ confirm: string }>(req)).confirm ?? ""));
-  const h = new Headers({ "Content-Type": "application/json" });
+  // ล้าง Cache Storage ของเครื่องนี้ด้วย (#esport-instant · หน้าเก็บของผู้ใช้) — IndexedDB แอปล้างเอง (ไม่ใช้ "storage" เพราะจะลบการแจ้งเตือน)
+  const h = new Headers({ "Content-Type": "application/json", "Clear-Site-Data": '"cache"' });
   for (const c of clearSessionCookies()) h.append("Set-Cookie", c);
   return new Response('{"ok":true}', { headers: h });
 });
