@@ -58,29 +58,35 @@ test("ทั้งสองฝั่งเปิดห้อง: หัวแช
   await callee.ctx.close();
 });
 
-test("คู่สายอยู่หน้าอื่น (รายการแชท): ฝั่งโทรเห็น 'ยังไม่ได้เปิดแอป' · อีกฝั่งเด้งแถบสายเข้า → เปิดห้อง → รับสายได้", async () => {
+test("คู่สายอยู่หน้าอื่น (รายการแชท): จอสายเข้าเต็มจอเด้งทันที (realtime) → รับ = เข้าสายเลยไม่ต้องกดซ้ำ", async () => {
   const callee = await open("mint", "/home");
   await callee.page.waitForLoadState("domcontentloaded");
+  await callee.page.waitForTimeout(1500); // realtime (UserHub) ต่อแล้ว
   const caller = await open("ton", dmPath());
   await inRoom(caller.page);
   await expect(caller.page.locator(".peer-status")).toContainText("เห็นล่าสุด");
   await callBtn(caller.page).click();
-  await expect(caller.page.locator(".call-ring-note")).toContainText("ยังไม่ได้เปิดแอป");
-  await caller.page.screenshot({ path: `${SHOTS}/ringing-not-open-384.png` });
-  // หน้าอื่นถามทุก 15 วิ → ไม่เกิน ~16 วิ
-  const bar = callee.page.locator(".incoming-call");
-  await expect(bar).toContainText("Ton", { timeout: 20_000 });
-  await callee.page.screenshot({ path: `${SHOTS}/incoming-bar-384.png` });
-  await bar.getByRole("link").click();
-  await expect(callee.page.locator(".call-overlay")).toContainText("สายเรียกเข้า", { timeout: 15_000 });
-  // ฝั่งโทร: อีกฝ่ายเปิดแอปแล้ว → ข้อความ "ยังไม่ได้เปิดแอป" หายไป
+  // อีกฝ่ายเปิดแอปอยู่ (หน้าอื่น) = ไม่ขึ้น "ยังไม่ได้เปิดแอป"
+  const ring = callee.page.locator(".ring-screen");
+  await expect(ring).toContainText("Ton", { timeout: 5000 });
   await expect(caller.page.locator(".call-ring-note")).toHaveCount(0);
-  await callee.page.getByRole("button", { name: "รับสาย" }).click();
+  await callee.page.screenshot({ path: `${SHOTS}/incoming-bar-384.png` });
+  await ring.locator(".call-btn.ok").click();
   await expect(caller.page.locator(".call-overlay .call-status")).not.toContainText("กำลังโทร", { timeout: 15_000 });
   await caller.page.locator(".call-btn.end").click();
   await expect(callee.page.locator(".call-overlay")).toHaveCount(0);
   await caller.ctx.close();
   await callee.ctx.close();
+});
+
+test("คู่สายปิดแอป: ฝั่งโทรเห็น 'ยังไม่ได้เปิดแอป'", async () => {
+  const caller = await open("ton", dmPath());
+  await inRoom(caller.page);
+  await callBtn(caller.page).click();
+  await expect(caller.page.locator(".call-ring-note")).toContainText("ยังไม่ได้เปิดแอป");
+  await caller.page.screenshot({ path: `${SHOTS}/ringing-not-open-384.png` });
+  await caller.page.locator(".call-btn.end").click();
+  await caller.ctx.close();
 });
 
 test("ไม่มีผู้รับภายใน 30 วิ → วางเอง + การ์ด 'สายที่ไม่ได้รับ' พร้อมปุ่มโทรกลับ", async () => {
