@@ -4,6 +4,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "esport-hub-preview",
   "main": "worker.ts",
+  // เก็บตัวแปรที่ Kelvin ตั้งใน dashboard (SUPER_ADMIN_EMAILS ฯลฯ) ไม่ให้ deploy ทับ
+  // ต้องอยู่ระดับบนสุด: wrangler ไม่รับ keep_vars ใน env.* ("Unexpected fields found in env.production field") → ใช้กับทุก env
+  "keep_vars": true,
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // #esport-speed: Smart Placement (ฟรี) — ให้ Cloudflare รัน Worker ใกล้ D1 เมื่อคุ้ม (หน้าหนึ่งถาม D1 7–20 ครั้ง)
@@ -39,8 +42,6 @@
   "env": {
     "production": {
       "name": "aaiixz-arena",
-      // เก็บตัวแปรที่ Kelvin ตั้งใน dashboard (SUPER_ADMIN_EMAILS ฯลฯ) ไม่ให้ deploy ทับ
-      "keep_vars": true,
       "workers_dev": false,
       "routes": [{ "pattern": "arena.aaiixz.com", "custom_domain": true }],
       "d1_databases": [

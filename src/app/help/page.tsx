@@ -1,4 +1,5 @@
 import { Header } from "@/components/Header";
+import { SOURCE_URL } from "@/lib/source";
 import { L } from "@/components/L";
 import { Logo } from "@/components/Logo";
 import { Icon } from "@/components/Icon";
@@ -55,7 +56,7 @@ export default async function HelpPage() {
         </section>
       ))}
       <p className="help">
-        {g.legalNote} <L href="/privacy">{u.privacy}</L> · <L href="/terms">{u.terms}</L> · <L href="/guidelines">{u.guidelines}</L>
+        {g.legalNote} <L href="/privacy">{u.privacy}</L> · <L href="/terms">{u.terms}</L> · <L href="/guidelines">{u.guidelines}</L> · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
       </p>
     </main>
   );

@@ -250,11 +250,14 @@ describe("ข้อมูลจราจร (พ.ร.บ.คอมพิวเ�
 
   it("ค่าเริ่มต้น production: BETA_MODE=0 (#esport-open) · MEDIA_CAPABILITY_URLS=1 · ไม่มีอีเมล super admin ใน repo · keep_vars", () => {
     const cfg = JSON.parse((wranglerRaw as string).replace(/^\s*\/\/.*$/gm, "").replace(/,(\s*[}\]])/g, "$1")) as {
-      env: { production: { vars: Record<string, string>; keep_vars: boolean } };
+      keep_vars: boolean;
+      env: { production: { vars: Record<string, string>; keep_vars?: boolean } };
     };
     expect(cfg.env.production.vars).toMatchObject({ BETA_MODE: "0", MEDIA_CAPABILITY_URLS: "1", MIN_AGE: "13", PARENTAL_CONSENT_TH_UNDER20: "1" });
     expect(cfg.env.production.vars.SUPER_ADMIN_EMAILS).toBeUndefined();
-    expect(cfg.env.production.keep_vars).toBe(true);
+    // keep_vars ต้องอยู่ระดับบนสุด (wrangler ไม่รับใน env.*)
+    expect(cfg.keep_vars).toBe(true);
+    expect(cfg.env.production.keep_vars).toBeUndefined();
   });
 });
 
