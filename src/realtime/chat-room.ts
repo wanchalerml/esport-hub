@@ -992,7 +992,13 @@ export class ChatRoom extends DurableObject<Env> {
       return;
     }
     if (msg.action === "signal") {
-      const data = (msg.data ?? {}) as CallSignal;
+      // ส่งต่อเฉพาะช่องที่รู้จัก (#esport-call-quality เพิ่ม view) — ไม่ส่งต่อข้อมูลอื่นที่ client แนบมา
+      const raw = (msg.data ?? {}) as CallSignal;
+      const data: CallSignal = {};
+      if (raw.sdp) data.sdp = raw.sdp;
+      if (raw.candidate !== undefined) data.candidate = raw.candidate;
+      if (raw.view === "on" || raw.view === "off") data.view = raw.view;
+      if (!data.sdp && data.candidate === undefined && !data.view) return;
       if (c.relay) {
         // บังคับฝั่ง server: client ที่ถูกแก้ส่ง host/srflx มาก็ถูกทิ้ง
         if (data.candidate?.candidate && !isRelayCandidate(data.candidate.candidate)) return;

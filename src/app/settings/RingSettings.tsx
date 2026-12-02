@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { BADGE_KEY, badgeEnabled } from "@/components/BadgeSync";
+import { saverPref, setSaverPref, type SaverPref } from "@/lib/call-quality";
 import { ringPrefs, setDnd, setRingSound, startRinging, stopRinging, unlockAudio } from "@/lib/ring";
 
 /** เสียงเรียกเข้า (#esport-ring-groupcall) — ตั้งค่าต่อเครื่อง · ลองฟังได้ */
@@ -10,6 +11,8 @@ export function RingSettings({ u }: { u: UI }) {
   const [testing, setTesting] = useState(false);
   const [badgeOn, setBadgeOn] = useState(true);
   useEffect(() => setBadgeOn(badgeEnabled()), []);
+  const [saver, setSaver] = useState<SaverPref>("auto");
+  useEffect(() => setSaver(saverPref()), []);
   useEffect(() => {
     setP(ringPrefs());
     unlockAudio();
@@ -58,6 +61,15 @@ export function RingSettings({ u }: { u: UI }) {
         {u.badgeSetting}
       </label>
       <p className="help" style={{ margin: 0 }}>{u.badgeHelp}</p>
+      <label data-guide="data-saver">
+        {u.dataSaverSetting}
+        <select className="search" value={saver} onChange={(e) => (setSaverPref(e.target.value as SaverPref), setSaver(e.target.value as SaverPref))}>
+          {(["auto", "on", "off"] as const).map((k) => (
+            <option key={k} value={k}>{u.dataSaverOpts[k]}</option>
+          ))}
+        </select>
+      </label>
+      <p className="help" style={{ margin: 0 }}>{u.dataSaverHelp}</p>
     </section>
   );
 }

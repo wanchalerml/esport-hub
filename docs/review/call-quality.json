@@ -1,0 +1,41 @@
+{
+  "before_video_1to1": {
+    "audio_kbps": 50,
+    "video_kbps": 284,
+    "mb_per_min": 2.5,
+    "received": {
+      "height": 270,
+      "fps": 20,
+      "qp": 6,
+      "codec": "video/VP8"
+    }
+  },
+  "codecs_after": [
+    "audio/opus",
+    "video/VP9"
+  ],
+  "after_video_1to1_720p": {
+    "audio_kbps": 50,
+    "video_kbps": 680,
+    "mb_per_min": 5.5,
+    "received": {
+      "height": 480,
+      "fps": 20,
+      "qp": 68,
+      "codec": "video/VP9"
+    }
+  },
+  "after_video_1to1_360p": {
+    "audio_kbps": 49,
+    "video_kbps": 358,
+    "mb_per_min": 3.1,
+    "received": {
+      "height": 360,
+      "fps": 20,
+      "qp": 70,
+      "codec": "video/VP9"
+    }
+  },
+  "quality_indicator": "good",
+  "weak_audio_kbps_peer": 49
+}

@@ -55,6 +55,8 @@ export type ClientMsg =
 export interface CallSignal {
   sdp?: { type: "offer" | "answer"; sdp: string };
   candidate?: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null } | null;
+  /** อีกฝั่งดูภาพอยู่ไหม (#esport-call-quality): off = พับจอ/หน้าต่างเล็ก → ลดภาพที่ส่ง */
+  view?: "on" | "off";
 }
 
 export interface VoiceTrack {
