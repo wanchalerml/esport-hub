@@ -33,3 +33,39 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(req).catch(() => new Response(OFFLINE_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } })));
   }
 });
+
+// ───── แจ้งเตือน push (#esport-discordlike PR-A) — ไม่แสดงรูปจากข้อความ · ซ่อนข้อความบนจอล็อกได้ (server ส่ง hidden) ─────
+self.addEventListener("push", (e) => {
+  let d = {};
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch (_) {
+    d = {};
+  }
+  const url = typeof d.url === "string" && d.url.startsWith("/") ? d.url : "/home";
+  e.waitUntil(
+    self.registration.showNotification(d.title || "AaiixZ Arena", {
+      body: d.body || "",
+      tag: d.tag || url,
+      renotify: true,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-48.png",
+      data: { url },
+    }),
+  );
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "/home";
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      for (const w of wins) {
+        if (new URL(w.url).origin === self.location.origin && "focus" in w) {
+          w.navigate(url).catch(() => {});
+          return w.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
+});

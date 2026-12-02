@@ -12,6 +12,7 @@ import { all, first, run, uuid } from "../db";
 import { AppError, forbidden, invalid, notFound } from "../errors";
 import { assertDailyLimit } from "../safety/limits";
 import { startDm } from "./dm";
+import { deliver } from "./push";
 
 export const DECLINE_COOLDOWN_MS = 30 * 24 * 3600_000;
 export type FriendPolicy = "everyone" | "same_server" | "nobody";
@@ -176,6 +177,9 @@ export async function sendFriendRequest(ctx: Ctx, input: { user_id?: string; tok
     viaLink ? "link" : same ? "server" : "search",
     ctx.now(),
   );
+  // แจ้งเตือนคำขอเพื่อน (#esport-discordlike PR-A) — ส่งตรง ≤ 5 อุปกรณ์ · ล้มเหลวไม่กระทบคำขอ
+  const sender = await first<{ display_name: string | null; username: string | null }>(ctx.db, "SELECT display_name, username FROM profiles WHERE id = ?", uid);
+  await deliver(ctx.env, { users: [to], title: sender?.display_name || `@${sender?.username ?? ""}`, body: "👥 +", url: "/friends" }, 5).catch(() => 0);
   return { status: "pending", requestId: id };
 }
 

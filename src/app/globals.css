@@ -386,6 +386,12 @@ textarea { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px;
 .handle-row { border-top: 1px solid var(--line); padding-top: 10px; }
 .handles { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .btn-sm { gap: 6px; }
+/* #esport-discordlike PR-A: ปุ่มปิดแจ้งเตือนในหัว DM 1:1 · จอแคบย้ายไปเมนู ⋯ */
+.menu-pop .menu-mute { display: none; }
+@media (max-width: 419px) {
+  .hdr-mute { display: none !important; }
+  .menu-pop .menu-mute { display: block; }
+}
 /* ───── #esport-lumivara-logo: เกมในเครือ Lumivara (โลโก้ static ใน repo) ───── */
 .lumi-card { flex-wrap: wrap; justify-content: center; text-align: center; gap: 10px; }
 .lumi-card .lumi-logo { display: block; flex: 1 1 100%; }

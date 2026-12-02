@@ -24,6 +24,10 @@ export interface Env {
   // ───── โทร (#esport-p2) ─────
   /** Cloudflare Realtime SFU: app id (var) + app secret (secret) */
   REALTIME_APP_ID?: string;
+  /** Web Push (#esport-discordlike PR-A): VAPID_PUBLIC_KEY = var (base64url 65 ไบต์) · VAPID_PRIVATE_KEY = secret (base64url d) · VAPID_SUBJECT = mailto:... · ไม่ตั้ง = ปิด push */
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
   REALTIME_APP_SECRET?: string;
   /** Cloudflare Realtime TURN: key id + API token ของ key (secret) */
   TURN_KEY_ID?: string;

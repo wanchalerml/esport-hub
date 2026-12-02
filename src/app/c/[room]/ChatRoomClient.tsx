@@ -34,6 +34,8 @@ interface Props {
   peer?: { id: string; isFriend: boolean; readAt: number | null; iBlocked: boolean } | null;
   /** ห้องเซิร์ฟเวอร์ที่ปักไว้ในรายการแชท */
   following?: boolean;
+  /** ปิดแจ้งเตือนแชทนี้ (#esport-discordlike PR-A) */
+  muted?: boolean;
 }
 
 /** ย่อรูปฝั่ง client (≤ 1280px, ≤ 1 MB) ก่อนอัปโหลด — ประหยัดพื้นที่และไม่ต้องมี R2 ก็ทดสอบได้ */
@@ -83,7 +85,8 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
   );
 }
 
-export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following }: Props) {
+export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit }: Props) {
+  const [muted, setMuted] = useState(!!mutedInit);
   const [peerRead, setPeerRead] = useState(peer?.readAt ?? 0);
   const [menu, setMenu] = useState(false);
   const [pinned, setPinned] = useState(!!following);
@@ -334,6 +337,17 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         {info.kind === "channel" && (
           <IconButton name="volume-2" label={u.voiceRoom} aria-pressed={voiceOpen} onClick={() => setVoiceOpen((x) => !x)} />
         )}
+        <IconButton
+          name={muted ? "bell-off" : "bell"}
+          label={muted ? u.unmuteChat : u.muteChat}
+          aria-pressed={muted}
+          className={oneToOne ? "hdr-mute" : undefined}
+          onClick={async () => {
+            const next = !muted;
+            setMuted(next);
+            await fetch(`/api/push/mutes/${encodeURIComponent(info.room)}`, { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ muted: next }) });
+          }}
+        />
         <span className="badge">
           {online.length} {u.online}
         </span>
@@ -344,6 +358,18 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             {menu && (
               <span className="menu-pop" role="menu">
                 <L href={`/u/${peer.id}`} role="menuitem">{u.viewProfile}</L>
+                <button
+                  role="menuitem"
+                  className="menu-mute"
+                  onClick={async () => {
+                    const next = !muted;
+                    setMuted(next);
+                    setMenu(false);
+                    await fetch(`/api/push/mutes/${encodeURIComponent(info.room)}`, { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ muted: next }) });
+                  }}
+                >
+                  {muted ? u.unmuteChat : u.muteChat}
+                </button>
                 {peer.isFriend && (
                   <button
                     role="menuitem"

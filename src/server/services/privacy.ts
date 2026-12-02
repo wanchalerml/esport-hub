@@ -71,6 +71,10 @@ export async function exportMyData(ctx: Ctx) {
     // #esport-profile: ไอดีในเกม + รูปโปรไฟล์ที่อัปโหลด (ตัวไฟล์เป็น base64)
     game_handles: await q("SELECT game_id, handle, visibility, updated_at FROM game_handles WHERE user_id = ?"),
     avatar_upload: await avatarExport(ctx, uid),
+    // #esport-discordlike PR-A: อุปกรณ์ที่รับแจ้งเตือน (ตัด endpoint ให้เหลือแค่ผู้ให้บริการ) + ค่าแจ้งเตือน + แชทที่ปิดเสียง
+    push_devices: (await q("SELECT endpoint, created_at, last_ok_at FROM push_subscriptions WHERE user_id = ?")).map((r) => ({ ...(r as Record<string, unknown>), endpoint: String((r as { endpoint: string }).endpoint).replace(/^(https:\/\/[^/]+\/).*/, "$1…") })),
+    push_prefs: await first(ctx.db, "SELECT hide_content, updated_at FROM push_prefs WHERE user_id = ?", uid),
+    chat_mutes: await q("SELECT room, until, created_at FROM chat_mutes WHERE user_id = ?"),
     blocks: await q("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?"),
     reports_filed: await q("SELECT target_type, reason, status, created_at FROM reports WHERE reporter_id = ?"),
     feedback: await q("SELECT kind, message, created_at FROM feedback WHERE user_id = ?"),
