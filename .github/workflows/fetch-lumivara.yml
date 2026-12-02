@@ -1,0 +1,22 @@
+# ชั่วคราว (#esport-lumivara-logo): ดึงโลโก้ Lumivara จากเว็บเกมครั้งเดียว แล้ว commit เป็น static ใน repo (ไม่ hotlink)
+name: fetch-lumivara
+on:
+  push:
+    branches: [claude/nifty-maxwell-qs9pwk-lumifetch]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p assets-src/lumivara
+          curl -fsSL -o assets-src/lumivara/icon-192.png https://lumivaraonline.com/icon-192.png
+          curl -fsSL -o assets-src/lumivara/lumivara-logo.webp https://lumivaraonline.com/branding/lumivara-logo.webp
+          file assets-src/lumivara/*
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets-src/lumivara
+          git commit -m "ไฟล์ต้นฉบับโลโก้ Lumivara (ดึงจาก lumivaraonline.com ครั้งเดียว)"
+          git push
