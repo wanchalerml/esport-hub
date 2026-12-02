@@ -1,8 +1,9 @@
 // ถ่ายรูปคู่มือ (#esport-guide) — 384px ทุกภาษา จากข้อมูลสมมติเท่านั้น → public/guide/<locale>/<topic>-<n>.webp
 // ใช้ (DB ว่างแยกต่างหาก ไม่ปนข้อมูลจริง):
 //   pnpm build:cf
-//   D=$(mktemp -d); npx wrangler d1 migrations apply esport-hub --local --persist-to $D
-//   DEV_EMAIL_ECHO=1 ต้องอยู่ใน .dev.vars · npx wrangler dev --port 8787 --persist-to $D &
+//   node scripts/wrangler-local.mjs   (ตัด ai binding · ใช้ AI_MOCK)
+//   D=$(mktemp -d); npx wrangler d1 migrations apply esport-hub --local --config wrangler.local.jsonc --persist-to $D
+//   DEV_EMAIL_ECHO=1 ต้องอยู่ใน .dev.vars · npx wrangler dev --config wrangler.local.jsonc --port 8787 --persist-to $D &
 //   node scripts/guide-shots.mjs            (GUIDE_BASE=http://localhost:8787)
 // รันใหม่ได้ทุกครั้งที่ UI เปลี่ยน · QR/ลิงก์ในรูปถูกเบลอ/แทนด้วยลิงก์ตัวอย่าง
 import { execFileSync } from "node:child_process";

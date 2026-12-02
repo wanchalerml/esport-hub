@@ -14,6 +14,7 @@ import { utcDay } from "@/server/usage";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
 import { deliver, messageRecipients, PUSH_BUDGET, pushKeys } from "@/server/services/push";
+import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
 import { blockedHost, loadSafetyLists, maskProfanity } from "@/server/safety/filter";
 import {
   ATTACHMENT_MIME,
@@ -102,6 +103,7 @@ export class ChatRoom extends DurableObject<Env> {
       );
       CREATE UNIQUE INDEX IF NOT EXISTS messages_nonce ON messages (author_id, nonce) WHERE nonce IS NOT NULL;
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+      CREATE TABLE IF NOT EXISTS translations (message_id TEXT NOT NULL, lang TEXT NOT NULL, text TEXT NOT NULL, source TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (message_id, lang));
       CREATE TABLE IF NOT EXISTS push_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, author TEXT NOT NULL, target TEXT, content TEXT, created_at INTEGER NOT NULL);
       -- รูปแนบสำรองเมื่อยังไม่เปิด R2 (#esport-p1) · key เดียวกับ R2
       -- ห้องเสียงกลุ่ม (channel): ผู้ร่วม + track ที่ส่งขึ้น SFU (#esport-p2)
@@ -362,6 +364,7 @@ export class ChatRoom extends DurableObject<Env> {
     const c = content?.trim();
     if (!c && JSON.parse(r.attachments).length === 0 && !r.sticker_id) throw new Error("empty_message");
     if (c && c.length > MAX_CONTENT) throw new Error("content_too_long");
+    this.sql.exec("DELETE FROM translations WHERE message_id = ?", id);
     this.sql.exec("UPDATE messages SET content = ?, edited_at = ? WHERE id = ?", c ? await this.screen(c, access.profanityFilter !== false) : null, Date.now(), id);
     const m = this.toMessage(this.row(id)!);
     this.broadcast({ t: "update", message: m });
@@ -386,6 +389,7 @@ export class ChatRoom extends DurableObject<Env> {
     }
     if (r.deleted_at !== null) return true;
     this.sql.exec("UPDATE messages SET deleted_at = ?, deleted_by = ? WHERE id = ?", Date.now(), userId, id);
+    this.sql.exec("DELETE FROM translations WHERE message_id = ?", id); // ข้อความถูกซ่อน = ลบคำแปลด้วย
     // ยกเลิก URL สุ่มของรูปในข้อความที่ถูกลบ (cache ฝั่ง CDN หมดเองภายใน ≤ 1 ชม.)
     const keys = JSON.parse(r.attachments) as string[];
     if (keys.length) {
@@ -483,8 +487,47 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** ลบข้อความทั้งหมดของผู้ใช้ (ลบบัญชี) + ตัด socket */
+  // ═════════════════════ แปลข้อความ (#esport-translate) ═════════════════════
+  private gameNames: string[] | null = null;
+
+  /**
+   * แปลข้อความเป็นภาษา UI ของผู้อ่าน — ตรวจสิทธิ์อ่านห้องกับ D1 ทุกครั้ง · cache ต่อ (ข้อความ, ภาษา) ในห้องนี้ (คนอ่านหลายคน = แปลครั้งเดียว)
+   * auto = แปลอัตโนมัติ (หยุดเมื่อโควตาวันนี้ ≥ 80%) · กดแปลเองได้จนโควตาหมด
+   */
+  async translateMessage(room: string, userId: string, messageId: string, uiLocale: string, auto: boolean): Promise<{ text: string; source: string; cached: boolean }> {
+    this.ensureRoom(room);
+    await this.authorize(userId);
+    const r = this.row(messageId);
+    if (!r || r.deleted_at !== null || !r.content) throw new Error("message_unavailable");
+    const target = UI_TO_LANG[uiLocale] ?? "en";
+    const source = detectLang(r.content);
+    if (source === target || source === "unknown") return { text: r.content, source, cached: true };
+    const hit = this.sql.exec<{ text: string; source: string }>("SELECT text, source FROM translations WHERE message_id = ? AND lang = ?", messageId, target).toArray()[0];
+    if (hit) return { ...hit, cached: true };
+    if (r.content.length > MAX_CHARS) throw new Error("too_long_to_translate");
+    const db = this.env.DB;
+    const usage = await aiUsageToday(db);
+    if (usage.neurons >= usage.limit) throw new Error("translate_quota");
+    if (auto && usage.neurons >= usage.limit * AUTO_STOP_RATIO) throw new Error("auto_paused");
+    const day = usage.day;
+    const mine = await db.prepare("SELECT n FROM translate_user_daily WHERE day = ? AND user_id = ?").bind(day, userId).first<{ n: number }>();
+    if ((mine?.n ?? 0) >= USER_DAILY_LIMIT) throw new Error("translate_user_limit");
+    if (!this.gameNames) this.gameNames = (await db.prepare("SELECT name FROM games WHERE id LIKE 'g-%'").all<{ name: string }>()).results.map((g) => g.name.replace(/\s*\(.*\)$/, ""));
+    const p = protect(r.content, this.gameNames);
+    const raw = await runModel(this.env, p.text, source, target);
+    // ตัวกรองคำหยาบ/ลิงก์ดำ ใช้กับคำแปลด้วย
+    const text = await this.screen(restore(raw, p.slots), true).catch(() => restore(raw, p.slots).replace(/https?:\/\/\S+/g, "***"));
+    this.sql.exec("INSERT OR REPLACE INTO translations (message_id, lang, text, source, created_at) VALUES (?, ?, ?, ?, ?)", messageId, target, text, source, Date.now());
+    await db.batch([
+      db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests) VALUES (?, ?, 1) ON CONFLICT (day) DO UPDATE SET neurons = neurons + excluded.neurons, requests = requests + 1").bind(day, estimateNeurons(p.text, raw)),
+      db.prepare("INSERT INTO translate_user_daily (day, user_id, n) VALUES (?, ?, 1) ON CONFLICT (day, user_id) DO UPDATE SET n = n + 1").bind(day, userId),
+    ]);
+    return { text, source, cached: false };
+  }
+
   async purgeAuthor(userId: string): Promise<number> {
     const n = this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE author_id = ?", userId).toArray()[0]?.n ?? 0;
+    this.sql.exec("DELETE FROM translations WHERE message_id IN (SELECT id FROM messages WHERE author_id = ?)", userId);
     this.sql.exec("DELETE FROM messages WHERE author_id = ?", userId);
     this.sql.exec("DELETE FROM blobs WHERE key LIKE ?", `att/%/%/${userId}/%`);
     await this.clearPreviewIf((p) => p.author === userId);

@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function RoomPage({ params }: { params: Promise<{ room: string }> }) {
   const raw = (await params).room;
   const room = decodeURIComponent(raw);
-  const { u, t } = await getDict();
+  const { u, t, locale } = await getDict();
   const { ctx, me } = await requirePage(`/c/${raw}`);
   const info = await roomInfo(ctx, room).catch(() => null);
   if (!info) notFound();
@@ -47,6 +47,7 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
         peer={peer}
         following={info.kind === "channel" ? await isFollowing(ctx, room) : false}
         muted={await isMuted(ctx, room)}
+        locale={locale}
       />
     </div>
   );
