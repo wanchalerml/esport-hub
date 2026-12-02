@@ -16,7 +16,11 @@ type Found = Person & { relation: string };
 const name = (p: Person) => p.display_name ?? p.username ?? "?";
 const chatUrl = (thread: string) => `/c/${encodeURIComponent(`dm:${thread}`)}`;
 
-export function FriendsClient({ u, origin, initial, teen }: { u: UI; origin: string; initial: Initial; teen: boolean }) {
+/**
+ * เพื่อน (#esport-add-friend · Kelvin 3 ธ.ค. 2569): mode "list" = /friends (ปุ่ม + เพิ่มเพื่อน ด้านบน · คำขอ · เพื่อนของฉัน)
+ * mode "add" = /friends/add (QR/ลิงก์ของฉัน · แชร์/คัดลอก · สร้างใหม่/ปิด · สแกน QR · ค้น @username)
+ */
+export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: UI; origin: string; initial: Initial; teen: boolean; mode?: "list" | "add" }) {
   const [data, setData] = useState(initial);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Found[] | null>(null);
@@ -90,6 +94,13 @@ export function FriendsClient({ u, origin, initial, teen }: { u: UI; origin: str
 
   return (
     <div className="stack">
+      {mode === "list" && (
+        <L href="/friends/add" className="btn btn-primary" data-testid="add-friend-btn">
+          <Icon name="user-plus" size={20} /> {u.addFriend}
+        </L>
+      )}
+      {mode === "add" && (
+      <>
       {/* QR + ลิงก์ของฉัน */}
       <section className="card stack" style={{ textAlign: "center" }}>
         <strong>{u.myQr}</strong>
@@ -163,6 +174,11 @@ export function FriendsClient({ u, origin, initial, teen }: { u: UI; origin: str
         {msg && <p role="status" className="help" style={{ margin: 0 }}>{msg}</p>}
       </section>
 
+      </>
+      )}
+
+      {mode === "list" && (
+      <>
       {/* คำขอ */}
       {data.requests.incoming.length > 0 && (
         <section className="card stack">
@@ -209,7 +225,7 @@ export function FriendsClient({ u, origin, initial, teen }: { u: UI; origin: str
         <strong>{u.friendsList}</strong>
         {data.friends.length === 0 && (
           <p className="help" style={{ margin: 0 }}>
-            {u.noFriends} · <L href="/help#friends" className="ilabel"><Icon name="book-open" size={16} /> {u.guideLink}</L>
+            {u.noFriends} · <L href="/friends/add">{u.addFriend}</L> · <L href="/help#friends" className="ilabel"><Icon name="book-open" size={16} /> {u.guideLink}</L>
           </p>
         )}
         {data.friends.map((p) => (
@@ -228,6 +244,8 @@ export function FriendsClient({ u, origin, initial, teen }: { u: UI; origin: str
           </div>
         ))}
       </section>
+      </>
+      )}
     </div>
   );
 }
