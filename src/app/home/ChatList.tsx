@@ -7,6 +7,27 @@ import type { UI } from "@/i18n/ui";
 import type { ChatRow } from "@/server/services/chats";
 import { Icon } from "@/components/Icon";
 import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
+import { canPreload } from "@/lib/local-store";
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
+
+/** ตอนว่าง (#esport-instant): เตรียม 5 ห้องบนสุดไว้ (หน้า + ข้อมูล) → แตะแล้วเปิดทันที · เฉพาะ Wi-Fi/ไม่ประหยัดดาต้า · ไม่ซ้ำภายใน 5 นาที */
+let lastPreload = 0;
+function usePreloadTop(rooms: string[], prefetch: (href: string) => void) {
+  const key = rooms.slice(0, 5).join("|");
+  useEffect(() => {
+    if (!key || Date.now() - lastPreload < 5 * 60_000) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (n: number) => void };
+    const run = () => {
+      if (!canPreload() || document.visibilityState !== "visible") return;
+      lastPreload = Date.now();
+      const paths = key.split("|").map((r) => `/c/${encodeURIComponent(r)}`);
+      for (const p of paths) prefetch(p);
+      navigator.serviceWorker?.controller?.postMessage({ t: "warm", paths });
+    };
+    const id = w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 10_000 }) : window.setTimeout(run, 4000);
+    return () => (w.cancelIdleCallback ? w.cancelIdleCallback(id) : clearTimeout(id));
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 function when(ts: number | null): string {
   if (!ts) return "";
@@ -22,6 +43,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
   const [list, setList] = useState(chats);
   useEffect(() => setList(chats), [chats]);
   const reload = () => (refresh ? refresh() : router.refresh());
+  usePreloadTop(list.map((c) => c.room), (href) => router.prefetch(href, { kind: PrefetchKind.FULL }));
   useHub((ev) => {
     if (ev.t === "rooms" || ev.t === "resync") return reload();
     if (ev.t === "chat") {

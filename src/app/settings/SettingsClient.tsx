@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { wipeLocal } from "@/lib/local-store";
 import { nameOf } from "@/components/Avatar";
 import type { Dict } from "@/i18n/dict";
 import type { UI } from "@/i18n/ui";
@@ -98,6 +99,7 @@ export function SettingsClient({ u, t, me, zones, blocks, reports, show }: Props
         style={{ marginTop: 16 }}
         onClick={async () => {
           await api("/api/auth/logout", { method: "POST" });
+          await wipeLocal(); // ล้างแชท/หน้าในเครื่อง (#esport-instant)
           window.location.href = "/";
         }}
       >

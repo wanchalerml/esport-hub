@@ -41,17 +41,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // ช่วงย้ายฐานข้อมูล (#esport-d1-apac): แจ้งทุกหน้าว่าอ่าน/แชทได้ แต่บันทึกบางอย่างไม่ได้ชั่วคราว
   const { env } = await getCloudflareContext({ async: true });
   const maintenance = (env as unknown as { D1_READONLY?: string }).D1_READONLY === "1";
-  const { u } = maintenance ? await getDict() : { u: null };
+  const { u } = await getDict();
   return (
     <html lang={locale}>
       <body>
-        {maintenance && u && (
+        {maintenance && (
           <div className="maint-banner" role="status">
             {u.maintenanceBanner}
           </div>
         )}
         {children}
-        <RegisterSW />
+        <RegisterSW newVersion={u.newVersion} reloadNow={u.reloadNow} />
         <NavTracker />
       </body>
     </html>

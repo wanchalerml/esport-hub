@@ -1,15 +1,70 @@
 "use client";
-import { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { installCapture } from "./Install";
+import { canPreload } from "@/lib/local-store";
 
 // โหลดโมดูล Install ทุกหน้า → เก็บ beforeinstallprompt ได้ตั้งแต่ต้น
 void installCapture;
 
-export function RegisterSW() {
+const BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
+const TABS = ["/home", "/friends", "/servers", "/games", "/settings"];
+
+/**
+ * Service worker (#esport-instant)
+ * - ลงทะเบียนตามเวอร์ชัน build → deploy ใหม่ = SW ใหม่ติดตั้งเงียบ ๆ แล้วแจ้ง "มีเวอร์ชันใหม่" (แอปอยู่เบื้องหลัง = อัปเดตเองเลย)
+ * - หน้าที่เปิดจากเครื่อง: SW บอกเมื่อของใหม่ต่างจากที่แสดง → refresh ข้อมูลเงียบ ๆ · session หมด = โหลดใหม่ (ไป login)
+ * - ตอนว่าง (Wi-Fi/ไม่ประหยัดดาต้า): ให้ SW เก็บหน้า 5 แท็บไว้ → เปิดครั้งหน้า/ออฟไลน์เห็นทันที
+ */
+export function RegisterSW({ newVersion, reloadNow }: { newVersion?: string; reloadNow?: string }) {
+  const router = useRouter();
+  const path = usePathname();
+  const [update, setUpdate] = useState(false);
   useEffect(() => {
-    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
-  }, []);
-  return null;
+    if (!("serviceWorker" in navigator) || process.env.NODE_ENV !== "production") return;
+    const sw = navigator.serviceWorker;
+    const hadController = !!sw.controller;
+    sw.register(`/sw.js?v=${encodeURIComponent(BUILD)}`).catch(() => {});
+    const onChange = () => {
+      if (!hadController) return; // ติดตั้งครั้งแรก ไม่ต้องแจ้ง
+      if (document.visibilityState === "hidden") location.reload();
+      else setUpdate(true);
+    };
+    const onMsg = (e: MessageEvent) => {
+      const m = e.data || {};
+      if (m.t === "sw-fresh" && m.path === location.pathname) router.refresh();
+      if (m.t === "sw-reload") location.reload();
+    };
+    sw.addEventListener("controllerchange", onChange);
+    sw.addEventListener("message", onMsg);
+    return () => {
+      sw.removeEventListener("controllerchange", onChange);
+      sw.removeEventListener("message", onMsg);
+    };
+  }, [router]);
+  // เตรียมหน้า 5 แท็บไว้ในเครื่องตอนว่าง (SW ข้ามหน้าที่ยังสดภายใน 30 นาที)
+  useEffect(() => {
+    if (!TABS.includes(path) || process.env.NODE_ENV !== "production") return;
+    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 3000));
+    const id = ric(
+      () => {
+        if (!canPreload()) return;
+        navigator.serviceWorker?.controller?.postMessage({ t: "warm", paths: TABS.filter((p) => p !== path) });
+      },
+      { timeout: 8000 },
+    );
+    return () => {
+      (window as Window & { cancelIdleCallback?: (n: number) => void }).cancelIdleCallback?.(id);
+      clearTimeout(id);
+    };
+  }, [path]);
+  if (!update || !newVersion) return null;
+  return (
+    <div className="update-toast" role="status">
+      <span>{newVersion}</span>
+      <button className="btn-sm primary" onClick={() => location.reload()}>
+        {reloadNow}
+      </button>
+    </div>
+  );
 }

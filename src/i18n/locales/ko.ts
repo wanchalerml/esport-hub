@@ -516,6 +516,11 @@ export const u: UI = {
   unreadMessages: "읽지 않은 메시지",
   badgeSetting: "앱 아이콘에 읽지 않은 수 표시 (이 기기)",
   badgeHelp: "DM·그룹·부재중 전화를 세요 · 서버 채널은 나를 @멘션한 경우만 · 음소거한 채팅은 제외 · 일부 기기는 점으로 표시하거나 알림 수로 세요 (앱 설치 + 알림 켜기 필요)",
+  // ───── #esport-instant ─────
+  newVersion: "새 버전이 있어요",
+  reloadNow: "지금 업데이트",
+  offlineSaved: "오프라인 — 이 기기에 저장된 메시지를 보여줘요",
+  queuedOffline: "인터넷이 다시 연결되면 보낼게요",
   selectChat: "목록에서 채팅을 선택해 대화를 시작하세요",
   aiNeurons: "Workers AI(번역) 오늘",
   aiRequests: "회",
