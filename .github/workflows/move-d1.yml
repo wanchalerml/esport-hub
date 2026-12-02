@@ -14,9 +14,9 @@ on:
         options: ["preview", "production"]
         default: "preview"
       action:
-        description: "move = ย้าย · rollback = กลับไปใช้ D1 เดิม"
+        description: "move = ย้าย · rollback = กลับไปใช้ D1 เดิม · readonly-off = ปิดโหมดอ่านอย่างเดียวที่ค้าง"
         type: choice
-        options: ["move", "rollback"]
+        options: ["move", "rollback", "readonly-off"]
         default: "move"
       confirm:
         description: "พิมพ์ move-d1-<target> (เช่น move-d1-preview)"
@@ -64,7 +64,15 @@ jobs:
           uuid() { $W d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name===process.argv[1]);console.log(d?d.uuid:"")})' "$1"; }
           sqlr() { $W d1 execute "$1" --remote --yes --command "$2" > /dev/null; }
           readonly_on() { printf '1' | $W secret put D1_READONLY --name "$WORKER" > /dev/null; }
-          readonly_off() { $W secret delete D1_READONLY --name "$WORKER" --force > /dev/null 2>&1 || true; }
+          # ลบ secret แบบไม่ถามยืนยัน (CI ไม่มี TTY) แล้วตรวจว่าหายจริง · ยังค้าง = ลองซ้ำ แล้วแจ้ง error
+          readonly_off() {
+            for i in 1 2 3; do
+              printf 'y\n' | $W secret delete D1_READONLY --name "$WORKER" > /tmp/rdel.log 2>&1 || true
+              $W secret list --name "$WORKER" 2>/dev/null | grep -q D1_READONLY || return 0
+              sleep 3
+            done
+            tail -5 /tmp/rdel.log; echo "::error::ปิดโหมดอ่านอย่างเดียวไม่สำเร็จ — ลบ secret D1_READONLY ที่ Worker $WORKER ด้วยมือ"; return 1
+          }
           deploy() {
             git checkout -- wrangler.jsonc
             node scripts/ci-wrangler-config.mjs $CFGARG
@@ -90,8 +98,9 @@ jobs:
           } >> "$GITHUB_ENV"
           pnpm build:cf > /tmp/build.log 2>&1 || { tail -30 /tmp/build.log; exit 1; }
       - name: rollback
-        if: inputs.action == 'rollback'
+        if: inputs.action == 'rollback' || inputs.action == 'readonly-off'
         run: |
+          if [ "$ACTION" = readonly-off ]; then . "$RUNNER_TEMP/h.sh"; readonly_off; echo "- ปิดโหมดอ่านอย่างเดียวแล้ว" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           . "$RUNNER_TEMP/h.sh"
           echo "### rollback $TARGET → $OLD" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -n "$(uuid "$NEW")" ]; then
@@ -141,7 +150,7 @@ jobs:
           readonly_on
           echo "- $(date -u +%H:%M:%S) UTC เปิดโหมดอ่านอย่างเดียว" | tee -a "$GITHUB_STEP_SUMMARY"
           sleep 20   # ให้ version ใหม่ (มี D1_READONLY) ขึ้นครบทุก colo + DO เริ่มใหม่
-          $W d1 export "$OLD" --remote --output "$RUNNER_TEMP/dump.sql" > /dev/null || rollback "export ไม่สำเร็จ"
+          $W d1 export "$OLD" --remote --output "$RUNNER_TEMP/dump.sql" > /tmp/export.log 2>&1 || { tail -15 /tmp/export.log; rollback "export ไม่สำเร็จ"; }
           echo "- export $(wc -c < "$RUNNER_TEMP/dump.sql") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
           $W d1 execute "$NEW" --remote --yes --file "$RUNNER_TEMP/dump.sql" > /tmp/import.log 2>&1 || { tail -5 /tmp/import.log; rollback "import ไม่สำเร็จ"; }
           rm -f "$RUNNER_TEMP/dump.sql"
