@@ -61,8 +61,10 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/h.sh" <<'EOS'
           W="npx wrangler"
-          uuid() { $W d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name===process.argv[1]);console.log(d?d.uuid:"")})' "$1"; }
-          sqlr() { $W d1 execute "$1" --remote --yes --command "$2" > /dev/null; }
+          # คำสั่ง D1 ต้องรันนอก repo: ถ้ามี wrangler.jsonc ชื่อ DB จะถูกแปลเป็น database_id ในไฟล์ (0000… ก่อน patch) → API ล้ม
+          D1() { (cd "$RUNNER_TEMP" && npx --prefix "$GITHUB_WORKSPACE" wrangler "$@"); }
+          uuid() { D1 d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name===process.argv[1]);console.log(d?d.uuid:"")})' "$1"; }
+          sqlr() { D1 d1 execute "$1" --remote --yes --command "$2" > /dev/null; }
           readonly_on() { printf '1' | $W secret put D1_READONLY --name "$WORKER" > /dev/null; }
           # ลบ secret แบบไม่ถามยืนยัน (CI ไม่มี TTY) แล้วตรวจว่าหายจริง · ยังค้าง = ลองซ้ำ แล้วแจ้ง error
           readonly_off() {
@@ -119,17 +121,17 @@ jobs:
           OLD_ID=$(uuid "$OLD"); [ -n "$OLD_ID" ] || { echo "::error::ไม่พบ $OLD"; exit 1; }
           NEW_ID=$(uuid "$NEW")
           if [ -n "$NEW_ID" ]; then
-            st=$($W d1 execute "$NEW" --remote --json --command "SELECT state FROM _d1_cutover ORDER BY at DESC LIMIT 1" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].results[0].state)}catch{console.log("")}})')
+            st=$(D1 d1 execute "$NEW" --remote --json --command "SELECT state FROM _d1_cutover ORDER BY at DESC LIMIT 1" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].results[0].state)}catch{console.log("")}})')
             [ "$st" = done ] && { echo "::error::$TARGET ย้ายไปแล้ว ($NEW ใช้งานอยู่) — ไม่ทำซ้ำ"; exit 1; }
             # ตัวใหม่ที่ค้างจากรอบก่อน (ยังไม่เคยใช้จริง หรือถูก rollback) = ล้างตารางให้ว่างก่อน import
-            tables=$($W d1 execute "$NEW" --remote --json --command "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].results.map(r=>r.name).join(" ")))')
+            tables=$(D1 d1 execute "$NEW" --remote --json --command "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].results.map(r=>r.name).join(" ")))')
             if [ -n "$tables" ]; then
               sqlstmt="PRAGMA defer_foreign_keys = on;"; for t in $tables; do sqlstmt="$sqlstmt DROP TABLE IF EXISTS \"$t\";"; done
               sqlr "$NEW" "$sqlstmt"
               echo "- ล้างตาราง $NEW ที่ค้างจากรอบก่อน" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
           else
-            $W d1 create "$NEW" --location apac > /dev/null
+            D1 d1 create "$NEW" --location apac > /dev/null
             NEW_ID=$(uuid "$NEW")
           fi
           loc=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$NEW_ID" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).result?.running_in_region??"?"))')
@@ -150,9 +152,9 @@ jobs:
           readonly_on
           echo "- $(date -u +%H:%M:%S) UTC เปิดโหมดอ่านอย่างเดียว" | tee -a "$GITHUB_STEP_SUMMARY"
           sleep 20   # ให้ version ใหม่ (มี D1_READONLY) ขึ้นครบทุก colo + DO เริ่มใหม่
-          $W d1 export "$OLD" --remote --output "$RUNNER_TEMP/dump.sql" > /tmp/export.log 2>&1 || { tail -15 /tmp/export.log; rollback "export ไม่สำเร็จ"; }
+          D1 d1 export "$OLD" --remote --output "$RUNNER_TEMP/dump.sql" > /tmp/export.log 2>&1 || { tail -15 /tmp/export.log; rollback "export ไม่สำเร็จ"; }
           echo "- export $(wc -c < "$RUNNER_TEMP/dump.sql") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
-          $W d1 execute "$NEW" --remote --yes --file "$RUNNER_TEMP/dump.sql" > /tmp/import.log 2>&1 || { tail -5 /tmp/import.log; rollback "import ไม่สำเร็จ"; }
+          D1 d1 execute "$NEW" --remote --yes --file "$RUNNER_TEMP/dump.sql" > /tmp/import.log 2>&1 || { tail -5 /tmp/import.log; rollback "import ไม่สำเร็จ"; }
           rm -f "$RUNNER_TEMP/dump.sql"
           node scripts/d1-compare.mjs "$OLD_ID" "$NEW_ID" || rollback "ข้อมูลไม่ตรง"
           sqlr "$NEW" "CREATE TABLE IF NOT EXISTS _d1_cutover (state TEXT NOT NULL, at INTEGER NOT NULL)"
