@@ -6,8 +6,8 @@ test.describe.configure({ mode: "serial" }); // ผู้ใช้เดีย�
 
 for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", { width: 1366, height: 768 }]] as const) {
   for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
-    test(`ตัวเลือกเกม ${size} ${locale}`, async ({ browser }) => {
-      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport, storageState: `${STATE}/nok.json` });
+    test(`ตัวเลือกเกม ${size} ${locale}`, async ({ browser, browserName }) => {
+      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport, storageState: `${STATE}/nok.json` });
       await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
       const page = await ctx.newPage();
       await page.goto("/settings");
@@ -34,7 +34,9 @@ for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", {
       await expect(panel).toHaveCount(0);
       await expect(fav.locator(".gp-chip")).toHaveCount(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      // บันทึกแล้ว (โหลดใหม่ยังอยู่)
+      // บันทึกแล้ว (โหลดใหม่ยังอยู่) — ทำเฉพาะ Chromium: ทุกเบราว์เซอร์ใช้ผู้ใช้ทดสอบคนเดียวกันพร้อมกัน
+      if (browserName !== "chromium") return void (await ctx.close());
+      await page.waitForLoadState("networkidle");
       await page.reload();
       await expect(page.locator(".gp").nth(1).locator(".gp-chip")).toHaveCount(2);
       await ctx.close();

@@ -15,7 +15,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   timeout: 90_000,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
-  use: { baseURL: `https://localhost:${PORT}`, ignoreHTTPSErrors: true, trace: "off" },
+  use: { baseURL: `https://localhost:${PORT}`, ignoreHTTPSErrors: true, serviceWorkers: "block", trace: "off" },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "webkit", use: { ...devices["Desktop Safari"] } },
