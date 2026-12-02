@@ -294,6 +294,21 @@ on("POST", "/api/friends/requests/:id/cancel", async (st, _r, p) => (await F.can
 on("DELETE", "/api/friends/:uid", async (st, _r, p) => (await F.unfriend(st.ctx, p.uid), ok()));
 on("POST", "/api/friends/link/rotate", async (st) => json(await F.rotateFriendLink(st.ctx)));
 on("PUT", "/api/friends/link", async (st, req) => json(await F.setFriendLinkEnabled(st.ctx, (await body<{ enabled: boolean }>(req)).enabled === true)));
+// #esport-translate: แปลข้อความ (ตรวจสิทธิ์อ่านห้อง → DO แปล+cache) · ภาษาปลายทาง = ภาษา UI ของผู้อ่าน
+on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
+  const uid = requireUser(st.ctx);
+  const room = decodeURIComponent(p.room);
+  const a = await roomAccess(st.ctx.db, uid, room);
+  if (!a) throw forbidden("room_forbidden");
+  const b = await body<{ message_id: string; target: string; auto?: boolean }>(req);
+  try {
+    return json(await stub(env, a.room).translateMessage(a.room, uid, String(b.message_id ?? ""), String(b.target ?? "en"), !!b.auto));
+  } catch (e) {
+    // โควตาหมด/หยุดอัตโนมัติ/ยาวเกิน = แจ้งสุภาพ (ไม่ใช่ error 500)
+    const code = e instanceof Error ? e.message : "translate_failed";
+    return json({ error: code }, ["translate_quota", "auto_paused", "translate_user_limit"].includes(code) ? 429 : 400);
+  }
+});
 // #esport-discordlike PR-A: แจ้งเตือน push
 on("GET", "/api/push", async (st) => json(await Push.pushStatus(st.ctx)));
 on("POST", "/api/push/subscriptions", async (st, req) => json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req))));

@@ -11,6 +11,7 @@ import type { StickerPack } from "@/server/services/stickers";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { GroupMenu } from "./GroupMenu";
 import { StickerImg, StickerPicker } from "./Stickers";
+import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
 import { VoiceRoom } from "./VoiceRoom";
 import { Icon, IconButton, iconButtonProps } from "@/components/Icon";
 import { BackLink } from "@/components/BackLink";
@@ -39,7 +40,7 @@ interface Props {
   following?: boolean;
   /** ปิดแจ้งเตือนแชทนี้ (#esport-discordlike PR-A) */
   muted?: boolean;
-  /** ภาษา UI ของผู้อ่าน */
+  /** ภาษา UI ของผู้อ่าน (ปลายทางของการแปล · #esport-translate) */
   locale?: string;
 }
 
@@ -102,6 +103,8 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
 }
 
 export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, locale = "th" }: Props) {
+  const [autoTr, setAutoTr] = useState(false);
+  useEffect(() => setAutoTr(readRoomAuto(info.room)), [info.room]);
   const [muted, setMuted] = useState(!!mutedInit);
   const [peerRead, setPeerRead] = useState(peer?.readAt ?? 0);
   const [menu, setMenu] = useState(false);
@@ -519,7 +522,18 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                   <em className="help">{deletedText}</em>
                 ) : (
                   <>
-                    {m.content && <Linkified text={m.content} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} />}
+                    {m.content && (
+                      <TranslatableText
+                        u={u}
+                        room={info.room}
+                        messageId={m.id}
+                        text={m.content}
+                        mine={mine}
+                        locale={locale}
+                        auto={autoTr}
+                        render={(t) => <Linkified text={t} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} />}
+                      />
+                    )}
                     {m.call && (
                       <div className="call-card">
                         <Icon name={m.call.video ? VIDEO_ICON : "phone-off"} size={22} />
@@ -588,9 +602,22 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         })}
       </div>
       <div className="composer">
-        <p className="help" style={{ margin: "0 0 4px", minHeight: 16 }}>
-          {typing && typing !== me ? `${who(typing)} ${u.typing}` : status}
-        </p>
+        <div className="composer-top">
+          <p className="help" style={{ margin: 0, minHeight: 16 }}>
+            {typing && typing !== me ? `${who(typing)} ${u.typing}` : status}
+          </p>
+          <label className="tr-auto">
+            <input
+              type="checkbox"
+              checked={autoTr}
+              onChange={(e) => {
+                setAutoTr(e.target.checked);
+                writeRoomAuto(info.room, e.target.checked);
+              }}
+            />
+            {u.autoTranslate}
+          </label>
+        </div>
         {!info.canPost ? (
           <p className="help">{u.cannotPost}</p>
         ) : (

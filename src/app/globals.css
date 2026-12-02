@@ -411,6 +411,13 @@ input[type=range] { padding: 0; min-height: 32px; }
 .profile-head { margin-top: -48px; }
 @media (min-width: 1024px) { .settings-more { display: none; } }
 
+/* ───── #esport-translate ───── */
+.tr-bar { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tr-link { background: none; border: 0; padding: 4px 0; min-height: 28px; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.tr-tag { display: inline-block; padding: 0 6px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); font-size: 11px; }
+.composer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 860px; margin: 0 auto 4px; }
+.tr-auto { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; font-size: 12px; color: var(--muted); white-space: nowrap; min-height: 28px; }
+.tr-auto input { width: auto; min-height: 0; margin: 0; }
 /* ───── #esport-call-offline: สถานะคู่สนทนา · การ์ดสายที่ไม่ได้รับ · สายเข้าจากหน้าอื่น ───── */
 .app-title .peer-status { display: block; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .call-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 2px; }

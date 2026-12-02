@@ -25,6 +25,9 @@ export interface Env {
   /** Cloudflare Realtime SFU: app id (var) + app secret (secret) */
   REALTIME_APP_ID?: string;
   /** Web Push (#esport-discordlike PR-A): VAPID_PUBLIC_KEY = var (base64url 65 ไบต์) · VAPID_PRIVATE_KEY = secret (base64url d) · VAPID_SUBJECT = mailto:... · ไม่ตั้ง = ปิด push */
+  /** Workers AI (#esport-translate) — binding "AI" ใน wrangler.jsonc · แพ็กเกจฟรี 10,000 neurons/วัน · AI_MOCK=1 = ตัวจำลอง (E2E) */
+  AI?: Ai;
+  AI_MOCK?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;

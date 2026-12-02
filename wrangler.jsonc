@@ -16,6 +16,8 @@
     { "binding": "DB", "database_name": "esport-hub", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],
   "durable_objects": { "bindings": [{ "name": "CHAT_ROOM", "class_name": "ChatRoom" }] },
+  // #esport-translate: Workers AI (แพ็กเกจฟรี 10,000 neurons/วัน · ไม่ต้องกดเปิดใน dashboard)
+  "ai": { "binding": "AI" },
   // Free plan: Durable Objects ต้องเป็นแบบ SQLite-backed (new_sqlite_classes)
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }],
   "vars": {
@@ -42,6 +44,7 @@
         { "binding": "DB", "database_name": "aaiixz-arena", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
       ],
       "durable_objects": { "bindings": [{ "name": "CHAT_ROOM", "class_name": "ChatRoom" }] },
+      "ai": { "binding": "AI" },
       "triggers": { "crons": ["17 * * * *"] },
       "vars": {
         "SITE_URL": "https://arena.aaiixz.com",

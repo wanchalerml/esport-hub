@@ -14,6 +14,7 @@ import { FriendPolicy } from "../FriendPolicy";
 import { GamePrefs } from "../GamePrefs";
 import { PrivacyForm } from "../PrivacyForm";
 import { PushSettings } from "../PushSettings";
+import { AutoTranslateDefault } from "../AutoTranslateDefault";
 import { ProfileForm } from "../ProfileForm";
 import { SafetySettings } from "../SafetySettings";
 import { SettingsClient } from "../SettingsClient";
@@ -61,6 +62,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
           <h2 style={{ margin: 0, fontSize: 16 }}>{t.language}</h2>
           <LangSwitch locale={locale} label={t.language} wide />
           {locale !== "th" && locale !== "en" && <p className="help" style={{ margin: 0 }}>{t.langNote}</p>}
+          <AutoTranslateDefault u={u} />
         </section>
         <div style={{ height: 12 }} />
         <SettingsClient u={u} t={t} me={meLite} zones={zones.map((z) => ({ code: z.code, name: locale === "th" ? z.name_th : z.name_en }))} blocks={[]} reports={[]} show={["zone"]} />

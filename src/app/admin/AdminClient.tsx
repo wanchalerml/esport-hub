@@ -15,6 +15,7 @@ interface Report {
   created_at: number;
 }
 interface Usage {
+  ai?: { neurons: number; requests: number; limit: number };
   limit: number;
   today: string;
   selfToday: number;
@@ -54,6 +55,12 @@ export function AdminClient({ u, reports, usage, media }: { u: UI; reports: Repo
           <strong>{u.selfRequests}: {usage.selfToday.toLocaleString()}</strong> / {usage.limit.toLocaleString()} ({pct(usage.selfToday)}%)
           <div className="meter"><span style={{ width: `${pct(usage.selfToday)}%` }} /></div>
         </div>
+        {usage.ai && (
+          <div>
+            <strong>{u.aiNeurons}: {Math.round(usage.ai.neurons).toLocaleString()}</strong> / {usage.ai.limit.toLocaleString()} ({Math.round((usage.ai.neurons / usage.ai.limit) * 1000) / 10}%) · {usage.ai.requests.toLocaleString()} {u.aiRequests}
+            <div className="meter"><span style={{ width: `${Math.min(100, (usage.ai.neurons / usage.ai.limit) * 100)}%`, background: usage.ai.neurons > usage.ai.limit * 0.8 ? "var(--danger)" : undefined }} /></div>
+          </div>
+        )}
         {acc ? (
           <div>
             <strong>{u.accountRequests}: {acc.total.toLocaleString()}</strong> ({pct(acc.total)}%)
