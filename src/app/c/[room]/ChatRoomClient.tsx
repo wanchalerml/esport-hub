@@ -12,8 +12,10 @@ import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { GroupMenu } from "./GroupMenu";
 import { StickerImg, StickerPicker } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
-import { VoiceRoom } from "./VoiceRoom";
+import dynamic from "next/dynamic";
 import { FILE_ACCEPT, FileCard, uploadFile, UploadBar, type Upload } from "./Files";
+// ห้องเสียง (WebRTC/SFU) โหลดเมื่อเปิดใช้เท่านั้น (#esport-speed) — DM/แชทปกติไม่ต้องโหลดโค้ดนี้
+const VoiceRoom = dynamic(() => import("./VoiceRoom").then((m) => m.VoiceRoom), { ssr: false });
 import { Icon, IconButton, iconButtonProps } from "@/components/Icon";
 import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";

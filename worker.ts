@@ -9,15 +9,26 @@ import { withSecurity } from "./src/server/security";
 import { countRequest } from "./src/server/usage";
 import { runScheduled } from "./src/server/scheduled";
 import type { Env } from "./src/server/env";
+import { serverTiming, takeCold, timeDb, type ReqStats } from "./src/server/timing";
 
 export { ChatRoom } from "./src/realtime/chat-room";
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
+    const t0 = performance.now();
+    const cold = takeCold();
+    if (rawEnv.PERF_SQL === "1") (globalThis as { __PERF_SQL?: boolean }).__PERF_SQL = true;
+    if (rawEnv.PERF_SQL === "1") console.log("[req]", new URL(request.url).pathname);
+    // Server-Timing (#esport-speed): นับเวลา D1 ต่อคำขอ
+    const st: ReqStats = { d1: 0, d1Ms: 0, reads: new Map() };
+    const env: Env = { ...rawEnv, DB: timeDb(rawEnv.DB, st) };
     countRequest(env, ctx);
     const api = await handleApi(request, env);
-    if (api) return api;
-    return withSecurity(await nextHandler.fetch(request, env, ctx), env, request, "page");
+    const res = api ?? withSecurity(await nextHandler.fetch(request, env, ctx), env, request, "page");
+    if (res.status === 101 || res.webSocket) return res;
+    const out = new Response(res.body, res);
+    out.headers.set("Server-Timing", serverTiming(st, performance.now() - t0, cold));
+    return out;
   },
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(runScheduled(env));

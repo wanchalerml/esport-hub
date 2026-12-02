@@ -3,6 +3,7 @@ import { Icon, type IconName } from "./Icon";
 import { L } from "./L";
 import { Logo } from "./Logo";
 import { IncomingCall } from "./IncomingCall";
+import { TabLink } from "./TabLink";
 
 export type Tab = "chats" | "friends" | "servers" | "games" | "settings" | null;
 
@@ -26,10 +27,10 @@ export function MainNav({ u, tab }: { u: UI; tab: Tab }) {
         <Logo size={40} decorative />
       </L>
       {tabs.map((x) => (
-        <L key={x.key} href={x.href} className={x.key === tab ? "tab on" : "tab"} aria-current={x.key === tab ? "page" : undefined}>
+        <TabLink key={x.key} href={x.href} className={x.key === tab ? "tab on" : "tab"} current={x.key === tab}>
           <Icon name={x.icon} size={22} />
           <span>{x.label}</span>
-        </L>
+        </TabLink>
       ))}
     </nav>
     </>

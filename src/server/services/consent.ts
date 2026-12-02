@@ -6,6 +6,7 @@
  * - เก็บเวลา อีเมลผู้ปกครอง และเวอร์ชันข้อความยินยอมที่กด
  */
 import { consentConfirmedEmail, parentRequestEmail } from "@/consent/emails";
+import { clearSessionCache } from "../auth/session";
 import { CURRENT_CONSENT_VERSION, currentConsent } from "@/consent/texts";
 import { ageOn, requireUser } from "../authz";
 import { EMAIL_RE, sendEmail } from "../auth/email";
@@ -205,6 +206,7 @@ export async function withdrawConsent(ctx: Ctx, token: string): Promise<void> {
     ctx.db.prepare("UPDATE profiles SET suspended_at = ?, updated_at = ? WHERE id = ?").bind(now, now, r.user_id),
     ctx.db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(r.user_id),
   ]);
+  clearSessionCache(); // cache session ใน isolate นี้หมดอายุทันที (isolate อื่น ≤ 10 วิ · บัญชีถูกระงับแล้วจึงใช้งานไม่ได้อยู่ดี)
   await disconnectFromRooms(ctx, await roomsOf(ctx, r.user_id), r.user_id);
 }
 

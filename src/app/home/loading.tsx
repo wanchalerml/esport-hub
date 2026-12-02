@@ -1,11 +1,5 @@
-import { ListSkeleton } from "@/components/Skeleton";
+import { TabLoading } from "@/components/TabLoading";
 
 export default function Loading() {
-  return (
-    <div className="app">
-      <main className="app-main">
-        <ListSkeleton />
-      </main>
-    </div>
-  );
+  return <TabLoading tab="chats" title="navChats" />;
 }

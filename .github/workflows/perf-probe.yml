@@ -1,0 +1,73 @@
+# วัดความเร็วจริงบน Cloudflare (#esport-speed) — อ่านอย่างเดียว ไม่ deploy/ไม่แก้ข้อมูล
+# - ตำแหน่ง D1 (primary) ของ production/preview · TTFB + Server-Timing + colo/placement ต่อหน้า
+# - Lighthouse มือถือ (LCP/TBT/คะแนน) หน้าสาธารณะ production เทียบ preview ของ branch นี้
+# runner อยู่สหรัฐฯ → ตัวเลขเป็น "เทียบก่อน/หลัง" ไม่ใช่ค่าจากลาวโดยตรง
+name: Perf probe
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/*speed*"]
+    paths-ignore: ["docs/**", "**/*.md"]
+permissions:
+  contents: read
+concurrency:
+  group: perf-probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PROD: https://arena.aaiixz.com
+      PREVIEW: https://esport-hub-preview.wanchalerml7.workers.dev
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: ตำแหน่ง D1
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          echo "### D1" | tee -a "$GITHUB_STEP_SUMMARY"
+          for db in aaiixz-arena esport-hub; do
+            id=$(npx -y wrangler@4 d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name===process.argv[1]);console.log(d?d.uuid:"")})' "$db")
+            [ -z "$id" ] && { echo "- $db: ไม่พบ" | tee -a "$GITHUB_STEP_SUMMARY"; continue; }
+            curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$id" \
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s).result||{};console.log(`- ${r.name}: primary=${r.running_in_region??"?"} · read_replication=${JSON.stringify(r.read_replication??null)} · tables=${r.num_tables??"?"} · size=${Math.round((r.file_size??0)/1024)} KB`)})' | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: รอ preview ของ branch นี้ขึ้น (มี Server-Timing)
+        run: |
+          for i in $(seq 1 60); do
+            curl -s -o /dev/null -D - "$PREVIEW/login" | grep -qi '^server-timing:' && exit 0
+            sleep 15
+          done
+          echo "::warning::preview ยังไม่มี Server-Timing (deploy ยังไม่เสร็จ/ถูกยกเลิก)"
+      - name: TTFB + Server-Timing (5 รอบ/หน้า · ตัดรอบแรก = cold)
+        run: |
+          probe() {
+            base=$1; p=$2
+            all=""
+            for i in 1 2 3 4 5 6; do
+              out=$(curl -s -o /dev/null -D /tmp/h -w '%{time_starttransfer}' "$base$p")
+              [ $i -gt 1 ] && all="$all $out"
+            done
+            med=$(echo $all | tr ' ' '\n' | sort -n | sed -n 3p)
+            st=$(grep -i '^server-timing:' /tmp/h | cut -d' ' -f2- | tr -d '\r')
+            colo=$(grep -i '^cf-ray:' /tmp/h | tr -d '\r' | awk -F- '{print $NF}')
+            pl=$(grep -i '^cf-placement:' /tmp/h | cut -d' ' -f2- | tr -d '\r')
+            echo "| $p | ${med}s | $colo | ${pl:--} | ${st:--} |"
+          }
+          for env in PROD PREVIEW; do
+            base=${!env}
+            { echo "### $env $base"; echo "| หน้า | TTFB (median) | colo | placement | Server-Timing |"; echo "|---|---|---|---|---|"; } | tee -a "$GITHUB_STEP_SUMMARY"
+            for p in / /login /help /privacy /api/zones /api/auth/session; do probe "$base" "$p" | tee -a "$GITHUB_STEP_SUMMARY"; done
+          done
+      - name: Lighthouse มือถือ
+        run: |
+          { echo "### Lighthouse (มือถือจำลอง · Slow 4G)"; echo "| URL | คะแนน | LCP | TBT | FCP |"; echo "|---|---|---|---|---|"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          for u in "$PROD/" "$PROD/login" "$PREVIEW/" "$PREVIEW/login"; do
+            npx -y lighthouse@12 "$u" --quiet --only-categories=performance --form-factor=mobile --output=json --output-path=/tmp/lh.json \
+              --chrome-flags="--headless=new --no-sandbox" >/dev/null 2>&1 || { echo "| $u | error | | | |" | tee -a "$GITHUB_STEP_SUMMARY"; continue; }
+            node -e 'const r=require("/tmp/lh.json"),a=r.audits;console.log(`| ${process.argv[1]} | ${Math.round(r.categories.performance.score*100)} | ${a["largest-contentful-paint"].displayValue} | ${a["total-blocking-time"].displayValue} | ${a["first-contentful-paint"].displayValue} |`)' "$u" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

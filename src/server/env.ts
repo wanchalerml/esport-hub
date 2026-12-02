@@ -2,6 +2,8 @@ import type { ChatRoom } from "@/realtime/chat-room";
 
 /** Bindings + vars ของ Worker (ดู wrangler.jsonc) */
 export interface Env {
+  /** dev: พิมพ์ SQL ทุกคำขอ (วัดความเร็ว) */
+  PERF_SQL?: string;
   DB: D1Database;
   CHAT_ROOM: DurableObjectNamespace<ChatRoom>;
   /** R2 (ไม่บังคับ: ถ้ายังไม่เปิด R2 ฟีเจอร์รูป/สติกเกอร์จะปิด) */

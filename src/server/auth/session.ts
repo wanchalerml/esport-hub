@@ -35,9 +35,22 @@ export async function createSession(ctx: Ctx, userId: string): Promise<{ token: 
 }
 
 /** ตรวจ session จาก cookie · ต่ออายุแบบเลื่อน (เขียน D1 อย่างมากวันละครั้ง) */
+/**
+ * cache session สั้น ๆ ใน isolate (#esport-speed): แตะหลายหน้า/คำขอติดกัน (หน้า + /api/chats + WebSocket) ไม่ต้องถาม D1 ซ้ำ
+ * เก็บแค่ผลที่ "ใช้ได้" ≤ 10 วิ · ออกจากระบบใน isolate เดียวกัน = ลบทันที · สถานะบัญชี (ระงับ/ลบ/อายุ) ยังตรวจกับ D1 ทุกคำขอเหมือนเดิม
+ */
+const SESSION_CACHE_MS = 10_000;
+const sessionCache = new Map<string, { s: Session; exp: number; at: number }>();
+export function clearSessionCache() {
+  sessionCache.clear();
+}
+
 export async function readSession(db: D1Database, token: string | undefined | null, now = Date.now()): Promise<Session | null> {
   if (!token || token.length > 100) return null;
   const hash = await sha256(token);
+  const hit = sessionCache.get(hash);
+  if (hit && now - hit.at < SESSION_CACHE_MS && hit.exp > now) return hit.s;
+  if (hit) sessionCache.delete(hash);
   const s = await first<{ user_id: string; csrf: string; expires_at: number; last_seen_at: number }>(
     db,
     "SELECT user_id, csrf, expires_at, last_seen_at FROM sessions WHERE id_hash = ?",
@@ -48,11 +61,17 @@ export async function readSession(db: D1Database, token: string | undefined | nu
     await run(db, "UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE id_hash = ?", now, now + SESSION_TTL_MS, hash);
     await touchSession(db, token, now);
   }
-  return { userId: s.user_id, csrf: s.csrf };
+  const out = { userId: s.user_id, csrf: s.csrf };
+  if (sessionCache.size > 2000) sessionCache.clear();
+  sessionCache.set(hash, { s: out, exp: s.expires_at, at: now });
+  return out;
 }
 
 export async function destroySession(db: D1Database, token: string | undefined | null) {
-  if (token) await run(db, "DELETE FROM sessions WHERE id_hash = ?", await sha256(token));
+  if (!token) return;
+  const hash = await sha256(token);
+  sessionCache.delete(hash);
+  await run(db, "DELETE FROM sessions WHERE id_hash = ?", hash);
 }
 
 export function csrfOk(session: Session | null, header: string | null): boolean {
