@@ -356,7 +356,6 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 .settings-link { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--line); }
 .settings-link:last-child { border-bottom: 0; }
 .settings-link .icon { color: var(--accent); }
-.settings-link .chev { transform: rotate(180deg); color: var(--muted); }
 .settings-link.on { background: var(--glass); font-weight: 700; }
 .settings-nav.rail { display: none; }
 .settings-body { min-width: 0; }
