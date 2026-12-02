@@ -451,6 +451,8 @@ export const u = {
   fileStorage: "พื้นที่ไฟล์แนบ (Durable Objects)",
   filesCount: "ไฟล์",
   fileCancelled: "ยกเลิกอัปโหลดแล้ว",
+  // ───── #open-source-todo (AGPL-3.0 ข้อ 13) ─────
+  sourceCode: "ซอร์สโค้ด (AGPL-3.0)",
   // ───── #esport-call-offline ─────
   calleeNotOpenPushed: "อีกฝ่ายยังไม่ได้เปิดแอป — ส่งแจ้งเตือนสายเข้าแล้ว รอรับสาย…",
   calleeNotOpenNoPush: "อีกฝ่ายยังไม่ได้เปิดแอป และยังไม่เปิดแจ้งเตือน — รอสักครู่ หรือส่งข้อความไว้",

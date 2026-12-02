@@ -452,6 +452,8 @@ export const u: UI = {
   fileStorage: "ພື້ນທີ່ໄຟລ໌ແນບ (Durable Objects)",
   filesCount: "ໄຟລ໌",
   fileCancelled: "ຍົກເລີກອັບໂຫຼດແລ້ວ",
+  // ───── #open-source-todo (AGPL-3.0 ข้อ 13) ─────
+  sourceCode: "ຊອສໂຄດ (AGPL-3.0)",
   // ───── #esport-call-offline ─────
   calleeNotOpenPushed: "ອີກຝ່າຍຍັງບໍ່ໄດ້ເປີດແອັບ — ສົ່ງແຈ້ງເຕືອນສາຍເຂົ້າແລ້ວ ລໍຖ້າຮັບສາຍ…",
   calleeNotOpenNoPush: "ອີກຝ່າຍຍັງບໍ່ໄດ້ເປີດແອັບ ແລະ ຍັງບໍ່ເປີດແຈ້ງເຕືອນ — ລໍຖ້າບຶດໜຶ່ງ ຫຼື ສົ່ງຂໍ້ຄວາມໄວ້",
