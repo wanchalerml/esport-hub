@@ -13,6 +13,8 @@ import { Icon, IconButton } from "@/components/Icon";
 
 export const VOICE_MAX_MS = 5 * 60_000;
 const MIN_MS = 1000;
+/** เพดานความยาว (E2E ย่นได้ด้วย window.__voiceMaxMs) */
+const maxMs = () => (globalThis as { __voiceMaxMs?: number }).__voiceMaxMs ?? VOICE_MAX_MS;
 const WAVE_N = 48;
 
 // ───────── ตัวช่วย ─────────
@@ -141,13 +143,13 @@ export function VoiceRecorder({ u, disabled, onClip, onError }: { u: UI; disable
         const el = Date.now() - r.t0;
         setMs(el);
         setBars(r.levels.slice(-40));
-        if (el >= VOICE_MAX_MS) void finish(modeRef.current === "hold");
+        if (el >= maxMs()) void finish(modeRef.current === "hold");
       }, 100);
     } catch {
       r.timer = setInterval(() => {
         const el = Date.now() - r.t0;
         setMs(el);
-        if (el >= VOICE_MAX_MS) void finish(modeRef.current === "hold");
+        if (el >= maxMs()) void finish(modeRef.current === "hold");
       }, 100);
     }
     mr.ondataavailable = (e) => e.data.size && r.chunks.push(e.data);
@@ -176,7 +178,7 @@ export function VoiceRecorder({ u, disabled, onClip, onError }: { u: UI; disable
       onError(u.voiceTooShort);
       return;
     }
-    const clip = { blob: new Blob(r.chunks, { type: r.mr.mimeType.split(";")[0] }), dur: Math.min(dur, VOICE_MAX_MS), wave: b64u(shrinkWave(r.levels)) };
+    const clip = { blob: new Blob(r.chunks, { type: r.mr.mimeType.split(";")[0] }), dur: Math.min(dur, maxMs()), wave: b64u(shrinkWave(r.levels)) };
     if (send) {
       setMode("idle");
       onClip(clip);
@@ -356,6 +358,8 @@ function Player({ u, src, load, dur, wave, id, onPlayed }: { u: UI; src?: string
   const [pos, setPos] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [err, setErr] = useState<string | null>(null);
+  const playedRef = useRef(onPlayed);
+  playedRef.current = onPlayed;
   const peaks = unb64u(wave);
   const bars = peaks.length ? [...peaks] : Array.from({ length: WAVE_N }, () => 60);
   const total = dur / 1000;
@@ -372,7 +376,10 @@ function Player({ u, src, load, dur, wave, id, onPlayed }: { u: UI; src?: string
         setPos(0);
       };
       a.onpause = () => setPlaying(false);
-      a.onplay = () => setPlaying(true);
+      a.onplay = () => {
+        setPlaying(true);
+        playedRef.current?.();
+      };
       audio.current = a;
       return a;
     } catch (e) {
@@ -396,7 +403,6 @@ function Player({ u, src, load, dur, wave, id, onPlayed }: { u: UI; src?: string
     a.playbackRate = speed;
     try {
       await a.play();
-      onPlayed?.();
     } catch {
       setErr(u.voiceCannotPlay);
     }
