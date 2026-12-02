@@ -16,6 +16,7 @@ interface Report {
 }
 interface Usage {
   ai?: { neurons: number; requests: number; limit: number };
+  files?: { bytes: number; files: number; limit: number };
   limit: number;
   today: string;
   selfToday: number;
@@ -59,6 +60,12 @@ export function AdminClient({ u, reports, usage, media }: { u: UI; reports: Repo
           <div>
             <strong>{u.aiNeurons}: {Math.round(usage.ai.neurons).toLocaleString()}</strong> / {usage.ai.limit.toLocaleString()} ({Math.round((usage.ai.neurons / usage.ai.limit) * 1000) / 10}%) · {usage.ai.requests.toLocaleString()} {u.aiRequests}
             <div className="meter"><span style={{ width: `${Math.min(100, (usage.ai.neurons / usage.ai.limit) * 100)}%`, background: usage.ai.neurons > usage.ai.limit * 0.8 ? "var(--danger)" : undefined }} /></div>
+          </div>
+        )}
+        {usage.files && (
+          <div>
+            <strong>{u.fileStorage}: {(usage.files.bytes / 1024 ** 2).toFixed(1)} MB</strong> / {(usage.files.limit / 1024 ** 3).toFixed(0)} GB ({Math.round((usage.files.bytes / usage.files.limit) * 1000) / 10}%) · {usage.files.files.toLocaleString()} {u.filesCount}
+            <div className="meter"><span style={{ width: `${Math.min(100, (usage.files.bytes / usage.files.limit) * 100)}%`, background: usage.files.bytes > usage.files.limit * 0.8 ? "var(--danger)" : undefined }} /></div>
           </div>
         )}
         {acc ? (

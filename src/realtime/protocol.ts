@@ -1,5 +1,15 @@
 /** โปรโตคอล WebSocket ระหว่าง client กับ ChatRoom */
 
+export interface FileMeta {
+  key: string;
+  name: string;
+  ext: string;
+  size: number;
+  expires_at: number;
+  /** หมดอายุ/ถูกลบแล้ว = การ์ดบอกว่าหมดอายุ */
+  gone: boolean;
+}
+
 export interface Message {
   id: string;
   seq: number;
@@ -8,6 +18,8 @@ export interface Message {
   content: string | null;
   /** R2 keys: att/<kind>/<roomId>/<userId>/<uuid>.<ext> → เปิดผ่าน /api/media/<key> */
   attachments: string[];
+  /** ไฟล์ทั่วไป (#esport-files) — ข้อมูลการ์ด (key อยู่ใน attachments ด้วย) */
+  files?: FileMeta[];
   sticker_id: string | null;
   reply_to: string | null;
   edited_at: number | null;

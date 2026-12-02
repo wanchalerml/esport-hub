@@ -29,6 +29,10 @@ export interface Env {
   /** Web Push (#esport-discordlike PR-A): VAPID_PUBLIC_KEY = var (base64url 65 ไบต์) · VAPID_PRIVATE_KEY = secret (base64url d) · VAPID_SUBJECT = mailto:... · ไม่ตั้ง = ปิด push */
   /** Workers AI (#esport-translate) — binding "AI" ใน wrangler.jsonc · แพ็กเกจฟรี 10,000 neurons/วัน · AI_MOCK=1 = ตัวจำลอง (E2E) */
   AI?: Ai;
+  /** แนบไฟล์ (#esport-files): ขนาดสูงสุด MB/ไฟล์ (ค่าเริ่ม 5 · เพดาน 25) · MB/คน/วัน (50) · อายุไฟล์ วัน (90) */
+  FILE_MAX_MB?: string;
+  FILE_DAILY_MB?: string;
+  FILE_TTL_DAYS?: string;
   AI_MOCK?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
