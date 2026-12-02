@@ -16,7 +16,9 @@ let fakeMic: Browser | null = null;
 test.afterAll(async () => fakeMic?.close());
 
 async function open(b: Browser, who: "nok" | "ton" | "mint", path: string, opts: { locale?: string; explained?: boolean; maxMs?: number } = {}) {
-  const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/${who}.json`, permissions: ["microphone"] });
+  // Firefox ไม่รู้จักสิทธิ์ชื่อ microphone (ไมค์จำลองใช้เฉพาะ Chromium อยู่แล้ว)
+  const mic = b.browserType().name() === "chromium" ? ["microphone"] : [];
+  const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/${who}.json`, permissions: mic });
   await ctx.addCookies([{ name: "lang", value: opts.locale ?? "th", url: BASE }]);
   await ctx.addInitScript(
     ({ explained, maxMs }) => {
