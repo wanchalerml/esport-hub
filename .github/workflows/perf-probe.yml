@@ -29,12 +29,12 @@ jobs:
       - name: ตำแหน่ง D1
         if: env.CLOUDFLARE_API_TOKEN != ''
         run: |
-          echo "### D1" >> "$GITHUB_STEP_SUMMARY"
+          echo "### D1" | tee -a "$GITHUB_STEP_SUMMARY"
           for db in aaiixz-arena esport-hub; do
             id=$(npx -y wrangler@4 d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name===process.argv[1]);console.log(d?d.uuid:"")})' "$db")
-            [ -z "$id" ] && { echo "- $db: ไม่พบ" >> "$GITHUB_STEP_SUMMARY"; continue; }
+            [ -z "$id" ] && { echo "- $db: ไม่พบ" | tee -a "$GITHUB_STEP_SUMMARY"; continue; }
             curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$id" \
-              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s).result||{};console.log(`- ${r.name}: primary=${r.running_in_region??"?"} · read_replication=${JSON.stringify(r.read_replication??null)} · tables=${r.num_tables??"?"} · size=${Math.round((r.file_size??0)/1024)} KB`)})' >> "$GITHUB_STEP_SUMMARY"
+              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s).result||{};console.log(`- ${r.name}: primary=${r.running_in_region??"?"} · read_replication=${JSON.stringify(r.read_replication??null)} · tables=${r.num_tables??"?"} · size=${Math.round((r.file_size??0)/1024)} KB`)})' | tee -a "$GITHUB_STEP_SUMMARY"
           done
       - name: รอ preview ของ branch นี้ขึ้น (มี Server-Timing)
         run: |
@@ -60,14 +60,14 @@ jobs:
           }
           for env in PROD PREVIEW; do
             base=${!env}
-            { echo "### $env $base"; echo "| หน้า | TTFB (median) | colo | placement | Server-Timing |"; echo "|---|---|---|---|---|"; } >> "$GITHUB_STEP_SUMMARY"
-            for p in / /login /help /privacy /api/zones /api/auth/session; do probe "$base" "$p" >> "$GITHUB_STEP_SUMMARY"; done
+            { echo "### $env $base"; echo "| หน้า | TTFB (median) | colo | placement | Server-Timing |"; echo "|---|---|---|---|---|"; } | tee -a "$GITHUB_STEP_SUMMARY"
+            for p in / /login /help /privacy /api/zones /api/auth/session; do probe "$base" "$p" | tee -a "$GITHUB_STEP_SUMMARY"; done
           done
       - name: Lighthouse มือถือ
         run: |
-          { echo "### Lighthouse (มือถือจำลอง · Slow 4G)"; echo "| URL | คะแนน | LCP | TBT | FCP |"; echo "|---|---|---|---|---|"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Lighthouse (มือถือจำลอง · Slow 4G)"; echo "| URL | คะแนน | LCP | TBT | FCP |"; echo "|---|---|---|---|---|"; } | tee -a "$GITHUB_STEP_SUMMARY"
           for u in "$PROD/" "$PROD/login" "$PREVIEW/" "$PREVIEW/login"; do
             npx -y lighthouse@12 "$u" --quiet --only-categories=performance --form-factor=mobile --output=json --output-path=/tmp/lh.json \
-              --chrome-flags="--headless=new --no-sandbox" >/dev/null 2>&1 || { echo "| $u | error | | | |" >> "$GITHUB_STEP_SUMMARY"; continue; }
-            node -e 'const r=require("/tmp/lh.json"),a=r.audits;console.log(`| ${process.argv[1]} | ${Math.round(r.categories.performance.score*100)} | ${a["largest-contentful-paint"].displayValue} | ${a["total-blocking-time"].displayValue} | ${a["first-contentful-paint"].displayValue} |`)' "$u" >> "$GITHUB_STEP_SUMMARY"
+              --chrome-flags="--headless=new --no-sandbox" >/dev/null 2>&1 || { echo "| $u | error | | | |" | tee -a "$GITHUB_STEP_SUMMARY"; continue; }
+            node -e 'const r=require("/tmp/lh.json"),a=r.audits;console.log(`| ${process.argv[1]} | ${Math.round(r.categories.performance.score*100)} | ${a["largest-contentful-paint"].displayValue} | ${a["total-blocking-time"].displayValue} | ${a["first-contentful-paint"].displayValue} |`)' "$u" | tee -a "$GITHUB_STEP_SUMMARY"
           done
