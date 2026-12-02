@@ -12,14 +12,17 @@ interface Props {
   zones: { code: string; name: string }[];
   blocks: { blocked_id: string; username: string | null; display_name: string | null }[];
   reports: { id: string; target_type: string; reason: string; status: string; created_at: number }[];
+  /** ส่วนที่แสดงในหน้าตั้งค่าย่อย (#esport-profile) */
+  show: ("zone" | "dm" | "blocks" | "reports" | "logout")[];
 }
 
-export function SettingsClient({ u, t, me, zones, blocks, reports }: Props) {
+export function SettingsClient({ u, t, me, zones, blocks, reports, show }: Props) {
+  const has = (k: Props["show"][number]) => show.includes(k);
   const [msg, setMsg] = useState<string | null>(null);
   const teen = me.age_group !== "adult";
   return (
     <>
-      <form
+      {(has("zone") || has("dm")) && <form
         className="card stack"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -27,7 +30,7 @@ export function SettingsClient({ u, t, me, zones, blocks, reports }: Props) {
           try {
             const r = await api<{ account_status: string }>("/api/me", {
               method: "PATCH",
-              body: JSON.stringify({ display_name: f.get("display_name"), country_zone: f.get("zone"), allow_stranger_dm: f.get("dm") === "on" }),
+              body: JSON.stringify(has("zone") ? { country_zone: f.get("zone") } : { allow_stranger_dm: f.get("dm") === "on" }),
             });
             // ย้ายเข้าโซนไทยตอนอายุ < 20 → ต้องให้ผู้ปกครองยินยอม
             if (r.account_status !== "active") window.location.href = "/consent";
@@ -37,23 +40,22 @@ export function SettingsClient({ u, t, me, zones, blocks, reports }: Props) {
           }
         }}
       >
-        <p className="help" style={{ margin: 0 }}>@{me.username}</p>
-        <label>{t.displayName}<input name="display_name" defaultValue={me.display_name ?? ""} required maxLength={40} /></label>
-        <label>
+        {has("zone") && <label>
           {t.countryZone}
           <select name="zone" defaultValue={me.country_zone ?? "th"}>
             {zones.map((z) => <option key={z.code} value={z.code}>{z.name}</option>)}
           </select>
-        </label>
-        <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
+        </label>}
+        {has("dm") && <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
           <input type="checkbox" name="dm" defaultChecked={me.allow_stranger_dm} disabled={teen} style={{ width: "auto", minHeight: 0, margin: 0 }} />
           {u.allowStrangerDm}
-        </label>
-        {teen && <p className="help" style={{ margin: 0 }}>{u.teenLocked}</p>}
+        </label>}
+        {has("dm") && teen && <p className="help" style={{ margin: 0 }}>{u.teenLocked}</p>}
         <button className="btn btn-primary">{u.save}</button>
         {msg && <p role="status" className="help">{msg}</p>}
-      </form>
+      </form>}
 
+      {has("blocks") && <>
       <h2 className="section-title">{u.blocked}</h2>
       <section className="card list" style={{ padding: "4px 16px" }}>
         {blocks.length === 0 && <p className="help">—</p>}
@@ -73,6 +75,8 @@ export function SettingsClient({ u, t, me, zones, blocks, reports }: Props) {
         ))}
       </section>
 
+      </>}
+      {has("reports") && <>
       <h2 className="section-title">{u.myReports}</h2>
       <section className="card list" style={{ padding: "4px 16px" }}>
         {reports.length === 0 && <p className="help">—</p>}
@@ -88,7 +92,8 @@ export function SettingsClient({ u, t, me, zones, blocks, reports }: Props) {
         ))}
       </section>
 
-      <button
+      </>}
+      {has("logout") && <button
         className="btn"
         style={{ marginTop: 16 }}
         onClick={async () => {
@@ -97,7 +102,7 @@ export function SettingsClient({ u, t, me, zones, blocks, reports }: Props) {
         }}
       >
         {t.logout}
-      </button>
+      </button>}
     </>
   );
 }
