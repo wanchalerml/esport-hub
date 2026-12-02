@@ -97,7 +97,8 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  // ไฟล์ที่มีเวอร์ชัน/ไม่เปลี่ยน: JS/CSS ของ build · ไอคอน · สติกเกอร์ · ปกเกม (ภาพสาธารณะ ไม่ใช่ข้อมูลผู้ใช้)
+  if (/^\/(_next\/static|icons|stickers|games)\//.test(url.pathname)) {
     e.respondWith(
       caches.open(STATIC).then(async (c) => {
         const hit = await c.match(req);
