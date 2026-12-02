@@ -11,7 +11,7 @@ const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
 const SHOTS = "docs/review/call-quality";
 test.describe.configure({ mode: "serial" });
-const dmPath = () => `/c/${encodeURIComponent((JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { callDm: string }).callDm)}`;
+const dmPath = () => `/c/${encodeURIComponent((JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { qualityDm: string }).qualityDm)}`;
 const nums: Record<string, unknown> = {};
 
 let browser: Browser;
@@ -25,7 +25,7 @@ test.afterAll(async () => {
   if (Object.keys(nums).length) writeFileSync("docs/review/call-quality.json", JSON.stringify(nums, null, 2) + "\n");
 });
 
-async function open(who: "mint" | "ton", off: boolean) {
+async function open(who: "qa" | "qb", off: boolean) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/${who}.json`, permissions: ["camera", "microphone"] });
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
   await ctx.addInitScript((off) => {
@@ -61,8 +61,8 @@ async function open(who: "mint" | "ton", off: boolean) {
 }
 
 async function videoCall(off: boolean) {
-  const callee = await open("mint", off);
-  const caller = await open("ton", off);
+  const callee = await open("qb", off);
+  const caller = await open("qa", off);
   await caller.page.getByRole("button", { name: "วิดีโอคอล" }).first().click();
   await callee.page.locator(".call-overlay .call-btn.ok").click();
   for (const p of [caller.page, callee.page]) await expect(p.locator(".call-overlay .call-status")).toContainText("เชื่อมต่อแล้ว", { timeout: 20_000 });
