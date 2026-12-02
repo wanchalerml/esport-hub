@@ -66,6 +66,7 @@ test("ชนิดต้องห้าม: exe ปลอมเป็น pdf / .
     { name: "budget.docm", buffer: Buffer.from("PK\x03\x04macro") },
   ]) {
     await s.page.locator("[data-testid=file-input]").setInputFiles({ ...f, mimeType: "application/octet-stream" });
+    await expect(s.page.locator(".upbar")).toHaveCount(0);
     await expect(s.page.locator(".composer-top .help")).toContainText("PDF, TXT, CSV");
   }
   expect(await s.page.locator(".file-card").count()).toBe(before);
