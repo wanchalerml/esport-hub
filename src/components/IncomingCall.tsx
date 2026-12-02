@@ -1,60 +1,124 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { UI } from "@/i18n/ui";
+import { csrfToken } from "@/lib/api";
+import { startRinging, stopRinging, unlockAudio, ringPrefs } from "@/lib/ring";
+import { useHub, useHubConnected } from "@/lib/use-hub";
+import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
-import { L } from "./L";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 
-type Incoming = { room: string; caller_id: string; call_id: string; video: number; name: string | null };
+type Ring = { room: string; callId: string; name: string | null; video: boolean; group: boolean };
 const POLL_MS = 15_000;
+const MAX_RING_MS = 45_000;
 
 /**
- * สายเข้าขณะอยู่หน้าอื่นในแอป (#esport-call-offline)
- * - เครื่องที่เปิดแจ้งเตือนแล้ว: push สายเข้าจาก service worker (ไม่ต้องถาม server ซ้ำ)
- * - เครื่องที่ยังไม่เปิด: ถามทุก 15 วิเฉพาะตอนหน้าจอเปิดอยู่ (ประหยัดโควตา Workers Free)
- * - กด "รับสาย" → เปิดห้องแชท → DO ส่งหน้ารับสายให้ทันที
+ * สายเข้าเต็มจอทุกหน้าในแอป (#esport-realtime + #esport-ring-groupcall)
+ * - event "ring" จาก UserHub (ทันที) · realtime หลุด = ถาม /api/calls/incoming ทุก 15 วิ (สำรอง)
+ * - เสียงเรียก + สั่น (ปิดได้/ห้ามรบกวน ในตั้งค่า) · หยุดทันทีเมื่อรับ/ปฏิเสธ/วาง/หมดเวลา/รับจากเครื่องอื่น
+ * - รับ = เปิดห้องแล้วรับสายอัตโนมัติ (?answer=) · ปฏิเสธ = ไม่ต้องเปิดห้อง
+ * - ห้องที่เปิดอยู่แล้ว: หน้าห้องแสดงสายเข้าเอง (ไม่ซ้อนสองจอ)
  */
 export function IncomingCall({ u }: { u: UI }) {
-  const [calls, setCalls] = useState<Incoming[]>([]);
+  const router = useRouter();
+  const [ring, setRing] = useState<Ring | null>(null);
+  const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const live = useHubConnected();
+
+  useEffect(() => unlockAudio(), []);
+  const here = (room: string) => typeof location !== "undefined" && decodeURIComponent(location.pathname) === `/c/${room}`;
+  const show = (r: Ring) => {
+    if (here(r.room)) return;
+    setRing(r);
+    clearTimeout(timeout.current);
+    timeout.current = setTimeout(() => setRing(null), MAX_RING_MS);
+  };
   useEffect(() => {
+    if (ring) startRinging();
+    else stopRinging();
+    return () => stopRinging();
+  }, [ring]);
+
+  useHub((ev) => {
+    if (ev.t !== "call") return;
+    if (ev.action === "ring") show({ room: ev.room, callId: ev.callId, name: ev.name, video: ev.video, group: ev.group });
+    else setRing((r) => (r && r.callId === ev.callId ? null : r));
+  });
+
+  // สำรองตอน realtime หลุด (เครื่องที่ยังไม่เปิดแจ้งเตือน)
+  useEffect(() => {
+    if (live) return;
     let stop = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let t: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
-      clearTimeout(timer);
       if (stop) return;
       const pushOn = typeof Notification !== "undefined" && Notification.permission === "granted" && !!navigator.serviceWorker?.controller;
       if (document.visibilityState === "visible" && !pushOn) {
         try {
           const r = await fetch("/api/calls/incoming", { cache: "no-store" });
-          if (r.status === 401 || r.status === 403) return; // ไม่ได้ล็อกอิน = หยุด
+          if (r.status === 401 || r.status === 403) return;
           if (r.ok) {
-            const here = decodeURIComponent(location.pathname.replace(/^\/c\//, ""));
-            setCalls(((await r.json()) as { calls: Incoming[] }).calls.filter((c) => c.room !== here));
+            const c = ((await r.json()) as { calls: { room: string; call_id: string; video: number; name: string | null }[] }).calls[0];
+            if (c) show({ room: c.room, callId: c.call_id, name: c.name, video: !!c.video, group: false });
           }
         } catch {
-          // ออฟไลน์ = ข้าม
+          // ออฟไลน์
         }
       }
-      timer = setTimeout(() => void tick(), POLL_MS);
+      t = setTimeout(() => void tick(), POLL_MS);
     };
     void tick();
-    const vis = () => document.visibilityState === "visible" && void tick();
-    document.addEventListener("visibilitychange", vis);
     return () => {
       stop = true;
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", vis);
+      clearTimeout(t);
     };
-  }, []);
-  const c = calls[0];
-  if (!c) return null;
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!ring) return null;
+  const quiet = ringPrefs().dnd;
+  const decline = async () => {
+    const r = ring;
+    setRing(null);
+    await fetch("/api/calls/decline", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
+      body: JSON.stringify({ room: r.room, callId: r.callId }),
+    }).catch(() => {});
+  };
+  const accept = () => {
+    const r = ring;
+    setRing(null);
+    router.push(`/c/${encodeURIComponent(r.room)}?answer=${encodeURIComponent(r.callId)}`);
+  };
+  if (quiet) {
+    return (
+      <div className="incoming-call" role="alertdialog" aria-label={u.incomingCall}>
+        <Icon name={ring.video ? VIDEO_ICON : PHONE_ICON} size={24} />
+        <span className="grow">{u.incomingCallFrom.replace("{name}", ring.name ?? "?")}</span>
+        <button type="button" className="btn btn-primary" onClick={accept}>{u.openToAnswer}</button>
+      </div>
+    );
+  }
   return (
-    <div className="incoming-call" role="alertdialog" aria-live="assertive" aria-label={u.incomingCall}>
-      <Icon name={c.video ? VIDEO_ICON : PHONE_ICON} size={24} />
-      <span className="grow">{u.incomingCallFrom.replace("{name}", c.name ?? "?")}</span>
-      <L href={`/c/${encodeURIComponent(c.room)}`} className="btn btn-primary" onClick={() => setCalls([])}>
-        {u.openToAnswer}
-      </L>
+    <div className="ring-screen" role="alertdialog" aria-modal="true" aria-label={u.incomingCall}>
+      <div className="ring-center">
+        <span className="ring-pulse">
+          <Avatar name={ring.name ?? "?"} size={112} />
+        </span>
+        <h2>{ring.name ?? "?"}</h2>
+        <p>{ring.group ? u.incomingGroupCall : ring.video ? u.incomingVideo : u.incomingCall}</p>
+      </div>
+      <div className="call-actions">
+        <button type="button" className="call-btn end" onClick={() => void decline()}>
+          <Icon name="phone-off" />
+          {u.decline}
+        </button>
+        <button type="button" className="call-btn ok" onClick={accept}>
+          <Icon name={ring.video ? VIDEO_ICON : PHONE_ICON} />
+          {u.accept}
+        </button>
+      </div>
     </div>
   );
 }

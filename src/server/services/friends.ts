@@ -6,6 +6,7 @@
  * กันสแปม: คำขอ 20/วัน (บัญชีใหม่ 5) · ถูกปฏิเสธแล้วส่งซ้ำได้หลัง 30 วัน · ตั้งได้ว่าใครส่งคำขอได้ (ทุกคน/เซิร์ฟเวอร์เดียวกัน/ไม่มีใคร)
  */
 import { ageGroupOf, areFriends, isActive, isBlockedBetween, requireActive, sharesServer } from "../authz";
+import { notifyUsers } from "../hub";
 import { randomToken } from "../auth/crypto";
 import type { Ctx } from "../ctx";
 import { all, first, run, uuid } from "../db";
@@ -180,6 +181,7 @@ export async function sendFriendRequest(ctx: Ctx, input: { user_id?: string; tok
   // แจ้งเตือนคำขอเพื่อน (#esport-discordlike PR-A) — ส่งตรง ≤ 5 อุปกรณ์ · ล้มเหลวไม่กระทบคำขอ
   const sender = await first<{ display_name: string | null; username: string | null }>(ctx.db, "SELECT display_name, username FROM profiles WHERE id = ?", uid);
   await deliver(ctx.env, { users: [to], title: sender?.display_name || `@${sender?.username ?? ""}`, body: "👥 +", url: "/friends" }, 5).catch(() => 0);
+  await notifyUsers(ctx.env, [to], { t: "friends" }).catch(() => 0); // หน้าเพื่อนของอีกฝ่ายอัปเดตเอง (#esport-realtime)
   return { status: "pending", requestId: id };
 }
 
@@ -194,7 +196,10 @@ export async function acceptFriendRequest(ctx: Ctx, requestId: string): Promise<
     ctx.db.prepare("UPDATE friend_requests SET status = 'accepted', decided_at = ? WHERE id = ?").bind(ctx.now(), requestId),
     ctx.db.prepare("INSERT INTO friendships (user_a, user_b, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(a, b, ctx.now()),
   ]);
-  return startDm(ctx, r.from_id);
+  const thread = await startDm(ctx, r.from_id);
+  await notifyUsers(ctx.env, [r.from_id, uid], { t: "friends" }).catch(() => 0);
+  await notifyUsers(ctx.env, [r.from_id, uid], { t: "rooms" }).catch(() => 0);
+  return thread;
 }
 
 export async function declineFriendRequest(ctx: Ctx, requestId: string) {

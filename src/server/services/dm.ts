@@ -1,4 +1,5 @@
 import { ageGroupOf, canDm, isDmMember, requireActive, requireUser } from "../authz";
+import { notifyUsers } from "../hub";
 import type { Ctx } from "../ctx";
 import { all, first, run, stmt, uuid } from "../db";
 import { forbidden, invalid, notFound } from "../errors";
@@ -49,6 +50,7 @@ export async function createGroupDm(ctx: Ctx, userIds: string[], name?: string |
     stmt(ctx.db, "INSERT INTO dm_threads (id, is_group, name, created_by, created_at) VALUES (?, 1, ?, ?, ?)", id, name ?? null, uid, now),
     ...[uid, ...others].map((u) => stmt(ctx.db, "INSERT INTO dm_members (thread_id, user_id, joined_at) VALUES (?, ?, ?)", id, u, now)),
   ]);
+  await notifyUsers(ctx.env, others, { t: "rooms" }).catch(() => 0); // กลุ่มใหม่ขึ้นในรายการแชทของทุกคนทันที
   return id;
 }
 
@@ -144,6 +146,7 @@ export async function addGroupMembers(ctx: Ctx, threadId: string, userIds: strin
   await assertGroupSafe(ctx, current, add);
   const now = ctx.now();
   await ctx.db.batch(add.map((u) => stmt(ctx.db, "INSERT INTO dm_members (thread_id, user_id, joined_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", threadId, u, now)));
+  await notifyUsers(ctx.env, add, { t: "rooms" }).catch(() => 0);
   return add.length;
 }
 
@@ -156,4 +159,5 @@ export async function removeGroupMember(ctx: Ctx, threadId: string, userId: stri
   if (t.created_by !== uid || userId === uid) throw forbidden("group_creator_only");
   await ctx.db.batch([rememberDmRoom(ctx, threadId, userId), ctx.db.prepare("DELETE FROM dm_members WHERE thread_id = ? AND user_id = ?").bind(threadId, userId)]);
   await disconnectFromRooms(ctx, [`dm:${threadId}`], userId);
+  await notifyUsers(ctx.env, [userId], { t: "rooms" }).catch(() => 0);
 }

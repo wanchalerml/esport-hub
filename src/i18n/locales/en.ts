@@ -443,6 +443,17 @@ export const u: UI = {
   openToAnswer: "Answer",
   // ───── #esport-d1-apac ─────
   maintenanceBanner: "We're moving servers to make the app faster (a few minutes). You can read and chat, but saving settings, friends or new servers is paused.",
+  // ───── #esport-ring-groupcall ─────
+  incomingGroupCall: "Incoming group call",
+  ringTitle: "Ringtone",
+  ringSound: "Play ringtone for incoming calls (this device)",
+  ringDnd: "Do not disturb — no sound or vibration, just a small banner",
+  ringTest: "Test ringtone",
+  ringTestStop: "Stop",
+  ringClosedAppNote: "When the app is closed or the screen is locked, your phone shows the call as a notification with its normal notification sound (web apps can't play a long phone-style ringtone). Turn on notifications above first.",
+  // ───── #esport-realtime ─────
+  sending: "Sending…",
+  sendFailedRetry: "Not sent · tap to retry",
   selectChat: "Pick a chat from the list to start talking",
   aiNeurons: "Workers AI (translation) today",
   aiRequests: "requests",

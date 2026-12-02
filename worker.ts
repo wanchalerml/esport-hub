@@ -12,6 +12,7 @@ import type { Env } from "./src/server/env";
 import { serverTiming, takeCold, timeDb, type ReqStats } from "./src/server/timing";
 
 export { ChatRoom } from "./src/realtime/chat-room";
+export { UserHub } from "./src/realtime/user-hub";
 
 export default {
   async fetch(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {

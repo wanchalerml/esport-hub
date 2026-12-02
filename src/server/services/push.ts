@@ -144,6 +144,8 @@ export interface PushJob {
   url: string;
   urgent?: boolean;
   ttl?: number;
+  /** call = สายเข้า (ค้างจนกด · สั่นแบบโทร · ปุ่มรับ/ปฏิเสธ) · call_end = แทนที่ด้วย "สายที่ไม่ได้รับ" */
+  kind?: "call" | "call_end";
 }
 
 /** ส่งจริง: ใช้ ≤ budget การส่ง · คืนจำนวนที่ใช้ไป · 404/410 = ลบ subscription */
@@ -167,7 +169,7 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
   const ok: string[] = [];
   for (const s of subs) {
     // ไม่แสดงรูป · ซ่อนข้อความบนจอล็อกได้
-    const payload = { title: s.hide ? "AaiixZ Arena" : job.title, body: s.hide ? "" : job.body.slice(0, 140), url: job.url, tag: job.room ?? job.url, hidden: !!s.hide };
+    const payload = { title: s.hide ? "AaiixZ Arena" : job.title, body: s.hide ? "" : job.body.slice(0, 140), url: job.url, tag: job.room ?? job.url, hidden: !!s.hide, kind: job.kind };
     try {
       const st = await sendPush(f, s, payload, keys, { ttl: job.ttl, urgency: job.urgent ? "high" : "normal", topic: job.room?.replace(/[^A-Za-z0-9]/g, "") });
       if (st === 404 || st === 410) gone.push(s.id);

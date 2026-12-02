@@ -1,0 +1,43 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { UI } from "@/i18n/ui";
+import { ringPrefs, setDnd, setRingSound, startRinging, stopRinging, unlockAudio } from "@/lib/ring";
+
+/** เสียงเรียกเข้า (#esport-ring-groupcall) — ตั้งค่าต่อเครื่อง · ลองฟังได้ */
+export function RingSettings({ u }: { u: UI }) {
+  const [p, setP] = useState({ sound: true, dnd: false });
+  const [testing, setTesting] = useState(false);
+  useEffect(() => {
+    setP(ringPrefs());
+    unlockAudio();
+    return () => stopRinging();
+  }, []);
+  return (
+    <section className="card stack" data-guide="ring">
+      <strong>{u.ringTitle}</strong>
+      <label className="check">
+        <input type="checkbox" checked={p.sound} onChange={(e) => (setRingSound(e.target.checked), setP(ringPrefs()))} /> {u.ringSound}
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={p.dnd} onChange={(e) => (setDnd(e.target.checked), setP(ringPrefs()))} /> {u.ringDnd}
+      </label>
+      <button
+        type="button"
+        className="btn-sm"
+        aria-pressed={testing}
+        onClick={() => {
+          if (testing) {
+            stopRinging();
+            setTesting(false);
+          } else {
+            setTesting(startRinging());
+            setTimeout(() => (stopRinging(), setTesting(false)), 4500);
+          }
+        }}
+      >
+        {testing ? u.ringTestStop : u.ringTest}
+      </button>
+      <p className="help" style={{ margin: 0 }}>{u.ringClosedAppNote}</p>
+    </section>
+  );
+}

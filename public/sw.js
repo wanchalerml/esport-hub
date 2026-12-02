@@ -43,19 +43,31 @@ self.addEventListener("push", (e) => {
     d = {};
   }
   const url = typeof d.url === "string" && d.url.startsWith("/") ? d.url : "/home";
-  e.waitUntil(
-    self.registration.showNotification(d.title || "AaiixZ Arena", {
-      body: d.body || "",
-      tag: d.tag || url,
-      renotify: true,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-48.png",
-      data: { url },
-    }),
-  );
+  // สายเข้า (#esport-ring-groupcall): ค้างจนกด · สั่นแบบโทรเข้า · ปุ่มรับ/ปฏิเสธ (Android/คอม) · iPhone แสดงแจ้งเตือนปกติ
+  const call = d.kind === "call";
+  const opts = {
+    body: d.body || "",
+    tag: d.tag || url,
+    renotify: d.kind !== "call_end",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-48.png",
+    data: { url, kind: d.kind || null },
+  };
+  if (call) {
+    opts.requireInteraction = true;
+    opts.vibrate = [600, 300, 600, 300, 600, 300, 600, 300, 600];
+    opts.actions = [
+      { action: "answer", title: "✅" },
+      { action: "decline", title: "❌" },
+    ];
+  }
+  if (d.kind === "call_end") opts.silent = true;
+  e.waitUntil(self.registration.showNotification(d.title || "AaiixZ Arena", opts));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  // ปฏิเสธจากแจ้งเตือน = ปิดเฉย ๆ (คนโทรจะเห็น "ไม่มีผู้รับ" เมื่อหมดเวลา) · กดตัวแจ้งเตือน/รับ = เปิดห้องแล้วรับสายทันที (?answer=)
+  if (e.action === "decline") return;
   const url = (e.notification.data && e.notification.data.url) || "/home";
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {

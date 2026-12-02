@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useHub } from "@/lib/use-hub";
 import { Avatar } from "@/components/Avatar";
 import { L } from "@/components/L";
 import { QrCode } from "@/components/QrCode";
@@ -29,6 +30,10 @@ export function FriendsClient({ u, origin, initial, teen }: { u: UI; origin: str
     return u.friendErrors[c] ?? u.error;
   };
   const reload = async () => setData(await api<Initial & { policy: string }>("/api/friends"));
+  // คำขอเพื่อนเข้า/ถูกตอบรับ ขึ้นทันที (#esport-realtime)
+  useHub((ev) => {
+    if (ev.t === "friends" || ev.t === "resync") void reload().catch(() => {});
+  });
 
   // ค้นหาแบบพิมพ์แล้วรอ 300ms
   useEffect(() => {

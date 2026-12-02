@@ -123,6 +123,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     }
   });
   const [msgs, setMsgs] = useState<Message[]>([]);
+  const [pending, setPending] = useState<{ nonce: string; content: string; failed: boolean; at: number }[]>([]);
   const [online, setOnline] = useState<string[]>([]);
   const [typing, setTyping] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -228,7 +229,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         else if (m.t === "typing") {
           setTyping(m.user_id);
           setTimeout(() => setTyping((t) => (t === m.user_id ? null : t)), 4000);
-        } else if (m.t === "error") setStatus(u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
+        } else if (m.t === "ack") setPending((p) => p.filter((x) => x.nonce !== m.nonce));
+        else if (m.t === "error") {
+          if (m.nonce) setPending((p) => p.map((x) => (x.nonce === m.nonce ? { ...x, failed: true } : x)));
+          setStatus(u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
+        }
       };
     };
     open();
@@ -315,12 +320,19 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     e.currentTarget.form?.requestSubmit();
   }
 
+  /** ส่งแบบ optimistic (#esport-realtime): ขึ้นทันที → ยืนยันเมื่อ server ตอบ · ไม่ได้คำตอบ 10 วิ/ถูกปฏิเสธ = ส่งไม่สำเร็จ แตะเพื่อส่งใหม่ */
+  function sendOptimistic(content: string, nonce = crypto.randomUUID()) {
+    setPending((p) => [...p.filter((x) => x.nonce !== nonce), { nonce, content, failed: false, at: Date.now() }]);
+    const ok = ws.current?.readyState === WebSocket.OPEN;
+    if (ok) ws.current!.send(JSON.stringify({ t: "send", nonce, content }));
+    setTimeout(() => setPending((p) => p.map((x) => (x.nonce === nonce ? { ...x, failed: true } : x))), ok ? 10_000 : 0);
+    stick.current = true;
+  }
   function send(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
-    sendWs({ t: "send", nonce: crypto.randomUUID(), content: text });
+    sendOptimistic(text);
     setText("");
-    stick.current = true;
   }
   function onType(v: string) {
     setText(v);
@@ -602,6 +614,24 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             </div>
           );
         })}
+        {pending.map((p) => (
+          <div key={p.nonce} className="msg mine pending" data-state={p.failed ? "failed" : "sending"}>
+            <div className="body">
+              <div className="bubble">
+                <div className="text">{p.content}</div>
+              </div>
+              <div className="stamp">
+                {p.failed ? (
+                  <button type="button" className="tr-link" onClick={() => sendOptimistic(p.content, p.nonce)}>
+                    {u.sendFailedRetry}
+                  </button>
+                ) : (
+                  u.sending
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
       <div className="composer">
         <div className="composer-top">

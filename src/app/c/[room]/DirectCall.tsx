@@ -5,6 +5,7 @@
  */
 import { canShareScreen } from "@/lib/install";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { startRingback, startRinging, stopRinging } from "@/lib/ring";
 import { Avatar } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
 import type { CallSignal, ServerMsg } from "@/realtime/protocol";
@@ -92,6 +93,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
 
   const cleanup = useCallback(
     async (msg?: string) => {
+      stopRinging();
       if (ringTimer.current) clearTimeout(ringTimer.current);
       ringTimer.current = null;
       setRingNote(null);
@@ -190,6 +192,12 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         setVideo(m.video);
         setNote(null);
         setPhase("incoming");
+        // กดรับจากจอสายเข้าหน้าอื่นมาแล้ว (?answer=) = รับเลย ไม่ต้องกดซ้ำ
+        const want = new URLSearchParams(location.search).get("answer");
+        if (want && want === m.callId) {
+          history.replaceState(null, "", location.pathname);
+          setTimeout(() => void acceptRef.current?.(), 0);
+        } else startRinging();
         return;
       }
       if (m.callId !== callId.current) return;
@@ -212,6 +220,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         return;
       }
       if (m.action === "accept") {
+        stopRinging();
         if (ringTimer.current) clearTimeout(ringTimer.current);
         ringTimer.current = null;
         setRingNote(null);
@@ -245,6 +254,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           await getMedia(withVideo);
           callId.current = crypto.randomUUID();
           setPhase("outgoing");
+          startRingback(); // เสียงรอสาย
           sendWs({ t: "call", action: "invite", callId: callId.current, video: withVideo });
           const id = callId.current;
           ringTimer.current = setTimeout(() => {
@@ -318,6 +328,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   };
 
   const accept = async () => {
+    stopRinging();
     try {
       await getMedia(video);
       setPhase("connecting");
@@ -328,6 +339,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       await cleanup(u.callErrors[e instanceof Error ? e.message : ""] ?? u.callErrors.permission);
     }
   };
+
+  const acceptRef = useRef<(() => Promise<void>) | null>(null);
+  acceptRef.current = accept;
 
   if (phase === "idle") return note ? <p className="help" style={{ margin: "4px 16px" }} onClick={() => setNote(null)}>{note}</p> : null;
 

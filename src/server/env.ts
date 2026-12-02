@@ -1,4 +1,5 @@
 import type { ChatRoom } from "@/realtime/chat-room";
+import type { UserHub } from "@/realtime/user-hub";
 
 /** Bindings + vars ของ Worker (ดู wrangler.jsonc) */
 export interface Env {
@@ -8,6 +9,8 @@ export interface Env {
   D1_READONLY?: string;
   DB: D1Database;
   CHAT_ROOM: DurableObjectNamespace<ChatRoom>;
+  /** WebSocket ต่อผู้ใช้ (#esport-realtime) */
+  USER_HUB: DurableObjectNamespace<UserHub>;
   /** R2 (ไม่บังคับ: ถ้ายังไม่เปิด R2 ฟีเจอร์รูป/สติกเกอร์จะปิด) */
   MEDIA?: R2Bucket;
   ASSETS?: Fetcher;

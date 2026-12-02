@@ -1,3 +1,4 @@
+import { RingSettings } from "../RingSettings";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { InstallRow } from "@/components/Install";
@@ -53,7 +54,12 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
       </>
     );
   } else if (section === "notifications") {
-    body = <PushSettings u={u} />;
+    body = (
+      <>
+        <PushSettings u={u} />
+        <RingSettings u={u} />
+      </>
+    );
   } else if (section === "language") {
     const zones = await listZones(ctx);
     body = (
