@@ -163,15 +163,19 @@ jobs:
             D1 d1 execute "$NEW" --remote --yes --file "$RUNNER_TEMP/$part.sql" > /tmp/import.log 2>&1 || { tail -8 /tmp/import.log; rollback "import ($part) ไม่สำเร็จ"; }
           done
           rm -f "$RUNNER_TEMP"/{schema,data,data2,tables,triggers}.sql
+          T_IMPORT=$(date +%s)
           node scripts/d1-compare.mjs "$OLD_ID" "$NEW_ID" || rollback "ข้อมูลไม่ตรง"
+          T_VERIFY=$(date +%s)
           sqlr "$NEW" "CREATE TABLE IF NOT EXISTS _d1_cutover (state TEXT NOT NULL, at INTEGER NOT NULL)"
           sqlr "$NEW" "INSERT INTO _d1_cutover (state, at) VALUES ('done', $(date +%s%3N))"
           deploy || rollback "deploy ไม่สำเร็จ"
           grep -q "$NEW" wrangler.jsonc || rollback "config ไม่ได้ชี้ D1 ใหม่"
           smoke || rollback "smoke ไม่ผ่าน"
+          T_DEPLOY=$(date +%s)
           readonly_off
           T1=$(date +%s)
           echo "- $(date -u +%H:%M:%S) UTC ปิดโหมดอ่านอย่างเดียว · **หยุดบันทึก $((T1 - T0)) วินาที**" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "  - แยกเวลา: รอเวอร์ชันอ่านอย่างเดียว+export+import $((T_IMPORT - T0)) วิ · เทียบข้อมูล $((T_VERIFY - T_IMPORT)) วิ · deploy+smoke $((T_DEPLOY - T_VERIFY)) วิ · ปิดโหมด $((T1 - T_DEPLOY)) วิ" | tee -a "$GITHUB_STEP_SUMMARY"
           sleep 10
           smoke || echo "::warning::smoke หลังปิดโหมดอ่านไม่ผ่าน — ตรวจด่วน (ยังไม่ย้อนกลับอัตโนมัติเพราะอาจมีข้อมูลใหม่แล้ว)"
       - name: ตรวจ secrets/vars ครบ
