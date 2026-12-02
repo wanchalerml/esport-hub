@@ -4,6 +4,7 @@ import type { UI } from "@/i18n/ui";
 import type { PickerGame } from "@/server/services/games";
 import { useEscape } from "@/lib/use-escape";
 import { Icon } from "./Icon";
+import { LUMIVARA_ALT, LUMIVARA_ID, lumivaraIcon } from "@/lib/game-art";
 
 type Catalog = { games: PickerGame[]; affiliates: string[]; popular: string[] };
 const GROUPS = ["moba", "fps", "br", "rpg", "sports", "strategy", "casual", "other"] as const;
@@ -25,7 +26,8 @@ function loadCatalog(zone: string): Promise<Catalog> {
 }
 
 /** ไอคอนเกม = ตัวอักษร + สีตามแนวเกม (ไม่โหลดรูปจากโดเมนอื่น → IP ผู้ใช้ไม่หลุด) */
-function GameTile({ g }: { g: Pick<PickerGame, "name" | "group"> }) {
+function GameTile({ g }: { g: Pick<PickerGame, "id" | "name" | "group"> }) {
+  if (g.id === LUMIVARA_ID) return <img className="gp-tile" src={lumivaraIcon(36)} alt={LUMIVARA_ALT} width={36} height={36} />;
   const letters = g.name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase() || "?";
   return (
     <span className={`gp-tile gp-${g.group}`} aria-hidden>

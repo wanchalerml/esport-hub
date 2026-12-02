@@ -350,3 +350,11 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
   .gp-panel { border-radius: 18px; max-height: 80dvh; }
 }
 .gp-panel .section-title { text-transform: none; letter-spacing: 0; }
+
+/* ───── #esport-lumivara-logo: เกมในเครือ Lumivara (โลโก้ static ใน repo) ───── */
+.lumi-card { flex-wrap: wrap; justify-content: center; text-align: center; gap: 10px; }
+.lumi-card .lumi-logo { display: block; flex: 1 1 100%; }
+.lumi-card .lumi-logo img { display: block; width: min(240px, 70%); height: auto; margin: 0 auto; }
+.lumi-hero { display: flex; justify-content: center; margin-bottom: 8px; }
+.lumi-hero img { width: min(320px, 80%); height: auto; }
+img.gp-tile { object-fit: cover; padding: 0; }

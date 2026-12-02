@@ -15,11 +15,15 @@ export const NON_GAME_NAMES = [
 export const NON_GAME_KEYS = new Set(NON_GAME_NAMES.map(nameKey));
 // Chess/Retro/Tabletop ไม่ใช่วิดีโอเกมเดียว · Slots/Virtual Casino = การพนัน (ห้ามในแอป)
 
+/** การพนัน/คาสิโน = ไม่แสดงเลย (มีผู้เยาว์) — เทียบคำใน nameKey (#esport-lumivara-logo ข้อ 3ข) */
+export const GAMBLING_WORDS = ["casino", "slot", "poker", "gambl", "roulette", "blackjack", "baccarat", "lotter", "betting", "sportsbook", "pachinko", "jackpot"];
+export const isGambling = (name: string) => GAMBLING_WORDS.some((w) => nameKey(name).includes(w));
+
 /** เงื่อนไข SQL (ตาราง games alias g) */
-export const REAL_GAME_SQL = `(g.igdb_id IS NOT NULL OR g.id LIKE 'g-%' OR g.is_affiliate = 1) AND g.name_key NOT IN (${[...NON_GAME_KEYS].map((k) => `'${k}'`).join(",")})`;
+export const REAL_GAME_SQL = `(g.igdb_id IS NOT NULL OR g.id LIKE 'g-%' OR g.is_affiliate = 1) AND g.name_key NOT IN (${[...NON_GAME_KEYS].map((k) => `'${k}'`).join(",")})${GAMBLING_WORDS.map((w) => ` AND g.name_key NOT LIKE '%${w}%'`).join("")}`;
 
 export function isRealGame(g: { id: string; name: string; igdb_id?: number | null; is_affiliate?: number | boolean }): boolean {
-  if (NON_GAME_KEYS.has(nameKey(g.name))) return false;
+  if (NON_GAME_KEYS.has(nameKey(g.name)) || isGambling(g.name)) return false;
   return g.igdb_id != null || g.id.startsWith("g-") || !!g.is_affiliate;
 }
 

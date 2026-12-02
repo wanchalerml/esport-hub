@@ -309,3 +309,16 @@ export const viewerAgeGroup = async (ctx: Ctx) => {
   const p = await first<{ birth_date: string | null }>(ctx.db, "SELECT birth_date FROM profiles WHERE id = ?", requireUser(ctx));
   return ageGroupOf(p?.birth_date ?? null, ctx.now());
 };
+
+/** ปกเกมผ่านเรา (#esport-lumivara-logo): ดึงเฉพาะโฮสต์ที่รู้จัก · cache ฝั่ง Cloudflare + เบราว์เซอร์ 7 วัน · ผู้ใช้ไม่ต่อตรงโดเมนอื่น */
+export const COVER_HOSTS = ["static-cdn.jtvnw.net", "images.igdb.com"];
+export async function coverUrlOf(db: D1Database, gameId: string): Promise<string | null> {
+  const r = await first<{ cover_url: string | null }>(db, "SELECT cover_url FROM games WHERE id = ?", gameId);
+  if (!r?.cover_url) return null;
+  try {
+    const u = new URL(r.cover_url);
+    return u.protocol === "https:" && COVER_HOSTS.includes(u.hostname) ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}

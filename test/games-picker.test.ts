@@ -1,8 +1,9 @@
 /** #esport-games-picker: แคตตาล็อกเฉพาะเกมจริง · ชื่อย่อค้นหาได้ · เกมมือถือไทย/SEA มีเสมอ · หมวด/แนว */
-import { env } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { genreGroup, isRealGame, NON_GAME_KEYS, searchText } from "../src/server/games/catalog-rules";
-import { listCatalog, pickerCatalog, setPlaying, zoneRanking } from "../src/server/services/games";
+import { coverUrlOf, listCatalog, pickerCatalog, setPlaying, zoneRanking } from "../src/server/services/games";
+import { gameArt } from "../src/lib/game-art";
 import { ctxOf, mkUser } from "./helpers";
 
 async function addTwitchCategory(id: string, name: string, igdb: number | null) {
@@ -68,5 +69,51 @@ describe("ตัวเลือกเกม", () => {
     expect(genreGroup("t-2", '["Racing","Sport"]')).toBe("sports");
     expect(genreGroup("t-3", '["Real Time Strategy (RTS)"]')).toBe("strategy");
     expect(genreGroup("t-4", "oops")).toBe("other");
+  });
+});
+
+describe("#esport-lumivara-logo", () => {
+  it("อันดับ /games + แคตตาล็อก: ไม่มี IRL/ASMR และไม่มีการพนัน/คาสิโนเลย (แม้มี IGDB id)", async () => {
+    const uid = await mkUser();
+    const add = async (id: string, name: string) => {
+      const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+      await env.DB.prepare("INSERT OR IGNORE INTO games (id, slug, name, name_key, twitch_id, igdb_id, created_at) VALUES (?, ?, ?, ?, ?, ?, 0)")
+        .bind(`t-${id}`, `cat${id}`, name, key, id, 777000 + Number(id.slice(-3)))
+        .run();
+      await env.DB.prepare("UPDATE games SET igdb_id = coalesce(igdb_id, 1) WHERE name_key = ?").bind(key).run();
+      await env.DB.prepare(
+        "INSERT INTO game_external (game_id, twitch_rank, twitch_at) SELECT id, 1, 0 FROM games WHERE name_key = ? ON CONFLICT (game_id) DO UPDATE SET twitch_rank = 1",
+      ).bind(key).run();
+    };
+    await add("900101", "IRL");
+    await add("900102", "Virtual Casino");
+    await add("900103", "Slots");
+    await add("900104", "Poker");
+    await add("900105", "ASMR");
+    const ctx = ctxOf(uid);
+    const names = [...(await zoneRanking(ctx, "my")).map((r) => r.game.name), ...(await listCatalog(ctx)).map((g) => g.name)];
+    for (const n of ["IRL", "Virtual Casino", "Slots", "Poker", "ASMR"]) expect(names, n).not.toContain(n);
+    expect(isRealGame({ id: "t-9", name: "Super Casino Royale", igdb_id: 1 })).toBe(false);
+  });
+
+  it("ปกเกม: ผ่าน /m/c/<id> ของเรา · ดึงเฉพาะ Twitch/IGDB · โฮสต์อื่น = 404 · Lumivara = ไฟล์ static ใน repo", async () => {
+    await env.DB.prepare("INSERT INTO games (id, slug, name, name_key, cover_url, created_at) VALUES ('t-evil1', 'evilcover', 'Evil Cover', 'evilcover', 'https://evil.example/a.jpg', 0)").run();
+    expect(await coverUrlOf(env.DB, "t-evil1")).toBeNull();
+    expect((await SELF.fetch("https://arena.test/m/c/t-evil1")).status).toBe(404);
+    await env.DB.prepare("UPDATE games SET cover_url = 'https://static-cdn.jtvnw.net/ttv-boxart/1-144x192.jpg' WHERE id = 't-evil1'").run();
+    expect(await coverUrlOf(env.DB, "t-evil1")).toBe("https://static-cdn.jtvnw.net/ttv-boxart/1-144x192.jpg");
+    expect(gameArt({ id: "t-evil1", cover_url: "https://static-cdn.jtvnw.net/x.jpg" })).toBe("/m/c/t-evil1");
+    expect(gameArt({ id: "g-lumivara", cover_url: "https://lumivaraonline.com/x.png" }, 128)).toBe("/games/lumivara-icon-128.webp");
+    expect(gameArt({ id: "g-rov" })).toBeNull();
+  });
+
+  it("ไม่มี <img> ที่โหลดปก/รูปจากโดเมนเกมตรง · CSP img-src ไม่อนุญาต Twitch/IGDB/Lumivara", () => {
+    const src = import.meta.glob(["../src/app/**/*.tsx", "../src/components/**/*.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    for (const [f, s] of Object.entries(src)) {
+      expect(s, f).not.toMatch(/src=\{[^}]*cover_url/);
+      expect(s, f).not.toMatch(/lumivaraonline\.com\/(icon|branding)/);
+    }
+    const sec = Object.values(import.meta.glob("../src/server/security.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>)[0];
+    expect(sec).not.toMatch(/img-src[^"]*(igdb|jtvnw|lumivara)/);
   });
 });
