@@ -20,6 +20,9 @@ import { ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "@/
 const PAGE = 50;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
 const READ_EVERY_MS = 5000;
+const PING_EVERY_MS = 25_000;
+/** แอปพักหลังเกินนี้ = ปิด socket (server ตัดเองหลัง 75 วิ ถ้า JS ถูกแช่แข็ง) */
+const BACKGROUND_CLOSE_MS = 60_000;
 const MAX_IMAGE_BYTES = 1024 * 1024; // ใช้ได้ทั้ง R2 และที่เก็บสำรอง
 
 interface Props {
@@ -32,7 +35,7 @@ interface Props {
   back: string;
   packs: StickerPack[];
   /** DM 1:1 (#esport-friends): คู่สนทนา + เป็นเพื่อนไหม + เวลาที่อีกฝ่ายอ่านล่าสุด (ติ๊กอ่านแล้ว) */
-  peer?: { id: string; isFriend: boolean; readAt: number | null; iBlocked: boolean } | null;
+  peer?: { id: string; isFriend: boolean; readAt: number | null; iBlocked: boolean; lastSeen?: number | null } | null;
   /** ห้องเซิร์ฟเวอร์ที่ปักไว้ในรายการแชท */
   following?: boolean;
   /** ปิดแจ้งเตือนแชทนี้ (#esport-discordlike PR-A) */
@@ -63,6 +66,17 @@ async function shrinkImage(file: File): Promise<Blob> {
     if (out && out.size <= MAX_IMAGE_BYTES) return out;
   }
   throw new Error("file_too_large");
+}
+
+/** "10 นาทีที่แล้ว" ตามภาษา UI (Intl ไม่ต้อง hardcode ข้อความ) */
+function relTime(at: number, locale: string): string {
+  const diff = Math.round((at - Date.now()) / 1000);
+  const f = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const abs = Math.abs(diff);
+  if (abs < 60) return f.format(Math.min(-1, Math.round(diff / 60)), "minute");
+  if (abs < 3600) return f.format(Math.round(diff / 60), "minute");
+  if (abs < 86400) return f.format(Math.round(diff / 3600), "hour");
+  return f.format(Math.round(diff / 86400), "day");
 }
 
 const LINK_RE = /(https?:\/\/[^\s<>"']+)/g;
@@ -127,6 +141,22 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const [voiceOpen, setVoiceOpen] = useState(false);
   const canCall = info.kind === "dm" && !info.isGroup && info.canPost;
 
+  // สถานะคู่สนทนา (#esport-call-offline): "ออนไลน์" / "เห็นล่าสุด 10 นาทีที่แล้ว" (คนที่ปิดแสดงออนไลน์ = ไม่แสดง) · ไม่นับตัวเอง
+  const othersOnline = online.filter((x) => x !== me).length;
+  const peerOn = !!peer && online.includes(peer.id);
+  const [peerSeen, setPeerSeen] = useState<number | null>(peer?.lastSeen ?? null);
+  const wasOn = useRef(false);
+  const [, setClock] = useState(0);
+  useEffect(() => {
+    if (wasOn.current && !peerOn) setPeerSeen(Date.now());
+    wasOn.current = peerOn;
+  }, [peerOn]);
+  useEffect(() => {
+    const t = setInterval(() => setClock((x) => x + 1), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  const peerStatus = peerOn ? u.onlineNow : peerSeen ? u.lastSeenAgo.replace("{t}", relTime(peerSeen, locale)) : null;
+
   const people = useMemo(() => new Map(info.people.map((p) => [p.id, p])), [info.people]);
   const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s] as const))), [packs]);
   const who = (id: string) => (id === me ? u.you : nameOf(people.get(id), id.slice(0, 6)));
@@ -144,15 +174,26 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     let stop = false;
     let retry: ReturnType<typeof setTimeout>;
     let delay = 1000;
+    // heartbeat + แอปพักหลัง (#esport-call-offline): ping ทุก 25 วิ (server ตอบเองไม่ปลุก DO) ·
+    // ซ่อนแอปเกิน 60 วิ = ปิด socket (ไม่นับออนไลน์ สายเข้าไปทาง push) · กลับมา = ต่อใหม่ทันที
+    let pinger: ReturnType<typeof setInterval> | undefined;
+    let sleepTimer: ReturnType<typeof setTimeout> | undefined;
+    let asleep = false;
     const open = () => {
+      clearTimeout(retry);
       const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/rt/${encodeURIComponent(info.room)}`);
       ws.current = s;
       s.onopen = () => {
         setStatus("");
         delay = 1000;
+        clearInterval(pinger);
+        pinger = setInterval(() => {
+          if (s.readyState === WebSocket.OPEN) s.send(JSON.stringify({ t: "ping" }));
+        }, PING_EVERY_MS);
       };
       s.onclose = (e) => {
-        if (stop) return;
+        if (ws.current === s) clearInterval(pinger);
+        if (stop || asleep || ws.current !== s) return;
         if (e.code === 4003) return setStatus("access revoked");
         setStatus("reconnecting…");
         retry = setTimeout(open, delay);
@@ -160,6 +201,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       };
       s.onmessage = (e) => {
         const m = JSON.parse(e.data) as ServerMsg;
+        if (m.t === "pong") return;
         if (m.t === "call" || m.t === "voice" || (m.t === "error" && /^(call_|peer_|no_call)/.test(m.code))) {
           bus.dispatchEvent(new CustomEvent("msg", { detail: m }));
           if (m.t !== "error") return;
@@ -188,12 +230,36 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       };
     };
     open();
-    const vis = () => markRead();
+    const vis = () => {
+      clearTimeout(sleepTimer);
+      if (document.visibilityState === "hidden") {
+        sleepTimer = setTimeout(() => {
+          asleep = true;
+          clearInterval(pinger);
+          ws.current?.close(1000, "background");
+        }, (globalThis as { __bgCloseMs?: number }).__bgCloseMs ?? BACKGROUND_CLOSE_MS); // E2E ย่นเวลาได้
+        return;
+      }
+      const cur = ws.current;
+      if (asleep || !cur || cur.readyState === WebSocket.CLOSED || cur.readyState === WebSocket.CLOSING) {
+        asleep = false;
+        delay = 1000;
+        open();
+      } else if (cur.readyState === WebSocket.OPEN) cur.send(JSON.stringify({ t: "ping" }));
+      markRead();
+    };
+    const back = () => vis();
     document.addEventListener("visibilitychange", vis);
+    window.addEventListener("online", back);
+    window.addEventListener("pageshow", back);
     return () => {
       stop = true;
       clearTimeout(retry);
+      clearTimeout(sleepTimer);
+      clearInterval(pinger);
       document.removeEventListener("visibilitychange", vis);
+      window.removeEventListener("online", back);
+      window.removeEventListener("pageshow", back);
       ws.current?.close();
     };
   }, [info.room, markRead, bus]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -318,6 +384,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         <h1 className="app-title">
           {oneToOne && peer ? <L href={`/u/${peer.id}`} style={{ color: "inherit", textDecoration: "none" }}>{info.title}</L> : info.title}
           {info.serverName && <span className="help"> · {info.serverName}</span>}
+          {oneToOne && peer && peerStatus && <span className="peer-status">{peerStatus}</span>}
         </h1>
         {canCall && (
           <>
@@ -353,9 +420,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             await fetch(`/api/push/mutes/${encodeURIComponent(info.room)}`, { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ muted: next }) });
           }}
         />
-        <span className="badge">
-          {online.length} {u.online}
-        </span>
+        {!oneToOne && (
+          <span className="badge">
+            {othersOnline} {u.online}
+          </span>
+        )}
         {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} />}
         {oneToOne && peer && (
           <span className="menu">
@@ -464,6 +533,21 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                         auto={autoTr}
                         render={(t) => <Linkified text={t} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} />}
                       />
+                    )}
+                    {m.call && (
+                      <div className="call-card">
+                        <Icon name={m.call.video ? VIDEO_ICON : "phone-off"} size={22} />
+                        <span className="grow">
+                          {mine
+                            ? m.call.status === "declined" ? u.callDeclinedOut : u.callNoAnswerOut
+                            : m.call.status === "declined" ? u.callDeclinedIn : m.call.video ? u.missedVideoCall : u.missedCall}
+                        </span>
+                        {canCall && (
+                          <button type="button" className="btn-sm" onClick={(e) => (e.stopPropagation(), call.current?.start(m.call!.video))}>
+                            <Icon name={m.call.video ? VIDEO_ICON : PHONE_ICON} size={16} /> {u.callBack}
+                          </button>
+                        )}
+                      </div>
                     )}
                     {m.sticker_id && stickers.get(m.sticker_id) && <StickerImg s={stickers.get(m.sticker_id)!} label={u.stickerReplay} />}
                     {m.attachments.map((k) => {

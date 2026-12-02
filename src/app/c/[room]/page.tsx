@@ -7,6 +7,7 @@ import { roomInfo } from "@/server/services/directory";
 import { relationWith } from "@/server/services/friends";
 import { listStickerPacks } from "@/server/services/stickers";
 import { isMuted } from "@/server/services/push";
+import { lastSeenOf } from "@/server/services/presence";
 import { MainNav } from "@/components/MainNav";
 import { ChatPane } from "./ChatPane";
 import { ChatRoomClient } from "./ChatRoomClient";
@@ -22,11 +23,11 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
   if (!info) notFound();
   const packs = await listStickerPacks(ctx);
   // DM 1:1: คู่สนทนา + สถานะเพื่อน + เวลาอ่านล่าสุด (ติ๊กอ่านแล้ว)
-  let peer: { id: string; isFriend: boolean; readAt: number | null; iBlocked: boolean } | null = null;
+  let peer: { id: string; isFriend: boolean; readAt: number | null; iBlocked: boolean; lastSeen: number | null } | null = null;
   const other = info.kind === "dm" && !info.isGroup ? info.people.find((p) => p.id !== me.id) : undefined;
   if (other) {
-    const [rel, readAt, blocks] = await Promise.all([relationWith(ctx, other.id).catch(() => null), peerReadAt(ctx, room), listMyBlocks(ctx)]);
-    peer = { id: other.id, isFriend: rel?.relation === "friends", readAt, iBlocked: blocks.some((b) => b.blocked_id === other.id) };
+    const [rel, readAt, blocks, lastSeen] = await Promise.all([relationWith(ctx, other.id).catch(() => null), peerReadAt(ctx, room), listMyBlocks(ctx), lastSeenOf(ctx.db, other.id)]);
+    peer = { id: other.id, isFriend: rel?.relation === "friends", readAt, iBlocked: blocks.some((b) => b.blocked_id === other.id), lastSeen };
   }
   // แท็บเล็ต ≥768: รายการแชท + ห้อง · คอม ≥1024: + แถบเมนูซ้าย · ≥1440: + แผงรายละเอียด (ใน ChatRoomClient)
   return (

@@ -124,18 +124,82 @@ describe("โทร 1:1 (DM) — signaling ผ่าน WebSocket เดิม",
     cb.ws.close();
   });
 
-  it("ปลายสายออฟไลน์ / สายซ้อน → error", async () => {
+  it("ปลายสายไม่ได้เปิดห้อง → สายยังเรียก (ringing here=false) · เปิดห้องตามมา = เด้งหน้ารับสาย · สายซ้อน → call_busy", async () => {
     const { a, b, room } = await pair();
     const ca = await connect(a, room);
     ca.send({ t: "call", action: "invite", callId: "x1", video: false });
-    expect((await ca.waitFor("error")).code).toBe("peer_offline");
+    expect(await ca.waitFor("call", (m) => m.action === "ringing")).toMatchObject({ here: false, push: false });
+    // หน้าอื่นในแอปเห็นสายเข้า
+    const inc = (await (await SELF.fetch(`${ORIGIN}/api/calls/incoming`, { headers: await headers(b) })).json()) as { calls: { room: string; call_id: string }[] };
+    expect(inc.calls).toEqual([expect.objectContaining({ room, call_id: "x1" })]);
+    // คนอื่นไม่เห็น
+    expect(((await (await SELF.fetch(`${ORIGIN}/api/calls/incoming`, { headers: await headers(a) })).json()) as { calls: unknown[] }).calls).toEqual([]);
     const cb = await connect(b, room);
-    ca.send({ t: "call", action: "invite", callId: "x2", video: false });
-    await cb.waitFor("call", (m) => m.action === "invite");
+    expect(cb.msgs.find((m) => m.t === "call" && m.action === "invite")).toMatchObject({ callId: "x1", from: a });
+    await ca.waitFor("call", (m) => m.action === "ringing" && "here" in m && m.here);
     cb.send({ t: "call", action: "invite", callId: "x3", video: false });
     expect((await cb.waitFor("error")).code).toBe("call_busy");
+    cb.send({ t: "call", action: "accept", callId: "x1" });
+    await ca.waitFor("call", (m) => m.action === "accept");
+    expect(((await (await SELF.fetch(`${ORIGIN}/api/calls/incoming`, { headers: await headers(b) })).json()) as { calls: unknown[] }).calls).toEqual([]);
     ca.ws.close();
     cb.ws.close();
+  });
+
+  it("ไม่มีผู้รับ/ปฏิเสธ = การ์ดสายที่ไม่ได้รับในแชททั้งสองฝั่ง", async () => {
+    const { a, b, room } = await pair();
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "m1", video: true });
+    await ca.waitFor("call", (m) => m.action === "ringing");
+    ca.send({ t: "call", action: "hangup", callId: "m1", reason: "no_answer" });
+    const card = await ca.waitFor("message", (m) => !!m.message.call);
+    expect(card.message).toMatchObject({ author_id: a, content: null, call: { status: "no_answer", video: true } });
+    const cb = await connect(b, room);
+    expect(cb.msgs.find((m) => m.t === "hello")).toMatchObject({ history: expect.arrayContaining([expect.objectContaining({ call: { status: "no_answer", video: true } })]) });
+    expect(cb.msgs.some((m) => m.t === "call" && m.action === "invite")).toBe(false); // สายจบแล้ว ไม่เด้ง
+    ca.send({ t: "call", action: "invite", callId: "m2", video: false });
+    await cb.waitFor("call", (m) => m.action === "invite" && m.callId === "m2");
+    cb.send({ t: "call", action: "decline", callId: "m2" });
+    expect((await ca.waitFor("message", (m) => m.message.call?.status === "declined")).message.call).toEqual({ status: "declined", video: false });
+    ca.ws.close();
+    cb.ws.close();
+  });
+
+  it("แอปพักหลัง (socket ไม่ ping เกิน 75 วิ) = ไม่นับออนไลน์ · สายไม่ส่งไป socket ที่ตายแล้ว", async () => {
+    const { a, b, room } = await pair();
+    const cb = await connect(b, room);
+    const ca = await connect(a, room);
+    expect(ca.msgs.find((m) => m.t === "hello")).toMatchObject({ online: expect.arrayContaining([a, b]) });
+    const stub = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(room));
+    await runInDurableObject(stub, (_inst, state) => {
+      for (const ws of state.getWebSockets(b)) ws.serializeAttachment({ ...(ws.deserializeAttachment() as object), at: Date.now() - 200_000 });
+    });
+    ca.send({ t: "call", action: "invite", callId: "s1", video: false });
+    expect(await ca.waitFor("call", (m) => m.action === "ringing")).toMatchObject({ here: false });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(cb.msgs.some((m) => m.t === "call" && m.action === "invite")).toBe(false);
+    // ส่งข้อความ/ping แล้วกลับมามีชีวิต
+    cb.send({ t: "typing" });
+    await new Promise((r) => setTimeout(r, 50));
+    const c2 = await connect(a, room);
+    expect(c2.msgs.find((m) => m.t === "hello")).toMatchObject({ online: expect.arrayContaining([b]) });
+    ca.send({ t: "call", action: "hangup", callId: "s1" });
+    ca.ws.close();
+    cb.ws.close();
+    c2.ws.close();
+  });
+
+  it("ping ตอบอัตโนมัติ (ไม่ปลุก DO) · เห็นล่าสุดเคารพการปิดแสดงออนไลน์", async () => {
+    const { a, b, room } = await pair();
+    const ca = await connect(a, room);
+    ca.send({ t: "ping" });
+    await ca.waitFor("pong");
+    const { lastSeenOf } = await import("../src/server/services/presence");
+    expect(await lastSeenOf(env.DB, a)).toBeGreaterThan(Date.now() - 60_000);
+    expect(await lastSeenOf(env.DB, b)).toBeNull(); // ยังไม่เคยเปิดแชท
+    await env.DB.prepare("UPDATE profiles SET show_online = 0 WHERE id = ?").bind(a).run();
+    expect(await lastSeenOf(env.DB, a)).toBeNull();
+    ca.ws.close();
   });
 
   it("ICE: ตั้ง TURN แล้ว → STUN + TURN ของ Cloudflare (credential อายุสั้น) · ไม่ตั้ง → STUN อย่างเดียว", async () => {
