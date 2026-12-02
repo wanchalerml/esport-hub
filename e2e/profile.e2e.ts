@@ -11,9 +11,9 @@ for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", {
       await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
       const page = await ctx.newPage();
       await page.goto("/settings");
-      await expect(page.locator(".settings-nav .settings-link")).toHaveCount(7);
-      await page.locator('.settings-nav a[href="/settings/profile"]').first().click();
-      await page.waitForURL("**/settings/profile");
+      // โปรไฟล์อยู่บนสุดของหน้า Settings (#esport-profile-2) · รายการหัวข้ออื่นอยู่ด้านล่าง
+      await expect(page.locator("button.avatar-btn")).toBeVisible();
+      await expect(page.locator(".settings-more .settings-link")).toHaveCount(viewport.width >= 1024 ? 6 : 6);
       await expect(page.locator(".settings-nav.rail")).toBeVisible({ visible: viewport.width >= 1024 });
       const bio = `bio ${locale} ${size}`;
       await page.fill("textarea[name=bio]", bio);
