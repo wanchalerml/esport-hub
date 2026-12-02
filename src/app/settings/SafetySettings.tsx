@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { SOURCE_URL } from "@/lib/source";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 
@@ -56,7 +57,7 @@ export function SafetySettings({ u }: { u: UI }) {
           </div>
         </details>
         <p className="help" style={{ margin: 0 }}>
-          <a href="/privacy">{u.privacy}</a> · <a href="/terms">{u.terms}</a> · <a href="/guidelines">{u.guidelines}</a> ({u.draftLegal})
+          <a href="/privacy">{u.privacy}</a> · <a href="/terms">{u.terms}</a> · <a href="/guidelines">{u.guidelines}</a> ({u.draftLegal}) · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
         </p>
       </section>
     </>

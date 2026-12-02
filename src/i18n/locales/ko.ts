@@ -428,6 +428,8 @@ export const u: UI = {
   screenDesktopOnly: "화면 공유는 컴퓨터에서 할 수 있어요 (휴대폰은 시청 가능)",
   fullscreen: "전체 화면",
   sharingScreen: "화면 공유 중",
+  // ───── #open-source-todo (AGPL-3.0 ข้อ 13) ─────
+  sourceCode: "소스 코드 (AGPL-3.0)",
   selectChat: "목록에서 채팅을 선택해 대화를 시작하세요",
   stickerSearch: "스티커 검색",
   stickerRecent: "최근 사용",

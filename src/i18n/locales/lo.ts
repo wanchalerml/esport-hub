@@ -428,6 +428,8 @@ export const u: UI = {
   screenDesktopOnly: "ແບ່ງປັນໜ້າຈໍໄດ້ຈາກຄອມພິວເຕີ (ມືຖືເບິ່ງໄດ້ປົກກະຕິ)",
   fullscreen: "ເຕັມຈໍ",
   sharingScreen: "ກຳລັງແບ່ງປັນໜ້າຈໍ",
+  // ───── #open-source-todo (AGPL-3.0 ข้อ 13) ─────
+  sourceCode: "ຊອສໂຄດ (AGPL-3.0)",
   selectChat: "ເລືອກແຊັດຈາກລາຍການເພື່ອເລີ່ມລົມ",
   stickerSearch: "ຊອກຫາສະຕິກເກີ",
   stickerRecent: "ໃຊ້ຫຼ້າສຸດ",

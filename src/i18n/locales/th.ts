@@ -427,6 +427,8 @@ export const u = {
   screenDesktopOnly: "แชร์จอได้จากคอมพิวเตอร์ (มือถือดูจอคนอื่นได้ปกติ)",
   fullscreen: "เต็มจอ",
   sharingScreen: "กำลังแชร์จอ",
+  // ───── #open-source-todo (AGPL-3.0 ข้อ 13) ─────
+  sourceCode: "ซอร์สโค้ด (AGPL-3.0)",
   selectChat: "เลือกแชทจากรายการเพื่อเริ่มคุย",
   stickerSearch: "ค้นหาสติกเกอร์",
   stickerRecent: "ใช้ล่าสุด",

@@ -426,6 +426,8 @@ export const u: UI = {
   screenDesktopOnly: "Screen sharing works from a computer (phones can still watch)",
   fullscreen: "Full screen",
   sharingScreen: "Sharing your screen",
+  // ───── #open-source-todo (AGPL-3.0 ข้อ 13) ─────
+  sourceCode: "Source code (AGPL-3.0)",
   selectChat: "Pick a chat from the list to start talking",
   stickerSearch: "Search stickers",
   stickerRecent: "Recent",
