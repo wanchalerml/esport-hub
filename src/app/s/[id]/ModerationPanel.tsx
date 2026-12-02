@@ -9,7 +9,7 @@ interface Props {
   filterOn: boolean;
   bans: { user_id: string; name: string | null; reason: string | null; created_at: number }[];
   log: { id: string; action: string; actor: string | null; target: string | null; target_ref: string | null; reason: string | null; created_at: number }[];
-  channels: { id: string; name: string; nsfw: boolean }[];
+  channels: { id: string; name: string; nsfw: boolean; allowFiles: boolean }[];
 }
 
 /** การดูแลเซิร์ฟเวอร์ (owner/admin): ตัวกรองคำหยาบ · ห้อง 18+ · ผู้ถูกแบน · log การกระทำ */
@@ -44,6 +44,25 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
                 }}
               >
                 #{c.name} {c.nsfw ? "18+" : ""}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          {/* #esport-files: เจ้าของ/แอดมินปิดแนบไฟล์รายห้อง */}
+          <strong style={{ fontSize: 14 }}>{u.allowFilesToggle}</strong>
+          <div className="inline" style={{ marginTop: 6 }}>
+            {channels.map((c) => (
+              <button
+                key={c.id}
+                className={c.allowFiles ? "btn-sm" : "btn-sm danger"}
+                aria-pressed={c.allowFiles}
+                onClick={async () => {
+                  await api(`/api/channels/${c.id}`, { method: "PATCH", body: JSON.stringify({ allow_files: !c.allowFiles }) });
+                  reload();
+                }}
+              >
+                <Icon name={c.allowFiles ? "paperclip" : "file-x"} size={16} /> #{c.name} {c.allowFiles ? u.filesOn : u.filesOff}
               </button>
             ))}
           </div>

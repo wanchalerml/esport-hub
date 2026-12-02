@@ -5,6 +5,7 @@ import { all, first } from "../db";
 import { notFound } from "../errors";
 import { FREE_DAILY_REQUESTS, accountUsage, utcDay } from "../usage";
 import { aiUsageToday } from "../translate/core";
+import { fileLimits, filesAllowedIn, mayReceiveFile, storageReport } from "./files";
 
 export interface PersonLite {
   id: string;
@@ -62,6 +63,15 @@ export interface RoomInfo {
   nsfw: boolean;
   /** รูปแนบใช้ URL สุ่ม /m/ (MEDIA_CAPABILITY_URLS) */
   capabilityMedia: boolean;
+  /** ไฟล์แนบ (#esport-files): ห้องนี้เปิดให้แนบไฟล์ไหม · ขนาดสูงสุด · อายุไฟล์ (วัน) */
+  files: { allowed: boolean; maxBytes: number; ttlDays: number };
+  /** ผู้ดูเป็นผู้เยาว์: ไฟล์จากคนเหล่านี้ (ไม่ใช่เพื่อน/ไม่อยู่เซิร์ฟเวอร์เดียวกัน) ถูกซ่อน */
+  filesHiddenFrom: string[];
+}
+
+function filesInfo(ctx: Ctx, allowed: boolean) {
+  const l = fileLimits(ctx.env);
+  return { allowed, maxBytes: l.maxBytes, ttlDays: Math.round(l.ttlMs / 86_400_000) };
 }
 
 export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
@@ -92,6 +102,8 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
       trusted: people.map((p) => p.id),
       nsfw: !!a.nsfw,
       capabilityMedia: ctx.env.MEDIA_CAPABILITY_URLS === "1",
+      files: filesInfo(ctx, await filesAllowedIn(ctx.db, "channel", a.id)),
+      filesHiddenFrom: [],
     };
   }
   const uid = requireUser(ctx);
@@ -122,7 +134,16 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
     trusted: [uid, ...trusted.map((x) => x.id)],
     nsfw: false,
     capabilityMedia: ctx.env.MEDIA_CAPABILITY_URLS === "1",
+    files: filesInfo(ctx, true),
+    filesHiddenFrom: await hiddenFileAuthors(ctx, uid, others.map((p) => p.id)),
   };
+}
+
+async function hiddenFileAuthors(ctx: Ctx, uid: string, ids: string[]): Promise<string[]> {
+  if (!(await isTeen(ctx))) return [];
+  const out: string[] = [];
+  for (const id of ids.slice(0, 50)) if (!(await mayReceiveFile(ctx, uid, id))) out.push(id);
+  return out;
 }
 
 async function isTeen(ctx: Ctx): Promise<boolean> {
@@ -156,5 +177,7 @@ export async function usageReport(ctx: Ctx) {
     account: await accountUsage(ctx.env, ctx.now()),
     // #esport-translate: neurons ของ Workers AI วันนี้ (ประมาณการจากการแปลของแอปนี้ · โควตาฟรีใช้ร่วมทั้งบัญชี)
     ai: await aiUsageToday(ctx.db, ctx.now()),
+    // #esport-files: พื้นที่ไฟล์แนบใน DO ทั้งบัญชี (ประมาณการ) เทียบโควตาฟรี 5 GB
+    files: await storageReport(ctx.db),
   };
 }
