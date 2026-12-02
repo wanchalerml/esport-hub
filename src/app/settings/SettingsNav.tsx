@@ -11,7 +11,6 @@ export function SettingsNav({ u, active, rail }: { u: UI; active?: SettingsSecti
         <L key={s.key} href={`/settings/${s.key}`} className={s.key === active ? "settings-link on" : "settings-link"} aria-current={s.key === active ? "page" : undefined}>
           <Icon name={s.icon} size={20} />
           <span className="grow">{u[s.label]}</span>
-          {!rail && <Icon name="arrow-left" size={18} className="chev" />}
         </L>
       ))}
     </nav>

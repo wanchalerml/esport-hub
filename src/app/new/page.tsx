@@ -21,7 +21,7 @@ export default async function NewChatPage() {
           <span className="avatar-icon" aria-hidden><Icon name="users" size={18} /></span>
           <strong className="grow">{u.newGroup}</strong>
         </L>
-        <L href="/friends" className="chatrow">
+        <L href="/friends/add" className="chatrow">
           <span className="avatar-icon" aria-hidden><Icon name="user-plus" size={18} /></span>
           <strong className="grow">{u.addFriend}</strong>
         </L>
