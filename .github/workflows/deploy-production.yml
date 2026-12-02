@@ -1,8 +1,13 @@
-# Deploy production → arena.aaiixz.com (Kelvin กดเองเท่านั้น · ต้องพิมพ์ยืนยันชื่อโดเมน · รันได้จาก main เท่านั้น)
+# Deploy production → arena.aaiixz.com · อัตโนมัติทุก push/merge เข้า main (Kelvin 2 ธ.ค. 2569 "ทำให้ deploy อัตโนมัติเหมือน platform อื่น")
+# ยกเว้นแก้แค่ docs/** หรือ *.md · กดเองยังได้ (Run workflow + พิมพ์ arena.aaiixz.com · เลือก cron off ได้)
+# งานเส้นเงิน (arena-premium ฯลฯ) ต้อง #review KOOL + Kelvin #อนุญาต ก่อน merge เพราะ merge = ขึ้น production ทันที
 # ครั้งแรก: สร้าง D1 aaiixz-arena เอง (ถ้ายังไม่มี) + ผูก Custom Domain — Cloudflare สร้าง DNS record เฉพาะ arena.aaiixz.com (ไม่แตะ record อื่น)
 # Workers Free เท่านั้น · token อยู่ใน GitHub secrets (ห้ามใส่ในโค้ด)
 name: Deploy production (arena.aaiixz.com)
 on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
     inputs:
       confirm:
@@ -18,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: inputs.confirm == 'arena.aaiixz.com' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm == 'arena.aaiixz.com')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:

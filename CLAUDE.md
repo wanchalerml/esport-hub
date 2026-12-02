@@ -29,5 +29,5 @@ Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare
 | build Worker | `pnpm build:cf` |
 | รันในเครื่องแบบ Workers จริง | `npx wrangler d1 migrations apply esport-hub --local` แล้ว `pnpm preview` |
 | deploy preview | push → GitHub Actions `deploy-preview.yml` (ต้องมี secret) |
-| deploy production (arena.aaiixz.com) | กดเอง: Actions → `deploy-production.yml` + พิมพ์ยืนยัน |
+| deploy production (arena.aaiixz.com) | อัตโนมัติเมื่อ merge/push เข้า main (`deploy-production.yml` · ยกเว้น docs/*.md) · เส้นเงินต้อง #review + #อนุญาต ก่อน merge · กดเองได้ (Run workflow + พิมพ์ยืนยัน) |
 | ไอคอน PWA | `python3 scripts/make-icons.py` |
