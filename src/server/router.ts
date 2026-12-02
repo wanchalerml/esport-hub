@@ -54,7 +54,7 @@ import { preflight, withSecurity } from "./security";
 import * as PS from "./services/profile-settings";
 import * as Push from "./services/push";
 import * as Files from "./services/files";
-import { FILE_TYPES } from "./files/detect";
+import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
 interface Route {
@@ -87,7 +87,7 @@ const DO_ERRORS: Record<string, number> = {
   room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429, announcements_only: 403,
   timed_out: 403, blocked_link: 422, new_account_media: 403, new_account_files: 403,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
-  too_many_attachments: 422, file_too_large: 413, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
+  too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
 };
 async function viaDo<T>(p: Promise<T>): Promise<T> {
   try {
@@ -306,6 +306,16 @@ on("DELETE", "/api/friends/:uid", async (st, _r, p) => (await F.unfriend(st.ctx,
 on("POST", "/api/friends/link/rotate", async (st) => json(await F.rotateFriendLink(st.ctx)));
 on("PUT", "/api/friends/link", async (st, req) => json(await F.setFriendLinkEnabled(st.ctx, (await body<{ enabled: boolean }>(req)).enabled === true)));
 // #esport-translate: แปลข้อความ (ตรวจสิทธิ์อ่านห้อง → DO แปล+cache) · ภาษาปลายทาง = ภาษา UI ของผู้อ่าน
+// ถอดเสียงเป็นข้อความ (#esport-voice-transcribe-on): กดเอง · สมาชิกห้อง + มีสิทธิ์รับไฟล์ของผู้ส่ง (ผู้เยาว์/คนแปลกหน้า)
+on("POST", "/api/rooms/:room/transcribe", async (st, req, p, env) => {
+  const uid = await requireActive(st.ctx);
+  const a = await requireRoom(st.ctx, decodeURIComponent(p.room));
+  const key = String((await body<{ key?: string }>(req)).key ?? "");
+  const [head, kind, id, author] = key.split("/");
+  if (head !== "file" || `${kind}:${id}` !== a.room || !author || key.includes("..")) throw notFound();
+  if (!(await Files.mayReceiveFile(st.ctx, uid, author))) throw forbidden("file_hidden");
+  return json(await viaDo(stub(env, a.room).transcribeFile(a.room, uid, key)));
+});
 on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
   const uid = requireUser(st.ctx);
   const room = decodeURIComponent(p.room);
@@ -435,16 +445,29 @@ on("POST", "/api/files", async (st, req, _p, env) => {
   const q = new URL(req.url).searchParams;
   const a = await requireRoom(st.ctx, q.get("room") ?? "");
   if (!a.canPost) throw forbidden("blocked");
-  if (!(await Files.filesAllowedIn(st.ctx.db, a.kind, a.id))) throw forbidden("files_disabled");
+  // ข้อความเสียง (#esport-voice-msg) = ส่งได้ทุกห้องที่พิมพ์ได้ (ไม่ผูกกับสวิตช์แนบไฟล์ของห้อง) · กฎอื่นเหมือนไฟล์ทุกข้อ
+  const voice = q.get("voice") === "1";
+  if (!voice && !(await Files.filesAllowedIn(st.ctx.db, a.kind, a.id))) throw forbidden("files_disabled");
   if (await isNewAccount(st.ctx, uid)) throw new AppError("new_account_files", 403);
   const lim = Files.fileLimits(env);
   if (Number(req.headers.get("Content-Length") ?? "0") > lim.maxBytes) throw new AppError("file_too_large", 413);
   const buf = await req.arrayBuffer();
   if (buf.byteLength === 0 || buf.byteLength > lim.maxBytes) throw new AppError("file_too_large", 413);
-  const vet = await Files.vetFile(st.ctx, q.get("name") ?? "file", new Uint8Array(buf));
+  let vet: { ext: string; name: string };
+  let voiceMeta: { dur: number; wave: string } | undefined;
+  if (voice) {
+    const ext = detectVoice(new Uint8Array(buf));
+    if (!ext) throw new AppError("file_type_not_allowed", 415);
+    const dur = Math.round(Number(q.get("dur")));
+    if (!Number.isFinite(dur) || dur < 1000 || dur > 302_000) throw new AppError("voice_length_invalid", 422);
+    const wave = String(q.get("wave") ?? "");
+    if (!/^[A-Za-z0-9_-]{0,96}$/.test(wave)) throw new AppError("invalid_wave", 422);
+    vet = { ext, name: `voice.${ext}` };
+    voiceMeta = { dur, wave };
+  } else vet = await Files.vetFile(st.ctx, q.get("name") ?? "file", new Uint8Array(buf));
   if (!(await Files.reserveDaily(st.ctx, uid, buf.byteLength))) throw new AppError("file_daily_limit", 429);
   const key = `file/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${vet.ext}`;
-  const meta = await viaDo(stub(env, a.room).putFile(a.room, key, { author: uid, name: vet.name, ext: vet.ext, ttlMs: lim.ttlMs }, buf));
+  const meta = await viaDo(stub(env, a.room).putFile(a.room, key, { author: uid, name: vet.name, ext: vet.ext, ttlMs: lim.ttlMs, voice: voiceMeta }, buf));
   return json(meta, 201);
 });
 // ดาวน์โหลด: เฉพาะสมาชิกห้อง · ผู้เยาว์รับเฉพาะจากคนรู้จัก · attachment + nosniff + CSP sandbox (ไม่ render ในหน้าเว็บ)
@@ -460,7 +483,7 @@ on("GET", "/api/files/:key+", async (st, _req, p, env) => {
   const ascii = f.meta.name.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
   return new Response(f.data, {
     headers: {
-      "Content-Type": FILE_TYPES[f.meta.ext as keyof typeof FILE_TYPES] ?? "application/octet-stream",
+      "Content-Type": FILE_TYPES[f.meta.ext as keyof typeof FILE_TYPES] ?? VOICE_TYPES[f.meta.ext as keyof typeof VOICE_TYPES] ?? "application/octet-stream",
       "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(f.meta.name)}`,
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "sandbox; default-src 'none'",

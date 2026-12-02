@@ -15,6 +15,7 @@ import { utcDay } from "@/server/usage";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
 import { deliver, messageRecipients, PUSH_BUDGET, pushKeys } from "@/server/services/push";
+import { STT_SHARE, STT_USER_SECONDS, runWhisper, sttNeurons } from "@/server/translate/stt";
 import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
 import { hasPushDevice } from "@/server/services/presence";
 import { timeDb } from "@/server/timing";
@@ -127,6 +128,11 @@ export class ChatRoom extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS voice (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, joined_at INTEGER NOT NULL, tracks TEXT NOT NULL DEFAULT '[]');
       CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL);
     `);
+    // ข้อความเสียง (#esport-voice-msg): ความยาว + คลื่นเสียง + ผลถอดความ (cache ต่อคลิป ลบพร้อมคลิป)
+    const fcols = this.sql.exec<{ name: string }>("PRAGMA table_info(files)").toArray().map((c) => c.name);
+    if (!fcols.includes("dur")) this.sql.exec("ALTER TABLE files ADD COLUMN dur INTEGER");
+    if (!fcols.includes("wave")) this.sql.exec("ALTER TABLE files ADD COLUMN wave TEXT");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS transcripts (key TEXT PRIMARY KEY, text TEXT NOT NULL, created_at INTEGER NOT NULL)");
     // การ์ดสายที่ไม่ได้รับ (#esport-call-offline)
     if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "call")) {
       this.sql.exec("ALTER TABLE messages ADD COLUMN call TEXT");
@@ -403,7 +409,24 @@ export class ChatRoom extends DurableObject<Env> {
     this.broadcast({ t: "message", message: m });
     this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_message_at', ?)", String(now));
     // รายการแชทแบบ WhatsApp (#esport-friends): ข้อความล่าสุดตัดสั้น เขียน D1 พร้อม last_message_at
-    const preview = safeContent ? safeContent.replace(/\s+/g, " ").slice(0, 80) : attachments.length ? "📷" : input.sticker_id ? "🙂" : "";
+    // รายการแชท: "🎤 0:12" (เสียง) · "📎 ชื่อไฟล์" (ไฟล์) · "📷" (รูป)
+    const voiceDur = attachments.length ? this.fileMetas(attachments).find((f) => f.voice)?.voice?.dur : undefined;
+    const fileName = attachments.length ? this.fileMetas(attachments).find((f) => !f.voice)?.name : undefined;
+    const clock = (ms: number) => {
+      const s = Math.max(1, Math.round(ms / 1000));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    };
+    const preview = safeContent
+      ? safeContent.replace(/\s+/g, " ").slice(0, 80)
+      : voiceDur
+        ? `🎤 ${clock(voiceDur)}`
+        : fileName
+          ? `📎 ${fileName.slice(0, 60)}`
+          : attachments.length
+            ? "📷"
+            : input.sticker_id
+              ? "🙂"
+              : "";
     this.setLastPreview({ id, author: userId, text: preview });
     // นับข้อความต่อเกม (#esport-p3): สะสมใน DO แล้วเขียน D1 ครั้งเดียวตอน alarm
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
@@ -538,7 +561,7 @@ export class ChatRoom extends DurableObject<Env> {
 
   // ───────── ไฟล์ทั่วไป (#esport-files) — เก็บเป็น chunk ≤ 1 MB (ค่าใน DO SQLite ≤ 2 MB) · ผู้เรียก (router) ตรวจสิทธิ์+ชนิดไฟล์แล้ว ─────────
 
-  async putFile(room: string, key: string, meta: { author: string; name: string; ext: string; ttlMs: number }, data: ArrayBuffer): Promise<FileMeta> {
+  async putFile(room: string, key: string, meta: { author: string; name: string; ext: string; ttlMs: number; voice?: { dur: number; wave: string } }, data: ArrayBuffer): Promise<FileMeta> {
     this.ensureRoom(room);
     const [, kind, id, author] = key.split("/");
     if (`${kind}:${id}` !== room || author !== meta.author) throw new Error("invalid_attachment");
@@ -547,8 +570,8 @@ export class ChatRoom extends DurableObject<Env> {
     for (let i = 0; i < n; i++) this.sql.exec("INSERT INTO file_chunks (key, idx, data) VALUES (?, ?, ?)", key, i, data.slice(i * CHUNK, (i + 1) * CHUNK));
     const now = Date.now();
     this.sql.exec(
-      "INSERT INTO files (key, author, name, ext, size, chunks, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-      key, meta.author, meta.name, meta.ext, data.byteLength, n, now, now + meta.ttlMs,
+      "INSERT INTO files (key, author, name, ext, size, chunks, created_at, expires_at, dur, wave) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      key, meta.author, meta.name, meta.ext, data.byteLength, n, now, now + meta.ttlMs, meta.voice?.dur ?? null, meta.voice?.wave ?? null,
     );
     await this.scheduleFlush(); // ใช้ alarm เดิมเก็บกวาดไฟล์หมดอายุ
     return this.fileMetas([key])[0];
@@ -576,9 +599,17 @@ export class ChatRoom extends DurableObject<Env> {
     const now = Date.now();
     return keys
       .filter((k) => k.startsWith("file/"))
-      .map((k) => this.sql.exec<{ key: string; name: string; ext: string; size: number; expires_at: number; gone: number }>("SELECT key, name, ext, size, expires_at, gone FROM files WHERE key = ?", k).toArray()[0])
+      .map((k) => this.sql.exec<{ key: string; name: string; ext: string; size: number; expires_at: number; gone: number; dur: number | null; wave: string | null }>("SELECT key, name, ext, size, expires_at, gone, dur, wave FROM files WHERE key = ?", k).toArray()[0])
       .filter(Boolean)
-      .map((f) => ({ key: f.key, name: f.name, ext: f.ext, size: f.size, expires_at: f.expires_at, gone: f.gone === 1 || f.expires_at <= now }));
+      .map((f) => ({
+        key: f.key,
+        name: f.name,
+        ext: f.ext,
+        size: f.size,
+        expires_at: f.expires_at,
+        gone: f.gone === 1 || f.expires_at <= now,
+        ...(f.dur ? { voice: { dur: f.dur, wave: f.wave ?? "" } } : {}),
+      }));
   }
 
   /** ลบเนื้อไฟล์ (คงชื่อ/ขนาดไว้ให้การ์ดบอกว่าหมดอายุ) + ลดตัวนับพื้นที่ทั้งบัญชี */
@@ -589,6 +620,7 @@ export class ChatRoom extends DurableObject<Env> {
       const f = this.sql.exec<{ size: number; gone: number }>("SELECT size, gone FROM files WHERE key = ?", k).toArray()[0];
       if (!f || f.gone) continue;
       this.sql.exec("DELETE FROM file_chunks WHERE key = ?", k);
+      this.sql.exec("DELETE FROM transcripts WHERE key = ?", k); // ผลถอดความลบพร้อมคลิป
       this.sql.exec("UPDATE files SET gone = 1 WHERE key = ?", k);
       bytes += f.size;
       n++;
@@ -662,6 +694,35 @@ export class ChatRoom extends DurableObject<Env> {
       db.prepare("INSERT INTO translate_user_daily (day, user_id, n) VALUES (?, ?, 1) ON CONFLICT (day, user_id) DO UPDATE SET n = n + 1").bind(day, userId),
     ]);
     return { text, source, cached: false };
+  }
+
+  /**
+   * ถอดเสียงเป็นข้อความ (#esport-voice-transcribe-on): กดเองเท่านั้น · ถอดครั้งเดียวต่อคลิป ทุกคนในห้องใช้ผลร่วม
+   * โควตา: ถอดเสียง ≤ 40% ของ Workers AI ฟรีต่อวัน (เก็บที่เหลือให้แปลภาษา) + ≤ 10 นาทีเสียง/คน/วัน · ผ่านตัวกรองคำเดิม
+   * ผู้เรียก (Worker) ตรวจสิทธิ์ห้อง + สิทธิ์รับไฟล์ (ผู้เยาว์/คนแปลกหน้า) แล้ว
+   */
+  async transcribeFile(room: string, userId: string, key: string): Promise<{ text: string; cached: boolean }> {
+    this.ensureRoom(room);
+    const hit = this.sql.exec<{ text: string }>("SELECT text FROM transcripts WHERE key = ?", key).toArray()[0];
+    if (hit) return { text: hit.text, cached: true };
+    const f = await this.getFile(key);
+    if (!f || !f.meta.voice) throw new Error("file_expired");
+    const seconds = Math.ceil(f.meta.voice.dur / 1000);
+    const db = this.env.DB;
+    const usage = await aiUsageToday(db);
+    const stt = (await db.prepare("SELECT stt_neurons AS n FROM ai_usage_daily WHERE day = ?").bind(usage.day).first<{ n: number }>())?.n ?? 0;
+    const cost = sttNeurons(seconds);
+    if (usage.neurons + cost > usage.limit || stt + cost > usage.limit * STT_SHARE) throw new Error("transcribe_quota");
+    const mine = (await db.prepare("SELECT seconds FROM stt_user_daily WHERE day = ? AND user_id = ?").bind(usage.day, userId).first<{ seconds: number }>())?.seconds ?? 0;
+    if (mine + seconds > STT_USER_SECONDS) throw new Error("transcribe_user_limit");
+    const raw = await runWhisper(this.env, f.data);
+    const text = raw.trim() ? await this.screen(raw.trim().slice(0, 4000), true).catch(() => raw.replace(/https?:\/\/\S+/g, "***")) : "";
+    this.sql.exec("INSERT OR REPLACE INTO transcripts (key, text, created_at) VALUES (?, ?, ?)", key, text, Date.now());
+    await db.batch([
+      db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests, stt_neurons) VALUES (?1, ?2, 1, ?2) ON CONFLICT (day) DO UPDATE SET neurons = neurons + ?2, requests = requests + 1, stt_neurons = stt_neurons + ?2").bind(usage.day, cost),
+      db.prepare("INSERT INTO stt_user_daily (day, user_id, seconds) VALUES (?, ?, ?) ON CONFLICT (day, user_id) DO UPDATE SET seconds = seconds + excluded.seconds").bind(usage.day, userId, seconds),
+    ]);
+    return { text, cached: false };
   }
 
   async purgeAuthor(userId: string): Promise<number> {

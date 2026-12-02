@@ -1,7 +1,7 @@
 # ชุดเอกสารส่งทนาย — AaiixZ Arena
 
 > **ร่าง ไม่ใช่ฉบับจริง** · ยังไม่เปิดให้บริการ · เอกสารนี้ใช้ขอความเห็นทางกฎหมายเท่านั้น ห้ามเผยแพร่เป็นข้อกำหนด/นโยบายฉบับจริง
-> สร้างจากโค้ด: commit `f317e08` · 2026-12-02 · เวอร์ชันกฎหมาย `draft-2026-12-01-r3` · ยินยอมผู้ปกครอง `draft-2026-12-01-arena`
+> สร้างจากโค้ด: commit `a58b3af` · 2026-12-02 · เวอร์ชันกฎหมาย `draft-2026-12-01-r3` · ยินยอมผู้ปกครอง `draft-2026-12-01-arena`
 > ไม่มี secret/token/ข้อมูลผู้ใช้จริงในไฟล์นี้ · ข้อความในหัวข้อ 3 คัดลอกจากโค้ดคำต่อคำด้วย `node scripts/legal-pack.mjs` (ทีมพัฒนาไม่ได้เรียบเรียงใหม่)
 
 **วิธีอ่าน:** หัวข้อ 1–2, 4 = ภาพรวมและข้อเท็จจริงของระบบ · หัวข้อ 3 = ถ้อยคำร่างทั้งหมดที่ผู้ใช้/ผู้ปกครองเห็น · **หัวข้อ 5 = คำถามที่ขอให้ทนายตอบ** (ใช่/ไม่ + สิ่งที่ต้องแก้)
@@ -40,6 +40,7 @@
 | ไอดีในเกม (ชื่อใน RoV/Riot ID/Steam ฯลฯ) + ใครเห็น (ทุกคน/เพื่อน/ซ่อน · ผู้เยาว์ไม่เกินเพื่อน) (#esport-profile) | หาเพื่อนเล่นเกม | สัญญา (ผู้ใช้เลือกกรอกเอง) | จนลบ/ลบบัญชี | — |
 | เวลาเห็นล่าสุด (`profiles.last_seen_at` · อัปเดตเมื่อเปิดแชท ≤ 1 ครั้ง/5 นาที) + สายที่กำลังเรียก (`call_invites` ผู้โทร/ผู้รับ/ห้อง · ≤ 45 วิ) + การ์ดสายที่ไม่ได้รับในแชท (#esport-call-offline) | แสดง "ออนไลน์/เห็นล่าสุด" ให้คู่สนทนา · ส่งสายถึงคนที่ไม่ได้เปิดห้อง | ประโยชน์โดยชอบ (ฟังก์ชันแชท/โทร) · ปิด "แสดงสถานะออนไลน์" = ไม่แสดงเห็นล่าสุด | เห็นล่าสุด: จนลบบัญชี · สายที่เรียก: ลบเมื่อสายจบ/≤45 วิ · การ์ด: เหมือนข้อความ | — (Cloudflare D1/DO) |
 | อุปกรณ์รับแจ้งเตือน push (endpoint + คีย์เข้ารหัสของเบราว์เซอร์), ค่าซ่อนข้อความบนจอล็อก, แชทที่ปิดเสียง (#esport-discordlike PR-A) | ส่งการแจ้งเตือนที่ผู้ใช้เปิดเอง | ความยินยอม (กดเปิดเอง · ปิดได้ทุกเมื่อ) | จนปิด/ลบบัญชี · ผู้ให้บริการตอบ 404/410 = ลบทันที | Google FCM / Mozilla / Apple / Microsoft (push service ของเบราว์เซอร์ · ได้เฉพาะข้อความที่เข้ารหัสแล้ว) |
+| ข้อความเสียง (Opus/AAC ≤ 5 นาที) + ความยาว + คลื่นเสียง · ผลถอดเสียงเป็นข้อความ (เมื่อมีคนกดเท่านั้น · cache ต่อคลิป) · ตัวนับถอดเสียงต่อผู้ใช้/วัน (#esport-voice-msg) | ส่งเสียงในแชท · ช่วยคนที่ฟังไม่ได้ขณะนั้น | สัญญา (ผู้ใช้ส่งเอง/กดถอดเอง) | 90 วัน หรือจนลบข้อความ/บัญชี (ผลถอดลบพร้อมคลิป) | Cloudflare Durable Objects (เก็บ) · Workers AI whisper (ถอดเสียง ในเครือข่าย Cloudflare) |
 | ไฟล์แนบทั่วไป (PDF/Office/TXT/CSV/MP3/M4A ≤ 5 MB) + ชื่อไฟล์ ขนาด ผู้ส่ง เวลา · ตัวนับไฟล์ต่อผู้ใช้/วัน (#esport-files) | ส่งไฟล์ในแชท | สัญญา (ผู้ใช้เลือกส่งเอง) | 90 วัน (FILE_TTL_DAYS) หรือจนลบข้อความ/ลบบัญชี · metadata อยู่กับข้อความที่ซ่อนเพื่อคิวรีวิว | Cloudflare Durable Objects (เก็บไฟล์ · ไม่มีสแกนไวรัส) |
 | ข้อความแชทที่ผู้อ่านกดแปล/เปิดแปลอัตโนมัติ + คำแปลเครื่อง (cache ต่อข้อความในห้อง) · ตัวนับการแปลต่อผู้ใช้/วัน (#esport-translate) | แปลภาษาในแชท | ประโยชน์โดยชอบ/สัญญา (ผู้ใช้เลือกแปลเอง) | คำแปลลบพร้อมข้อความ (ซ่อน/แก้/ลบบัญชี) · ตัวนับรายวัน | Cloudflare Workers AI (ประมวลผลคำแปล · เบราว์เซอร์ที่แปลในเครื่องได้ไม่ส่งออก) |
 | ค่าความเป็นส่วนตัว (ใครดูโปรไฟล์ · แสดงออนไลน์ · แสดงเกมที่เล่น) + เวลาเปลี่ยน @username ล่าสุด (#esport-profile) | ให้ผู้ใช้ควบคุมการเปิดเผย · กันแอบอ้างชื่อ | สัญญา | จนลบบัญชี | — |
@@ -149,7 +150,7 @@
 - ระบบตรวจชนิดไฟล์จริงแต่ไม่มีการสแกนไวรัส — โปรดเปิดเฉพาะไฟล์จากคนที่ไว้ใจ
 
 *ผู้ประมวลผลข้อมูล*
-- Cloudflare (โฮสต์/ฐานข้อมูล/การโทร · Workers AI แปลข้อความในแชทเมื่อคุณกดแปลหรือเปิดแปลอัตโนมัติ — ส่งเฉพาะข้อความที่จะแปล ไม่ใช้ฝึกโมเดล · เบราว์เซอร์ที่แปลในเครื่องได้จะไม่ส่งออก), Resend (ส่งอีเมล), Google (ล็อกอินเมื่อคุณเลือก)
+- Cloudflare (โฮสต์/ฐานข้อมูล/การโทร · Workers AI แปลข้อความในแชทเมื่อคุณกดแปลหรือเปิดแปลอัตโนมัติ และถอดข้อความเสียงเป็นตัวอักษรเมื่อมีคนกด “แสดงข้อความ” (เสียงไม่ออกนอก Cloudflare · ผลถอดลบพร้อมคลิปเมื่อครบ 90 วัน) — ส่งเฉพาะข้อความที่จะแปล ไม่ใช้ฝึกโมเดล · เบราว์เซอร์ที่แปลในเครื่องได้จะไม่ส่งออก), Resend (ส่งอีเมล), Google (ล็อกอินเมื่อคุณเลือก)
 
 *สิทธิของคุณ*
 - ดาวน์โหลดข้อมูลของคุณ และลบบัญชีได้เองในหน้าตั้งค่า (ข้อมูลจราจรที่กฎหมายบังคับเก็บจะลบเมื่อครบกำหนด)
@@ -184,7 +185,7 @@
 - File types are checked but files are not virus-scanned — only open files from people you trust
 
 *Processors*
-- Cloudflare (hosting/database/calls · Workers AI translates chat messages when you tap Translate or turn on auto-translate — only the message being translated is sent, not used for training · browsers that translate on-device send nothing), Resend (email), Google (login when you choose)
+- Cloudflare (hosting/database/calls · Workers AI translates chat messages when you tap Translate or turn on auto-translate, and transcribes a voice message when someone taps “Show text” (audio stays within Cloudflare · transcripts are deleted with the clip after 90 days) — only the message being translated is sent, not used for training · browsers that translate on-device send nothing), Resend (email), Google (login when you choose)
 
 *Your rights*
 - Download your data and delete your account in Settings (legally required traffic data is deleted when its retention ends)
