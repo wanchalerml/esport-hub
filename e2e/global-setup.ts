@@ -59,6 +59,16 @@ export default async function setup() {
   await api(mint, "/api/friends/requests", { token: tonToken });
   for (const r of (await api(ton, "/api/friends", null, "GET")).requests.incoming) await api(ton, `/api/friends/requests/${r.request_id}/accept`, {});
   const callDm = `dm:${(await api(ton, "/api/dms", { user_id: mintId })).id}`;
+  // คู่แยกสำหรับวัดคุณภาพสาย (#esport-call-quality) — ไม่ชนกับ call-ring ที่โทรคู่ ton↔mint พร้อมกัน
+  const qa = await signup(b, "e2e_qa", "QA");
+  const qb = await signup(b, "e2e_qb", "QB");
+  const qaToken = (await api(qa, "/api/friends", null, "GET")).link.token;
+  await api(qb, "/api/friends/requests", { token: qaToken });
+  for (const r of (await api(qa, "/api/friends", null, "GET")).requests.incoming) await api(qa, `/api/friends/requests/${r.request_id}/accept`, {});
+  const qbId = (await api(qb, "/api/me", null, "GET")).id;
+  const qualityDm = `dm:${(await api(qa, "/api/dms", { user_id: qbId })).id}`;
+  await qa.context().storageState({ path: `${STATE}/qa.json` });
+  await qb.context().storageState({ path: `${STATE}/qb.json` });
   const group = `dm:${(await api(nok, "/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
   const srv = await api(nok, "/api/servers", { name: "Arena Fans", country_zone: "th", is_discoverable: true });
   const ch = (await api(nok, `/api/servers/${srv.id}/channels`, null, "GET"))[0];
@@ -79,6 +89,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, callDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, callDm, qualityDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }
