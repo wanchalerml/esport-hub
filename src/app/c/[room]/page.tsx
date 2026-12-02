@@ -19,9 +19,14 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
   const room = decodeURIComponent(raw);
   const { u, t, locale } = await getDict();
   const { ctx, me } = await requirePage(`/c/${raw}`);
-  const info = await roomInfo(ctx, room).catch(() => null);
+  // คำขอ D1 ที่ไม่พึ่งกันยิงพร้อมกัน (#esport-speed) — สิทธิ์ห้องยังตรวจใน roomInfo ก่อนใช้ผลอื่น
+  const [info, packs, muted, following] = await Promise.all([
+    roomInfo(ctx, room).catch(() => null),
+    listStickerPacks(ctx),
+    isMuted(ctx, room).catch(() => false),
+    room.startsWith("channel:") ? isFollowing(ctx, room).catch(() => false) : Promise.resolve(false),
+  ]);
   if (!info) notFound();
-  const packs = await listStickerPacks(ctx);
   // DM 1:1: คู่สนทนา + สถานะเพื่อน + เวลาอ่านล่าสุด (ติ๊กอ่านแล้ว)
   let peer: { id: string; isFriend: boolean; readAt: number | null; iBlocked: boolean; lastSeen: number | null } | null = null;
   const other = info.kind === "dm" && !info.isGroup ? info.people.find((p) => p.id !== me.id) : undefined;
@@ -46,8 +51,8 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
         back={info.kind === "channel" ? `/s/${info.serverId}` : "/home"}
         packs={packs}
         peer={peer}
-        following={info.kind === "channel" ? await isFollowing(ctx, room) : false}
-        muted={await isMuted(ctx, room)}
+        following={following}
+        muted={muted}
         locale={locale}
       />
     </div>

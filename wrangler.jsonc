@@ -6,6 +6,9 @@
   "main": "worker.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // #esport-speed: Smart Placement (ฟรี) — ให้ Cloudflare รัน Worker ใกล้ D1 เมื่อคุ้ม (หน้าหนึ่งถาม D1 7–20 ครั้ง)
+  // ผู้ใช้ไกล (ไทย/ลาว) ข้ามมหาสมุทรครั้งเดียวต่อคำขอ แทนที่จะข้ามทุกครั้งที่ถาม D1 · ไม่กระทบ Durable Objects/WebSocket
+  "placement": { "mode": "smart" },
   "workers_dev": true,
   "preview_urls": false,
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
