@@ -124,13 +124,14 @@ jobs:
           if [ -n "$NEW_ID" ]; then
             st=$(D1 d1 execute "$NEW" --remote --json --command "SELECT state FROM _d1_cutover ORDER BY at DESC LIMIT 1" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].results[0].state)}catch{console.log("")}})')
             [ "$st" = done ] && { echo "::error::$TARGET ย้ายไปแล้ว ($NEW ใช้งานอยู่) — ไม่ทำซ้ำ"; exit 1; }
-            # ตัวใหม่ที่ค้างจากรอบก่อน (ยังไม่เคยใช้จริง หรือถูก rollback) = ล้างตารางให้ว่างก่อน import
-            tables=$(D1 d1 execute "$NEW" --remote --json --command "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].results.map(r=>r.name).join(" ")))')
-            if [ -n "$tables" ]; then
-              sqlstmt="PRAGMA defer_foreign_keys = on; PRAGMA foreign_keys = off;"; for t in $tables; do sqlstmt="$sqlstmt DROP TABLE IF EXISTS \"$t\";"; done
-              sqlr "$NEW" "$sqlstmt"
-              echo "- ล้างตาราง $NEW ที่ค้างจากรอบก่อน" | tee -a "$GITHUB_STEP_SUMMARY"
-            fi
+            # ตัวใหม่ที่ค้างจากรอบก่อน: ไม่เคยใช้จริง (ไม่เคย cutover=done) = ลบทิ้งแล้วสร้างใหม่ (ลบตาราง FK ทีละตัวบน D1 ไม่ได้)
+            # เคยใช้จริงแล้วถูก rollback = อาจมีข้อมูลที่เขียนหลังย้าย → หยุด ให้คนตัดสิน (ไม่ลบเอง)
+            used=$(D1 d1 execute "$NEW" --remote --json --command "SELECT count(*) AS n FROM _d1_cutover WHERE state = 'done'" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].results[0].n)}catch{console.log(0)}})')
+            if [ "$used" != 0 ]; then echo "::error::$NEW เคยถูกใช้จริงแล้ว (rollback ภายหลัง) — ไม่ลบเอง ต้องให้คนตัดสิน"; exit 1; fi
+            D1 d1 delete "$NEW" --skip-confirmation > /dev/null
+            echo "- ลบ $NEW ที่ค้างจากรอบก่อน (ไม่เคยใช้จริง) แล้วสร้างใหม่" | tee -a "$GITHUB_STEP_SUMMARY"
+            D1 d1 create "$NEW" --location apac > /dev/null
+            NEW_ID=$(uuid "$NEW")
           else
             D1 d1 create "$NEW" --location apac > /dev/null
             NEW_ID=$(uuid "$NEW")
