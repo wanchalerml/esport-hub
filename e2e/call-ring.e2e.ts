@@ -9,7 +9,8 @@ const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
 const SHOTS = "docs/review/call-offline";
 test.describe.configure({ mode: "serial" });
-const dmPath = () => `/c/${encodeURIComponent((JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string }).dm)}`;
+// คู่โทรแยก (ton ↔ mint) ไม่ชนกับเทสต์อื่นที่เปิด DM nok↔ton พร้อมกัน
+const dmPath = () => `/c/${encodeURIComponent((JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { callDm: string }).callDm)}`;
 
 let browser: Browser;
 test.beforeAll(async ({ browserName }) => {
@@ -18,7 +19,7 @@ test.beforeAll(async ({ browserName }) => {
 });
 test.afterAll(async () => browser?.close());
 
-async function open(who: "nok" | "ton", path: string, opts: { width?: number; locale?: string; bgMs?: number } = {}) {
+async function open(who: "mint" | "ton", path: string, opts: { width?: number; locale?: string; bgMs?: number } = {}) {
   const ctx = await browser.newContext({
     ignoreHTTPSErrors: true,
     serviceWorkers: "block",
@@ -34,12 +35,12 @@ async function open(who: "nok" | "ton", path: string, opts: { width?: number; lo
 }
 const inRoom = async (p: Page) => {
   await p.waitForSelector(".composer textarea");
-  await p.locator(".msg").first().waitFor();
+  await p.waitForFunction(() => !document.querySelector(".composer p.help")?.textContent?.startsWith("…")).catch(() => {});
 };
 const callBtn = (p: Page) => p.locator(".app-top button.ibtn-accent").first();
 
 test("ทั้งสองฝั่งเปิดห้อง: หัวแชทบอก 'ออนไลน์' · สายเด้งทันที · ปฏิเสธ = การ์ดทั้งสองฝั่ง", async () => {
-  const callee = await open("nok", dmPath());
+  const callee = await open("mint", dmPath());
   await inRoom(callee.page);
   const caller = await open("ton", dmPath());
   await inRoom(caller.page);
@@ -58,7 +59,7 @@ test("ทั้งสองฝั่งเปิดห้อง: หัวแช
 });
 
 test("คู่สายอยู่หน้าอื่น (รายการแชท): ฝั่งโทรเห็น 'ยังไม่ได้เปิดแอป' · อีกฝั่งเด้งแถบสายเข้า → เปิดห้อง → รับสายได้", async () => {
-  const callee = await open("nok", "/home");
+  const callee = await open("mint", "/home");
   await callee.page.waitForLoadState("domcontentloaded");
   const caller = await open("ton", dmPath());
   await inRoom(caller.page);
@@ -90,7 +91,7 @@ test("ไม่มีผู้รับภายใน 30 วิ → วาง�
   await expect(caller.page.locator(".call-overlay")).toBeVisible();
   await expect(caller.page.locator(".call-overlay")).toHaveCount(0, { timeout: 40_000 });
   await expect(caller.page.locator(".call-card").last()).toContainText("โทรแล้วไม่มีผู้รับสาย");
-  const callee = await open("nok", dmPath());
+  const callee = await open("mint", dmPath());
   await inRoom(callee.page);
   const card = callee.page.locator(".call-card").last();
   await expect(card).toContainText("สายที่ไม่ได้รับ");
@@ -102,7 +103,7 @@ test("ไม่มีผู้รับภายใน 30 วิ → วาง�
 });
 
 test("แอปพักหลัง → ไม่นับออนไลน์ (หัวแชทเปลี่ยนเป็นเห็นล่าสุด) · กลับมา = ต่อใหม่ทันที", async () => {
-  const callee = await open("nok", dmPath(), { bgMs: 800 });
+  const callee = await open("mint", dmPath(), { bgMs: 800 });
   await inRoom(callee.page);
   const caller = await open("ton", dmPath());
   await inRoom(caller.page);
