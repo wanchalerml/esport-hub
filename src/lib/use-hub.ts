@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { hubConnected, onHub } from "./hub-client";
-import type { HubEvent } from "@/realtime/user-hub";
+import { currentBadge, hubConnected, onHub } from "./hub-client";
+import type { Badge, HubEvent } from "@/realtime/user-hub";
 
 /** ฟัง event realtime ใน component (handler ล่าสุดเสมอ ไม่ต้องใส่ deps) */
 export function useHub(handler: (ev: HubEvent | { t: "resync" }) => void) {
@@ -10,7 +10,7 @@ export function useHub(handler: (ev: HubEvent | { t: "resync" }) => void) {
   useEffect(
     () =>
       onHub((e) => {
-        if (e.t !== "status") ref.current(e);
+        if (e.t !== "status" && e.t !== "badge") ref.current(e);
       }),
     [],
   );
@@ -26,4 +26,16 @@ export function useHubConnected(): boolean {
     });
   }, []);
   return c;
+}
+
+/** ตัวเลขยังไม่อ่าน (#esport-app-badge) */
+export function useBadge(): Badge {
+  const [b, setB] = useState<Badge>({ total: 0, rooms: {} });
+  useEffect(() => {
+    setB(currentBadge());
+    return onHub((e) => {
+      if (e.t === "badge") setB(e.badge);
+    });
+  }, []);
+  return b;
 }

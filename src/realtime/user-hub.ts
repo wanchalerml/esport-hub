@@ -10,7 +10,7 @@ import type { Env } from "@/server/env";
 
 export type HubEvent =
   /** มีข้อความใหม่ในห้อง (อัปเดตรายการแชท: ลำดับ/ตัวอย่าง/ยังไม่อ่าน) */
-  | { t: "chat"; room: string; at: number; preview: string | null; author: string; authorName: string | null; mine: boolean }
+  | { t: "chat"; room: string; at: number; preview: string | null; author: string; authorName: string | null; mine: boolean; count?: boolean }
   /** อ่านแล้ว (จากแท็บ/เครื่องอื่นของตัวเอง) */
   | { t: "read"; room: string; at: number }
   /** คำขอเพื่อนเข้า/ถูกตอบรับ/เพื่อนเปลี่ยน */
@@ -21,7 +21,16 @@ export type HubEvent =
   | { t: "call"; action: "ring"; room: string; callId: string; from: string; name: string | null; video: boolean; group: boolean }
   | { t: "call"; action: "end"; room: string; callId: string; reason: string };
 
-export type HubServerMsg = { t: "hello"; seq: number } | { t: "ev"; seq: number; ev: HubEvent } | { t: "sync"; seq: number; events: { seq: number; ev: HubEvent }[]; full: boolean } | { t: "pong" };
+/** ตัวเลขยังไม่อ่าน (#esport-app-badge): รวม + ต่อห้อง */
+export interface Badge {
+  total: number;
+  rooms: Record<string, number>;
+}
+export type HubServerMsg =
+  | { t: "hello"; seq: number; badge: Badge }
+  | { t: "ev"; seq: number; ev: HubEvent; badge: Badge }
+  | { t: "sync"; seq: number; events: { seq: number; ev: HubEvent }[]; full: boolean; badge: Badge }
+  | { t: "pong" };
 
 const KEEP = 200;
 const PING = JSON.stringify({ t: "ping" });
@@ -33,7 +42,20 @@ export class UserHub extends DurableObject<Env> {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, ev TEXT NOT NULL, at INTEGER NOT NULL)`);
+    // ตัวเลขยังไม่อ่านต่อห้อง (#esport-app-badge) — นับเฉพาะ event ที่ผู้ส่งบอกว่านับ (DM/กลุ่ม/@แท็ก · ไม่ปิดเสียง)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS unread (room TEXT PRIMARY KEY, n INTEGER NOT NULL)`);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
+  }
+
+  badge(): Badge {
+    const rows = this.sql.exec<{ room: string; n: number }>("SELECT room, n FROM unread WHERE n > 0").toArray();
+    const rooms: Record<string, number> = {};
+    let total = 0;
+    for (const r of rows) {
+      rooms[r.room] = r.n;
+      total += r.n;
+    }
+    return { total: Math.min(total, 999), rooms };
   }
 
   private seq(): number {
@@ -47,7 +69,7 @@ export class UserHub extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.send(JSON.stringify({ t: "hello", seq: this.seq() } satisfies HubServerMsg));
+    server.send(JSON.stringify({ t: "hello", seq: this.seq(), badge: this.badge() } satisfies HubServerMsg));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -64,7 +86,7 @@ export class UserHub extends DurableObject<Env> {
       const rows = this.sql.exec<{ seq: number; ev: string }>("SELECT seq, ev FROM events WHERE seq > ? ORDER BY seq LIMIT ?", after, KEEP).toArray();
       // พลาดเกินที่เก็บไว้ (หรือ seq เก่ากว่า event แรก) = ให้ client โหลดรายการใหม่ทั้งหมด
       const full = after > 0 && oldest > after + 1;
-      ws.send(JSON.stringify({ t: "sync", seq: this.seq(), events: rows.map((r) => ({ seq: r.seq, ev: JSON.parse(r.ev) as HubEvent })), full } satisfies HubServerMsg));
+      ws.send(JSON.stringify({ t: "sync", seq: this.seq(), events: rows.map((r) => ({ seq: r.seq, ev: JSON.parse(r.ev) as HubEvent })), full, badge: this.badge() } satisfies HubServerMsg));
     }
   }
 
@@ -78,10 +100,17 @@ export class UserHub extends DurableObject<Env> {
 
   /** ส่ง event ให้ทุกแท็บของผู้ใช้ · คืนจำนวนแท็บที่ออนไลน์ */
   async notify(ev: HubEvent): Promise<number> {
+    if (ev.t === "chat" && ev.count) this.sql.exec("INSERT INTO unread (room, n) VALUES (?, 1) ON CONFLICT (room) DO UPDATE SET n = min(n + 1, 999)", ev.room);
+    if (ev.t === "read") {
+      // อ่านแล้วซ้ำ (ไม่มีอะไรค้าง) = ไม่ต้องส่ง event
+      const had = this.sql.exec<{ n: number }>("SELECT n FROM unread WHERE room = ?", ev.room).toArray()[0]?.n ?? 0;
+      if (!had) return this.ctx.getWebSockets().length;
+      this.sql.exec("DELETE FROM unread WHERE room = ?", ev.room);
+    }
     this.sql.exec("INSERT INTO events (ev, at) VALUES (?, ?)", JSON.stringify(ev), Date.now());
     const seq = this.seq();
     this.sql.exec("DELETE FROM events WHERE seq <= ?", seq - KEEP);
-    const data = JSON.stringify({ t: "ev", seq, ev } satisfies HubServerMsg);
+    const data = JSON.stringify({ t: "ev", seq, ev, badge: this.badge() } satisfies HubServerMsg);
     const sockets = this.ctx.getWebSockets();
     for (const ws of sockets) {
       try {
@@ -104,6 +133,11 @@ export class UserHub extends DurableObject<Env> {
       }
     }
     return sockets.length;
+  }
+
+  /** ตัวเลขยังไม่อ่านรวม (ใส่ใน push ให้ไอคอนแอปตรงกับในแอป) */
+  async badgeTotal(): Promise<number> {
+    return this.badge().total;
   }
 
   async online(): Promise<boolean> {

@@ -6,7 +6,7 @@ import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import type { ChatRow } from "@/server/services/chats";
 import { Icon } from "@/components/Icon";
-import { useHub, useHubConnected } from "@/lib/use-hub";
+import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
 
 function when(ts: number | null): string {
   if (!ts) return "";
@@ -39,6 +39,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
   });
   // สำรอง: realtime หลุด = ถามทุก 60 วิ + ตอนกลับมาที่แอป
   const live = useHubConnected();
+  const badge = useBadge();
   useEffect(() => {
     if (live) return;
     const tick = () => document.visibilityState === "visible" && reload();
@@ -81,7 +82,13 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
                     {c.preview !== null && c.preview_author && c.kind !== "dm" ? `${c.preview_author}: ` : ""}
                     {c.preview ?? ""}
                   </span>
-                  {c.unread && <span className="dot" aria-label="unread" />}
+                  {badge.rooms[c.room] ? (
+                    <span className="unread-count" aria-label={`${badge.rooms[c.room]} ${u.unreadMessages}`}>
+                      {badge.rooms[c.room] > 99 ? "99+" : badge.rooms[c.room]}
+                    </span>
+                  ) : (
+                    c.unread && <span className="dot" aria-label="unread" />
+                  )}
                 </span>
               </span>
             </L>

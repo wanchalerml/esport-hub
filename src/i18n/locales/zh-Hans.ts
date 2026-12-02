@@ -512,6 +512,10 @@ export const u: UI = {
   voiceTranscribeQuota: "今日转写额度已用完——仍可播放语音",
   voiceTranscribeUserLimit: "你今天的转写额度已用完",
   voiceFailedRetry: "语音发送失败 · 点按重试",
+  // ───── #esport-app-badge ─────
+  unreadMessages: "条未读消息",
+  badgeSetting: "在应用图标上显示未读数（本设备）",
+  badgeHelp: "统计私信、群组和未接来电 · 服务器频道仅统计 @提及你的消息 · 静音聊天不计入 · 部分手机显示圆点或按通知数计算（需安装应用并开启通知）",
   selectChat: "从列表中选择一个聊天开始对话",
   aiNeurons: "Workers AI（翻译）今日",
   aiRequests: "次",

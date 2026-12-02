@@ -5,9 +5,16 @@
  * - ping ทุก 25 วิ (server ตอบเองไม่ปลุก DO) · ซ่อนแอป > 60 วิ = ปิด (ประหยัด) · กลับมาเปิดใหม่
  * - ไม่ได้ล็อกอิน (401/403) = เลิกต่อ · พลาดเยอะเกิน = event "resync" ให้หน้าโหลดข้อมูลใหม่
  */
-import type { HubEvent, HubServerMsg } from "@/realtime/user-hub";
+import type { Badge, HubEvent, HubServerMsg } from "@/realtime/user-hub";
 
-type Listener = (ev: HubEvent | { t: "resync" } | { t: "status"; connected: boolean }) => void;
+type Listener = (ev: HubEvent | { t: "resync" } | { t: "status"; connected: boolean } | { t: "badge"; badge: Badge }) => void;
+let badge: Badge = { total: 0, rooms: {} };
+function setBadge(b: Badge | undefined) {
+  if (!b) return;
+  badge = b;
+  emit({ t: "badge", badge: b });
+}
+export const currentBadge = () => badge;
 
 const listeners = new Set<Listener>();
 let ws: WebSocket | null = null;
@@ -55,14 +62,17 @@ function open() {
     }
     if (m.t === "hello") {
       setConnected(true);
+      setBadge(m.badge);
       // ต่อใหม่หลังหลุด: ขอ event ที่พลาด
       if (seq > 0 && m.seq > seq) s.send(JSON.stringify({ t: "sync", after: seq }));
       else if (seq === 0) seq = m.seq;
     } else if (m.t === "ev") {
+      setBadge(m.badge);
       if (m.seq <= seq) return;
       seq = m.seq;
       emit(m.ev);
     } else if (m.t === "sync") {
+      setBadge(m.badge);
       if (m.full) emit({ t: "resync" });
       for (const x of m.events) {
         if (x.seq <= seq) continue;
