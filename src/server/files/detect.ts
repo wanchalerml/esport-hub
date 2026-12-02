@@ -101,3 +101,25 @@ export function safeFileName(raw: string, ext: FileExt): string {
 }
 
 export const extOf = (name: string) => (name.match(/\.([a-z0-9]{1,8})$/i)?.[1] ?? "").toLowerCase();
+
+/**
+ * ข้อความเสียง (#esport-voice-msg): Opus ใน WebM/Ogg (Chrome/Firefox/Android) หรือ AAC ใน MP4 (Safari/iPhone)
+ * WebM ต้องเป็นเสียงล้วน (มี A_OPUS · ไม่มี track วิดีโอ V_*) · Ogg ต้องมี OpusHead · MP4 ใช้กฎ m4a เดิม (+ brand ของ Safari)
+ */
+export const VOICE_TYPES = { webm: "audio/webm", ogg: "audio/ogg", m4a: "audio/mp4" } as const;
+export type VoiceExt = keyof typeof VOICE_TYPES;
+export function detectVoice(bytes: Uint8Array): VoiceExt | null {
+  const b = bytes;
+  if (b.length < 32) return null;
+  const head = new TextDecoder("latin1").decode(b.subarray(0, Math.min(b.length, 8192)));
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) {
+    if (!head.includes("webm") || !head.includes("A_OPUS") || /V_(VP8|VP9|AV1|MPEG4)/.test(head)) return null;
+    return "webm";
+  }
+  if (ascii(b, 0, 4) === "OggS") return head.includes("OpusHead") ? "ogg" : null;
+  if (ascii(b, 4, 4) === "ftyp" && /^(M4A |M4B |mp42|isom|iso2|iso5|iso6|mp41|dash)$/.test(ascii(b, 8, 4))) {
+    // ไม่รับคลิปที่มีวิดีโอ (avc1/hvc1)
+    return /avc1|hvc1|hev1|vp09|av01/.test(head) ? null : "m4a";
+  }
+  return null;
+}

@@ -8,6 +8,8 @@ export interface FileMeta {
   expires_at: number;
   /** หมดอายุ/ถูกลบแล้ว = การ์ดบอกว่าหมดอายุ */
   gone: boolean;
+  /** ข้อความเสียง (#esport-voice-msg): ความยาว ms + คลื่นเสียง (48 ค่า 0–255 · base64url) */
+  voice?: { dur: number; wave: string };
 }
 
 export interface Message {

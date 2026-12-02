@@ -1,0 +1,99 @@
+/** #esport-voice-msg: ตรวจชนิดเสียงจากเนื้อไฟล์ · อัปโหลด (ยาว 1 วิ–5 นาที · เพดานต่อวันร่วมกับไฟล์) · ตัวอย่าง "🎤 0:12" · ถอดเสียง (cache · เพดาน 40% · ต่อคน) */
+import { env, runInDurableObject, SELF } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { createSession } from "../src/server/auth/session";
+import { detectVoice } from "../src/server/files/detect";
+import { startDm } from "../src/server/services/dm";
+import { fileLimits } from "../src/server/services/files";
+import { STT_SHARE } from "../src/server/translate/stt";
+import { utcDay } from "../src/server/usage";
+import { ctxOf, mkUser } from "./helpers";
+
+const ORIGIN = "https://example.com";
+const enc = (s: string) => new TextEncoder().encode(s);
+const cat = (...p: (Uint8Array | number[])[]) => Uint8Array.from(p.flatMap((x) => [...x]));
+const pad = (b: Uint8Array) => cat(b, new Uint8Array(64));
+const WEBM = pad(cat([0x1a, 0x45, 0xdf, 0xa3], enc("..webm..A_OPUS..")));
+const WEBM_VIDEO = pad(cat([0x1a, 0x45, 0xdf, 0xa3], enc("..webm..A_OPUS..V_VP8..")));
+const OGG = pad(cat(enc("OggS"), new Uint8Array(24), enc("OpusHead")));
+const MP4 = pad(cat([0, 0, 0, 0x20], enc("ftypM4A "), enc("....mp4a")));
+const MP4_VIDEO = pad(cat([0, 0, 0, 0x20], enc("ftypisom"), enc("....avc1")));
+
+async function headers(uid: string) {
+  const s = await createSession(ctxOf(uid), uid);
+  return { Cookie: `__Host-eh_sid=${s.token}`, "x-csrf-token": s.csrf, Origin: ORIGIN };
+}
+async function befriend(a: string, b: string) {
+  const [x, y] = a < b ? [a, b] : [b, a];
+  await env.DB.prepare("INSERT INTO friendships (user_a, user_b, created_at) VALUES (?, ?, 0)").bind(x, y).run();
+}
+async function pair() {
+  const a = await mkUser();
+  const b = await mkUser();
+  await befriend(a, b);
+  return { a, b, room: `dm:${await startDm(ctxOf(a), b)}` };
+}
+const up = async (uid: string, room: string, body: Uint8Array, dur = 12_000, wave = "AQID") =>
+  SELF.fetch(`${ORIGIN}/api/files?room=${encodeURIComponent(room)}&voice=1&dur=${dur}&wave=${wave}`, { method: "POST", headers: { ...(await headers(uid)), "Content-Type": "application/octet-stream" }, body });
+
+describe("ตรวจชนิดเสียง", () => {
+  it("Opus/WebM เสียงล้วน · Ogg Opus · MP4 AAC ผ่าน · มีวิดีโอ/ไฟล์อื่น = ไม่ผ่าน", () => {
+    expect(detectVoice(WEBM)).toBe("webm");
+    expect(detectVoice(OGG)).toBe("ogg");
+    expect(detectVoice(MP4)).toBe("m4a");
+    expect(detectVoice(WEBM_VIDEO)).toBeNull();
+    expect(detectVoice(MP4_VIDEO)).toBeNull();
+    expect(detectVoice(pad(cat([0x4d, 0x5a], enc("exe"))))).toBeNull();
+    expect(detectVoice(pad(enc("%PDF-1.7")))).toBeNull();
+  });
+});
+
+describe("ส่ง/เล่น/ถอดเสียง", () => {
+  it("อัปโหลด → ข้อความเสียง (ความยาว+คลื่นเสียง) · รายการแชท '🎤 0:12' · ยาวผิด/ชนิดผิด = ปฏิเสธ", async () => {
+    const { a, b, room } = await pair();
+    const r = await up(a, room, WEBM);
+    expect(r.status).toBe(201);
+    const meta = (await r.json()) as { key: string; voice?: { dur: number; wave: string } };
+    expect(meta.voice).toEqual({ dur: 12_000, wave: "AQID" });
+    const stub = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(room));
+    const m = await stub.sendMessage(room, a, { attachments: [meta.key] });
+    expect(m.files?.[0].voice?.dur).toBe(12_000);
+    const preview = await runInDurableObject(stub, (inst) => (inst as unknown as { lastPreview: () => { text: string } | null }).lastPreview()?.text);
+    expect(preview).toBe("🎤 0:12");
+    // อีกฝั่งดาวน์โหลดเล่นได้
+    const g = await SELF.fetch(`${ORIGIN}/api/files/${meta.key}`, { headers: await headers(b) });
+    expect(g.headers.get("Content-Type")).toBe("audio/webm");
+    expect((await up(a, room, WEBM, 500)).status).toBe(422); // < 1 วิ
+    expect((await up(a, room, WEBM, 400_000)).status).toBe(422); // > 5 นาที
+    expect((await up(a, room, WEBM_VIDEO)).status).toBe(415);
+    expect((await up(a, room, WEBM, 5000, "bad wave!")).status).toBe(422);
+  });
+
+  it("นับรวมเพดานไฟล์ต่อวัน (50 MB)", async () => {
+    const { a, room } = await pair();
+    await env.DB.prepare("INSERT INTO file_usage_daily (day, user_id, bytes, files) VALUES (?, ?, ?, 1)").bind(utcDay(), a, fileLimits(env).dailyBytes).run();
+    expect((await up(a, room, WEBM)).status).toBe(429);
+  });
+
+  it("ถอดเสียง: กดครั้งแรกเรียก AI ครั้งเดียว ครั้งต่อไป cache · คนนอกห้องถอดไม่ได้ · เพดาน 40% ของโควตา/วัน", async () => {
+    const { a, b, room } = await pair();
+    await env.DB.prepare("DELETE FROM ai_usage_daily WHERE day = ?").bind(utcDay()).run();
+    const meta = (await (await up(a, room, OGG, 30_000)).json()) as { key: string };
+    const t = async (uid: string) =>
+      SELF.fetch(`${ORIGIN}/api/rooms/${encodeURIComponent(room)}/transcribe`, { method: "POST", headers: { ...(await headers(uid)), "Content-Type": "application/json" }, body: JSON.stringify({ key: meta.key }) });
+    const r1 = (await (await t(b)).json()) as { text: string; cached: boolean };
+    expect(r1).toMatchObject({ cached: false });
+    expect(r1.text).toContain("[stt]");
+    expect(((await (await t(a)).json()) as { cached: boolean }).cached).toBe(true);
+    const u = await env.DB.prepare("SELECT neurons, stt_neurons FROM ai_usage_daily WHERE day = ?").bind(utcDay()).first<{ neurons: number; stt_neurons: number }>();
+    expect(u!.stt_neurons).toBeGreaterThan(0);
+    expect(u!.neurons).toBe(u!.stt_neurons);
+    expect((await t(await mkUser())).status).toBe(403);
+    // เกินเพดาน 40% ของวัน
+    const meta2 = (await (await up(a, room, OGG, 30_000)).json()) as { key: string };
+    await env.DB.prepare("UPDATE ai_usage_daily SET stt_neurons = ? WHERE day = ?").bind(10_000 * STT_SHARE, utcDay()).run();
+    const q = await SELF.fetch(`${ORIGIN}/api/rooms/${encodeURIComponent(room)}/transcribe`, { method: "POST", headers: { ...(await headers(b)), "Content-Type": "application/json" }, body: JSON.stringify({ key: meta2.key }) });
+    expect(q.status).toBe(429);
+    expect(((await q.json()) as { error: string }).error).toBe("transcribe_quota");
+  });
+});

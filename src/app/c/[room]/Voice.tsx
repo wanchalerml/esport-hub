@@ -1,0 +1,530 @@
+"use client";
+/**
+ * ข้อความเสียง (#esport-voice-msg)
+ * อัด: กดค้างปุ่มไมค์ = อัด · ปล่อย = ส่ง · เลื่อนซ้าย = ยกเลิก · เลื่อนขึ้น = ล็อก (อัดยาว ฟังก่อนส่ง/ลบได้) · ≤ 5 นาที · < 1 วิ ไม่ส่ง
+ * ไฟล์: Opus (webm/ogg) 24 kbps · Safari/iPhone ที่อัด Opus ไม่ได้ = mp4/AAC · ส่งผ่านระบบไฟล์ (ตรวจ magic bytes + เพดานต่อวัน + 90 วัน)
+ * เล่น: ฟองเสียง (เล่น/หยุด · คลื่นเสียงลากเลื่อน · เวลา · 1x/1.5x/2x · จุดยังไม่ฟัง) · เล่นทีละคลิป · ถอดเป็นข้อความเมื่อกดเท่านั้น
+ */
+import { useEffect, useRef, useState } from "react";
+import type { UI } from "@/i18n/ui";
+import { csrfToken } from "@/lib/api";
+import type { FileMeta } from "@/realtime/protocol";
+import { Icon, IconButton } from "@/components/Icon";
+
+export const VOICE_MAX_MS = 5 * 60_000;
+const MIN_MS = 1000;
+/** เพดานความยาว (E2E ย่นได้ด้วย window.__voiceMaxMs) */
+const maxMs = () => (globalThis as { __voiceMaxMs?: number }).__voiceMaxMs ?? VOICE_MAX_MS;
+const WAVE_N = 48;
+
+// ───────── ตัวช่วย ─────────
+export const clock = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+const b64u = (a: Uint8Array) => btoa(String.fromCharCode(...a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s: string) => {
+  try {
+    return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  } catch {
+    return new Uint8Array();
+  }
+};
+function pickMime(): string {
+  const MR = typeof MediaRecorder !== "undefined" ? MediaRecorder : null;
+  if (!MR) return "";
+  for (const m of ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4;codecs=mp4a.40.2", "audio/mp4"]) if (MR.isTypeSupported(m)) return m;
+  return "";
+}
+function shrinkWave(levels: number[]): Uint8Array {
+  const out = new Uint8Array(WAVE_N);
+  if (!levels.length) return out;
+  for (let i = 0; i < WAVE_N; i++) {
+    const a = Math.floor((i * levels.length) / WAVE_N);
+    const b = Math.max(a + 1, Math.floor(((i + 1) * levels.length) / WAVE_N));
+    let m = 0;
+    for (let j = a; j < b && j < levels.length; j++) m = Math.max(m, levels[j]);
+    out[i] = Math.min(255, Math.round(m * 255));
+  }
+  return out;
+}
+
+/** อัปโหลดคลิปเสียง (XHR) → key ของไฟล์ */
+export function uploadVoice(room: string, blob: Blob, dur: number, wave: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/files?room=${encodeURIComponent(room)}&voice=1&dur=${Math.round(dur)}&wave=${wave}`);
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.setRequestHeader("x-csrf-token", csrfToken());
+    xhr.onload = () => {
+      let r: { key?: string; error?: string } = {};
+      try {
+        r = JSON.parse(xhr.responseText) as typeof r;
+      } catch {
+        // ไม่ใช่ JSON
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && r.key) resolve(r.key);
+      else reject(new Error(r.error ?? "upload_failed"));
+    };
+    xhr.onerror = () => reject(new Error("upload_failed"));
+    xhr.send(blob);
+  });
+}
+
+// ───────── อัด ─────────
+type Rec = { mr: MediaRecorder; stream: MediaStream; chunks: Blob[]; t0: number; levels: number[]; ctx: AudioContext | null; timer: ReturnType<typeof setInterval> };
+export interface VoiceClip {
+  blob: Blob;
+  dur: number;
+  wave: string;
+}
+
+export function VoiceRecorder({ u, disabled, onClip, onError }: { u: UI; disabled?: boolean; onClip: (c: VoiceClip) => void; onError: (msg: string) => void }) {
+  const [mode, setMode] = useState<"idle" | "hold" | "locked" | "review">("idle");
+  const [ms, setMs] = useState(0);
+  const [bars, setBars] = useState<number[]>([]);
+  const [hint, setHint] = useState<"cancel" | "lock" | null>(null);
+  const [explain, setExplain] = useState(false);
+  const [review, setReview] = useState<VoiceClip | null>(null);
+  const rec = useRef<Rec | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+
+  useEffect(() => () => void stopTracks(), []);
+
+  function stopTracks() {
+    const r = rec.current;
+    if (!r) return;
+    clearInterval(r.timer);
+    r.stream.getTracks().forEach((t) => t.stop());
+    void r.ctx?.close().catch(() => {});
+  }
+
+  async function begin(): Promise<boolean> {
+    let explained = false;
+    try {
+      explained = localStorage.getItem("mic-explained") === "1";
+    } catch {
+      // ไม่มี storage
+    }
+    if (!explained) {
+      setExplain(true);
+      return false;
+    }
+    const mime = pickMime();
+    if (!mime) {
+      onError(u.voiceUnsupported);
+      return false;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
+    } catch {
+      onError(u.voiceMicDenied);
+      return false;
+    }
+    const mr = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 24_000 });
+    const r: Rec = { mr, stream, chunks: [], t0: Date.now(), levels: [], ctx: null, timer: setInterval(() => {}, 1000) };
+    clearInterval(r.timer);
+    try {
+      const ctx = new AudioContext();
+      const an = ctx.createAnalyser();
+      an.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      r.ctx = ctx;
+      r.timer = setInterval(() => {
+        an.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += ((v - 128) / 128) ** 2;
+        const level = Math.min(1, Math.sqrt(sum / buf.length) * 3);
+        r.levels.push(level);
+        const el = Date.now() - r.t0;
+        setMs(el);
+        setBars(r.levels.slice(-40));
+        if (el >= maxMs()) void finish(modeRef.current === "hold");
+      }, 100);
+    } catch {
+      r.timer = setInterval(() => {
+        const el = Date.now() - r.t0;
+        setMs(el);
+        if (el >= maxMs()) void finish(modeRef.current === "hold");
+      }, 100);
+    }
+    mr.ondataavailable = (e) => e.data.size && r.chunks.push(e.data);
+    mr.start(250);
+    rec.current = r;
+    setMs(0);
+    setBars([]);
+    return true;
+  }
+
+  /** send=true ส่งเลย · false = ไปหน้าฟังก่อนส่ง */
+  async function finish(send: boolean) {
+    const r = rec.current;
+    if (!r) return;
+    rec.current = null;
+    const dur = Date.now() - r.t0;
+    const stopped = new Promise<void>((res) => (r.mr.onstop = () => res()));
+    if (r.mr.state !== "inactive") r.mr.stop();
+    await stopped;
+    clearInterval(r.timer);
+    r.stream.getTracks().forEach((t) => t.stop());
+    void r.ctx?.close().catch(() => {});
+    setHint(null);
+    if (dur < MIN_MS) {
+      setMode("idle");
+      onError(u.voiceTooShort);
+      return;
+    }
+    const clip = { blob: new Blob(r.chunks, { type: r.mr.mimeType.split(";")[0] }), dur: Math.min(dur, maxMs()), wave: b64u(shrinkWave(r.levels)) };
+    if (send) {
+      setMode("idle");
+      onClip(clip);
+    } else {
+      setReview(clip);
+      setMode("review");
+    }
+  }
+
+  function cancel() {
+    const r = rec.current;
+    rec.current = null;
+    if (r) {
+      r.mr.onstop = null;
+      if (r.mr.state !== "inactive") r.mr.stop();
+      clearInterval(r.timer);
+      r.stream.getTracks().forEach((t) => t.stop());
+      void r.ctx?.close().catch(() => {});
+    }
+    setReview(null);
+    setHint(null);
+    setMode("idle");
+  }
+
+  if (explain) {
+    return (
+      <div className="voice-explain" role="dialog" aria-label={u.voiceRecord}>
+        <p>{u.voiceMicWhy}</p>
+        <div className="row">
+          <button type="button" className="btn-sm" onClick={() => setExplain(false)}>{u.cancel}</button>
+          <button
+            type="button"
+            className="btn-sm primary"
+            onClick={async () => {
+              try {
+                localStorage.setItem("mic-explained", "1");
+              } catch {
+                // ไม่มี storage
+              }
+              setExplain(false);
+              // ขอสิทธิ์เลยตอนนี้ (มี user gesture) แล้วปิดไมค์ทันที
+              try {
+                const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+                s.getTracks().forEach((t) => t.stop());
+                onError(u.voiceHold);
+              } catch {
+                onError(u.voiceMicDenied);
+              }
+            }}
+          >
+            {u.voiceAllowMic}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === "locked" || mode === "review") {
+    return (
+      <div className="voice-panel" data-mode={mode}>
+        <IconButton name="trash" label={u.voiceDelete} variant="danger" onClick={cancel} />
+        {mode === "locked" ? (
+          <>
+            <span className="rec-dot" aria-hidden />
+            <span className="voice-time">{clock(ms)}</span>
+            <span className="voice-live" aria-hidden>
+              {bars.map((b, i) => (
+                <i key={i} style={{ height: `${Math.max(8, b * 100)}%` }} />
+              ))}
+            </span>
+            <IconButton name="square" label={u.voiceStop} onClick={() => void finish(false)} />
+          </>
+        ) : (
+          review && <ClipPreview u={u} clip={review} />
+        )}
+        <IconButton
+          name="send-d"
+          label={u.voiceSend}
+          variant="accent"
+          onClick={async () => {
+            if (mode === "locked") return void finish(true);
+            if (review) onClip(review);
+            setReview(null);
+            setMode("idle");
+          }}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {mode === "hold" && (
+        <div className="voice-hold" aria-live="polite">
+          <span className="rec-dot" aria-hidden />
+          <span className="voice-time">{clock(ms)}</span>
+          <span className="voice-live" aria-hidden>
+            {bars.map((b, i) => (
+              <i key={i} style={{ height: `${Math.max(8, b * 100)}%` }} />
+            ))}
+          </span>
+          <span className={hint === "cancel" ? "voice-hint on" : "voice-hint"}>‹ {u.voiceSlideCancel}</span>
+          <span className={hint === "lock" ? "voice-hint lock on" : "voice-hint lock"}>
+            <Icon name="lock" size={16} /> {u.voiceSlideLock}
+          </span>
+        </div>
+      )}
+      <button
+        type="button"
+        className={mode === "hold" ? "ibtn ibtn-accent mic-btn recording" : "ibtn ibtn-accent mic-btn"}
+        aria-label={u.voiceRecord}
+        title={u.voiceHold}
+        disabled={disabled}
+        onContextMenu={(e) => e.preventDefault()}
+        onPointerDown={async (e) => {
+          if (e.button !== 0 || mode !== "idle") return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          start.current = { x: e.clientX, y: e.clientY };
+          if (await begin()) setMode("hold");
+        }}
+        onPointerMove={(e) => {
+          if (modeRef.current !== "hold" || !start.current) return;
+          const dx = e.clientX - start.current.x;
+          const dy = e.clientY - start.current.y;
+          setHint(dx < -40 ? "cancel" : dy < -40 ? "lock" : null);
+          if (dx < -90) cancel();
+          else if (dy < -80) {
+            setHint(null);
+            setMode("locked");
+          }
+        }}
+        onPointerUp={() => {
+          start.current = null;
+          if (modeRef.current === "hold") void finish(true);
+        }}
+        onPointerCancel={() => modeRef.current === "hold" && cancel()}
+        onKeyDown={(e) => {
+          // คีย์บอร์ด: Enter/Space = เริ่มอัดแบบล็อก (กดส่ง/ลบเอง)
+          if ((e.key === "Enter" || e.key === " ") && mode === "idle") {
+            e.preventDefault();
+            void begin().then((ok) => ok && setMode("locked"));
+          }
+        }}
+      >
+        <Icon name="mic" />
+      </button>
+    </>
+  );
+}
+
+function ClipPreview({ u, clip }: { u: UI; clip: VoiceClip }) {
+  const [url] = useState(() => URL.createObjectURL(clip.blob));
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  return <Player u={u} src={url} dur={clip.dur} wave={clip.wave} id={`preview:${url}`} />;
+}
+
+// ───────── เล่น ─────────
+let current: HTMLAudioElement | null = null; // เล่นได้ทีละคลิป
+const blobUrls = new Map<string, Promise<string>>();
+function loadClip(key: string): Promise<string> {
+  if (!blobUrls.has(key)) {
+    const p = fetch(`/api/files/${key}`).then(async (r) => {
+      if (!r.ok) throw new Error(r.status === 410 ? "file_expired" : "load_failed");
+      return URL.createObjectURL(await r.blob());
+    });
+    p.catch(() => blobUrls.delete(key));
+    blobUrls.set(key, p);
+  }
+  return blobUrls.get(key)!;
+}
+
+const SPEEDS = [1, 1.5, 2];
+
+function Player({ u, src, load, dur, wave, id, onPlayed }: { u: UI; src?: string; load?: () => Promise<string>; dur: number; wave: string; id: string; onPlayed?: () => void }) {
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [pos, setPos] = useState(0);
+  const [speed, setSpeed] = useState(1);
+  const [err, setErr] = useState<string | null>(null);
+  const playedRef = useRef(onPlayed);
+  playedRef.current = onPlayed;
+  const peaks = unb64u(wave);
+  const bars = peaks.length ? [...peaks] : Array.from({ length: WAVE_N }, () => 60);
+  const total = dur / 1000;
+
+  async function ensure(): Promise<HTMLAudioElement | null> {
+    if (audio.current) return audio.current;
+    try {
+      const url = src ?? (await load!());
+      const a = new Audio(url);
+      a.preload = "auto";
+      a.ontimeupdate = () => setPos(a.currentTime);
+      a.onended = () => {
+        setPlaying(false);
+        setPos(0);
+      };
+      a.onpause = () => setPlaying(false);
+      a.onplay = () => {
+        setPlaying(true);
+        playedRef.current?.();
+      };
+      audio.current = a;
+      return a;
+    } catch (e) {
+      setErr(e instanceof Error && e.message === "file_expired" ? u.fileGone : u.voiceCannotPlay);
+      return null;
+    }
+  }
+  useEffect(
+    () => () => {
+      audio.current?.pause();
+    },
+    [],
+  );
+
+  const toggle = async () => {
+    const a = await ensure();
+    if (!a) return;
+    if (!a.paused) return a.pause();
+    if (current && current !== a) current.pause();
+    current = a;
+    a.playbackRate = speed;
+    try {
+      await a.play();
+    } catch {
+      setErr(u.voiceCannotPlay);
+    }
+  };
+  const seek = async (clientX: number, el: HTMLElement) => {
+    const a = await ensure();
+    if (!a) return;
+    const r = el.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
+    a.currentTime = f * (Number.isFinite(a.duration) ? a.duration : total);
+    setPos(a.currentTime);
+  };
+  const frac = total ? Math.min(1, pos / total) : 0;
+
+  return (
+    <div className="voice-player" data-id={id} onClick={(e) => e.stopPropagation()}>
+      <IconButton name={playing ? "pause" : "play"} label={playing ? u.voicePause : u.voicePlay} variant="accent" onClick={() => void toggle()} />
+      <div
+        className="voice-wave"
+        role="slider"
+        aria-label={u.voiceSeek}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(total)}
+        aria-valuenow={Math.round(pos)}
+        tabIndex={0}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          void seek(e.clientX, e.currentTarget);
+        }}
+        onPointerMove={(e) => e.buttons && void seek(e.clientX, e.currentTarget)}
+        onKeyDown={async (e) => {
+          const a = await ensure();
+          if (!a) return;
+          if (e.key === "ArrowRight") a.currentTime = Math.min(total, a.currentTime + 5);
+          if (e.key === "ArrowLeft") a.currentTime = Math.max(0, a.currentTime - 5);
+        }}
+      >
+        {bars.map((b, i) => (
+          <i key={i} className={i / bars.length < frac ? "on" : undefined} style={{ height: `${Math.max(10, (b / 255) * 100)}%` }} />
+        ))}
+      </div>
+      <span className="voice-time">{clock((playing || pos ? pos : total) * 1000)}</span>
+      <button
+        type="button"
+        className="voice-speed"
+        aria-label={u.voiceSpeed}
+        onClick={() => {
+          const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+          setSpeed(next);
+          if (audio.current) audio.current.playbackRate = next;
+        }}
+      >
+        {speed}x
+      </button>
+      {err && <span className="help voice-err">{err}</span>}
+    </div>
+  );
+}
+
+/** ฟองข้อความเสียงในแชท */
+export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; mine: boolean; hidden: boolean; room: string }) {
+  const heardKey = `heard:${f.key}`;
+  const [heard, setHeard] = useState(true);
+  const [text, setText] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      setHeard(mine || localStorage.getItem(heardKey) === "1");
+    } catch {
+      setHeard(true);
+    }
+  }, [heardKey, mine]);
+  if (hidden) return <div className="voice-bubble off help">{u.fileHiddenStranger}</div>;
+  if (f.gone || !f.voice) return <div className="voice-bubble off help">🎤 {u.fileGone}</div>;
+  const transcribe = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await fetch(`/api/rooms/${encodeURIComponent(room)}/transcribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
+        body: JSON.stringify({ key: f.key }),
+      });
+      const j = (await r.json()) as { text?: string; error?: string };
+      if (typeof j.text === "string") setText(j.text || u.voiceNoSpeech);
+      else setNote(j.error === "transcribe_quota" ? u.voiceTranscribeQuota : j.error === "transcribe_user_limit" ? u.voiceTranscribeUserLimit : u.error);
+    } catch {
+      setNote(u.error);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="voice-bubble">
+      <Player
+        u={u}
+        load={() => loadClip(f.key)}
+        dur={f.voice.dur}
+        wave={f.voice.wave}
+        id={f.key}
+        onPlayed={() => {
+          setHeard(true);
+          try {
+            localStorage.setItem(heardKey, "1");
+          } catch {
+            // ไม่มี storage
+          }
+        }}
+      />
+      {!heard && <span className="dot voice-unheard" aria-label={u.voiceUnheard} title={u.voiceUnheard} />}
+      <div className="voice-text">
+        {text !== null ? (
+          <p className="voice-transcript">
+            <span className="tr-tag">{u.voiceTranscriptTag}</span> {text}
+          </p>
+        ) : (
+          <button type="button" className="tr-link" disabled={busy} onClick={(e) => (e.stopPropagation(), void transcribe())}>
+            {busy ? u.voiceTranscribing : u.voiceShowText}
+          </button>
+        )}
+        {note && <span className="help"> · {note}</span>}
+      </div>
+    </div>
+  );
+}

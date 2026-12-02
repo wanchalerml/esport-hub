@@ -52,6 +52,14 @@ jobs:
         run: |
           npx wrangler deploy --env production 2>&1 | tee deploy.log
           echo "- Production: https://arena.aaiixz.com" >> "$GITHUB_STEP_SUMMARY"
+      - name: ตรวจ secrets ครบ (ชื่อเท่านั้น ไม่แสดงค่า)
+        run: |
+          echo "### Secrets บน Worker aaiixz-arena" | tee -a "$GITHUB_STEP_SUMMARY"
+          out=$(npx wrangler secret list --env production 2>/dev/null || true)
+          for k in VAPID_PRIVATE_KEY VAPID_PUBLIC_KEY VAPID_SUBJECT ANTHROPIC_API_KEY; do
+            printf '%s' "$out" | grep -q "\"$k\"" && echo "- $k ✅" || echo "- $k ❌ ไม่มี" 
+          done | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '%s' "$out" | grep -q '"D1_READONLY"' && echo "- ⚠️ D1_READONLY ค้าง" | tee -a "$GITHUB_STEP_SUMMARY" || echo "- D1_READONLY ไม่ค้าง ✅" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Smoke test
         run: |
           sleep 20
