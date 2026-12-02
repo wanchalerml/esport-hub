@@ -126,7 +126,7 @@ jobs:
             # ตัวใหม่ที่ค้างจากรอบก่อน (ยังไม่เคยใช้จริง หรือถูก rollback) = ล้างตารางให้ว่างก่อน import
             tables=$(D1 d1 execute "$NEW" --remote --json --command "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0].results.map(r=>r.name).join(" ")))')
             if [ -n "$tables" ]; then
-              sqlstmt="PRAGMA defer_foreign_keys = on;"; for t in $tables; do sqlstmt="$sqlstmt DROP TABLE IF EXISTS \"$t\";"; done
+              sqlstmt="PRAGMA defer_foreign_keys = on; PRAGMA foreign_keys = off;"; for t in $tables; do sqlstmt="$sqlstmt DROP TABLE IF EXISTS \"$t\";"; done
               sqlr "$NEW" "$sqlstmt"
               echo "- ล้างตาราง $NEW ที่ค้างจากรอบก่อน" | tee -a "$GITHUB_STEP_SUMMARY"
             fi
@@ -152,10 +152,17 @@ jobs:
           readonly_on
           echo "- $(date -u +%H:%M:%S) UTC เปิดโหมดอ่านอย่างเดียว" | tee -a "$GITHUB_STEP_SUMMARY"
           sleep 20   # ให้ version ใหม่ (มี D1_READONLY) ขึ้นครบทุก colo + DO เริ่มใหม่
-          D1 d1 export "$OLD" --remote --output "$RUNNER_TEMP/dump.sql" > /tmp/export.log 2>&1 || { tail -15 /tmp/export.log; rollback "export ไม่สำเร็จ"; }
-          echo "- export $(wc -c < "$RUNNER_TEMP/dump.sql") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
-          D1 d1 execute "$NEW" --remote --yes --file "$RUNNER_TEMP/dump.sql" > /tmp/import.log 2>&1 || { tail -5 /tmp/import.log; rollback "import ไม่สำเร็จ"; }
-          rm -f "$RUNNER_TEMP/dump.sql"
+          # schema กับข้อมูลแยกกัน: สร้างทุกตาราง → ใส่ข้อมูล (เลื่อนตรวจ FK) → สร้าง trigger ทีหลัง (ไม่ให้นับซ้ำ)
+          D1 d1 export "$OLD" --remote --no-data --output "$RUNNER_TEMP/schema.sql" > /tmp/export.log 2>&1 || { tail -15 /tmp/export.log; rollback "export schema ไม่สำเร็จ"; }
+          D1 d1 export "$OLD" --remote --no-schema --output "$RUNNER_TEMP/data.sql" > /tmp/export.log 2>&1 || { tail -15 /tmp/export.log; rollback "export ข้อมูลไม่สำเร็จ"; }
+          node scripts/d1-split-schema.mjs "$RUNNER_TEMP/schema.sql" "$RUNNER_TEMP/tables.sql" "$RUNNER_TEMP/triggers.sql" | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "PRAGMA defer_foreign_keys = on;"; cat "$RUNNER_TEMP/data.sql"; } > "$RUNNER_TEMP/data2.sql"
+          echo "- export schema $(wc -c < "$RUNNER_TEMP/schema.sql") · ข้อมูล $(wc -c < "$RUNNER_TEMP/data.sql") bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          for part in tables data2 triggers; do
+            [ -s "$RUNNER_TEMP/$part.sql" ] || continue
+            D1 d1 execute "$NEW" --remote --yes --file "$RUNNER_TEMP/$part.sql" > /tmp/import.log 2>&1 || { tail -8 /tmp/import.log; rollback "import ($part) ไม่สำเร็จ"; }
+          done
+          rm -f "$RUNNER_TEMP"/{schema,data,data2,tables,triggers}.sql
           node scripts/d1-compare.mjs "$OLD_ID" "$NEW_ID" || rollback "ข้อมูลไม่ตรง"
           sqlr "$NEW" "CREATE TABLE IF NOT EXISTS _d1_cutover (state TEXT NOT NULL, at INTEGER NOT NULL)"
           sqlr "$NEW" "INSERT INTO _d1_cutover (state, at) VALUES ('done', $(date +%s%3N))"
