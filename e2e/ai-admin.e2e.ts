@@ -112,6 +112,25 @@ test("คืนเงิน / ถูกคุกคาม → ส่งแอด
   await admin.ctx.close();
 });
 
+test("#esport-ai-general: คำถามทั่วไปตอบได้ · อากาศ = ค้นออนไลน์ 1 ครั้ง + ลิงก์ · หน้าแอดมินแสดงค่าค้น", async () => {
+  const admin = await open("nok", "/admin/support");
+  await resetThread(admin.page, "e2e_mint");
+  const before = (await api(admin.page, "/api/admin/support", null, "GET")).spend.search_requests;
+  const user = await open("mint", "/support");
+  const g = await ask(user.page, "เมืองหลวงของญี่ปุ่นคืออะไร");
+  await expect(g).toContainText("โตเกียว");
+  await expect(user.page.locator(".support-hero .badge")).toHaveText("AI ตอบอยู่");
+  const w = await ask(user.page, "อากาศกรุงเทพวันนี้เป็นยังไง");
+  await expect(w).toHaveAttribute("data-source", "search");
+  await expect(w).toContainText("https://weather.example.com/bangkok");
+  await user.page.screenshot({ path: `${SHOTS}/general-search-384.png` });
+  expect((await api(admin.page, "/api/admin/support", null, "GET")).spend.search_requests).toBe(before + 1);
+  await admin.page.reload();
+  await expect(admin.page.locator('[data-testid="ai-search-spend"]')).toBeVisible();
+  await user.ctx.close();
+  await admin.ctx.close();
+});
+
 test("ใช้งบถึง 90% ของ $30 → ตอบจากคลัง FAQ ไม่เรียก AI · หน้าแอดมินแสดงยอด", async () => {
   const month = new Date().toISOString().slice(0, 7);
   d1(`INSERT INTO ai_admin_usage_monthly (month, cost_micro) VALUES ('${month}', 27000000) ON CONFLICT (month) DO UPDATE SET cost_micro = cost_micro + 27000000`);

@@ -47,6 +47,10 @@ export interface Env {
   AI_ADMIN_MONTHLY_USD?: string;
   AI_ADMIN_USER_DAILY?: string;
   AI_ADMIN_RETENTION_DAYS?: string;
+  /** ค้นออนไลน์ของแอดมิน AI (#esport-ai-general): "1" = เปิด · เพดานย่อย USD/เดือน (ค่าเริ่ม 10 · อยู่ใน $30 รวม) · ครั้ง/คน/วัน (5) */
+  AI_SEARCH_ENABLED?: string;
+  AI_SEARCH_MONTHLY_USD?: string;
+  AI_SEARCH_USER_DAILY?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;

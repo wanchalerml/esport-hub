@@ -534,10 +534,35 @@ export const u: UI = {
   offlineSaved: "离线 — 显示保存在本设备上的消息",
   queuedOffline: "联网后自动发送",
   // ───── #esport-ai-admin (notice = ข้อความแจ้งการส่งข้อมูลไปต่างประเทศ: th/en เท่านั้น ห้ามแปลเอง) ─────
+  asst: {
+    "settings": "AI 助手",
+    "nameLabel": "你的助手名字",
+    "nameHelp": "最多 20 个字符 · 默认 KOOL · 不能使用像管理员/工作人员的名字",
+    "save": "保存",
+    "reset": "使用默认名字",
+    "memory": "记忆",
+    "memoryHelp": "助手会记住你分享的内容（称呼、玩的游戏、喜好），让聊天更顺畅（不会记住健康、宗教、政治、性取向、证件号、密码、地址、电话等敏感信息）",
+    "memoryOn": "开启记忆",
+    "consentTitle": "允许助手记住",
+    "consentBody": "开启后，你告诉助手的简短笔记会保存在我们的系统中，并在每次聊天时随问题发送给 Anthropic（美国）。可随时在此查看或删除，或在聊天中输入“忘记……”。可随时关闭。（草案，待律师审核）",
+    "consentAccept": "同意并开启",
+    "minorOff": "未成年账号：记忆已关闭 — 家长同意后可开启",
+    "remembered": "助手记住的内容",
+    "nothing": "暂无",
+    "remove": "删除",
+    "removeAll": "全部删除",
+    "forgetHint": "在聊天中输入“忘记……”让助手忘记",
+    "errors": {
+      "name_too_long": "名字超过 20 个字符",
+      "name_not_allowed": "不能使用这个名字",
+      "memory_consent_required": "请先同意",
+      "memory_parent_consent_required": "需要家长先同意"
+    }
+  },
   sup: {
-    "title": "AI 管理员",
+    "title": "AI 助手",
     "sub": "可以问应用相关或其他问题 · 即时回复 · 随时转人工管理员",
-    "pinned": "随时向 AI 管理员提问",
+    "pinned": "随时向 AI 助手提问",
     "byAi": "AI 回答",
     "mayBeWrong": "AI 回答可能出错，重要事项请向人工管理员确认",
     "human": "联系人工管理员",
@@ -550,8 +575,9 @@ export const u: UI = {
     "up": "有帮助",
     "down": "不准确",
     "error": "AI 出现问题，请重试",
-    "entry": "联系管理员（AI）",
-    "credit": "AI 管理员的机器人形象基于 KOOLAB 开放设计（文档 CC BY-SA 4.0）",
+    "entry": "AI 助手",
+    "credit": "AI 助手的机器人形象基于 KOOLAB 开放设计（文档 CC BY-SA 4.0）",
+    "searching": "正在联网搜索…",
     "voice": {
       "start": "语音对话",
       "stop": "停止语音对话",
@@ -568,7 +594,7 @@ export const u: UI = {
       }
     },
     "hello": "你好！可以问我应用、游戏或其他问题。",
-    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). Voice mode: your speech is turned into text by Cloudflare Workers AI and discarded right away; audio files are not stored.",
+    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). If a question needs up-to-date information (e.g. weather, news, prices), a search query is sent to the search provider Anthropic uses. Voice mode: your speech is turned into text by Cloudflare Workers AI and discarded right away; audio files are not stored.",
     "status": {
       "ai": "AI 回答中",
       "new": "等待人工管理员",
@@ -608,6 +634,8 @@ export const u: UI = {
       "noKey": "尚无 ANTHROPIC_API_KEY",
       "requests": "个问题",
       "empty": "暂无工单",
+      "search": "联网搜索",
+      "searchError": "最近的联网搜索问题",
       "back": "返回列表"
     }
   },
@@ -662,6 +690,7 @@ export const u: UI = {
   settingsLanguage: "语言 / 地区",
   settingsAccount: "账户",
   settingsSafety: "安全",
+  settingsAssistant: "AI 助手",
   avatarLabel: "头像",
   avatarLetter: "字母",
   avatarGoogle: "Google 头像",

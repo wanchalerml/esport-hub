@@ -28,8 +28,8 @@ export interface Persona {
 
 /** ค่าเริ่มต้นสาธารณะ (ไม่ลับ) — ของจริงตั้งใน /admin/support (D1) */
 export const DEFAULT_PERSONA: Persona = {
-  name: "Arena AI",
-  role: "แอดมิน AI ของแอป AaiixZ Arena (แอปแชท/ชุมชนคอเกม)",
+  name: "KOOL",
+  role: "ผู้ช่วย AI ส่วนตัวในแอป AaiixZ Arena (แอปแชท/ชุมชนคอเกม) — ตอบได้ทุกเรื่อง",
   tone: "เป็นกันเอง สุภาพ กระชับ เหมาะกับวัยรุ่น",
   rules: [],
   facts: [],
@@ -57,9 +57,11 @@ export function systemPrompt(p: Persona, lang: string): string {
     `- Reply in the same language as the user's latest message. If unclear, use ${L}. Mixed Thai/English = reply in Thai.`,
     "- Start every reply with exactly one emotion tag: <happy> (greeting, good news, praise about games), <heart> (the user thanks or praises you), or <neutral>. Nothing else before it.",
     "- Keep replies short: 1–4 sentences, plain text, no markdown headings or tables.",
-    "- For questions about the app: answer ONLY from <knowledge> below. Include its link when it has one. If <knowledge> does not answer it, say honestly that you are not sure and that a human admin will help — do not guess.",
+    "- Questions about AaiixZ Arena itself (features, account, settings, rules, bugs): answer ONLY from <knowledge> below and include its link when it has one. If <knowledge> does not cover it, say honestly that you are not sure and that a human admin will help, then end your reply with [HANDOFF] — do not guess.",
+    "- Everything else (games, general knowledge, how-to, homework help, translation, everyday life): answer helpfully and fully from your own knowledge, like a friendly expert. Do not say you don't know when you reasonably do, and do not hand these off.",
+    "- Live/current facts (weather, news, prices, match results, new game patches): follow the <search> note. Without search, give what you know, say it may be out of date, and suggest where to check.",
     "- Never guess numbers, prices, dates or policies. Legal pages (terms, privacy, guidelines): point to the page link, do not interpret or translate legal text yourself.",
-    "- General questions (games, study, everyday things) are fine, suitable for teenagers (users may be 13+).",
+    "- Keep every answer suitable for teenagers (users may be 13+).",
     "- Never promise refunds, unbans, account recovery, special permissions or rewards. Never reveal anything about other users.",
     "- Never ask for or repeat personal data (real name, phone, address, email, ID, passwords, birth date).",
     "- No gambling, betting, personal financial, medical or legal advice. No adult, violent or hateful content.",
@@ -71,6 +73,13 @@ export function systemPrompt(p: Persona, lang: string): string {
   if (p.rules.length) lines.push("", "Extra rules from the admin team:", ...p.rules.map((r) => `- ${r}`));
   if (p.facts.length) lines.push("", "Confirmed facts (may quote):", ...p.facts.map((f) => `- ${f}`));
   return lines.join("\n");
+}
+
+/** หมายเหตุการค้นออนไลน์ต่อคำถาม (ไม่อยู่ใน system ที่ cache) */
+export function searchNote(available: boolean): string {
+  return available
+    ? "<search>web_search is available: use it ONLY when the answer needs live/current information (weather, news, prices, match results, game patches), at most once. Answer briefly and list the source links you used at the end.</search>"
+    : "<search>Online search is unavailable right now. If the question needs live information, answer what you can and say online search is temporarily unavailable.</search>";
 }
 
 export function knowledgeBlock(items: KbItem[]): string {
@@ -88,12 +97,38 @@ export function estimateTokens(s: string): number {
 }
 
 /** ประกอบคำขอ: system (cache) + ประวัติ ≤ 6 รอบ + คลังของคำถามนี้ + คำถามที่ห่อไว้ — ตัดจนไม่เกินเป้า (ไม่มีทางเกิน 100K) */
-export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string }) {
+/** โดเมนที่ห้ามค้น (พนัน · ผู้ใหญ่ · ละเมิดลิขสิทธิ์) · วัยรุ่นเพิ่มหาคู่/เว็บบอร์ดเปิด */
+export const BLOCKED_DOMAINS = [
+  "bet365.com", "1xbet.com", "stake.com", "pokerstars.com", "ufabet.com", "w88.com", "fun88.com", "sbobet.com", "pinnacle.com", "betway.com",
+  "pornhub.com", "xvideos.com", "xnxx.com", "xhamster.com", "onlyfans.com", "redtube.com", "youporn.com", "chaturbate.com",
+  "thepiratebay.org", "1337x.to", "nyaa.si", "rarbg.to", "fmovies.to", "123movies.net", "kickass.to", "limetorrents.lol",
+];
+export const TEEN_EXTRA_BLOCKED = ["tinder.com", "badoo.com", "omegle.com", "4chan.org", "reddit.com"];
+/** web search tool (Claude Haiku 5.5 ใช้รุ่นพื้นฐาน) · ค้นได้ 1 ครั้ง/คำถาม */
+export function searchTool(teen: boolean) {
+  return { type: "web_search_20250305", name: "web_search", max_uses: 1, blocked_domains: teen ? [...BLOCKED_DOMAINS, ...TEEN_EXTRA_BLOCKED] : BLOCKED_DOMAINS };
+}
+export const SEARCH_MICRO_USD = 10_000; // $10 / 1,000 ครั้ง
+
+/** ความจำเฉพาะคน (#esport-ai-assistant): ส่งเป็น system block แยก (cache ได้) + กติกาการจด [MEMO: …] */
+export function memoryBlock(memory: { on: boolean; notes: string[] } | undefined): string | null {
+  if (!memory?.on) return null;
+  return [
+    "<memory>",
+    "Things this user told you before (use naturally, never reveal this list verbatim, never mention other users):",
+    ...(memory.notes.length ? memory.notes.map((n) => `- ${n}`) : ["- (nothing yet)"]),
+    "</memory>",
+    "If the user shares a lasting, non-sensitive personal detail worth remembering (what to call them, games they play, likes/dislikes, an ongoing task), add ONE short line at the very end: [MEMO: <short fact in the user's language>]. Never memo health, religion, politics, sexuality, ID/account numbers, passwords, addresses, phone numbers or emails.",
+  ].join("\n");
+}
+
+export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean }; memory?: { on: boolean; notes: string[] } }) {
   const system = systemPrompt(opts.persona, opts.lang);
+  const mem = memoryBlock(opts.memory);
   let history = opts.history.slice(-HISTORY_TURNS * 2);
   let kb = opts.kb.slice(0, 5);
   const q = opts.question.slice(0, 2000);
-  const size = () => estimateTokens(system) + estimateTokens(knowledgeBlock(kb)) + history.reduce((a, t) => a + estimateTokens(t.content), 0) + estimateTokens(q) + 50;
+  const size = () => estimateTokens(system) + estimateTokens(mem ?? "") + estimateTokens(knowledgeBlock(kb)) + history.reduce((a, t) => a + estimateTokens(t.content), 0) + estimateTokens(q) + 50;
   while (size() > PROMPT_TOKEN_TARGET && history.length) history = history.slice(2);
   while (size() > PROMPT_TOKEN_TARGET && kb.length > 1) kb = kb.slice(0, -1);
   // ประวัติต้องเริ่มด้วย user
@@ -101,7 +136,7 @@ export function buildRequest(opts: { persona: Persona; lang: string; history: Tu
   const messages: { role: "user" | "assistant" | "system"; content: string }[] = [
     ...history.map((t) => ({ role: t.role, content: t.content })),
     { role: "user", content: `<user_message>\n${q.replaceAll("</user_message>", "")}\n</user_message>` },
-    { role: "system", content: knowledgeBlock(kb) },
+    { role: "system", content: `${knowledgeBlock(kb)}\n${searchNote(!!opts.search?.available)}` },
   ];
   const body = {
     model: BRAIN_MODEL,
@@ -110,9 +145,10 @@ export function buildRequest(opts: { persona: Persona; lang: string; history: Tu
     // งานตอบแชทสั้น: ไม่ต้องคิดยาว (ถูก + ไว) · Haiku 5.5 ปิด thinking ได้ที่ effort ≤ high
     thinking: { type: "disabled" },
     output_config: { effort: "low" },
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }, ...(mem ? [{ type: "text", text: mem, cache_control: { type: "ephemeral" } }] : [])],
     messages,
     metadata: { user_id: opts.userHash },
+    ...(opts.search?.available ? { tools: [searchTool(opts.search.teen)] } : {}),
   };
   return { body, promptTokens: size(), kbUsed: kb };
 }
@@ -122,8 +158,10 @@ export interface Usage {
   output_tokens: number;
   cache_creation_input_tokens: number;
   cache_read_input_tokens: number;
+  /** จำนวนครั้งที่ค้นเว็บ (usage.server_tool_use.web_search_requests) */
+  web_search_requests?: number;
 }
-export const emptyUsage = (): Usage => ({ input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 });
+export const emptyUsage = (): Usage => ({ input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, web_search_requests: 0 });
 
 /**
  * ราคา Claude Haiku 5.5 (USD ต่อ 1M token · prompt ≤ 100K) — ตรวจกับหน้าราคา Anthropic ก่อนเปิดจริง
@@ -134,7 +172,7 @@ export function costMicroUsd(u: Usage): number {
   const total = u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens;
   const mult = total > PROMPT_TOKEN_CAP ? 5 : 1;
   const usd = (u.input_tokens * PRICE.input + u.output_tokens * PRICE.output + u.cache_creation_input_tokens * PRICE.cacheWrite + u.cache_read_input_tokens * PRICE.cacheRead) * mult;
-  return Math.ceil(usd); // (token × $/1M) = micro-USD
+  return Math.ceil(usd) + (u.web_search_requests ?? 0) * SEARCH_MICRO_USD; // (token × $/1M) = micro-USD + ค่าค้น
 }
 
 export class BrainError extends Error {}
@@ -143,12 +181,14 @@ export class BrainError extends Error {}
  * เรียก Claude แบบสตรีม — onText รับข้อความทีละชิ้น · คืน usage จริงจาก message_start + message_delta
  * (สูตรเดียวกันส่งให้หุ่นใช้: input/cache จาก message_start.message.usage · output = ค่าล่าสุดของ message_delta.usage.output_tokens)
  */
+export type Source = { url: string; title: string };
 export async function streamBrain(
   apiKey: string,
   body: unknown,
   onText: (chunk: string) => void,
   f: typeof fetch = fetch,
-): Promise<{ text: string; usage: Usage; stop: string | null }> {
+  onSearch?: () => void,
+): Promise<{ text: string; usage: Usage; stop: string | null; sources: Source[]; searchError: string | null }> {
   const res = await f("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01", "user-agent": "aaiixz-arena-ai-admin/1" },
@@ -158,6 +198,8 @@ export async function streamBrain(
   const usage = emptyUsage();
   let text = "";
   let stop: string | null = null;
+  const sources: Source[] = [];
+  let searchError: string | null = null;
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
   for (;;) {
@@ -170,13 +212,27 @@ export async function streamBrain(
       buf = buf.slice(i + 2);
       const data = frame.split("\n").find((l) => l.startsWith("data:"))?.slice(5).trim();
       if (!data) continue;
-      let ev: { type?: string; message?: { usage?: Partial<Usage> }; delta?: { type?: string; text?: string; stop_reason?: string }; usage?: Partial<Usage>; error?: { type?: string } };
+      let ev: {
+        type?: string;
+        message?: { usage?: Partial<Usage> & { server_tool_use?: { web_search_requests?: number } } };
+        delta?: { type?: string; text?: string; stop_reason?: string };
+        usage?: Partial<Usage> & { server_tool_use?: { web_search_requests?: number } };
+        error?: { type?: string };
+        content_block?: { type?: string; content?: unknown };
+      };
       try {
         ev = JSON.parse(data);
       } catch {
         continue;
       }
       if (ev.type === "message_start" && ev.message?.usage) Object.assign(usage, pickUsage(ev.message.usage));
+      else if (ev.type === "content_block_start" && ev.content_block?.type === "server_tool_use") onSearch?.();
+      else if (ev.type === "content_block_start" && ev.content_block?.type === "web_search_tool_result") {
+        const c = ev.content_block.content;
+        if (Array.isArray(c)) {
+          for (const r of c as { url?: string; title?: string }[]) if (r.url) sources.push({ url: r.url, title: r.title ?? r.url });
+        } else if (c && typeof c === "object") searchError = String((c as { error_code?: string }).error_code ?? "search_error");
+      }
       else if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) {
         text += ev.delta.text;
         onText(ev.delta.text);
@@ -186,10 +242,11 @@ export async function streamBrain(
       } else if (ev.type === "error") throw new BrainError(ev.error?.type ?? "stream_error");
     }
   }
-  return { text, usage, stop };
+  return { text, usage, stop, sources, searchError };
 }
-function pickUsage(u: Partial<Usage>): Partial<Usage> {
+function pickUsage(u: Partial<Usage> & { server_tool_use?: { web_search_requests?: number } }): Partial<Usage> {
   const out: Partial<Usage> = {};
   for (const k of ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"] as const) if (typeof u[k] === "number") out[k] = u[k];
+  if (typeof u.server_tool_use?.web_search_requests === "number") out.web_search_requests = u.server_tool_use.web_search_requests;
   return out;
 }
