@@ -12,7 +12,7 @@ const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
 const SHOTS = "docs/review/call-speaker";
 test.describe.configure({ mode: "serial" });
-const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { callDm: string; group: string };
+const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { speakerDm: string; speakerGroup: string };
 const roomPath = (r: string) => `/c/${encodeURIComponent(r)}`;
 
 type Mode = "phone" | "desktop" | "ios";
@@ -25,7 +25,7 @@ test.beforeAll(async ({ browserName }) => {
 });
 test.afterAll(async () => browser?.close());
 
-async function open(who: "mint" | "ton" | "nok", path: string, mode: Mode, locale = "th") {
+async function open(who: "sa" | "sb", path: string, mode: Mode, locale = "th") {
   const ctx = await browser.newContext({
     ignoreHTTPSErrors: true,
     serviceWorkers: "block",
@@ -86,9 +86,9 @@ async function barFits(p: Page, sel = ".call-actions") {
 const labels = (p: Page) => p.locator(".call-overlay .call-actions > button").evaluateAll((bs) => bs.map((b) => b.getAttribute("data-testid") ?? b.textContent?.trim()));
 
 test("โทรเสียง 1:1 (มือถือที่สลับได้): โทรออก/รับสาย/ระหว่างคุย มีลำโพง · เริ่มที่ลำโพงหู · แตะ = ลำโพง · เมนูเลือกบลูทูธ", async () => {
-  const callee = await open("mint", "/home", "phone");
+  const callee = await open("sb", "/home", "phone");
   await callee.page.waitForTimeout(1500); // realtime ต่อแล้ว
-  const caller = await open("ton", roomPath(data().callDm), "phone");
+  const caller = await open("sa", roomPath(data().speakerDm), "phone");
   await inRoom(caller.page);
   await caller.page.locator(".app-top button.ibtn-accent").first().click(); // โทรเสียง
   const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
@@ -138,9 +138,9 @@ test("โทรเสียง 1:1 (มือถือที่สลับไ�
 });
 
 test("วิดีโอคอล 1:1: เริ่มที่ลำโพง · เรียง ลำโพง · ปิดไมค์ · กล้อง · วางสาย · พอดี 384px", async () => {
-  const callee = await open("mint", roomPath(data().callDm), "phone");
+  const callee = await open("sb", roomPath(data().speakerDm), "phone");
   await inRoom(callee.page);
-  const caller = await open("ton", roomPath(data().callDm), "phone");
+  const caller = await open("sa", roomPath(data().speakerDm), "phone");
   await inRoom(caller.page);
   await caller.page.locator(".app-top button.ibtn-accent").nth(1).click(); // วิดีโอคอล
   await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
@@ -166,7 +166,7 @@ test("วิดีโอคอล 1:1: เริ่มที่ลำโพง �
 });
 
 test("iPhone Safari (สลับจากเว็บไม่ได้): ปุ่มลำโพงไม่หาย · แตะ = คำแนะนำศูนย์ควบคุม/AirPlay", async () => {
-  const caller = await open("ton", roomPath(data().callDm), "ios");
+  const caller = await open("sa", roomPath(data().speakerDm), "ios");
   await inRoom(caller.page);
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
   const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
@@ -182,7 +182,7 @@ test("iPhone Safari (สลับจากเว็บไม่ได้): ป�
 });
 
 test("คอม (ไม่มีลำโพงหู): แตะลำโพง = เมนูเลือก ลำโพง/หูฟัง USB", async () => {
-  const caller = await open("ton", roomPath(data().callDm), "desktop");
+  const caller = await open("sa", roomPath(data().speakerDm), "desktop");
   await inRoom(caller.page);
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
   const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
@@ -199,7 +199,7 @@ test("คอม (ไม่มีลำโพงหู): แตะลำโพง
 });
 
 test("ห้องเสียง/โทรกลุ่ม: ลำโพง · ไมค์ · กล้อง · แชร์ · ออก — ลำโพงหู → ลำโพง (SFU จำลอง)", async () => {
-  const s = await open("ton", roomPath(data().group), "phone");
+  const s = await open("sa", roomPath(data().speakerGroup), "phone");
   // SFU จำลอง: publish คืน answer ปลอม → ข้าม setRemoteDescription ของ answer ปลอม
   await s.page.route("**/api/calls/voice/publish", (r) => r.fulfill({ json: { answer: { type: "answer", sdp: "MOCK" } } }));
   await s.page.evaluate(() => {
@@ -227,7 +227,7 @@ test("ห้องเสียง/โทรกลุ่ม: ลำโพง · �
 
 for (const locale of ["en", "zh-Hans", "ko", "lo"]) {
   test(`ปุ่มลำโพง + คำแนะนำ 384px ${locale}`, async () => {
-    const caller = await open("ton", roomPath(data().callDm), "ios", locale);
+    const caller = await open("sa", roomPath(data().speakerDm), "ios", locale);
     await inRoom(caller.page);
     await caller.page.locator(".app-top button.ibtn-accent").first().click();
     const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
