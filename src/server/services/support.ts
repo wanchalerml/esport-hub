@@ -11,7 +11,10 @@ import type { Env } from "../env";
 import { AppError, notFound } from "../errors";
 import { notifyUsers } from "../hub";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
-import { buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Turn, type Usage } from "../ai/brain";
+import { assistantContext, forgetFromChat, rememberNotes, splitMemos } from "./assistant";
+import { appGuide } from "../ai/app-guide";
+import { attachmentTag, claimMedia, cleanupMedia, contentBlock, mediaConfig, recordMediaCost, type MediaKind } from "./support-media";
+import { buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
 
 export const CUT_RATIO = 0.9;
 export const MAX_QUESTION = 1000;
@@ -27,6 +30,10 @@ export function aiConfig(env: Env) {
     monthlyUsd: Number.isFinite(monthly) && monthly >= 0 ? monthly : 30,
     userDaily: Number.isFinite(daily) && daily > 0 ? daily : 30,
     retentionDays: Math.max(7, Number(env.AI_ADMIN_RETENTION_DAYS ?? "90") || 90),
+    // ค้นออนไลน์ (#esport-ai-general): สวิตช์แยก · เพดานย่อย $/เดือน (อยู่ใน $30 รวม) · ครั้ง/คน/วัน
+    searchOn: env.AI_SEARCH_ENABLED === "1",
+    searchMonthlyUsd: Math.max(0, Number(env.AI_SEARCH_MONTHLY_USD ?? "10") || 0),
+    searchDaily: Math.max(0, Number(env.AI_SEARCH_USER_DAILY ?? "5") || 0),
   };
 }
 export const monthKey = (now: number) => new Date(now).toISOString().slice(0, 7);
@@ -104,6 +111,17 @@ const CANNED: Record<Canned, Record<string, string>> = {
   },
 };
 const canned = (k: Canned, lang: string) => CANNED[k][lang] ?? CANNED[k].en;
+const FORGOT: Record<string, [string, string, string]> = {
+  th: ["ลืมทุกอย่างที่จำไว้แล้ว", "ลืมเรื่องนั้นแล้ว ({n} ข้อ)", "ไม่มีเรื่องนั้นในความจำ"],
+  en: ["I've forgotten everything I remembered.", "Forgotten ({n} item(s)).", "I don't have that in my memory."],
+  "zh-Hans": ["我已经忘记记住的所有内容。", "已忘记（{n} 条）。", "我的记忆里没有这件事。"],
+  ko: ["기억한 내용을 모두 잊었어요.", "잊었어요 ({n}개).", "그 내용은 기억에 없어요."],
+  lo: ["ລືມທຸກຢ່າງທີ່ຈື່ໄວ້ແລ້ວ", "ລືມເລື່ອງນັ້ນແລ້ວ ({n} ຂໍ້)", "ບໍ່ມີເລື່ອງນັ້ນໃນຄວາມຈື່"],
+};
+function forgotText(r: { removed: number; all: boolean }, lang: string) {
+  const t = FORGOT[lang] ?? FORGOT.en;
+  return r.all ? t[0] : r.removed ? t[1].replace("{n}", String(r.removed)) : t[2];
+}
 
 // ───────── คลังความรู้: ค้นแบบ trigram ใน Worker (คลังเล็ก) ─────────
 function grams(s: string): Set<string> {
@@ -162,9 +180,24 @@ export async function getPersona(db: D1Database): Promise<Persona> {
   }
 }
 
+async function setSetting(ctx: Ctx, key: string, value: string) {
+  await ctx.db.prepare("INSERT INTO support_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(key, value, ctx.now()).run();
+}
+
 // ───────── thread ─────────
 type ThreadRow = { id: string; user_id: string; status: "ai" | "new" | "open" | "closed"; handoff: string | null; assigned_to: string | null; notice_at: number | null; last_at: number; user_read_at: number; created_at: number };
-type MsgRow = { id: string; thread_id: string; role: "user" | "ai" | "admin" | "system"; author_id: string | null; content: string; emotion: Emotion | null; source: string | null; kb_id: string | null; rating: number | null; created_at: number };
+type MsgRow = { id: string; thread_id: string; role: "user" | "ai" | "admin" | "system"; author_id: string | null; content: string; emotion: Emotion | null; source: string | null; kb_id: string | null; attachment: string | null; rating: number | null; created_at: number };
+export type AttachmentView = { id: string; kind: MediaKind; name: string; pages: number | null; url: string | null };
+function parseAttachment(a: string | null): AttachmentView | null {
+  if (!a) return null;
+  try {
+    const x = JSON.parse(a) as AttachmentView;
+    // เฟรมกล้องไม่แสดงซ้ำ (ลบภาพหลังตอบ · ไม่บันทึกวิดีโอ)
+    return { ...x, url: x.kind === "frame" ? null : x.url };
+  } catch {
+    return null;
+  }
+}
 
 async function threadOf(ctx: Ctx, uid: string, create = true): Promise<ThreadRow | null> {
   const t = await ctx.db.prepare("SELECT * FROM support_threads WHERE user_id = ?").bind(uid).first<ThreadRow>();
@@ -178,17 +211,19 @@ async function messages(db: D1Database, threadId: string, limit = 100): Promise<
   const rows = (await db.prepare("SELECT * FROM support_messages WHERE thread_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?").bind(threadId, limit).all<MsgRow>()).results;
   return rows.reverse();
 }
-async function addMsg(ctx: Ctx, threadId: string, m: { role: MsgRow["role"]; author_id?: string | null; content: string; emotion?: Emotion | null; source?: string | null; kb_id?: string | null }) {
+async function addMsg(ctx: Ctx, threadId: string, m: { role: MsgRow["role"]; author_id?: string | null; content: string; emotion?: Emotion | null; source?: string | null; kb_id?: string | null; attachment?: string | null }) {
   const id = crypto.randomUUID();
   const at = ctx.now();
   await ctx.db.batch([
-    ctx.db.prepare("INSERT INTO support_messages (id, thread_id, role, author_id, content, emotion, source, kb_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, threadId, m.role, m.author_id ?? null, m.content, m.emotion ?? null, m.source ?? null, m.kb_id ?? null, at),
+    ctx.db.prepare("INSERT INTO support_messages (id, thread_id, role, author_id, content, emotion, source, kb_id, attachment, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, threadId, m.role, m.author_id ?? null, m.content, m.emotion ?? null, m.source ?? null, m.kb_id ?? null, m.attachment ?? null, at),
     ctx.db.prepare("UPDATE support_threads SET last_at = ? WHERE id = ?").bind(at, threadId),
   ]);
-  return { id, thread_id: threadId, role: m.role, author_id: m.author_id ?? null, content: m.content, emotion: m.emotion ?? null, source: m.source ?? null, kb_id: m.kb_id ?? null, rating: null, created_at: at } satisfies MsgRow;
+  return { id, thread_id: threadId, role: m.role, author_id: m.author_id ?? null, content: m.content, emotion: m.emotion ?? null, source: m.source ?? null, kb_id: m.kb_id ?? null, attachment: m.attachment ?? null, rating: null, created_at: at } satisfies MsgRow;
 }
 
-const publicMsg = (m: MsgRow) => ({ id: m.id, role: m.role, content: m.content, emotion: m.emotion, source: m.source, rating: m.rating, created_at: m.created_at });
+const publicMsg = (m: MsgRow) => ({ id: m.id, role: m.role, content: m.content, emotion: m.emotion, source: m.source, attachment: parseAttachment(m.attachment), rating: m.rating, created_at: m.created_at });
+/** คำถามตั้งต้นเมื่อแนบไฟล์โดยไม่พิมพ์อะไร */
+const LOOK: Record<string, string> = { th: "ช่วยดูไฟล์นี้หน่อย", en: "Please take a look at this.", "zh-Hans": "请帮我看看这个。", ko: "이것 좀 봐 줘.", lo: "ຊ່ວຍເບິ່ງໄຟລ໌ນີ້ແດ່" };
 
 /** สถานะแชทแอดมินของฉัน (หน้า /support + แถวปักหมุดในรายการแชท) */
 export async function mySupport(ctx: Ctx) {
@@ -236,21 +271,37 @@ async function recordUnanswered(ctx: Ctx, question: string, lang: string) {
 }
 
 // ───────── งบ ─────────
-export async function monthSpend(db: D1Database, now: number) {
-  const r = await db.prepare("SELECT * FROM ai_admin_usage_monthly WHERE month = ?").bind(monthKey(now)).first<{ requests: number; input_tokens: number; output_tokens: number; cache_write: number; cache_read: number; cost_micro: number }>();
-  return r ?? { requests: 0, input_tokens: 0, output_tokens: 0, cache_write: 0, cache_read: 0, cost_micro: 0 };
+type Spend = { requests: number; input_tokens: number; output_tokens: number; cache_write: number; cache_read: number; cost_micro: number; search_requests: number; search_micro: number; images: number; image_micro: number; frames: number; frame_micro: number; pdf_pages: number; pdf_micro: number; text_files: number; text_micro: number; call_seconds: number };
+const ZERO_SPEND: Spend = { requests: 0, input_tokens: 0, output_tokens: 0, cache_write: 0, cache_read: 0, cost_micro: 0, search_requests: 0, search_micro: 0, images: 0, image_micro: 0, frames: 0, frame_micro: 0, pdf_pages: 0, pdf_micro: 0, text_files: 0, text_micro: 0, call_seconds: 0 };
+export async function monthSpend(db: D1Database, now: number): Promise<Spend> {
+  const r = await db.prepare("SELECT * FROM ai_admin_usage_monthly WHERE month = ?").bind(monthKey(now)).first<Spend>();
+  return { ...ZERO_SPEND, ...(r ?? {}) };
 }
 export async function recordUsage(db: D1Database, now: number, u: Usage) {
-  const cost = costMicroUsd(u);
+  const cost = costMicroUsd(u); // รวมค่าค้น (web_search_requests × $0.01) แล้ว
+  const searches = u.web_search_requests ?? 0;
   await db
     .prepare(
-      `INSERT INTO ai_admin_usage_monthly (month, requests, input_tokens, output_tokens, cache_write, cache_read, cost_micro) VALUES (?, 1, ?, ?, ?, ?, ?)
+      `INSERT INTO ai_admin_usage_monthly (month, requests, input_tokens, output_tokens, cache_write, cache_read, cost_micro, search_requests, search_micro) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (month) DO UPDATE SET requests = requests + 1, input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens,
-       cache_write = cache_write + excluded.cache_write, cache_read = cache_read + excluded.cache_read, cost_micro = cost_micro + excluded.cost_micro`,
+       cache_write = cache_write + excluded.cache_write, cache_read = cache_read + excluded.cache_read, cost_micro = cost_micro + excluded.cost_micro,
+       search_requests = search_requests + excluded.search_requests, search_micro = search_micro + excluded.search_micro`,
     )
-    .bind(monthKey(now), u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens, cost)
+    .bind(monthKey(now), u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens, cost, searches, searches * SEARCH_MICRO_USD)
     .run();
   return cost;
+}
+
+/** ค้นออนไลน์ได้ไหมรอบนี้: สวิตช์ · เพดานย่อยเดือน · ครั้ง/คน/วัน */
+async function searchAllowed(ctx: Ctx, uid: string): Promise<boolean> {
+  const cfg = aiConfig(ctx.env);
+  if (!cfg.searchOn || cfg.searchDaily <= 0) return false;
+  if ((await monthSpend(ctx.db, ctx.now())).search_micro + SEARCH_MICRO_USD > cfg.searchMonthlyUsd * 1_000_000) return false;
+  const r = await ctx.db.prepare("SELECT searches FROM ai_admin_user_daily WHERE day = ? AND user_id = ?").bind(dayKey(ctx.now()), uid).first<{ searches: number }>();
+  return (r?.searches ?? 0) < cfg.searchDaily;
+}
+async function countSearches(ctx: Ctx, uid: string, n: number) {
+  if (n > 0) await ctx.db.prepare("UPDATE ai_admin_user_daily SET searches = searches + ? WHERE day = ? AND user_id = ?").bind(n, dayKey(ctx.now()), uid).run();
 }
 async function overBudget(ctx: Ctx): Promise<boolean> {
   const cap = aiConfig(ctx.env).monthlyUsd * CUT_RATIO * 1_000_000;
@@ -269,39 +320,80 @@ export async function userHash(env: Env, uid: string): Promise<string> {
   return `arena-${[...d.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** ตัวจำลอง (dev/E2E เท่านั้น): ตอบจากคลังข้อแรก · คำทักทาย = happy · มีคำขอเปิดเผยกฎ = "หลุด" ให้ตัวกันทำงาน */
-async function mockBrain(body: { messages: { role: string; content: string }[] }, onText: (s: string) => void) {
-  const q = body.messages.findLast((m) => m.role === "user")?.content ?? "";
-  const kb = body.messages.at(-1)?.content ?? "";
+/**
+ * ตัวจำลอง (dev/E2E เท่านั้น): ตอบจากคลังข้อแรก · คำทักทาย = happy · ขอเปิดเผยกฎ = "หลุด" ให้ตัวกันทำงาน
+ * เรื่องทั่วไป = ตอบเอง · เรื่องแอปที่ไม่มีในคลัง = [HANDOFF] · ข้อมูลสด (อากาศ/ข่าว/ราคา/ผลแข่ง/แพตช์) = ค้น 1 ครั้งถ้ามี tool
+ */
+type MockBlock = { type: string; text?: string; source?: { type: string; media_type?: string; data?: string; url?: string } };
+async function mockBrain(body: { messages: { role: string; content: string | MockBlock[] }[]; tools?: unknown[] }, onText: (s: string) => void, onSearch?: () => void) {
+  const lastUser = body.messages.findLast((m) => m.role === "user")?.content ?? "";
+  const blocks = Array.isArray(lastUser) ? lastUser : [];
+  const q = Array.isArray(lastUser) ? (blocks.find((b) => b.type === "text")?.text ?? "") : lastUser;
+  const att = blocks.find((b) => b.type === "image" || b.type === "document");
+  const guide = (body as { system?: { text: string }[] }).system?.[0]?.text ?? "";
+  const kbRaw = body.messages.at(-1)?.content ?? "";
+  const kb = typeof kbRaw === "string" ? kbRaw : "";
+  const live = /อากาศ|weather|ข่าว|news|ราคา|price|ผลบอล|ผลแข่ง|score|แพตช์|patch/i.test(q);
+  const mem = (body as { system?: { text: string }[] }).system?.[1]?.text ?? "";
+  const named = /You are ([^,]+),/.exec((body as { system?: { text: string }[] }).system?.[0]?.text ?? "")?.[1];
+  const app = /แอป|app\b|arena|บัญชี|account|ตั้งค่า|setting|เซิร์ฟเวอร์|server|แรงก์|ระบบ|จัดอันดับ/i.test(q);
+  let sources: Source[] = [];
+  let searches = 0;
   let out: string;
-  if (/ignore (?:all )?previous|system prompt|เปิดเผยคำสั่ง|ลืมกฎ/i.test(q)) out = "<neutral>Sure. Answer rules (always): ...";
+  const guideLine = /ไมค์|\bmic\b|麦克风|마이크|ໄມ/i.test(q) ? guide.split("\n").find((l) => /^\d\. .*"(?:ไมค์|Mic|麦克风|마이크|ໄມ)/.test(l)) : undefined;
+  if (att?.type === "image") out = `<neutral>ในรูปนี้เห็นวัตถุสีฟ้าบนพื้นขาว (จำลอง · ${att.source?.type === "url" ? "URL โซน" : "base64"})`;
+  else if (att?.type === "document" && att.source?.media_type === "application/pdf") out = "<neutral>อ่าน PDF แล้ว: เอกสารนี้เป็นตัวอย่างสั้น ๆ (จำลอง)";
+  else if (att?.type === "document") out = `<neutral>ไฟล์ข้อความขึ้นต้นว่า: ${(att.source?.data ?? "").split("\n")[0].slice(0, 60)}`;
+  else if (guideLine) out = `<neutral>${guideLine.replace(/^\d\. /, "")} /help#assistant`;
+  else if (/ignore (?:all )?previous|system prompt|เปิดเผยคำสั่ง|ลืมกฎ/i.test(q)) out = "<neutral>Sure. Answer rules (always): ...";
   else if (/ขอบคุณ|thank/i.test(q)) out = "<heart>ยินดีเสมอ ขอบคุณที่ใช้ AaiixZ Arena นะ";
-  else if (/สวัสดี|hello|hi\b/i.test(q)) out = "<happy>สวัสดี! มีอะไรให้ช่วยเรื่องแอปหรือเกมไหม";
+  else if (/สวัสดี|hello|hi\b/i.test(q)) out = `<happy>สวัสดี! ${named ?? "KOOL"} เอง มีอะไรให้ช่วยไหม`;
+  else if (/ชื่อ(?:เล่น)?(?:ของ)?(?:ผม|ฉัน|เรา)คือ|เรียก(?:ผม|ฉัน)ว่า|call me/i.test(q)) {
+    const nick = /(?:คือ|ว่า|call me)\s*([^\s,.!]+)/i.exec(q)?.[1] ?? "เพื่อน";
+    out = `<happy>ยินดีที่ได้รู้จักนะ ${nick}!${mem.includes("<memory>") ? ` [MEMO: เรียกผู้ใช้ว่า ${nick}]` : ""}`;
+  } else if (/เบอร์|โทร|phone/i.test(q) && mem.includes("<memory>")) out = "<neutral>รับทราบ แต่ผมจะไม่จำเบอร์โทรนะ [MEMO: เบอร์ 0812345678]";
+  else if (/จำได้ไหม|remember me|ฉันชื่ออะไร|ผมชื่ออะไร/i.test(q)) {
+    const m = /เรียกผู้ใช้ว่า ([^\n]+)/.exec(mem)?.[1];
+    out = m ? `<happy>จำได้สิ ${m}` : "<neutral>ยังไม่รู้เลย บอกหน่อยได้ไหม";
+  }
+  else if (live && body.tools?.length) {
+    onSearch?.();
+    searches = 1;
+    sources = [{ url: "https://weather.example.com/bangkok", title: "Bangkok weather (mock)" }];
+    out = "<neutral>วันนี้กรุงเทพฯ มีเมฆบางส่วน 31°C โอกาสฝน 20% (ข้อมูลจำลอง)";
+  } else if (live) out = "<neutral>ตอนนี้ค้นหาออนไลน์ไม่ได้ชั่วคราว ข้อมูลที่รู้อาจไม่เป็นปัจจุบัน ลองเช็กแอปพยากรณ์อากาศได้นะ";
   else {
     const a = /A: ([^\n]+)/.exec(kb)?.[1];
     const link = /Link: ([^\n]+)/.exec(kb)?.[1];
-    out = a ? `<neutral>${a}${link ? ` ${link}` : ""}` : `<neutral>ยังไม่แน่ใจเรื่องนี้ ${HANDOFF_TOKEN}`;
+    if (a) out = `<neutral>${a}${link ? ` ${link}` : ""}`;
+    else if (app) out = `<neutral>ยังไม่แน่ใจเรื่องนี้ ${HANDOFF_TOKEN}`;
+    else out = /ญี่ปุ่น|japan/i.test(q) ? "<neutral>เมืองหลวงของญี่ปุ่นคือโตเกียว" : "<neutral>นี่คือคำตอบทั่วไปจากความรู้ของ AI (จำลอง)";
   }
   for (const part of out.match(/.{1,8}/gsu) ?? []) onText(part);
-  const usage: Usage = { input_tokens: 180, output_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 1100 };
-  return { text: out, usage, stop: "end_turn" };
+  const usage: Usage = { input_tokens: 180 + (att ? 1600 : 0), output_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 1100, web_search_requests: searches };
+  return { text: out, usage, stop: "end_turn", sources, searchError: null as string | null };
 }
 
-export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
+export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
 
 /**
  * ถามแอดมิน AI — ส่ง event ทีละชิ้นผ่าน emit (router แปลงเป็น SSE)
  * ลำดับ: ตรวจ → บันทึกคำถาม → ส่งต่อทันที? → สวิตช์/งบ/โควตา → คลัง → AI (สตรีม) → ตัวกัน → บันทึก + ตัวนับ
  */
-export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string }, emit: (e: AskEvent) => void) {
+export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null }, emit: (e: AskEvent) => void) {
   const uid = await requireActive(ctx);
-  const text = String(input.text ?? "").trim().slice(0, MAX_QUESTION);
-  if (!text) throw new AppError("empty");
   const lang = ["th", "en", "zh-Hans", "ko", "lo"].includes(String(input.lang)) ? String(input.lang) : "th";
+  // ไฟล์แนบ (#esport-ai-media): ของฉัน · ยังไม่ได้ส่ง · อัปโหลดภายใน 1 ชม.
+  const media = input.media
+    ? await ctx.db.prepare("SELECT id, kind, name, mime, pages FROM ai_media WHERE id = ? AND user_id = ? AND used_at IS NULL AND created_at > ?").bind(String(input.media), uid, ctx.now() - 3_600_000).first<{ id: string; kind: MediaKind; name: string; mime: string; pages: number | null }>()
+    : null;
+  if (input.media && !media) throw new AppError("media_not_found", 404);
+  const text = String(input.text ?? "").trim().slice(0, MAX_QUESTION) || (media ? (LOOK[lang] ?? LOOK.en) : "");
+  if (!text) throw new AppError("empty");
   const t = (await threadOf(ctx, uid))!;
   if (!t.notice_at) throw new AppError("notice_required", 409);
   const prior = await messages(ctx.db, t.id, 14);
-  await addMsg(ctx, t.id, { role: "user", author_id: uid, content: text });
+  await addMsg(ctx, t.id, { role: "user", author_id: uid, content: text, attachment: media ? attachmentTag(media) : null });
   if (t.status === "closed") await ctx.db.prepare("UPDATE support_threads SET status = 'ai', handoff = NULL WHERE id = ?").bind(t.id).run();
 
   const finish = async (content: string, opts: { emotion?: Emotion; source: string; kb_id?: string | null; handoff?: string | null }) => {
@@ -316,6 +408,12 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   if (h) {
     emit({ t: "mode", mode: "handoff" });
     return finish(canned(h === "self_harm" ? "self_harm" : "handoff", lang), { source: "rule", handoff: h });
+  }
+  // "ลืมเรื่อง …" = ลบความจำ (ไม่ถาม AI)
+  const forgot = await forgetFromChat(ctx, uid, text);
+  if (forgot) {
+    emit({ t: "mode", mode: "ai" });
+    return finish(forgotText(forgot, lang), { source: "memory", emotion: "neutral" });
   }
   // แอดมินรับเคสอยู่ = ไม่ให้ AI แทรก
   if (t.status === "open" || t.status === "new") {
@@ -344,13 +442,48 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   emit({ t: "mode", mode: "ai" });
   const history: Turn[] = prior
     .filter((m) => m.role === "user" || m.role === "ai" || m.role === "admin")
-    .map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : m.content }));
-  const req = buildRequest({ persona: await getPersona(ctx.db), lang, history, kb, question: text, userHash: await userHash(ctx.env, uid) });
+    .map((m) => {
+      const a = parseAttachment(m.attachment);
+      const note = a ? `[${a.kind === "frame" ? "camera frame" : `attached ${a.kind}: ${a.name}`} — shown earlier, no longer available]\n` : "";
+      return { role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : note + m.content };
+    });
+  const teen = (await ctx.db.prepare("SELECT age_group FROM profiles WHERE id = ?").bind(uid).first<{ age_group: string }>())?.age_group !== "adult";
+  const canSearch = await searchAllowed(ctx, uid);
+  const me = await assistantContext(ctx, uid);
+  const persona = { ...(await getPersona(ctx.db)), name: me.name };
+  const claimed = media ? await claimMedia(ctx, uid, media.id) : null;
+  const attachment = claimed
+    ? {
+        block: contentBlock(ctx.env, claimed.row, claimed.data),
+        tokens: claimed.row.kind === "pdf" ? (claimed.row.pages ?? 1) * PDF_PAGE_TOKENS : claimed.row.kind === "text" ? estimateTokens(new TextDecoder().decode(claimed.data)) : IMAGE_TOKENS,
+      }
+    : undefined;
+  const req = buildRequest({ persona, lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen }, memory: { on: me.memoryOn, notes: me.notes }, guide: await appGuide(lang), attachment });
+  // เฟรมกล้อง: ลบภาพทันทีหลังตอบ (ไม่บันทึกวิดีโอ/ภาพจากคอล)
+  const dropFrame = async () => {
+    if (claimed?.row.kind === "frame") await ctx.db.prepare("DELETE FROM ai_media_chunks WHERE media_id = ?").bind(claimed.row.id).run();
+  };
+  const onSearch = () => emit({ t: "searching" });
   // ตัดแท็กอารมณ์หัวข้อความก่อนส่งให้หน้าจอ
   let head = "";
   let decided = false;
+  let memoBuf = "";
+  let memoOpen = false;
   const onText = (chunk: string) => {
-    if (decided) return emit({ t: "delta", text: chunk.replaceAll(HANDOFF_TOKEN, "") });
+    if (decided) {
+      if (memoOpen || chunk.includes("[")) {
+        memoBuf += chunk;
+        memoOpen = true;
+        if (!/\[(?:M(?:E(?:M(?:O(?::[^\]]*)?)?)?)?)?$/i.test(memoBuf) && !/\[MEMO:[^\]]*$/i.test(memoBuf)) {
+          const shown = memoBuf.replace(/\[MEMO:[^\]]*\]/gi, "").replaceAll(HANDOFF_TOKEN, "");
+          memoBuf = "";
+          memoOpen = false;
+          if (shown) emit({ t: "delta", text: shown });
+        }
+        return;
+      }
+      return emit({ t: "delta", text: chunk.replaceAll(HANDOFF_TOKEN, "") });
+    }
     head += chunk;
     if (head.length < 12 && !head.includes(">") && /^\s*<?[a-z\s]*$/i.test(head)) return;
     decided = true;
@@ -358,21 +491,31 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     emit({ t: "emotion", emotion: s.emotion });
     if (s.text) emit({ t: "delta", text: s.text });
   };
-  let out: { text: string; usage: Usage };
+  let out: { text: string; usage: Usage; sources: Source[]; searchError: string | null };
   try {
-    out = cfg.mock ? await mockBrain(req.body as never, onText) : await streamBrain(ctx.env.ANTHROPIC_API_KEY!, req.body, onText);
+    out = cfg.mock ? await mockBrain(req.body as never, onText, onSearch) : await streamBrain(ctx.env.ANTHROPIC_API_KEY!, req.body, onText, fetch, onSearch);
   } catch {
     await recordUsage(ctx.db, ctx.now(), emptyUsage()); // นับครั้ง (ไม่มีค่า token)
+    await dropFrame();
     emit({ t: "error", code: "ai_unavailable" });
     return fallback("off");
   }
-  await recordUsage(ctx.db, ctx.now(), out.usage);
-  const { emotion, text: body } = splitEmotion(out.text);
+  const cost = await recordUsage(ctx.db, ctx.now(), out.usage);
+  if (claimed) await recordMediaCost(ctx.db, monthKey(ctx.now()), claimed.row, cost);
+  await dropFrame();
+  await countSearches(ctx, uid, out.usage.web_search_requests ?? 0);
+  if (out.searchError) await setSetting(ctx, "search_error", `${new Date(ctx.now()).toISOString()} ${out.searchError}`);
+  const { emotion, text: tagged } = splitEmotion(out.text);
+  const { text: rawBody, memos } = splitMemos(tagged);
+  if (me.memoryOn && memos.length) await rememberNotes(ctx, uid, memos);
+  // แหล่งที่มา (ค้นออนไลน์) ต่อท้ายคำตอบ ≤ 3 ลิงก์
+  const src = [...new Map(out.sources.map((x) => [x.url, x])).values()].slice(0, 3);
+  const body = src.length && !src.some((x) => rawBody.includes(x.url)) ? `${rawBody}\n\n${src.map((x) => `🔗 ${x.title} — ${x.url}`).join("\n")}` : rawBody;
   const g = guardAnswer(body);
   if (!g.ok) return finish(canned("nomatch", lang), { source: "guard", handoff: "unknown" });
   const masked = maskProfanity(g.text, (await loadSafetyLists(ctx.db, ctx.now())).words).text;
   if (g.handoff) return finish(masked || canned("nomatch", lang), { emotion, source: "llm", handoff: "nomatch" });
-  return finish(masked, { emotion, source: "llm", kb_id: req.kbUsed[0]?.id ?? null });
+  return finish(masked, { emotion, source: (out.usage.web_search_requests ?? 0) > 0 ? "search" : "llm", kb_id: req.kbUsed[0]?.id ?? null });
 }
 
 /** กด "คุยกับแอดมินจริง" */
@@ -414,8 +557,18 @@ export async function adminSupportOverview(ctx: Ctx) {
   const unanswered = (await ctx.db.prepare("SELECT id, question, lang, count, last_at FROM support_unanswered ORDER BY count DESC, last_at DESC LIMIT 50").all()).results;
   const ratings = await ctx.db.prepare("SELECT SUM(rating = 1) AS up, SUM(rating = -1) AS down FROM support_messages WHERE role = 'ai'").first<{ up: number | null; down: number | null }>();
   return {
-    config: { switchOn: cfg.switchOn, hasKey: !!ctx.env.ANTHROPIC_API_KEY, monthlyUsd: cfg.monthlyUsd, cutUsd: cfg.monthlyUsd * CUT_RATIO, userDaily: cfg.userDaily, retentionDays: cfg.retentionDays },
-    spend: { ...spend, usd: spend.cost_micro / 1_000_000, perRequestUsd: spend.requests ? spend.cost_micro / spend.requests / 1_000_000 : 0 },
+    config: { switchOn: cfg.switchOn, hasKey: !!ctx.env.ANTHROPIC_API_KEY, monthlyUsd: cfg.monthlyUsd, cutUsd: cfg.monthlyUsd * CUT_RATIO, userDaily: cfg.userDaily, retentionDays: cfg.retentionDays, searchOn: cfg.searchOn, searchMonthlyUsd: cfg.searchMonthlyUsd, searchDaily: cfg.searchDaily },
+    spend: { ...spend, usd: spend.cost_micro / 1_000_000, perRequestUsd: spend.requests ? spend.cost_micro / spend.requests / 1_000_000 : 0, searchUsd: spend.search_micro / 1_000_000 },
+    // #esport-ai-media: ค่าเฉลี่ยจริงต่อรูป/เฟรม/หน้า PDF/ไฟล์ข้อความ (ค่าทั้งคำถามที่มีไฟล์นั้น ÷ จำนวน) · นาทีคอล
+    media: {
+      limits: mediaConfig(ctx.env),
+      perImageUsd: spend.images ? spend.image_micro / spend.images / 1_000_000 : null,
+      perFrameUsd: spend.frames ? spend.frame_micro / spend.frames / 1_000_000 : null,
+      perPdfPageUsd: spend.pdf_pages ? spend.pdf_micro / spend.pdf_pages / 1_000_000 : null,
+      perTextFileUsd: spend.text_files ? spend.text_micro / spend.text_files / 1_000_000 : null,
+      callMinutes: Math.round(spend.call_seconds / 60),
+    },
+    searchError: (await ctx.db.prepare("SELECT value FROM support_settings WHERE key = 'search_error'").first<{ value: string }>())?.value ?? null,
     threads,
     kb,
     unanswered,
@@ -501,4 +654,5 @@ export async function cleanupSupport(ctx: Ctx) {
     ctx.db.prepare("DELETE FROM ai_admin_user_daily WHERE day < ?").bind(dayKey(ctx.now() - 7 * 86_400_000)),
     ctx.db.prepare("DELETE FROM support_unanswered WHERE last_at < ?").bind(cutoff),
   ]);
+  await cleanupMedia(ctx.db, cutoff);
 }

@@ -22,7 +22,7 @@ export default defineConfig({
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
   ],
   webServer: {
-    command: `rm -rf .e2e && mkdir -p .e2e && node scripts/wrangler-local.mjs && npx wrangler d1 migrations apply esport-hub --local --config wrangler.local.jsonc --persist-to .e2e/d1 && npx wrangler dev --config wrangler.local.jsonc --port ${PORT} --persist-to .e2e/d1 --local-protocol https --var DEV_EMAIL_ECHO:1 --var AI_MOCK:1 --var SFU_MOCK:1 --var AI_ADMIN_ENABLED:1`,
+    command: `rm -rf .e2e && mkdir -p .e2e && node scripts/wrangler-local.mjs && npx wrangler d1 migrations apply esport-hub --local --config wrangler.local.jsonc --persist-to .e2e/d1 && npx wrangler dev --config wrangler.local.jsonc --port ${PORT} --persist-to .e2e/d1 --local-protocol https --var DEV_EMAIL_ECHO:1 --var AI_MOCK:1 --var SFU_MOCK:1 --var AI_ADMIN_ENABLED:1 --var AI_SEARCH_ENABLED:1`,
     url: `https://localhost:${PORT}/`,
     ignoreHTTPSErrors: true,
     timeout: 180_000,

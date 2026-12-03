@@ -15,8 +15,14 @@ export async function AppShell({
   children,
   wide,
   split,
+  titleNode,
+  actions,
 }: {
   title: string;
+  /** หัวแบบกดได้ (เช่น แตะชื่อผู้ช่วยเพื่อเปลี่ยนชื่อ) — แทน title ในหัว แต่ title ยังใช้เป็นชื่อหน้า */
+  titleNode?: React.ReactNode;
+  /** ปุ่มเพิ่มที่หัว (เช่น วิดีโอคอลกับผู้ช่วย) */
+  actions?: React.ReactNode;
   back?: string;
   tab: Tab;
   isAdmin?: boolean;
@@ -30,7 +36,8 @@ export async function AppShell({
     <div className="app">
       <header className="app-top">
         {back ? <BackLink href={back} label={t.back} /> : <L href="/home" className="brand-sm"><Logo size={30} /></L>}
-        <h1 className="app-title">{title}</h1>
+        <h1 className="app-title">{titleNode ?? title}</h1>
+        {actions}
         <InstallIcon u={u} />
         <LangSwitch locale={locale} label={t.language} />
       </header>

@@ -1,0 +1,200 @@
+"use client";
+/**
+ * วิดีโอคอลกับผู้ช่วย AI (#esport-ai-media ข้อ 2) — จอเต็มแบบสายโทร · ฟรี (ไม่ใช้ SFU/TURN · ทุกอย่างอยู่ในเครื่อง + API เดิม)
+ * - หุ่นตัวใหญ่ ตา LED/ท่าทางตามสถานะ · คุยด้วยเสียงต่อเนื่อง (ระบบ ok18: ฟัง → ถอด → AI → พูด → ฟังต่อ)
+ * - กล้องตัวเอง (ภาพเล็กมุมจอ) ขอสิทธิ์เมื่อกดเปิดเท่านั้น · ส่งภาพนิ่ง 1 เฟรมต่อคำถามเฉพาะตอนผู้ใช้พูด (ไม่ส่งวิดีโอต่อเนื่อง)
+ * - ผู้เยาว์: คอลได้ แต่ไม่ส่งภาพกล้องให้ AI · นับนาทีต่อคน/วัน (tick ทุก 15 วิ) · ไม่บันทึกวิดีโอ/เสียง
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { UI } from "@/i18n/ui";
+import { csrfToken } from "@/lib/api";
+import { eyeFor, RobotFull, type Gesture } from "@/components/RobotAvatar";
+import { Icon } from "@/components/Icon";
+import { useVoiceChat } from "./useVoiceChat";
+import { grabFrame, uploadMedia, type Uploaded } from "./media";
+
+const TICK_MS = 15_000;
+type Emotion = "happy" | "heart" | "neutral";
+
+async function post<T>(path: string, body?: unknown): Promise<{ ok: boolean; data: T & { error?: string } }> {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: body ? JSON.stringify(body) : undefined }).catch(() => null);
+  return { ok: !!r?.ok, data: ((await r?.json().catch(() => ({}))) ?? {}) as T & { error?: string } };
+}
+
+export function AssistantCall(props: {
+  u: UI;
+  locale: string;
+  name: string;
+  cameraToAi: boolean;
+  ensureNotice: () => Promise<boolean>;
+  ask: (q: string, att?: Uploaded | null) => Promise<string | null>;
+  onEnd: () => void;
+  beforeStart: () => void;
+  state: "idle" | "typing" | "waiting" | "streaming" | "error";
+  emotion: Emotion | null;
+}) {
+  const { u, locale, name, cameraToAi, ensureNotice, onEnd, beforeStart, state, emotion } = props;
+  const c = u.sup.call;
+  const [left, setLeft] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [cam, setCam] = useState(false);
+  const [facing, setFacing] = useState<"user" | "environment">("user");
+  const [sent, setSent] = useState(0);
+  const video = useRef<HTMLVideoElement | null>(null);
+  const camStream = useRef<MediaStream | null>(null);
+  const lastTick = useRef(0);
+  const askRef = useRef(props.ask);
+  askRef.current = props.ask;
+  const camRef = useRef(false);
+  camRef.current = cam;
+
+  /** คำถามจากเสียง: กล้องเปิด + ส่งได้ → แนบภาพนิ่ง 1 เฟรมของตอนนี้ */
+  const ask = useCallback(
+    async (q: string) => {
+      let att: Uploaded | null = null;
+      const v = video.current;
+      if (camRef.current && cameraToAi && v && v.readyState >= 2) {
+        try {
+          att = await uploadMedia("frame", "camera.jpg", await grabFrame(v));
+          setSent((n) => n + 1);
+        } catch (x) {
+          setErr(x instanceof Error ? x.message : "media_failed"); // ถึงเพดานภาพ/ผิดพลาด = ถามด้วยเสียงอย่างเดียว
+        }
+      }
+      return askRef.current(q, att);
+    },
+    [cameraToAi],
+  );
+  const voice = useVoiceChat({ lang: locale, ask, onError: (code) => setErr(code) });
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+
+  const stopCam = useCallback(() => {
+    camStream.current?.getTracks().forEach((t) => t.stop());
+    camStream.current = null;
+    if (video.current) video.current.srcObject = null;
+  }, []);
+
+  const tick = useCallback(async () => {
+    const now = Date.now();
+    const sec = Math.round((now - lastTick.current) / 1000);
+    lastTick.current = now;
+    const r = await post<{ secondsLeft: number; ended: boolean }>("/api/support/call/tick", { sec });
+    if (!r.ok) return;
+    setLeft(r.data.secondsLeft);
+    if (r.data.ended) {
+      setErr("call_daily_limit");
+      voiceRef.current.stop();
+      stopCam();
+    }
+  }, [stopCam]);
+
+  // เริ่มสาย: ตรวจนาทีที่เหลือ → เริ่มฟังทันที (ผู้ใช้เพิ่งกดปุ่มวิดีโอคอล)
+  useEffect(() => {
+    let dead = false;
+    beforeStart();
+    void (async () => {
+      const r = await post<{ secondsLeft: number }>("/api/support/call/start");
+      if (dead) return;
+      if (!r.ok) return setErr(r.data.error ?? "media_failed");
+      setLeft(r.data.secondsLeft);
+      lastTick.current = Date.now();
+      void voiceRef.current.start();
+    })();
+    return () => {
+      dead = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (left === null || err === "call_daily_limit") return;
+    const t = setInterval(() => void tick(), TICK_MS);
+    return () => clearInterval(t);
+  }, [left === null, err, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function openCam(mode: "user" | "environment") {
+    stopCam();
+    try {
+      // ขอสิทธิ์กล้องตอนผู้ใช้กดเท่านั้น · ไม่มีเสียงในสตรีมนี้ (ไมค์อยู่ในระบบเสียงเดิม)
+      const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      camStream.current = s;
+      if (video.current) {
+        video.current.srcObject = s;
+        await video.current.play().catch(() => {});
+      }
+      setCam(true);
+    } catch {
+      setCam(false);
+      setErr("camera_denied");
+    }
+  }
+  async function toggleCam() {
+    setErr(null);
+    if (cam) {
+      stopCam();
+      setCam(false);
+      return;
+    }
+    if (cameraToAi && !(await ensureNotice())) return; // แจ้งก่อนส่งภาพกล้องไป Anthropic ครั้งแรก
+    await openCam(facing);
+  }
+  async function end() {
+    voice.stop();
+    stopCam();
+    if (lastTick.current) await tick();
+    onEnd();
+  }
+  useEffect(() => () => stopCam(), [stopCam]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && void end();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+
+  const eye =
+    voice.phase === "listening" ? "listen" : voice.phase === "transcribing" || (voice.phase === "thinking" && state !== "streaming") ? "think" : voice.phase === "speaking" ? "talk" : eyeFor(state === "typing" ? "idle" : state, emotion);
+  const gesture: Gesture = voice.phase === "thinking" ? "tilt" : voice.phase === "speaking" ? (emotion === "happy" || emotion === "heart" ? "wave" : "nod") : "breathe";
+  const mins = left === null ? null : Math.ceil(left / 60);
+  const errText = err ? (u.sup.media.errors[err as keyof typeof u.sup.media.errors] ?? u.sup.voice.errors[err as keyof typeof u.sup.voice.errors] ?? u.sup.media.errors.media_failed) : null;
+
+  return (
+    <div className="asst-call" role="dialog" aria-modal="true" aria-label={`${c.start} · ${name}`} data-testid="asst-call-screen" data-phase={voice.phase} data-camera={cam ? "on" : "off"}>
+      <div className="asst-call-top">
+        <strong>{name}</strong>
+        {mins !== null && <span className="badge" data-testid="call-left">{c.left.replace("{m}", String(mins))}</span>}
+        {voice.active && <span className="badge" data-testid="call-phase" data-phase={voice.phase}>{u.sup.voice[voice.phase as Exclude<typeof voice.phase, "off">]}</span>}
+      </div>
+      <div className="asst-call-robot">
+        <RobotFull mode={eye} gesture={gesture} size={230} label={name} level={voice.phase === "speaking" ? voice.level : undefined} />
+      </div>
+      <video ref={video} className="asst-call-self" playsInline muted hidden={!cam} aria-label={c.self} data-testid="call-self" style={{ transform: facing === "user" ? "scaleX(-1)" : undefined }} />
+      <p className="asst-call-note" data-testid="call-note">
+        {cameraToAi ? c.sendNote : c.minorNote}
+        {sent > 0 && <span data-testid="frames-sent" data-n={sent} hidden />}
+      </p>
+      {errText && <p className="err" role="alert" data-testid="call-error">{errText}</p>}
+      <div className="asst-call-bar">
+        <button type="button" className={cam ? "ibtn ibtn-accent" : "ibtn"} aria-pressed={cam} aria-label={cam ? c.cameraOff : c.cameraOn} title={cam ? c.cameraOff : c.cameraOn} data-testid="call-camera" onClick={() => void toggleCam()} disabled={err === "call_daily_limit"}>
+          <Icon name={cam ? "video-off" : "video"} />
+        </button>
+        {cam && (
+          <button type="button" className="ibtn" aria-label={c.flip} title={c.flip} data-testid="call-flip" onClick={() => {
+            const f = facing === "user" ? "environment" : "user";
+            setFacing(f);
+            void openCam(f);
+          }}>
+            <Icon name="camera" />
+          </button>
+        )}
+        {!voice.active && err !== "call_daily_limit" && left !== null && (
+          <button type="button" className="ibtn" aria-label={c.talk} title={c.talk} data-testid="call-talk" onClick={() => (setErr(null), void voice.start())}>
+            <Icon name="mic" />
+          </button>
+        )}
+        <button type="button" className="ibtn asst-call-end" aria-label={c.end} title={c.end} data-testid="call-end" onClick={() => void end()}>
+          <Icon name="phone-off" />
+        </button>
+      </div>
+    </div>
+  );
+}

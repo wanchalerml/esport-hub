@@ -47,6 +47,18 @@ export interface Env {
   AI_ADMIN_MONTHLY_USD?: string;
   AI_ADMIN_USER_DAILY?: string;
   AI_ADMIN_RETENTION_DAYS?: string;
+  /** ค้นออนไลน์ของแอดมิน AI (#esport-ai-general): "1" = เปิด · เพดานย่อย USD/เดือน (ค่าเริ่ม 10 · อยู่ใน $30 รวม) · ครั้ง/คน/วัน (5) */
+  AI_SEARCH_ENABLED?: string;
+  AI_SEARCH_MONTHLY_USD?: string;
+  AI_SEARCH_USER_DAILY?: string;
+  /** #esport-ai-media: ต่อคน/วัน รูป 10 · PDF 3 · ไฟล์ข้อความ 10 · ภาพกล้อง 30 · วิดีโอคอลกับผู้ช่วย 20 นาที */
+  AI_IMAGES_USER_DAILY?: string;
+  AI_PDFS_USER_DAILY?: string;
+  AI_TEXTS_USER_DAILY?: string;
+  AI_FRAMES_USER_DAILY?: string;
+  AI_CALL_MINUTES_DAILY?: string;
+  /** "0" = ส่งรูปให้ Anthropic แบบ base64 แทน URL ของโซน (ค่าเริ่ม: ใช้ URL เมื่อ MEDIA_CAPABILITY_URLS=1 + SITE_URL) */
+  AI_MEDIA_URL_SOURCE?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;

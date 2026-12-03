@@ -69,6 +69,9 @@ export default async function setup() {
   const qualityDm = `dm:${(await api(qa, "/api/dms", { user_id: qbId })).id}`;
   await qa.context().storageState({ path: `${STATE}/qa.json` });
   await qb.context().storageState({ path: `${STATE}/qb.json` });
+  // ผู้ช่วย AI แนบไฟล์/วิดีโอคอล (#esport-ai-media) — บัญชีแยก ไม่ชนเพดานรายวันกับ ai-voice/ai-assistant
+  const qc = await signup(b, "e2e_qc", "QC");
+  await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
   const srv = await api(nok, "/api/servers", { name: "Arena Fans", country_zone: "th", is_discoverable: true });
   const ch = (await api(nok, `/api/servers/${srv.id}/channels`, null, "GET"))[0];

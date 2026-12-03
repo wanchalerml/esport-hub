@@ -14,8 +14,11 @@ export const GUIDE_ICON_LABEL: Record<string, StrKey> = {
   phone: "callAudio",
   video: "callVideo",
   "volume-2": "voiceRoom",
+  mic: "aiMic",
+  paperclip: "aiAttach",
+  "ai-video": "aiVideo",
 };
-const GUIDE_ICON: Record<string, IconName> = { smile: STICKER_ICON, camera: ATTACH_ICON, phone: PHONE_ICON, video: VIDEO_ICON };
+const GUIDE_ICON: Record<string, IconName> = { smile: STICKER_ICON, camera: ATTACH_ICON, phone: PHONE_ICON, video: VIDEO_ICON, "ai-video": VIDEO_ICON };
 
 export const GUIDE_TOKEN = /\{([a-z0-9-]+)\}/g;
 

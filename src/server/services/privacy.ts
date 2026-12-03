@@ -78,6 +78,12 @@ export async function exportMyData(ctx: Ctx) {
     blocks: await q("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ?"),
     reports_filed: await q("SELECT target_type, reason, status, created_at FROM reports WHERE reporter_id = ?"),
     feedback: await q("SELECT kind, message, created_at FROM feedback WHERE user_id = ?"),
+    // #esport-ai-assistant: ชื่อผู้ช่วย + สวิตช์/ความยินยอมความจำ + สิ่งที่ผู้ช่วยจำ + บทสนทนากับผู้ช่วย AI (ตามระยะเก็บ)
+    ai_assistant: await first(ctx.db, "SELECT name, memory_on, memory_consent_at, updated_at FROM ai_assistant_prefs WHERE user_id = ?", uid),
+    ai_memory: await q("SELECT note, created_at FROM ai_memory WHERE user_id = ? ORDER BY created_at"),
+    ai_assistant_chat: await q("SELECT m.role, m.content, m.attachment, m.created_at FROM support_messages m JOIN support_threads t ON t.id = m.thread_id WHERE t.user_id = ? ORDER BY m.created_at"),
+    // ไฟล์ที่ส่งให้ผู้ช่วย (#esport-ai-media): รายการเท่านั้น (ชื่อ ชนิด ขนาด เวลา) · ไฟล์ลบอัตโนมัติตามระยะเก็บแชท
+    ai_assistant_files: await q("SELECT id, kind, name, bytes, pages, created_at FROM ai_media WHERE user_id = ? ORDER BY created_at"),
     traffic_sessions: await q("SELECT ip, src_port, started_at, last_seen_at, ended_at FROM traffic_sessions WHERE user_id = ? ORDER BY started_at DESC LIMIT 1000"),
   };
   await run(ctx.db, "UPDATE data_requests SET completed_at = ? WHERE id = ?", ctx.now(), reqId);

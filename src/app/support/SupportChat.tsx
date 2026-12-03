@@ -7,11 +7,16 @@ import { eyeFor, RobotFull, RobotHead, type Gesture } from "@/components/RobotAv
 import { Icon } from "@/components/Icon";
 import { SEND_ICON } from "@/lib/icon-style";
 import { useVoiceChat } from "./useVoiceChat";
+import { ackMediaNotice, kindOf, shrinkImage, uploadMedia, type Uploaded } from "./media";
+import { CALL_EVENT } from "./AssistantHeader";
+import { AssistantCall } from "./AssistantCall";
 
 type Emotion = "happy" | "heart" | "neutral";
-type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; rating: number | null; created_at: number };
+type Attachment = { id: string; kind: "image" | "frame" | "pdf" | "text"; name: string; pages: number | null; url: string | null };
+type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number };
+export type MediaState = { notice: boolean; cameraToAi: boolean; left: { image: number; pdf: number; text: number; frame: number }; callSecondsLeft: number };
 type Data = { status: "ai" | "new" | "open" | "closed"; notice: boolean; ai: boolean; messages: Msg[]; unread: number };
-type Ev = { t: "mode"; mode: string } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
+type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
 
 /** อ่าน SSE จาก /api/support/ask ทีละ event */
 async function* readEvents(res: Response): AsyncGenerator<Ev> {
@@ -30,15 +35,25 @@ async function* readEvents(res: Response): AsyncGenerator<Ev> {
   }
 }
 
-export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: string; initial: Data; sendLabel: string }) {
+export function SupportChat({ u, locale, initial, sendLabel, media: media0, assistantName }: { u: UI; locale: string; initial: Data; sendLabel: string; media: MediaState; assistantName: string }) {
   const [data, setData] = useState<Data>(initial);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [stream, setStream] = useState<{ text: string; emotion: Emotion | null } | null>(null);
   const [state, setState] = useState<"idle" | "typing" | "waiting" | "streaming" | "error">("idle");
   const [lastEmotion, setLastEmotion] = useState<Emotion | null>(null);
+  const [searching, setSearching] = useState(false);
   const [gesture, setGesture] = useState<Gesture>("wave");
   const list = useRef<HTMLDivElement | null>(null);
+  // ไฟล์แนบ (#esport-ai-media)
+  const [media, setMedia] = useState<MediaState>(media0);
+  const [pending, setPending] = useState<(Uploaded & { preview?: string }) | null>(null);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [mediaErr, setMediaErr] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [askNotice, setAskNotice] = useState<null | ((ok: boolean) => void)>(null);
+  const [call, setCall] = useState(false);
+  const pick = useRef<Record<"camera" | "photo" | "file", HTMLInputElement | null>>({ camera: null, photo: null, file: null });
 
   const reload = useCallback(async () => {
     const d = await api<Data>("/api/support").catch(() => null);
@@ -67,25 +82,65 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
   async function send(e: React.FormEvent) {
     e.preventDefault();
     const q = text.trim();
-    if (!q || busy) return;
+    if ((!q && !pending) || busy || mediaBusy) return;
     setText("");
-    await askText(q);
+    const att = pending;
+    setPending(null);
+    await askText(q, att);
   }
 
-  /** ถาม AI แล้วคืนข้อความคำตอบ (ใช้ทั้งพิมพ์และเสียง) */
-  async function askText(q: string): Promise<string | null> {
+  /** แจ้งก่อนส่งรูป/ไฟล์/ภาพกล้องไป Anthropic ครั้งแรก — คืน true เมื่อรับทราบแล้ว */
+  const ensureNotice = useCallback(async (): Promise<boolean> => {
+    if (media.notice) return true;
+    const ok = await new Promise<boolean>((resolve) => setAskNotice(() => resolve));
+    setAskNotice(null);
+    if (!ok || !(await ackMediaNotice())) return false;
+    setMedia((m) => ({ ...m, notice: true }));
+    return true;
+  }, [media.notice]);
+
+  async function attach(f: File | undefined) {
+    setMenu(false);
+    setMediaErr(null);
+    if (!f) return;
+    const kind = kindOf(f);
+    if (!kind) return setMediaErr("file_unreadable"); // ไฟล์อื่น = ยังอ่านไม่ได้
+    if (kind === "pdf" && f.size > 5 * 1024 * 1024) return setMediaErr("file_too_large");
+    if (kind === "text" && f.size > 100 * 1024) return setMediaErr("file_too_large");
+    if (!(await ensureNotice())) return;
+    setMediaBusy(true);
+    try {
+      const body = kind === "image" ? await shrinkImage(f) : f;
+      const up = await uploadMedia(kind, kind === "image" ? f.name.replace(/\.[^.]+$/, "") + ".jpg" : f.name, body);
+      setPending({ ...up, preview: up.url ?? undefined });
+      setMedia((m) => ({ ...m, left: { ...m.left, [kind]: Math.max(0, m.left[kind as "image" | "pdf" | "text"] - 1) } }));
+    } catch (x) {
+      setMediaErr(x instanceof Error ? x.message : "media_failed");
+    } finally {
+      setMediaBusy(false);
+    }
+  }
+  useEffect(() => {
+    const open = () => setCall(true); // ก่อนรับทราบแชท = แสดงหน้าแจ้งก่อน (ไม่เปิดสาย)
+    window.addEventListener(CALL_EVENT, open);
+    return () => window.removeEventListener(CALL_EVENT, open);
+  }, []);
+
+  /** ถาม AI แล้วคืนข้อความคำตอบ (ใช้ทั้งพิมพ์ เสียง และวิดีโอคอล) · att = ไฟล์ที่อัปโหลดแล้ว */
+  async function askText(q: string, att?: Uploaded | null): Promise<string | null> {
     let answer: string | null = null;
     setBusy(true);
     setState("waiting");
     setGesture("tilt");
-    const mine: Msg = { id: `tmp-${Date.now()}`, role: "user", content: q, emotion: null, source: null, rating: null, created_at: Date.now() };
+    const mine: Msg = { id: `tmp-${Date.now()}`, role: "user", content: q, emotion: null, source: null, attachment: att ?? null, rating: null, created_at: Date.now() };
     setData((d) => ({ ...d, messages: [...d.messages, mine] }));
     try {
-      const res = await fetch("/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale }) });
+      const res = await fetch("/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null }) });
       if (!res.ok || !res.body) throw new Error("http");
       let emotion: Emotion | null = null;
       for await (const ev of readEvents(res)) {
-        if (ev.t === "emotion") {
+        if (ev.t === "searching") setSearching(true);
+        else if (ev.t === "emotion") {
           emotion = ev.emotion;
           setStream((s) => ({ text: s?.text ?? "", emotion }));
           setState("streaming");
@@ -97,6 +152,7 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
         } else if (ev.t === "done") {
           answer = ev.message?.role === "ai" ? ev.message.content : null;
           setStream(null);
+          setSearching(false);
           setLastEmotion(ev.message?.emotion ?? null);
           setGesture(ev.handoff ? "shake" : ev.message?.emotion === "happy" || ev.message?.emotion === "heart" ? "wave" : "nod");
           setState("idle");
@@ -105,6 +161,7 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
       }
     } catch {
       setState("error");
+      setSearching(false);
       setStream(null);
       await reload();
     } finally {
@@ -169,6 +226,7 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
           <div key={m.id} className={`support-msg ${m.role === "user" ? "mine" : m.role}`} data-role={m.role} data-source={m.source ?? undefined}>
             {m.role === "ai" && <RobotHead size={32} mode={m.emotion === "happy" || m.emotion === "heart" ? m.emotion : "blink"} />}
             <div>
+              {m.attachment && <AttachmentView a={m.attachment} u={u} />}
               <div className="bubble">{m.content}</div>
               {m.role === "ai" && (
                 <>
@@ -191,17 +249,42 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
           </div>
         )}
         {state === "waiting" && !stream && (
-          <div className="support-msg ai" aria-live="polite">
+          <div className="support-msg ai" aria-live="polite" data-searching={searching || undefined}>
             <RobotHead size={32} mode="think" />
-            <div className="bubble">…</div>
+            <div className="bubble">{searching ? u.sup.searching : "…"}</div>
           </div>
         )}
         {state === "error" && <p className="err">{u.sup.error}</p>}
         {voiceErr && <p className="err" data-testid="voice-error">{u.sup.voice.errors[voiceErr as keyof typeof u.sup.voice.errors] ?? u.sup.voice.errors.voice_failed}</p>}
         {voice.engine === "none" && <p className="help">{u.sup.voice.noVoice}</p>}
+        {mediaErr && <p className="err" data-testid="media-error" role="alert">{u.sup.media.errors[mediaErr as keyof typeof u.sup.media.errors] ?? u.sup.media.errors.media_failed}</p>}
       </div>
       <div className="composer">
+        {(pending || mediaBusy) && (
+          <div className="asst-pending" data-testid="media-pending">
+            {mediaBusy ? <span className="help">{u.sup.media.uploading}</span> : pending && <AttachmentView a={pending} u={u} />}
+            {pending && (
+              <button type="button" className="ibtn" aria-label={u.sup.media.remove} title={u.sup.media.remove} onClick={() => setPending(null)}>
+                <Icon name="x" />
+              </button>
+            )}
+          </div>
+        )}
+        {menu && (
+          <div className="asst-attach-menu" role="menu" data-testid="attach-menu">
+            <button type="button" role="menuitem" onClick={() => pick.current.camera?.click()}><Icon name="camera" /> {u.sup.media.camera}</button>
+            <button type="button" role="menuitem" onClick={() => pick.current.photo?.click()}><Icon name="image-plus" /> {u.sup.media.photo}</button>
+            <button type="button" role="menuitem" onClick={() => pick.current.file?.click()}><Icon name="file-text" /> {u.sup.media.file}</button>
+            <p className="help" data-testid="media-left">{u.sup.media.left.replace("{i}", String(media.left.image)).replace("{p}", String(media.left.pdf)).replace("{t}", String(media.left.text))}</p>
+          </div>
+        )}
+        <input hidden type="file" accept="image/*" capture="environment" ref={(e) => void (pick.current.camera = e)} data-testid="pick-camera" onChange={(e) => (void attach(e.target.files?.[0]), (e.target.value = ""))} />
+        <input hidden type="file" accept="image/jpeg,image/png,image/webp" ref={(e) => void (pick.current.photo = e)} data-testid="pick-photo" onChange={(e) => (void attach(e.target.files?.[0]), (e.target.value = ""))} />
+        <input hidden type="file" ref={(e) => void (pick.current.file = e)} data-testid="pick-file" onChange={(e) => (void attach(e.target.files?.[0]), (e.target.value = ""))} />
         <form onSubmit={send}>
+          <button type="button" className="ibtn voice-btn" aria-label={u.sup.media.attach} title={u.sup.media.attach} aria-expanded={menu} data-testid="attach-toggle" onClick={() => setMenu((x) => !x)} disabled={mediaBusy}>
+            <Icon name="paperclip" />
+          </button>
           <button
             type="button"
             className={voice.active ? "ibtn ibtn-accent voice-btn voice-live" : "ibtn voice-btn"}
@@ -218,11 +301,48 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
             <Icon name={voice.active ? "square" : "mic"} />
           </button>
           <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={u.sup.placeholder} aria-label={u.sup.placeholder} rows={1} maxLength={1000} />
-          <button className="ibtn ibtn-accent" type="submit" disabled={busy || !text.trim()} aria-label={sendLabel}>
+          <button className="ibtn ibtn-accent" type="submit" disabled={busy || mediaBusy || (!text.trim() && !pending)} aria-label={sendLabel}>
             <Icon name={SEND_ICON} />
           </button>
         </form>
       </div>
+      {askNotice && (
+        <div className="asst-modal" role="dialog" aria-modal="true" aria-labelledby="media-notice-title" data-testid="media-notice">
+          <div className="card stack">
+            <strong id="media-notice-title">{u.sup.media.noticeTitle}</strong>
+            <p style={{ margin: 0 }}>{u.sup.media.notice}</p>
+            <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+              <button type="button" className="btn" onClick={() => askNotice(false)}>{u.sup.media.cancel}</button>
+              <button type="button" className="btn btn-primary" onClick={() => askNotice(true)}>{u.sup.media.accept}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {call && data.notice && (
+        <AssistantCall
+          u={u}
+          locale={locale}
+          name={assistantName}
+          cameraToAi={media.cameraToAi}
+          ensureNotice={ensureNotice}
+          ask={askText}
+          onEnd={() => setCall(false)}
+          beforeStart={() => voice.stop()}
+          state={state}
+          emotion={state === "streaming" ? stream?.emotion ?? null : lastEmotion}
+        />
+      )}
     </div>
+  );
+}
+
+/** ไฟล์แนบในฟองข้อความ: รูป = รูปย่อ · PDF/ข้อความ = ชื่อ + จำนวนหน้า · ภาพกล้อง = ป้าย (ลบภาพแล้ว) */
+function AttachmentView({ a, u }: { a: Attachment & { preview?: string }; u: UI }) {
+  if (a.kind === "image" && (a.preview ?? a.url)) return <img className="asst-att-img" src={a.preview ?? a.url!} alt={a.name} loading="lazy" data-testid="att-image" />;
+  return (
+    <span className="asst-att-file" data-testid={`att-${a.kind}`}>
+      <Icon name={a.kind === "frame" ? "camera" : "file-text"} size={16} /> {a.kind === "frame" ? u.sup.media.frame : a.name}
+      {a.pages ? ` · ${u.sup.media.pages.replace("{n}", String(a.pages))}` : ""}
+    </span>
   );
 }
