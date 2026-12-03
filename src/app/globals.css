@@ -574,3 +574,6 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .support-msg.mine > div { align-items: flex-end; }
 .support-msg > div { max-width: 82%; }
 .support-msg .bubble { max-width: 100%; }
+/* #esport-ai-voice: ปุ่มไมค์คุยด้วยเสียง (กำลังคุย = กระพริบ) */
+.voice-live { animation: rb-pulse 1.4s ease-in-out infinite; }
+.composer form .voice-btn { flex: none; width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }

@@ -56,6 +56,7 @@ import * as Push from "./services/push";
 import * as Files from "./services/files";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
+import * as SupportVoice from "./services/support-voice";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
@@ -366,6 +367,17 @@ on("PUT", "/api/assistant/memory", async (st, req) => {
 });
 on("DELETE", "/api/assistant/memory", async (st) => json(await Assistant.clearMemory(st.ctx)));
 on("DELETE", "/api/assistant/memory/:id", async (st, _req, p) => json(await Assistant.deleteMemory(st.ctx, p.id)));
+// คุยด้วยเสียง (#esport-ai-voice): ถอดเสียง (ไม่เก็บไฟล์) · เสียงตอบ Workers AI (en/zh/ko) หรือ 204 = เบราว์เซอร์พูดเอง
+on("GET", "/api/support/voice", async (st, req) => json(await SupportVoice.voiceStatus(st.ctx, new URL(req.url).searchParams.get("lang") ?? "th")));
+on("POST", "/api/support/voice/transcribe", async (st, req) => {
+  const dur = Number(new URL(req.url).searchParams.get("dur") ?? 0);
+  return json(await SupportVoice.transcribeSupport(st.ctx, await req.arrayBuffer(), dur));
+});
+on("POST", "/api/support/voice/tts", async (st, req) => {
+  const r = await SupportVoice.ttsSupport(st.ctx, await body(req));
+  if (!r) return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  return new Response(new Blob([r.audio.slice().buffer as ArrayBuffer]), { headers: { "Content-Type": r.type, "Cache-Control": "no-store" } });
+});
 on("GET", "/api/admin/support", async (st) => json(await Support.adminSupportOverview(st.ctx)));
 on("GET", "/api/admin/support/threads/:id", async (st, _req, p) => json(await Support.adminThread(st.ctx, p.id)));
 on("POST", "/api/admin/support/threads/:id/reply", async (st, req, p) => json(await Support.adminReply(st.ctx, p.id, (await body<{ text: string }>(req)).text)));

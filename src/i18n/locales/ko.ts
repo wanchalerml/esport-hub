@@ -566,8 +566,23 @@ export const u: UI = {
     "entry": "AI 도우미",
     "credit": "AI 도우미의 로봇 모습은 KOOLAB 오픈 디자인을 바탕으로 했어요 (문서 CC BY-SA 4.0)",
     "searching": "온라인 검색 중…",
+    "voice": {
+      "start": "음성으로 대화",
+      "stop": "음성 대화 중지",
+      "listening": "듣는 중…",
+      "transcribing": "말씀을 알아듣는 중…",
+      "thinking": "생각 중…",
+      "speaking": "말하는 중…",
+      "noVoice": "이 기기에는 이 언어 음성이 없어요 — 글로 답할게요",
+      "errors": {
+        "mic_denied": "마이크를 쓸 수 없어요 — 브라우저에서 허용한 뒤 다시 시도하세요",
+        "transcribe_quota": "오늘 음성 인식을 다 썼어요 — 입력해 주세요",
+        "transcribe_user_limit": "오늘 음성 10분을 다 썼어요 — 입력해 주세요",
+        "voice_failed": "잘 못 들었어요 — 다시 시도해 주세요"
+      }
+    },
     "hello": "안녕하세요! 앱, 게임 또는 무엇이든 물어보세요.",
-    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). If a question needs up-to-date information (e.g. weather, news, prices), a search query is sent to the search provider Anthropic uses.",
+    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). If a question needs up-to-date information (e.g. weather, news, prices), a search query is sent to the search provider Anthropic uses.Voice mode: your speech is turned into text by Cloudflare Workers AI and discarded right away; audio files are not stored.",
     "status": {
       "ai": "AI 답변 중",
       "new": "실제 관리자 대기 중",

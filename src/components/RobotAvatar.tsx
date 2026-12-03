@@ -12,7 +12,8 @@ const BLUE = "#1F5BFF";
 const ORANGE = "#FF8A1F";
 const PINK = "#FF4FA3";
 
-function Eyes({ mode }: { mode: EyeMode }) {
+/** level (0–1) = ระดับเสียงที่กำลังเล่นจริง → ตา talk ขยับตามเสียง (#esport-ai-voice) */
+function Eyes({ mode, level }: { mode: EyeMode; level?: number }) {
   // พิกัดบนหน้ากาก (กลาง 50,46) · ตาซ้าย x≈38 ขวา x≈62
   const c = mode === "think_slow" ? ORANGE : BLUE;
   switch (mode) {
@@ -51,13 +52,15 @@ function Eyes({ mode }: { mode: EyeMode }) {
           <rect x="57" y="40" width="11" height="12" rx="4" />
         </g>
       );
-    case "talk":
+    case "talk": {
+      const st = level === undefined ? undefined : { transform: `scaleY(${(0.3 + Math.min(1, level) * 1.1).toFixed(2)})`, transformBox: "fill-box" as const, transformOrigin: "center" };
       return (
-        <g className="rb-eyes rb-talk" fill={c}>
-          <rect x="33" y="42" width="10" height="8" rx="3" />
-          <rect x="57" y="42" width="10" height="8" rx="3" />
+        <g className={level === undefined ? "rb-eyes rb-talk" : "rb-eyes rb-talk-live"} fill={c}>
+          <rect x="33" y="42" width="10" height="8" rx="3" style={st} />
+          <rect x="57" y="42" width="10" height="8" rx="3" style={st} />
         </g>
       );
+    }
     default:
       return (
         <g className="rb-eyes rb-blink" fill={c}>
@@ -78,12 +81,12 @@ const IMG_W = 243;
 const IMG_H = 514;
 const EYES_AT = "translate(60.4 -19.2) scale(1.2)";
 
-function RealEyes({ mode }: { mode: EyeMode }) {
+function RealEyes({ mode, level }: { mode: EyeMode; level?: number }) {
   return (
     <>
       <rect x="95" y="28" width="52" height="17" rx="7" fill="#0A0E13" />
       <g transform={EYES_AT}>
-        <Eyes mode={mode} />
+        <Eyes mode={mode} level={level} />
       </g>
     </>
   );
@@ -109,13 +112,13 @@ export function RobotHead({ size = 40, mode = "blink", label }: { size?: number;
 }
 
 /** ตัวเต็ม (เปิดแชทครั้งแรก/หน้าว่าง) — ท่าทางขยับทั้งภาพ (หายใจ/เอียง/พยักหน้า/ส่าย/โบก=เด้ง) ไม่แยกแขน */
-export function RobotFull({ mode = "blink", gesture = "breathe", size = 160, label }: { mode?: EyeMode; gesture?: Gesture; size?: number; label?: string }) {
+export function RobotFull({ mode = "blink", gesture = "breathe", size = 160, label, level }: { mode?: EyeMode; gesture?: Gesture; size?: number; label?: string; level?: number }) {
   const w = Math.round((size * IMG_W) / IMG_H * 1.25);
   return (
     <svg className="robot robot-full" data-eye={mode} data-gesture={gesture ?? undefined} width={w} height={size * 1.25} viewBox={`0 0 ${IMG_W} ${IMG_H}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       <g className="rb-all">
         <image href={IMG} x="0" y="0" width={IMG_W} height={IMG_H} />
-        <RealEyes mode={mode} />
+        <RealEyes mode={mode} level={level} />
       </g>
     </svg>
   );
