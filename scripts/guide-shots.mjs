@@ -62,6 +62,19 @@ const fireInstall = (p) =>
     window.dispatchEvent(e);
   });
 
+/** ผู้ช่วย AI (#esport-ai-media): แถวปักหมุด · ไมค์/แนบไฟล์ · ปุ่มวิดีโอคอล */
+async function assistantShots(p, L) {
+  await p.goto(`${BASE}/home`); // หน้าแรกหลังเปลี่ยนภาษายังเป็นภาษาก่อน (cookie lang ตั้งระหว่างโหลด) → โหลดซ้ำ
+  await p.goto(`${BASE}/home?guide=${L}`);
+  await shot(p, L, "assistant-1", "[data-testid=support-row]");
+  await p.goto(`${BASE}/support?guide=${L}`);
+  await p.waitForSelector("[data-testid=attach-toggle]");
+  await shot(p, L, "assistant-2", ".composer form");
+  await shot(p, L, "assistant-3", "[data-testid=asst-call]");
+}
+// GUIDE_ONLY=assistant = ถ่ายเฉพาะหัวข้อผู้ช่วย AI (ไม่ต้องถ่ายใหม่ทั้งชุด)
+const ONLY = process.env.GUIDE_ONLY;
+
 /** ไฮไลต์ + เบลอ QR/แทนลิงก์จริง แล้วถ่าย → webp */
 async function shot(p, locale, name, sel) {
   await p.addStyleTag({ content: `.qr{filter:blur(7px)} .install-icon{visibility:visible}` });
@@ -126,6 +139,12 @@ open(sys.argv[2],"wb").write(b.getvalue())
   for (const L of LOCALES) {
     for (const c of [nok.ctx, logged, ios]) await c.addCookies([{ name: "lang", value: L, url: BASE }]);
     const p = nok.p;
+    if (L === LOCALES[0]) await api(p, "/api/support/notice", {});
+    if (ONLY === "assistant") {
+      await assistantShots(p, L);
+      console.log(`guide shots (assistant): ${L} ✓`);
+      continue;
+    }
     // สมัคร / ล็อกอิน
     await anon.goto(`${BASE}/login`);
     await shot(anon, L, "login-1", 'a[href^="/api/auth/google/start"]');
@@ -192,6 +211,7 @@ open(sys.argv[2],"wb").write(b.getvalue())
     // ข้อมูล
     await p.goto(`${BASE}/settings/account`);
     await shot(p, L, "data-1", "[data-guide=download]");
+    await assistantShots(p, L);
     console.log(`guide shots: ${L} ✓`);
   }
   await b.close();

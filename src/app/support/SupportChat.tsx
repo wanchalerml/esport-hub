@@ -121,7 +121,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     }
   }
   useEffect(() => {
-    const open = () => setCall(true);
+    const open = () => setCall(true); // ก่อนรับทราบแชท = แสดงหน้าแจ้งก่อน (ไม่เปิดสาย)
     window.addEventListener(CALL_EVENT, open);
     return () => window.removeEventListener(CALL_EVENT, open);
   }, []);
@@ -318,7 +318,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
           </div>
         </div>
       )}
-      {call && (
+      {call && data.notice && (
         <AssistantCall
           u={u}
           locale={locale}
