@@ -34,7 +34,8 @@
     "PREMIUM_VIDEO_ENABLED": "0",
     // #esport-ai-admin: preview ไม่มี key → ปิด (ทดสอบด้วย mock ใน CI)
     "AI_ADMIN_ENABLED": "0",
-    "AI_ADMIN_MONTHLY_USD": "30"
+    "AI_ADMIN_MONTHLY_USD": "30",
+    "AI_SEARCH_ENABLED": "0"
   },
   // R2 ว่างไว้ก่อน (เปิด R2 = Kelvin ตัดสิน) · CI ใส่ binding MEDIA ให้อัตโนมัติถ้ามี bucket "esport-hub-media"
   "r2_buckets": [],
@@ -70,7 +71,11 @@
         "AI_ADMIN_ENABLED": "1",
         "AI_ADMIN_MONTHLY_USD": "30",
         "AI_ADMIN_USER_DAILY": "30",
-        "AI_ADMIN_RETENTION_DAYS": "90"
+        "AI_ADMIN_RETENTION_DAYS": "90",
+        // #esport-ai-general: ค้นออนไลน์ (Anthropic web search $10/1,000 ครั้ง) · เพดานย่อย $10 ในเพดานรวม $30 · 5 ครั้ง/คน/วัน · "0" = ปิดฉุกเฉิน
+        "AI_SEARCH_ENABLED": "1",
+        "AI_SEARCH_MONTHLY_USD": "10",
+        "AI_SEARCH_USER_DAILY": "5"
         // SUPER_ADMIN_EMAILS / TRAFFIC_PORT_HEADER: Kelvin ใส่ใน dashboard (ไม่ใส่อีเมลลง repo)
       },
       "r2_buckets": []

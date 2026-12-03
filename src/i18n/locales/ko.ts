@@ -540,8 +540,9 @@ export const u: UI = {
     "error": "AI에 문제가 있어요. 다시 시도해 주세요",
     "entry": "관리자 문의 (AI)",
     "credit": "AI 관리자의 로봇 모습은 KOOLAB 오픈 디자인을 바탕으로 했어요 (문서 CC BY-SA 4.0)",
+    "searching": "온라인 검색 중…",
     "hello": "안녕하세요! 앱, 게임 또는 무엇이든 물어보세요.",
-    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review).",
+    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). If a question needs up-to-date information (e.g. weather, news, prices), a search query is sent to the search provider Anthropic uses.",
     "status": {
       "ai": "AI 답변 중",
       "new": "실제 관리자 대기 중",
@@ -581,6 +582,8 @@ export const u: UI = {
       "noKey": "ANTHROPIC_API_KEY 없음",
       "requests": "개 질문",
       "empty": "문의 없음",
+      "search": "온라인 검색",
+      "searchError": "최근 온라인 검색 문제",
       "back": "목록으로"
     }
   },

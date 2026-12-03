@@ -540,8 +540,9 @@ export const u: UI = {
     "error": "ລະບົບ AI ຂັດຂ້ອງ ລອງໃໝ່",
     "entry": "ຕິດຕໍ່ແອັດມິນ (AI)",
     "credit": "ໜ້າຕາຫຸ່ນແອັດມິນ AI ອ້າງອີງແບບເປີດ based on KOOLAB (ເອກະສານ CC BY-SA 4.0)",
+    "searching": "ກຳລັງຄົ້ນຫາອອນລາຍ…",
     "hello": "ສະບາຍດີ! ຖາມເລື່ອງແອັບ ເກມ ຫຼື ເລື່ອງທົ່ວໄປໄດ້ເລີຍ",
-    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review).",
+    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). If a question needs up-to-date information (e.g. weather, news, prices), a search query is sent to the search provider Anthropic uses.",
     "status": {
       "ai": "AI ຕອບຢູ່",
       "new": "ລໍແອັດມິນ",
@@ -581,6 +582,8 @@ export const u: UI = {
       "noKey": "ຍັງບໍ່ມີ ANTHROPIC_API_KEY",
       "requests": "ຄຳຖາມ",
       "empty": "ຍັງບໍ່ມີເຄສ",
+      "search": "ຄົ້ນອອນລາຍ",
+      "searchError": "ບັນຫາຄົ້ນອອນລາຍລ່າສຸດ",
       "back": "ກັບລາຍການ"
     }
   },

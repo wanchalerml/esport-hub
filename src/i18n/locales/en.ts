@@ -538,8 +538,9 @@ export const u: UI = {
     "error": "The AI is having trouble. Please try again.",
     "entry": "Contact admin (AI)",
     "credit": "The AI admin's robot look is based on KOOLAB open designs (documentation CC BY-SA 4.0)",
+    "searching": "Searching online…",
     "hello": "Hi! Ask me about the app, games or anything else.",
-    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review).",
+    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). If a question needs up-to-date information (e.g. weather, news, prices), a search query is sent to the search provider Anthropic uses.",
     "status": {
       "ai": "AI is answering",
       "new": "Waiting for a human admin",
@@ -579,6 +580,8 @@ export const u: UI = {
       "noKey": "No ANTHROPIC_API_KEY yet",
       "requests": "questions",
       "empty": "No cases yet",
+      "search": "Online search",
+      "searchError": "Last online search problem",
       "back": "Back to list"
     }
   },

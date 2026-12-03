@@ -7,8 +7,9 @@ import { RobotHead } from "@/components/RobotAvatar";
 
 type Kb = { id: string; lang: string; question: string; answer: string; link: string | null };
 type Overview = {
-  config: { switchOn: boolean; hasKey: boolean; monthlyUsd: number; cutUsd: number; userDaily: number; retentionDays: number };
-  spend: { requests: number; input_tokens: number; output_tokens: number; cache_write: number; cache_read: number; usd: number; perRequestUsd: number };
+  config: { switchOn: boolean; hasKey: boolean; monthlyUsd: number; cutUsd: number; userDaily: number; retentionDays: number; searchOn: boolean; searchMonthlyUsd: number; searchDaily: number };
+  spend: { requests: number; input_tokens: number; output_tokens: number; cache_write: number; cache_read: number; usd: number; perRequestUsd: number; search_requests: number; searchUsd: number };
+  searchError: string | null;
   threads: { id: string; status: string; handoff: string | null; last_at: number; username: string | null; display_name: string | null; preview: string | null }[];
   kb: Kb[];
   unanswered: { id: string; question: string; lang: string | null; count: number }[];
@@ -60,6 +61,10 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
           {a.spend}: <strong>{usd(ov.spend.usd)}</strong> / {usd(ov.config.monthlyUsd)} · {a.cap} {usd(ov.config.cutUsd)} · {ov.spend.requests} {a.requests} · {a.perReq} {usd(ov.spend.perRequestUsd)}
         </div>
         <progress max={100} value={pct} style={{ width: "100%" }} />
+        <div data-testid="ai-search-spend">
+          {a.search}: {ov.config.searchOn ? a.on : a.off} · {ov.spend.search_requests} · {usd(ov.spend.searchUsd)} / {usd(ov.config.searchMonthlyUsd)} · {ov.config.searchDaily}/{a.requests}
+        </div>
+        {ov.searchError && <div className="help">{a.searchError}: {ov.searchError}</div>}
         <div className="help">
           in {ov.spend.input_tokens.toLocaleString()} · out {ov.spend.output_tokens.toLocaleString()} · cache w {ov.spend.cache_write.toLocaleString()} · cache r {ov.spend.cache_read.toLocaleString()} · {a.ratings} 👍 {ov.ratings.up} 👎 {ov.ratings.down}
         </div>

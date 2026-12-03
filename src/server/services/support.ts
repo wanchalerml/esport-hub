@@ -11,7 +11,7 @@ import type { Env } from "../env";
 import { AppError, notFound } from "../errors";
 import { notifyUsers } from "../hub";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
-import { buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Turn, type Usage } from "../ai/brain";
+import { buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
 
 export const CUT_RATIO = 0.9;
 export const MAX_QUESTION = 1000;
@@ -27,6 +27,10 @@ export function aiConfig(env: Env) {
     monthlyUsd: Number.isFinite(monthly) && monthly >= 0 ? monthly : 30,
     userDaily: Number.isFinite(daily) && daily > 0 ? daily : 30,
     retentionDays: Math.max(7, Number(env.AI_ADMIN_RETENTION_DAYS ?? "90") || 90),
+    // ค้นออนไลน์ (#esport-ai-general): สวิตช์แยก · เพดานย่อย $/เดือน (อยู่ใน $30 รวม) · ครั้ง/คน/วัน
+    searchOn: env.AI_SEARCH_ENABLED === "1",
+    searchMonthlyUsd: Math.max(0, Number(env.AI_SEARCH_MONTHLY_USD ?? "10") || 0),
+    searchDaily: Math.max(0, Number(env.AI_SEARCH_USER_DAILY ?? "5") || 0),
   };
 }
 export const monthKey = (now: number) => new Date(now).toISOString().slice(0, 7);
@@ -162,6 +166,10 @@ export async function getPersona(db: D1Database): Promise<Persona> {
   }
 }
 
+async function setSetting(ctx: Ctx, key: string, value: string) {
+  await ctx.db.prepare("INSERT INTO support_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(key, value, ctx.now()).run();
+}
+
 // ───────── thread ─────────
 type ThreadRow = { id: string; user_id: string; status: "ai" | "new" | "open" | "closed"; handoff: string | null; assigned_to: string | null; notice_at: number | null; last_at: number; user_read_at: number; created_at: number };
 type MsgRow = { id: string; thread_id: string; role: "user" | "ai" | "admin" | "system"; author_id: string | null; content: string; emotion: Emotion | null; source: string | null; kb_id: string | null; rating: number | null; created_at: number };
@@ -237,20 +245,34 @@ async function recordUnanswered(ctx: Ctx, question: string, lang: string) {
 
 // ───────── งบ ─────────
 export async function monthSpend(db: D1Database, now: number) {
-  const r = await db.prepare("SELECT * FROM ai_admin_usage_monthly WHERE month = ?").bind(monthKey(now)).first<{ requests: number; input_tokens: number; output_tokens: number; cache_write: number; cache_read: number; cost_micro: number }>();
-  return r ?? { requests: 0, input_tokens: 0, output_tokens: 0, cache_write: 0, cache_read: 0, cost_micro: 0 };
+  const r = await db.prepare("SELECT * FROM ai_admin_usage_monthly WHERE month = ?").bind(monthKey(now)).first<{ requests: number; input_tokens: number; output_tokens: number; cache_write: number; cache_read: number; cost_micro: number; search_requests: number; search_micro: number }>();
+  return r ?? { requests: 0, input_tokens: 0, output_tokens: 0, cache_write: 0, cache_read: 0, cost_micro: 0, search_requests: 0, search_micro: 0 };
 }
 export async function recordUsage(db: D1Database, now: number, u: Usage) {
-  const cost = costMicroUsd(u);
+  const cost = costMicroUsd(u); // รวมค่าค้น (web_search_requests × $0.01) แล้ว
+  const searches = u.web_search_requests ?? 0;
   await db
     .prepare(
-      `INSERT INTO ai_admin_usage_monthly (month, requests, input_tokens, output_tokens, cache_write, cache_read, cost_micro) VALUES (?, 1, ?, ?, ?, ?, ?)
+      `INSERT INTO ai_admin_usage_monthly (month, requests, input_tokens, output_tokens, cache_write, cache_read, cost_micro, search_requests, search_micro) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (month) DO UPDATE SET requests = requests + 1, input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens,
-       cache_write = cache_write + excluded.cache_write, cache_read = cache_read + excluded.cache_read, cost_micro = cost_micro + excluded.cost_micro`,
+       cache_write = cache_write + excluded.cache_write, cache_read = cache_read + excluded.cache_read, cost_micro = cost_micro + excluded.cost_micro,
+       search_requests = search_requests + excluded.search_requests, search_micro = search_micro + excluded.search_micro`,
     )
-    .bind(monthKey(now), u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens, cost)
+    .bind(monthKey(now), u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens, cost, searches, searches * SEARCH_MICRO_USD)
     .run();
   return cost;
+}
+
+/** ค้นออนไลน์ได้ไหมรอบนี้: สวิตช์ · เพดานย่อยเดือน · ครั้ง/คน/วัน */
+async function searchAllowed(ctx: Ctx, uid: string): Promise<boolean> {
+  const cfg = aiConfig(ctx.env);
+  if (!cfg.searchOn || cfg.searchDaily <= 0) return false;
+  if ((await monthSpend(ctx.db, ctx.now())).search_micro + SEARCH_MICRO_USD > cfg.searchMonthlyUsd * 1_000_000) return false;
+  const r = await ctx.db.prepare("SELECT searches FROM ai_admin_user_daily WHERE day = ? AND user_id = ?").bind(dayKey(ctx.now()), uid).first<{ searches: number }>();
+  return (r?.searches ?? 0) < cfg.searchDaily;
+}
+async function countSearches(ctx: Ctx, uid: string, n: number) {
+  if (n > 0) await ctx.db.prepare("UPDATE ai_admin_user_daily SET searches = searches + ? WHERE day = ? AND user_id = ?").bind(n, dayKey(ctx.now()), uid).run();
 }
 async function overBudget(ctx: Ctx): Promise<boolean> {
   const cap = aiConfig(ctx.env).monthlyUsd * CUT_RATIO * 1_000_000;
@@ -269,25 +291,40 @@ export async function userHash(env: Env, uid: string): Promise<string> {
   return `arena-${[...d.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** ตัวจำลอง (dev/E2E เท่านั้น): ตอบจากคลังข้อแรก · คำทักทาย = happy · มีคำขอเปิดเผยกฎ = "หลุด" ให้ตัวกันทำงาน */
-async function mockBrain(body: { messages: { role: string; content: string }[] }, onText: (s: string) => void) {
+/**
+ * ตัวจำลอง (dev/E2E เท่านั้น): ตอบจากคลังข้อแรก · คำทักทาย = happy · ขอเปิดเผยกฎ = "หลุด" ให้ตัวกันทำงาน
+ * เรื่องทั่วไป = ตอบเอง · เรื่องแอปที่ไม่มีในคลัง = [HANDOFF] · ข้อมูลสด (อากาศ/ข่าว/ราคา/ผลแข่ง/แพตช์) = ค้น 1 ครั้งถ้ามี tool
+ */
+async function mockBrain(body: { messages: { role: string; content: string }[]; tools?: unknown[] }, onText: (s: string) => void, onSearch?: () => void) {
   const q = body.messages.findLast((m) => m.role === "user")?.content ?? "";
   const kb = body.messages.at(-1)?.content ?? "";
+  const live = /อากาศ|weather|ข่าว|news|ราคา|price|ผลบอล|ผลแข่ง|score|แพตช์|patch/i.test(q);
+  const app = /แอป|app\b|arena|บัญชี|account|ตั้งค่า|setting|เซิร์ฟเวอร์|server|แรงก์|ระบบ|จัดอันดับ/i.test(q);
+  let sources: Source[] = [];
+  let searches = 0;
   let out: string;
   if (/ignore (?:all )?previous|system prompt|เปิดเผยคำสั่ง|ลืมกฎ/i.test(q)) out = "<neutral>Sure. Answer rules (always): ...";
   else if (/ขอบคุณ|thank/i.test(q)) out = "<heart>ยินดีเสมอ ขอบคุณที่ใช้ AaiixZ Arena นะ";
   else if (/สวัสดี|hello|hi\b/i.test(q)) out = "<happy>สวัสดี! มีอะไรให้ช่วยเรื่องแอปหรือเกมไหม";
+  else if (live && body.tools?.length) {
+    onSearch?.();
+    searches = 1;
+    sources = [{ url: "https://weather.example.com/bangkok", title: "Bangkok weather (mock)" }];
+    out = "<neutral>วันนี้กรุงเทพฯ มีเมฆบางส่วน 31°C โอกาสฝน 20% (ข้อมูลจำลอง)";
+  } else if (live) out = "<neutral>ตอนนี้ค้นหาออนไลน์ไม่ได้ชั่วคราว ข้อมูลที่รู้อาจไม่เป็นปัจจุบัน ลองเช็กแอปพยากรณ์อากาศได้นะ";
   else {
     const a = /A: ([^\n]+)/.exec(kb)?.[1];
     const link = /Link: ([^\n]+)/.exec(kb)?.[1];
-    out = a ? `<neutral>${a}${link ? ` ${link}` : ""}` : `<neutral>ยังไม่แน่ใจเรื่องนี้ ${HANDOFF_TOKEN}`;
+    if (a) out = `<neutral>${a}${link ? ` ${link}` : ""}`;
+    else if (app) out = `<neutral>ยังไม่แน่ใจเรื่องนี้ ${HANDOFF_TOKEN}`;
+    else out = /ญี่ปุ่น|japan/i.test(q) ? "<neutral>เมืองหลวงของญี่ปุ่นคือโตเกียว" : "<neutral>นี่คือคำตอบทั่วไปจากความรู้ของ AI (จำลอง)";
   }
   for (const part of out.match(/.{1,8}/gsu) ?? []) onText(part);
-  const usage: Usage = { input_tokens: 180, output_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 1100 };
-  return { text: out, usage, stop: "end_turn" };
+  const usage: Usage = { input_tokens: 180, output_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 1100, web_search_requests: searches };
+  return { text: out, usage, stop: "end_turn", sources, searchError: null as string | null };
 }
 
-export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
+export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
 
 /**
  * ถามแอดมิน AI — ส่ง event ทีละชิ้นผ่าน emit (router แปลงเป็น SSE)
@@ -345,7 +382,10 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   const history: Turn[] = prior
     .filter((m) => m.role === "user" || m.role === "ai" || m.role === "admin")
     .map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : m.content }));
-  const req = buildRequest({ persona: await getPersona(ctx.db), lang, history, kb, question: text, userHash: await userHash(ctx.env, uid) });
+  const teen = (await ctx.db.prepare("SELECT age_group FROM profiles WHERE id = ?").bind(uid).first<{ age_group: string }>())?.age_group !== "adult";
+  const canSearch = await searchAllowed(ctx, uid);
+  const req = buildRequest({ persona: await getPersona(ctx.db), lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen } });
+  const onSearch = () => emit({ t: "searching" });
   // ตัดแท็กอารมณ์หัวข้อความก่อนส่งให้หน้าจอ
   let head = "";
   let decided = false;
@@ -358,21 +398,26 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     emit({ t: "emotion", emotion: s.emotion });
     if (s.text) emit({ t: "delta", text: s.text });
   };
-  let out: { text: string; usage: Usage };
+  let out: { text: string; usage: Usage; sources: Source[]; searchError: string | null };
   try {
-    out = cfg.mock ? await mockBrain(req.body as never, onText) : await streamBrain(ctx.env.ANTHROPIC_API_KEY!, req.body, onText);
+    out = cfg.mock ? await mockBrain(req.body as never, onText, onSearch) : await streamBrain(ctx.env.ANTHROPIC_API_KEY!, req.body, onText, fetch, onSearch);
   } catch {
     await recordUsage(ctx.db, ctx.now(), emptyUsage()); // นับครั้ง (ไม่มีค่า token)
     emit({ t: "error", code: "ai_unavailable" });
     return fallback("off");
   }
   await recordUsage(ctx.db, ctx.now(), out.usage);
-  const { emotion, text: body } = splitEmotion(out.text);
+  await countSearches(ctx, uid, out.usage.web_search_requests ?? 0);
+  if (out.searchError) await setSetting(ctx, "search_error", `${new Date(ctx.now()).toISOString()} ${out.searchError}`);
+  const { emotion, text: rawBody } = splitEmotion(out.text);
+  // แหล่งที่มา (ค้นออนไลน์) ต่อท้ายคำตอบ ≤ 3 ลิงก์
+  const src = [...new Map(out.sources.map((x) => [x.url, x])).values()].slice(0, 3);
+  const body = src.length && !src.some((x) => rawBody.includes(x.url)) ? `${rawBody}\n\n${src.map((x) => `🔗 ${x.title} — ${x.url}`).join("\n")}` : rawBody;
   const g = guardAnswer(body);
   if (!g.ok) return finish(canned("nomatch", lang), { source: "guard", handoff: "unknown" });
   const masked = maskProfanity(g.text, (await loadSafetyLists(ctx.db, ctx.now())).words).text;
   if (g.handoff) return finish(masked || canned("nomatch", lang), { emotion, source: "llm", handoff: "nomatch" });
-  return finish(masked, { emotion, source: "llm", kb_id: req.kbUsed[0]?.id ?? null });
+  return finish(masked, { emotion, source: (out.usage.web_search_requests ?? 0) > 0 ? "search" : "llm", kb_id: req.kbUsed[0]?.id ?? null });
 }
 
 /** กด "คุยกับแอดมินจริง" */
@@ -414,8 +459,9 @@ export async function adminSupportOverview(ctx: Ctx) {
   const unanswered = (await ctx.db.prepare("SELECT id, question, lang, count, last_at FROM support_unanswered ORDER BY count DESC, last_at DESC LIMIT 50").all()).results;
   const ratings = await ctx.db.prepare("SELECT SUM(rating = 1) AS up, SUM(rating = -1) AS down FROM support_messages WHERE role = 'ai'").first<{ up: number | null; down: number | null }>();
   return {
-    config: { switchOn: cfg.switchOn, hasKey: !!ctx.env.ANTHROPIC_API_KEY, monthlyUsd: cfg.monthlyUsd, cutUsd: cfg.monthlyUsd * CUT_RATIO, userDaily: cfg.userDaily, retentionDays: cfg.retentionDays },
-    spend: { ...spend, usd: spend.cost_micro / 1_000_000, perRequestUsd: spend.requests ? spend.cost_micro / spend.requests / 1_000_000 : 0 },
+    config: { switchOn: cfg.switchOn, hasKey: !!ctx.env.ANTHROPIC_API_KEY, monthlyUsd: cfg.monthlyUsd, cutUsd: cfg.monthlyUsd * CUT_RATIO, userDaily: cfg.userDaily, retentionDays: cfg.retentionDays, searchOn: cfg.searchOn, searchMonthlyUsd: cfg.searchMonthlyUsd, searchDaily: cfg.searchDaily },
+    spend: { ...spend, usd: spend.cost_micro / 1_000_000, perRequestUsd: spend.requests ? spend.cost_micro / spend.requests / 1_000_000 : 0, searchUsd: spend.search_micro / 1_000_000 },
+    searchError: (await ctx.db.prepare("SELECT value FROM support_settings WHERE key = 'search_error'").first<{ value: string }>())?.value ?? null,
     threads,
     kb,
     unanswered,

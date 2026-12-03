@@ -10,7 +10,7 @@ import { SEND_ICON } from "@/lib/icon-style";
 type Emotion = "happy" | "heart" | "neutral";
 type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; rating: number | null; created_at: number };
 type Data = { status: "ai" | "new" | "open" | "closed"; notice: boolean; ai: boolean; messages: Msg[]; unread: number };
-type Ev = { t: "mode"; mode: string } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
+type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
 
 /** อ่าน SSE จาก /api/support/ask ทีละ event */
 async function* readEvents(res: Response): AsyncGenerator<Ev> {
@@ -36,6 +36,7 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
   const [stream, setStream] = useState<{ text: string; emotion: Emotion | null } | null>(null);
   const [state, setState] = useState<"idle" | "typing" | "waiting" | "streaming" | "error">("idle");
   const [lastEmotion, setLastEmotion] = useState<Emotion | null>(null);
+  const [searching, setSearching] = useState(false);
   const [gesture, setGesture] = useState<Gesture>("wave");
   const list = useRef<HTMLDivElement | null>(null);
 
@@ -78,7 +79,8 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
       if (!res.ok || !res.body) throw new Error("http");
       let emotion: Emotion | null = null;
       for await (const ev of readEvents(res)) {
-        if (ev.t === "emotion") {
+        if (ev.t === "searching") setSearching(true);
+        else if (ev.t === "emotion") {
           emotion = ev.emotion;
           setStream((s) => ({ text: s?.text ?? "", emotion }));
           setState("streaming");
@@ -89,6 +91,7 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
           setState("error");
         } else if (ev.t === "done") {
           setStream(null);
+          setSearching(false);
           setLastEmotion(ev.message?.emotion ?? null);
           setGesture(ev.handoff ? "shake" : ev.message?.emotion === "happy" || ev.message?.emotion === "heart" ? "wave" : "nod");
           setState("idle");
@@ -97,6 +100,7 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
       }
     } catch {
       setState("error");
+      setSearching(false);
       setStream(null);
       await reload();
     } finally {
@@ -176,9 +180,9 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
           </div>
         )}
         {state === "waiting" && !stream && (
-          <div className="support-msg ai" aria-live="polite">
+          <div className="support-msg ai" aria-live="polite" data-searching={searching || undefined}>
             <RobotHead size={32} mode="think" />
-            <div className="bubble">…</div>
+            <div className="bubble">{searching ? u.sup.searching : "…"}</div>
           </div>
         )}
         {state === "error" && <p className="err">{u.sup.error}</p>}
