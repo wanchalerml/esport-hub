@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
 import { useHub } from "@/lib/use-hub";
-import { eyeFor, RobotFull, RobotHead, type Gesture } from "@/components/RobotAvatar";
+import { emotionEye, emotionGesture, eyeFor, RobotFull, RobotHead, type Emotion, type Gesture } from "@/components/RobotAvatar";
 import { Icon } from "@/components/Icon";
 import { SEND_ICON } from "@/lib/icon-style";
 import { useVoiceChat } from "./useVoiceChat";
@@ -11,7 +11,6 @@ import { ackMediaNotice, kindOf, shrinkImage, uploadMedia, type Uploaded } from 
 import { CALL_EVENT } from "./AssistantHeader";
 import { AssistantCall } from "./AssistantCall";
 
-type Emotion = "happy" | "heart" | "neutral";
 type Attachment = { id: string; kind: "image" | "frame" | "pdf" | "text"; name: string; pages: number | null; url: string | null };
 type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number };
 export type MediaState = { notice: boolean; cameraToAi: boolean; left: { image: number; pdf: number; text: number; frame: number }; callSecondsLeft: number };
@@ -154,7 +153,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
           setStream(null);
           setSearching(false);
           setLastEmotion(ev.message?.emotion ?? null);
-          setGesture(ev.handoff ? "shake" : ev.message?.emotion === "happy" || ev.message?.emotion === "heart" ? "wave" : "nod");
+          setGesture(ev.handoff && (ev.message?.emotion ?? "neutral") === "neutral" ? "shake" : emotionGesture(ev.message?.emotion));
           setState("idle");
           await reload();
         }
@@ -224,7 +223,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
         </div>
         {data.messages.map((m) => (
           <div key={m.id} className={`support-msg ${m.role === "user" ? "mine" : m.role}`} data-role={m.role} data-source={m.source ?? undefined}>
-            {m.role === "ai" && <RobotHead size={32} mode={m.emotion === "happy" || m.emotion === "heart" ? m.emotion : "blink"} />}
+            {m.role === "ai" && <RobotHead size={32} mode={emotionEye(m.emotion) ?? "blink"} />}
             <div>
               {m.attachment && <AttachmentView a={m.attachment} u={u} />}
               <div className="bubble">{m.content}</div>

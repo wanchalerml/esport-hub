@@ -1,11 +1,25 @@
-import { EYE_MODES, RobotFull, RobotHead, type Gesture } from "@/components/RobotAvatar";
+import { EMOTIONS, EYE_MODES, RobotFull, RobotHead, emotionEye, emotionGesture, type Gesture } from "@/components/RobotAvatar";
 
-const GESTURES: Exclude<Gesture, null>[] = ["breathe", "tilt", "nod", "shake", "wave"];
+const GESTURES: Exclude<Gesture, null>[] = ["breathe", "tilt", "nod", "shake", "wave", "bow", "back"];
 
-/** ตัวอย่างตา 8 โหมด + ท่าทาง 5 แบบ (#esport-ai-avatar) — ชื่อโหมดเป็นชื่อเทคนิคชุดเดียวกับหุ่น (ไม่แปล) */
+/**
+ * ตัวอย่างสีหน้า/ท่าทาง (#esport-ai-avatar · #arena-kool-brain-tags-ok) — /support?preview=eyes
+ * แถวแรก = แท็กอารมณ์ 6 ตัวจากสมอง (หน้า + ท่าทางที่ใช้จริง) · ตามด้วยตาทุกโหมดและท่าทางทั้งหมด
+ * ชื่อเป็นชื่อเทคนิคชุดเดียวกับหุ่น (ไม่แปล)
+ */
 export function EyeGallery() {
   return (
     <div className="stack">
+      <section className="eye-grid" data-testid="emotion-grid">
+        {EMOTIONS.map((e) => (
+          <figure key={e} data-emotion={e}>
+            <RobotFull size={96} mode={emotionEye(e) ?? "talk"} gesture={emotionGesture(e)} />
+            <figcaption>
+              &lt;{e}&gt; · {emotionGesture(e)}
+            </figcaption>
+          </figure>
+        ))}
+      </section>
       <section className="eye-grid" data-testid="eye-grid">
         {EYE_MODES.map((m) => (
           <figure key={m} data-eye={m}>
@@ -17,7 +31,7 @@ export function EyeGallery() {
       <section className="eye-grid" data-testid="gesture-grid">
         {GESTURES.map((g) => (
           <figure key={g} data-gesture={g}>
-            <RobotFull size={96} gesture={g} mode={g === "wave" ? "happy" : g === "tilt" ? "think" : g === "shake" ? "think_slow" : "blink"} />
+            <RobotFull size={96} gesture={g} mode={g === "wave" ? "happy" : g === "tilt" ? "confused" : g === "shake" ? "think_slow" : g === "bow" ? "sorry" : g === "back" ? "surprised" : "blink"} />
             <figcaption>{g}</figcaption>
           </figure>
         ))}
