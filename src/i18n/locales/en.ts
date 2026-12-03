@@ -580,7 +580,7 @@ export const u: UI = {
       }
     },
     "hello": "Hi! Ask me about the app, games or anything else.",
-    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). If a question needs up-to-date information (e.g. weather, news, prices), a search query is sent to the search provider Anthropic uses.Voice mode: your speech is turned into text by Cloudflare Workers AI and discarded right away; audio files are not stored.",
+    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). If a question needs up-to-date information (e.g. weather, news, prices), a search query is sent to the search provider Anthropic uses. Voice mode: your speech is turned into text by Cloudflare Workers AI and discarded right away; audio files are not stored.",
     "status": {
       "ai": "AI is answering",
       "new": "Waiting for a human admin",
