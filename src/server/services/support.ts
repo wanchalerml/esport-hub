@@ -356,6 +356,9 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
     const m = /เรียกผู้ใช้ว่า ([^\n]+)/.exec(mem)?.[1];
     out = m ? `<happy>จำได้สิ ${m}` : "<neutral>ยังไม่รู้เลย บอกหน่อยได้ไหม";
   }
+  else if (/แพ้|เสียใจ|\bsad\b/i.test(q)) out = "<sorry>เสียใจด้วยนะ รอบหน้าเอาใหม่ (จำลอง)";
+  else if (/ว้าว|\bwow\b|ดรอปหายาก/i.test(q)) out = "<surprised>ว้าว จริงเหรอ! (จำลอง)";
+  else if (/^[\s?？]*$|asdf|งง/i.test(q)) out = "<confused>ขอโทษนะ ยังไม่เข้าใจคำถาม ช่วยพูดใหม่อีกครั้งได้ไหม (จำลอง)";
   else if (live && body.tools?.length) {
     onSearch?.();
     searches = 1;
@@ -512,7 +515,7 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   const src = [...new Map(out.sources.map((x) => [x.url, x])).values()].slice(0, 3);
   const body = src.length && !src.some((x) => rawBody.includes(x.url)) ? `${rawBody}\n\n${src.map((x) => `🔗 ${x.title} — ${x.url}`).join("\n")}` : rawBody;
   const g = guardAnswer(body);
-  if (!g.ok) return finish(canned("nomatch", lang), { source: "guard", handoff: "unknown" });
+  if (!g.ok) return finish(canned("nomatch", lang), { emotion: "sorry", source: "guard", handoff: "unknown" });
   const masked = maskProfanity(g.text, (await loadSafetyLists(ctx.db, ctx.now())).words).text;
   if (g.handoff) return finish(masked || canned("nomatch", lang), { emotion, source: "llm", handoff: "nomatch" });
   return finish(masked, { emotion, source: (out.usage.web_search_requests ?? 0) > 0 ? "search" : "llm", kb_id: req.kbUsed[0]?.id ?? null });

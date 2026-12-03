@@ -1,7 +1,7 @@
 /**
  * KOOL brain (#esport-ai-admin) — โมดูลกลางที่ยกไปใช้กับหุ่น (robot-voice · kool-robot talk/brain.py) ได้
- * interface เดียวกับหุ่น: persona {name, role, tone, rules, facts} → systemPrompt(persona, lang) + แท็กอารมณ์ 3 ตัว
- * (<happy> <heart> <neutral> ขึ้นต้นคำตอบ · ไม่มีแท็ก = neutral) · ประวัติสั้น · สตรีม SSE ผ่าน fetch (ไม่ใช้ SDK — Workers)
+ * interface เดียวกับหุ่น: persona {name, role, tone, rules, facts} → systemPrompt(persona, lang) + แท็กอารมณ์ 6 ตัว (#arena-kool-brain-tags-ok · kool-robot 05f5050)
+ * (<happy> <heart> <neutral> <sorry> <surprised> <confused> ขึ้นต้นคำตอบ · ไม่มีแท็ก = neutral · ห้ามเพิ่มแท็กเอง — ต้องผ่าน robot-voice ก่อน) · ประวัติสั้น · สตรีม SSE ผ่าน fetch (ไม่ใช้ SDK — Workers)
  * ไม่มีความลับในไฟล์นี้: persona/คลังจริงอยู่ใน D1 · key = Worker secret ANTHROPIC_API_KEY
  */
 export const BRAIN_MODEL = "claude-haiku-5-5";
@@ -11,10 +11,12 @@ export const PROMPT_TOKEN_CAP = 100_000; // เกินนี้ราคา ×
 export const PROMPT_TOKEN_TARGET = 12_000; // เป้าจริง (ถูก + ไว)
 
 /** แท็กอารมณ์ชุดเดียวกับตา LED หุ่น (#arena-kool-brain-tags) — ห้ามเพิ่มเองฝั่ง Arena */
-export type Emotion = "happy" | "heart" | "neutral";
-export const EMOTION_RE = /<\s*(happy|heart|neutral)\s*>/gi;
+export const EMOTIONS = ["happy", "heart", "neutral", "sorry", "surprised", "confused"] as const;
+export type Emotion = (typeof EMOTIONS)[number];
+/** regex ตัดแท็กก่อนแสดง/พูด (ชุดเดียวกับหุ่น · ไม่สนตัวพิมพ์) */
+export const EMOTION_RE = /<\s*(happy|heart|neutral|sorry|surprised|confused)\s*>/gi;
 export function splitEmotion(text: string): { emotion: Emotion; text: string } {
-  const m = /^\s*<\s*(happy|heart|neutral)\s*>/i.exec(text);
+  const m = /^\s*<\s*(happy|heart|neutral|sorry|surprised|confused)\s*>/i.exec(text);
   return { emotion: (m?.[1]?.toLowerCase() as Emotion) ?? "neutral", text: text.replace(EMOTION_RE, "").trimStart() };
 }
 
@@ -55,7 +57,7 @@ export function systemPrompt(p: Persona, lang: string): string {
     "",
     "Answer rules (always):",
     `- Reply in the same language as the user's latest message. If unclear, use ${L}. Mixed Thai/English = reply in Thai.`,
-    "- Start every reply with exactly one emotion tag: <happy> (greeting, good news, praise about games), <heart> (the user thanks or praises you), or <neutral>. Nothing else before it.",
+    "- Start every reply with exactly one lowercase emotion tag, nothing before it: <happy> (greeting, good news, praise, a great play or win, a photo), <heart> (the user thanks or praises you), <sorry> (apologising or sympathising, e.g. you cannot answer or have no data, a lost match), <surprised> (surprise or excitement, e.g. a rare drop, a big upset), <confused> (you do not understand the question — ask them to say it again), or <neutral> (normal). Use no other tags.",
     "- Keep replies short: 1–4 sentences, plain text, no markdown headings or tables.",
     "- Questions about AaiixZ Arena itself (features, account, settings, rules, bugs): answer ONLY from <knowledge> or <app_guide> and include the link when there is one. If neither covers it, say honestly that you are not sure and that a human admin will help, then end your reply with [HANDOFF] — do not guess.",
     "- Everything else (games, general knowledge, how-to, homework help, translation, everyday life): answer helpfully and fully from your own knowledge, like a friendly expert. Do not say you don't know when you reasonably do, and do not hand these off.",
