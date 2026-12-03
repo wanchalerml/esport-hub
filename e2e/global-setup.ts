@@ -70,6 +70,18 @@ export default async function setup() {
   await qa.context().storageState({ path: `${STATE}/qa.json` });
   await qb.context().storageState({ path: `${STATE}/qb.json` });
   // ผู้ช่วย AI แนบไฟล์/วิดีโอคอล (#esport-ai-media) — บัญชีแยก ไม่ชนเพดานรายวันกับ ai-voice/ai-assistant
+  // คู่/กลุ่มแยกสำหรับปุ่มลำโพง (#esport-call-speaker) — ไม่ชนกับ call-ring/realtime ที่โทร ton↔mint และกลุ่ม Squad พร้อมกัน
+  const sa = await signup(b, "e2e_sa", "SA");
+  const sb = await signup(b, "e2e_sb", "SB");
+  const sc = await signup(b, "e2e_sc", "SC");
+  const saToken = (await api(sa, "/api/friends", null, "GET")).link.token;
+  for (const x of [sb, sc]) await api(x, "/api/friends/requests", { token: saToken });
+  for (const r of (await api(sa, "/api/friends", null, "GET")).requests.incoming) await api(sa, `/api/friends/requests/${r.request_id}/accept`, {});
+  const sbId = (await api(sb, "/api/me", null, "GET")).id;
+  const scId = (await api(sc, "/api/me", null, "GET")).id;
+  const speakerDm = `dm:${(await api(sa, "/api/dms", { user_id: sbId })).id}`;
+  const speakerGroup = `dm:${(await api(sa, "/api/dms/group", { user_ids: [sbId, scId], name: "Speakers" })).id}`;
+  for (const [x, n] of [[sa, "sa"], [sb, "sb"], [sc, "sc"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
@@ -92,6 +104,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, callDm, qualityDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, callDm, qualityDm, speakerDm, speakerGroup, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }

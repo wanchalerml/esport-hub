@@ -105,10 +105,26 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .call-center h2 { margin: 12px 0 0; }
 .call-status { position: absolute; bottom: 120px; left: 0; right: 0; text-align: center; z-index: 2; font-size: 14px;
   text-shadow: 0 1px 2px #000; }
-.call-actions { position: absolute; bottom: calc(32px + env(safe-area-inset-bottom)); left: 0; right: 0; display: flex;
-  justify-content: center; gap: 16px; z-index: 2; }
-.call-btn { min-width: 88px; min-height: 52px; border-radius: 26px; border: 0; font: inherit; font-weight: 700; cursor: pointer;
-  background: rgba(255,255,255,.18); color: #fff; padding: 0 16px; }
+.call-actions { position: absolute; bottom: calc(32px + env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; flex-wrap: wrap;
+  justify-content: center; gap: 10px; z-index: 2; padding: 0 8px; }
+/* ลำโพง · ปิดไมค์ · กล้อง · วางสาย — ไอคอนบน ป้ายล่าง ให้ 4 ปุ่มพอดีจอ 360–384px (#esport-call-speaker) */
+.call-btn { min-width: 72px; min-height: 64px; border-radius: 20px; border: 0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  background: rgba(255,255,255,.18); color: #fff; padding: 6px 10px; }
+.call-btn.on { background: #fff; color: #0b0d12; }
+.call-btn-sub { display: block; font-size: 11px; font-weight: 500; opacity: .8; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.call-btn-more { min-width: 48px; padding: 6px; }
+/* สถานะ + ปุ่มอยู่กองเดียวกันที่ล่างจอ: ปุ่มขึ้น 2 แถว (จอแคบ) แล้วสถานะไม่ทับ */
+.call-bottom { position: absolute; left: 0; right: 0; bottom: calc(32px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.call-bottom .call-status, .call-bottom .call-actions { position: static; }
+.audio-menu-back { position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+.audio-menu { width: min(420px, 100%); background: var(--card); color: var(--fg); border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 10px; max-height: 80vh; overflow: auto; text-align: left; }
+.audio-menu ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.audio-dev { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.audio-dev.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 700; }
+.audio-dev small { display: block; font-size: 12px; opacity: .7; font-weight: 400; }
+.audio-menu .help { margin: 0; }
 .call-btn.ok { background: #16a34a; }
 .call-btn.end { background: #dc2626; }
 .voice { border-bottom: 1px solid var(--line); padding: 8px 16px; background: var(--card); }
@@ -216,7 +232,7 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
   background: linear-gradient(90deg, var(--neon), var(--neon-2)); box-shadow: 0 0 10px rgba(124, 77, 255, .8); }
 .tab.on .icon { filter: drop-shadow(0 0 5px rgba(124, 77, 255, .65)); }
 .app-top .back { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0; }
-.call-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.call-btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .ibtn, .tab .icon { transition: none; }
   .ibtn:active { transform: none; }
@@ -463,7 +479,7 @@ input[type=range] { padding: 0; min-height: 32px; }
 .ring-pulse { display: inline-block; border-radius: 50%; animation: ring-pulse 1.4s ease-out infinite; }
 @keyframes ring-pulse { 0% { box-shadow: 0 0 0 0 rgba(139, 109, 255, .55); } 100% { box-shadow: 0 0 0 28px rgba(139, 109, 255, 0); } }
 @media (prefers-reduced-motion: reduce) { .ring-pulse { animation: none; } }
-.ring-screen .call-actions { display: flex; gap: 48px; }
+.ring-screen .call-actions { display: flex; gap: 28px; }
 .voice-live-bar { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
 

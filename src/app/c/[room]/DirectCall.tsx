@@ -10,7 +10,9 @@ import { Avatar } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
 import type { CallSignal, ServerMsg } from "@/realtime/protocol";
 import { Icon } from "@/components/Icon";
-import { PHONE_ICON } from "@/lib/icon-style";
+import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
+import { SpeakerButton } from "@/components/SpeakerButton";
+import { attachOutput, startOutput } from "@/lib/audio-output";
 import { AUDIO_KBPS, AUDIO_SAVER_KBPS, audioConstraints, createLinkMeter, createVideoGuard, dataSaverOn, preferCodecs, tuneOpus, tuneSender, videoCaps, type Quality } from "@/lib/call-quality";
 
 const QUALITY_EVERY_MS = 2000;
@@ -61,6 +63,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const [phase, setPhase] = useState<Phase>("idle");
   const [video, setVideo] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [camOff, setCamOff] = useState(false);
   const [relay, setRelay] = useState<boolean | null>(null);
   const [usedMb, setUsedMb] = useState(0);
   const [note, setNote] = useState<string | null>(null);
@@ -157,6 +160,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       pending.current = [];
       reported.current = 0;
       setPhase("idle");
+      setCamOff(false);
       setRelay(null);
       if (msg) setNote(msg);
     },
@@ -170,6 +174,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const cfg = withVideo ? { width: { ideal: c.width }, height: { ideal: c.height }, frameRate: { ideal: c.frameRate } } : false;
     local.current = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: cfg });
     if (localVideo.current) localVideo.current.srcObject = local.current;
+    // เสียงออก: โทรเสียง = ลำโพงหู · วิดีโอ = ลำโพง (เครื่องที่สลับได้) — หลังได้สิทธิ์ไมค์ ชื่ออุปกรณ์จึงอ่านได้
+    await startOutput(withVideo).catch(() => {});
   };
 
   const makePc = async () => {
@@ -436,6 +442,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const acceptRef = useRef<(() => Promise<void>) | null>(null);
   acceptRef.current = accept;
 
+  const live = phase !== "idle";
+  useEffect(() => (live ? attachOutput(remoteVideo.current) : undefined), [live]);
+
   if (phase === "idle") return note ? <p className="help" style={{ margin: "4px 16px" }} onClick={() => setNote(null)}>{note}</p> : null;
 
   return (
@@ -456,6 +465,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         </div>
       )}
       {video && <video ref={localVideo} className="call-local" autoPlay playsInline muted />}
+      <div className="call-bottom">
       <p className="call-status">
         {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
         {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${u.dataUsed} ${usedMb} MB`}
@@ -474,7 +484,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       <div className="call-actions">
         {phase === "incoming" ? (
           <>
-            <button className="call-btn ok" onClick={() => void accept()}><Icon name={PHONE_ICON} />{u.accept}</button>
+            <SpeakerButton u={u} ring defaultSpeaker={video} />
             <button
               className="call-btn end"
               onClick={() => {
@@ -485,11 +495,15 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
               <Icon name="phone-off" />
               {u.decline}
             </button>
+            <button className="call-btn ok" onClick={() => void accept()}><Icon name={PHONE_ICON} />{u.accept}</button>
           </>
         ) : (
           <>
+            <SpeakerButton u={u} defaultSpeaker={video} />
             <button
               className="call-btn"
+              aria-pressed={muted}
+              data-testid="call-mute"
               onClick={() => {
                 const a = local.current?.getAudioTracks()[0];
                 if (a) a.enabled = muted;
@@ -499,6 +513,21 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
               <Icon name={muted ? "mic-off" : "mic"} />
               {muted ? u.unmute : u.mute}
             </button>
+            {video && (
+              <button
+                className="call-btn"
+                aria-pressed={camOff}
+                data-testid="call-cam"
+                onClick={() => {
+                  const v = local.current?.getVideoTracks()[0];
+                  if (v) v.enabled = camOff;
+                  setCamOff(!camOff);
+                }}
+              >
+                <Icon name={camOff ? "video-off" : VIDEO_ICON} />
+                {camOff ? u.camOn : u.camOff}
+              </button>
+            )}
             {phase === "active" &&
               (canShareScreen() ? (
                 <button className="call-btn" aria-pressed={sharing} onClick={() => void (sharing ? stopShare() : startShare())}>
@@ -518,6 +547,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
             </button>
           </>
         )}
+      </div>
       </div>
     </div>
   );

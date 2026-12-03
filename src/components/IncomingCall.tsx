@@ -8,6 +8,7 @@ import { useHub, useHubConnected } from "@/lib/use-hub";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
+import { SpeakerButton } from "./SpeakerButton";
 
 type Ring = { room: string; callId: string; name: string | null; video: boolean; group: boolean };
 const POLL_MS = 15_000;
@@ -110,6 +111,7 @@ export function IncomingCall({ u }: { u: UI }) {
         <p>{ring.group ? u.incomingGroupCall : ring.video ? u.incomingVideo : u.incomingCall}</p>
       </div>
       <div className="call-actions">
+        <SpeakerButton u={u} ring defaultSpeaker={ring.video} />
         <button type="button" className="call-btn end" onClick={() => void decline()}>
           <Icon name="phone-off" />
           {u.decline}
