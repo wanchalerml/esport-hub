@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { NavTracker } from "@/components/BackLink";
 import { RegisterSW } from "@/components/RegisterSW";
+import { InAppBanner } from "@/components/InAppBanner";
+import { OPEN_EXTERNAL_SCRIPT } from "@/lib/in-app";
 import { getDict, getLocale } from "@/i18n/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import "./globals.css";
@@ -44,6 +46,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const { u } = await getDict();
   return (
     <html lang={locale}>
+      <head>
+        {/* #esport-open-external: เปิดจากแอปแชท (Messenger/LINE/FB ฯลฯ) → พาออกไปเบราว์เซอร์หลักก่อนหน้าโหลด */}
+        <script dangerouslySetInnerHTML={{ __html: OPEN_EXTERNAL_SCRIPT }} />
+      </head>
       <body>
         {maintenance && (
           <div className="maint-banner" role="status">
@@ -53,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <RegisterSW newVersion={u.newVersion} reloadNow={u.reloadNow} />
         <NavTracker />
+        <InAppBanner l={u.inApp} />
       </body>
     </html>
   );

@@ -514,6 +514,18 @@ export const u: UI = {
   unreadMessages: "unread messages",
   badgeSetting: "Show unread count on the app icon (this device)",
   badgeHelp: "Counts DMs, groups and missed calls · server channels only when you're @mentioned · muted chats don't count · some phones show a dot or count notifications instead (install the app and turn on notifications)",
+  // ───── #esport-open-external + #esport-google-button ─────
+  inApp: {
+    "title": "Open in your browser for the full app",
+    "ios": "This app opens links in its own browser, where Google sign-in doesn't work — tap ⋯ or ↗ in the corner and choose \"Open in Safari\" (or copy the link into Safari)",
+    "android": "This app opens links in its own browser, where Google sign-in doesn't work — tap \"Open in Chrome\" below",
+    "open": "Open in Chrome",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "dismiss": "Stay here",
+    "float": "Open in browser",
+    "googleNote": "Google sign-in doesn't work inside chat apps' browsers — open in your browser, or use the email link below"
+  },
   // ───── #esport-instant ─────
   newVersion: "A new version is available",
   reloadNow: "Update now",

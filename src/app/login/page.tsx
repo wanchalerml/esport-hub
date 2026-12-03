@@ -25,6 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           next={next}
           labels={{
             google: t.continueGoogle,
+            inAppNote: u.inApp.googleNote,
             orEmail: t.orEmail,
             email: t.email,
             sendLink: t.sendLink,
