@@ -36,8 +36,8 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
       // อันดับแรก: อยู่เหนือช่องอีเมล
       expect(box.y).toBeLessThan((await page.locator("input[type=email]").boundingBox())!.y);
       await expect(g.locator("svg path[fill='#4285F4']")).toHaveCount(1);
-      const bg = await g.evaluate((el) => getComputedStyle(el).backgroundColor);
-      expect(bg).toBe(dark ? "rgb(19, 19, 20)" : "rgb(255, 255, 255)");
+      // Firefox ใช้ธีมมืดที่จำลองช้ากว่าเล็กน้อย → รอให้สีพื้นตรง
+      await expect.poll(() => g.evaluate((el) => getComputedStyle(el).backgroundColor), { timeout: 5000 }).toBe(dark ? "rgb(19, 19, 20)" : "rgb(255, 255, 255)");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await expect(page.locator('[data-testid="inapp-banner"], [data-testid="inapp-float"]')).toHaveCount(0);
       await page.screenshot({ path: `${SHOTS}/login-${locale}-${dark ? "dark" : "light"}-384.png` });
