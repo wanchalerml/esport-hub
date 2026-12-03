@@ -574,6 +574,26 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .support-msg.mine > div { align-items: flex-end; }
 .support-msg > div { max-width: 82%; }
 .support-msg .bubble { max-width: 100%; }
+
+/* #esport-google-button: ปุ่ม Google ตามแนวทางแบรนด์ (Light/Dark · สูง 48 · โลโก้ซ้าย) */
+.gsi-btn { display: flex; align-items: center; gap: 12px; min-height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 24px; text-decoration: none;
+  background: #FFFFFF; color: #1F1F1F; border: 1px solid #747775; font: 500 15px/1.2 Roboto, system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", sans-serif; }
+.gsi-btn .gsi-icon { display: inline-flex; width: 20px; height: 20px; flex: none; }
+.gsi-btn .gsi-text { flex: 1; text-align: center; padding-right: 20px; }
+.gsi-btn:hover { background: #F8F9FA; box-shadow: 0 1px 2px rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15); }
+.gsi-btn:focus-visible { outline: 3px solid #4285F4; outline-offset: 2px; }
+@media (prefers-color-scheme: dark) {
+  .gsi-btn { background: #131314; color: #E3E3E3; border-color: #8E918F; }
+  .gsi-btn:hover { background: #1F1F20; }
+}
+
+/* #esport-open-external: แถบเปิดในเบราว์เซอร์ (เบราว์เซอร์ในแอปแชท) */
+.inapp-banner { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 70; display: grid; gap: 8px;
+  padding: 14px; border-radius: 16px; background: var(--card); border: 2px solid var(--accent); box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 14px; }
+.inapp-banner p { margin: 0; }
+.inapp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.inapp-float { position: fixed; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 70; border-radius: 999px; padding: 8px 14px;
+  background: var(--accent); color: var(--accent-fg, #fff); border: 0; font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
 /* #esport-ai-voice: ปุ่มไมค์คุยด้วยเสียง (กำลังคุย = กระพริบ) */
 .voice-live { animation: rb-pulse 1.4s ease-in-out infinite; }
 .composer form .voice-btn { flex: none; width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
