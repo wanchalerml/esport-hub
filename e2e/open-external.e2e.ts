@@ -32,7 +32,7 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
       const g = page.locator('[data-testid="google-btn"]');
       await expect(g).toBeVisible();
       const box = (await g.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(48);
+      expect(Math.round(box.height)).toBeGreaterThanOrEqual(48); // Firefox ปัดทศนิยม (47.99998)
       // อันดับแรก: อยู่เหนือช่องอีเมล
       expect(box.y).toBeLessThan((await page.locator("input[type=email]").boundingBox())!.y);
       await expect(g.locator("svg path[fill='#4285F4']")).toHaveCount(1);
