@@ -6,6 +6,7 @@ import { useHub } from "@/lib/use-hub";
 import { eyeFor, RobotFull, RobotHead, type Gesture } from "@/components/RobotAvatar";
 import { Icon } from "@/components/Icon";
 import { SEND_ICON } from "@/lib/icon-style";
+import { useVoiceChat } from "./useVoiceChat";
 
 type Emotion = "happy" | "heart" | "neutral";
 type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; rating: number | null; created_at: number };
@@ -67,8 +68,14 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
     e.preventDefault();
     const q = text.trim();
     if (!q || busy) return;
-    setBusy(true);
     setText("");
+    await askText(q);
+  }
+
+  /** ถาม AI แล้วคืนข้อความคำตอบ (ใช้ทั้งพิมพ์และเสียง) */
+  async function askText(q: string): Promise<string | null> {
+    let answer: string | null = null;
+    setBusy(true);
     setState("waiting");
     setGesture("tilt");
     const mine: Msg = { id: `tmp-${Date.now()}`, role: "user", content: q, emotion: null, source: null, rating: null, created_at: Date.now() };
@@ -88,6 +95,7 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
         } else if (ev.t === "error") {
           setState("error");
         } else if (ev.t === "done") {
+          answer = ev.message?.role === "ai" ? ev.message.content : null;
           setStream(null);
           setLastEmotion(ev.message?.emotion ?? null);
           setGesture(ev.handoff ? "shake" : ev.message?.emotion === "happy" || ev.message?.emotion === "heart" ? "wave" : "nod");
@@ -103,7 +111,11 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
       setBusy(false);
       setTimeout(() => setGesture("breathe"), 2200);
     }
+    return answer;
   }
+
+  const [voiceErr, setVoiceErr] = useState<string | null>(null);
+  const voice = useVoiceChat({ lang: locale, ask: askText, onError: (c) => setVoiceErr(c) });
 
   async function human() {
     await api("/api/support/human", { method: "POST", body: JSON.stringify({ lang: locale }) }).catch(() => {});
@@ -115,7 +127,9 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
     setData((d) => ({ ...d, messages: d.messages.map((m) => (m.id === id ? { ...m, rating } : m)) }));
   }
 
-  const eye = eyeFor(state === "idle" && text ? "typing" : state, state === "streaming" ? stream?.emotion : lastEmotion);
+  // ตาตามสถานะเสียง: ฟัง = listen · ถอด/คิด = think · พูด = talk (ขยับตามเสียงจริง)
+  const voiceEye = voice.phase === "listening" ? "listen" : voice.phase === "transcribing" || (voice.phase === "thinking" && state !== "streaming") ? "think" : voice.phase === "speaking" ? "talk" : null;
+  const eye = voiceEye ?? eyeFor(state === "idle" && text ? "typing" : state, state === "streaming" ? stream?.emotion : lastEmotion);
   if (!data.notice) {
     return (
       <section className="stack" data-testid="support-notice">
@@ -144,7 +158,8 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
     <div className="room support-room">
       <div className="msgs" ref={list}>
         <div className="support-hero">
-          <RobotFull mode={eye} gesture={gesture} size={data.messages.length ? 84 : 130} label={u.sup.title} />
+          <RobotFull mode={eye} gesture={gesture} size={data.messages.length && !voice.active ? 84 : 130} label={u.sup.title} level={voice.phase === "speaking" ? voice.level : undefined} />
+          {voice.active && <span className="badge" data-testid="voice-phase" data-phase={voice.phase}>{u.sup.voice[voice.phase as Exclude<typeof voice.phase, "off">]}</span>}
           <span className="badge" data-status={data.status}>{u.sup.status[data.status]}</span>
           {data.messages.length === 0 && <p className="help" style={{ margin: 0 }}>{u.sup.hello}</p>}
           {!data.ai && <p className="help" style={{ margin: 0 }}>{u.sup.aiOff}</p>}
@@ -182,9 +197,26 @@ export function SupportChat({ u, locale, initial, sendLabel }: { u: UI; locale: 
           </div>
         )}
         {state === "error" && <p className="err">{u.sup.error}</p>}
+        {voiceErr && <p className="err" data-testid="voice-error">{u.sup.voice.errors[voiceErr as keyof typeof u.sup.voice.errors] ?? u.sup.voice.errors.voice_failed}</p>}
+        {voice.engine === "none" && <p className="help">{u.sup.voice.noVoice}</p>}
       </div>
       <div className="composer">
         <form onSubmit={send}>
+          <button
+            type="button"
+            className={voice.active ? "ibtn ibtn-accent voice-btn voice-live" : "ibtn voice-btn"}
+            aria-pressed={voice.active}
+            aria-label={voice.active ? u.sup.voice.stop : u.sup.voice.start}
+            title={voice.active ? u.sup.voice.stop : u.sup.voice.start}
+            data-testid="voice-toggle"
+            onClick={() => {
+              setVoiceErr(null);
+              if (voice.active) voice.stop();
+              else void voice.start();
+            }}
+          >
+            <Icon name={voice.active ? "square" : "mic"} />
+          </button>
           <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={u.sup.placeholder} aria-label={u.sup.placeholder} rows={1} maxLength={1000} />
           <button className="ibtn ibtn-accent" type="submit" disabled={busy || !text.trim()} aria-label={sendLabel}>
             <Icon name={SEND_ICON} />
