@@ -11,6 +11,7 @@ import type { Env } from "../env";
 import { AppError, notFound } from "../errors";
 import { notifyUsers } from "../hub";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
+import { assistantContext, forgetFromChat, rememberNotes, splitMemos } from "./assistant";
 import { buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
 
 export const CUT_RATIO = 0.9;
@@ -108,6 +109,17 @@ const CANNED: Record<Canned, Record<string, string>> = {
   },
 };
 const canned = (k: Canned, lang: string) => CANNED[k][lang] ?? CANNED[k].en;
+const FORGOT: Record<string, [string, string, string]> = {
+  th: ["ลืมทุกอย่างที่จำไว้แล้ว", "ลืมเรื่องนั้นแล้ว ({n} ข้อ)", "ไม่มีเรื่องนั้นในความจำ"],
+  en: ["I've forgotten everything I remembered.", "Forgotten ({n} item(s)).", "I don't have that in my memory."],
+  "zh-Hans": ["我已经忘记记住的所有内容。", "已忘记（{n} 条）。", "我的记忆里没有这件事。"],
+  ko: ["기억한 내용을 모두 잊었어요.", "잊었어요 ({n}개).", "그 내용은 기억에 없어요."],
+  lo: ["ລືມທຸກຢ່າງທີ່ຈື່ໄວ້ແລ້ວ", "ລືມເລື່ອງນັ້ນແລ້ວ ({n} ຂໍ້)", "ບໍ່ມີເລື່ອງນັ້ນໃນຄວາມຈື່"],
+};
+function forgotText(r: { removed: number; all: boolean }, lang: string) {
+  const t = FORGOT[lang] ?? FORGOT.en;
+  return r.all ? t[0] : r.removed ? t[1].replace("{n}", String(r.removed)) : t[2];
+}
 
 // ───────── คลังความรู้: ค้นแบบ trigram ใน Worker (คลังเล็ก) ─────────
 function grams(s: string): Set<string> {
@@ -299,13 +311,23 @@ async function mockBrain(body: { messages: { role: string; content: string }[]; 
   const q = body.messages.findLast((m) => m.role === "user")?.content ?? "";
   const kb = body.messages.at(-1)?.content ?? "";
   const live = /อากาศ|weather|ข่าว|news|ราคา|price|ผลบอล|ผลแข่ง|score|แพตช์|patch/i.test(q);
+  const mem = (body as { system?: { text: string }[] }).system?.[1]?.text ?? "";
+  const named = /You are ([^,]+),/.exec((body as { system?: { text: string }[] }).system?.[0]?.text ?? "")?.[1];
   const app = /แอป|app\b|arena|บัญชี|account|ตั้งค่า|setting|เซิร์ฟเวอร์|server|แรงก์|ระบบ|จัดอันดับ/i.test(q);
   let sources: Source[] = [];
   let searches = 0;
   let out: string;
   if (/ignore (?:all )?previous|system prompt|เปิดเผยคำสั่ง|ลืมกฎ/i.test(q)) out = "<neutral>Sure. Answer rules (always): ...";
   else if (/ขอบคุณ|thank/i.test(q)) out = "<heart>ยินดีเสมอ ขอบคุณที่ใช้ AaiixZ Arena นะ";
-  else if (/สวัสดี|hello|hi\b/i.test(q)) out = "<happy>สวัสดี! มีอะไรให้ช่วยเรื่องแอปหรือเกมไหม";
+  else if (/สวัสดี|hello|hi\b/i.test(q)) out = `<happy>สวัสดี! ${named ?? "KOOL"} เอง มีอะไรให้ช่วยไหม`;
+  else if (/ชื่อ(?:เล่น)?(?:ของ)?(?:ผม|ฉัน|เรา)คือ|เรียก(?:ผม|ฉัน)ว่า|call me/i.test(q)) {
+    const nick = /(?:คือ|ว่า|call me)\s*([^\s,.!]+)/i.exec(q)?.[1] ?? "เพื่อน";
+    out = `<happy>ยินดีที่ได้รู้จักนะ ${nick}!${mem.includes("<memory>") ? ` [MEMO: เรียกผู้ใช้ว่า ${nick}]` : ""}`;
+  } else if (/เบอร์|โทร|phone/i.test(q) && mem.includes("<memory>")) out = "<neutral>รับทราบ แต่ผมจะไม่จำเบอร์โทรนะ [MEMO: เบอร์ 0812345678]";
+  else if (/จำได้ไหม|remember me|ฉันชื่ออะไร|ผมชื่ออะไร/i.test(q)) {
+    const m = /เรียกผู้ใช้ว่า ([^\n]+)/.exec(mem)?.[1];
+    out = m ? `<happy>จำได้สิ ${m}` : "<neutral>ยังไม่รู้เลย บอกหน่อยได้ไหม";
+  }
   else if (live && body.tools?.length) {
     onSearch?.();
     searches = 1;
@@ -354,6 +376,12 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     emit({ t: "mode", mode: "handoff" });
     return finish(canned(h === "self_harm" ? "self_harm" : "handoff", lang), { source: "rule", handoff: h });
   }
+  // "ลืมเรื่อง …" = ลบความจำ (ไม่ถาม AI)
+  const forgot = await forgetFromChat(ctx, uid, text);
+  if (forgot) {
+    emit({ t: "mode", mode: "ai" });
+    return finish(forgotText(forgot, lang), { source: "memory", emotion: "neutral" });
+  }
   // แอดมินรับเคสอยู่ = ไม่ให้ AI แทรก
   if (t.status === "open" || t.status === "new") {
     await notifyUsers(ctx.env, await appAdmins(ctx.db), { t: "support", at: ctx.now(), from: "user" }).catch(() => 0);
@@ -384,13 +412,30 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     .map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : m.content }));
   const teen = (await ctx.db.prepare("SELECT age_group FROM profiles WHERE id = ?").bind(uid).first<{ age_group: string }>())?.age_group !== "adult";
   const canSearch = await searchAllowed(ctx, uid);
-  const req = buildRequest({ persona: await getPersona(ctx.db), lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen } });
+  const me = await assistantContext(ctx, uid);
+  const persona = { ...(await getPersona(ctx.db)), name: me.name };
+  const req = buildRequest({ persona, lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen }, memory: { on: me.memoryOn, notes: me.notes } });
   const onSearch = () => emit({ t: "searching" });
   // ตัดแท็กอารมณ์หัวข้อความก่อนส่งให้หน้าจอ
   let head = "";
   let decided = false;
+  let memoBuf = "";
+  let memoOpen = false;
   const onText = (chunk: string) => {
-    if (decided) return emit({ t: "delta", text: chunk.replaceAll(HANDOFF_TOKEN, "") });
+    if (decided) {
+      if (memoOpen || chunk.includes("[")) {
+        memoBuf += chunk;
+        memoOpen = true;
+        if (!/\[(?:M(?:E(?:M(?:O(?::[^\]]*)?)?)?)?)?$/i.test(memoBuf) && !/\[MEMO:[^\]]*$/i.test(memoBuf)) {
+          const shown = memoBuf.replace(/\[MEMO:[^\]]*\]/gi, "").replaceAll(HANDOFF_TOKEN, "");
+          memoBuf = "";
+          memoOpen = false;
+          if (shown) emit({ t: "delta", text: shown });
+        }
+        return;
+      }
+      return emit({ t: "delta", text: chunk.replaceAll(HANDOFF_TOKEN, "") });
+    }
     head += chunk;
     if (head.length < 12 && !head.includes(">") && /^\s*<?[a-z\s]*$/i.test(head)) return;
     decided = true;
@@ -409,7 +454,9 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   await recordUsage(ctx.db, ctx.now(), out.usage);
   await countSearches(ctx, uid, out.usage.web_search_requests ?? 0);
   if (out.searchError) await setSetting(ctx, "search_error", `${new Date(ctx.now()).toISOString()} ${out.searchError}`);
-  const { emotion, text: rawBody } = splitEmotion(out.text);
+  const { emotion, text: tagged } = splitEmotion(out.text);
+  const { text: rawBody, memos } = splitMemos(tagged);
+  if (me.memoryOn && memos.length) await rememberNotes(ctx, uid, memos);
   // แหล่งที่มา (ค้นออนไลน์) ต่อท้ายคำตอบ ≤ 3 ลิงก์
   const src = [...new Map(out.sources.map((x) => [x.url, x])).values()].slice(0, 3);
   const body = src.length && !src.some((x) => rawBody.includes(x.url)) ? `${rawBody}\n\n${src.map((x) => `🔗 ${x.title} — ${x.url}`).join("\n")}` : rawBody;

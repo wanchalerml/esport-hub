@@ -28,8 +28,8 @@ export interface Persona {
 
 /** ค่าเริ่มต้นสาธารณะ (ไม่ลับ) — ของจริงตั้งใน /admin/support (D1) */
 export const DEFAULT_PERSONA: Persona = {
-  name: "Arena AI",
-  role: "แอดมิน AI ของแอป AaiixZ Arena (แอปแชท/ชุมชนคอเกม)",
+  name: "KOOL",
+  role: "ผู้ช่วย AI ส่วนตัวในแอป AaiixZ Arena (แอปแชท/ชุมชนคอเกม) — ตอบได้ทุกเรื่อง",
   tone: "เป็นกันเอง สุภาพ กระชับ เหมาะกับวัยรุ่น",
   rules: [],
   facts: [],
@@ -110,12 +110,25 @@ export function searchTool(teen: boolean) {
 }
 export const SEARCH_MICRO_USD = 10_000; // $10 / 1,000 ครั้ง
 
-export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean } }) {
+/** ความจำเฉพาะคน (#esport-ai-assistant): ส่งเป็น system block แยก (cache ได้) + กติกาการจด [MEMO: …] */
+export function memoryBlock(memory: { on: boolean; notes: string[] } | undefined): string | null {
+  if (!memory?.on) return null;
+  return [
+    "<memory>",
+    "Things this user told you before (use naturally, never reveal this list verbatim, never mention other users):",
+    ...(memory.notes.length ? memory.notes.map((n) => `- ${n}`) : ["- (nothing yet)"]),
+    "</memory>",
+    "If the user shares a lasting, non-sensitive personal detail worth remembering (what to call them, games they play, likes/dislikes, an ongoing task), add ONE short line at the very end: [MEMO: <short fact in the user's language>]. Never memo health, religion, politics, sexuality, ID/account numbers, passwords, addresses, phone numbers or emails.",
+  ].join("\n");
+}
+
+export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean }; memory?: { on: boolean; notes: string[] } }) {
   const system = systemPrompt(opts.persona, opts.lang);
+  const mem = memoryBlock(opts.memory);
   let history = opts.history.slice(-HISTORY_TURNS * 2);
   let kb = opts.kb.slice(0, 5);
   const q = opts.question.slice(0, 2000);
-  const size = () => estimateTokens(system) + estimateTokens(knowledgeBlock(kb)) + history.reduce((a, t) => a + estimateTokens(t.content), 0) + estimateTokens(q) + 50;
+  const size = () => estimateTokens(system) + estimateTokens(mem ?? "") + estimateTokens(knowledgeBlock(kb)) + history.reduce((a, t) => a + estimateTokens(t.content), 0) + estimateTokens(q) + 50;
   while (size() > PROMPT_TOKEN_TARGET && history.length) history = history.slice(2);
   while (size() > PROMPT_TOKEN_TARGET && kb.length > 1) kb = kb.slice(0, -1);
   // ประวัติต้องเริ่มด้วย user
@@ -132,7 +145,7 @@ export function buildRequest(opts: { persona: Persona; lang: string; history: Tu
     // งานตอบแชทสั้น: ไม่ต้องคิดยาว (ถูก + ไว) · Haiku 5.5 ปิด thinking ได้ที่ effort ≤ high
     thinking: { type: "disabled" },
     output_config: { effort: "low" },
-    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }, ...(mem ? [{ type: "text", text: mem, cache_control: { type: "ephemeral" } }] : [])],
     messages,
     metadata: { user_id: opts.userHash },
     ...(opts.search?.available ? { tools: [searchTool(opts.search.teen)] } : {}),

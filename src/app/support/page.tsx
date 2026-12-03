@@ -2,6 +2,7 @@ import { AppShell } from "@/components/AppShell";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { mySupport } from "@/server/services/support";
+import { myAssistant } from "@/server/services/assistant";
 import { SupportChat } from "./SupportChat";
 import { EyeGallery } from "./EyeGallery";
 
@@ -20,8 +21,9 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
     );
   }
   const initial = await mySupport(ctx);
+  const asst = await myAssistant(ctx);
   return (
-    <AppShell title={u.sup.title} back="/home" tab="chats" wide>
+    <AppShell title={`${asst.name} · ${u.sup.title}`} back="/home" tab="chats" wide>
       <SupportChat u={u} locale={locale} initial={initial} sendLabel={t.send} />
     </AppShell>
   );

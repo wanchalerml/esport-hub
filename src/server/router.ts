@@ -55,6 +55,7 @@ import * as PS from "./services/profile-settings";
 import * as Push from "./services/push";
 import * as Files from "./services/files";
 import * as Support from "./services/support";
+import * as Assistant from "./services/assistant";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
@@ -356,6 +357,15 @@ on("POST", "/api/support/ask", async (st, req) => {
   void run;
   return new Response(readable, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
 });
+// ผู้ช่วย AI (#esport-ai-assistant): ชื่อ · ความจำ (เจ้าของเท่านั้น)
+on("GET", "/api/assistant", async (st) => json(await Assistant.myAssistant(st.ctx)));
+on("PUT", "/api/assistant/name", async (st, req) => json(await Assistant.setAssistantName(st.ctx, (await body<{ name: string | null }>(req)).name)));
+on("PUT", "/api/assistant/memory", async (st, req) => {
+  const b = await body<{ on: boolean; consent?: boolean }>(req);
+  return json(await Assistant.setMemory(st.ctx, !!b.on, !!b.consent));
+});
+on("DELETE", "/api/assistant/memory", async (st) => json(await Assistant.clearMemory(st.ctx)));
+on("DELETE", "/api/assistant/memory/:id", async (st, _req, p) => json(await Assistant.deleteMemory(st.ctx, p.id)));
 on("GET", "/api/admin/support", async (st) => json(await Support.adminSupportOverview(st.ctx)));
 on("GET", "/api/admin/support/threads/:id", async (st, _req, p) => json(await Support.adminThread(st.ctx, p.id)));
 on("POST", "/api/admin/support/threads/:id/reply", async (st, req, p) => json(await Support.adminReply(st.ctx, p.id, (await body<{ text: string }>(req)).text)));

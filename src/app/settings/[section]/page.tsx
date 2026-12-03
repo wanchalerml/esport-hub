@@ -1,4 +1,6 @@
 import { RingSettings } from "../RingSettings";
+import { AssistantSettings } from "../AssistantSettings";
+import { myAssistant } from "@/server/services/assistant";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { InstallRow } from "@/components/Install";
@@ -87,6 +89,8 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
         <SettingsClient u={u} t={t} me={meLite} zones={[]} blocks={[]} reports={[]} show={["logout"]} />
       </>
     );
+  } else if (section === "assistant") {
+    body = <AssistantSettings u={u} initial={await myAssistant(ctx)} />;
   } else if (section === "safety") {
     const reports = await listMyReports(ctx);
     body = (
