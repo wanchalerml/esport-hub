@@ -516,6 +516,18 @@ export const u: UI = {
   unreadMessages: "条未读消息",
   badgeSetting: "在应用图标上显示未读数（本设备）",
   badgeHelp: "统计私信、群组和未接来电 · 服务器频道仅统计 @提及你的消息 · 静音聊天不计入 · 部分手机显示圆点或按通知数计算（需安装应用并开启通知）",
+  // ───── #esport-open-external + #esport-google-button ─────
+  inApp: {
+    "title": "在浏览器中打开以使用完整功能",
+    "ios": "此应用在自带浏览器中打开链接，无法使用 Google 登录 — 点按角落的 ⋯ 或 ↗，选择“在 Safari 中打开”（或复制链接到 Safari）",
+    "android": "此应用在自带浏览器中打开链接，无法使用 Google 登录 — 点按下方“在 Chrome 中打开”",
+    "open": "在 Chrome 中打开",
+    "copy": "复制链接",
+    "copied": "已复制",
+    "dismiss": "留在这里",
+    "float": "在浏览器中打开",
+    "googleNote": "聊天应用的内置浏览器无法使用 Google 登录 — 请在浏览器中打开，或使用下方的邮件链接"
+  },
   // ───── #esport-instant ─────
   newVersion: "有新版本",
   reloadNow: "立即更新",

@@ -516,6 +516,18 @@ export const u: UI = {
   unreadMessages: "읽지 않은 메시지",
   badgeSetting: "앱 아이콘에 읽지 않은 수 표시 (이 기기)",
   badgeHelp: "DM·그룹·부재중 전화를 세요 · 서버 채널은 나를 @멘션한 경우만 · 음소거한 채팅은 제외 · 일부 기기는 점으로 표시하거나 알림 수로 세요 (앱 설치 + 알림 켜기 필요)",
+  // ───── #esport-open-external + #esport-google-button ─────
+  inApp: {
+    "title": "브라우저에서 열어 모든 기능을 사용하세요",
+    "ios": "이 앱은 자체 브라우저로 링크를 열어 Google 로그인이 안 돼요 — 모서리의 ⋯ 또는 ↗를 눌러 \"Safari에서 열기\"를 선택하세요 (또는 링크를 복사해 Safari에 붙여넣기)",
+    "android": "이 앱은 자체 브라우저로 링크를 열어 Google 로그인이 안 돼요 — 아래 \"Chrome에서 열기\"를 누르세요",
+    "open": "Chrome에서 열기",
+    "copy": "링크 복사",
+    "copied": "복사됨",
+    "dismiss": "여기서 계속",
+    "float": "브라우저에서 열기",
+    "googleNote": "채팅 앱 브라우저에서는 Google 로그인이 안 돼요 — 브라우저에서 열거나 아래 이메일 링크를 사용하세요"
+  },
   // ───── #esport-instant ─────
   newVersion: "새 버전이 있어요",
   reloadNow: "지금 업데이트",

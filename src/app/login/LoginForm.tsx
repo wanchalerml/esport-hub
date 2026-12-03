@@ -1,14 +1,18 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { GoogleButton } from "@/components/GoogleButton";
+import { detectInApp } from "@/lib/in-app";
 
-type Labels = { google: string; orEmail: string; email: string; sendLink: string; linkSent: string; generic: string };
+type Labels = { google: string; orEmail: string; email: string; sendLink: string; linkSent: string; generic: string; inAppNote: string };
 
 export function LoginForm({ next, labels }: { next: string; labels: Labels }) {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "sent" | "error">("idle");
   const [devLink, setDevLink] = useState<string | null>(null);
   const q = `?next=${encodeURIComponent(next)}`;
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => setInApp(!!detectInApp(navigator.userAgent)), []);
 
   async function magicLink(e: React.FormEvent) {
     e.preventDefault();
@@ -24,7 +28,8 @@ export function LoginForm({ next, labels }: { next: string; labels: Labels }) {
 
   return (
     <div className="stack">
-      <a className="btn" href={`/api/auth/google/start${q}`}>{labels.google}</a>
+      <GoogleButton href={`/api/auth/google/start${q}`} label={labels.google} />
+      {inApp && <p className="help" data-testid="google-inapp-note" style={{ margin: 0 }}>{labels.inAppNote}</p>}
       <p className="divider">{labels.orEmail}</p>
       <form onSubmit={magicLink} className="stack">
         <label>
