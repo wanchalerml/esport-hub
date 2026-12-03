@@ -1,0 +1,129 @@
+/**
+ * คุยกับแอดมิน AI ด้วยเสียง (#esport-ai-voice · Kelvin 3 ธ.ค. 2569) — ฟรีเท่านั้น
+ * - ฟัง: ถอดเสียงด้วยตัวเดิมของ #33 (Workers AI whisper · โควตาเดิม: ≤ 40% ของ 10,000 neurons/วัน · ≤ 10 นาที/คน/วัน รวมกับถอดเสียงในแชท)
+ *   ไฟล์เสียงอยู่ในหน่วยความจำระหว่างถอดเท่านั้น ไม่บันทึกที่ไหน
+ * - พูดตอบ: Workers AI MeloTTS (Cloudflare-hosted · คิด neurons ในโควตาฟรีเดิม · แพ็กเกจ Free เกินโควตา = ใช้ไม่ได้ ไม่เก็บเงิน) สำหรับ en/zh/ko
+ *   ไทย/ลาว (MeloTTS ไม่มี) + เมื่อใช้โควตาวันนี้ ≥ 80% = ให้เบราว์เซอร์พูดเอง (speechSynthesis ในเครื่อง ฟรี) · ไม่ใช้ Aura/บริการเสียเงิน
+ * - เสียงตอบใช้ข้อความเดียวกับคำตอบ AI (ผ่านตัวกันเดิมแล้ว) · Haiku ยังอยู่ในเพดาน $30 เดิม
+ */
+import { requireActive } from "../authz";
+import type { Ctx } from "../ctx";
+import { AppError } from "../errors";
+import { detectVoice } from "../files/detect";
+import { loadSafetyLists, maskProfanity } from "../safety/filter";
+import { aiUsageToday } from "../translate/core";
+import { runWhisper, STT_SHARE, STT_USER_SECONDS, sttNeurons } from "../translate/stt";
+
+export const TTS_MODEL = "@cf/myshell-ai/melotts";
+/** ภาษาแอป → รหัสภาษา MeloTTS (ไทย/ลาวไม่มี = เบราว์เซอร์พูด) */
+export const MELO_LANG: Record<string, string> = { en: "en", "zh-Hans": "zh", ko: "kr" };
+/** ประมาณ neurons ต่อ 100 ตัวอักษร (เผื่อสูง · ตัวเลขจริงดูใน Cloudflare dashboard แล้วปรับ) */
+export const TTS_NEURONS_PER_100 = 12;
+export const TTS_OFF_RATIO = 0.8;
+export const VOICE_MAX_SECONDS = 30;
+export const VOICE_MAX_BYTES = 1_500_000;
+export const TTS_MAX_CHARS = 600;
+
+export const ttsNeurons = (chars: number) => Math.ceil((chars / 100) * TTS_NEURONS_PER_100 * 100) / 100;
+const mock = (ctx: Ctx) => ctx.env.AI_MOCK === "1" && ctx.env.DEV_EMAIL_ECHO === "1";
+
+/** สถานะเสียง: ภาษานี้ใช้ตัวไหนพูด · เหลือนาทีฟังวันนี้ */
+export async function voiceStatus(ctx: Ctx, lang: string) {
+  const uid = await requireActive(ctx);
+  const usage = await aiUsageToday(ctx.db, ctx.now());
+  const mine = (await ctx.db.prepare("SELECT seconds FROM stt_user_daily WHERE day = ? AND user_id = ?").bind(usage.day, uid).first<{ seconds: number }>())?.seconds ?? 0;
+  const serverTts = !!MELO_LANG[lang] && usage.neurons < usage.limit * TTS_OFF_RATIO;
+  return { tts: serverTts ? "workers-ai" : "browser", secondsLeft: Math.max(0, STT_USER_SECONDS - mine), quotaPct: Math.round((usage.neurons / usage.limit) * 100) };
+}
+
+/** ถอดเสียงคำพูดในแชทแอดมิน AI (ไม่เก็บไฟล์) */
+export async function transcribeSupport(ctx: Ctx, audio: ArrayBuffer, durMs: number) {
+  const uid = await requireActive(ctx);
+  const notice = await ctx.db.prepare("SELECT notice_at FROM support_threads WHERE user_id = ?").bind(uid).first<{ notice_at: number | null }>();
+  if (!notice?.notice_at) throw new AppError("notice_required", 409);
+  if (audio.byteLength === 0 || audio.byteLength > VOICE_MAX_BYTES) throw new AppError("file_too_large", 413);
+  if (!detectVoice(new Uint8Array(audio))) throw new AppError("unsupported_file", 415);
+  const seconds = Math.max(1, Math.min(VOICE_MAX_SECONDS, Math.ceil((Number(durMs) || 0) / 1000)));
+  const usage = await aiUsageToday(ctx.db, ctx.now());
+  const stt = (await ctx.db.prepare("SELECT stt_neurons AS n FROM ai_usage_daily WHERE day = ?").bind(usage.day).first<{ n: number }>())?.n ?? 0;
+  const cost = sttNeurons(seconds);
+  if (usage.neurons + cost > usage.limit || stt + cost > usage.limit * STT_SHARE) throw new AppError("transcribe_quota", 429);
+  const mine = (await ctx.db.prepare("SELECT seconds FROM stt_user_daily WHERE day = ? AND user_id = ?").bind(usage.day, uid).first<{ seconds: number }>())?.seconds ?? 0;
+  if (mine + seconds > STT_USER_SECONDS) throw new AppError("transcribe_user_limit", 429);
+  const raw = mock(ctx) ? "สวัสดีครับ" : await runWhisper(ctx.env, audio);
+  await ctx.db.batch([
+    ctx.db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests, stt_neurons) VALUES (?1, ?2, 1, ?2) ON CONFLICT (day) DO UPDATE SET neurons = neurons + ?2, requests = requests + 1, stt_neurons = stt_neurons + ?2").bind(usage.day, cost),
+    ctx.db.prepare("INSERT INTO stt_user_daily (day, user_id, seconds) VALUES (?, ?, ?) ON CONFLICT (day, user_id) DO UPDATE SET seconds = seconds + excluded.seconds").bind(usage.day, uid, seconds),
+  ]);
+  const text = maskProfanity(raw.trim().slice(0, 1000), (await loadSafetyLists(ctx.db, ctx.now())).words).text;
+  return { text, seconds };
+}
+
+/** ข้อความสำหรับพูด: ตัดลิงก์/แหล่งที่มา/อีโมจิ */
+export function speakable(text: string): string {
+  return text
+    .split("\n")
+    .filter((l) => !l.startsWith("🔗"))
+    .join(" ")
+    .replace(/https?:\/\/\S+|\/[a-z][\w/#?=&.-]*/gi, "")
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, TTS_MAX_CHARS);
+}
+
+/** WAV เงียบ 0.4 วิ (ตัวจำลองใน dev/E2E) */
+function silentWav(ms = 400): Uint8Array {
+  const rate = 8000;
+  const n = Math.round((rate * ms) / 1000);
+  const b = new Uint8Array(44 + n);
+  const v = new DataView(b.buffer);
+  const str = (o: number, s: string) => [...s].forEach((c, i) => (b[o + i] = c.charCodeAt(0)));
+  str(0, "RIFF");
+  v.setUint32(4, 36 + n, true);
+  str(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate, true);
+  v.setUint16(32, 1, true);
+  v.setUint16(34, 8, true);
+  str(36, "data");
+  v.setUint32(40, n, true);
+  b.fill(128, 44);
+  return b;
+}
+
+/**
+ * เสียงตอบ: คืนไฟล์เสียง (Workers AI) หรือ null = ให้เบราว์เซอร์พูดเอง (ไทย/ลาว · โควตา ≥ 80% · โมเดลล้ม)
+ */
+export async function ttsSupport(ctx: Ctx, input: { text?: string; lang?: string }): Promise<{ audio: Uint8Array; type: string } | null> {
+  await requireActive(ctx);
+  const lang = String(input.lang ?? "");
+  const text = speakable(String(input.text ?? ""));
+  if (!text) throw new AppError("empty");
+  const melo = MELO_LANG[lang];
+  if (!melo) return null;
+  const usage = await aiUsageToday(ctx.db, ctx.now());
+  const cost = ttsNeurons(text.length);
+  if (usage.neurons + cost >= usage.limit * TTS_OFF_RATIO) return null;
+  let audio: Uint8Array;
+  let type = "audio/mpeg";
+  if (mock(ctx)) {
+    audio = silentWav();
+    type = "audio/wav";
+  } else {
+    if (!ctx.env.AI) return null;
+    try {
+      const r = (await ctx.env.AI.run(TTS_MODEL as never, { prompt: text, lang: melo } as never)) as Uint8Array | { audio?: string };
+      if (r instanceof Uint8Array) audio = r;
+      else if (r && typeof r.audio === "string") audio = Uint8Array.from(atob(r.audio), (c) => c.charCodeAt(0));
+      else return null;
+    } catch {
+      return null; // โมเดลล้ม/ภาษาไม่รองรับ = เบราว์เซอร์พูดแทน
+    }
+  }
+  await ctx.db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests) VALUES (?1, ?2, 1) ON CONFLICT (day) DO UPDATE SET neurons = neurons + ?2, requests = requests + 1").bind(usage.day, cost).run();
+  return { audio, type };
+}
