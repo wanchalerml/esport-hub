@@ -10,6 +10,7 @@ type Overview = {
   config: { switchOn: boolean; hasKey: boolean; monthlyUsd: number; cutUsd: number; userDaily: number; retentionDays: number; searchOn: boolean; searchMonthlyUsd: number; searchDaily: number };
   spend: { requests: number; input_tokens: number; output_tokens: number; cache_write: number; cache_read: number; usd: number; perRequestUsd: number; search_requests: number; searchUsd: number };
   searchError: string | null;
+  media: { limits: { imagesDaily: number; pdfsDaily: number; textsDaily: number; framesDaily: number; callMinutesDaily: number }; perImageUsd: number | null; perFrameUsd: number | null; perPdfPageUsd: number | null; perTextFileUsd: number | null; callMinutes: number };
   threads: { id: string; status: string; handoff: string | null; last_at: number; username: string | null; display_name: string | null; preview: string | null }[];
   kb: Kb[];
   unanswered: { id: string; question: string; lang: string | null; count: number }[];
@@ -65,6 +66,11 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
           {a.search}: {ov.config.searchOn ? a.on : a.off} · {ov.spend.search_requests} · {usd(ov.spend.searchUsd)} / {usd(ov.config.searchMonthlyUsd)} · {ov.config.searchDaily}/{a.requests}
         </div>
         {ov.searchError && <div className="help">{a.searchError}: {ov.searchError}</div>}
+        <div className="help" data-testid="ai-media-cost">
+          {a.mediaCost}: {a.perImage} {ov.media.perImageUsd == null ? "—" : usd(ov.media.perImageUsd)} · {a.perFrame} {ov.media.perFrameUsd == null ? "—" : usd(ov.media.perFrameUsd)} · {a.perPdfPage} {ov.media.perPdfPageUsd == null ? "—" : usd(ov.media.perPdfPageUsd)} · {a.perTextFile} {ov.media.perTextFileUsd == null ? "—" : usd(ov.media.perTextFileUsd)} · {a.callMinutes} {ov.media.callMinutes}
+          <br />
+          {a.mediaLimits}: {ov.media.limits.imagesDaily} / {ov.media.limits.pdfsDaily} / {ov.media.limits.textsDaily} / {ov.media.limits.framesDaily} · {ov.media.limits.callMinutesDaily} min
+        </div>
         <div className="help">
           in {ov.spend.input_tokens.toLocaleString()} · out {ov.spend.output_tokens.toLocaleString()} · cache w {ov.spend.cache_write.toLocaleString()} · cache r {ov.spend.cache_read.toLocaleString()} · {a.ratings} 👍 {ov.ratings.up} 👎 {ov.ratings.down}
         </div>

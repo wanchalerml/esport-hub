@@ -15,6 +15,7 @@ export const GUIDE_TOPICS = [
   { id: "language", steps: 1 },
   { id: "safety", steps: 2 },
   { id: "data", steps: 1 },
+  { id: "assistant", steps: 3 },
 ] as const;
 
 export type GuideTopicId = (typeof GUIDE_TOPICS)[number]["id"];

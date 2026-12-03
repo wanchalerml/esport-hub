@@ -5,6 +5,8 @@ import { mySupport } from "@/server/services/support";
 import { myAssistant } from "@/server/services/assistant";
 import { SupportChat } from "./SupportChat";
 import { EyeGallery } from "./EyeGallery";
+import { AssistantCallButton, AssistantTitle } from "./AssistantHeader";
+import { mediaStatus } from "@/server/services/support-media";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +24,10 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
   }
   const initial = await mySupport(ctx);
   const asst = await myAssistant(ctx);
+  const media = await mediaStatus(ctx);
   return (
-    <AppShell title={`${asst.name} · ${u.sup.title}`} back="/home" tab="chats" wide>
-      <SupportChat u={u} locale={locale} initial={initial} sendLabel={t.send} />
+    <AppShell title={`${asst.name} · ${u.sup.title}`} titleNode={<AssistantTitle u={u} name={asst.name} />} actions={initial.notice ? <AssistantCallButton u={u} /> : undefined} back="/home" tab="chats" wide>
+      <SupportChat u={u} locale={locale} initial={initial} sendLabel={t.send} media={media} assistantName={asst.name} />
     </AppShell>
   );
 }

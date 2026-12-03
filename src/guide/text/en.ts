@@ -79,5 +79,13 @@ export const guide: GuideText = {
       title: "Download your data / Delete your account",
       steps: ["In \"Settings\", tap \"Download my data\" to get a file of your data, or tap \"Delete my account\" and type to confirm"],
     },
+    assistant: {
+      title: "AI assistant: voice, files and video call",
+      steps: [
+        "Tap the pinned \"AI assistant\" row at the top of your chats · tap the assistant's name in the chat header to rename it · turn memory on/off or delete it in Settings → AI assistant",
+        "Tap {mic} next to the text box to talk by voice (speak and the assistant answers out loud; tap again to stop) · tap {paperclip} to attach a photo, a PDF (up to 10 pages) or a text file for the assistant to read",
+        "Tap {ai-video} in the chat header to video call the assistant · turn on your camera and ask, e.g. \"What is this?\" — it looks at one still image per question (under-18 accounts don't send camera images to the AI)"
+      ],
+    },
   },
 };
