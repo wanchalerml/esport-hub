@@ -13,6 +13,8 @@ import { csrfToken } from "@/lib/api";
 import type { ServerMsg, VoiceState, VoiceTrack } from "@/realtime/protocol";
 import type { CallConfig } from "@/server/calls/config";
 import { Icon, IconButton } from "@/components/Icon";
+import { SpeakerButton } from "@/components/SpeakerButton";
+import { attachOutput, startOutput } from "@/lib/audio-output";
 import { VIDEO_ICON } from "@/lib/icon-style";
 
 const STATS_EVERY_MS = 5 * 60_000;
@@ -194,6 +196,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
     setErr(null);
     try {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints() });
+      await startOutput(false).catch(() => {}); // ห้องเสียง/โทรกลุ่ม = เริ่มที่ลำโพงหู (เครื่องที่สลับได้) แตะลำโพงเพื่อเปิด
       const j = await post<{ sessionId: string; state: VoiceState; config: CallConfig & { videoCapped: boolean } }>("join", { room });
       session.current = j.sessionId;
       cfg.current = j.config;
@@ -207,6 +210,8 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
         if (v.kind === "audio") {
           const a = new Audio();
           a.srcObject = new MediaStream([e.track]);
+          const off = attachOutput(a);
+          e.track.addEventListener("ended", off);
           void a.play().catch(() => {});
         } else setTiles((ts) => [...ts.filter((t) => t.key !== key), { key, userId: v.userId, kind: v.kind, stream: new MediaStream([e.track]) }]);
       };
@@ -317,6 +322,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
           <button className="btn-sm primary ilabel" onClick={() => void join()}><Icon name="volume-2" size={18} />{u.joinVoice}</button>
         ) : (
           <>
+            <SpeakerButton u={u} variant="icon" />
             <IconButton
               name={muted ? "mic-off" : "mic"}
               label={muted ? u.unmute : u.mute}
