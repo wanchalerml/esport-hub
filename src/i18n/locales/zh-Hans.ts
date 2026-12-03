@@ -552,8 +552,23 @@ export const u: UI = {
     "error": "AI 出现问题，请重试",
     "entry": "联系管理员（AI）",
     "credit": "AI 管理员的机器人形象基于 KOOLAB 开放设计（文档 CC BY-SA 4.0）",
+    "voice": {
+      "start": "语音对话",
+      "stop": "停止语音对话",
+      "listening": "正在听…",
+      "transcribing": "正在识别你说的话…",
+      "thinking": "正在思考…",
+      "speaking": "正在说话…",
+      "noVoice": "此设备没有该语言的语音 — 以文字回复",
+      "errors": {
+        "mic_denied": "无法使用麦克风 — 请在浏览器中允许后重试",
+        "transcribe_quota": "今天的语音识别额度已用完，可以改为打字",
+        "transcribe_user_limit": "今天的 10 分钟语音已用完，可以改为打字",
+        "voice_failed": "没听清，请再试一次"
+      }
+    },
     "hello": "你好！可以问我应用、游戏或其他问题。",
-    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review).",
+    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). Voice mode: your speech is turned into text by Cloudflare Workers AI and discarded right away; audio files are not stored.",
     "status": {
       "ai": "AI 回答中",
       "new": "等待人工管理员",

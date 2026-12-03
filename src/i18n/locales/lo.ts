@@ -552,8 +552,23 @@ export const u: UI = {
     "error": "ລະບົບ AI ຂັດຂ້ອງ ລອງໃໝ່",
     "entry": "ຕິດຕໍ່ແອັດມິນ (AI)",
     "credit": "ໜ້າຕາຫຸ່ນແອັດມິນ AI ອ້າງອີງແບບເປີດ based on KOOLAB (ເອກະສານ CC BY-SA 4.0)",
+    "voice": {
+      "start": "ລົມດ້ວຍສຽງ",
+      "stop": "ຢຸດລົມດ້ວຍສຽງ",
+      "listening": "ກຳລັງຟັງ…",
+      "transcribing": "ກຳລັງຟັງສິ່ງທີ່ເວົ້າ…",
+      "thinking": "ກຳລັງຄິດ…",
+      "speaking": "ກຳລັງເວົ້າ…",
+      "noVoice": "ເຄື່ອງນີ້ບໍ່ມີສຽງພາສານີ້ — ຕອບເປັນຂໍ້ຄວາມ",
+      "errors": {
+        "mic_denied": "ໃຊ້ໄມບໍ່ໄດ້ — ອະນຸຍາດໄມໃນບຣາວເຊີແລ້ວລອງໃໝ່",
+        "transcribe_quota": "ມື້ນີ້ໃຊ້ລະບົບຖອດສຽງຄົບແລ້ວ ພິມແທນໄດ້",
+        "transcribe_user_limit": "ມື້ນີ້ລົມດ້ວຍສຽງຄົບ 10 ນາທີແລ້ວ ພິມແທນໄດ້",
+        "voice_failed": "ຟັງສຽງບໍ່ສຳເລັດ ລອງໃໝ່"
+      }
+    },
     "hello": "ສະບາຍດີ! ຖາມເລື່ອງແອັບ ເກມ ຫຼື ເລື່ອງທົ່ວໄປໄດ້ເລີຍ",
-    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review).",
+    "notice": "Messages you type in this chat are sent to Anthropic's AI (United States) to generate replies. We don't send your email, age or real name. Don't type personal data or passwords. Conversations are stored in our system under the privacy policy (draft, pending legal review). Voice mode: your speech is turned into text by Cloudflare Workers AI and discarded right away; audio files are not stored.",
     "status": {
       "ai": "AI ຕອບຢູ່",
       "new": "ລໍແອັດມິນ",

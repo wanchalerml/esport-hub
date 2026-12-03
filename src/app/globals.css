@@ -594,3 +594,6 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .inapp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .inapp-float { position: fixed; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 70; border-radius: 999px; padding: 8px 14px;
   background: var(--accent); color: var(--accent-fg, #fff); border: 0; font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+/* #esport-ai-voice: ปุ่มไมค์คุยด้วยเสียง (กำลังคุย = กระพริบ) */
+.voice-live { animation: rb-pulse 1.4s ease-in-out infinite; }
+.composer form .voice-btn { flex: none; width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
