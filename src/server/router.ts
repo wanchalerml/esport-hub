@@ -57,6 +57,7 @@ import * as Files from "./services/files";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
+import * as SupportMedia from "./services/support-media";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
@@ -357,6 +358,30 @@ on("POST", "/api/support/ask", async (st, req) => {
     .finally(() => void w.close().catch(() => {}));
   void run;
   return new Response(readable, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
+});
+// แนบรูป/ไฟล์ + วิดีโอคอลกับผู้ช่วย (#esport-ai-media): อัปโหลดก่อน (ตรวจชนิด/ขนาด/ต่อวัน) แล้วส่ง media id ไปกับ /api/support/ask
+on("GET", "/api/support/media", async (st) => json(await SupportMedia.mediaStatus(st.ctx)));
+on("POST", "/api/support/media/notice", async (st) => json(await SupportMedia.ackMediaNotice(st.ctx)));
+on("POST", "/api/support/media", async (st, req) => {
+  const q = new URL(req.url).searchParams;
+  const max = q.get("kind") === "pdf" ? SupportMedia.PDF_MAX_BYTES : SupportMedia.IMAGE_MAX_BYTES;
+  if (Number(req.headers.get("Content-Length") ?? "0") > max) throw new AppError("file_too_large", 413);
+  return json(await SupportMedia.uploadSupportMedia(st.ctx, q.get("kind") ?? "", q.get("name") ?? "file", await req.arrayBuffer()), 201);
+});
+on("POST", "/api/support/call/start", async (st) => json(await SupportMedia.callStart(st.ctx)));
+on("POST", "/api/support/call/tick", async (st, req) => json(await SupportMedia.callTick(st.ctx, Number((await body<{ sec: number }>(req)).sec))));
+// รูป/ภาพกล้องที่ส่งให้ผู้ช่วย = URL สุ่ม + cache สาธารณะ (แบบรูปแนบ /m/ → CSAM Scanning Tool สแกนได้ · Anthropic ดึงผ่านทางนี้)
+on("GET", "/m/s/:file", async (_st, req, p, env) => {
+  const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+  const hit = cache ? await cache.match(req).catch(() => undefined) : undefined;
+  if (hit) return hit;
+  const m = await SupportMedia.mediaByToken(env.DB, p.file);
+  if (!m || !m.data.length) throw notFound();
+  const res = new Response(m.data.slice().buffer as ArrayBuffer, {
+    headers: { "Content-Type": m.mime, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline", "X-Robots-Tag": "noindex" },
+  });
+  if (cache) await cache.put(req, res.clone()).catch(() => {});
+  return res;
 });
 // ผู้ช่วย AI (#esport-ai-assistant): ชื่อ · ความจำ (เจ้าของเท่านั้น)
 on("GET", "/api/assistant", async (st) => json(await Assistant.myAssistant(st.ctx)));
