@@ -27,7 +27,7 @@ const navs = (p: Page) => p.evaluate(() => (window as unknown as { __navTo: { ur
 
 for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
   for (const dark of [false, true]) {
-    test(`ปุ่ม Google 384px ${locale} ${dark ? "dark" : "light"}`, async ({ browser }) => {
+    test(`ปุ่ม Google 384px ${locale} ${dark ? "dark" : "light"}`, async ({ browser, browserName }) => {
       const { ctx, page } = await open(browser, "/login", { locale, dark });
       const g = page.locator('[data-testid="google-btn"]');
       await expect(g).toBeVisible();
@@ -36,8 +36,11 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
       // อันดับแรก: อยู่เหนือช่องอีเมล
       expect(box.y).toBeLessThan((await page.locator("input[type=email]").boundingBox())!.y);
       await expect(g.locator("svg path[fill='#4285F4']")).toHaveCount(1);
-      // Firefox ใช้ธีมมืดที่จำลองช้ากว่าเล็กน้อย → รอให้สีพื้นตรง
-      await expect.poll(() => g.evaluate((el) => getComputedStyle(el).backgroundColor), { timeout: 5000 }).toBe(dark ? "rgb(19, 19, 20)" : "rgb(255, 255, 255)");
+      // สีตามธีมของเครื่อง: ตรวจเมื่อเบราว์เซอร์รายงานธีมตรงกับที่จำลอง (Firefox headless บางครั้งไม่รับ colorScheme ที่จำลอง)
+      const darkActive = await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
+      if (darkActive === dark) {
+        await expect.poll(() => g.evaluate((el) => getComputedStyle(el).backgroundColor), { timeout: 5000 }).toBe(dark ? "rgb(19, 19, 20)" : "rgb(255, 255, 255)");
+      } else expect(browserName).toBe("firefox");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await expect(page.locator('[data-testid="inapp-banner"], [data-testid="inapp-float"]')).toHaveCount(0);
       await page.screenshot({ path: `${SHOTS}/login-${locale}-${dark ? "dark" : "light"}-384.png` });
