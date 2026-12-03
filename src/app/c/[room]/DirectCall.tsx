@@ -63,7 +63,12 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const [phase, setPhase] = useState<Phase>("idle");
   const [video, setVideo] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [camOff, setCamOff] = useState(false);
+  // กล้อง (#esport-call-cam-share): เปิด/ปิดได้ตลอดสาย · โทรเสียงแล้วเปิดกล้อง = กลายเป็นวิดีโอทันที (renegotiate) ไม่ต้องวางสาย
+  const [camOn, setCamOn] = useState(false);
+  const [facing, setFacing] = useState<"user" | "environment">("user");
+  const [multiCam, setMultiCam] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
+  const camSender = useRef<RTCRtpSender | null>(null);
   const [relay, setRelay] = useState<boolean | null>(null);
   const [usedMb, setUsedMb] = useState(0);
   const [note, setNote] = useState<string | null>(null);
@@ -160,7 +165,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       pending.current = [];
       reported.current = 0;
       setPhase("idle");
-      setCamOff(false);
+      setCamOn(false);
+      setHint(null);
+      camSender.current = null;
       setRelay(null);
       if (msg) setNote(msg);
     },
@@ -174,6 +181,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const cfg = withVideo ? { width: { ideal: c.width }, height: { ideal: c.height }, frameRate: { ideal: c.frameRate } } : false;
     local.current = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: cfg });
     if (localVideo.current) localVideo.current.srcObject = local.current;
+    setCamOn(!!withVideo);
+    if (withVideo) void countCams();
     // เสียงออก: โทรเสียง = ลำโพงหู · วิดีโอ = ลำโพง (เครื่องที่สลับได้) — หลังได้สิทธิ์ไมค์ ชื่ออุปกรณ์จึงอ่านได้
     await startOutput(withVideo).catch(() => {});
   };
@@ -188,6 +197,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     if ((window as unknown as { __callStats?: unknown[] }).__callStats) (window as unknown as { __callPc?: RTCPeerConnection }).__callPc = p; // E2E
     for (const t of local.current?.getTracks() ?? []) {
       const sender = p.addTrack(t, local.current!);
+      if (t.kind === "video") camSender.current = sender;
       if (qualityOff()) {
         if (t.kind === "video") await sender.setParameters({ ...sender.getParameters(), encodings: [{ maxBitrate: 500_000 }] }).catch(() => {});
         continue;
@@ -201,6 +211,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       if (e.track.kind === "video") {
         setRemoteVideoOn(true);
         e.track.onended = () => setRemoteVideoOn(false);
+        // อีกฝั่งปิดกล้อง (replaceTrack null) = ภาพหยุดส่ง → กลับไปแสดงรูปโปรไฟล์ · เปิดใหม่ = ภาพกลับมา
+        e.track.onmute = () => setRemoteVideoOn(false);
+        e.track.onunmute = () => setRemoteVideoOn(true);
       }
       if (remoteVideo.current) remoteVideo.current.srcObject = e.streams[0] ?? new MediaStream([e.track]);
     };
@@ -244,6 +257,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         await p.setLocalDescription(ans);
         sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "answer", sdp: wire(ans.sdp) } } });
       }
+    } else if (data.cam) {
+      setRemoteVideoOn(data.cam === "on"); // อีกฝั่งปิดกล้อง = รูปโปรไฟล์แทนภาพค้าง
     } else if (data.view) {
       // อีกฝั่งพับจอ/ไม่ได้ดู = ลดภาพที่ส่ง (ประหยัดเน็ตทั้งสองฝั่ง) · กลับมาดู = คืนความคม
       peerViewing.current = data.view === "on";
@@ -305,8 +320,10 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       if (m.action === "limits") {
         // สายที่มีผู้เยาว์ผ่านเซิร์ฟเวอร์เสมอ · ถึงเพดานข้อมูล = เหลือเสียง
         if (m.relay) setNote(u.callRelayNote);
+        if (m.relay) relayOnly.current = true;
         if (!m.video) {
           setVideo(false);
+          setCamOn(false);
           for (const t of local.current?.getVideoTracks() ?? []) {
             t.stop();
             local.current?.removeTrack(t);
@@ -426,6 +443,82 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     }
   };
 
+  const countCams = async () => {
+    const d = await navigator.mediaDevices.enumerateDevices().catch(() => [] as MediaDeviceInfo[]);
+    setMultiCam(d.filter((x) => x.kind === "videoinput").length > 1);
+  };
+
+  /** เปิดกล้อง (ขอสิทธิ์ตอนผู้ใช้กดเท่านั้น) · มีช่องภาพอยู่แล้ว = replaceTrack · ยังไม่มี (โทรเสียง) = addTrack + renegotiate */
+  const cameraOn = async (mode: "user" | "environment" = facing) => {
+    setHint(null);
+    if (sharing) return;
+    // ผู้เยาว์/บังคับ relay + ถึงเพดานงบวันนี้ = เหลือเสียง (กฎเดิมของสายวิดีโอ)
+    const cfg = (await fetch("/api/calls/config").then((r) => r.json()).catch(() => ({}))) as { videoCapped?: boolean };
+    if (relayOnly.current && cfg.videoCapped) return setHint(u.callErrors.video_capped);
+    saver.current = dataSaverOn();
+    const c = videoCaps({ relay: true, saver: saver.current });
+    let t: MediaStreamTrack;
+    try {
+      t = (await navigator.mediaDevices.getUserMedia({ video: { facingMode: mode, width: { ideal: c.width }, height: { ideal: c.height }, frameRate: { ideal: c.frameRate } } })).getVideoTracks()[0];
+    } catch {
+      return setHint(u.camFailed);
+    }
+    if (!local.current) local.current = new MediaStream();
+    for (const old of local.current.getVideoTracks()) {
+      old.stop();
+      local.current.removeTrack(old);
+    }
+    local.current.addTrack(t);
+    if (localVideo.current) localVideo.current.srcObject = local.current;
+    setVideo(true);
+    setCamOn(true);
+    void countCams();
+    const p = pc.current;
+    if (!p) return; // ยังไม่ต่อสาย: makePc จะใส่ track ให้เอง
+    const tellCam = () => sendWs({ t: "call", action: "signal", callId: callId.current, data: { cam: "on" } });
+    const s = camSender.current ?? p.getSenders().find((x) => x.track?.kind === "video") ?? null;
+    if (s) {
+      await s.replaceTrack(t).catch(() => {});
+      camSender.current = s;
+      lastCaps.current = "";
+      void applyVideo(lastLink.current.relay, lastLink.current.paused, lastLink.current.codec);
+      tellCam();
+    } else {
+      const ns = p.addTrack(t, local.current);
+      camSender.current = ns;
+      await tuneSender(ns, { maxBitrate: videoCaps({ relay: true, saver: saver.current }).maxBitrate });
+      if (!qualityOff()) await preferCodecs(p);
+      await renegotiate(p);
+      tellCam();
+    }
+  };
+
+  /** ปิดกล้อง: หยุดกล้องจริง (ไฟกล้องดับ) · ช่องภาพคงไว้ (replaceTrack null) เปิดใหม่ไม่ต้อง renegotiate */
+  const cameraOff = async () => {
+    const t = local.current?.getVideoTracks()[0];
+    if (t) {
+      const s = camSender.current ?? pc.current?.getSenders().find((x) => x.track === t) ?? null;
+      if (s) await s.replaceTrack(null).catch(() => {});
+      t.stop();
+      local.current?.removeTrack(t);
+    }
+    if (pc.current) sendWs({ t: "call", action: "signal", callId: callId.current, data: { cam: "off" } });
+    setCamOn(false);
+  };
+
+  const tapShare = () => {
+    if (!canShareScreen()) return setHint(u.shareUnsupported); // มือถือส่วนใหญ่: ปุ่มไม่ซ่อน บอกชัดว่าแชร์จากที่ไหนได้
+    if (phase !== "active") return setHint(u.shareAfterConnect);
+    setHint(null);
+    void (sharing ? stopShare() : startShare());
+  };
+
+  useEffect(() => {
+    if (!hint) return;
+    const t = setTimeout(() => setHint(null), 8000);
+    return () => clearTimeout(t);
+  }, [hint]);
+
   const accept = async () => {
     stopRinging();
     try {
@@ -464,7 +557,36 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           <h2>{peerName}</h2>
         </div>
       )}
-      {video && <video ref={localVideo} className="call-local" autoPlay playsInline muted />}
+      {camOn && (
+        <video
+          ref={(el) => {
+            localVideo.current = el;
+            if (el && el.srcObject !== local.current) el.srcObject = local.current;
+          }}
+          className="call-local"
+          autoPlay
+          playsInline
+          muted
+          data-testid="call-self"
+          style={{ transform: facing === "user" ? "scaleX(-1)" : undefined }}
+        />
+      )}
+      {camOn && multiCam && phase !== "incoming" && (
+        <button
+          type="button"
+          className="call-flip"
+          aria-label={u.camFlip}
+          title={u.camFlip}
+          data-testid="call-flip"
+          onClick={() => {
+            const f = facing === "user" ? "environment" : "user";
+            setFacing(f);
+            void cameraOn(f);
+          }}
+        >
+          <Icon name="camera" />
+        </button>
+      )}
       <div className="call-bottom">
       <p className="call-status">
         {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
@@ -479,8 +601,12 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
         {phase === "active" && saver.current && <span className="help"> · {u.dataSaverOnNote}</span>}
         {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
-        {phase === "active" && !canShareScreen() && <span className="help"> · {u.screenDesktopOnly}</span>}
       </p>
+      {hint && (
+        <p className="call-hint" role="status" data-testid="call-hint" onClick={() => setHint(null)}>
+          {hint}
+        </p>
+      )}
       <div className="call-actions">
         {phase === "incoming" ? (
           <>
@@ -513,28 +639,26 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
               <Icon name={muted ? "mic-off" : "mic"} />
               {muted ? u.unmute : u.mute}
             </button>
-            {video && (
-              <button
-                className="call-btn"
-                aria-pressed={camOff}
-                data-testid="call-cam"
-                onClick={() => {
-                  const v = local.current?.getVideoTracks()[0];
-                  if (v) v.enabled = camOff;
-                  setCamOff(!camOff);
-                }}
-              >
-                <Icon name={camOff ? "video-off" : VIDEO_ICON} />
-                {camOff ? u.camOn : u.camOff}
-              </button>
-            )}
-            {phase === "active" &&
-              (canShareScreen() ? (
-                <button className="call-btn" aria-pressed={sharing} onClick={() => void (sharing ? stopShare() : startShare())}>
-                  <Icon name="monitor-up" />
-                  {sharing ? u.stopShare : u.shareScreen}
-                </button>
-              ) : null)}
+            <button
+              className="call-btn"
+              aria-pressed={camOn}
+              data-testid="call-cam"
+              disabled={sharing}
+              onClick={() => void (camOn ? cameraOff() : cameraOn())}
+            >
+              <Icon name={camOn ? VIDEO_ICON : "video-off"} />
+              {camOn ? u.camOff : u.camOn}
+            </button>
+            <button
+              className="call-btn"
+              aria-pressed={sharing}
+              data-testid="call-share"
+              data-support={canShareScreen() ? "1" : "0"}
+              onClick={tapShare}
+            >
+              <Icon name="monitor-up" />
+              {sharing ? u.stopShare : u.shareScreen}
+            </button>
             <button
               className="call-btn end"
               onClick={() => {
