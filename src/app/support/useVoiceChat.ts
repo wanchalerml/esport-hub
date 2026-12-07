@@ -2,6 +2,8 @@
 /**
  * โหมดคุยด้วยเสียงกับแอดมิน AI (#esport-ai-voice): กดครั้งเดียว → ฟัง → ถอดเสียง → ส่ง AI → พูดตอบ → ฟังต่อ · กดหยุดได้ทุกเมื่อ
  * - ขอสิทธิ์ไมค์หลังผู้ใช้กดเท่านั้น · ตัดช่วงพูดด้วยระดับเสียง (เงียบ ~1.1 วิหลังพูด = จบ · ยาวสุด 15 วิ)
+ * - ระดับเริ่มพูดปรับตามเสียงพื้นของห้อง (#esport-voice-ai-quality): วัด 300 ms แรก + ตามเสียงพื้นช้า ๆ ขณะไม่พูด
+ *   เริ่มพูด = ดังกว่าพื้น ~3 เท่า ต่อเนื่อง ≥ 120 ms (กันเสียงคลิก/เคาะ) · จบ = ต่ำกว่าเกณฑ์หยุดนาน SILENCE_MS
  * - เสียงตอบ: เซิร์ฟเวอร์คืนไฟล์ (Workers AI MeloTTS · en/zh/ko) หรือ 204 = speechSynthesis ของเบราว์เซอร์ (ไทย/ลาว · โควตาใกล้เต็ม)
  * - ตา talk ขยับตามระดับเสียงที่เล่นจริง (ไฟล์ = AnalyserNode · เบราว์เซอร์พูด = จังหวะคำ onboundary)
  * - ไฟล์เสียงไม่เก็บ: ส่งไปถอดแล้วทิ้ง
@@ -15,7 +17,13 @@ type Hooks = { __voiceAutoStopMs?: number };
 const SPEECH_LANG: Record<string, string> = { th: "th-TH", en: "en-US", "zh-Hans": "zh-CN", ko: "ko-KR", lo: "lo-LA", vi: "vi-VN" };
 const SILENCE_MS = 1100;
 const MAX_MS = 15_000;
-const START_RMS = 0.035;
+/** เกณฑ์เริ่มพูด: พื้น × 3 + 0.008 ในช่วง [0.012, 0.08] (เดิมคงที่ 0.035 = ห้องเงียบไมค์เบาจับไม่ติด · ห้องดังตัดไม่จบ) */
+export function voiceThresholds(floor: number): { start: number; stop: number } {
+  const start = Math.min(0.08, Math.max(0.012, floor * 3 + 0.008));
+  return { start, stop: Math.max(floor * 1.8, start * 0.6) };
+}
+const CALIBRATE_MS = 300;
+const MIN_SPEECH_MS = 120;
 
 function pickMime(): string {
   for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]) if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) return m;
@@ -69,7 +77,9 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const started = performance.now();
     let spoke = 0;
+    let loudSince = 0;
     let quietSince = 0;
+    let floor = Infinity;
     setPhase("listening");
     return new Promise((resolve) => {
       r.onstop = () => {
@@ -88,10 +98,18 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
         const rms = Math.sqrt(sum / buf.length);
         setLevel(Math.min(1, rms * 8));
         const now = performance.now();
-        if (rms > START_RMS) {
-          spoke = spoke || now;
+        // เสียงพื้น: ช่วงแรก = ค่าต่ำสุด · หลังจากนั้นตามช้า ๆ เฉพาะตอนยังไม่พูด
+        if (now - started < CALIBRATE_MS) floor = Math.min(floor, rms);
+        else if (!spoke && rms < voiceThresholds(floor).start) floor = floor * 0.97 + rms * 0.03;
+        const th = voiceThresholds(Number.isFinite(floor) ? floor : 0.01);
+        if (now - started >= CALIBRATE_MS && rms > (spoke ? th.stop : th.start)) {
+          loudSince = loudSince || now;
+          if (!spoke && now - loudSince >= MIN_SPEECH_MS) spoke = loudSince;
           quietSince = 0;
-        } else if (spoke && !quietSince) quietSince = now;
+        } else {
+          loudSince = 0;
+          if (spoke && !quietSince) quietSince = now;
+        }
         const done = auto ? now - started > auto : (spoke && quietSince && now - quietSince > SILENCE_MS) || now - started > MAX_MS;
         if (auto && rms > 0) spoke = spoke || now;
         if (done) return r.state === "recording" && r.stop();
@@ -176,18 +194,23 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
   }, []);
 
   const loop = useCallback(async () => {
+    let misses = 0;
     while (on.current) {
       const got = await listenOnce();
       if (!on.current) break;
       if (!got) continue;
       setPhase("transcribing");
-      const res = await fetch(`/api/support/voice/transcribe?dur=${Math.round(got.ms)}`, { method: "POST", headers: { "Content-Type": got.blob.type, "x-csrf-token": csrfToken() }, body: got.blob }).catch(() => null);
+      const res = await fetch(`/api/support/voice/transcribe?dur=${Math.round(got.ms)}&lang=${encodeURIComponent(optsRef.current.lang)}`, { method: "POST", headers: { "Content-Type": got.blob.type, "x-csrf-token": csrfToken() }, body: got.blob }).catch(() => null);
       if (!res?.ok) {
         const code = ((await res?.json().catch(() => ({}))) as { error?: string })?.error ?? "voice_failed";
-        optsRef.current.onError(code);
+        // ชั่วคราว (เน็ต/โมเดลไม่ว่าง/ไฟล์เสีย) = แจ้งแล้วฟังต่อ · พลาดติดกัน 3 ครั้ง หรือโควตาหมด/ไมค์ = หยุด
+        const transient = !res || ["stt_busy", "stt_failed", "stt_bad_audio", "voice_failed"].includes(code);
+        optsRef.current.onError(transient ? "voice_failed" : code);
+        if (transient && ++misses < 3) continue;
         cleanup();
         return;
       }
+      misses = 0;
       const { text } = (await res.json()) as { text: string };
       if (!on.current) break;
       if (!text.trim()) continue;
