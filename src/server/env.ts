@@ -62,6 +62,8 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  /** #arena-call-push เฟส 2: origin อื่นที่สมัคร push แล้วส่งมาผูกได้ (คั่นด้วย ,) เช่น https://app.aaiixz.com · ไม่ตั้ง = arena เท่านั้น */
+  PUSH_EXTRA_ORIGINS?: string;
   REALTIME_APP_SECRET?: string;
   /** Cloudflare Realtime TURN: key id + API token ของ key (secret) */
   TURN_KEY_ID?: string;

@@ -39,6 +39,8 @@ export interface CallCard {
 
 export type ClientMsg =
   | { t: "ping" }
+  /** หน้าซ่อน/แสดง (#arena-call-push): ซ่อน = ไม่นับว่าเปิดห้องอยู่ → สาย/ข้อความไป push */
+  | { t: "vis"; hidden: boolean }
   | { t: "typing" }
   | { t: "read" }
   | { t: "history"; before?: number | null }
