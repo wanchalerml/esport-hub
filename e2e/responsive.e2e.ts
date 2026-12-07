@@ -1,5 +1,5 @@
 /**
- * #esport-responsive: ทุกหน้าหลัก × ขนาดจอ × 5 ภาษา × 3 เบราว์เซอร์
+ * #esport-responsive: ทุกหน้าหลัก × ขนาดจอ × 6 ภาษา × 3 เบราว์เซอร์
  * ไม่มี scroll แนวนอน · ปุ่ม/ลิงก์ในแถบหัว/เมนู/ช่องพิมพ์ไม่ทับกัน · เป้าสัมผัส ≥44px · โครงตามขนาดจอ
  */
 import { readFileSync } from "node:fs";
@@ -16,7 +16,7 @@ const SIZES = {
   "1920": { width: 1920, height: 1080 },
   "2560": { width: 2560, height: 1440 },
 } as const;
-const LOCALES = ["th", "en", "zh-Hans", "ko", "lo"] as const;
+const LOCALES = ["th", "en", "zh-Hans", "ko", "lo", "vi"] as const;
 const STATE = ".e2e/state";
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string; group: string; channel: string | null; server: string };
 

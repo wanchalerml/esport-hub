@@ -1,15 +1,15 @@
 /**
- * ภาษาที่รองรับ (#esport-i18n · Kelvin 1 ธ.ค. 2569): ไทย · อังกฤษ · จีนตัวย่อ · เกาหลี · ลาว
+ * ภาษาที่รองรับ (#esport-i18n · Kelvin 1 ธ.ค. 2569): ไทย · อังกฤษ · จีนตัวย่อ · เกาหลี · ลาว · เวียดนาม (#arena-lang-vi · 7 ธ.ค. 2569)
  * ไฟล์แปลแยกต่อภาษาใน ./locales/<locale>.ts (โหลดเฉพาะภาษาที่ใช้ผ่าน ./server.ts)
- * zh-Hans / ko / lo = machine draft รอคนตรวจ (docs/i18n-review.md)
+ * zh-Hans / ko / lo / vi = machine draft รอคนตรวจ (docs/i18n-review.md)
  */
-export const locales = ["th", "en", "zh-Hans", "ko", "lo"] as const;
+export const locales = ["th", "en", "zh-Hans", "ko", "lo", "vi"] as const;
 export type Locale = (typeof locales)[number];
 export const defaultLocale: Locale = "th";
 export type { Dict } from "./locales/th";
 
 /** ชื่อภาษาในภาษานั้นเอง (ไม่แปล) */
-export const LOCALE_NAMES: Record<Locale, string> = { th: "ไทย", en: "English", "zh-Hans": "简体中文", ko: "한국어", lo: "ລາວ" };
+export const LOCALE_NAMES: Record<Locale, string> = { th: "ไทย", en: "English", "zh-Hans": "简体中文", ko: "한국어", lo: "ລາວ", vi: "Tiếng Việt" };
 
 export const isLocale = (v: unknown): v is Locale => typeof v === "string" && (locales as readonly string[]).includes(v);
 
@@ -30,7 +30,7 @@ export function fromAcceptLanguage(header: string | null | undefined): Locale | 
   for (const { tag } of items) {
     const base = tag.split("-")[0];
     if (base === "zh") return "zh-Hans";
-    if (base === "th" || base === "en" || base === "ko" || base === "lo") return base;
+    if (base === "th" || base === "en" || base === "ko" || base === "lo" || base === "vi") return base;
   }
   return null;
 }
@@ -42,7 +42,17 @@ export function fromZone(zone: string | null | undefined): Locale | null {
     case "cn": case "tw": case "hk": return "zh-Hans";
     case "kr": return "ko";
     case "la": return "lo";
+    case "vn": return "vi";
     case null: case undefined: case "": return null;
     default: return "en";
   }
+}
+
+/** ?lang=<locale> ในลิงก์ (เช่นแชร์ลิงก์ภาษาเวียดนาม) → ตั้ง cookie แล้วพากลับ URL เดิมที่ไม่มี lang · ไม่ใช่ภาษาที่รองรับ = ไม่ทำอะไร */
+export function langFromQuery(url: URL): { locale: Locale; clean: string } | null {
+  const l = url.searchParams.get("lang");
+  if (!isLocale(l)) return null;
+  const u = new URL(url);
+  u.searchParams.delete("lang");
+  return { locale: l, clean: u.pathname + u.search + u.hash };
 }

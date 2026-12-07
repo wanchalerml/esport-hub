@@ -114,3 +114,31 @@
 | legalFallbackNote | (only zh/ko/lo) | ໜ້ານີ້ບໍ່ມີພາສາລາວ. ສະແດງເປັນພາສາອັງກິດຂ້າງລຸ່ມນີ້; ສະບັບທີ່ມີຜົນບັງຄັບໃຊ້ແມ່ນສະບັບພາສາໄທ ຫຼື ພາສາອັງກິດ. |
 
 **ความมั่นใจภาษาลาวต่ำกว่าภาษาอื่น — ควรให้เจ้าของภาษาตรวจทั้งไฟล์** · จุดที่ไม่แน่ใจ: ตัวสะกดคำทับศัพท์ (ບລັອກ, ແບນ, ສະແປມ, ແຣງ, ໂປຣໄຟລ໌, ກິລດ໌, ເບຕ້າ) · timeout = ຫ້າມແຊັດ (ไม่ตรงกับ "ปิดเสียง" ในไทย) · Discover = ສຳຫຼວດ · ສະແປມ / ຂົ່ມເຫັງ / ລົບກວນ · ຂໍ້ມູນການຈະລາຈອນ (traffic data) · สรรพนาม ເຈົ້າ (ผู้ใช้) / ທ່ານ (ผู้ปกครอง) · markDismissed ປັດຕົກ / markDone ສຳເລັດແລ້ວ
+
+## Tiếng Việt (vi) — #arena-lang-vi (7 ธ.ค. 2569)
+> machine draft ทั้งไฟล์ `src/i18n/locales/vi.ts` · คู่มือ `src/guide/text/vi.ts` · ข้อความผู้ช่วย AI (`services/support.ts`) · คำค้นสติกเกอร์ · หน้ากฎหมาย/ยินยอม/notice โอนข้อมูลต่างประเทศ = ไม่แปล (แสดงอังกฤษ + `legalFallbackNote`)
+
+| key | English | Tiếng Việt |
+|---|---|---|
+| u.navServers | Servers | Máy chủ |
+| u.navDm | Messages | Tin nhắn |
+| u.navDiscover | Discover | Khám phá |
+| u.navSettings | Settings | Cài đặt |
+| u.navGames | Games | Game |
+| u.channels | Channels | Kênh |
+| t.send | Send | Gửi |
+| t.join | Join | Tham gia |
+| u.callAudio | Voice call | Gọi thoại |
+| u.callVideo | Video call | Gọi video |
+| u.hangup | Hang up | Kết thúc |
+| u.report | Report | Báo cáo |
+| u.block | Block | Chặn |
+| u.ban | Ban | Cấm |
+| u.kick | Kick | Đuổi |
+| u.timeout10 | Mute 10 min | Cấm chat 10 phút |
+| u.deleteAccount | Delete my account | Xóa tài khoản của tôi |
+| u.downloadData | Download my data (JSON) | Tải dữ liệu của tôi (JSON) |
+| u.teenLocked | Not available for accounts under 18 | Không khả dụng cho tài khoản dưới 18 tuổi |
+| t.legalFallbackNote |  | Trang này chưa có tiếng Việt nên được hiển thị bằng tiếng Anh bên dưới. Bản có hiệu lực là |
+
+จุดที่ไม่แน่ใจ: follow/unfollow = Ghim vào chat · timeout = Cấm chat (ไม่ใช่ "Tắt tiếng") · lastSeenAgo = "Hoạt động {t}" · ชื่อเมนูเบราว์เซอร์/iOS ใน installManual / installIosStep2 ("Thêm vào Màn hình chính") ควรเทียบกับเครื่องจริง · สายด่วนเด็กในข้อความผู้ช่วย AI = 111 (ฉุกเฉิน 113/115) · **ยังไม่มีรายการคำหยาบภาษาเวียดนาม** (safety_words CHECK lang ต้องสร้างตารางใหม่ + ต้องมีรายการคำจากผู้ตรวจ)

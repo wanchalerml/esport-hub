@@ -816,4 +816,6 @@ export const u: UI = {
   changeGame: "ປ່ຽນເກມ",
   genreNames: { moba: "MOBA", fps: "ຍິງ / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "ກິລາ / ແຂ່ງລົດ", strategy: "ວາງແຜນ", casual: "ສະບາຍໆ / ມືຖື", survival: "ເອົາຕົວລອດ / ສະຫຍອງຂວັນ", other: "ອື່ນໆ" },
   back: "ກັບຄືນ",
+  /** อีเมลลิงก์ล็อกอิน (#arena-lang-vi) */
+  loginMail: { subject: "ລິ້ງເຂົ້າສູ່ລະບົບ AaiixZ Arena", body: "ກົດປຸ່ມເພື່ອເຂົ້າສູ່ລະບົບ (ໃຊ້ໄດ້ 15 ນາທີ ຄັ້ງດຽວ)", button: "ເຂົ້າສູ່ລະບົບ", ignore: "ຖ້າເຈົ້າບໍ່ໄດ້ຂໍ ບໍ່ຕ້ອງເຮັດຫຍັງ" },
 };

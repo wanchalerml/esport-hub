@@ -180,6 +180,19 @@ describe("#arena-call-push: สายเข้า", () => {
     cb.ws.close();
   });
 
+  it("ภาษาของผู้รับ: เลือกเวียดนาม (ui_locale = vi) → แจ้งเตือนสายเป็นภาษาเวียดนาม", async () => {
+    const { a, b, room, dev, stub } = await setup();
+    await env.DB.prepare("UPDATE profiles SET ui_locale = 'vi' WHERE id = ?").bind(b).run();
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "pv", video: false });
+    await until(async () => (await outbox(stub)).some((j) => j.kind === "call"));
+    await runDurableObjectAlarm(stub);
+    const [first] = await got(dev);
+    expect(String(first.title)).toMatch(/^Cuộc gọi đến từ /);
+    expect(first.actions).toEqual({ answer: "Trả lời", decline: "Từ chối" });
+    ca.ws.close();
+  });
+
   it("ไม่รับครบ 30 วิ → หยุดส่งซ้ำ · ผู้โทรวาง = 'สายที่ไม่ได้รับ' tag เดิม", async () => {
     const { a, room, dev, stub } = await setup();
     const ca = await connect(a, room);

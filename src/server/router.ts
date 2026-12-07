@@ -5,6 +5,7 @@
 import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireRoom, requireUser, roomAccess, type ServerRole } from "./authz";
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
 import { consumeEmailToken, requestEmailLink } from "./auth/email";
+import { fromAcceptLanguage } from "@/i18n/dict";
 import { createSession, destroySession } from "./auth/session";
 import { previewLogin, previewLoginEnabled } from "./auth/preview-login";
 import { exportTraffic, recordSessionEnd, recordSessionStart, syncSuperAdmin } from "./safety/traffic";
@@ -146,7 +147,7 @@ on("GET", "/api/auth/callback/:provider", async (st, req, p, env) => {
 });
 on("POST", "/api/auth/email", async (st, req, _p, env) => {
   const b = await body<{ email: string; next?: string }>(req);
-  return json(await requestEmailLink(st.ctx, String(b.email ?? ""), siteOrigin(env, req), b.next));
+  return json(await requestEmailLink(st.ctx, String(b.email ?? ""), siteOrigin(env, req), b.next, cookieValue(req, "lang") ?? fromAcceptLanguage(req.headers.get("accept-language"))));
 });
 on("GET", "/api/auth/email/verify", async (st, req) => {
   try {

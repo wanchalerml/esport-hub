@@ -816,4 +816,6 @@ export const u: UI = {
   changeGame: "更换游戏",
   genreNames: { moba: "MOBA", fps: "射击 / FPS", br: "大逃杀", rpg: "RPG / MMO", sports: "体育 / 竞速", strategy: "策略", casual: "休闲 / 手游", survival: "生存 / 恐怖", other: "其他" },
   back: "返回",
+  /** อีเมลลิงก์ล็อกอิน (#arena-lang-vi) */
+  loginMail: { subject: "你的 AaiixZ Arena 登录链接", body: "点击按钮登录（15 分钟内有效，仅限一次）。", button: "登录", ignore: "如果不是你本人请求的，请忽略此邮件。" },
 };
