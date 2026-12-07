@@ -19,6 +19,7 @@ on:
     paths: ["eval/voice-ai/**", "src/server/translate/**", "src/server/ai/**", "src/server/services/support*.ts", "src/app/support/**", ".github/workflows/voice-ai-eval.yml"]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: voice-ai-eval
   cancel-in-progress: false
@@ -40,14 +41,23 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: รอ preview เป็น commit นี้
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          want=${GITHUB_SHA:0:12}
+          # preview มีช่องเดียว (deploy-preview.yml · push claude/** ทุก branch) → รอ run ของ commit นี้สำเร็จ และต้องเป็นรอบล่าสุด
           for i in $(seq 1 100); do
-            got=$(curl -s "$BASE/api/auth/preview-login" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).build??"")}catch{console.log("")}})')
-            [ "$got" = "$want" ] && { echo "preview = $want"; exit 0; }
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-preview.yml/runs?per_page=1" --jq '.workflow_runs[0] | "\(.head_sha) \(.status) \(.conclusion)"')
+            set -- $last
+            if [ "$1" = "$GITHUB_SHA" ] && [ "$2" = "completed" ]; then
+              [ "$3" = "success" ] && { echo "preview = $GITHUB_SHA"; sleep 20; exit 0; }
+              echo "::error::deploy preview ของ commit นี้ไม่สำเร็จ ($3)"; exit 1
+            fi
+            if [ "$1" != "$GITHUB_SHA" ] && [ "$2" = "completed" ] && [ $i -gt 20 ]; then
+              echo "::error::preview ล่าสุดเป็น commit อื่น ($1) — มี branch อื่น deploy ทับ"; exit 1
+            fi
             sleep 15
           done
-          echo "::error::preview ไม่ใช่ commit $want (ได้ $got) — deploy preview ยังไม่เสร็จหรือมี branch อื่น deploy ทับ"; exit 1
+          echo "::error::รอ deploy preview เกินเวลา"; exit 1
       - name: D1 ของ preview
         run: node scripts/ci-wrangler-config.mjs
       - name: ตั้ง EVAL_LOGIN_SECRET (สุ่มต่อรอบ)
