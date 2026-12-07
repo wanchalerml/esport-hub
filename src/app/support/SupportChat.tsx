@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
 import { useHub } from "@/lib/use-hub";
-import { eyeFor, RobotFull, RobotHead, type Gesture } from "@/components/RobotAvatar";
+import { eyeFor, type Gesture } from "@/components/RobotAvatar";
+import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
 import { SEND_ICON } from "@/lib/icon-style";
 import { useVoiceChat } from "./useVoiceChat";
@@ -42,6 +43,8 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   const [stream, setStream] = useState<{ text: string; emotion: Emotion | null } | null>(null);
   const [state, setState] = useState<"idle" | "typing" | "waiting" | "streaming" | "error">("idle");
   const [lastEmotion, setLastEmotion] = useState<Emotion | null>(null);
+  /** สถานะคุยเสียงล่าสุด (ซิงก์จาก useVoiceChat ด้านล่าง) — ใช้ค้างสีหน้าระหว่างพูด */
+  const [voicePhase, setVoicePhase] = useState<string>("off");
   const [searching, setSearching] = useState(false);
   const [gesture, setGesture] = useState<Gesture>("wave");
   const list = useRef<HTMLDivElement | null>(null);
@@ -70,10 +73,11 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   }, [data.messages.length, stream?.text]);
   // แท็กอารมณ์ค้าง 3 วิแล้วกลับตามสถานะ (เหมือนหุ่น emotion_hold_s)
   useEffect(() => {
-    if (!lastEmotion || state !== "idle") return;
+    // สีหน้าจากแท็กค้างไว้ระหว่างพูด แล้วค่อยกลับ (#esport-ai-robot-face)
+    if (!lastEmotion || state !== "idle" || voicePhase === "speaking") return;
     const t = setTimeout(() => setLastEmotion(null), 3000);
     return () => clearTimeout(t);
-  }, [lastEmotion, state]);
+  }, [lastEmotion, state, voicePhase]);
   useEffect(() => {
     const t = setTimeout(() => setGesture("breathe"), 2600);
     return () => clearTimeout(t);
@@ -173,6 +177,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
 
   const [voiceErr, setVoiceErr] = useState<string | null>(null);
   const voice = useVoiceChat({ lang: locale, ask: askText, onError: (c) => setVoiceErr(c) });
+  useEffect(() => setVoicePhase(voice.phase), [voice.phase]);
 
   async function human() {
     await api("/api/support/human", { method: "POST", body: JSON.stringify({ lang: locale }) }).catch(() => {});
@@ -185,13 +190,15 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   }
 
   // ตาตามสถานะเสียง: ฟัง = listen · ถอด/คิด = think · พูด = talk (ขยับตามเสียงจริง)
-  const voiceEye = voice.phase === "listening" ? "listen" : voice.phase === "transcribing" || (voice.phase === "thinking" && state !== "streaming") ? "think" : voice.phase === "speaking" ? "talk" : null;
+  // พูด: แท็ก happy/heart = ตาตามอารมณ์ค้างไว้ตลอดประโยค · neutral = talk ขยับตามเสียงจริง
+  const speakingEye = lastEmotion === "happy" || lastEmotion === "heart" ? lastEmotion : "talk";
+  const voiceEye = voice.phase === "listening" ? "listen" : voice.phase === "transcribing" || (voice.phase === "thinking" && state !== "streaming") ? "think" : voice.phase === "speaking" ? speakingEye : null;
   const eye = voiceEye ?? eyeFor(state === "idle" && text ? "typing" : state, state === "streaming" ? stream?.emotion : lastEmotion);
   if (!data.notice) {
     return (
       <section className="stack" data-testid="support-notice">
         <div className="support-hero">
-          <RobotFull mode="happy" gesture="wave" size={120} label={u.sup.title} />
+          <RobotFace mode="happy" gesture="wave" height={150} label={u.sup.title} />
           <strong>{u.sup.title}</strong>
           <p className="help" style={{ margin: 0 }}>{u.sup.sub}</p>
         </div>
@@ -213,18 +220,24 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   }
   return (
     <div className="room support-room">
-      <div className="msgs" ref={list}>
-        <div className="support-hero">
-          <RobotFull mode={eye} gesture={gesture} size={data.messages.length && !voice.active ? 84 : 130} label={u.sup.title} level={voice.phase === "speaking" ? voice.level : undefined} />
+      {/* หัวหุ่นติดด้านบนตลอด (อยู่นอกส่วนที่เลื่อน) · แชทพิมพ์เล็กกว่า คุยสดใหญ่ขึ้น */}
+      <div className="support-face" data-testid="support-face" data-voice={voice.active || undefined}>
+        <RobotFace mode={eye} gesture={gesture} height={240} label={u.sup.title} level={voice.phase === "speaking" ? voice.level : undefined} />
+        <p className="support-face-line">
           {voice.active && <span className="badge" data-testid="voice-phase" data-phase={voice.phase}>{u.sup.voice[voice.phase as Exclude<typeof voice.phase, "off">]}</span>}
           <span className="badge" data-status={data.status}>{u.sup.status[data.status]}</span>
-          {data.messages.length === 0 && <p className="help" style={{ margin: 0 }}>{u.sup.hello}</p>}
-          {!data.ai && <p className="help" style={{ margin: 0 }}>{u.sup.aiOff}</p>}
-          <p className="help" style={{ margin: 0 }}>{u.sup.mayBeWrong}</p>
-        </div>
+          <span className="help">{u.sup.mayBeWrong}</span>
+        </p>
+      </div>
+      <div className="msgs" ref={list}>
+        {(data.messages.length === 0 || !data.ai) && (
+          <div className="support-hello">
+            {data.messages.length === 0 && <p className="help" style={{ margin: 0 }}>{u.sup.hello}</p>}
+            {!data.ai && <p className="help" style={{ margin: 0 }}>{u.sup.aiOff}</p>}
+          </div>
+        )}
         {data.messages.map((m) => (
           <div key={m.id} className={`support-msg ${m.role === "user" ? "mine" : m.role}`} data-role={m.role} data-source={m.source ?? undefined}>
-            {m.role === "ai" && <RobotHead size={32} mode={m.emotion === "happy" || m.emotion === "heart" ? m.emotion : "blink"} />}
             <div>
               {m.attachment && <AttachmentView a={m.attachment} u={u} />}
               <div className="bubble">{m.content}</div>
@@ -244,13 +257,11 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
         ))}
         {stream && (
           <div className="support-msg ai streaming" data-role="ai">
-            <RobotHead size={32} mode={eye} />
             <div className="bubble">{stream.text || "…"}</div>
           </div>
         )}
         {state === "waiting" && !stream && (
           <div className="support-msg ai" aria-live="polite" data-searching={searching || undefined}>
-            <RobotHead size={32} mode="think" />
             <div className="bubble">{searching ? u.sup.searching : "…"}</div>
           </div>
         )}

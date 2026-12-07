@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
-import { eyeFor, RobotFull, type Gesture } from "@/components/RobotAvatar";
+import { eyeFor, type Gesture } from "@/components/RobotAvatar";
+import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
 import { useVoiceChat } from "./useVoiceChat";
 import { grabFrame, uploadMedia, type Uploaded } from "./media";
@@ -152,7 +153,7 @@ export function AssistantCall(props: {
   });
 
   const eye =
-    voice.phase === "listening" ? "listen" : voice.phase === "transcribing" || (voice.phase === "thinking" && state !== "streaming") ? "think" : voice.phase === "speaking" ? "talk" : eyeFor(state === "typing" ? "idle" : state, emotion);
+    voice.phase === "listening" ? "listen" : voice.phase === "transcribing" || (voice.phase === "thinking" && state !== "streaming") ? "think" : voice.phase === "speaking" ? (emotion === "happy" || emotion === "heart" ? emotion : "talk") : eyeFor(state === "typing" ? "idle" : state, emotion);
   const gesture: Gesture = voice.phase === "thinking" ? "tilt" : voice.phase === "speaking" ? (emotion === "happy" || emotion === "heart" ? "wave" : "nod") : "breathe";
   const mins = left === null ? null : Math.ceil(left / 60);
   const errText = err ? (u.sup.media.errors[err as keyof typeof u.sup.media.errors] ?? u.sup.voice.errors[err as keyof typeof u.sup.voice.errors] ?? u.sup.media.errors.media_failed) : null;
@@ -165,7 +166,7 @@ export function AssistantCall(props: {
         {voice.active && <span className="badge" data-testid="call-phase" data-phase={voice.phase}>{u.sup.voice[voice.phase as Exclude<typeof voice.phase, "off">]}</span>}
       </div>
       <div className="asst-call-robot">
-        <RobotFull mode={eye} gesture={gesture} size={230} label={name} level={voice.phase === "speaking" ? voice.level : undefined} />
+        <RobotFace mode={eye} gesture={gesture} height={300} label={name} level={voice.phase === "speaking" ? voice.level : undefined} />
       </div>
       <video ref={video} className="asst-call-self" playsInline muted hidden={!cam} aria-label={c.self} data-testid="call-self" style={{ transform: facing === "user" ? "scaleX(-1)" : undefined }} />
       <p className="asst-call-note" data-testid="call-note">

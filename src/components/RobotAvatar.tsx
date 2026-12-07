@@ -13,7 +13,7 @@ const ORANGE = "#FF8A1F";
 const PINK = "#FF4FA3";
 
 /** level (0–1) = ระดับเสียงที่กำลังเล่นจริง → ตา talk ขยับตามเสียง (#esport-ai-voice) */
-function Eyes({ mode, level }: { mode: EyeMode; level?: number }) {
+export function Eyes({ mode, level }: { mode: EyeMode; level?: number }) {
   // พิกัดบนหน้ากาก (กลาง 50,46) · ตาซ้าย x≈38 ขวา x≈62
   const c = mode === "think_slow" ? ORANGE : BLUE;
   switch (mode) {

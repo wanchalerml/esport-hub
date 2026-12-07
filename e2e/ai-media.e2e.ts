@@ -120,7 +120,7 @@ test("ถามวิธีใช้แอป \"รูปไมค์ข้า�
   const r = await send(page, "รูปไมค์ข้างๆใช้ทำอะไร");
   await expect(r).toContainText("ไมค์");
   await expect(r).toContainText("/help#assistant");
-  await expect(page.locator(".support-hero .badge[data-status]")).toHaveAttribute("data-status", "ai");
+  await expect(page.locator(".support-face .badge[data-status]")).toHaveAttribute("data-status", "ai");
   await page.screenshot({ path: `${SHOTS}/guide-answer-384.png` });
   await ctx.close();
 });
