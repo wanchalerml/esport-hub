@@ -699,6 +699,8 @@ async function hubSocket(st: RequestState, req: Request, env: Env): Promise<Resp
   if (!sameOrigin(env, req)) return json({ error: "csrf_origin" }, 403);
   if (!st.ctx.userId) return json({ error: "not_authenticated" }, 401);
   if (!(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "forbidden" }, 403);
+  // เปิดแอป = ข้อความที่รออยู่ "ถึงแล้ว" (ติ๊กสองอันสีเทา · #arena-wa-mode ข้อ 2) — ใช้เห็นล่าสุดตัวเดิม ≤ 1 ครั้ง/5 นาที
+  await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {});
   const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId });
   return hubOf(env, st.ctx.userId).fetch(new Request("https://do/hub", { headers }));
 }
