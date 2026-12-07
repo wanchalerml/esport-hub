@@ -73,12 +73,15 @@ jobs:
           cat before.json
       - name: เก็บ log ของ Worker ระหว่างรอบ
         run: |
+          mkdir -p out
           nohup npx wrangler tail "$WORKER" --format json > tail.jsonl 2> tail.err &
           echo $! > tail.pid
           sleep 10
       - name: เตรียมเสียง (FLEURS + เสียงรบกวน)
         if: contains(env.PARTS, 'stt')
-        run: python3 -I eval/voice-ai/prepare_audio.py "$RUNNER_TEMP/audio"
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          python3 -I eval/voice-ai/prepare_audio.py "$RUNNER_TEMP/audio"
       - name: วัดผล
         run: |
           mkdir -p out
