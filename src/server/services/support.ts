@@ -64,7 +64,7 @@ export function guardAnswer(text: string): { ok: boolean; text: string; handoff:
   return { ok: true, text: clean, handoff };
 }
 
-// ───────── ข้อความตายตัว (5 ภาษา · ไม่ต้องเรียก AI) ─────────
+// ───────── ข้อความตายตัว (6 ภาษา · ไม่ต้องเรียก AI) ─────────
 type Canned = "handoff" | "self_harm" | "off" | "budget" | "limit" | "nomatch";
 const CANNED: Record<Canned, Record<string, string>> = {
   handoff: {
@@ -73,6 +73,7 @@ const CANNED: Record<Canned, Record<string, string>> = {
     "zh-Hans": "已转交给人工管理员，会尽快在这里回复（回复时会通知你）。",
     ko: "실제 관리자에게 전달했어요. 최대한 빨리 여기에서 답해 드릴게요 (답변 시 알림).",
     lo: "ສົ່ງຕໍ່ໃຫ້ແອັດມິນແລ້ວ ຈະຕອບກັບໃນແຊັດນີ້ໄວທີ່ສຸດ (ມີແຈ້ງເຕືອນເມື່ອແອັດມິນຕອບ)",
+    vi: "Mình đã chuyển việc này cho quản trị viên thật. Họ sẽ trả lời tại đây sớm nhất có thể (bạn sẽ nhận được thông báo).",
   },
   self_harm: {
     th: "ขอบคุณที่บอกนะ คุณไม่ได้อยู่คนเดียว ตอนนี้โทรคุยได้ที่สายด่วนสุขภาพจิต 1323 (ฟรี 24 ชม.) หรือ 191 ถ้าอันตรายเร่งด่วน และลองบอกผู้ใหญ่ที่ไว้ใจ แอดมินจริงได้รับแจ้งแล้ว",
@@ -80,6 +81,7 @@ const CANNED: Record<Canned, Record<string, string>> = {
     "zh-Hans": "谢谢你告诉我，你并不孤单。请现在联系求助热线：中国 12356，或当地紧急电话，并告诉你信任的大人。人工管理员已收到通知。",
     ko: "말해줘서 고마워요. 혼자가 아니에요. 지금 바로 109(자살예방상담, 24시간)나 긴급 번호로 연락하고 믿을 수 있는 어른에게 이야기해 주세요. 관리자에게도 알렸어요.",
     lo: "ຂອບໃຈທີ່ບອກ ເຈົ້າບໍ່ໄດ້ຢູ່ຄົນດຽວ ໂທຫາສາຍດ່ວນ 1195 ຫຼື ເບີສຸກເສີນ ແລະ ບອກຜູ້ໃຫຍ່ທີ່ໄວ້ໃຈ ແອັດມິນໄດ້ຮັບແຈ້ງແລ້ວ",
+    vi: "Cảm ơn bạn đã chia sẻ — bạn không hề đơn độc. Hãy liên hệ ngay: ở Việt Nam gọi Tổng đài quốc gia bảo vệ trẻ em 111 (miễn phí, 24/7), hoặc 113/115 khi khẩn cấp, hoặc số khẩn cấp nơi bạn ở, và hãy nói chuyện với một người lớn mà bạn tin tưởng. Quản trị viên thật đã được thông báo.",
   },
   off: {
     th: "ตอนนี้ AI ยังไม่เปิดให้บริการ ส่งคำถามถึงแอดมินจริงแล้ว จะตอบกลับในแชทนี้",
@@ -87,6 +89,7 @@ const CANNED: Record<Canned, Record<string, string>> = {
     "zh-Hans": "AI 暂时不可用，你的问题已转给人工管理员，会在这里回复。",
     ko: "지금은 AI를 사용할 수 없어요. 질문을 실제 관리자에게 보냈고 여기에서 답해 드릴게요.",
     lo: "ຕອນນີ້ AI ຍັງບໍ່ເປີດໃຫ້ບໍລິການ ສົ່ງຄຳຖາມໃຫ້ແອັດມິນແລ້ວ ຈະຕອບກັບໃນແຊັດນີ້",
+    vi: "AI hiện chưa hoạt động. Câu hỏi của bạn đã được gửi đến quản trị viên thật, họ sẽ trả lời tại đây.",
   },
   budget: {
     th: "AI ตอบเกินโควตาของเดือนนี้แล้ว ส่งคำถามถึงแอดมินจริงแล้ว จะตอบเร็วที่สุด",
@@ -94,6 +97,7 @@ const CANNED: Record<Canned, Record<string, string>> = {
     "zh-Hans": "本月 AI 额度已用完，问题已转给人工管理员，会尽快回复。",
     ko: "이번 달 AI 사용 한도에 도달했어요. 질문을 실제 관리자에게 보냈고 최대한 빨리 답해 드릴게요.",
     lo: "AI ຕອບເກີນໂຄຕ້າຂອງເດືອນນີ້ແລ້ວ ສົ່ງຄຳຖາມໃຫ້ແອັດມິນແລ້ວ ຈະຕອບໄວທີ່ສຸດ",
+    vi: "AI đã dùng hết hạn mức của tháng này. Câu hỏi của bạn đã được gửi đến quản trị viên thật, họ sẽ trả lời sớm nhất có thể.",
   },
   limit: {
     th: "วันนี้ถาม AI ครบจำนวนแล้ว ส่งคำถามถึงแอดมินจริงแล้ว หรือถามใหม่พรุ่งนี้",
@@ -101,6 +105,7 @@ const CANNED: Record<Canned, Record<string, string>> = {
     "zh-Hans": "今天的 AI 提问次数已用完，问题已转给人工管理员，或明天再问。",
     ko: "오늘 AI 질문 횟수를 다 썼어요. 질문을 관리자에게 보냈어요. 내일 다시 물어봐도 돼요.",
     lo: "ມື້ນີ້ຖາມ AI ຄົບຈຳນວນແລ້ວ ສົ່ງຄຳຖາມໃຫ້ແອັດມິນແລ້ວ ຫຼື ຖາມໃໝ່ມື້ອື່ນ",
+    vi: "Hôm nay bạn đã hỏi AI đủ số lần cho phép. Câu hỏi của bạn đã được gửi đến quản trị viên thật — hoặc hãy hỏi lại vào ngày mai.",
   },
   nomatch: {
     th: "ยังไม่แน่ใจเรื่องนี้ เลยส่งต่อให้แอดมินจริงช่วยตอบแล้วนะ",
@@ -108,6 +113,7 @@ const CANNED: Record<Canned, Record<string, string>> = {
     "zh-Hans": "这个问题我不太确定，已转给人工管理员回答。",
     ko: "이건 확실하지 않아서 실제 관리자에게 전달했어요.",
     lo: "ຍັງບໍ່ແນ່ໃຈເລື່ອງນີ້ ເລີຍສົ່ງຕໍ່ໃຫ້ແອັດມິນຊ່ວຍຕອບແລ້ວ",
+    vi: "Mình chưa chắc về câu này nên đã chuyển cho quản trị viên thật trả lời.",
   },
 };
 const canned = (k: Canned, lang: string) => CANNED[k][lang] ?? CANNED[k].en;
@@ -117,6 +123,7 @@ const FORGOT: Record<string, [string, string, string]> = {
   "zh-Hans": ["我已经忘记记住的所有内容。", "已忘记（{n} 条）。", "我的记忆里没有这件事。"],
   ko: ["기억한 내용을 모두 잊었어요.", "잊었어요 ({n}개).", "그 내용은 기억에 없어요."],
   lo: ["ລືມທຸກຢ່າງທີ່ຈື່ໄວ້ແລ້ວ", "ລືມເລື່ອງນັ້ນແລ້ວ ({n} ຂໍ້)", "ບໍ່ມີເລື່ອງນັ້ນໃນຄວາມຈື່"],
+  vi: ["Mình đã quên hết mọi điều đã ghi nhớ.", "Đã quên ({n} mục).", "Mình không có điều đó trong bộ nhớ."],
 };
 function forgotText(r: { removed: number; all: boolean }, lang: string) {
   const t = FORGOT[lang] ?? FORGOT.en;
@@ -223,7 +230,7 @@ async function addMsg(ctx: Ctx, threadId: string, m: { role: MsgRow["role"]; aut
 
 const publicMsg = (m: MsgRow) => ({ id: m.id, role: m.role, content: m.content, emotion: m.emotion, source: m.source, attachment: parseAttachment(m.attachment), rating: m.rating, created_at: m.created_at });
 /** คำถามตั้งต้นเมื่อแนบไฟล์โดยไม่พิมพ์อะไร */
-const LOOK: Record<string, string> = { th: "ช่วยดูไฟล์นี้หน่อย", en: "Please take a look at this.", "zh-Hans": "请帮我看看这个。", ko: "이것 좀 봐 줘.", lo: "ຊ່ວຍເບິ່ງໄຟລ໌ນີ້ແດ່" };
+const LOOK: Record<string, string> = { th: "ช่วยดูไฟล์นี้หน่อย", en: "Please take a look at this.", "zh-Hans": "请帮我看看这个。", ko: "이것 좀 봐 줘.", lo: "ຊ່ວຍເບິ່ງໄຟລ໌ນີ້ແດ່", vi: "Bạn xem giúp mình cái này nhé." };
 
 /** สถานะแชทแอดมินของฉัน (หน้า /support + แถวปักหมุดในรายการแชท) */
 export async function mySupport(ctx: Ctx) {
@@ -382,7 +389,7 @@ export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "sear
  */
 export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null }, emit: (e: AskEvent) => void) {
   const uid = await requireActive(ctx);
-  const lang = ["th", "en", "zh-Hans", "ko", "lo"].includes(String(input.lang)) ? String(input.lang) : "th";
+  const lang = ["th", "en", "zh-Hans", "ko", "lo", "vi"].includes(String(input.lang)) ? String(input.lang) : "th";
   // ไฟล์แนบ (#esport-ai-media): ของฉัน · ยังไม่ได้ส่ง · อัปโหลดภายใน 1 ชม.
   const media = input.media
     ? await ctx.db.prepare("SELECT id, kind, name, mime, pages FROM ai_media WHERE id = ? AND user_id = ? AND used_at IS NULL AND created_at > ?").bind(String(input.media), uid, ctx.now() - 3_600_000).first<{ id: string; kind: MediaKind; name: string; mime: string; pages: number | null }>()
@@ -614,7 +621,7 @@ export async function adminSaveKb(ctx: Ctx, input: { id?: string; lang?: string;
   const link = input.link ? String(input.link).trim().slice(0, 200) : null;
   if (!q || !a) throw new AppError("empty");
   if (link && !/^\/[\w\-/#?=&.]*$/.test(link)) throw new AppError("bad_link"); // ลิงก์ในแอปเท่านั้น
-  const lang = ["th", "en", "zh-Hans", "ko", "lo"].includes(String(input.lang)) ? String(input.lang) : "th";
+  const lang = ["th", "en", "zh-Hans", "ko", "lo", "vi"].includes(String(input.lang)) ? String(input.lang) : "th";
   const now = ctx.now();
   if (input.id) {
     const r = await ctx.db.prepare("UPDATE support_kb SET lang = ?, question = ?, answer = ?, link = ?, updated_at = ? WHERE id = ?").bind(lang, q, a, link, now, input.id).run();

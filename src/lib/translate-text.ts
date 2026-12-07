@@ -25,7 +25,7 @@ export function detectLang(text: string): Lang {
 }
 
 /** ภาษา UI ของผู้อ่าน → รหัสของ m2m100 */
-export const UI_TO_LANG: Record<string, Lang> = { th: "th", en: "en", "zh-Hans": "zh", ko: "ko", lo: "lo" };
+export const UI_TO_LANG: Record<string, Lang> = { th: "th", en: "en", "zh-Hans": "zh", ko: "ko", lo: "lo", vi: "vi" };
 
 /** แทนส่วนที่ห้ามแปลด้วยตัวยึด [[0]] [[1]] … */
 const PROTECT = /(https?:\/\/\S+|@[a-z0-9_]{3,24}|\p{Extended_Pictographic}(?:‍\p{Extended_Pictographic}|️)*)/giu;

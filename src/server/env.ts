@@ -40,6 +40,8 @@ export interface Env {
   FILE_MAX_MB?: string;
   FILE_DAILY_MB?: string;
   FILE_TTL_DAYS?: string;
+  /** เพดานพื้นที่ไฟล์รวม (GB · ค่าเริ่ม 4 · สูงสุด 4.5 ใต้ 5 GB ฟรีของ DO) */
+  FILE_STORAGE_CAP_GB?: string;
   AI_MOCK?: string;
   /** แอดมิน AI (#esport-ai-admin): สวิตช์ "1" = เปิด (ต้องมี ANTHROPIC_API_KEY = Worker secret ที่ Kelvin วางเอง) · เพดาน USD/เดือน (ตัดที่ 90%) · คำถาม/คน/วัน · เก็บบทสนทนากี่วัน */
   AI_ADMIN_ENABLED?: string;
@@ -62,6 +64,8 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  /** #arena-call-push เฟส 2: origin อื่นที่สมัคร push แล้วส่งมาผูกได้ (คั่นด้วย ,) เช่น https://app.aaiixz.com · ไม่ตั้ง = arena เท่านั้น */
+  PUSH_EXTRA_ORIGINS?: string;
   REALTIME_APP_SECRET?: string;
   /** Cloudflare Realtime TURN: key id + API token ของ key (secret) */
   TURN_KEY_ID?: string;

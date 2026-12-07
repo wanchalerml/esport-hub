@@ -3,14 +3,19 @@
  * - ขอสิทธิ์เฉพาะหลังผู้ใช้กดเท่านั้น (ฝั่ง client) · iPhone ต้องติดตั้งแอปก่อน
  * - แจ้ง: DM/กลุ่ม (ทุกข้อความ) · ห้องเซิร์ฟเวอร์ (เฉพาะ @แท็ก) · คำขอเพื่อน · สายเข้า
  * - ปิดเสียงต่อแชท · ซ่อนข้อความบนจอล็อก · ไม่แสดงรูป
- * - ไม่แจ้ง: คนที่บล็อกกัน · วัยรุ่นที่ถูกแท็กโดยคนแปลกหน้า · คนที่เปิดห้องนั้นอยู่
+ * - ไม่แจ้ง: คนที่บล็อกกัน · วัยรุ่นที่ถูกแท็กโดยคนแปลกหน้า · คนที่เปิดห้องนั้นอยู่ (หน้าแสดงอยู่จริง ไม่ใช่จอดับ)
+ * - #arena-call-push: เปิด/ปิด สายเข้า · ข้อความ แยกกัน · ข้อความในแจ้งเตือนตามภาษาของผู้รับ · ห้องส่วนตัว (DM/กลุ่ม) ส่งแค่ข้อความสั้น
+ *   subscription จำ origin ที่สมัคร (เฟส 2: shell app.aaiixz.com ส่งมาผูก) → ลิงก์ในแจ้งเตือนชี้กลับ arena เสมอ
  */
+import { isLocale, type Locale } from "@/i18n/dict";
+import { loadLocale } from "@/i18n/load";
 import { areFriends, ageGroupOf, isBlockedBetween, requireUser, roomAccess } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import type { Env } from "../env";
 import { invalid } from "../errors";
 import { allowedEndpoint, sendPush } from "../push/webpush";
+import type { UI } from "@/i18n/ui";
 
 export const MAX_SUBS_PER_USER = 10;
 /** ต่อรอบ alarm/คำขอ: ≤ 40 การส่ง (เพดาน subrequest ของ Workers Free = 50) */
@@ -26,12 +31,27 @@ export async function pushStatus(ctx: Ctx) {
   const keys = pushKeys(ctx.env);
   const [subs, prefs] = await Promise.all([
     first<{ n: number }>(ctx.db, "SELECT count(*) AS n FROM push_subscriptions WHERE user_id = ?", uid),
-    first<{ hide_content: number }>(ctx.db, "SELECT hide_content FROM push_prefs WHERE user_id = ?", uid),
+    first<{ hide_content: number; calls: number; msgs: number }>(ctx.db, "SELECT hide_content, calls, msgs FROM push_prefs WHERE user_id = ?", uid),
   ]);
-  return { enabled: !!keys, publicKey: keys?.publicKey ?? null, devices: subs?.n ?? 0, hide_content: prefs?.hide_content === 1 };
+  return {
+    enabled: !!keys,
+    publicKey: keys?.publicKey ?? null,
+    devices: subs?.n ?? 0,
+    hide_content: prefs?.hide_content === 1,
+    calls: prefs ? prefs.calls === 1 : true,
+    msgs: prefs ? prefs.msgs === 1 : true,
+  };
 }
 
-export async function subscribe(ctx: Ctx, input: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }) {
+/** origin ที่สมัครได้: arena เอง (+ เฟส 2: PUSH_EXTRA_ORIGINS เช่น https://app.aaiixz.com — ยังไม่เปิด) */
+export function pushOrigin(env: Env, origin: string | null, self: string): string | null {
+  if (!origin || origin === self) return null;
+  const extra = (env.PUSH_EXTRA_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (extra.includes(origin)) return origin;
+  throw invalid("invalid_origin");
+}
+
+export async function subscribe(ctx: Ctx, input: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }, origin: string | null = null) {
   const uid = requireUser(ctx);
   const endpoint = String(input.endpoint ?? "");
   const p256dh = String(input.keys?.p256dh ?? "");
@@ -42,10 +62,10 @@ export async function subscribe(ctx: Ctx, input: { endpoint?: string; keys?: { p
   await ctx.db.batch([
     ctx.db
       .prepare(
-        `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, created_at = excluded.created_at`,
+        `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at, origin) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, created_at = excluded.created_at, origin = excluded.origin`,
       )
-      .bind(crypto.randomUUID(), uid, endpoint, p256dh, auth, now),
+      .bind(crypto.randomUUID(), uid, endpoint, p256dh, auth, now, origin),
     // อุปกรณ์เกินเพดาน → ลบอันเก่าสุด
     ctx.db
       .prepare(
@@ -64,12 +84,22 @@ export async function unsubscribe(ctx: Ctx, endpoint: string) {
 }
 
 export async function setHideContent(ctx: Ctx, hide: boolean) {
+  return setPrefs(ctx, { hide_content: hide });
+}
+
+/** ตั้งค่าแจ้งเตือน (ส่งเฉพาะช่องที่เปลี่ยน) */
+export async function setPrefs(ctx: Ctx, p: { hide_content?: boolean; calls?: boolean; msgs?: boolean }) {
   const uid = requireUser(ctx);
+  const cur = await pushStatus(ctx);
+  const v = (x: boolean | undefined, d: boolean) => ((typeof x === "boolean" ? x : d) ? 1 : 0);
   await run(
     ctx.db,
-    "INSERT INTO push_prefs (user_id, hide_content, updated_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET hide_content = excluded.hide_content, updated_at = excluded.updated_at",
+    `INSERT INTO push_prefs (user_id, hide_content, calls, msgs, updated_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (user_id) DO UPDATE SET hide_content = excluded.hide_content, calls = excluded.calls, msgs = excluded.msgs, updated_at = excluded.updated_at`,
     uid,
-    hide ? 1 : 0,
+    v(p.hide_content, cur.hide_content),
+    v(p.calls, cur.calls),
+    v(p.msgs, cur.msgs),
     ctx.now(),
   );
   return pushStatus(ctx);
@@ -135,6 +165,7 @@ export async function messageRecipients(db: D1Database, room: string, authorId: 
   return out;
 }
 
+export type PushText = UI["pushN"];
 export interface PushJob {
   users: string[];
   /** ห้องที่เกี่ยวข้อง (ใช้ตรวจปิดเสียง + tag แทนที่การแจ้งเตือนเดิม) */
@@ -146,6 +177,30 @@ export interface PushJob {
   ttl?: number;
   /** call = สายเข้า (ค้างจนกด · สั่นแบบโทร · ปุ่มรับ/ปฏิเสธ) · call_end = แทนที่ด้วย "สายที่ไม่ได้รับ" */
   kind?: "call" | "call_end";
+  /** tag ของแจ้งเตือน (ค่าเริ่มต้น = ห้อง) · สาย = call-<id> */
+  tag?: string;
+  /** ข้อความตามภาษาผู้รับ (title/body/ปุ่ม) */
+  text?: (L: PushText) => { title?: string; body?: string; answer?: string; decline?: string };
+  /** สายเข้า: ข้อมูลให้ปุ่มปฏิเสธในแจ้งเตือน */
+  call?: { room: string; id: string };
+  /** call_end: รับแล้ว/ไม่ได้รับ */
+  ended?: "answered" | "missed";
+  /** origin ของ arena (ทำลิงก์เต็มให้ subscription จาก origin อื่น) */
+  site?: string;
+}
+
+/** ห้องส่วนตัว (DM/กลุ่ม): แจ้งเตือนแสดงแค่ข้อความสั้น */
+export const PRIVATE_SNIPPET = 60;
+export function snippet(room: string | undefined, body: string): string {
+  const max = room?.startsWith("dm:") ? PRIVATE_SNIPPET : 140;
+  return body.length > max ? `${body.slice(0, max - 1)}…` : body;
+}
+
+const texts = new Map<Locale, PushText>();
+async function textFor(locale: string | null): Promise<PushText> {
+  const l: Locale = locale && isLocale(locale) ? locale : "th";
+  if (!texts.has(l)) texts.set(l, (await loadLocale(l)).u.pushN);
+  return texts.get(l)!;
 }
 
 /** ส่งจริง: ใช้ ≤ budget การส่ง · คืนจำนวนที่ใช้ไป · 404/410 = ลบ subscription */
@@ -153,11 +208,14 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
   const keys = pushKeys(env);
   if (!keys || !job.users.length || budget <= 0) return 0;
   const users = job.users.slice(0, 100);
-  const subs = await all<{ id: string; user_id: string; endpoint: string; p256dh: string; auth: string; hide: number | null }>(
+  // เปิด/ปิดแยก: สาย (call/call_end) · ข้อความ (อื่น ๆ)
+  const prefCol = job.kind ? "calls" : "msgs";
+  const subs = await all<{ id: string; user_id: string; endpoint: string; p256dh: string; auth: string; hide: number | null; origin: string | null; locale: string | null }>(
     env.DB,
-    `SELECT s.id, s.user_id, s.endpoint, s.p256dh, s.auth, pp.hide_content AS hide
-     FROM push_subscriptions s LEFT JOIN push_prefs pp ON pp.user_id = s.user_id
+    `SELECT s.id, s.user_id, s.endpoint, s.p256dh, s.auth, s.origin, pp.hide_content AS hide, coalesce(p.ui_locale, p.locale) AS locale
+     FROM push_subscriptions s LEFT JOIN push_prefs pp ON pp.user_id = s.user_id LEFT JOIN profiles p ON p.id = s.user_id
      WHERE s.user_id IN (${users.map(() => "?").join(",")})
+       AND coalesce(pp.${prefCol}, 1) = 1
        AND NOT EXISTS (SELECT 1 FROM chat_mutes m WHERE m.user_id = s.user_id AND m.room = ? AND (m.until IS NULL OR m.until > ?))
      LIMIT ?`,
     ...users,
@@ -168,8 +226,22 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
   const gone: string[] = [];
   const ok: string[] = [];
   for (const s of subs) {
-    // ไม่แสดงรูป · ซ่อนข้อความบนจอล็อกได้
-    const payload = { title: s.hide ? "AaiixZ Arena" : job.title, body: s.hide ? "" : job.body.slice(0, 140), url: job.url, tag: job.room ?? job.url, hidden: !!s.hide, kind: job.kind };
+    // ไม่แสดงรูป · ซ่อนข้อความบนจอล็อกได้ · ข้อความตามภาษาผู้รับ
+    const L = job.text ? job.text(await textFor(s.locale)) : {};
+    const title = L.title ?? job.title;
+    const body = snippet(job.room, L.body ?? job.body);
+    const url = s.origin && job.site ? job.site + job.url : job.url;
+    const payload = {
+      title: s.hide ? "AaiixZ Arena" : title,
+      body: s.hide ? (job.kind === "call" ? (L.title ?? "") : "") : body,
+      url,
+      tag: job.tag ?? job.room ?? job.url,
+      hidden: !!s.hide,
+      kind: job.kind,
+      actions: job.kind === "call" ? { answer: L.answer ?? "✅", decline: L.decline ?? "❌" } : undefined,
+      call: job.call,
+      ended: job.ended,
+    };
     try {
       const st = await sendPush(f, s, payload, keys, { ttl: job.ttl, urgency: job.urgent ? "high" : "normal", topic: job.room?.replace(/[^A-Za-z0-9]/g, "") });
       if (st === 404 || st === 410) gone.push(s.id);

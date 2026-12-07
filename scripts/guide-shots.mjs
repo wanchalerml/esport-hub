@@ -16,7 +16,7 @@ import { createRequire } from "node:module";
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 
 const BASE = process.env.GUIDE_BASE ?? "http://localhost:8787";
-const LOCALES = ["th", "en", "zh-Hans", "ko", "lo"];
+const LOCALES = (process.env.GUIDE_LOCALES ?? "th,en,zh-Hans,ko,lo,vi").split(","); // GUIDE_LOCALES=vi = ถ่ายเฉพาะภาษาที่เพิ่ม
 const VIEW = { width: 384, height: 830 };
 const TMP = mkdtempSync(join(tmpdir(), "guide-"));
 const HL = "outline: 4px solid #ff3b30 !important; outline-offset: 3px !important; border-radius: 10px;";

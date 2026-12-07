@@ -207,13 +207,14 @@ export interface PrivacyPatch {
   profile_visibility?: string;
   show_online?: boolean;
   show_playing?: boolean;
+  read_receipts?: boolean;
 }
 export async function setPrivacy(ctx: Ctx, p: PrivacyPatch) {
   const uid = requireUser(ctx);
   const me = await getMyProfile(ctx);
-  const cur = (await first<{ profile_visibility: string; show_online: number; show_playing: number }>(
+  const cur = (await first<{ profile_visibility: string; show_online: number; show_playing: number; read_receipts: number }>(
     ctx.db,
-    "SELECT profile_visibility, show_online, show_playing FROM profiles WHERE id = ?",
+    "SELECT profile_visibility, show_online, show_playing, read_receipts FROM profiles WHERE id = ?",
     uid,
   ))!;
   let vis = p.profile_visibility ?? cur.profile_visibility;
@@ -221,10 +222,11 @@ export async function setPrivacy(ctx: Ctx, p: PrivacyPatch) {
   if (me.age_group !== "adult") vis = "friends"; // teen-by-default
   await run(
     ctx.db,
-    "UPDATE profiles SET profile_visibility = ?, show_online = ?, show_playing = ?, updated_at = ? WHERE id = ?",
+    "UPDATE profiles SET profile_visibility = ?, show_online = ?, show_playing = ?, read_receipts = ?, updated_at = ? WHERE id = ?",
     vis,
     (p.show_online ?? cur.show_online === 1) ? 1 : 0,
     (p.show_playing ?? cur.show_playing === 1) ? 1 : 0,
+    (p.read_receipts ?? cur.read_receipts === 1) ? 1 : 0,
     ctx.now(),
     uid,
   );
@@ -236,9 +238,9 @@ export async function myProfileSettings(ctx: Ctx) {
   const uid = requireUser(ctx);
   const me = await getMyProfile(ctx);
   const [p, handles, avatar] = await Promise.all([
-    first<{ bio: string | null; status_emoji: string | null; status_text: string | null; status_expires_at: number | null; banner: string; avatar_mode: string; username_changed_at: number | null; profile_visibility: string; show_online: number; show_playing: number }>(
+    first<{ bio: string | null; status_emoji: string | null; status_text: string | null; status_expires_at: number | null; banner: string; avatar_mode: string; username_changed_at: number | null; profile_visibility: string; show_online: number; show_playing: number; read_receipts: number }>(
       ctx.db,
-      "SELECT bio, status_emoji, status_text, status_expires_at, banner, avatar_mode, username_changed_at, profile_visibility, show_online, show_playing FROM profiles WHERE id = ?",
+      "SELECT bio, status_emoji, status_text, status_expires_at, banner, avatar_mode, username_changed_at, profile_visibility, show_online, show_playing, read_receipts FROM profiles WHERE id = ?",
       uid,
     ),
     all<{ game_id: string; name: string; handle: string; visibility: Vis }>(
@@ -266,6 +268,7 @@ export async function myProfileSettings(ctx: Ctx) {
     profile_visibility: minor ? "friends" : p!.profile_visibility,
     show_online: p!.show_online === 1,
     show_playing: p!.show_playing === 1,
+    read_receipts: p!.read_receipts === 1,
     handles,
   };
 }

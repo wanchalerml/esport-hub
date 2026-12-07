@@ -105,7 +105,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
           </L>
           {rows.length === 0 && <p className="help">{u.noMatches}</p>}
           {rows.map((c) => (
-            <L key={c.room} href={`/c/${encodeURIComponent(c.room)}`} className={c.room === active ? "chatrow on" : "chatrow"} aria-current={c.room === active ? "page" : undefined}>
+            <L key={c.room} href={`/c/${encodeURIComponent(c.room)}`} className={c.room === active ? "chatrow on" : "chatrow"} data-kind={c.kind} aria-current={c.room === active ? "page" : undefined}>
               <Avatar name={c.title} />
               <span className="grow">
                 <span className="line1">

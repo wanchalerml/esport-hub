@@ -333,6 +333,7 @@ export const u = {
     file_type_not_allowed: "ไฟล์ชนิดนี้ส่งไม่ได้ (รับ PDF, TXT, CSV, Word, Excel, PowerPoint, MP3, M4A · ไม่รับไฟล์มีมาโคร/สคริปต์/zip)",
     file_too_large: "ไฟล์ใหญ่เกินกำหนด",
     file_daily_limit: "วันนี้ส่งไฟล์ครบโควตาแล้ว ลองใหม่พรุ่งนี้",
+    storage_full: "พื้นที่เก็บไฟล์เต็มชั่วคราว ส่งเป็นข้อความแทนก่อน",
     files_disabled: "ห้องนี้ปิดการแนบไฟล์",
     new_account_files: "บัญชีใหม่ (ไม่ถึง 24 ชม.) ยังส่งไฟล์ไม่ได้",
     file_hidden: "ไฟล์นี้ถูกซ่อน",
@@ -396,6 +397,9 @@ export const u = {
   follow: "ปักในแชท",
   unfollow: "เลิกปักในแชท",
   msgSent: "ส่งแล้ว",
+  msgDelivered: "ถึงแล้ว",
+  readReceipts: "แสดงว่าอ่านแล้ว",
+  readReceiptsHelp: "ปิด = คนอื่นไม่เห็นว่าคุณอ่านแล้ว และคุณจะไม่เห็นของคนอื่นด้วย (DM)",
   msgRead: "อ่านแล้ว",
   moreActions: "เพิ่มเติม",
   viewProfile: "ดูโปรไฟล์",
@@ -734,6 +738,15 @@ export const u = {
   pushUnsupported: "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน",
   pushIosInstall: "iPhone/iPad: ต้องติดตั้งแอปลงหน้าจอโฮมก่อน (แชร์ → เพิ่มไปยังหน้าจอโฮม) แล้วเปิดจากไอคอนแอป",
   pushHideContent: "ซ่อนข้อความบนจอล็อก (แสดงแค่ว่ามีข้อความใหม่)",
+  pushN: { callFrom: "สายเข้าจาก {name}", videoFrom: "วิดีโอคอลเข้าจาก {name}", missedFrom: "สายที่ไม่ได้รับจาก {name}", answered: "รับสายแล้ว", answer: "รับ", decline: "ปฏิเสธ", tap: "แตะเพื่อรับสาย" },
+  pushCalls: "แจ้งเตือนสายเรียกเข้า",
+  pushMsgs: "แจ้งเตือนข้อความ",
+  pushCta: "เปิดแจ้งเตือน เพื่อให้รู้ว่ามีสายเข้าหรือข้อความใหม่ตอนปิดแอปหรือจอดับ",
+  pushCtaBtn: "เปิดแจ้งเตือน",
+  pushCtaLater: "ไว้ทีหลัง",
+  pushIosSteps: "iPhone/iPad: แตะปุ่มแชร์ → \"เพิ่มไปยังหน้าจอโฮม\" แล้วเปิด AaiixZ Arena จากไอคอนบนหน้าจอโฮม จากนั้นกด \"เปิดแจ้งเตือน\" (iOS 16.4 ขึ้นไป)",
+  pushMsgSound: "เสียงสั้น ๆ เมื่อมีข้อความเข้าห้องอื่น (ตอนเปิดแอปอยู่)",
+  pushPerChat: "ปิดเสียงรายห้อง/กลุ่มได้ที่เมนู ⋯ ในห้องแชท",
   pushWhat: "แจ้ง: แชทส่วนตัว/กลุ่ม · ถูก @แท็กในห้องเซิร์ฟเวอร์ · คำขอเป็นเพื่อน · สายเข้า · ไม่แสดงรูป",
   muteChat: "ปิดแจ้งเตือนแชทนี้",
   unmuteChat: "เปิดแจ้งเตือนแชทนี้",
@@ -806,6 +819,8 @@ export const u = {
   changeGame: "เปลี่ยนเกม",
   genreNames: { moba: "MOBA", fps: "ยิง / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "กีฬา / แข่งรถ", strategy: "วางแผน", casual: "สบาย ๆ / มือถือ", survival: "เอาตัวรอด / สยองขวัญ", other: "อื่น ๆ" },
   back: "ย้อนกลับ",
+  /** อีเมลลิงก์ล็อกอิน (#arena-lang-vi) */
+  loginMail: { subject: "ลิงก์เข้าสู่ระบบ AaiixZ Arena", body: "กดปุ่มเพื่อเข้าสู่ระบบ (ใช้ได้ 15 นาที ครั้งเดียว)", button: "เข้าสู่ระบบ", ignore: "ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร" },
 };
 
 export type Dict = typeof t;

@@ -25,7 +25,9 @@ const write = (k: string, v: boolean) => {
     // ไม่มี storage
   }
 };
-export const ringPrefs = () => ({ sound: read(KEY_RING, true), dnd: read(KEY_DND, false) });
+const KEY_MSG = "msg-sound";
+export const ringPrefs = () => ({ sound: read(KEY_RING, true), dnd: read(KEY_DND, false), msg: read(KEY_MSG, true) });
+export const setMsgSound = (v: boolean) => write(KEY_MSG, v);
 export const setRingSound = (v: boolean) => write(KEY_RING, v);
 export const setDnd = (v: boolean) => write(KEY_DND, v);
 
@@ -109,4 +111,17 @@ export function stopRinging() {
   }
   nodes = [];
   navigator.vibrate?.(0);
+}
+
+/** ข้อความเข้าห้องอื่นตอนเปิดแอป (#arena-call-push): "ติ๊ง" สั้น 2 โน้ต · ห้ามรบกวน/ปิดเสียงข้อความ = เงียบ · ไม่เกิน 1 ครั้ง/2 วิ */
+let lastBlip = 0;
+export function messageBlip() {
+  const p = ringPrefs();
+  if (p.dnd || !p.msg || timer) return; // กำลังมีเสียงเรียกเข้า = ไม่ทับ
+  const now = Date.now();
+  if (now - lastBlip < 2000) return;
+  lastBlip = now;
+  (globalThis as { __blips?: number }).__blips = ((globalThis as { __blips?: number }).__blips ?? 0) + 1; // ให้ E2E นับ
+  tone([1046.5], 90, 0.12);
+  setTimeout(() => tone([1568], 120, 0.12), 110);
 }

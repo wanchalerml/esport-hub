@@ -30,7 +30,7 @@ export function MainNav({ u, tab }: { u: UI; tab: Tab }) {
         <Logo size={40} decorative />
       </L>
       {tabs.map((x) => (
-        <TabLink key={x.key} href={x.href} className={x.key === tab ? "tab on" : "tab"} current={x.key === tab}>
+        <TabLink key={x.key} href={x.href} className={`${x.key === tab ? "tab on" : "tab"} tab-${x.key}`} current={x.key === tab}>
           <Icon name={x.icon} size={22} />
           <span>{x.label}</span>
           {x.key === "chats" && <ChatsCount label={u.unreadMessages} />}

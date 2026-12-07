@@ -37,7 +37,7 @@ input, select { width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12p
 .logo { display: block; flex: none; }
 .hero-logo { margin: 0 auto; }
 .pill { white-space: nowrap; display: inline-block; vertical-align: middle; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
-.lang { display: flex; gap: 4px; }
+.lang { display: flex; gap: 4px; flex: none; }
 .lang select { min-height: 32px; max-width: 120px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--card); color: var(--fg); font: inherit; font-size: 14px; }
 .lang-wide select { max-width: none; width: 100%; min-height: 44px; }
@@ -166,6 +166,7 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .msg:not(.mine) .bubble { border-top-left-radius: 4px; }
 .msg .stamp { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .msg .tick.read { color: #34b7f1; }
+.msg .tick.delivered { color: var(--muted); }
 .menu { position: relative; }
 .menu-pop { position: absolute; right: 0; top: 100%; z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
   min-width: 180px; display: flex; flex-direction: column; padding: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
@@ -647,3 +648,18 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .asst-call-bar .ibtn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; border: 0; }
 .asst-call-bar .ibtn[aria-pressed="true"] { background: #fff; color: #0b0f1f; }
 .asst-call-bar .asst-call-end { background: #e53935; }
+
+/* ═══ โหมด Arena Super Apps (#arena-wa-mode) — เปิดด้วย ?app=superapp เท่านั้น · ธีม Arena มืดเสมอ ═══ */
+html.wa-mode { --bg: #181818; --fg: #f2f2f3; --muted: #a4a4aa; --card: #242426; --line: #333336; --accent: #ef6617; --accent-fg: #ffffff; color-scheme: dark;
+  --neon: #ff8a3d; --neon-2: #ef6617; --glass: rgba(239, 102, 23, .12); --glass-line: rgba(239, 102, 23, .4);
+  --grad: linear-gradient(135deg, #ff8a3d 0%, #ef6617 100%); --glow: 0 0 0 1px rgba(239, 102, 23, .55), 0 0 12px rgba(239, 102, 23, .4); }
+/* แชทเป็นหลักแบบ WhatsApp: ซ่อนแท็บเซิร์ฟเวอร์/เกม (ยังเข้าได้จากลิงก์) */
+html.wa-mode .tab-servers, html.wa-mode .tab-games { display: none; }
+/* หน้าแรกแชท = DM + กลุ่มที่เป็นสมาชิก (ห้องเซิร์ฟเวอร์อยู่แท็บเซิร์ฟเวอร์ของเว็บปกติ) */
+html.wa-mode .chatrow[data-kind="channel"] { display: none; }
+.wa-only { display: none; }
+html.wa-mode .wa-only { display: block; }
+html.wa-mode .wa-hide { display: none; }
+html.wa-mode .wa-newchat { margin-bottom: 12px; }
+html.wa-mode .wa-newchat .wa-big .avatar-icon { background: var(--accent); color: var(--accent-fg); }
+html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg); }
