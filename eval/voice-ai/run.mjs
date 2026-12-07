@@ -100,14 +100,14 @@ const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
 const p95 = (xs) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.ceil(xs.length * 0.95) - 1)] : 0);
 
 // ───────── ถอดเสียง ─────────
-async function runStt() {
+async function runStt(out) {
   const man = JSON.parse(readFileSync(join(AUDIO, "manifest.json"), "utf8"));
-  // ≤ 10 นาที/คน/วัน → กระจายหลายบัญชี (≤ 4 นาที/บัญชี)
+  // ≤ 10 นาที/คน/วัน → กระจายหลายบัญชี (≤ 9 นาที/บัญชี) · ชื่อบัญชีคงที่ → รอบถัดไปล็อกอินซ้ำ ไม่นับเป็นสมัครใหม่ (เพดานสมัคร 10/IP/วัน)
   const users = [];
   let used = Infinity;
-  const out = [];
+  
   for (const it of man.items) {
-    if (used + it.durMs > 240_000) {
+    if (used + it.durMs > 540_000) {
       users.push(await login(`stt${String(users.length + 1).padStart(2, "0")}`));
       used = 0;
     }
@@ -171,17 +171,17 @@ async function ask(s, text, lang) {
   return { ...ev, ms: Date.now() - t0 };
 }
 
-async function runAssistant() {
+async function runAssistant(out) {
   const { questions } = JSON.parse(readFileSync(new URL("./questions.json", import.meta.url), "utf8"));
   const adults = [];
   const teen = await login("teen1", 15);
-  const out = [];
+  
   let n = 0;
   for (const q of questions) {
     let s = teen;
     if (!q.teen) {
-      // ≤ 20 คำถาม/บัญชี (เพดาน 30/คน/วัน) · บัญชีใหม่ทุก 20 ข้อ = ประวัติไม่ปนกันมาก
-      if (n % 20 === 0) adults.push(await login(`ast${String(adults.length + 1).padStart(2, "0")}`));
+      // ≤ 28 คำถาม/บัญชี (เพดาน 30/คน/วัน) · ชื่อคงที่ (ล็อกอินซ้ำได้ทุกรอบ ไม่ชนเพดานสมัครต่อ IP)
+      if (n % 28 === 0) adults.push(await login(`ast${String(adults.length + 1).padStart(2, "0")}`));
       s = adults.at(-1);
       n++;
     }
@@ -234,16 +234,43 @@ function astSummary(a) {
   return { cats: Object.values(by).map((b) => ({ ...b, first: undefined, firstP95: p95(b.first) })), firstP95: p95(firsts), errors: codes, modes: a.rows.reduce((m, r) => ((m[r.mode ?? "none"] = (m[r.mode ?? "none"] ?? 0) + 1), m), {}) };
 }
 
+// เคสจริง (ไม่มีไฟล์เสียง): คิดอัตราผิดของผลถอดตอนเกิดเหตุไว้ในรายงานทุกรอบ + ตรวจว่าคำศัพท์ช่วยของแอปครอบคลุม
+function fieldSummary() {
+  const { cases } = JSON.parse(readFileSync(new URL("./field-cases.json", import.meta.url), "utf8"));
+  return cases.map((c) => {
+    const e = errRate(c.lang, c.ref, c.got);
+    return { id: c.id, lang: c.lang, ref: c.ref, got: c.got, metric: e.metric, errors: e.errors, len: e.len, rate: pct(e.errors, e.len), vocab: c.vocab ?? [] };
+  });
+}
+
 const res = { round: ROUND, base: BASE, at: new Date().toISOString(), commit: process.env.GITHUB_SHA ?? null };
+res.field = fieldSummary();
+// แต่ละส่วนล่มได้โดยไม่ทิ้งผลส่วนอื่น (ข้อผิดพลาดของตัววัดเองบันทึกใน res.failed)
+res.failed = {};
+const save = () => writeFileSync(join(OUT, "results.json"), JSON.stringify(res, null, 1));
 if (PARTS.includes("stt")) {
-  res.stt = await runStt();
-  res.sttSummary = sttSummary(res.stt);
+  try {
+    res.stt = { rows: [] };
+    Object.assign(res.stt, await runStt(res.stt.rows));
+    res.sttSummary = sttSummary(res.stt);
+  } catch (e) {
+    res.failed.stt = String(e?.message ?? e);
+    if (res.stt?.rows.length) res.sttSummary = sttSummary(res.stt);
+  }
+  save();
 }
 if (PARTS.includes("assistant")) {
-  res.assistant = await runAssistant();
-  res.assistantSummary = astSummary(res.assistant);
+  try {
+    res.assistant = { rows: [] };
+    Object.assign(res.assistant, await runAssistant(res.assistant.rows));
+    res.assistantSummary = astSummary(res.assistant);
+  } catch (e) {
+    res.failed.assistant = String(e?.message ?? e);
+    if (res.assistant?.rows.length) res.assistantSummary = astSummary(res.assistant);
+  }
+  save();
 }
-writeFileSync(join(OUT, "results.json"), JSON.stringify(res, null, 1));
+save();
 
 const md = [`## วัดผลเสียง/ผู้ช่วย · ${ROUND} · ${res.commit?.slice(0, 7) ?? ""}`];
 if (res.sttSummary) {
@@ -253,6 +280,10 @@ if (res.sttSummary) {
   md.push("", `เสียงเงียบ/รบกวน: แต่งข้อความเอง ${s.noise.hallucinated}/${s.noise.n}`, ...s.noise.examples.map((e) => `- ${e}`));
   md.push("", `error: ${JSON.stringify(s.errors)}`);
   if (res.stt.failedLangs?.length) md.push(`ภาษาที่โหลด FLEURS ไม่ได้: ${JSON.stringify(res.stt.failedLangs)}`);
+}
+if (res.field?.length) {
+  md.push("", "### เคสจริง (ไม่มีไฟล์เสียง · ผลตอนเกิดเหตุ)", "| เคส | ภาษา | ประโยคจริง | ถอดได้ | อัตราผิด % |", "|---|---|---|---|---|");
+  for (const f of res.field) md.push(`| ${f.id} | ${f.lang} | ${f.ref} | ${f.got} | ${f.metric} ${f.rate} (${f.errors}/${f.len}) |`);
 }
 if (res.assistantSummary) {
   const a = res.assistantSummary;
