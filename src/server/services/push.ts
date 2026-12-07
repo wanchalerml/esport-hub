@@ -212,7 +212,7 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
   const prefCol = job.kind ? "calls" : "msgs";
   const subs = await all<{ id: string; user_id: string; endpoint: string; p256dh: string; auth: string; hide: number | null; origin: string | null; locale: string | null }>(
     env.DB,
-    `SELECT s.id, s.user_id, s.endpoint, s.p256dh, s.auth, s.origin, pp.hide_content AS hide, p.locale
+    `SELECT s.id, s.user_id, s.endpoint, s.p256dh, s.auth, s.origin, pp.hide_content AS hide, coalesce(p.ui_locale, p.locale) AS locale
      FROM push_subscriptions s LEFT JOIN push_prefs pp ON pp.user_id = s.user_id LEFT JOIN profiles p ON p.id = s.user_id
      WHERE s.user_id IN (${users.map(() => "?").join(",")})
        AND coalesce(pp.${prefCol}, 1) = 1
