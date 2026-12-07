@@ -18,6 +18,27 @@ export const sttNeurons = (seconds: number) => Math.ceil((seconds / 60) * STT_NE
 /** ภาษาแอป → รหัส whisper (ไม่รู้จัก = ให้โมเดลเดาเอง) */
 export const WHISPER_LANG: Record<string, string> = { th: "th", lo: "lo", en: "en", "zh-Hans": "zh", zh: "zh", ko: "ko", vi: "vi" };
 
+/**
+ * คำศัพท์ของแอป (initial_prompt) ช่วยให้สะกดคำที่ใช้บ่อยถูก — เช่น "เปิดตัว" ถูกถอดเป็น "ตัวตัว" (เคสจริง 8 ธ.ค. CER 20%)
+ * สั้นและเป็นคำสาธารณะของแอปเท่านั้น (repo สาธารณะ) · ใส่เฉพาะเมื่อรู้ภาษา (ไม่งั้นจะดึงภาษาของคำช่วยไปด้วย)
+ * โมเดลอาจพ่นคำช่วยออกมาเองตอนเงียบ → ผลที่เป็นแค่คำช่วยล้วน = ว่าง (isPromptEcho)
+ */
+export const WHISPER_PROMPT: Record<string, string> = {
+  th: "AaiixZ Arena เปิดตัว แชท ห้อง กลุ่ม เซิร์ฟเวอร์ ข้อความเสียง สติกเกอร์ เพื่อน เกม โทร วิดีโอคอล",
+  lo: "AaiixZ Arena ເປີດຕົວ ແຊັດ ຫ້ອງ ກຸ່ມ ຂໍ້ຄວາມສຽງ ໝູ່ ເກມ ໂທ ກີບ ບາດ ວຽງຈັນ",
+  en: "AaiixZ Arena launch, chat, room, group, server, voice message, sticker, friends, game, call.",
+  zh: "AaiixZ Arena 发布 聊天 房间 群组 服务器 语音消息 表情 好友 游戏 通话",
+  ko: "AaiixZ Arena 출시 채팅 방 그룹 서버 음성 메시지 스티커 친구 게임 통화",
+  vi: "AaiixZ Arena ra mắt, trò chuyện, phòng, nhóm, máy chủ, tin nhắn thoại, nhãn dán, bạn bè, trò chơi, gọi.",
+};
+export function isPromptEcho(text: string, language?: string): boolean {
+  const prompt = language ? WHISPER_PROMPT[language] : undefined;
+  if (!prompt) return false;
+  const words = new Set(bare(prompt).toLowerCase().split(" "));
+  const got = bare(text).toLowerCase().split(" ").filter(Boolean);
+  return got.length > 0 && got.every((w) => words.has(w)) && got.length >= 3;
+}
+
 export type SttCode = "stt_busy" | "stt_bad_audio" | "stt_failed" | "ai_not_configured";
 export class SttError extends Error {
   constructor(public code: SttCode) {
@@ -87,12 +108,16 @@ export async function runWhisper(env: Env, audio: ArrayBuffer, lang?: string | n
   }
   const call = run ?? ((input: Record<string, unknown>) => env.AI!.run(STT_MODEL as Parameters<NonNullable<Env["AI"]>["run"]>[0], input as never));
   const language = lang ? WHISPER_LANG[lang] : undefined;
-  const input: Record<string, unknown> = { audio: toBase64(new Uint8Array(audio)), task: "transcribe", vad_filter: true, condition_on_previous_text: false, ...(language ? { language } : {}) };
+  const prompt = language ? WHISPER_PROMPT[language] : undefined;
+  const input: Record<string, unknown> = { audio: toBase64(new Uint8Array(audio)), task: "transcribe", vad_filter: true, condition_on_previous_text: false, ...(language ? { language } : {}), ...(prompt ? { initial_prompt: prompt } : {}) };
   let last: unknown = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const r = (await call(input)) as WhisperOut;
-      if (typeof r?.text === "string") return cleanWhisper(r);
+      if (typeof r?.text === "string") {
+        const text = cleanWhisper(r);
+        return isPromptEcho(text, language) ? "" : text;
+      }
       last = new Error("bad_output");
     } catch (e) {
       last = e;

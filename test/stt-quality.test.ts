@@ -1,7 +1,7 @@
 /** #esport-voice-ai-quality ขั้น 1: ถอดเสียง turbo + language + vad + กรองข้อความแต่งเอง + ลองซ้ำ + รหัส error */
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { cleanWhisper, runWhisper, STT_MODEL, sttNeurons, SttError } from "../src/server/translate/stt";
+import { cleanWhisper, isPromptEcho, runWhisper, STT_MODEL, sttNeurons, SttError, WHISPER_PROMPT } from "../src/server/translate/stt";
 
 const audio = new Uint8Array([1, 2, 3]).buffer;
 const real = { ...env, AI_MOCK: undefined };
@@ -22,6 +22,22 @@ describe("ถอดเสียง (ขั้น 1)", () => {
     expect(typeof seen[0].audio).toBe("string");
     expect(seen[1].language).toBe("zh");
     expect(seen[2].language).toBeUndefined();
+  });
+
+  it("คำศัพท์ของแอปเป็น initial_prompt เมื่อรู้ภาษา (เคสจริง: เปิดตัว → ตัวตัว) · พ่นคำช่วยล้วน = ว่าง", async () => {
+    const seen: Record<string, unknown>[] = [];
+    const run = async (i: Record<string, unknown>) => (seen.push(i), { text: "เปิดตัวที่ไหนครับพี่" });
+    expect(await runWhisper(real, audio, "th", run)).toBe("เปิดตัวที่ไหนครับพี่");
+    await runWhisper(real, audio, null, run);
+    expect(seen[0].initial_prompt).toBe(WHISPER_PROMPT.th);
+    expect(String(seen[0].initial_prompt)).toContain("เปิดตัว");
+    expect(seen[1].initial_prompt).toBeUndefined();
+    for (const l of ["th", "lo", "en", "zh", "ko", "vi"]) expect(WHISPER_PROMPT[l]?.length).toBeGreaterThan(10);
+    expect(isPromptEcho("แชท ห้อง กลุ่ม เซิร์ฟเวอร์", "th")).toBe(true);
+    expect(isPromptEcho("เปิดตัวที่ไหนครับพี่", "th")).toBe(false);
+    expect(isPromptEcho("แชท ห้อง", "th")).toBe(false); // สั้น = อาจเป็นคำพูดจริง
+    const echo = async () => ({ text: "Chat, room, group, server, voice message." });
+    expect(await runWhisper(real, audio, "en", echo)).toBe("");
   });
 
   it("กรองเสียงเงียบ/ข้อความแต่งเอง แต่เก็บคำพูดจริง", () => {
