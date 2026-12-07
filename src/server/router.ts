@@ -4,6 +4,7 @@
  */
 import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireRoom, requireUser, roomAccess, type ServerRole } from "./authz";
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
+import { SSO_COOKIE, clearSsoCookie, finishSso, ssoEnabled, ssoStateCookie, startSso } from "./auth/sso";
 import { consumeEmailToken, requestEmailLink } from "./auth/email";
 import { fromAcceptLanguage } from "@/i18n/dict";
 import { createSession, destroySession } from "./auth/session";
@@ -18,7 +19,7 @@ import { deleteMyAccount, exportMyData } from "./services/privacy";
 import { mediaKeyForToken, registerMediaToken } from "./services/media";
 import type { Ctx } from "./ctx";
 import type { Env } from "./env";
-import { AppError, forbidden, notFound } from "./errors";
+import { AppError, forbidden, invalid, notFound } from "./errors";
 import {
   checkCsrf,
   clearSessionCookies,
@@ -127,6 +128,27 @@ const PROVIDERS = new Set(["google"]);
 on("GET", "/api/auth/session", async (st) =>
   json({ user: st.ctx.userId ? await getMyProfile(st.ctx) : null, csrf: st.session?.csrf ?? null }),
 );
+// ล็อกอินเดียวผ่าน shell (#arena-sso-routes) — ต้องลงทะเบียนก่อน :provider · ไม่มี key = 404
+on("GET", "/api/auth/sso/start", async (st, req, _p, env) => {
+  if (!ssoEnabled(env)) throw notFound();
+  const r = await startSso(st.ctx, new URL(req.url).searchParams.get("next"));
+  return redirect(r.url, [ssoStateCookie(r.state)]);
+});
+on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
+  if (!ssoEnabled(env)) throw notFound();
+  const q = new URL(req.url).searchParams;
+  try {
+    if (!q.get("code") || !q.get("state")) throw invalid("sso_invalid");
+    const r = await finishSso(st.ctx, q.get("code")!, q.get("state")!, cookieValue(req, SSO_COOKIE));
+    await cleanupExpired(st.ctx);
+    const res = await afterLogin(st.ctx, r.userId, r.next, req);
+    res.headers.append("Set-Cookie", clearSsoCookie());
+    return res;
+  } catch (e) {
+    const c = e instanceof AppError && ["sso_expired", "signup_ip_limit"].includes(e.code) ? e.code : "sso";
+    return redirect(`/login?error=${c}`, [clearSsoCookie()]);
+  }
+});
 on("GET", "/api/auth/:provider/start", async (st, req, p, env) => {
   if (!PROVIDERS.has(p.provider)) throw notFound();
   const url = await startOAuth(st.ctx, p.provider as Provider, siteOrigin(env, req), new URL(req.url).searchParams.get("next"));
