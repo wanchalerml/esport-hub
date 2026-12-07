@@ -40,6 +40,8 @@ export interface Env {
   FILE_MAX_MB?: string;
   FILE_DAILY_MB?: string;
   FILE_TTL_DAYS?: string;
+  /** เพดานพื้นที่ไฟล์รวม (GB · ค่าเริ่ม 4 · สูงสุด 4.5 ใต้ 5 GB ฟรีของ DO) */
+  FILE_STORAGE_CAP_GB?: string;
   AI_MOCK?: string;
   /** แอดมิน AI (#esport-ai-admin): สวิตช์ "1" = เปิด (ต้องมี ANTHROPIC_API_KEY = Worker secret ที่ Kelvin วางเอง) · เพดาน USD/เดือน (ตัดที่ 90%) · คำถาม/คน/วัน · เก็บบทสนทนากี่วัน */
   AI_ADMIN_ENABLED?: string;

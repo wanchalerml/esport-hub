@@ -1,6 +1,6 @@
 /** #arena-wa-mode: ?app=superapp = ธีม Arena + หน้าแรกแชทแบบ WhatsApp (DM + กลุ่ม) · ไม่มี ?app = เว็บเดิมทุกอย่าง */
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
+import { chromium, expect, test, type Page } from "@playwright/test";
 
 const STATE = ".e2e/state";
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string };
@@ -97,4 +97,67 @@ test("ข้อ 2: ติ๊ก ส่งแล้ว → ถึงแล้ว 
   await expect(web.locator(".msg", { hasText: t2 }).locator("[data-tick]")).toHaveAttribute("data-tick", "sent");
   await ca.close();
   await cb.close();
+});
+
+test("ข้อ 3: โหมด Super Apps — ข้อความเสียง (กดค้างอัด · เลื่อนซ้ายยกเลิก) + รูปย่อฝั่งเครื่อง ≤ 1 MB เก็บใน DO (ไม่ใช้ R2) + ไฟล์ชนิดต้องห้ามถูกปฏิเสธ", async ({ browserName }) => {
+  test.skip(browserName !== "chromium", "ไมค์จำลอง — Chromium");
+  const room = `/c/${encodeURIComponent((JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { qualityDm: string }).qualityDm)}`;
+  const br = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+  const ctx = await br.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: VIEW, storageState: `${STATE}/qa.json`, permissions: ["microphone"], baseURL: "https://localhost:8790" });
+  await ctx.addInitScript(() => {
+    try {
+      localStorage.setItem("mic-explained", "1");
+    } catch {
+      // ไม่มี storage
+    }
+  });
+  const p = await ctx.newPage();
+  await p.goto(`${room}?app=superapp`);
+  await p.waitForSelector(".composer textarea");
+  await p.waitForFunction(() => !document.querySelector(".composer p.help")?.textContent?.startsWith("…"));
+  expect(await p.evaluate(() => document.documentElement.classList.contains("wa-mode"))).toBe(true);
+  const voices = () => p.locator(".msg.mine .voice-bubble").count();
+  const hold = async (pg: Page, ms: number, dx = 0) => {
+    const box = (await pg.locator(".mic-btn").boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await pg.mouse.move(x, y);
+    await pg.mouse.down();
+    await pg.waitForTimeout(ms);
+    if (dx) await pg.mouse.move(x + dx, y, { steps: 8 });
+    await pg.mouse.up();
+  };
+  // เสียง: กดค้าง → ส่ง · เลื่อนซ้าย → ยกเลิก
+  const v0 = await voices();
+  await hold(p, 1800);
+  await expect.poll(voices, { timeout: 8000 }).toBe(v0 + 1);
+  await hold(p, 1500, -140);
+  await p.waitForTimeout(1500);
+  expect(await voices()).toBe(v0 + 1);
+  // รูปใหญ่ 3000x2000 PNG → ย่อฝั่งเครื่อง ≤ 1280px ≤ 1 MB · เก็บที่สำรอง (DO) ไม่ใช่ R2
+  const png = Buffer.from(
+    await p.evaluate(() => {
+      const c = document.createElement("canvas");
+      [c.width, c.height] = [3000, 2000];
+      const g = c.getContext("2d")!;
+      for (let i = 0; i < 400; i++) {
+        g.fillStyle = `hsl(${i * 7},80%,50%)`;
+        g.fillRect((i * 97) % 3000, (i * 53) % 2000, 300, 200);
+      }
+      return c.toDataURL("image/png").split(",")[1];
+    }),
+    "base64",
+  );
+  const imgs0 = await p.locator(".msg.mine img.att").count();
+  const up = p.waitForResponse((r) => r.url().includes("/api/upload"));
+  await p.locator('input[type=file][accept^="image/"]').setInputFiles({ name: "big.png", mimeType: "image/png", buffer: png });
+  const res = await up;
+  expect(res.status()).toBe(201);
+  expect(((await res.json()) as { storage: string }).storage).toBe("fallback");
+  expect(Number(res.request().headers()["content-length"] ?? (res.request().postDataBuffer()?.length ?? 0))).toBeLessThanOrEqual(1024 * 1024);
+  await expect.poll(() => p.locator(".msg.mine img.att").count(), { timeout: 8000 }).toBe(imgs0 + 1);
+  // ชนิดต้องห้าม: exe ปลอมเป็น pdf
+  await p.locator("[data-testid=file-input]").setInputFiles({ name: "x.pdf", mimeType: "application/pdf", buffer: Buffer.from([0x4d, 0x5a, 0x90, 0, 3, 0, 0, 0]) });
+  await expect(p.locator(".composer p.help")).toContainText("ส่งไม่ได้", { timeout: 8000 });
+  await p.screenshot({ path: "docs/review/wa-mode/media-384.png" });
+  await br.close();
 });

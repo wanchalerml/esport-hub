@@ -333,6 +333,7 @@ export const u = {
     file_type_not_allowed: "ไฟล์ชนิดนี้ส่งไม่ได้ (รับ PDF, TXT, CSV, Word, Excel, PowerPoint, MP3, M4A · ไม่รับไฟล์มีมาโคร/สคริปต์/zip)",
     file_too_large: "ไฟล์ใหญ่เกินกำหนด",
     file_daily_limit: "วันนี้ส่งไฟล์ครบโควตาแล้ว ลองใหม่พรุ่งนี้",
+    storage_full: "พื้นที่เก็บไฟล์เต็มชั่วคราว ส่งเป็นข้อความแทนก่อน",
     files_disabled: "ห้องนี้ปิดการแนบไฟล์",
     new_account_files: "บัญชีใหม่ (ไม่ถึง 24 ชม.) ยังส่งไฟล์ไม่ได้",
     file_hidden: "ไฟล์นี้ถูกซ่อน",

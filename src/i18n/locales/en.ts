@@ -332,6 +332,7 @@ export const u: UI = {
     file_type_not_allowed: "This file type isn't allowed (PDF, TXT, CSV, Word, Excel, PowerPoint, MP3, M4A only; no macros, scripts or archives)",
     file_too_large: "File is too large",
     file_daily_limit: "Daily file limit reached. Try again tomorrow",
+    storage_full: "File storage is full for now. Please send text instead",
     files_disabled: "File attachments are off in this channel",
     new_account_files: "New accounts (under 24 h) can't send files yet",
     file_hidden: "This file is hidden",

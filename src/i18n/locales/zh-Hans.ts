@@ -334,6 +334,7 @@ export const u: UI = {
     file_type_not_allowed: "不允许此文件类型（仅限 PDF、TXT、CSV、Word、Excel、PowerPoint、MP3、M4A；不接受宏、脚本或压缩包）",
     file_too_large: "文件过大",
     file_daily_limit: "已达今日文件上限，请明天再试",
+    storage_full: "文件存储空间暂时已满，请先发送文字",
     files_disabled: "此频道已关闭文件附件",
     new_account_files: "新账号（不足 24 小时）暂不能发送文件",
     file_hidden: "此文件已隐藏",
