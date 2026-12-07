@@ -51,7 +51,7 @@ import { markRead, unreadRooms } from "./services/rooms";
 import * as S from "./services/servers";
 import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
 import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
-import { preflight, withSecurity } from "./security";
+import { allowedOrigin, preflight, withSecurity } from "./security";
 import * as PS from "./services/profile-settings";
 import * as Push from "./services/push";
 import * as Files from "./services/files";
@@ -338,9 +338,11 @@ on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
 });
 // #esport-discordlike PR-A: แจ้งเตือน push
 on("GET", "/api/push", async (st) => json(await Push.pushStatus(st.ctx)));
-on("POST", "/api/push/subscriptions", async (st, req) => json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req))));
+on("POST", "/api/push/subscriptions", async (st, req, _p, env) =>
+  json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req), Push.pushOrigin(env, req.headers.get("Origin"), allowedOrigin(env, req)))),
+);
 on("DELETE", "/api/push/subscriptions", async (st, req) => json(await Push.unsubscribe(st.ctx, String((await body<{ endpoint: string }>(req)).endpoint ?? ""))));
-on("PUT", "/api/push/prefs", async (st, req) => json(await Push.setHideContent(st.ctx, !!(await body<{ hide_content: boolean }>(req)).hide_content)));
+on("PUT", "/api/push/prefs", async (st, req) => json(await Push.setPrefs(st.ctx, await body<{ hide_content?: boolean; calls?: boolean; msgs?: boolean }>(req))));
 // ───────── แชทแอดมิน AI (#esport-ai-admin) ─────────
 on("GET", "/api/support", async (st) => json(await Support.mySupport(st.ctx)));
 on("POST", "/api/support/notice", async (st) => json(await Support.ackNotice(st.ctx)));
@@ -701,7 +703,7 @@ async function hubSocket(st: RequestState, req: Request, env: Env): Promise<Resp
   if (!(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "forbidden" }, 403);
   // เปิดแอป = ข้อความที่รออยู่ "ถึงแล้ว" (ติ๊กสองอันสีเทา · #arena-wa-mode ข้อ 2) — ใช้เห็นล่าสุดตัวเดิม ≤ 1 ครั้ง/5 นาที
   await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {});
-  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId });
+  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-away": new URL(req.url).searchParams.get("away") === "1" ? "1" : "0" });
   return hubOf(env, st.ctx.userId).fetch(new Request("https://do/hub", { headers }));
 }
 
@@ -714,7 +716,8 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
   if (!a || !(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "room_forbidden" }, 403);
   const hidden = await PS.hidesOnline(st.ctx.db, st.ctx.userId);
   await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {}); // เห็นล่าสุด (≤ 1 ครั้ง/5 นาที · ช่วงย้าย D1 ข้าม)
-  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0", "x-eh-hidden": hidden ? "1" : "0" });
+  const away = new URL(req.url).searchParams.get("away") === "1" ? "1" : "0"; // เปิด socket ตอนหน้าซ่อน (#arena-call-push)
+  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0", "x-eh-hidden": hidden ? "1" : "0", "x-eh-away": away });
   return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
 }
 
