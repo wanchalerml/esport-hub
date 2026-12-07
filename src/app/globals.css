@@ -645,3 +645,13 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .asst-call-bar .ibtn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; border: 0; }
 .asst-call-bar .ibtn[aria-pressed="true"] { background: #fff; color: #0b0f1f; }
 .asst-call-bar .asst-call-end { background: #e53935; }
+
+/* ═══ โหมด Arena Super Apps (#arena-wa-mode) — เปิดด้วย ?app=superapp เท่านั้น · ธีม Arena มืดเสมอ ═══ */
+html.wa-mode { --bg: #181818; --fg: #f2f2f3; --muted: #a4a4aa; --card: #242426; --line: #333336; --accent: #ef6617; --accent-fg: #ffffff; color-scheme: dark;
+  --neon: #ff8a3d; --neon-2: #ef6617; --glass: rgba(239, 102, 23, .12); --glass-line: rgba(239, 102, 23, .4);
+  --grad: linear-gradient(135deg, #ff8a3d 0%, #ef6617 100%); --glow: 0 0 0 1px rgba(239, 102, 23, .55), 0 0 12px rgba(239, 102, 23, .4); }
+/* แชทเป็นหลักแบบ WhatsApp: ซ่อนแท็บเซิร์ฟเวอร์/เกม (ยังเข้าได้จากลิงก์) */
+html.wa-mode .tab-servers, html.wa-mode .tab-games { display: none; }
+/* หน้าแรกแชท = DM + กลุ่มที่เป็นสมาชิก (ห้องเซิร์ฟเวอร์อยู่แท็บเซิร์ฟเวอร์ของเว็บปกติ) */
+html.wa-mode .chatrow[data-kind="channel"] { display: none; }
+html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg); }
