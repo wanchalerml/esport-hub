@@ -71,15 +71,21 @@ export class UserHub extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ away: request.headers.get("x-eh-away") === "1", at: Date.now() });
     server.send(JSON.stringify({ t: "hello", seq: this.seq(), badge: this.badge() } satisfies HubServerMsg));
     return new Response(null, { status: 101, webSocket: client });
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    let m: { t?: string; after?: number };
+    let m: { t?: string; after?: number; hidden?: boolean };
     try {
       m = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
     } catch {
+      return;
+    }
+    // #arena-call-push: หน้าแอปซ่อน (จอดับ/สลับแอป) = ไม่นับว่า "เห็นอยู่" → สาย/ข้อความไป push แทน
+    if (m.t === "vis") {
+      ws.serializeAttachment({ away: !!m.hidden, at: Date.now() });
       return;
     }
     if (m.t === "sync") {
@@ -106,7 +112,7 @@ export class UserHub extends DurableObject<Env> {
     if (ev.t === "read") {
       // อ่านแล้วซ้ำ (ไม่มีอะไรค้าง) = ไม่ต้องส่ง event
       const had = this.sql.exec<{ n: number }>("SELECT n FROM unread WHERE room = ?", ev.room).toArray()[0]?.n ?? 0;
-      if (!had) return this.ctx.getWebSockets().length;
+      if (!had) return this.visible();
       this.sql.exec("DELETE FROM unread WHERE room = ?", ev.room);
     }
     this.sql.exec("INSERT INTO events (ev, at) VALUES (?, ?)", JSON.stringify(ev), Date.now());
@@ -121,7 +127,26 @@ export class UserHub extends DurableObject<Env> {
         // socket ปิดแล้ว
       }
     }
-    return sockets.length;
+    return this.visible();
+  }
+
+  /** จำนวนแท็บที่หน้าแสดงอยู่จริง (ไม่ซ่อน · ping ล่าสุดไม่เกิน 75 วิ) — 0 = ต้องส่ง push */
+  async visible(): Promise<number> {
+    const now = Date.now();
+    let n = 0;
+    for (const ws of this.ctx.getWebSockets()) {
+      const st = (ws.deserializeAttachment() ?? {}) as { away?: boolean; at?: number };
+      if (st.away) continue;
+      let ping = 0;
+      try {
+        ping = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+      } catch {
+        ping = 0;
+      }
+      if (now - Math.max(st.at ?? 0, ping) > 75_000) continue;
+      n++;
+    }
+    return n;
   }
 
   /** ออกจากระบบ/ถูกระงับ = ตัดทุกแท็บ */
