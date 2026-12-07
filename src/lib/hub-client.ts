@@ -6,6 +6,14 @@
  * - ไม่ได้ล็อกอิน (401/403) = เลิกต่อ · พลาดเยอะเกิน = event "resync" ให้หน้าโหลดข้อมูลใหม่
  */
 import type { Badge, HubEvent, HubServerMsg } from "@/realtime/user-hub";
+import { messageBlip } from "./ring";
+
+/** ข้อความเข้าห้องอื่นตอนเปิดแอปอยู่ = เสียงสั้น (#arena-call-push) · ห้องที่เปิดอยู่/ข้อความตัวเอง/ห้องปิดเสียง (count=false) ไม่ดัง */
+function blip(ev: HubEvent) {
+  if (ev.t !== "chat" || ev.mine || !ev.count || document.visibilityState !== "visible") return;
+  if (location.pathname === `/c/${encodeURIComponent(ev.room)}`) return;
+  messageBlip();
+}
 
 type Listener = (ev: HubEvent | { t: "resync" } | { t: "status"; connected: boolean } | { t: "badge"; badge: Badge }) => void;
 let badge: Badge = { total: 0, rooms: {} };
@@ -46,7 +54,7 @@ function setConnected(v: boolean) {
 function open() {
   clearTimeout(retry);
   if (stopped || (ws && ws.readyState <= WebSocket.OPEN)) return;
-  const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/hub`);
+  const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/hub${document.visibilityState === "hidden" ? "?away=1" : ""}`);
   ws = s;
   s.onopen = () => {
     delay = 1000;
@@ -70,6 +78,7 @@ function open() {
       setBadge(m.badge);
       if (m.seq <= seq) return;
       seq = m.seq;
+      blip(m.ev);
       emit(m.ev);
     } else if (m.t === "sync") {
       setBadge(m.badge);
@@ -109,7 +118,10 @@ function start() {
     .catch(() => open());
   const wake = () => {
     clearTimeout(sleepTimer);
-    if (document.visibilityState === "hidden") {
+    const hidden = document.visibilityState === "hidden";
+    // #arena-call-push: จอดับ/สลับแอป = บอก server ทันที → สายเข้า/ข้อความไปทาง push
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: "vis", hidden }));
+    if (hidden) {
       sleepTimer = setTimeout(() => ws?.close(1000, "background"), 60_000);
       return;
     }
