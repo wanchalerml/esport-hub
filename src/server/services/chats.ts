@@ -89,17 +89,33 @@ export async function isFollowing(ctx: Ctx, room: string): Promise<boolean> {
   return !!(await first(ctx.db, "SELECT 1 AS x FROM room_follows WHERE user_id = ? AND room = ?", ctx.userId, room));
 }
 
-/** สถานะอ่านของอีกฝ่ายใน DM 1:1 (ติ๊กอ่านแล้วแบบ WhatsApp) */
-export async function peerReadAt(ctx: Ctx, room: string): Promise<number | null> {
+/** ติ๊กอ่านแล้วเปิดทั้งสองฝั่งไหม (WhatsApp: ปิดฝั่งใดฝั่งหนึ่ง = ไม่มีติ๊กอ่านแล้วทั้งคู่) — ห้องที่ไม่ใช่ DM = true */
+export async function receiptsOn(db: D1Database, a: string, b: string): Promise<boolean> {
+  const r = await first<{ off: number }>(db, "SELECT count(*) AS off FROM profiles WHERE id IN (?, ?) AND read_receipts = 0", a, b);
+  return (r?.off ?? 0) === 0;
+}
+
+/** สถานะอ่าน/ถึงแล้วของอีกฝ่ายใน DM 1:1 (ติ๊กแบบ WhatsApp · #arena-wa-mode ข้อ 2)
+ *  readAt = null ถ้าฝั่งใดปิด "แสดงว่าอ่านแล้ว" · deliveredAt = เปิดแอปล่าสุด (เห็นล่าสุด ไม่ขึ้นกับสวิตช์ออนไลน์ เหมือน WhatsApp) หรืออ่านแล้ว */
+export async function peerTicks(ctx: Ctx, room: string): Promise<{ readAt: number | null; deliveredAt: number | null }> {
   const uid = await requireActive(ctx);
-  if (!room.startsWith("dm:")) return null;
-  const r = await first<{ last_read_at: number }>(
+  if (!room.startsWith("dm:")) return { readAt: null, deliveredAt: null };
+  const r = await first<{ last_read_at: number | null; seen: number | null; peer: string | null }>(
     ctx.db,
-    `SELECT max(rs.last_read_at) AS last_read_at FROM dm_members m JOIN read_states rs ON rs.user_id = m.user_id AND rs.room = ?2
+    `SELECT max(rs.last_read_at) AS last_read_at, max(p.last_seen_at) AS seen, max(m.user_id) AS peer
+     FROM dm_members m JOIN profiles p ON p.id = m.user_id LEFT JOIN read_states rs ON rs.user_id = m.user_id AND rs.room = ?2
      WHERE m.thread_id = ?3 AND m.user_id <> ?1`,
     uid,
     room,
     room.slice(3),
   );
-  return r?.last_read_at ?? null;
+  if (!r?.peer) return { readAt: null, deliveredAt: null };
+  const read = r.last_read_at ?? null;
+  const delivered = Math.max(read ?? 0, r.seen ?? 0) || null;
+  return { readAt: (await receiptsOn(ctx.db, uid, r.peer)) ? read : null, deliveredAt: delivered };
+}
+
+/** เดิม: เวลาอ่านของอีกฝ่าย (เคารพสวิตช์ "แสดงว่าอ่านแล้ว") */
+export async function peerReadAt(ctx: Ctx, room: string): Promise<number | null> {
+  return (await peerTicks(ctx, room)).readAt;
 }

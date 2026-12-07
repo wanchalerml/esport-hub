@@ -18,6 +18,7 @@ import { deliver, messageRecipients, PUSH_BUDGET, pushKeys } from "@/server/serv
 import { STT_SHARE, STT_USER_SECONDS, runWhisper, sttNeurons } from "@/server/translate/stt";
 import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
 import { hasPushDevice } from "@/server/services/presence";
+import { receiptsOn } from "@/server/services/chats";
 import { timeDb } from "@/server/timing";
 import { notifyUsers, notifyUsersEach, visibleTabs } from "@/server/hub";
 import { blockedHost, loadSafetyLists, maskProfanity } from "@/server/safety/filter";
@@ -236,8 +237,11 @@ export class ChatRoom extends DurableObject<Env> {
         case "read": {
           const at = Date.now();
           await this.markRead(st.userId, at);
-          // ติ๊กอ่านแล้ว (#esport-friends) — ส่งเฉพาะใน DM
-          if (this.room?.startsWith("dm:")) this.broadcast({ t: "read", user_id: st.userId, at });
+          // ติ๊กอ่านแล้ว (#esport-friends) — ส่งเฉพาะใน DM · ฝั่งใดปิด "แสดงว่าอ่านแล้ว" = ไม่ส่ง (#arena-wa-mode ข้อ 2)
+          if (this.room?.startsWith("dm:")) {
+            const peer = await this.dmPeer(st.userId);
+            if (!peer || (await receiptsOn(this.env.DB, st.userId, peer))) this.broadcast({ t: "read", user_id: st.userId, at });
+          }
           return;
         }
         case "send": {
@@ -919,6 +923,8 @@ export class ChatRoom extends DurableObject<Env> {
       else delete next[u];
     }
     this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('hub_seen', ?)", JSON.stringify(next));
+    // DM 1:1: อีกฝ่ายเปิดแอปอยู่ = "ถึงแล้ว" ทันที (ติ๊กสองอันสีเทา · #arena-wa-mode ข้อ 2)
+    if (kind === "dm" && ids.length === 1 && (seen.get(ids[0]) ?? 0) > 0) this.broadcast({ t: "delivered", user_id: ids[0], at });
   }
 
   /** คู่สนทนาของ DM 1:1 (null = ไม่ใช่ DM 1:1) */

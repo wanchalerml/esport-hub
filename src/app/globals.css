@@ -164,6 +164,7 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .msg:not(.mine) .bubble { border-top-left-radius: 4px; }
 .msg .stamp { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .msg .tick.read { color: #34b7f1; }
+.msg .tick.delivered { color: var(--muted); }
 .menu { position: relative; }
 .menu-pop { position: absolute; right: 0; top: 100%; z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
   min-width: 180px; display: flex; flex-direction: column; padding: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.2); }

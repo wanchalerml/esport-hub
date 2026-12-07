@@ -1,4 +1,5 @@
 "use client";
+import { useWaMode } from "@/lib/use-wa-mode";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
 import { L } from "@/components/L";
@@ -40,7 +41,7 @@ interface Props {
   back: string;
   packs: StickerPack[];
   /** DM 1:1 (#esport-friends): คู่สนทนา + เป็นเพื่อนไหม + เวลาที่อีกฝ่ายอ่านล่าสุด (ติ๊กอ่านแล้ว) */
-  peer?: { id: string; isFriend: boolean; readAt: number | null; iBlocked: boolean; lastSeen?: number | null } | null;
+  peer?: { id: string; isFriend: boolean; readAt: number | null; deliveredAt?: number | null; iBlocked: boolean; lastSeen?: number | null } | null;
   /** ห้องเซิร์ฟเวอร์ที่ปักไว้ในรายการแชท */
   following?: boolean;
   /** ปิดแจ้งเตือนแชทนี้ (#esport-discordlike PR-A) */
@@ -112,6 +113,9 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   useEffect(() => setAutoTr(readRoomAuto(info.room)), [info.room]);
   const [muted, setMuted] = useState(!!mutedInit);
   const [peerRead, setPeerRead] = useState(peer?.readAt ?? 0);
+  // ถึงแล้ว (ติ๊กสองอันสีเทา) — แสดงเฉพาะโหมด Super Apps (#arena-wa-mode ข้อ 2) · เว็บเดิม = ✓ / ✓✓ อ่านแล้ว เหมือนเดิม
+  const [peerDelivered, setPeerDelivered] = useState(peer?.deliveredAt ?? 0);
+  const wa = useWaMode();
   const [menu, setMenu] = useState(false);
   const [pinned, setPinned] = useState(!!following);
   const oneToOne = info.kind === "dm" && !info.isGroup;
@@ -302,6 +306,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         } else if (m.t === "presence") setOnline(m.online);
         else if (m.t === "read") {
           if (m.user_id !== me) setPeerRead((x) => Math.max(x, m.at));
+        } else if (m.t === "delivered") {
+          if (m.user_id !== me) setPeerDelivered((x) => Math.max(x, m.at));
         }
         else if (m.t === "typing") {
           setTyping(m.user_id);
@@ -753,10 +759,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                   {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   {m.edited_at && !m.deleted_at && ` · ${u.edited}`}
                   {mine && oneToOne && !m.deleted_at && (
-                    <span className={m.created_at <= peerRead ? "tick read" : "tick"} aria-label={m.created_at <= peerRead ? u.msgRead : u.msgSent} title={m.created_at <= peerRead ? u.msgRead : u.msgSent}>
-                      {" "}
-                      {m.created_at <= peerRead ? "✓✓" : "✓"}
-                    </span>
+                    <Tick u={u} state={m.created_at <= peerRead ? "read" : wa && m.created_at <= peerDelivered ? "delivered" : "sent"} />
                   )}
                 </div>
                 {selected === m.id && !m.deleted_at && (
@@ -911,5 +914,16 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         </div>
       </aside>
     </div>
+  );
+}
+
+/** ติ๊กแบบ WhatsApp: ✓ ส่งแล้ว · ✓✓ ถึงแล้ว (เทา) · ✓✓ อ่านแล้ว (สี) */
+function Tick({ u, state }: { u: UI; state: "sent" | "delivered" | "read" }) {
+  const label = state === "read" ? u.msgRead : state === "delivered" ? u.msgDelivered : u.msgSent;
+  return (
+    <span className={state === "sent" ? "tick" : `tick ${state}`} data-tick={state} aria-label={label} title={label}>
+      {" "}
+      {state === "sent" ? "✓" : "✓✓"}
+    </span>
   );
 }

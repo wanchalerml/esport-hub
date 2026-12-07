@@ -47,7 +47,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
     const [s, policy, blocks] = await Promise.all([myProfileSettings(ctx), myFriendPolicy(ctx), listMyBlocks(ctx)]);
     body = (
       <>
-        <PrivacyForm u={u} initial={{ profile_visibility: s.profile_visibility, show_online: s.show_online, show_playing: s.show_playing, minor: s.minor }} />
+        <PrivacyForm u={u} initial={{ profile_visibility: s.profile_visibility, show_online: s.show_online, show_playing: s.show_playing, read_receipts: s.read_receipts, minor: s.minor }} />
         <SettingsClient u={u} t={t} me={meLite} zones={[]} blocks={blocks} reports={[]} show={["dm"]} />
         <section className="card stack" style={{ marginTop: 12 }}>
           <FriendPolicy u={u} initial={policy} />

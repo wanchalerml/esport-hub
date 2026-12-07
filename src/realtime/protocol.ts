@@ -85,6 +85,7 @@ export type ServerMsg =
   | { t: "update"; message: Message }
   | { t: "typing"; user_id: string }
   | { t: "read"; user_id: string; at: number }
+  | { t: "delivered"; user_id: string; at: number }
   | { t: "presence"; online: string[] }
   | { t: "ack"; nonce?: string; id: string }
   | { t: "error"; code: string; nonce?: string }
