@@ -1,5 +1,6 @@
 import { AppShell } from "@/components/AppShell";
 import { InstallBanner } from "@/components/Install";
+import { PushPrompt } from "@/components/PushPrompt";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listChats } from "@/server/services/chats";
@@ -26,6 +27,7 @@ export default async function HomePage() {
       }
     >
       <InstallBanner u={u} />
+      <PushPrompt u={u} />
       <ChatList u={u} chats={chats} />
     </AppShell>
   );

@@ -248,7 +248,9 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     let asleep = false;
     const open = () => {
       clearTimeout(retry);
-      const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/rt/${encodeURIComponent(info.room)}`);
+      // หน้าซ่อนอยู่ตอนต่อ (#arena-call-push) = บอก server ว่า "ไม่ได้ดูห้อง" → สาย/ข้อความไป push
+      const away = document.visibilityState === "hidden" ? "?away=1" : "";
+      const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/rt/${encodeURIComponent(info.room)}${away}`);
       ws.current = s;
       s.onopen = () => {
         setStatus("");
@@ -314,7 +316,10 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     open();
     const vis = () => {
       clearTimeout(sleepTimer);
-      if (document.visibilityState === "hidden") {
+      const hidden = document.visibilityState === "hidden";
+      // จอดับ/สลับแอป → บอก server ทันที (ไม่ต้องรอ socket ปิด 60–75 วิ) · กลับมา = นับว่าดูห้องอีกครั้ง
+      if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify({ t: "vis", hidden }));
+      if (hidden) {
         sleepTimer = setTimeout(() => {
           asleep = true;
           clearInterval(pinger);
