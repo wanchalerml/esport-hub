@@ -78,6 +78,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   // แชร์จอ (#esport-screenshare): 720p/15fps + เสียงจากแท็บ/จอถ้าเบราว์เซอร์ให้ · มือถือส่วนใหญ่ไม่มี getDisplayMedia
   const [sharing, setSharing] = useState(false);
   const [remoteVideoOn, setRemoteVideoOn] = useState(false);
+  /** อีกฝั่งปิดกล้อง (สัญญาณ cam) หรือภาพหยุดส่ง (track mute) → โชว์รูป/ชื่อแทนกรอบดำ */
+  const [remoteCamOff, setRemoteCamOff] = useState(false);
+  const [remoteMuted, setRemoteMuted] = useState(false);
   const shareTracks = useRef<MediaStreamTrack[]>([]);
   const camBefore = useRef<MediaStreamTrack | null>(null);
   const uiTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -149,6 +152,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       shareTracks.current = [];
       setSharing(false);
       setRemoteVideoOn(false);
+      setRemoteCamOff(false);
+      setRemoteMuted(false);
       statsTimer.current = null;
       uiTimer.current = null;
       await report();
@@ -167,13 +172,22 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     [report],
   );
 
+  /** #esport-video-pip-bug: กรอบเล็ก (ภาพตัวเอง) ต้องได้ stream ทุกครั้งที่ element mount — เดิมตั้งครั้งเดียวใน getMedia ซึ่งฝั่งโทรออกยังไม่มี element = กรอบดำ */
+  const bindLocal = (el: HTMLVideoElement | null) => {
+    localVideo.current = el;
+    if (!el || !local.current || el.srcObject === local.current) return;
+    el.srcObject = local.current;
+    void el.play().catch(() => {});
+  };
+
   const getMedia = async (withVideo: boolean) => {
     saver.current = dataSaverOn();
     // เริ่มที่ 360p (ยังไม่รู้เส้นทาง) → ต่อตรง P2P ได้ค่อยขยับขึ้น 720p
     const c = videoCaps({ relay: true, saver: saver.current });
     const cfg = withVideo ? { width: { ideal: c.width }, height: { ideal: c.height }, frameRate: { ideal: c.frameRate } } : false;
     local.current = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: cfg });
-    if (localVideo.current) localVideo.current.srcObject = local.current;
+    // ผู้โทรเรียกตอนยังไม่มีจอสาย (phase idle) → <video> เล็กยังไม่ mount · ผูกซ้ำใน ref ตอน mount (bindLocal)
+    bindLocal(localVideo.current);
     // เสียงออก: โทรเสียง = ลำโพงหู · วิดีโอ = ลำโพง (เครื่องที่สลับได้) — หลังได้สิทธิ์ไมค์ ชื่ออุปกรณ์จึงอ่านได้
     await startOutput(withVideo).catch(() => {});
   };
@@ -200,7 +214,10 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     p.ontrack = (e) => {
       if (e.track.kind === "video") {
         setRemoteVideoOn(true);
+        setRemoteMuted(e.track.muted);
         e.track.onended = () => setRemoteVideoOn(false);
+        e.track.onmute = () => setRemoteMuted(true);
+        e.track.onunmute = () => setRemoteMuted(false);
       }
       if (remoteVideo.current) remoteVideo.current.srcObject = e.streams[0] ?? new MediaStream([e.track]);
     };
@@ -234,6 +251,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const onSignal = useCallback(async (data: CallSignal) => {
     const p = pc.current;
     if (!p) return;
+    if (data.cam) setRemoteCamOff(data.cam === "off");
     if (data.sdp) {
       await p.setRemoteDescription(data.sdp);
       for (const c of pending.current) await p.addIceCandidate(c).catch(() => {});
@@ -445,6 +463,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const live = phase !== "idle";
   useEffect(() => (live ? attachOutput(remoteVideo.current) : undefined), [live]);
 
+  const showRemote = (video || remoteVideoOn) && phase === "active" && !remoteCamOff && !remoteMuted;
+
   if (phase === "idle") return note ? <p className="help" style={{ margin: "4px 16px" }} onClick={() => setNote(null)}>{note}</p> : null;
 
   return (
@@ -456,15 +476,21 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         playsInline
         title={u.fullscreen}
         onClick={(e) => void e.currentTarget.requestFullscreen?.().catch(() => {})}
-        style={{ display: (video || remoteVideoOn) && phase === "active" ? "block" : "none" }}
+        data-testid="call-remote"
+        style={{ display: showRemote ? "block" : "none" }}
       />
-      {!((video || remoteVideoOn) && phase === "active") && (
+      {!showRemote && (
         <div className="call-center">
           <Avatar name={peerName} size={96} />
           <h2>{peerName}</h2>
         </div>
       )}
-      {video && <video ref={localVideo} className="call-local" autoPlay playsInline muted />}
+      {video && (
+        <div className="call-local" data-testid="call-local" data-off={camOff ? "1" : undefined}>
+          <video ref={bindLocal} autoPlay playsInline muted style={{ visibility: camOff ? "hidden" : undefined }} />
+          {camOff && <Icon name="video-off" />}
+        </div>
+      )}
       <div className="call-bottom">
       <p className="call-status">
         {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
@@ -521,6 +547,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
                 onClick={() => {
                   const v = local.current?.getVideoTracks()[0];
                   if (v) v.enabled = camOff;
+                  sendWs({ t: "call", action: "signal", callId: callId.current, data: { cam: camOff ? "on" : "off" } });
                   setCamOff(!camOff);
                 }}
               >

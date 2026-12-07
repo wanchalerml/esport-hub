@@ -100,7 +100,9 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
   align-items: center; justify-content: center; }
 .call-remote { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
 .call-local { position: absolute; right: 12px; top: 12px; width: 96px; height: 128px; object-fit: cover; border-radius: 10px;
-  border: 2px solid rgba(255,255,255,.6); background: #222; z-index: 2; }
+  border: 2px solid rgba(255,255,255,.6); background: #222; z-index: 2; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.8); }
+.call-local video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .call-center { text-align: center; z-index: 1; }
 .call-center h2 { margin: 12px 0 0; }
 .call-status { position: absolute; bottom: 120px; left: 0; right: 0; text-align: center; z-index: 2; font-size: 14px;
