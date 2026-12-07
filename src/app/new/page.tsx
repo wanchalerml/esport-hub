@@ -22,7 +22,7 @@ export default async function NewChatPage() {
           <span className="avatar-icon" aria-hidden><Icon name="scan-qr-code" size={20} /></span>
           <strong className="grow">{u.scanQr}</strong>
         </L>
-        <L href="/friends/add" className="chatrow wa-big" data-testid="wa-myqr">
+        <L href="/friends/add?do=qr" className="chatrow wa-big" data-testid="wa-myqr">
           <span className="avatar-icon" aria-hidden><Icon name="share" size={20} /></span>
           <span className="grow"><strong>{u.myQr} · {u.shareLink}</strong><span className="help" style={{ display: "block", margin: 0 }}>{u.myQrHint}</span></span>
         </L>
