@@ -185,7 +185,7 @@ self.addEventListener("push", (e) => {
   } catch (_) {
     d = {};
   }
-  const url = typeof d.url === "string" && d.url.startsWith("/") ? d.url : "/home";
+  const url = typeof d.url === "string" && (d.url.startsWith("/") || d.url.startsWith(self.location.origin + "/")) ? d.url : "/home";
   // สายเข้า (#esport-ring-groupcall): ค้างจนกด · สั่นแบบโทรเข้า · ปุ่มรับ/ปฏิเสธ (Android/คอม) · iPhone แสดงแจ้งเตือนปกติ
   const call = d.kind === "call";
   const opts = {
@@ -194,19 +194,29 @@ self.addEventListener("push", (e) => {
     renotify: d.kind !== "call_end",
     icon: "/icons/icon-192.png",
     badge: "/icons/icon-48.png",
-    data: { url, kind: d.kind || null },
+    data: { url, kind: d.kind || null, call: d.call && typeof d.call.id === "string" ? { room: String(d.call.room), id: d.call.id } : null },
   };
+  // #arena-call-push: สายเข้าส่งซ้ำทุก ~5 วิ (tag call-<id> เดิม + renotify = สั่น/ดังทุกครั้ง) จนรับ/ปฏิเสธ/วาง → แทนที่ด้วย "สายที่ไม่ได้รับ"
   if (call) {
     opts.requireInteraction = true;
     opts.vibrate = [600, 300, 600, 300, 600, 300, 600, 300, 600];
+    const a = d.actions || {};
     opts.actions = [
-      { action: "answer", title: "✅" },
-      { action: "decline", title: "❌" },
+      { action: "answer", title: a.answer || "✅" },
+      { action: "decline", title: a.decline || "❌" },
     ];
   }
   if (d.kind === "call_end") opts.silent = true;
   e.waitUntil(
     (async () => {
+      // รับสายแล้ว + เปิดแอปอยู่ = แค่ปิดแจ้งเตือนสายเข้า (ไม่ต้องโชว์ใหม่)
+      if (d.kind === "call_end" && d.ended === "answered") {
+        const focused = (await self.clients.matchAll({ type: "window" })).some((w) => w.visibilityState === "visible");
+        if (focused) {
+          for (const n of await self.registration.getNotifications({ tag: opts.tag })) n.close();
+          return;
+        }
+      }
       // ข้อความ (#esport-app-badge): รวมแจ้งเตือนต่อแชท "(3) …" แทนที่ของเดิม · เลขบนไอคอน +1 ต่อจากค่าที่แอปบอกไว้ล่าสุด
       if (!d.kind) {
         const prev = (await self.registration.getNotifications({ tag: opts.tag })).find((n) => n.data && n.data.count);
@@ -259,8 +269,12 @@ self.addEventListener("message", (e) => {
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  // ปฏิเสธจากแจ้งเตือน = ปิดเฉย ๆ (คนโทรจะเห็น "ไม่มีผู้รับ" เมื่อหมดเวลา) · กดตัวแจ้งเตือน/รับ = เปิดห้องแล้วรับสายทันที (?answer=)
-  if (e.action === "decline") return;
+  // ปฏิเสธจากแจ้งเตือน = บอกเซิร์ฟเวอร์จริง (คนโทรเห็นว่าปฏิเสธ · หยุดส่งซ้ำ) · กดตัวแจ้งเตือน/รับ = เปิดห้องแล้วรับสายทันที (?answer=)
+  if (e.action === "decline") {
+    const c = e.notification.data && e.notification.data.call;
+    if (c) e.waitUntil(declineCall(c).catch(() => {}));
+    return;
+  }
   const url = (e.notification.data && e.notification.data.url) || "/home";
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
@@ -274,3 +288,15 @@ self.addEventListener("notificationclick", (e) => {
     }),
   );
 });
+
+// ปฏิเสธสายจากแจ้งเตือน (#arena-call-push): ขอ csrf ของ session ก่อน (SW อ่าน cookie ไม่ได้) แล้วเรียก API เดียวกับจอสายเข้า
+async function declineCall(c) {
+  const s = await (await fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" })).json();
+  if (!s || !s.csrf) return;
+  await fetch("/api/calls/decline", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "x-csrf-token": s.csrf },
+    body: JSON.stringify({ room: c.room, callId: c.id }),
+  });
+}

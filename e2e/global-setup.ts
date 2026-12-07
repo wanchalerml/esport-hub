@@ -83,6 +83,13 @@ export default async function setup() {
   const speakerDm = `dm:${(await api(sa, "/api/dms", { user_id: sbId })).id}`;
   const speakerGroup = `dm:${(await api(sa, "/api/dms/group", { user_ids: [sbId, scId], name: "Speakers" })).id}`;
   for (const [x, n] of [[sa, "sa"], [sb, "sb"], [sc, "sc"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // คู่แยกสำหรับเสียงข้อความในแอป (#arena-call-push)
+  const pa = await signup(b, "e2e_pa", "PA");
+  const pb = await signup(b, "e2e_pb", "PB");
+  await api(pb, "/api/friends/requests", { token: (await api(pa, "/api/friends", null, "GET")).link.token });
+  for (const r of (await api(pa, "/api/friends", null, "GET")).requests.incoming) await api(pa, `/api/friends/requests/${r.request_id}/accept`, {});
+  const pushDm = `dm:${(await api(pa, "/api/dms", { user_id: (await api(pb, "/api/me", null, "GET")).id })).id}`;
+  for (const [x, n] of [[pa, "pa"], [pb, "pb"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
@@ -105,6 +112,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, callDm, qualityDm, speakerDm, speakerGroup, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }
