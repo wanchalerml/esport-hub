@@ -12,9 +12,11 @@ import { sha256 } from "./crypto";
 import { EMAIL_RE } from "./email";
 import { loginWithIdentity } from "./session";
 
-export function previewLoginEnabled(env: Pick<Env, "PREVIEW_LOGIN_SECRET" | "SITE_URL">, host: string): boolean {
-  const secret = env.PREVIEW_LOGIN_SECRET ?? "";
-  if (secret.length < 24) return false;
+/** secret ที่ยอม (≥ 24 ตัว): PREVIEW_LOGIN_SECRET (Kelvin) · EVAL_LOGIN_SECRET (workflow วัดผล สุ่มต่อรอบ) */
+const secretsOf = (env: Pick<Env, "PREVIEW_LOGIN_SECRET" | "EVAL_LOGIN_SECRET">) => [env.PREVIEW_LOGIN_SECRET, env.EVAL_LOGIN_SECRET].filter((s): s is string => (s ?? "").length >= 24);
+
+export function previewLoginEnabled(env: Pick<Env, "PREVIEW_LOGIN_SECRET" | "EVAL_LOGIN_SECRET" | "SITE_URL">, host: string): boolean {
+  if (!secretsOf(env).length) return false;
   if ((env.SITE_URL ?? "").includes("aaiixz.com")) return false;
   const h = host.toLowerCase().split(":")[0];
   if (h.endsWith("aaiixz.com")) return false;
@@ -25,10 +27,15 @@ export async function previewLogin(ctx: Ctx, req: Request, input: { email?: unkn
   if (!previewLoginEnabled(ctx.env, new URL(req.url).host)) throw notFound();
   const email = String(input.email ?? "").trim().toLowerCase();
   if (!EMAIL_RE.test(email)) throw invalid("invalid_email");
-  const [a, b] = await Promise.all([sha256(String(input.secret ?? "")), sha256(ctx.env.PREVIEW_LOGIN_SECRET ?? "")]);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  if (diff !== 0) throw forbidden("preview_login_denied");
+  const a = await sha256(String(input.secret ?? ""));
+  let ok = false;
+  for (const s of secretsOf(ctx.env)) {
+    const b = await sha256(s);
+    let diff = a.length ^ b.length;
+    for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    ok ||= diff === 0;
+  }
+  if (!ok) throw forbidden("preview_login_denied");
   const userId = await loginWithIdentity(ctx, { provider: "email", email, emailVerified: true });
   await audit({ ...ctx, userId }, "preview_login", { email });
   return userId;

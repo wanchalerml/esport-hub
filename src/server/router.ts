@@ -158,7 +158,8 @@ on("GET", "/api/auth/email/verify", async (st, req) => {
   }
 });
 // ล็อกอินทดสอบเฉพาะ preview (ไม่มี OAuth/Resend) — ปิดเสมอบน arena.aaiixz.com
-on("GET", "/api/auth/preview-login", async (st, req) => json({ enabled: previewLoginEnabled(st.ctx.env, new URL(req.url).host) }));
+// build = commit ที่ deploy อยู่ (workflow วัดผลรอให้ preview เป็น commit ของตัวเองก่อนเริ่ม)
+on("GET", "/api/auth/preview-login", async (st, req) => json({ enabled: previewLoginEnabled(st.ctx.env, new URL(req.url).host), build: process.env.NEXT_PUBLIC_BUILD_ID ?? null }));
 on("POST", "/api/auth/preview-login", async (st, req) => {
   const b = await body<{ email?: string; secret?: string; next?: string }>(req);
   const userId = await previewLogin(st.ctx, req, b);

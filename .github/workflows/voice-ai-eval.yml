@@ -1,0 +1,89 @@
+# วัดผลถอดเสียง + ผู้ช่วย AI กับ preview จริง (#esport-voice-ai-quality) — ไม่อยู่ใน CI ทุก PR
+# - รันเมื่อกดเอง (workflow_dispatch) หรือ push branch claude/voice-* (ก่อน workflow นี้เข้า main จะกดเองไม่ได้)
+# - ใช้ Workers AI + Claude จริงของ preview (esport-hub-preview) · กินโควตาฟรี Workers AI ของบัญชี (~1,500 neurons/รอบ) + Claude ≈ $0.5/รอบ
+# - ล็อกอินด้วย EVAL_LOGIN_SECRET ที่สุ่มใหม่ทุกรอบ แล้วลบทิ้งเมื่อจบ (ไม่แตะ PREVIEW_LOGIN_SECRET ของ Kelvin · production ปิด preview login เสมอ)
+# - เสียง: FLEURS (CC-BY-4.0) โหลดบน runner + เสียงรบกวนสังเคราะห์ · ไม่มีเสียงผู้ใช้จริง
+# - ผลอยู่ใน job summary + log (บรรทัด EVAL_RESULT_B64) ให้แชท DEV ดึงไปให้คะแนน
+name: Voice/AI eval
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: "stt,assistant | stt | assistant"
+        default: "stt,assistant"
+      round:
+        description: "ป้ายรอบ เช่น baseline / r1"
+        default: "manual"
+  push:
+    branches: ["claude/voice-*"]
+    paths: ["eval/voice-ai/**", "src/server/translate/**", "src/server/ai/**", "src/server/services/support*.ts", "src/app/support/**", ".github/workflows/voice-ai-eval.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: voice-ai-eval
+  cancel-in-progress: false
+jobs:
+  eval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BASE: https://esport-hub-preview.wanchalerml7.workers.dev
+      WORKER: esport-hub-preview
+      PARTS: ${{ inputs.parts || 'stt,assistant' }}
+      ROUND: ${{ inputs.round || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: รอ preview เป็น commit นี้
+        run: |
+          want=${GITHUB_SHA:0:12}
+          for i in $(seq 1 100); do
+            got=$(curl -s "$BASE/api/auth/preview-login" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).build??"")}catch{console.log("")}})')
+            [ "$got" = "$want" ] && { echo "preview = $want"; exit 0; }
+            sleep 15
+          done
+          echo "::error::preview ไม่ใช่ commit $want (ได้ $got) — deploy preview ยังไม่เสร็จหรือมี branch อื่น deploy ทับ"; exit 1
+      - name: D1 ของ preview
+        run: node scripts/ci-wrangler-config.mjs
+      - name: ตั้ง EVAL_LOGIN_SECRET (สุ่มต่อรอบ)
+        run: |
+          S=$(openssl rand -hex 24)
+          echo "::add-mask::$S"
+          echo "EVAL_SECRET=$S" >> "$GITHUB_ENV"
+          printf '%s' "$S" | npx wrangler secret put EVAL_LOGIN_SECRET --name "$WORKER"
+          sleep 20
+      - name: ตัวนับก่อน
+        run: |
+          npx wrangler d1 execute DB --remote --json --command "SELECT (SELECT coalesce(sum(cost_micro),0) FROM ai_admin_usage_monthly) AS cost_micro, (SELECT coalesce(sum(neurons),0) FROM ai_usage_daily) AS neurons" > before.json
+          cat before.json
+      - name: เก็บ log ของ Worker ระหว่างรอบ
+        run: |
+          nohup npx wrangler tail "$WORKER" --format json > tail.jsonl 2> tail.err &
+          echo $! > tail.pid
+          sleep 10
+      - name: เตรียมเสียง (FLEURS + เสียงรบกวน)
+        if: contains(env.PARTS, 'stt')
+        run: python3 -I eval/voice-ai/prepare_audio.py "$RUNNER_TEMP/audio"
+      - name: วัดผล
+        run: |
+          mkdir -p out
+          node eval/voice-ai/run.mjs "$RUNNER_TEMP/audio" out | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: ตัวนับหลัง + สาเหตุ error จาก log
+        if: always()
+        run: |
+          kill "$(cat tail.pid)" 2>/dev/null || true
+          npx wrangler d1 execute DB --remote --json --command "SELECT (SELECT coalesce(sum(cost_micro),0) FROM ai_admin_usage_monthly) AS cost_micro, (SELECT coalesce(sum(neurons),0) FROM ai_usage_daily) AS neurons" > after.json || true
+          node eval/voice-ai/tail-summary.mjs tail.jsonl before.json after.json out | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: ลบ EVAL_LOGIN_SECRET
+        if: always()
+        run: yes | npx wrangler secret delete EVAL_LOGIN_SECRET --name "$WORKER" || true
+      - name: ผลแบบเต็ม (สำหรับแชท DEV)
+        if: always()
+        run: |
+          [ -f out/results.json ] || exit 0
+          gzip -9c out/results.json | base64 -w 4000 | sed 's/^/EVAL_RESULT_B64 /'
