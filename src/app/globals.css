@@ -585,6 +585,12 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .ai-chip { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 6px; background: #1F5BFF; color: #fff; }
 .support-room { display: flex; flex-direction: column; height: calc(var(--vvh, 100dvh) - 150px); min-height: 360px; margin: -8px -16px 0; }
 @media (min-width: 1024px) { .support-room { height: calc(var(--vvh, 100dvh) - 90px); } }
+/* #esport-ai-robot-face: ให้ flex แบ่งความสูงจริง (เดิมเดา -150px → ฟอนต์/หัวต่างเครื่องสูงขึ้นไม่กี่ px = ทั้งหน้าเลื่อนได้ หัวขยับ) */
+@supports selector(:has(a)) {
+  .app:has(.support-room) { height: var(--vvh, 100dvh); min-height: 0; }
+  .app:has(.support-room) .app-main { display: flex; flex-direction: column; min-height: 0; }
+  .app:has(.support-room) .support-room { flex: 1; height: auto; }
+}
 .support-room .msgs { gap: 2px; flex: 1; min-height: 0; }
 /* หัวหุ่นติดบนสุดของห้องแชทผู้ช่วย (นอกส่วนที่เลื่อน) · แชทพิมพ์ ~22% จอ · คุยสด ~32% จอ */
 .support-face { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 16px 6px; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); background: radial-gradient(ellipse at 50% 40%, rgba(31,91,255,.10), transparent 70%); }

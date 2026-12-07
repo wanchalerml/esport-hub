@@ -57,6 +57,8 @@ for (const [label, w, h, who] of [["384", 384, 830, "ton"], ["desktop", 1280, 90
   test(`แชทพิมพ์ ${label}: หัวติดบนจอหลังส่ง 20 ข้อความ + เลื่อนแชท · ไม่มีหัวเล็กซ้ำในฟอง · ตา think → talk → กลับ`, async () => {
     const { ctx, page } = await open(w, h, "/support", who);
     await faceOnScreen(page, 110);
+    // ทั้งหน้าไม่ล้นจอ (เดิมเดาความสูง -150px → CI ฟอนต์ต่าง ล้น 3px แล้วหัวเลื่อนตาม)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
     const before = (await page.locator('[data-testid="support-face"] .robot-face').boundingBox())!;
     const box = page.locator(".composer textarea");
     let sawThink = false;
