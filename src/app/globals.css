@@ -655,4 +655,9 @@ html.wa-mode { --bg: #181818; --fg: #f2f2f3; --muted: #a4a4aa; --card: #242426; 
 html.wa-mode .tab-servers, html.wa-mode .tab-games { display: none; }
 /* หน้าแรกแชท = DM + กลุ่มที่เป็นสมาชิก (ห้องเซิร์ฟเวอร์อยู่แท็บเซิร์ฟเวอร์ของเว็บปกติ) */
 html.wa-mode .chatrow[data-kind="channel"] { display: none; }
+.wa-only { display: none; }
+html.wa-mode .wa-only { display: block; }
+html.wa-mode .wa-hide { display: none; }
+html.wa-mode .wa-newchat { margin-bottom: 12px; }
+html.wa-mode .wa-newchat .wa-big .avatar-icon { background: var(--accent); color: var(--accent-fg); }
 html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg); }

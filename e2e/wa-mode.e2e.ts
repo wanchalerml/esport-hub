@@ -161,3 +161,30 @@ test("ข้อ 3: โหมด Super Apps — ข้อความเสีย
   await p.screenshot({ path: "docs/review/wa-mode/media-384.png" });
   await br.close();
 });
+
+test("แชทใหม่ (Kelvin ค): โหมด Super Apps = QR/ลิงก์เด่นสุด + ค้น @username · เว็บเดิมไม่เปลี่ยน", async ({ browser }) => {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: VIEW, storageState: `${STATE}/nok.json` });
+  const p = await ctx.newPage();
+  await p.goto("/new?app=superapp");
+  const box = p.getByTestId("wa-newchat");
+  await expect(box).toBeVisible();
+  // อยู่บนสุด: แถวแรกของหน้า = สแกน QR
+  const first = await p.locator(".chatrow:visible").first().getAttribute("data-testid");
+  expect(first).toBe("wa-scan");
+  await expect(p.getByTestId("wa-myqr")).toBeVisible();
+  await expect(p.locator('.chatrow.wa-hide[href="/friends/add"]')).toBeHidden();
+  expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await p.screenshot({ path: "docs/review/wa-mode/new-384.png" });
+  await p.getByTestId("wa-search").click();
+  await p.waitForURL(/\/friends\/add\?do=search/);
+  await expect(p.locator("input.search")).toBeFocused();
+  await p.goto("/new");
+  await p.getByTestId("wa-myqr").click();
+  await expect(p.locator(".qr, svg, canvas").first()).toBeVisible();
+  // เว็บเดิม: แท็บใหม่ไม่มีโหมด → ไม่มีกล่องนี้ · แถวเพิ่มเพื่อนเดิมอยู่
+  const p2 = await ctx.newPage();
+  await p2.goto("/new?app=web");
+  await expect(p2.getByTestId("wa-newchat")).toBeHidden();
+  await expect(p2.locator('.chatrow.wa-hide[href="/friends/add"]')).toBeVisible();
+  await ctx.close();
+});
