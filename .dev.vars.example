@@ -30,5 +30,5 @@ DEV_EMAIL_ECHO=1
 # PREVIEW_LOGIN_SECRET=<สุ่ม ≥24 ตัว>   (เฉพาะ preview/local · production ปิดเสมอ)
 # SIGNUP_PER_IP_DAY=10   (เพดานสร้างบัญชีใหม่ต่อ IP ต่อวัน)
 # ล็อกอินเดียวผ่าน shell (#arena-sso-routes · docs/sso-contract.md) — ไม่ตั้ง = /api/auth/sso/* ตอบ 404
-# SSO_SHARED_KEY=kid:base64url-32-bytes   (ช่วงหมุน: "ใหม่,เก่า")
-# SHELL_ORIGIN=https://app.aaiixz.com
+# SSO_SHARED_KEY=<ค่าเดียวกับ shell ≥32 ไบต์>   SSO_SHARED_KEY_PREV=<key ช่วงหมุน>
+# SHELL_ORIGIN=https://app.aaiixz.com   SHELL_ORIGINS=https://app.aaiixz.com

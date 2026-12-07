@@ -4,7 +4,7 @@
  */
 import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireRoom, requireUser, roomAccess, type ServerRole } from "./authz";
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
-import { SSO_COOKIE, clearSsoCookie, finishSso, ssoEnabled, ssoStateCookie, startSso } from "./auth/sso";
+import { SSO_COOKIE, clearSsoCookie, consumeSsoState, finishSso, ssoEnabled, ssoStateCookie, startSso } from "./auth/sso";
 import { consumeEmailToken, requestEmailLink } from "./auth/email";
 import { fromAcceptLanguage } from "@/i18n/dict";
 import { createSession, destroySession } from "./auth/session";
@@ -137,11 +137,14 @@ on("GET", "/api/auth/sso/start", async (st, req, _p, env) => {
 on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
   if (!ssoEnabled(env)) throw notFound();
   const q = new URL(req.url).searchParams;
+  // ลำดับตามสัญญา shell: ① state (ลบแถว + ล้าง cookie ทุกกรณี) ② error=unavailable ③–⑦ code → ล็อกอิน
   try {
-    if (!q.get("code") || !q.get("state")) throw invalid("sso_invalid");
-    const r = await finishSso(st.ctx, q.get("code")!, q.get("state")!, cookieValue(req, SSO_COOKIE));
+    const next = await consumeSsoState(st.ctx, q.get("state"), cookieValue(req, SSO_COOKIE));
+    if (q.get("error")) return redirect("/login", [clearSsoCookie()]);
+    if (!q.get("code")) throw invalid("sso_invalid");
+    const userId = await finishSso(st.ctx, q.get("code")!, q.get("state")!);
     await cleanupExpired(st.ctx);
-    const res = await afterLogin(st.ctx, r.userId, r.next, req);
+    const res = await afterLogin(st.ctx, userId, next, req);
     res.headers.append("Set-Cookie", clearSsoCookie());
     return res;
   } catch (e) {
