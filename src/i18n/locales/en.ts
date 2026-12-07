@@ -805,4 +805,6 @@ export const u: UI = {
   changeGame: "Change game",
   genreNames: { moba: "MOBA", fps: "Shooter / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "Sports / Racing", strategy: "Strategy", casual: "Casual / Mobile", survival: "Survival / Horror", other: "Other" },
   back: "Back",
+  /** อีเมลลิงก์ล็อกอิน (#arena-lang-vi) */
+  loginMail: { subject: "Your AaiixZ Arena login link", body: "Tap the button to log in (valid 15 minutes, once).", button: "Log in", ignore: "If you didn't request this, ignore this email." },
 };

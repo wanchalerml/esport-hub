@@ -12,7 +12,7 @@ import { csrfToken } from "@/lib/api";
 export type VoicePhase = "off" | "listening" | "transcribing" | "thinking" | "speaking";
 type Hooks = { __voiceAutoStopMs?: number };
 
-const SPEECH_LANG: Record<string, string> = { th: "th-TH", en: "en-US", "zh-Hans": "zh-CN", ko: "ko-KR", lo: "lo-LA" };
+const SPEECH_LANG: Record<string, string> = { th: "th-TH", en: "en-US", "zh-Hans": "zh-CN", ko: "ko-KR", lo: "lo-LA", vi: "vi-VN" };
 const SILENCE_MS = 1100;
 const MAX_MS = 15_000;
 const START_RMS = 0.035;

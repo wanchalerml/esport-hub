@@ -35,7 +35,7 @@ export const DEFAULT_PERSONA: Persona = {
   facts: [],
 };
 
-export const LANG_NAMES: Record<string, string> = { th: "Thai", en: "English", "zh-Hans": "Simplified Chinese", zh: "Simplified Chinese", ko: "Korean", lo: "Lao" };
+export const LANG_NAMES: Record<string, string> = { th: "Thai", en: "English", "zh-Hans": "Simplified Chinese", zh: "Simplified Chinese", ko: "Korean", lo: "Lao", vi: "Vietnamese" };
 
 export interface KbItem {
   id: string;

@@ -9,6 +9,8 @@ import { withSecurity } from "./src/server/security";
 import { countRequest } from "./src/server/usage";
 import { runScheduled } from "./src/server/scheduled";
 import type { Env } from "./src/server/env";
+import { langFromQuery } from "./src/i18n/dict";
+import { langCookie } from "./src/server/http";
 import { serverTiming, takeCold, timeDb, type ReqStats } from "./src/server/timing";
 
 export { ChatRoom } from "./src/realtime/chat-room";
@@ -39,6 +41,11 @@ export default {
     const st: ReqStats = { d1: 0, d1Ms: 0, reads: new Map(), readonly: rawEnv.D1_READONLY === "1" };
     const env: Env = { ...rawEnv, DB: timeDb(rawEnv.DB, st) };
     countRequest(env, ctx);
+    // ?lang=vi (ฯลฯ) บนหน้าเว็บ → ตั้ง cookie ภาษาแล้วพากลับ URL เดิม (#arena-lang-vi)
+    if (request.method === "GET" && !new URL(request.url).pathname.startsWith("/api/")) {
+      const q = langFromQuery(new URL(request.url));
+      if (q) return new Response(null, { status: 302, headers: { Location: q.clean, "Set-Cookie": langCookie(q.locale), "Cache-Control": "no-store" } });
+    }
     const api = await handleApi(request, env);
     const res = api ?? withSecurity(await nextHandler.fetch(request, env, ctx), env, request, "page");
     if (res.status === 101 || res.webSocket) return res;

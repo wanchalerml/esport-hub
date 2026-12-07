@@ -806,6 +806,8 @@ export const u = {
   changeGame: "เปลี่ยนเกม",
   genreNames: { moba: "MOBA", fps: "ยิง / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "กีฬา / แข่งรถ", strategy: "วางแผน", casual: "สบาย ๆ / มือถือ", survival: "เอาตัวรอด / สยองขวัญ", other: "อื่น ๆ" },
   back: "ย้อนกลับ",
+  /** อีเมลลิงก์ล็อกอิน (#arena-lang-vi) */
+  loginMail: { subject: "ลิงก์เข้าสู่ระบบ AaiixZ Arena", body: "กดปุ่มเพื่อเข้าสู่ระบบ (ใช้ได้ 15 นาที ครั้งเดียว)", button: "เข้าสู่ระบบ", ignore: "ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร" },
 };
 
 export type Dict = typeof t;

@@ -7,6 +7,7 @@ const LOADERS: Record<Locale, () => Promise<{ guide: GuideText }>> = {
   "zh-Hans": () => import("./zh-Hans"),
   ko: () => import("./ko"),
   lo: () => import("./lo"),
+  vi: () => import("./vi"),
 };
 
 export async function loadGuide(locale: Locale): Promise<GuideText> {
