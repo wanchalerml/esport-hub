@@ -334,6 +334,7 @@ export const u: UI = {
     file_type_not_allowed: "ສົ່ງໄຟລ໌ປະເພດນີ້ບໍ່ໄດ້ (ຮັບ PDF, TXT, CSV, Word, Excel, PowerPoint, MP3, M4A · ບໍ່ຮັບມາໂຄຣ/ສະຄຣິບ/zip)",
     file_too_large: "ໄຟລ໌ໃຫຍ່ເກີນກຳນົດ",
     file_daily_limit: "ມື້ນີ້ສົ່ງໄຟລ໌ຄົບໂຄຕາແລ້ວ ລອງໃໝ່ມື້ອື່ນ",
+    storage_full: "ບ່ອນເກັບໄຟລ໌ເຕັມຊົ່ວຄາວ ສົ່ງເປັນຂໍ້ຄວາມແທນກ່ອນ",
     files_disabled: "ຫ້ອງນີ້ປິດການແນບໄຟລ໌",
     new_account_files: "ບັນຊີໃໝ່ (ບໍ່ຮອດ 24 ຊມ.) ຍັງສົ່ງໄຟລ໌ບໍ່ໄດ້",
     file_hidden: "ໄຟລ໌ນີ້ຖືກເຊື່ອງ",

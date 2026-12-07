@@ -334,6 +334,7 @@ export const u: UI = {
     file_type_not_allowed: "허용되지 않는 파일 형식입니다 (PDF, TXT, CSV, Word, Excel, PowerPoint, MP3, M4A만 가능, 매크로·스크립트·압축 파일 불가)",
     file_too_large: "파일이 너무 큽니다",
     file_daily_limit: "오늘 파일 한도에 도달했습니다. 내일 다시 시도하세요",
+    storage_full: "파일 저장 공간이 일시적으로 가득 찼습니다. 우선 텍스트로 보내 주세요",
     files_disabled: "이 채널은 파일 첨부가 꺼져 있습니다",
     new_account_files: "새 계정(24시간 미만)은 아직 파일을 보낼 수 없습니다",
     file_hidden: "숨겨진 파일입니다",

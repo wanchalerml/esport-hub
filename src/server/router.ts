@@ -510,7 +510,12 @@ on("POST", "/api/upload", async (st, req, _p, env) => {
   const key = `att/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${ext}`;
   if (a.kind === "dm" && (await isNewAccount(st.ctx, uid))) throw new AppError("new_account_media", 403);
   if (env.MEDIA) await env.MEDIA.put(key, buf, { httpMetadata: { contentType: type } });
-  else await viaDo(stub(env, a.room).putBlob(a.room, key, type, buf));
+  else {
+    // รูปใน DO นับรวมพื้นที่ไฟล์ด้วย (#arena-wa-mode ข้อ 3) · เต็ม = ปฏิเสธ ไม่มีทางเกินฟรี
+    if (!(await Files.storageHasRoom(st.ctx, buf.byteLength))) throw new AppError("storage_full", 507);
+    await viaDo(stub(env, a.room).putBlob(a.room, key, type, buf));
+    await Files.countStorage(st.ctx, buf.byteLength);
+  }
   // URL สุ่ม (UUID v4 = 122 บิต) สำหรับโหมด cache ได้ (CSAM Scanning Tool) — เก็บไว้ทุกครั้งเพื่อสลับโหมดได้ทันที
   const token = key.split("/").pop()!.split(".")[0];
   await registerMediaToken(st.ctx, token, key, a.room, uid);
@@ -542,6 +547,7 @@ on("POST", "/api/files", async (st, req, _p, env) => {
     vet = { ext, name: `voice.${ext}` };
     voiceMeta = { dur, wave };
   } else vet = await Files.vetFile(st.ctx, q.get("name") ?? "file", new Uint8Array(buf));
+  if (!(await Files.storageHasRoom(st.ctx, buf.byteLength))) throw new AppError("storage_full", 507);
   if (!(await Files.reserveDaily(st.ctx, uid, buf.byteLength))) throw new AppError("file_daily_limit", 429);
   const key = `file/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${vet.ext}`;
   const meta = await viaDo(stub(env, a.room).putFile(a.room, key, { author: uid, name: vet.name, ext: vet.ext, ttlMs: lim.ttlMs, voice: voiceMeta }, buf));

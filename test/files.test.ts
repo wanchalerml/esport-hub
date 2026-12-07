@@ -3,7 +3,7 @@ import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createSession } from "../src/server/auth/session";
 import { detectFile, extOf, safeFileName } from "../src/server/files/detect";
-import { fileLimits, mayReceiveFile } from "../src/server/services/files";
+import { fileLimits, mayReceiveFile, storageCapBytes } from "../src/server/services/files";
 import { startDm } from "../src/server/services/dm";
 import { exportMyData } from "../src/server/services/privacy";
 import * as S from "../src/server/services/servers";
@@ -190,6 +190,26 @@ describe("กติกาผู้เยาว์ / เพดาน / ปิด�
     const day = new Date().toISOString().slice(0, 10);
     await env.DB.prepare("INSERT INTO file_usage_daily (day, user_id, bytes, files) VALUES (?, ?, ?, 1)").bind(day, a, fileLimits(env).dailyBytes).run();
     expect((await upload(a, room, "x.pdf", PDF)).status).toBe(429);
+  });
+
+  it("พื้นที่รวมเต็ม (เพดาน ≤ 4.5 GB ใต้ 5 GB ฟรี) = 507 storage_full ทั้งไฟล์และรูป · รูปใน DO นับรวมพื้นที่", async () => {
+    expect(storageCapBytes(env)).toBeLessThanOrEqual(4.5 * 1024 ** 3);
+    expect(storageCapBytes({ ...env, FILE_STORAGE_CAP_GB: "99" })).toBe(4.5 * 1024 ** 3);
+    const { a, room } = await dmPair();
+    const img = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const putImg = async () =>
+      SELF.fetch(`${ORIGIN}/api/upload?room=${encodeURIComponent(room)}`, { method: "POST", headers: { ...(await headers(a)), "Content-Type": "image/png" }, body: img });
+    const used = async () => (await env.DB.prepare("SELECT bytes FROM file_storage WHERE id = 1").first<{ bytes: number }>())!.bytes;
+    const before = await used();
+    expect((await putImg()).status).toBe(201);
+    // test มี R2 จำลอง → รูปไป R2 ไม่นับ · production ไม่มี R2 → นับ (ตรวจใน e2e/wa-mode ข้อ 3)
+    if (!env.MEDIA) expect(await used()).toBe(before + img.length);
+    await env.DB.prepare("UPDATE file_storage SET bytes = ? WHERE id = 1").bind(storageCapBytes(env)).run();
+    const r = await upload(a, room, "x.pdf", PDF);
+    expect(r.status).toBe(507);
+    expect(((await r.json()) as { error: string }).error).toBe("storage_full");
+    if (!env.MEDIA) expect((await putImg()).status).toBe(507);
+    await env.DB.prepare("UPDATE file_storage SET bytes = ? WHERE id = 1").bind(before).run();
   });
 
   it("เจ้าของปิดแนบไฟล์ในห้อง = 403 files_disabled · สมาชิกแก้ค่าไม่ได้", async () => {

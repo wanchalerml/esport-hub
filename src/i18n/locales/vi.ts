@@ -332,6 +332,7 @@ export const u: UI = {
     file_type_not_allowed: "Loại tệp này không được phép (chỉ PDF, TXT, CSV, Word, Excel, PowerPoint, MP3, M4A; không macro, script hay tệp nén)",
     file_too_large: "Tệp quá lớn",
     file_daily_limit: "Đã chạm giới hạn tệp hôm nay. Hãy thử lại vào ngày mai",
+    storage_full: "Bộ nhớ tệp tạm thời đã đầy. Vui lòng gửi tin nhắn văn bản",
     files_disabled: "Kênh này đã tắt đính kèm tệp",
     new_account_files: "Tài khoản mới (dưới 24 giờ) chưa thể gửi tệp",
     file_hidden: "Tệp này đã bị ẩn",

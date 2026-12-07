@@ -4,7 +4,7 @@
  */
 import { ageGroupOf, areFriends, sharesServer } from "../authz";
 import type { Ctx } from "../ctx";
-import { first } from "../db";
+import { first, run } from "../db";
 import type { Env } from "../env";
 import { AppError } from "../errors";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
@@ -18,6 +18,14 @@ export const fileLimits = (env: Env) => ({
 });
 /** โควตา DO SQLite ของแพ็กเกจฟรีทั้งบัญชี */
 export const FREE_DO_STORAGE_BYTES = 5 * 1024 ** 3;
+/** เพดานไฟล์/รูป/เสียงรวมทั้งระบบ (#arena-wa-mode ข้อ 3) — เผื่อที่ให้ข้อความแชทใน DO · ไม่เกิน 4.5 GB เสมอ = ไม่มีทางเกินฟรี */
+export const storageCapBytes = (env: Env) => Math.min(Math.max(0.1, Number(env.FILE_STORAGE_CAP_GB ?? 4) || 4), 4.5) * 1024 ** 3;
+
+/** พื้นที่รวมยังพอไหม (ประมาณจากตัวนับ file_storage) · false = เต็ม → ปฏิเสธ storage_full */
+export async function storageHasRoom(ctx: Ctx, bytes: number): Promise<boolean> {
+  const r = await first<{ bytes: number }>(ctx.db, "SELECT bytes FROM file_storage WHERE id = 1");
+  return (r?.bytes ?? 0) + bytes <= storageCapBytes(ctx.env);
+}
 
 /** ตรวจไฟล์ก่อนเก็บ: ชนิดจริง + ชื่อปลอดภัย (ผ่านตัวกรองคำหยาบ) */
 export async function vetFile(ctx: Ctx, rawName: string, bytes: Uint8Array): Promise<{ ext: FileExt; name: string }> {
@@ -26,6 +34,11 @@ export async function vetFile(ctx: Ctx, rawName: string, bytes: Uint8Array): Pro
   const lists = await loadSafetyLists(ctx.db);
   const name = maskProfanity(safeFileName(rawName, ext), lists.words).text;
   return { ext, name };
+}
+
+/** นับรูปที่เก็บใน DO เข้าพื้นที่รวม */
+export async function countStorage(ctx: Ctx, bytes: number) {
+  await run(ctx.db, "UPDATE file_storage SET bytes = bytes + ? WHERE id = 1", bytes);
 }
 
 /** ห้องเซิร์ฟเวอร์ที่เจ้าของปิดแนบไฟล์ */
