@@ -1,5 +1,7 @@
 "use client";
 import { useWaMode } from "@/lib/use-wa-mode";
+import { hideArenaNav } from "@/lib/arena-nav-hide";
+import { Logo } from "@/components/Logo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
 import { L } from "@/components/L";
@@ -176,6 +178,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const hasVoice = info.kind === "channel" || canGroupCall;
   const [autoJoin, setAutoJoin] = useState(false);
   const [voiceCount, setVoiceCount] = useState(0);
+  // #arena-nav-chat: ในห้องแชท/จอสาย ซ่อนแถบล่างของ Super Apps (ช่องพิมพ์อยู่ล่างสุด) · ออกจากห้อง = แถบกลับมา
+  useEffect(() => hideArenaNav(), []);
   useEffect(() => {
     const h = (e: Event) => {
       const m = (e as CustomEvent<ServerMsg>).detail;
@@ -516,6 +520,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       <div className="chat">
         <header className="app-top">
           <BackLink href={back} label={u.back} />
+          <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
           <h1 className="app-title">{info.title} <span className="badge">18+</span></h1>
         </header>
         <section className="card stack" style={{ margin: 16 }}>
@@ -568,6 +573,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       )}
       <header className="app-top">
         <BackLink href={back} label={u.back} />
+        <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
         <h1 className="app-title">
           {oneToOne && peer ? <L href={`/u/${peer.id}`} style={{ color: "inherit", textDecoration: "none" }}>{info.title}</L> : info.title}
           {info.serverName && <span className="help"> · {info.serverName}</span>}

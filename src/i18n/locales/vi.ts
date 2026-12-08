@@ -372,6 +372,7 @@ export const u: UI = {
   shareFailed: "Gửi không thành công. Vui lòng thử lại",
   sharePick: "Hãy chọn bạn bè hoặc phòng trước",
   navFriends: "Bạn bè",
+  chatSections: "Mục trò chuyện",
   chatSearch: "Tìm chat",
   newChat: "Chat mới",
   noChatsTitle: "Chưa có chat nào",

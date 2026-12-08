@@ -372,6 +372,7 @@ export const u: UI = {
   shareFailed: "Could not send. Please try again.",
   sharePick: "Choose a friend or room first",
   navFriends: "Friends",
+  chatSections: "Chat sections",
   chatSearch: "Search chats",
   newChat: "New chat",
   noChatsTitle: "No chats yet",

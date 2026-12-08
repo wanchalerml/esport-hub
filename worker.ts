@@ -31,6 +31,22 @@ async function tagUser(req: Request, res: Response) {
   res.headers.append("Vary", "Cookie");
 }
 
+/**
+ * #arena-nav-chat: โหมด Super Apps อยู่ใน sessionStorage ของแท็บ → redirect ฝั่ง server (ยังไม่ล็อกอิน → /login?next=)
+ * ต้องพก ?app=superapp ไปด้วย ไม่งั้นแท็บใหม่ที่เปิด /home?app=superapp ตรง ๆ จะหลุดโหมดและเห็นหน้าล็อกอินของเว็บ (แทน SSO ของ shell)
+ */
+function keepAppMode(req: Request, res: Response): Response {
+  if (res.status < 300 || res.status >= 400 || new URL(req.url).searchParams.get("app") !== "superapp") return res;
+  const loc = res.headers.get("Location");
+  if (!loc) return res;
+  const to = new URL(loc, req.url);
+  if (to.origin !== new URL(req.url).origin || to.searchParams.has("app")) return res;
+  to.searchParams.set("app", "superapp");
+  const out = new Response(res.body, res);
+  out.headers.set("Location", to.pathname + to.search);
+  return out;
+}
+
 export default {
   async fetch(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
     const t0 = performance.now();
@@ -47,7 +63,7 @@ export default {
       if (q) return new Response(null, { status: 302, headers: { Location: q.clean, "Set-Cookie": langCookie(q.locale), "Cache-Control": "no-store" } });
     }
     const api = await handleApi(request, env);
-    const res = api ?? withSecurity(await nextHandler.fetch(request, env, ctx), env, request, "page");
+    const res = api ?? withSecurity(keepAppMode(request, await nextHandler.fetch(request, env, ctx)), env, request, "page");
     if (res.status === 101 || res.webSocket) return res;
     const out = new Response(res.body, res);
     await tagUser(request, out);

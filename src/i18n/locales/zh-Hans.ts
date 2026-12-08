@@ -374,6 +374,7 @@ export const u: UI = {
   shareFailed: "发送失败，请重试",
   sharePick: "请先选择好友或房间",
   navFriends: "好友",
+  chatSections: "聊天分区",
   chatSearch: "搜索聊天",
   newChat: "新聊天",
   noChatsTitle: "还没有聊天",

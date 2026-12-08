@@ -374,6 +374,7 @@ export const u: UI = {
   shareFailed: "ສົ່ງບໍ່ສຳເລັດ ລອງໃໝ່",
   sharePick: "ເລືອກໝູ່ ຫຼື ຫ້ອງກ່ອນ",
   navFriends: "ໝູ່",
+  chatSections: "ສ່ວນຂອງແຊັດ",
   chatSearch: "ຊອກຫາແຊັດ",
   newChat: "ແຊັດໃໝ່",
   noChatsTitle: "ຍັງບໍ່ມີແຊັດ",

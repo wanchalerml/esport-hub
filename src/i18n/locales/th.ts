@@ -373,6 +373,7 @@ export const u = {
   shareFailed: "ส่งไม่สำเร็จ ลองใหม่อีกครั้ง",
   sharePick: "เลือกเพื่อนหรือห้องก่อน",
   navFriends: "เพื่อน",
+  chatSections: "ส่วนของแชท",
   chatSearch: "ค้นหาแชท",
   newChat: "แชทใหม่",
   noChatsTitle: "ยังไม่มีแชท",
