@@ -210,10 +210,10 @@ test("ยังไม่ล็อกอิน: / และ /home ในโหม
   }
   // SSO แจ้ง error กลับมา = หน้าล็อกอินปกติ ไม่วนกลับไป SSO
   const { ctx, page } = await open(browser, 390, 844, { state: false });
-  await page.goto("/home?app=superapp").catch(() => {});
-  await page.goto("/login?error=sso");
-  await page.waitForTimeout(500);
-  await expect(page).toHaveURL(/\/login\?error=sso/);
+  await page.goto("/login?app=superapp&error=sso"); // เข้าโหมด + SSO ตอบ error มา
+  await expect(page.locator("html")).toHaveClass(/wa-mode/);
+  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(/\/login\?app=superapp&error=sso/);
   await ctx.close();
 });
 
