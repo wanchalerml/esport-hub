@@ -90,6 +90,9 @@ export default async function setup() {
   for (const r of (await api(pa, "/chat/api/friends", null, "GET")).requests.incoming) await api(pa, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const pushDm = `dm:${(await api(pa, "/chat/api/dms", { user_id: (await api(pb, "/chat/api/me", null, "GET")).id })).id}`;
   for (const [x, n] of [[pa, "pa"], [pb, "pb"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // บัญชีแยกสำหรับเทสเปลี่ยนภาษาบนหัว shell (#arena-top-chat) — เปลี่ยน ui_locale ในโปรไฟล์ ไม่ให้ชนเทสอื่นที่ใช้ nok (คาดหวังภาษาไทย)
+  const lg = await signup(b, "e2e_lang", "Lang");
+  await lg.context().storageState({ path: `${STATE}/lang.json` });
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;

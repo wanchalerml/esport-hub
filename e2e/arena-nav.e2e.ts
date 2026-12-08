@@ -41,10 +41,10 @@ t.style.cssText="position:fixed;left:0;right:0;top:0;height:56px;background:#0A1
 function s(){var x=h.classList.contains("arena-nav-hide");h.style.setProperty("--arena-top-h",x?"0px":"56px");t.style.display=x?"none":"block"}s();
 new MutationObserver(s).observe(h,{attributes:true,attributeFilter:["class"]})})()`;
 
-async function open(browser: Browser, w: number, h: number, opts: { state?: boolean; shell?: Shell; standalone?: boolean } = {}) {
+async function open(browser: Browser, w: number, h: number, opts: { state?: boolean | string; shell?: Shell; standalone?: boolean } = {}) {
   const ctx = await browser.newContext({
     ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: w, height: h }, colorScheme: "light",
-    ...(opts.state === false ? {} : { storageState: `${STATE}/nok.json` }),
+    ...(opts.state === false ? {} : { storageState: `${STATE}/${typeof opts.state === "string" ? opts.state : "nok"}.json` }),
   });
   await ctx.addCookies([{ name: "lang", value: "th", url: "https://localhost:8790" }]);
   await shell(ctx, opts.shell);
@@ -188,6 +188,9 @@ test("โลโก้ A ทุกหน้า → หน้าหลัก Super
   for (const path of ["/home", "/friends", "/settings", "/settings/notifications", `/c/${encodeURIComponent(data().dm)}`]) {
     await page.goto(`${path}${path === "/home" ? "?app=superapp" : ""}`);
     await expect(page.locator("html")).toHaveClass(/has-arena-nav/);
+    // ห้องแชท: หัว shell ถูกซ่อน (arena-nav-hide) หลังหน้าโหลด → รอให้นิ่งก่อน ไม่งั้นจับโลโก้ของหัวที่กำลังหาย
+    if (path.startsWith("/c/")) await expect(page.locator("html")).toHaveClass(/arena-nav-hide/);
+    else await expect(page.locator("html")).not.toHaveClass(/arena-nav-hide/);
     const logo = page.locator("[data-arena-logo]:visible").first();
     await expect(logo, path).toBeVisible();
     await logo.click();
@@ -257,7 +260,7 @@ test("หน้าย่อย (มีปุ่มย้อนกลับ): ห
 });
 
 test("ภาษาบนหัว shell → เปลี่ยนภาษาแชททันที อยู่หน้าเดิม · ?lang= จาก shell ก็ได้", async ({ browser }) => {
-  const { ctx, page } = await open(browser, 390, 844);
+  const { ctx, page } = await open(browser, 390, 844, { state: "lang" }); // บัญชีแยก: เปลี่ยนภาษาในโปรไฟล์จริง
   await page.goto("/friends?app=superapp");
   await page.getByTestId("arena-top-lang").selectOption("en");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
