@@ -166,8 +166,11 @@ export async function sendFriendRequest(ctx: Ctx, input: { user_id?: string; tok
   );
   if (declined && ctx.now() - declined.decided_at < DECLINE_COOLDOWN_MS) throw new AppError("friend_recently_declined", 429);
   const pending = await first<{ id: string }>(ctx.db, "SELECT id FROM friend_requests WHERE from_id = ? AND to_id = ? AND status = 'pending'", uid, to);
-  if (pending) return { status: "pending", requestId: pending.id };
   await assertDailyLimit(ctx, uid, "friend_requests");
+  // #arena-invite-autofriend (Kelvin 8 ธ.ค. 21:23): ลิงก์/QR ที่เจ้าของแชร์เอง = เชิญแล้ว → คนกด "ตอบรับ" เป็นเพื่อนทันที + เปิดแชท
+  // (ไม่ต้องส่ง/รอคำขอซ้ำ) · กันเหมือนเดิม: ตัวเอง · บล็อก · ลิงก์ถูกปิด/เปลี่ยน · ปิดรับเพื่อน (nobody) · จำกัดต่อวัน
+  if (viaLink) return { status: "friends", threadId: await befriendViaLink(ctx, uid, to, pending?.id ?? null) };
+  if (pending) return { status: "pending", requestId: pending.id };
   const id = uuid();
   await run(
     ctx.db,
@@ -183,6 +186,24 @@ export async function sendFriendRequest(ctx: Ctx, input: { user_id?: string; tok
   await deliver(ctx.env, { users: [to], title: sender?.display_name || `@${sender?.username ?? ""}`, body: "👥 +", url: "/friends" }, 5).catch(() => 0);
   await notifyUsers(ctx.env, [to], { t: "friends" }).catch(() => 0); // หน้าเพื่อนของอีกฝ่ายอัปเดตเอง (#esport-realtime)
   return { status: "pending", requestId: id };
+}
+
+/** ตอบรับลิงก์เชิญ: บันทึกคำขอ (via link · accepted) ไว้ตรวจย้อนหลัง + เป็นเพื่อน + เปิด DM + แจ้งทั้งสองฝั่ง */
+async function befriendViaLink(ctx: Ctx, uid: string, owner: string, pendingId: string | null): Promise<string> {
+  const now = ctx.now();
+  const [a, b] = pair(uid, owner);
+  await ctx.db.batch([
+    pendingId
+      ? ctx.db.prepare("UPDATE friend_requests SET status = 'accepted', decided_at = ? WHERE id = ?").bind(now, pendingId)
+      : ctx.db.prepare("INSERT INTO friend_requests (id, from_id, to_id, via, status, created_at, decided_at) VALUES (?, ?, ?, 'link', 'accepted', ?, ?)").bind(uuid(), uid, owner, now, now),
+    ctx.db.prepare("INSERT INTO friendships (user_a, user_b, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(a, b, now),
+  ]);
+  const thread = await startDm(ctx, owner);
+  const me = await first<{ display_name: string | null; username: string | null }>(ctx.db, "SELECT display_name, username FROM profiles WHERE id = ?", uid);
+  await deliver(ctx.env, { users: [owner], title: me?.display_name || `@${me?.username ?? ""}`, body: "👥 ✓", url: `/c/${encodeURIComponent(`dm:${thread}`)}` }, 5).catch(() => 0);
+  await notifyUsers(ctx.env, [owner, uid], { t: "friends" }).catch(() => 0);
+  await notifyUsers(ctx.env, [owner, uid], { t: "rooms" }).catch(() => 0);
+  return thread;
 }
 
 /** รับคำขอ → เป็นเพื่อน + เปิดแชท DM ทันที (คืน thread id) */

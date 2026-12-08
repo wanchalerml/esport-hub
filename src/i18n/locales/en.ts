@@ -392,6 +392,8 @@ export const u: UI = {
   pendingIn: "Sent you a request",
   linkInviteTitle: "invited you to be friends on AaiixZ Arena",
   loginToAdd: "Log in to add friend",
+  acceptInvite: "Accept",
+  acceptInviteHint: "Tap Accept, then log in or sign up — you become friends right away",
   thisIsYou: "This is your own link",
   friendPolicy: "Who can send friend requests",
   policyEveryone: "Everyone",

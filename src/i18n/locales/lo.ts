@@ -394,6 +394,8 @@ export const u: UI = {
   pendingIn: "ສົ່ງຄຳຂໍຫາເຈົ້າ",
   linkInviteTitle: "ຊວນເຈົ້າເປັນໝູ່ໃນ AaiixZ Arena",
   loginToAdd: "ເຂົ້າສູ່ລະບົບເພື່ອເພີ່ມໝູ່",
+  acceptInvite: "ຕອບຮັບ",
+  acceptInviteHint: "ກົດຕອບຮັບ ແລ້ວເຂົ້າສູ່ລະບົບ ຫຼື ສະໝັກ — ເປັນໝູ່ກັນທັນທີ",
   thisIsYou: "ນີ້ແມ່ນລິ້ງຂອງເຈົ້າເອງ",
   friendPolicy: "ໃຜສົ່ງຄຳຂໍເປັນໝູ່ໄດ້",
   policyEveryone: "ທຸກຄົນ",

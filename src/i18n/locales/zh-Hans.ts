@@ -394,6 +394,8 @@ export const u: UI = {
   pendingIn: "向你发送了请求",
   linkInviteTitle: "邀请你在 AaiixZ Arena 成为好友",
   loginToAdd: "登录后添加好友",
+  acceptInvite: "接受",
+  acceptInviteHint: "点击接受后登录或注册——立即成为好友",
   thisIsYou: "这是你自己的链接",
   friendPolicy: "谁可以发送好友请求",
   policyEveryone: "所有人",

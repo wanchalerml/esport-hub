@@ -393,6 +393,8 @@ export const u = {
   pendingIn: "ส่งคำขอถึงคุณ",
   linkInviteTitle: "ชวนคุณเป็นเพื่อนบน AaiixZ Arena",
   loginToAdd: "เข้าสู่ระบบเพื่อเพิ่มเพื่อน",
+  acceptInvite: "ตอบรับ",
+  acceptInviteHint: "กดตอบรับแล้วเข้าสู่ระบบหรือสมัคร — เป็นเพื่อนกันทันที",
   thisIsYou: "นี่คือลิงก์ของคุณเอง",
   friendPolicy: "ใครส่งคำขอเป็นเพื่อนได้",
   policyEveryone: "ทุกคน",

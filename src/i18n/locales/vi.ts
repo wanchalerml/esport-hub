@@ -392,6 +392,8 @@ export const u: UI = {
   pendingIn: "Đã gửi lời mời cho bạn",
   linkInviteTitle: "đã mời bạn kết bạn trên AaiixZ Arena",
   loginToAdd: "Đăng nhập để kết bạn",
+  acceptInvite: "Chấp nhận",
+  acceptInviteHint: "Bấm Chấp nhận rồi đăng nhập hoặc đăng ký — hai bạn thành bạn bè ngay",
   thisIsYou: "Đây là link của chính bạn",
   friendPolicy: "Ai có thể gửi lời mời kết bạn",
   policyEveryone: "Mọi người",

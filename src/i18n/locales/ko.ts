@@ -394,6 +394,8 @@ export const u: UI = {
   pendingIn: "나에게 요청을 보냈어요",
   linkInviteTitle: "님이 AaiixZ Arena에서 친구가 되자고 초대했어요",
   loginToAdd: "로그인하고 친구 추가",
+  acceptInvite: "수락",
+  acceptInviteHint: "수락을 누르고 로그인 또는 가입하면 바로 친구가 됩니다",
   thisIsYou: "내 링크예요",
   friendPolicy: "친구 요청을 보낼 수 있는 사람",
   policyEveryone: "모든 사람",
