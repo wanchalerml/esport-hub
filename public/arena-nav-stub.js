@@ -31,7 +31,7 @@
   };
   var tabs = [
     ["home", shell + "/"],
-    ["chat", location.origin + "/home"],
+    ["chat", location.origin + "/chat/home"],
     ["ride", shell + "/ride"],
     ["send", shell + "/send"],
     ["me", shell + "/me"],
@@ -81,7 +81,7 @@
   logo.href = shell + "/";
   logo.setAttribute("data-arena-logo", "");
   logo.setAttribute("aria-label", L.logo);
-  logo.innerHTML = '<img src="/icons/arena-icon.svg" alt="" width="32" height="32"><span>Arena</span>';
+  logo.innerHTML = '<img src="/chat/icons/arena-icon.svg" alt="" width="32" height="32"><span>Arena</span>';
   var sp = d.createElement("span");
   sp.className = "at-sp";
   var slot = d.createElement("span");

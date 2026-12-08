@@ -30,11 +30,11 @@ describe("#arena-nav-chat", () => {
   it("สคริปต์โหมด: โหลด nav.js + stub สำรอง · SSO เฉพาะเมื่อเปิด · มี ?error= ไม่วน", () => {
     const on = appModeScript({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", sso: true });
     expect(on).toContain('"https://app.aaiixz.com/_shell/nav.js"');
-    expect(on).toContain('"/arena-nav-stub.js"');
-    expect(on).toContain("/api/auth/sso/start?next=");
+    expect(on).toContain('"/chat/arena-nav-stub.js"');
+    expect(on).toContain("/chat/api/auth/sso/start?next=");
     expect(on).toContain('!q.get("error")');
-    expect(on).toContain('p==="/login"&&true');
-    expect(appModeScript({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", sso: false })).toContain('p==="/login"&&false');
+    expect(on).toContain('p==="/chat/login"&&true');
+    expect(appModeScript({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", sso: false })).toContain('p==="/chat/login"&&false');
     // #arena-top-chat: v2 — บอก nav.js ว่าหน้าเว้นที่เอง · ของจริงยังไม่วาดหัวบน → stub เติม · ?lang= จาก shell
     expect(on).toContain('h.setAttribute("data-arena-nav-aware","")');
     expect(on).toContain('!h.classList.contains("has-arena-top")');

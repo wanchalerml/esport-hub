@@ -1,6 +1,7 @@
 import type { Ctx } from "../ctx";
 import { all, first } from "../db";
 import { stickerKeywords } from "@/stickers/keywords";
+import { withBase } from "@/lib/base-path";
 
 /** แพ็กที่เผยแพร่แล้ว (ทุกคนเห็น รวม anon) */
 export async function listStickerPacks(ctx: Ctx) {
@@ -25,7 +26,7 @@ export async function listStickerPacks(ctx: Ctx) {
 
 /** static = ไฟล์ใน public/stickers (static assets: ฟรี ไม่นับคำขอ Worker) · r2 = ผ่าน /api/media */
 export function stickerUrl(source: string, key: string): string {
-  return source === "static" ? `/stickers/${key.slice("stk/".length)}` : `/api/media/${key}`;
+  return withBase(source === "static" ? `/stickers/${key.slice("stk/".length)}` : `/api/media/${key}`);
 }
 
 export type StickerPack = Awaited<ReturnType<typeof listStickerPacks>>[number];

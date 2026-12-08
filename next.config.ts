@@ -12,18 +12,10 @@ const nextConfig: NextConfig = {
     // ข้อมูลใหม่มาทาง realtime/refresh อยู่แล้ว · prefetch เต็มหน้าเก็บ 5 นาที
     staleTimes: { dynamic: 60, static: 300 },
   },
+  // #arena-chat-same-origin: แชทอยู่ใต้ /chat ทั้ง app.aaiixz.com/chat/* และ arena.aaiixz.com/chat/* (src/lib/base-path.ts)
+  basePath: "/chat",
   poweredByHeader: false,
-  async headers() {
-    return [
-      {
-        source: "/sw.js",
-        headers: [
-          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
-          { key: "Service-Worker-Allowed", value: "/" },
-        ],
-      },
-    ];
-  },
+  // หัว sw.js (no-cache + Service-Worker-Allowed) อยู่ใน .open-next/assets/_headers (scripts/assets-base.mjs) — ไฟล์ static ไม่ผ่าน Next
 };
 
 export default nextConfig;

@@ -14,6 +14,7 @@ import type { Ctx } from "../ctx";
 import type { Env } from "../env";
 import { AppError, forbidden, notFound } from "../errors";
 import { memoryPolicy } from "./assistant";
+import { withBase } from "@/lib/base-path";
 
 export type MediaKind = "image" | "frame" | "pdf" | "text";
 export const MEDIA_KINDS: MediaKind[] = ["image", "frame", "pdf", "text"];
@@ -154,7 +155,7 @@ async function takeDaily(ctx: Ctx, uid: string, kind: MediaKind): Promise<boolea
 
 // ───────── อัปโหลด ─────────
 export type MediaInfo = { id: string; kind: MediaKind; name: string; mime: string; bytes: number; pages: number | null; url: string | null };
-export const mediaPath = (id: string, mime: string) => `/m/s/${id}.${IMAGE_EXT[mime] ?? "bin"}`;
+export const mediaPath = (id: string, mime: string) => withBase(`/m/s/${id}.${IMAGE_EXT[mime] ?? "bin"}`);
 const cleanName = (s: string) =>
   String(s || "file")
     .replace(/[\\/\u0000-\u001f<>]/g, "")

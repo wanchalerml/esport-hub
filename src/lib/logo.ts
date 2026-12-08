@@ -3,7 +3,7 @@
  * (public/_shell/icon.svg = brand/arena-logo-rrevx.svg) ห้ามวาดใหม่/ทำเวอร์ชันเอง · คัดลอกด้วย scripts/make-icons.py
  * เวกเตอร์ไฟล์เดียวคมทุกขนาด 16–512 · พื้น navy มีมุมโค้งในตัว ใช้ได้ทั้งบนพื้นสว่างและแถบ navy
  */
-export const LOGO_SRC = "/icons/arena-icon.svg";
+export const LOGO_SRC = "/chat/icons/arena-icon.svg";
 export const LOGO_ALT = "AaiixZ Arena";
 
 /** ทุกขนาดใช้ไฟล์เดียว (เวกเตอร์) — คงฟังก์ชันไว้ให้ <Logo size> เดิม */

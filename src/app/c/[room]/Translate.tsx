@@ -104,7 +104,7 @@ export function TranslatableText({
       return;
     }
     try {
-      const res = await fetch(`/api/rooms/${encodeURIComponent(room)}/translate`, {
+      const res = await fetch(`/chat/api/rooms/${encodeURIComponent(room)}/translate`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
         body: JSON.stringify({ message_id: messageId, target: locale, auto: isAuto }),

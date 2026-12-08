@@ -7,6 +7,7 @@ import { QrCode } from "@/components/QrCode";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { withBase } from "@/lib/base-path";
 
 type Person = { id: string; username: string | null; display_name: string | null; avatar_url: string | null };
 type Req = Person & { request_id: string; created_at: number };
@@ -29,12 +30,12 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
   const [scanNote, setScanNote] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
-  const url = `${origin}/f/${data.link.token}`;
+  const url = `${origin}/chat/f/${data.link.token}`;
   const errText = (e: unknown) => {
     const c = e instanceof Error ? e.message : "";
     return u.friendErrors[c] ?? u.error;
   };
-  const reload = async () => setData(await api<Initial & { policy: string }>("/api/friends"));
+  const reload = async () => setData(await api<Initial & { policy: string }>("/chat/api/friends"));
   // คำขอเพื่อนเข้า/ถูกตอบรับ ขึ้นทันที (#esport-realtime)
   useHub((ev) => {
     if (ev.t === "friends" || ev.t === "resync") void reload().catch(() => {});
@@ -44,18 +45,18 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
   useEffect(() => {
     const term = q.trim();
     if (term.replace(/^@/, "").length < 2) return setFound(null);
-    const t = setTimeout(async () => setFound(await api<Found[]>(`/api/friends/search?q=${encodeURIComponent(term)}`).catch(() => [])), 300);
+    const t = setTimeout(async () => setFound(await api<Found[]>(`/chat/api/friends/search?q=${encodeURIComponent(term)}`).catch(() => [])), 300);
     return () => clearTimeout(t);
   }, [q]);
 
   const request = async (body: { user_id?: string; token?: string }) => {
     setMsg(null);
     try {
-      const r = await api<{ status: string; threadId?: string }>("/api/friends/requests", { method: "POST", body: JSON.stringify(body) });
-      if (r.threadId) return void (window.location.href = chatUrl(r.threadId));
+      const r = await api<{ status: string; threadId?: string }>("/chat/api/friends/requests", { method: "POST", body: JSON.stringify(body) });
+      if (r.threadId) return void (window.location.href = withBase(chatUrl(r.threadId)));
       setMsg(u.requestSent);
       await reload();
-      if (q) setFound(await api<Found[]>(`/api/friends/search?q=${encodeURIComponent(q.trim())}`).catch(() => []));
+      if (q) setFound(await api<Found[]>(`/chat/api/friends/search?q=${encodeURIComponent(q.trim())}`).catch(() => []));
     } catch (e) {
       setMsg(errText(e));
     }
@@ -82,7 +83,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
         if (hit) {
           stream.getTracks().forEach((t) => t.stop());
           setScanning(false);
-          window.location.href = new URL(hit).pathname;
+          window.location.href = withBase(new URL(hit).pathname);
           return;
         }
         if (video.current) requestAnimationFrame(loop);
@@ -148,8 +149,8 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
           <p className="help">{u.linkIsOff}</p>
         )}
         <div className="inline" style={{ justifyContent: "center", flexWrap: "wrap", gap: 8 }}>
-          <button className="btn-sm" onClick={async () => (await api("/api/friends/link/rotate", { method: "POST" }), reload())}>{u.rotateLink}</button>
-          <button className="btn-sm" onClick={async () => (await api("/api/friends/link", { method: "PUT", body: JSON.stringify({ enabled: !data.link.enabled }) }), reload())}>
+          <button className="btn-sm" onClick={async () => (await api("/chat/api/friends/link/rotate", { method: "POST" }), reload())}>{u.rotateLink}</button>
+          <button className="btn-sm" onClick={async () => (await api("/chat/api/friends/link", { method: "PUT", body: JSON.stringify({ enabled: !data.link.enabled }) }), reload())}>
             {data.link.enabled ? u.linkOff : u.linkOn}
           </button>
         </div>
@@ -203,8 +204,8 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
                 className="btn-sm primary"
                 onClick={async () => {
                   try {
-                    const { threadId } = await api<{ threadId: string }>(`/api/friends/requests/${r.request_id}/accept`, { method: "POST" });
-                    window.location.href = chatUrl(threadId);
+                    const { threadId } = await api<{ threadId: string }>(`/chat/api/friends/requests/${r.request_id}/accept`, { method: "POST" });
+                    window.location.href = withBase(chatUrl(threadId));
                   } catch (e) {
                     setMsg(errText(e));
                   }
@@ -212,7 +213,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
               >
                 {u.friendAccept}
               </button>
-              <button className="btn-sm" onClick={async () => (await api(`/api/friends/requests/${r.request_id}/decline`, { method: "POST" }), reload())}>{u.friendDecline}</button>
+              <button className="btn-sm" onClick={async () => (await api(`/chat/api/friends/requests/${r.request_id}/decline`, { method: "POST" }), reload())}>{u.friendDecline}</button>
             </div>
           ))}
         </section>
@@ -224,7 +225,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
             <div key={r.request_id} className="person">
               <Avatar name={name(r)} />
               <span className="grow">{name(r)}</span>
-              <button className="btn-sm" onClick={async () => (await api(`/api/friends/requests/${r.request_id}/cancel`, { method: "POST" }), reload())}>{u.friendCancel}</button>
+              <button className="btn-sm" onClick={async () => (await api(`/chat/api/friends/requests/${r.request_id}/cancel`, { method: "POST" }), reload())}>{u.friendCancel}</button>
             </div>
           ))}
         </section>
@@ -245,8 +246,8 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
             <button
               className="btn-sm primary"
               onClick={async () => {
-                const r = await api<{ id: string }>("/api/dms", { method: "POST", body: JSON.stringify({ user_id: p.id }) });
-                window.location.href = chatUrl(r.id);
+                const r = await api<{ id: string }>("/chat/api/dms", { method: "POST", body: JSON.stringify({ user_id: p.id }) });
+                window.location.href = withBase(chatUrl(r.id));
               }}
             >
               {u.openChat}

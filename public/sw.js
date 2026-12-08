@@ -10,14 +10,16 @@ const STATIC_MAX = 400;
 const PAGES = "arena-pages"; // เนื้อหาของผู้ใช้ที่ล็อกอินอยู่ (มี tag ผู้ใช้ใน meta)
 const PAGES_MAX = 40;
 const META = "arena-meta";
-const TAB_PATHS = ["/home", "/friends", "/servers", "/games", "/settings"];
+// #arena-chat-same-origin: แชททั้งแอปอยู่ใต้ /chat (arena.aaiixz.com/chat/* · app.aaiixz.com/chat/*)
+const B = "/chat";
+const TAB_PATHS = ["/home", "/friends", "/servers", "/games", "/settings"].map((p) => B + p);
 const OFFLINE_HTML =
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<title>Offline</title><body style="font-family:system-ui;padding:24px;background:#0A1020;color:#EEF2F8">' +
   "<h1>ออฟไลน์ / Offline</h1><p>ไม่มีอินเทอร์เน็ต ลองใหม่อีกครั้ง<br>No connection. Please try again.</p></body>";
 
 function isPage(path) {
-  return TAB_PATHS.includes(path) || /^\/c\/[^/]+$/.test(path);
+  return TAB_PATHS.includes(path) || /^\/chat\/c\/[^/]+$/.test(path);
 }
 
 async function metaGet(key, def) {
@@ -99,7 +101,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   // ไฟล์ที่มีเวอร์ชัน/ไม่เปลี่ยน: JS/CSS ของ build · ไอคอน · สติกเกอร์ · ปกเกม (ภาพสาธารณะ ไม่ใช่ข้อมูลผู้ใช้)
-  if (/^\/(_next\/static|icons|stickers|games)\//.test(url.pathname)) {
+  if (/^\/chat\/(_next\/static|icons|stickers|games)\//.test(url.pathname)) {
     e.respondWith(
       caches.open(STATIC).then(async (c) => {
         const hit = await c.match(req);
@@ -115,7 +117,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (req.mode !== "navigate") return;
-  if (url.pathname === "/login") e.waitUntil(wipeUser()); // หน้าเข้าสู่ระบบ = ไม่มีผู้ใช้ในเครื่อง
+  if (url.pathname === B + "/login") e.waitUntil(wipeUser()); // หน้าเข้าสู่ระบบ = ไม่มีผู้ใช้ในเครื่อง
   if (!isPage(url.pathname)) {
     e.respondWith(fetch(req).catch(() => offline()));
     return;
@@ -186,15 +188,15 @@ self.addEventListener("push", (e) => {
   } catch (_) {
     d = {};
   }
-  const url = typeof d.url === "string" && (d.url.startsWith("/") || d.url.startsWith(self.location.origin + "/")) ? d.url : "/home";
+  const url = typeof d.url === "string" && (d.url.startsWith("/") || d.url.startsWith(self.location.origin + "/")) ? d.url : B + "/home";
   // สายเข้า (#esport-ring-groupcall): ค้างจนกด · สั่นแบบโทรเข้า · ปุ่มรับ/ปฏิเสธ (Android/คอม) · iPhone แสดงแจ้งเตือนปกติ
   const call = d.kind === "call";
   const opts = {
     body: d.body || "",
     tag: d.tag || url,
     renotify: d.kind !== "call_end",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/badge-96.png", // A โปร่งใส (Android ใช้เฉพาะรูปร่าง)
+    icon: B + "/icons/icon-192.png",
+    badge: B + "/icons/badge-96.png", // A โปร่งใส (Android ใช้เฉพาะรูปร่าง)
     data: { url, kind: d.kind || null, call: d.call && typeof d.call.id === "string" ? { room: String(d.call.room), id: d.call.id } : null },
   };
   // #arena-call-push: สายเข้าส่งซ้ำทุก ~5 วิ (tag call-<id> เดิม + renotify = สั่น/ดังทุกครั้ง) จนรับ/ปฏิเสธ/วาง → แทนที่ด้วย "สายที่ไม่ได้รับ"
@@ -276,7 +278,7 @@ self.addEventListener("notificationclick", (e) => {
     if (c) e.waitUntil(declineCall(c).catch(() => {}));
     return;
   }
-  const url = (e.notification.data && e.notification.data.url) || "/home";
+  const url = (e.notification.data && e.notification.data.url) || B + "/home";
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
       for (const w of wins) {
@@ -292,9 +294,9 @@ self.addEventListener("notificationclick", (e) => {
 
 // ปฏิเสธสายจากแจ้งเตือน (#arena-call-push): ขอ csrf ของ session ก่อน (SW อ่าน cookie ไม่ได้) แล้วเรียก API เดียวกับจอสายเข้า
 async function declineCall(c) {
-  const s = await (await fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" })).json();
+  const s = await (await fetch(B + "/api/auth/session", { credentials: "same-origin", cache: "no-store" })).json();
   if (!s || !s.csrf) return;
-  await fetch("/api/calls/decline", {
+  await fetch(B + "/api/calls/decline", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", "x-csrf-token": s.csrf },

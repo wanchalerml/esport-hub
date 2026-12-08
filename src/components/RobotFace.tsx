@@ -9,7 +9,7 @@
 import { useEffect, useRef } from "react";
 import { Eyes, type EyeMode, type Gesture } from "./RobotAvatar";
 
-const FACE = "/ai/robot-face.webp";
+const FACE = "/chat/ai/robot-face.webp";
 const EYES_AT = "translate(-12 -7.2) scale(1.2)";
 
 export function RobotFace({ mode = "blink", gesture = "breathe", height = 160, label, level }: { mode?: EyeMode; gesture?: Gesture; height?: number; label?: string; level?: number }) {

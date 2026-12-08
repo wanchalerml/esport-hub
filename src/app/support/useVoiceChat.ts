@@ -111,7 +111,7 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
   const speak = useCallback(async (text: string) => {
     const { lang } = optsRef.current;
     setPhase("speaking");
-    const res = await fetch("/api/support/voice/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text, lang }) }).catch(() => null);
+    const res = await fetch("/chat/api/support/voice/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text, lang }) }).catch(() => null);
     if (res?.status === 200) {
       setEngine("workers-ai");
       const url = URL.createObjectURL(await res.blob());
@@ -189,7 +189,7 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
       if (!on.current) break;
       if (!got) continue;
       setPhase("transcribing");
-      const res = await fetch(`/api/support/voice/transcribe?dur=${Math.round(got.ms)}`, { method: "POST", headers: { "Content-Type": got.blob.type, "x-csrf-token": csrfToken() }, body: got.blob }).catch(() => null);
+      const res = await fetch(`/chat/api/support/voice/transcribe?dur=${Math.round(got.ms)}`, { method: "POST", headers: { "Content-Type": got.blob.type, "x-csrf-token": csrfToken() }, body: got.blob }).catch(() => null);
       if (!res?.ok) {
         const code = ((await res?.json().catch(() => ({}))) as { error?: string })?.error ?? "voice_failed";
         optsRef.current.onError(code);

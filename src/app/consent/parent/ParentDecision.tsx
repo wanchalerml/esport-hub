@@ -14,7 +14,7 @@ export function ParentDecision({ t, token, version, locale, agree, decline }: Pr
   async function decide(decision: "grant" | "deny") {
     setBusy(true);
     try {
-      const r = await api<{ status: "granted" | "deleted"; devWithdrawLink?: string }>("/api/consent/parent", {
+      const r = await api<{ status: "granted" | "deleted"; devWithdrawLink?: string }>("/chat/api/consent/parent", {
         method: "POST",
         body: JSON.stringify({ token, decision, version, locale }),
       });

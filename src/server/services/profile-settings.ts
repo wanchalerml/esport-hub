@@ -5,6 +5,7 @@
  * - ผู้เยาว์: โปรไฟล์/ไอดีเกม เห็นเฉพาะเพื่อน/เซิร์ฟเวอร์เดียวกัน เปิดกว้างกว่านี้ไม่ได้ (teen-by-default)
  * - วันเกิดแก้ไม่ได้ · ไม่มีช่องเบอร์โทร/ที่อยู่/โรงเรียน
  */
+import { withBase } from "@/lib/base-path";
 import { ageGroupOf, areFriends, isBlockedBetween, requireActive, requireUser, sharesServer } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
@@ -257,7 +258,7 @@ export async function myProfileSettings(ctx: Ctx) {
     display_name: me.display_name,
     minor,
     google_avatar: me.avatar_url,
-    upload_avatar: avatar ? `/m/a/${avatar.token}` : null,
+    upload_avatar: avatar ? withBase(`/m/a/${avatar.token}`) : null,
     avatar: avatarOf(p!.avatar_mode, me.avatar_url, avatar?.token ?? null),
     avatar_mode: p!.avatar_mode,
     bio: p!.bio,
@@ -274,7 +275,7 @@ export async function myProfileSettings(ctx: Ctx) {
 }
 
 function avatarOf(mode: string, google: string | null, token: string | null): string | null {
-  if (mode === "upload" && token) return `/m/a/${token}`;
+  if (mode === "upload" && token) return withBase(`/m/a/${token}`);
   if (mode === "google" && google) return google;
   return null;
 }

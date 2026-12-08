@@ -50,7 +50,7 @@ export function FileCard({ u, f, mine, hidden, authorName }: { u: UI; f: FileMet
       {!gone && (
         <a
           className="ibtn ibtn-glass"
-          href={`/api/files/${f.key}`}
+          href={`/chat/api/files/${f.key}`}
           download={f.name}
           aria-label={`${u.fileDownload} ${f.name}`}
           title={u.fileDownload}
@@ -77,7 +77,7 @@ export interface Upload {
 export function uploadFile(room: string, file: File, onProgress: (loaded: number, total: number) => void, onStart: (xhr: XMLHttpRequest) => void): Promise<string> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/files?room=${encodeURIComponent(room)}&name=${encodeURIComponent(file.name)}`);
+    xhr.open("POST", `/chat/api/files?room=${encodeURIComponent(room)}&name=${encodeURIComponent(file.name)}`);
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
     xhr.setRequestHeader("x-csrf-token", csrfToken());
     xhr.upload.onprogress = (e) => onProgress(e.loaded, e.total || file.size);

@@ -28,9 +28,9 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
   const [kbForm, setKbForm] = useState<Partial<Kb> & { unanswered_id?: string }>({ lang: "th" });
   const [persona, setPersona] = useState({ ...initial.persona, rulesText: initial.persona.rules.join("\n"), factsText: initial.persona.facts.join("\n") });
   const [err, setErr] = useState<string | null>(null);
-  const refresh = async () => setOv(await api<Overview>("/api/admin/support"));
+  const refresh = async () => setOv(await api<Overview>("/chat/api/admin/support"));
   const openThread = async (id: string) => {
-    const d = await api<{ thread: { id: string; status: string; username: string | null; display_name: string | null }; messages: Msg[] }>(`/api/admin/support/threads/${id}`);
+    const d = await api<{ thread: { id: string; status: string; username: string | null; display_name: string | null }; messages: Msg[] }>(`/chat/api/admin/support/threads/${id}`);
     setOpen({ id, name: d.thread.display_name ?? d.thread.username ?? id.slice(0, 6), status: d.thread.status, messages: d.messages });
   };
   useHub((ev) => {
@@ -106,7 +106,7 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
             onSubmit={(e) => {
               e.preventDefault();
               void run(async () => {
-                await api(`/api/admin/support/threads/${open.id}/reply`, { method: "POST", body: JSON.stringify({ text: reply }) });
+                await api(`/chat/api/admin/support/threads/${open.id}/reply`, { method: "POST", body: JSON.stringify({ text: reply }) });
                 setReply("");
                 await openThread(open.id);
               });
@@ -116,7 +116,7 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
               <button className="btn btn-primary" disabled={!reply.trim()}>{a.reply}</button>
               {(["open", "ai", "closed"] as const).map((s) => (
-                <button key={s} type="button" className="btn-sm" onClick={() => void run(async () => (await api(`/api/admin/support/threads/${open.id}/status`, { method: "PUT", body: JSON.stringify({ status: s }) }), await openThread(open.id)))}>
+                <button key={s} type="button" className="btn-sm" onClick={() => void run(async () => (await api(`/chat/api/admin/support/threads/${open.id}/status`, { method: "PUT", body: JSON.stringify({ status: s }) }), await openThread(open.id)))}>
                   {s === "open" ? a.take : s === "ai" ? a.toAi : a.close}
                 </button>
               ))}
@@ -148,7 +148,7 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              await api("/api/admin/support/kb", { method: "POST", body: JSON.stringify(kbForm) });
+              await api("/chat/api/admin/support/kb", { method: "POST", body: JSON.stringify(kbForm) });
               setKbForm({ lang: "th" });
             });
           }}
@@ -167,7 +167,7 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
             <div className="help" style={{ whiteSpace: "pre-wrap" }}>{k.answer}{k.link ? ` → ${k.link}` : ""}</div>
             <div className="support-actions">
               <button type="button" onClick={() => setKbForm(k)}>{a.edit}</button>
-              <button type="button" onClick={() => void run(() => api(`/api/admin/support/kb/${k.id}`, { method: "DELETE" }))}>{a.delete}</button>
+              <button type="button" onClick={() => void run(() => api(`/chat/api/admin/support/kb/${k.id}`, { method: "DELETE" }))}>{a.delete}</button>
             </div>
           </div>
         ))}
@@ -194,7 +194,7 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
           className="btn btn-primary"
           onClick={() =>
             void run(() =>
-              api("/api/admin/support/persona", {
+              api("/chat/api/admin/support/persona", {
                 method: "PUT",
                 body: JSON.stringify({ name: persona.name, role: persona.role, tone: persona.tone, rules: persona.rulesText.split("\n"), facts: persona.factsText.split("\n") }),
               }),

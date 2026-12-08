@@ -4,6 +4,7 @@ import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { withBase } from "@/lib/base-path";
 
 export function ProfileActions({ u, userId, iBlocked, friend, requestId }: { u: UI; userId: string; iBlocked: boolean; friend: string | null; requestId: string | null }) {
   const [err, setErr] = useState<string | null>(null);
@@ -17,8 +18,8 @@ export function ProfileActions({ u, userId, iBlocked, friend, requestId }: { u: 
           onClick={async () => {
             setErr(null);
             try {
-              const r = await api<{ status: string; threadId?: string }>("/api/friends/requests", { method: "POST", body: JSON.stringify({ user_id: userId }) });
-              if (r.threadId) window.location.href = `/c/${encodeURIComponent(`dm:${r.threadId}`)}`;
+              const r = await api<{ status: string; threadId?: string }>("/chat/api/friends/requests", { method: "POST", body: JSON.stringify({ user_id: userId }) });
+              if (r.threadId) window.location.href = withBase(`/c/${encodeURIComponent(`dm:${r.threadId}`)}`);
               else setRel("pending_out");
             } catch (e) {
               setErr(u.friendErrors[e instanceof Error ? e.message : ""] ?? u.error);
@@ -31,7 +32,7 @@ export function ProfileActions({ u, userId, iBlocked, friend, requestId }: { u: 
       {rel === "pending_out" && (
         <div className="inline" style={{ gap: 8 }}>
           <span className="help grow">{u.requestSent}</span>
-          {requestId && <button className="btn-sm" onClick={async () => (await api(`/api/friends/requests/${requestId}/cancel`, { method: "POST" }), setRel("can_request"))}>{u.friendCancel}</button>}
+          {requestId && <button className="btn-sm" onClick={async () => (await api(`/chat/api/friends/requests/${requestId}/cancel`, { method: "POST" }), setRel("can_request"))}>{u.friendCancel}</button>}
         </div>
       )}
       {rel === "friends" && <p className="help" style={{ margin: 0 }}>✓ {u.isFriend}</p>}
@@ -41,8 +42,8 @@ export function ProfileActions({ u, userId, iBlocked, friend, requestId }: { u: 
           onClick={async () => {
             setErr(null);
             try {
-              const r = await api<{ id: string }>("/api/dms", { method: "POST", body: JSON.stringify({ user_id: userId }) });
-              window.location.href = `/c/${encodeURIComponent(`dm:${r.id}`)}`;
+              const r = await api<{ id: string }>("/chat/api/dms", { method: "POST", body: JSON.stringify({ user_id: userId }) });
+              window.location.href = withBase(`/c/${encodeURIComponent(`dm:${r.id}`)}`);
             } catch (e) {
               setErr(e instanceof Error && e.message === "dm_not_allowed" ? u.dmNotAllowed : u.error);
             }
@@ -55,14 +56,14 @@ export function ProfileActions({ u, userId, iBlocked, friend, requestId }: { u: 
       <button
         className="btn"
         onClick={async () => {
-          await api(`/api/blocks/${userId}`, { method: iBlocked ? "DELETE" : "PUT" });
+          await api(`/chat/api/blocks/${userId}`, { method: iBlocked ? "DELETE" : "PUT" });
           window.location.reload();
         }}
       >
         {iBlocked ? u.unblock : u.block}
       </button>
       {rel === "friends" && (
-        <button className="btn" onClick={async () => confirm(`${u.unfriend}?`) && (await api(`/api/friends/${userId}`, { method: "DELETE" }), setRel("can_request"))}>
+        <button className="btn" onClick={async () => confirm(`${u.unfriend}?`) && (await api(`/chat/api/friends/${userId}`, { method: "DELETE" }), setRel("can_request"))}>
           {u.unfriend}
         </button>
       )}

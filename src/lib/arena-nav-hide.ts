@@ -1,4 +1,9 @@
 import { NAV_HIDE_CLASS, WA_CLASS } from "./app-mode";
+/** เปิดอยู่บน origin ของ shell (app.aaiixz.com/chat · #arena-chat-same-origin) — head script ตั้ง data-arena-shell */
+export function onShellOrigin(): boolean {
+  return typeof document !== "undefined" && document.documentElement.getAttribute("data-arena-shell") === location.origin;
+}
+
 export function isWaMode(): boolean {
   return typeof document !== "undefined" && document.documentElement.classList.contains(WA_CLASS);
 }

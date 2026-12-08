@@ -55,13 +55,13 @@ test("หน้าเพิ่มเพื่อน: ค้นหา @ชื่�
   await page.getByRole("button", { name: /เปิดลิงก์/ }).click();
   await expect(page.getByRole("button", { name: /ปิดลิงก์/ })).toBeVisible();
   await page.locator(".back").click();
-  await page.waitForURL((u) => u.pathname === "/friends");
+  await page.waitForURL((u) => u.pathname === "/chat/friends");
   await ctx.close();
 });
 
 test("ทางเข้าเดิมชี้มาหน้าเพิ่มเพื่อน (แชทใหม่ ✎)", async ({ browser }) => {
   const { ctx, page } = await open(browser, "/new");
-  await expect(page.locator('a[href="/friends/add"]')).toBeVisible();
+  await expect(page.locator('a[href="/chat/friends/add"]')).toBeVisible();
   await ctx.close();
 });
 

@@ -54,12 +54,12 @@ describe("ข้อมูลสติกเกอร์", () => {
     expect(packs.map((p) => p.slug)).toEqual(["starter", "arena-hype", "vibes"]);
     expect(packs.map((p) => p.stickers.length)).toEqual([12, 12, 12]);
     const starter = packs[0].stickers[0];
-    expect(starter).toMatchObject({ url: "/stickers/starter/gg.svg", still: "/stickers/starter/gg.svg", animated: false });
+    expect(starter).toMatchObject({ url: "/chat/stickers/starter/gg.svg", still: "/chat/stickers/starter/gg.svg", animated: false });
     const gg = packs[1].stickers[0];
-    expect(gg).toMatchObject({ id: "stk-hype-gg", url: "/stickers/hype/gg.svg", still: "/stickers/hype/still/gg.svg", animated: true });
+    expect(gg).toMatchObject({ id: "stk-hype-gg", url: "/chat/stickers/hype/gg.svg", still: "/chat/stickers/hype/still/gg.svg", animated: true });
     for (const s of [...packs[1].stickers, ...packs[2].stickers]) {
-      expect(files[`../public${s.url}`], s.url).toBeTruthy();
-      expect(files[`../public${s.still}`], s.still).toBeTruthy();
+      expect(files[`../public${s.url.replace(/^\/chat/, "")}`], s.url).toBeTruthy();
+      expect(files[`../public${s.still.replace(/^\/chat/, "")}`], s.still).toBeTruthy();
     }
   });
 

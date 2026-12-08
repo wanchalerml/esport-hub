@@ -11,8 +11,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "test:db": "bash test/db/run.sh",
     "test": "vitest run",
-    "build:cf": "opennextjs-cloudflare build",
-    "preview": "opennextjs-cloudflare build && wrangler dev",
+    "build:cf": "opennextjs-cloudflare build && node scripts/assets-base.mjs",
+    "preview": "pnpm build:cf && wrangler dev",
     "e2e": "playwright test"
   },
   "dependencies": {

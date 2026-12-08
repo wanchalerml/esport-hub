@@ -3,6 +3,7 @@ import { useState } from "react";
 import { SOURCE_URL } from "@/lib/source";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { withBase } from "@/lib/base-path";
 
 /** PDPA (ดาวน์โหลด/ลบบัญชี) + แจ้งบั๊ก + ลิงก์ร่างกฎหมาย */
 export function SafetySettings({ u, part }: { u: UI; part: "feedback" | "data" }) {
@@ -19,7 +20,7 @@ export function SafetySettings({ u, part }: { u: UI; part: "feedback" | "data" }
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           try {
-            await api("/api/feedback", { method: "POST", body: JSON.stringify({ kind: f.get("kind"), message: f.get("message"), page: document.referrer || location.pathname }) });
+            await api("/chat/api/feedback", { method: "POST", body: JSON.stringify({ kind: f.get("kind"), message: f.get("message"), page: document.referrer || location.pathname }) });
             setSent(true);
             (e.target as HTMLFormElement).reset();
           } catch (x) {
@@ -41,7 +42,7 @@ export function SafetySettings({ u, part }: { u: UI; part: "feedback" | "data" }
       {part === "data" && <>
       <h2 className="section-title">{u.myData}</h2>
       <section className="card stack">
-        <a className="btn" href="/api/me/export" download data-guide="download">{u.downloadData}</a>
+        <a className="btn" href="/chat/api/me/export" download data-guide="download">{u.downloadData}</a>
         <details>
           <summary style={{ color: "var(--danger)" }}>{u.deleteAccount}</summary>
           <p className="help">{u.deleteWarn}</p>
@@ -51,8 +52,8 @@ export function SafetySettings({ u, part }: { u: UI; part: "feedback" | "data" }
               className="btn-sm danger"
               disabled={confirm !== "DELETE"}
               onClick={async () => {
-                await api("/api/me/delete", { method: "POST", body: JSON.stringify({ confirm }) });
-                window.location.href = "/";
+                await api("/chat/api/me/delete", { method: "POST", body: JSON.stringify({ confirm }) });
+                window.location.href = withBase("/");
               }}
             >
               {u.deleteAccount}
@@ -60,7 +61,7 @@ export function SafetySettings({ u, part }: { u: UI; part: "feedback" | "data" }
           </div>
         </details>
         <p className="help" style={{ margin: 0 }}>
-          <a href="/privacy">{u.privacy}</a> · <a href="/terms">{u.terms}</a> · <a href="/guidelines">{u.guidelines}</a> ({u.draftLegal}) · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
+          <a href="/chat/privacy">{u.privacy}</a> · <a href="/chat/terms">{u.terms}</a> · <a href="/chat/guidelines">{u.guidelines}</a> ({u.draftLegal}) · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
         </p>
       </section>
       </>}

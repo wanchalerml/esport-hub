@@ -10,6 +10,7 @@ import { Icon } from "./Icon";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "./SpeakerButton";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
+import { withBase } from "@/lib/base-path";
 
 type Ring = { room: string; callId: string; name: string | null; video: boolean; group: boolean };
 const POLL_MS = 15_000;
@@ -29,7 +30,7 @@ export function IncomingCall({ u }: { u: UI }) {
   const live = useHubConnected();
 
   useEffect(() => unlockAudio(), []);
-  const here = (room: string) => typeof location !== "undefined" && decodeURIComponent(location.pathname) === `/c/${room}`;
+  const here = (room: string) => typeof location !== "undefined" && decodeURIComponent(location.pathname) === withBase(`/c/${room}`);
   const show = (r: Ring) => {
     if (here(r.room)) return;
     setRing(r);
@@ -60,7 +61,7 @@ export function IncomingCall({ u }: { u: UI }) {
       const pushOn = typeof Notification !== "undefined" && Notification.permission === "granted" && !!navigator.serviceWorker?.controller;
       if (document.visibilityState === "visible" && !pushOn) {
         try {
-          const r = await fetch("/api/calls/incoming", { cache: "no-store" });
+          const r = await fetch("/chat/api/calls/incoming", { cache: "no-store" });
           if (r.status === 401 || r.status === 403) return;
           if (r.ok) {
             const c = ((await r.json()) as { calls: { room: string; call_id: string; video: number; name: string | null }[] }).calls[0];
@@ -84,7 +85,7 @@ export function IncomingCall({ u }: { u: UI }) {
   const decline = async () => {
     const r = ring;
     setRing(null);
-    await fetch("/api/calls/decline", {
+    await fetch("/chat/api/calls/decline", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
       body: JSON.stringify({ room: r.room, callId: r.callId }),

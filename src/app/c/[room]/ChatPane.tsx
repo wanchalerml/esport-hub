@@ -15,7 +15,7 @@ export function ChatPane({ u, active }: { u: UI; active: string }) {
   const [chats, setChats] = useState<ChatRow[] | null>(null);
   const [wide, setWide] = useState(false);
   const load = useCallback(() => {
-    fetch("/api/chats")
+    fetch("/chat/api/chats")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (Array.isArray(d)) setChats(d as ChatRow[]);

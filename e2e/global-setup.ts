@@ -12,7 +12,7 @@ async function login(b: Browser, who: string) {
   await p.goto(`${BASE}/login`);
   await p.fill("input[type=email]", `${who}@example.com`);
   await p.click("form button.btn-primary");
-  await p.goto((await p.locator('a[href*="/api/auth/email/verify"]').getAttribute("href"))!);
+  await p.goto((await p.locator('a[href*="/chat/api/auth/email/verify"]').getAttribute("href"))!);
   return p;
 }
 async function signup(b: Browser, who: string, name: string) {
@@ -47,27 +47,27 @@ export default async function setup() {
   const nok = await signup(b, "e2e_nok", "Nok");
   const ton = await signup(b, "e2e_ton", "Ton");
   const mint = await signup(b, "e2e_mint", "Mint");
-  const token = (await api(nok, "/api/friends", null, "GET")).link.token;
-  for (const x of [ton, mint]) await api(x, "/api/friends/requests", { token });
-  for (const r of (await api(nok, "/api/friends", null, "GET")).requests.incoming) await api(nok, `/api/friends/requests/${r.request_id}/accept`, {});
-  const tonId = (await api(ton, "/api/me", null, "GET")).id;
-  const mintId = (await api(mint, "/api/me", null, "GET")).id;
-  const nokId = (await api(nok, "/api/me", null, "GET")).id;
-  const dm = `dm:${(await api(nok, "/api/dms", { user_id: tonId })).id}`;
+  const token = (await api(nok, "/chat/api/friends", null, "GET")).link.token;
+  for (const x of [ton, mint]) await api(x, "/chat/api/friends/requests", { token });
+  for (const r of (await api(nok, "/chat/api/friends", null, "GET")).requests.incoming) await api(nok, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const tonId = (await api(ton, "/chat/api/me", null, "GET")).id;
+  const mintId = (await api(mint, "/chat/api/me", null, "GET")).id;
+  const nokId = (await api(nok, "/chat/api/me", null, "GET")).id;
+  const dm = `dm:${(await api(nok, "/chat/api/dms", { user_id: tonId })).id}`;
   // คู่แยกสำหรับทดสอบโทร (#esport-call-offline) — ไม่ชนกับเทสต์อื่นที่เปิด DM nok↔ton อยู่พร้อมกัน
-  const tonToken = (await api(ton, "/api/friends", null, "GET")).link.token;
-  await api(mint, "/api/friends/requests", { token: tonToken });
-  for (const r of (await api(ton, "/api/friends", null, "GET")).requests.incoming) await api(ton, `/api/friends/requests/${r.request_id}/accept`, {});
-  const callDm = `dm:${(await api(ton, "/api/dms", { user_id: mintId })).id}`;
+  const tonToken = (await api(ton, "/chat/api/friends", null, "GET")).link.token;
+  await api(mint, "/chat/api/friends/requests", { token: tonToken });
+  for (const r of (await api(ton, "/chat/api/friends", null, "GET")).requests.incoming) await api(ton, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const callDm = `dm:${(await api(ton, "/chat/api/dms", { user_id: mintId })).id}`;
   // คู่แยกสำหรับวัดคุณภาพสาย (#esport-call-quality) — ไม่ชนกับ call-ring ที่โทรคู่ ton↔mint พร้อมกัน
   const qa = await signup(b, "e2e_qa", "QA");
   const qb = await signup(b, "e2e_qb", "QB");
-  const qaToken = (await api(qa, "/api/friends", null, "GET")).link.token;
-  await api(qb, "/api/friends/requests", { token: qaToken });
-  for (const r of (await api(qa, "/api/friends", null, "GET")).requests.incoming) await api(qa, `/api/friends/requests/${r.request_id}/accept`, {});
-  const qbId = (await api(qb, "/api/me", null, "GET")).id;
-  const qaId = (await api(qa, "/api/me", null, "GET")).id; // ส่งไฟล์/เสียงได้ (ไม่ใช่บัญชีใหม่) — wa-mode ข้อ 3
-  const qualityDm = `dm:${(await api(qa, "/api/dms", { user_id: qbId })).id}`;
+  const qaToken = (await api(qa, "/chat/api/friends", null, "GET")).link.token;
+  await api(qb, "/chat/api/friends/requests", { token: qaToken });
+  for (const r of (await api(qa, "/chat/api/friends", null, "GET")).requests.incoming) await api(qa, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const qbId = (await api(qb, "/chat/api/me", null, "GET")).id;
+  const qaId = (await api(qa, "/chat/api/me", null, "GET")).id; // ส่งไฟล์/เสียงได้ (ไม่ใช่บัญชีใหม่) — wa-mode ข้อ 3
+  const qualityDm = `dm:${(await api(qa, "/chat/api/dms", { user_id: qbId })).id}`;
   await qa.context().storageState({ path: `${STATE}/qa.json` });
   await qb.context().storageState({ path: `${STATE}/qb.json` });
   // ผู้ช่วย AI แนบไฟล์/วิดีโอคอล (#esport-ai-media) — บัญชีแยก ไม่ชนเพดานรายวันกับ ai-voice/ai-assistant
@@ -75,26 +75,26 @@ export default async function setup() {
   const sa = await signup(b, "e2e_sa", "SA");
   const sb = await signup(b, "e2e_sb", "SB");
   const sc = await signup(b, "e2e_sc", "SC");
-  const saToken = (await api(sa, "/api/friends", null, "GET")).link.token;
-  for (const x of [sb, sc]) await api(x, "/api/friends/requests", { token: saToken });
-  for (const r of (await api(sa, "/api/friends", null, "GET")).requests.incoming) await api(sa, `/api/friends/requests/${r.request_id}/accept`, {});
-  const sbId = (await api(sb, "/api/me", null, "GET")).id;
-  const scId = (await api(sc, "/api/me", null, "GET")).id;
-  const speakerDm = `dm:${(await api(sa, "/api/dms", { user_id: sbId })).id}`;
-  const speakerGroup = `dm:${(await api(sa, "/api/dms/group", { user_ids: [sbId, scId], name: "Speakers" })).id}`;
+  const saToken = (await api(sa, "/chat/api/friends", null, "GET")).link.token;
+  for (const x of [sb, sc]) await api(x, "/chat/api/friends/requests", { token: saToken });
+  for (const r of (await api(sa, "/chat/api/friends", null, "GET")).requests.incoming) await api(sa, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const sbId = (await api(sb, "/chat/api/me", null, "GET")).id;
+  const scId = (await api(sc, "/chat/api/me", null, "GET")).id;
+  const speakerDm = `dm:${(await api(sa, "/chat/api/dms", { user_id: sbId })).id}`;
+  const speakerGroup = `dm:${(await api(sa, "/chat/api/dms/group", { user_ids: [sbId, scId], name: "Speakers" })).id}`;
   for (const [x, n] of [[sa, "sa"], [sb, "sb"], [sc, "sc"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // คู่แยกสำหรับเสียงข้อความในแอป (#arena-call-push)
   const pa = await signup(b, "e2e_pa", "PA");
   const pb = await signup(b, "e2e_pb", "PB");
-  await api(pb, "/api/friends/requests", { token: (await api(pa, "/api/friends", null, "GET")).link.token });
-  for (const r of (await api(pa, "/api/friends", null, "GET")).requests.incoming) await api(pa, `/api/friends/requests/${r.request_id}/accept`, {});
-  const pushDm = `dm:${(await api(pa, "/api/dms", { user_id: (await api(pb, "/api/me", null, "GET")).id })).id}`;
+  await api(pb, "/chat/api/friends/requests", { token: (await api(pa, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(pa, "/chat/api/friends", null, "GET")).requests.incoming) await api(pa, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const pushDm = `dm:${(await api(pa, "/chat/api/dms", { user_id: (await api(pb, "/chat/api/me", null, "GET")).id })).id}`;
   for (const [x, n] of [[pa, "pa"], [pb, "pb"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
-  const group = `dm:${(await api(nok, "/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
-  const srv = await api(nok, "/api/servers", { name: "Arena Fans", country_zone: "th", is_discoverable: true });
-  const ch = (await api(nok, `/api/servers/${srv.id}/channels`, null, "GET"))[0];
+  const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
+  const srv = await api(nok, "/chat/api/servers", { name: "Arena Fans", country_zone: "th", is_discoverable: true });
+  const ch = (await api(nok, `/chat/api/servers/${srv.id}/channels`, null, "GET"))[0];
   // ข้อความยาวไว้ทดสอบการตัดบรรทัด
   await nok.goto(`${BASE}/c/${encodeURIComponent(dm)}`);
   await nok.waitForSelector(".composer textarea");

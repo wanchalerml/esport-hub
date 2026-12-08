@@ -4,10 +4,14 @@
  * - cookie session เป็น __Host- (host-only: ไม่มี Domain=) จึงไม่ชนกับเกม AaiixZ บน aaiixz.com
  */
 import type { Env } from "./env";
-import { navScriptOrigin } from "@/lib/shell-nav";
+import { navConfig, navScriptOrigin } from "@/lib/shell-nav";
 
 export function allowedOrigin(env: Env, req: Request): string {
-  return env.SITE_URL ? new URL(env.SITE_URL).origin : new URL(req.url).origin;
+  const own = new URL(req.url).origin;
+  if (!env.SITE_URL) return own;
+  // #arena-chat-same-origin: app.aaiixz.com/chat/* ถูกส่งมาที่ Worker นี้ด้วย Worker route (เฉพาะ /chat*) = เว็บเราเองบน origin ของ shell
+  if (own === navConfig(env).shell) return own;
+  return new URL(env.SITE_URL).origin;
 }
 
 /** CSP ของหน้าเว็บ (Next.js ยังต้องใช้ inline script/style สำหรับ hydration) */

@@ -14,7 +14,7 @@ export function WaitlistForm({ u, emailLabel }: { u: UI; emailLabel: string }) {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
         try {
-          await api("/api/waitlist", { method: "POST", body: JSON.stringify({ email: f.get("email"), zone: "th", consent: f.get("consent") === "on" }) });
+          await api("/chat/api/waitlist", { method: "POST", body: JSON.stringify({ email: f.get("email"), zone: "th", consent: f.get("consent") === "on" }) });
           setDone(true);
         } catch (x) {
           setErr(`${u.error} (${x instanceof Error ? x.message : ""})`);

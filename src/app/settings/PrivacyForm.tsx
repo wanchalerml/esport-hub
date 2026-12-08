@@ -11,7 +11,7 @@ export function PrivacyForm({ u, initial }: { u: UI; initial: { profile_visibili
   const wa = useWaMode();
   const save = async (patch: Partial<typeof s>) => {
     try {
-      const r = await api<typeof s>("/api/me/privacy", { method: "PUT", body: JSON.stringify(patch) });
+      const r = await api<typeof s>("/chat/api/me/privacy", { method: "PUT", body: JSON.stringify(patch) });
       setS({ ...s, ...r, minor: s.minor });
       setMsg(`${u.save} ✓`);
     } catch (x) {

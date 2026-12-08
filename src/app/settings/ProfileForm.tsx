@@ -77,7 +77,7 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
     setCropping(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/me/avatar", { method: "POST", headers: { "Content-Type": blob.type, "x-csrf-token": csrfToken() }, body: blob });
+      const res = await fetch("/chat/api/me/avatar", { method: "POST", headers: { "Content-Type": blob.type, "x-csrf-token": csrfToken() }, body: blob });
       const r = (await res.json()) as Settings & { error?: string };
       if (!res.ok) throw new Error(r.error ?? "upload_failed");
       setS(r);
@@ -132,7 +132,7 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
                   name="avatar_mode"
                   checked={s.avatar_mode === m}
                   disabled={(m === "google" && !s.google_avatar) || (m === "upload" && !s.upload_avatar) || busy}
-                  onChange={() => call("/api/me/avatar-mode", { method: "PUT", body: JSON.stringify({ mode: m }) })}
+                  onChange={() => call("/chat/api/me/avatar-mode", { method: "PUT", body: JSON.stringify({ mode: m }) })}
                 />
                 {m === "letter" ? u.avatarLetter : m === "google" ? u.avatarGoogle : u.avatarUpload}
               </label>
@@ -143,7 +143,7 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
               <Icon name="camera-phone" size={18} /> {u.uploadPhoto}
             </button>
             {s.upload_avatar && (
-              <button type="button" className="btn-sm danger" disabled={busy} onClick={() => call("/api/me/avatar", { method: "DELETE" })}>
+              <button type="button" className="btn-sm danger" disabled={busy} onClick={() => call("/chat/api/me/avatar", { method: "DELETE" })}>
                 {u.removePhoto}
               </button>
             )}
@@ -161,7 +161,7 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          void call("/api/me/profile", {
+          void call("/chat/api/me/profile", {
             method: "PATCH",
             body: JSON.stringify({
               display_name: f.get("display_name"),
@@ -214,7 +214,7 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
         className="card stack"
         onSubmit={(e) => {
           e.preventDefault();
-          void call("/api/me/username", { method: "PUT", body: JSON.stringify({ username: new FormData(e.currentTarget).get("username") }) });
+          void call("/chat/api/me/username", { method: "PUT", body: JSON.stringify({ username: new FormData(e.currentTarget).get("username") }) });
         }}
       >
         <label>
@@ -238,7 +238,7 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
             onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
-              void call(`/api/me/game-handles/${h.game_id}`, { method: "PUT", body: JSON.stringify({ handle: f.get("handle") || null, visibility: f.get("vis") }) });
+              void call(`/chat/api/me/game-handles/${h.game_id}`, { method: "PUT", body: JSON.stringify({ handle: f.get("handle") || null, visibility: f.get("vis") }) });
             }}
           >
             <strong style={{ fontSize: 14 }}>{h.name}</strong>

@@ -29,4 +29,4 @@ export interface GuideText {
   topics: Record<GuideTopicId, { title: string; steps: string[] }>;
 }
 
-export const guideImage = (locale: string, topic: GuideTopicId, n: number) => `/guide/${locale}/${topic}-${n}.webp`;
+export const guideImage = (locale: string, topic: GuideTopicId, n: number) => `/chat/guide/${locale}/${topic}-${n}.webp`;

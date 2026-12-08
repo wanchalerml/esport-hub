@@ -14,7 +14,7 @@ export function ConsentRequestForm({ t, sentTo, sendsLeft }: { t: Dict; sentTo: 
     setState("busy");
     setErr(null);
     try {
-      const r = await api<{ devLink?: string }>("/api/consent/request", { method: "POST", body: JSON.stringify({ parent_email: email }) });
+      const r = await api<{ devLink?: string }>("/chat/api/consent/request", { method: "POST", body: JSON.stringify({ parent_email: email }) });
       setDevLink(r.devLink ?? null);
       setState("sent");
     } catch (x) {

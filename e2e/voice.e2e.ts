@@ -189,7 +189,7 @@ test("เล่นคลิปได้ทุกชนิดที่เบร�
     const key = await s.page.evaluate(
       async ({ room, bytes }) => {
         const csrf = document.cookie.match(/__Host-eh_csrf=([^;]+)/)?.[1] ?? "";
-        const r = await fetch(`/api/files?room=${encodeURIComponent(room)}&voice=1&dur=3000&wave=AQIDBAU`, { method: "POST", headers: { "x-csrf-token": csrf, "Content-Type": "application/octet-stream" }, body: new Uint8Array(bytes) });
+        const r = await fetch(`/chat/api/files?room=${encodeURIComponent(room)}&voice=1&dur=3000&wave=AQIDBAU`, { method: "POST", headers: { "x-csrf-token": csrf, "Content-Type": "application/octet-stream" }, body: new Uint8Array(bytes) });
         return ((await r.json()) as { key: string }).key;
       },
       { room, bytes },
@@ -198,7 +198,7 @@ test("เล่นคลิปได้ทุกชนิดที่เบร�
     if (!support[ext]) continue; // เครื่องนี้เล่นชนิดนี้ไม่ได้ (เช่น Chromium โอเพนซอร์สไม่มี AAC) — Chrome จริง/Safari เล่นได้
     const played = await s.page.evaluate(async (k) => {
       // ถอดรหัสจริงทั้งคลิป (ไม่พึ่งลำโพงของเครื่องทดสอบ) → ได้ความยาว ~3 วิ = เล่นได้
-      const buf = await (await fetch(`/api/files/${k}`)).arrayBuffer();
+      const buf = await (await fetch(`/chat/api/files/${k}`)).arrayBuffer();
       try {
         const ctx = new OfflineAudioContext(1, 48_000, 48_000);
         const audio = await ctx.decodeAudioData(buf);
@@ -210,7 +210,7 @@ test("เล่นคลิปได้ทุกชนิดที่เบร�
     expect(played, `${browserName} เล่น ${ext}`).toBe(true);
     // #esport-voice-play-bug: เล่นผ่าน <audio> จาก blob: ภายใต้ CSP จริงของหน้า (เดิม CSP บล็อก → NotSupportedError ทุกเครื่อง)
     const element = await s.page.evaluate(async (k) => {
-      const url = URL.createObjectURL(await (await fetch(`/api/files/${k}`)).blob());
+      const url = URL.createObjectURL(await (await fetch(`/chat/api/files/${k}`)).blob());
       const a = new Audio(url);
       a.muted = true;
       try {

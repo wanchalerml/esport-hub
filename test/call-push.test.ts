@@ -154,7 +154,7 @@ describe("#arena-call-push: สายเข้า", () => {
     await until(async () => (await outbox(stub)).some((j) => j.kind === "call"));
     await runDurableObjectAlarm(stub);
     const [first] = await got(dev);
-    expect(first).toMatchObject({ kind: "call", tag: "call-p1", url: `/c/${encodeURIComponent(room)}?answer=p1`, call: { room, id: "p1" } });
+    expect(first).toMatchObject({ kind: "call", tag: "call-p1", url: `/chat/c/${encodeURIComponent(room)}?answer=p1`, call: { room, id: "p1" } });
     expect(String(first.title)).toMatch(/^วิดีโอคอลเข้าจาก /);
     expect(first.actions).toEqual({ answer: "รับ", decline: "ปฏิเสธ" });
     const h = sent[0].headers;
@@ -269,8 +269,8 @@ describe("#arena-call-push: อุปกรณ์", () => {
     const st = await Push.subscribe(ctxOf(u), d2, "https://app.aaiixz.com");
     expect(st.devices).toBe(2);
     expect(await Push.deliver(E, { users: [u], title: "t", body: "b", url: "/c/x", site: self })).toBe(2);
-    expect((await got(d1))[0].url).toBe("/c/x");
-    expect((await got(d2))[0].url).toBe(`${self}/c/x`);
+    expect((await got(d1))[0].url).toBe("/chat/c/x");
+    expect((await got(d2))[0].url).toBe("https://app.aaiixz.com/chat/c/x"); // #arena-chat-same-origin: เปิดในแอป shell เดียวกัน
     gone.add(d1.endpoint); // 410/404 = ลบ
     await Push.deliver(E, { users: [u], title: "t", body: "b", url: "/" });
     expect((await Push.pushStatus(ctxOf(u))).devices).toBe(1);
@@ -302,7 +302,7 @@ describe("#arena-call-push: ข้อความ", () => {
     await fastForward(stub, 0);
     await runDurableObjectAlarm(stub);
     const [p] = await got(dev);
-    expect(p).toMatchObject({ url: `/c/${encodeURIComponent(room)}`, tag: room });
+    expect(p).toMatchObject({ url: `/chat/c/${encodeURIComponent(room)}`, tag: room });
     expect(String(p.body).length).toBeLessThanOrEqual(Push.PRIVATE_SNIPPET + 1);
     ca.ws.close();
     cb.ws.close();

@@ -45,7 +45,7 @@ async function open(locale: string) {
   const page = await ctx.newPage();
   if (process.env.VOICE_DEBUG) {
     page.on("console", (m) => console.log("[console]", m.type(), m.text()));
-    page.on("response", (r) => r.url().includes("/api/support") && console.log("[resp]", r.status(), r.url()));
+    page.on("response", (r) => r.url().includes("/chat/api/support") && console.log("[resp]", r.status(), r.url()));
   }
   await page.goto(`${BASE}/support`);
   const accept = page.locator('[data-testid="support-notice"] button.btn-primary');
@@ -77,7 +77,7 @@ test("ไมค์ขอสิทธิ์หลังกดเท่านั�
 
 test("อังกฤษ = เสียงจาก Workers AI (ไฟล์จากเซิร์ฟเวอร์) · ตา talk ขยับตามเสียงที่เล่น", async () => {
   const { ctx, page } = await open("en");
-  const tts = page.waitForResponse((r) => r.url().includes("/api/support/voice/tts"));
+  const tts = page.waitForResponse((r) => r.url().includes("/chat/api/support/voice/tts"));
   await page.locator('[data-testid="voice-toggle"]').click();
   const res = await tts;
   expect(res.status()).toBe(200);

@@ -52,7 +52,7 @@ describe("แนบไฟล์: แจ้งก่อน + ตรวจชน�
     await M.ackMediaNotice(c(id));
     expect((await M.mediaStatus(c(id))).notice).toBe(true);
     const up = await M.uploadSupportMedia(c(id), "image", "a.png", buf(PNG));
-    expect(up).toMatchObject({ kind: "image", mime: "image/png", url: `/m/s/${up.id}.png` });
+    expect(up).toMatchObject({ kind: "image", mime: "image/png", url: `/chat/m/s/${up.id}.png` });
   });
 
   it("รูป jpg/png/webp · PDF ≤ 10 หน้า · ข้อความ txt/csv/md/json · อื่น = อ่านไม่ได้", async () => {
@@ -108,7 +108,7 @@ describe("ถามพร้อมไฟล์", () => {
     const d = await S.mySupport(c(id));
     const mine = d.messages.findLast((m) => m.role === "user")!;
     expect(mine.content).toBe("ช่วยดูไฟล์นี้หน่อย");
-    expect(mine.attachment).toMatchObject({ id: up.id, kind: "image", url: `/m/s/${up.id}.png` });
+    expect(mine.attachment).toMatchObject({ id: up.id, kind: "image", url: `/chat/m/s/${up.id}.png` });
     await expect(ask(id, { text: "อีกที", media: up.id })).rejects.toThrow("media_not_found");
     const after = await S.monthSpend(env.DB, Date.now());
     expect(after.images - before.images).toBe(1);
@@ -144,7 +144,7 @@ describe("ถามพร้อมไฟล์", () => {
   it("รูปส่งเป็น URL ของโซน (ผ่าน cache + CSAM Scanning Tool) เมื่อเปิด URL สุ่ม · ไม่งั้น base64", () => {
     const row = { id: "1b4e28ba-2fa1-4d3b-8e5f-0a1b2c3d4e5f", user_id: "u", kind: "image" as const, mime: "image/jpeg", name: "a.jpg", bytes: 3, pages: null, used_at: null, created_at: 0 };
     const on = M.contentBlock({ ...base, MEDIA_CAPABILITY_URLS: "1", SITE_URL: "https://arena.aaiixz.com" } as Env, row, JPG);
-    expect(on).toEqual({ type: "image", source: { type: "url", url: `https://arena.aaiixz.com/m/s/${row.id}.jpg` } });
+    expect(on).toEqual({ type: "image", source: { type: "url", url: `https://arena.aaiixz.com/chat/m/s/${row.id}.jpg` } });
     const off = M.contentBlock(base, row, JPG) as { source: { type: string; media_type: string } };
     expect(off.source).toMatchObject({ type: "base64", media_type: "image/jpeg" });
     const pdfB = M.contentBlock(base, { ...row, kind: "pdf", mime: "application/pdf" }, pdf(1)) as { type: string; source: { media_type: string } };

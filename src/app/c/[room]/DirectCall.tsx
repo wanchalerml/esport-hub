@@ -202,7 +202,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   };
 
   const makePc = async () => {
-    const res = await fetch(`/api/calls/ice?room=${encodeURIComponent(room)}`);
+    const res = await fetch(`/chat/api/calls/ice?room=${encodeURIComponent(room)}`);
     if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "not_allowed");
     const { iceServers, forceRelay } = (await res.json()) as { iceServers: RTCIceServer[]; forceRelay?: boolean };
     const p = new RTCPeerConnection({ iceServers, iceTransportPolicy: forceRelay ? "relay" : "all" });
@@ -427,7 +427,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const startShare = async () => {
     const p = pc.current;
     if (!p) return;
-    const cfgRes = await fetch("/api/calls/config").then((r) => r.json()).catch(() => ({}));
+    const cfgRes = await fetch("/chat/api/calls/config").then((r) => r.json()).catch(() => ({}));
     if ((cfgRes as { screenCapped?: boolean }).screenCapped) return setNote(u.callErrors.screen_capped);
     try {
       const s = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 15 } }, audio: true });
@@ -468,7 +468,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     setHint(null);
     if (sharing) return;
     // ผู้เยาว์/บังคับ relay + ถึงเพดานงบวันนี้ = เหลือเสียง (กฎเดิมของสายวิดีโอ)
-    const cfg = (await fetch("/api/calls/config").then((r) => r.json()).catch(() => ({}))) as { videoCapped?: boolean };
+    const cfg = (await fetch("/chat/api/calls/config").then((r) => r.json()).catch(() => ({}))) as { videoCapped?: boolean };
     if (relayOnly.current && cfg.videoCapped) return setHint(u.callErrors.video_capped);
     saver.current = dataSaverOn();
     const c = videoCaps({ relay: true, saver: saver.current });

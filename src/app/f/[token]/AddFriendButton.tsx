@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { withBase } from "@/lib/base-path";
 
 export function AddFriendButton({ u, token, relation }: { u: UI; token: string; relation: string }) {
   const [state, setState] = useState(relation);
@@ -10,8 +11,8 @@ export function AddFriendButton({ u, token, relation }: { u: UI; token: string; 
   const go = async () => {
     setErr(null);
     try {
-      const r = await api<{ status: string; threadId?: string }>("/api/friends/requests", { method: "POST", body: JSON.stringify({ token }) });
-      if (r.threadId) window.location.href = `/c/${encodeURIComponent(`dm:${r.threadId}`)}`;
+      const r = await api<{ status: string; threadId?: string }>("/chat/api/friends/requests", { method: "POST", body: JSON.stringify({ token }) });
+      if (r.threadId) window.location.href = withBase(`/c/${encodeURIComponent(`dm:${r.threadId}`)}`);
       else setState("pending_out");
     } catch (e) {
       setErr(u.friendErrors[e instanceof Error ? e.message : ""] ?? u.error);

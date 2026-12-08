@@ -11,6 +11,7 @@
  * - nav.js วาดหัวบน #arena-top (โลโก้ A + Arena → หน้าหลัก · ตัวเลือกภาษา · ช่อง [data-arena-top-action]) ตั้ง html.has-arena-top + --arena-top-h
  * - เราตั้ง html[data-arena-nav-aware] = หน้าเว้นที่ให้หัว/แถบเอง (nav.js ไม่ต้องเติม padding ให้ body)
  * - ของจริงยังเป็น v1 (มีแค่แถบล่าง) → stub ของเราวาดเฉพาะส่วนที่ขาด (หัวบน) · ของจริง v2 ขึ้นแล้ว stub ไม่ถูกโหลด
+ * - (เส้นทางทั้งหมดอยู่ใต้ /chat · #arena-chat-same-origin) · เปิดบน origin ของ shell (app.aaiixz.com/chat) = โหมด Super Apps เสมอ
  * - ยังไม่ล็อกอิน: / → /home · /login → SSO ของ shell เอง (ไม่โชว์หน้า Get started) · มี ?error= = หน้าล็อกอินปกติ (กันวน)
  */
 export const APP_MODE_KEY = "arena-app";
@@ -24,13 +25,13 @@ const LOCALES: readonly string[] = locales;
 export function appModeScript(c: NavConfig): string {
   const j = JSON.stringify;
   return `(function(){try{var d=document,h=d.documentElement,s=sessionStorage,q=new URLSearchParams(location.search),a=q.get("app");
-if(a==="superapp")s.setItem("${APP_MODE_KEY}","superapp");else if(a==="web")s.removeItem("${APP_MODE_KEY}");
+if(a==="superapp"||location.origin===${j(c.shell)})s.setItem("${APP_MODE_KEY}","superapp");else if(a==="web")s.removeItem("${APP_MODE_KEY}");
 if(s.getItem("${APP_MODE_KEY}")!=="superapp")return;
 h.classList.add("${WA_CLASS}");h.setAttribute("data-arena-tab","chat");h.setAttribute("data-arena-nav-aware","");h.setAttribute("data-arena-shell",${j(c.shell)});
 var p=location.pathname,lg=q.get("lang");
 if(lg&&${j(LOCALES)}.indexOf(lg)>=0){d.cookie="lang="+lg+";path=/;max-age=31536000;samesite=lax;secure";q.delete("lang");var qs=q.toString();location.replace(p+(qs?"?"+qs:"")+location.hash);return}
-if(p==="/"){location.replace("/home");return}
-if(p==="/login"&&${c.sso ? "true" : "false"}&&!q.get("error")){location.replace("/api/auth/sso/start?next="+encodeURIComponent(q.get("next")||"/home"));return}
+if(p==="/chat"||p==="/chat/"){location.replace("/chat/home");return}
+if(p==="/chat/login"&&${c.sso ? "true" : "false"}&&!q.get("error")){location.replace("/chat/api/auth/sso/start?next="+encodeURIComponent(q.get("next")||"/chat/home"));return}
 var stub=false;function load(src){var e=d.createElement("script");e.src=src;e.async=true;e.setAttribute("data-tab","chat");e.setAttribute("data-shell",${j(c.shell)});
 e.onerror=fb;e.onload=function(){setTimeout(function(){if(!h.classList.contains("has-arena-nav")||!h.classList.contains("has-arena-top"))fb()},800)};d.head.appendChild(e)}
 function fb(){if(stub)return;stub=true;load(${j(NAV_STUB_SRC)})}

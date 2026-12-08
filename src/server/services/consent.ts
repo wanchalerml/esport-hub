@@ -104,7 +104,7 @@ export async function requestParentConsent(
     now,
     uid,
   );
-  const link = `${origin}/consent/parent?token=${encodeURIComponent(token)}`;
+  const link = `${origin}/chat/consent/parent?token=${encodeURIComponent(token)}`;
   if (ctx.env.DEV_EMAIL_ECHO === "1") return { devLink: link };
   const who = me?.display_name ?? me?.username ?? "";
   const deadline = new Date(r.deadline_at).toISOString().slice(0, 10);
@@ -159,7 +159,7 @@ export async function decideParentConsent(
     );
     if (!r) throw notFound("consent_link_invalid");
     await run(ctx.db, "UPDATE profiles SET parental_consent = 'granted', updated_at = ? WHERE id = ?", now, r.user_id);
-    const link = `${origin}/consent/withdraw?token=${encodeURIComponent(withdrawToken)}`;
+    const link = `${origin}/chat/consent/withdraw?token=${encodeURIComponent(withdrawToken)}`;
     if (ctx.env.DEV_EMAIL_ECHO === "1") return { status: "granted", devWithdrawLink: link };
     const mail = consentConfirmedEmail({ version, at: new Date(now).toISOString(), link });
     await sendEmail(ctx, r.parent_email, mail.subject, mail.text);

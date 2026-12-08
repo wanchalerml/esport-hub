@@ -104,7 +104,8 @@ export async function verifySsoCode(env: SsoEnv, code: string, state: string, no
 }
 
 /** start: คืน URL ของ shell + ค่า state สำหรับ cookie */
-export async function startSso(ctx: Ctx, next: string | null | undefined): Promise<{ url: string; state: string }> {
+/** returnTo: URL callback เมื่อไม่ใช่ arena.aaiixz.com/api/auth/sso/callback (app.aaiixz.com/chat/... · #arena-chat-same-origin) → ส่งเป็น return_to ให้ shell ตรวจ allowlist */
+export async function startSso(ctx: Ctx, next: string | null | undefined, returnTo: string | null = null): Promise<{ url: string; state: string }> {
   const origin = shellOrigin(ctx.env);
   if (!origin || !ssoEnabled(ctx.env)) throw invalid("sso_disabled");
   const state = b64url(crypto.getRandomValues(new Uint8Array(32))); // 43 ตัว
@@ -119,6 +120,7 @@ export async function startSso(ctx: Ctx, next: string | null | undefined): Promi
   );
   const u = new URL("/_shell/sso", origin);
   u.searchParams.set("state", state);
+  if (returnTo) u.searchParams.set("return_to", returnTo);
   return { url: u.toString(), state };
 }
 

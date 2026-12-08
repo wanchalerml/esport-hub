@@ -117,7 +117,7 @@ export function Eyes({ mode, level }: { mode: EyeMode; level?: number }) {
  * หน้าตรง ตัดพื้นหลังแล้ว → public/ai/robot-full.webp (243×514 · ~11 KB) · ตา LED วาดทับบนหน้ากากดำของภาพจริง
  * ตาเดิมในภาพอยู่ที่ (106,36)/(135,36) → ปิดด้วยแผ่นสีหน้ากากแล้ววาดตาตามโหมด (สเกล 1.2 จากพิกัด 100×100 ของ Eyes)
  */
-const IMG = "/ai/robot-full.webp";
+const IMG = "/chat/ai/robot-full.webp";
 const IMG_W = 243;
 const IMG_H = 514;
 const EYES_AT = "translate(60.4 -19.2) scale(1.2)";

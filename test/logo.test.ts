@@ -9,7 +9,7 @@ const svgs = import.meta.glob("../public/icons/*.svg", { query: "?raw", import: 
 
 describe("โลโก้ AaiixZ Arena", () => {
   it("โลโก้ A ธีม RRevX ชุดกลาง (#esport-logo-rrevx): ไฟล์ตรงกับ arena-superapp aa02bd4 ทุกไบต์ + alt AaiixZ Arena", async () => {
-    expect(LOGO_SRC).toBe("/icons/arena-icon.svg");
+    expect(LOGO_SRC).toBe("/chat/icons/arena-icon.svg");
     expect(logoSrc()).toBe(LOGO_SRC); // เวกเตอร์ไฟล์เดียว คมทุกขนาด
     expect(LOGO_ALT).toBe("AaiixZ Arena");
     const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -30,7 +30,7 @@ describe("โลโก้ AaiixZ Arena", () => {
     }
     expect(code["../src/app/manifest.webmanifest/route.ts"]).toMatch(/background_color: "#0A1020",\s*theme_color: "#0A1020"/);
     expect(src["../src/app/layout.tsx"]).toContain('themeColor: "#0A1020"');
-    expect(code["../public/sw.js"]).toContain('badge: "/icons/badge-96.png"');
+    expect(code["../public/sw.js"]).toContain('badge: B + "/icons/badge-96.png"');
     expect(code["../public/sw.js"]).toContain('const STATIC = "static-v2"');
   });
 
@@ -46,7 +46,7 @@ describe("โลโก้ AaiixZ Arena", () => {
   it("อีเมลล็อกอิน: รูปโลโก้จาก origin ของแอปเท่านั้น · มี alt · escape ลิงก์", () => {
     const html = loginEmailHtml("https://arena.aaiixz.com/api/auth/email/verify?token=a&b=\"x\"", "https://arena.aaiixz.com");
     const imgs = [...html.matchAll(/<img[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-    expect(imgs).toEqual(["https://arena.aaiixz.com/icons/logo-email.png"]);
+    expect(imgs).toEqual(["https://arena.aaiixz.com/chat/icons/logo-email.png"]);
     expect(html).toContain('alt="AaiixZ Arena"');
     expect(html).not.toMatch(/https?:\/\/(?!arena\.aaiixz\.com)[a-z]/i);
     expect(html).toContain("token=a&amp;b=&quot;x&quot;");

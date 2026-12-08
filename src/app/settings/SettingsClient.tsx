@@ -5,6 +5,7 @@ import { nameOf } from "@/components/Avatar";
 import type { Dict } from "@/i18n/dict";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { withBase } from "@/lib/base-path";
 
 interface Props {
   u: UI;
@@ -29,12 +30,12 @@ export function SettingsClient({ u, t, me, zones, blocks, reports, show }: Props
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           try {
-            const r = await api<{ account_status: string }>("/api/me", {
+            const r = await api<{ account_status: string }>("/chat/api/me", {
               method: "PATCH",
               body: JSON.stringify(has("zone") ? { country_zone: f.get("zone") } : { allow_stranger_dm: f.get("dm") === "on" }),
             });
             // ย้ายเข้าโซนไทยตอนอายุ < 20 → ต้องให้ผู้ปกครองยินยอม
-            if (r.account_status !== "active") window.location.href = "/consent";
+            if (r.account_status !== "active") window.location.href = withBase("/consent");
             else setMsg(u.save + " ✓");
           } catch (x) {
             setMsg(`${u.error} (${x instanceof Error ? x.message : ""})`);
@@ -66,7 +67,7 @@ export function SettingsClient({ u, t, me, zones, blocks, reports, show }: Props
             <button
               className="btn-sm"
               onClick={async () => {
-                await api(`/api/blocks/${b.blocked_id}`, { method: "DELETE" });
+                await api(`/chat/api/blocks/${b.blocked_id}`, { method: "DELETE" });
                 window.location.reload();
               }}
             >
@@ -98,9 +99,9 @@ export function SettingsClient({ u, t, me, zones, blocks, reports, show }: Props
         className="btn"
         style={{ marginTop: 16 }}
         onClick={async () => {
-          await api("/api/auth/logout", { method: "POST" });
+          await api("/chat/api/auth/logout", { method: "POST" });
           await wipeLocal(); // ล้างแชท/หน้าในเครื่อง (#esport-instant)
-          window.location.href = "/";
+          window.location.href = withBase("/");
         }}
       >
         {t.logout}

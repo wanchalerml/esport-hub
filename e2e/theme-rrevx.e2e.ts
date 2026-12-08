@@ -87,7 +87,7 @@ for (const scheme of ["light", "dark"] as const) {
         await page.locator(p.ready).first().waitFor();
         await page.waitForTimeout(300);
         // โลโก้ทุกจุด = A ใหม่ (ไม่เหลือธงทัพ)
-        for (const src of await page.locator("img.logo").evaluateAll((a) => a.map((i) => (i as HTMLImageElement).getAttribute("src")))) expect(src).toBe("/icons/arena-icon.svg");
+        for (const src of await page.locator("img.logo").evaluateAll((a) => a.map((i) => (i as HTMLImageElement).getAttribute("src")))) expect(src).toBe("/chat/icons/arena-icon.svg");
         if (p.auth) {
           const top = await page.evaluate(() => {
             const el = document.querySelector(".app-top") ?? document.querySelector(".tabbar");
@@ -137,7 +137,7 @@ test("ไอคอน/โลโก้ใหม่: ทุกขนาด 16–51
   await page.screenshot({ path: "docs/review/theme/icon-sizes.png", fullPage: true });
   const m = await (await page.request.get("/manifest.webmanifest")).json();
   expect([m.background_color, m.theme_color]).toEqual(["#0A1020", "#0A1020"]);
-  expect(m.icons.map((i: { src: string }) => i.src)).toEqual(["/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-512-maskable.png"]);
+  expect(m.icons.map((i: { src: string }) => i.src)).toEqual(["/chat/icons/icon-192.png", "/chat/icons/icon-512.png", "/chat/icons/icon-512-maskable.png"]);
   await page.goto("/login");
   expect(await page.locator('meta[property="og:image"]').getAttribute("content")).toMatch(/\/icons\/og\.png$/);
   expect(await page.locator('meta[name="theme-color"]').getAttribute("content")).toBe("#0A1020");

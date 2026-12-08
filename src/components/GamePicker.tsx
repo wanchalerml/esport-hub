@@ -18,7 +18,7 @@ function loadCatalog(zone: string): Promise<Catalog> {
   if (!cache.has(zone)) {
     cache.set(
       zone,
-      fetch(`/api/games/picker?zone=${encodeURIComponent(zone)}`).then((r) => {
+      fetch(`/chat/api/games/picker?zone=${encodeURIComponent(zone)}`).then((r) => {
         if (!r.ok) throw new Error("load");
         return r.json() as Promise<Catalog>;
       }),

@@ -32,7 +32,7 @@ async function open(who: "nok" | "ton" | "mint", path: string, locale = "th") {
   await page.goto(`${BASE}${path}`);
   return { ctx, page };
 }
-const hubReady = (p: Page) => p.waitForFunction(() => performance.getEntriesByType("resource").some((e) => e.name.includes("/api/auth/session")), null, { timeout: 15_000 }).then(() => p.waitForTimeout(600));
+const hubReady = (p: Page) => p.waitForFunction(() => performance.getEntriesByType("resource").some((e) => e.name.includes("/chat/api/auth/session")), null, { timeout: 15_000 }).then(() => p.waitForTimeout(600));
 const vib = (p: Page) => p.evaluate(() => (window as unknown as { __vib: unknown[] }).__vib);
 async function inRoom(p: Page) {
   await p.waitForSelector(".composer textarea");
@@ -84,11 +84,11 @@ test("คำขอเพื่อนขึ้นในหน้าเพื่�
   const target = await open("ton", "/friends");
   await hubReady(target.page);
   const asker = await open("mint", "/friends");
-  const tonId = await target.page.evaluate(async () => ((await (await fetch("/api/me")).json()) as { id: string }).id);
+  const tonId = await target.page.evaluate(async () => ((await (await fetch("/chat/api/me")).json()) as { id: string }).id);
   // ยกเลิกเพื่อนก่อน แล้วขอใหม่
   await asker.page.evaluate(async (id) => {
     const csrf = document.cookie.match(/__Host-eh_csrf=([^;]+)/)?.[1] ?? "";
-    await fetch(`/api/friends/${id}`, { method: "DELETE", headers: { "x-csrf-token": csrf } });
+    await fetch(`/chat/api/friends/${id}`, { method: "DELETE", headers: { "x-csrf-token": csrf } });
   }, tonId);
   await target.page.reload();
   await hubReady(target.page);
@@ -96,7 +96,7 @@ test("คำขอเพื่อนขึ้นในหน้าเพื่�
   const t0 = Date.now();
   await asker.page.evaluate(async (id) => {
     const csrf = document.cookie.match(/__Host-eh_csrf=([^;]+)/)?.[1] ?? "";
-    await fetch("/api/friends/requests", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify({ user_id: id }) });
+    await fetch("/chat/api/friends/requests", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify({ user_id: id }) });
   }, tonId);
   await expect.poll(async () => (await target.page.locator("main").innerText()) !== before, { timeout: 3000, intervals: [50] }).toBe(true);
   console.log(`friend request ${Date.now() - t0} ms`);
@@ -104,8 +104,8 @@ test("คำขอเพื่อนขึ้นในหน้าเพื่�
   // รับกลับเป็นเพื่อนตามเดิม
   await target.page.evaluate(async () => {
     const csrf = document.cookie.match(/__Host-eh_csrf=([^;]+)/)?.[1] ?? "";
-    const r = (await (await fetch("/api/friends")).json()) as { requests: { incoming: { request_id: string }[] } };
-    for (const x of r.requests.incoming) await fetch(`/api/friends/requests/${x.request_id}/accept`, { method: "POST", headers: { "x-csrf-token": csrf } });
+    const r = (await (await fetch("/chat/api/friends")).json()) as { requests: { incoming: { request_id: string }[] } };
+    for (const x of r.requests.incoming) await fetch(`/chat/api/friends/requests/${x.request_id}/accept`, { method: "POST", headers: { "x-csrf-token": csrf } });
   });
   await target.page.screenshot({ path: `${SHOTS}/friend-request-384.png` });
   await asker.ctx.close();

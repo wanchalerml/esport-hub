@@ -102,8 +102,8 @@ describe("#esport-lumivara-logo", () => {
     expect((await SELF.fetch("https://arena.test/m/c/t-evil1")).status).toBe(404);
     await env.DB.prepare("UPDATE games SET cover_url = 'https://static-cdn.jtvnw.net/ttv-boxart/1-144x192.jpg' WHERE id = 't-evil1'").run();
     expect(await coverUrlOf(env.DB, "t-evil1")).toBe("https://static-cdn.jtvnw.net/ttv-boxart/1-144x192.jpg");
-    expect(gameArt({ id: "t-evil1", cover_url: "https://static-cdn.jtvnw.net/x.jpg" })).toBe("/m/c/t-evil1");
-    expect(gameArt({ id: "g-lumivara", cover_url: "https://lumivaraonline.com/x.png" }, 128)).toBe("/games/lumivara-icon-128.webp");
+    expect(gameArt({ id: "t-evil1", cover_url: "https://static-cdn.jtvnw.net/x.jpg" })).toBe("/chat/m/c/t-evil1");
+    expect(gameArt({ id: "g-lumivara", cover_url: "https://lumivaraonline.com/x.png" }, 128)).toBe("/chat/games/lumivara-icon-128.webp");
     expect(gameArt({ id: "g-rov" })).toBeNull();
   });
 
