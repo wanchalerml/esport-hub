@@ -721,3 +721,43 @@ html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg);
 .btn-primary:hover, .btn-sm.primary:hover { filter: brightness(1.04); }
 /* ลิงก์ในบับเบิลของเรา (พื้นอมฟ้า): สีตัวอักษรบับเบิล + ขีดเส้นใต้ (สี accent บนพื้นนี้ไม่ถึง 4.5:1) */
 .msg.mine .bubble a, .support-msg.mine .bubble a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ═══ #arena-nav-chat (Kelvin 8 ธ.ค. 16:39) — โหมด Super Apps: แถบล่างเป็นของ shell (nav.js · สัญญา #arena-nav v1) ═══
+   เว็บปกติ (ไม่มี html.wa-mode) ไม่เปลี่ยน: .wa-logo / .wa-toptabs ซ่อน · แถบล่าง/แถบซ้ายเดิมอยู่ครบ */
+.wa-logo, .wa-toptabs { display: none; }
+html.wa-mode .wa-logo { display: inline-flex; }
+/* แถบล่างเดิม (แชท/เพื่อน/ตั้งค่า) ออก → ไม่มีแถบซ้อน 2 ชั้นกับของ shell · ทุกขนาดจอ */
+html.wa-mode .tabbar, html.wa-mode .room-shell > .tabbar { display: none; }
+html.wa-mode .app { padding-left: 0; }
+/* เนื้อหา/ปุ่มลอยหลบแถบ shell (--arena-nav-h = ความสูงจริง รวม safe-area · ซ่อนแล้ว = 0px) */
+html.wa-mode .app-main { padding-bottom: calc(var(--arena-nav-h, 0px) + 24px); }
+html.wa-mode .fab { bottom: calc(var(--arena-nav-h, 0px) + 16px + env(safe-area-inset-bottom)); }
+html.wa-mode.has-arena-nav .fab { bottom: calc(var(--arena-nav-h, 0px) + 16px); }
+/* แชท · เพื่อน · ตั้งค่า = แท็บบนต่อจากหัว navy (หัวกับแท็บเป็นก้อนเดียว เหมือนแอปเดียวกับ shell) */
+html.wa-mode .app-top:has(+ .wa-toptabs) { border-bottom: 0; }
+html.wa-mode .wa-toptabs {
+  display: flex; gap: 6px; padding: 0 12px 10px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right));
+  background: var(--navy-2); border-bottom: 1px solid rgba(255, 255, 255, .12);
+}
+.wa-toptab {
+  flex: 1; max-width: 200px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 10px;
+  border-radius: 999px; color: var(--on-navy-muted); text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap; position: relative;
+}
+.wa-toptab span { overflow: hidden; text-overflow: ellipsis; }
+.wa-toptab.on { background: rgba(255, 255, 255, .12); color: var(--on-navy-accent); }
+.wa-toptab:focus-visible { outline: 2px solid var(--on-navy-accent); outline-offset: 2px; }
+.wa-toptab .tab-pending { position: absolute; bottom: 4px; }
+html.wa-mode .wa-toptabs { justify-content: center; }
+@media (min-width: 768px) { html.wa-mode .wa-toptabs { justify-content: flex-start; } }
+/* คอม ≥1024: ห้องแชทไม่มีคอลัมน์แถบซ้าย 88px แล้ว */
+@media (min-width: 1024px) {
+  html.wa-mode .room-shell { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); }
+  html.wa-mode .fab { right: 24px; }
+}
+
+/* กล่องเปิดแจ้งเตือน/ติดตั้งแอป จอแคบ (ภาพ Kelvin 16:40: ตัวหนังสือบีบเป็นคอลัมน์แคบ) → ข้อความเต็มกว้าง · ปุ่มหลักลงแถวล่าง */
+@media (max-width: 520px) {
+  .install-banner { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
+  .install-banner .grow { flex: 1 1 0; line-height: 1.45; align-self: center; }
+  .install-banner .btn-sm.primary { order: 3; flex: 1 0 100%; white-space: normal; min-height: 44px; }
+}

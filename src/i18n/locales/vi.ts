@@ -360,6 +360,7 @@ export const u: UI = {
   noMatches: "Không có kết quả",
   navChats: "Chat",
   navFriends: "Bạn bè",
+  chatSections: "Mục trò chuyện",
   chatSearch: "Tìm chat",
   newChat: "Chat mới",
   noChatsTitle: "Chưa có chat nào",

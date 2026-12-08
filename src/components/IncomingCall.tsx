@@ -9,6 +9,7 @@ import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "./SpeakerButton";
+import { hideArenaNav } from "@/lib/arena-nav-hide";
 
 type Ring = { room: string; callId: string; name: string | null; video: boolean; group: boolean };
 const POLL_MS = 15_000;
@@ -40,6 +41,8 @@ export function IncomingCall({ u }: { u: UI }) {
     else stopRinging();
     return () => stopRinging();
   }, [ring]);
+  // #arena-nav-chat: จอสายเข้าเต็มจอ = ซ่อนแถบล่าง Super Apps
+  useEffect(() => (ring ? hideArenaNav() : undefined), [ring]);
 
   useHub((ev) => {
     if (ev.t !== "call") return;

@@ -361,6 +361,7 @@ export const u = {
   noMatches: "ไม่พบ",
   navChats: "แชท",
   navFriends: "เพื่อน",
+  chatSections: "ส่วนของแชท",
   chatSearch: "ค้นหาแชท",
   newChat: "แชทใหม่",
   noChatsTitle: "ยังไม่มีแชท",

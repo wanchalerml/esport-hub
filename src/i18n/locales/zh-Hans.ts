@@ -362,6 +362,7 @@ export const u: UI = {
   noMatches: "没有结果",
   navChats: "聊天",
   navFriends: "好友",
+  chatSections: "聊天分区",
   chatSearch: "搜索聊天",
   newChat: "新聊天",
   noChatsTitle: "还没有聊天",
