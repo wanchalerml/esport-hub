@@ -23,3 +23,8 @@ export function hideArenaNav(): () => void {
     if (hideCount === 0) document.documentElement.classList.remove(NAV_HIDE_CLASS, TOP_HIDE_CLASS);
   };
 }
+
+/** #responsive-fix-chat ③: head script ซ่อนหัว/แถบไว้ก่อนในห้องแชท · หลัง hydrate ถ้าไม่มีใครขอซ่อนจริง = คืนค่า */
+export function releaseEarlyHide(): void {
+  if (typeof document !== "undefined" && hideCount === 0) document.documentElement.classList.remove(NAV_HIDE_CLASS, TOP_HIDE_CLASS);
+}

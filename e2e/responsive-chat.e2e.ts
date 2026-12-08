@@ -51,7 +51,8 @@ test.describe("Super Apps (สัญญา nav.js v3)", () => {
       expect(nav.width).toBe(96);
       expect(nav.height).toBeGreaterThan(nav.width);
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--arena-nav-h").trim())).toBe("0px");
-      expect((await rect(page, ".split")).left).toBeGreaterThanOrEqual(96);
+      // nav.js/stub ตั้ง rail หลัง hydrate → รอเฟรมถัดไปให้ layout ตาม (ไม่ใช่ค้าง)
+      await expect.poll(async () => (await rect(page, ".split")).left, { timeout: 2000 }).toBeGreaterThanOrEqual(96);
       await expect(html).toHaveAttribute("data-arena-rail-aware", "");
       expect(await noHScroll(page)).toBe(true);
       await page.screenshot({ path: `${SHOTS}/superapp-home-${w}x${h}-${browserName}.png` });
@@ -207,4 +208,36 @@ test.describe("จอโทร: พอดีทุกจอ · แนวนอ�
       await ctx.close();
     });
   }
+});
+
+// #responsive-fix-chat (superapp-dev-24): หัว shell 56px จองไว้ตั้งแต่เฟรมแรก → ไม่กระโดดเมื่อ nav.js มาทีหลัง · เป้ากด ≥ 44px
+test("ไม่ล็อกอิน Super Apps 320: CLS ≤ 0.1 · ตัวเลือกภาษา/ลิงก์คู่มือ ≥ 44px", async ({ browser }) => {
+  for (const path of ["/help", "/privacy", "/terms", "/guidelines"]) { // /login = SSO ของ shell ในโหมดนี้
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 320, height: 568 } });
+    await ctx.route(`${SHELL}/**`, (r) => r.fulfill({ status: 404, body: "" }));
+    await ctx.addInitScript(() => {
+      const w = window as unknown as { __cls: number };
+      w.__cls = 0;
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) w.__cls += e.value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    const page = await ctx.newPage();
+    await page.goto(`/chat${path}?app=superapp`);
+    await expect(page.locator("html")).toHaveClass(/has-arena-top/);
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls), path).toBeLessThanOrEqual(0.1);
+    if (path === "/help") {
+      for (const a of await page.locator("ol.guide-toc a").all()) {
+        const r = (await a.boundingBox())!;
+        expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44);
+      }
+    }
+    await ctx.close();
+  }
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await page.goto("/chat/help");
+  expect((await page.locator("header.top .lang select").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await ctx.close();
 });

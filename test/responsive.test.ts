@@ -30,3 +30,4 @@ describe("responsive", () => {
     expect(src["../src/app/c/[room]/ChatPane.tsx"]).toContain('TWO_PANE as WIDE } from "@/lib/layout"');
   });
 });
+
