@@ -12,7 +12,7 @@ import type { CallSignal, ServerMsg } from "@/realtime/protocol";
 import { Icon } from "@/components/Icon";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "@/components/SpeakerButton";
-import { attachOutput, startOutput } from "@/lib/audio-output";
+import { attachOutput, registerMic, startOutput } from "@/lib/audio-output";
 import { AUDIO_KBPS, AUDIO_SAVER_KBPS, audioConstraints, createLinkMeter, createVideoGuard, dataSaverOn, preferCodecs, tuneOpus, tuneSender, videoCaps, type Quality } from "@/lib/call-quality";
 
 const QUALITY_EVERY_MS = 2000;
@@ -69,6 +69,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const [multiCam, setMultiCam] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const camSender = useRef<RTCRtpSender | null>(null);
+  const unregMic = useRef<(() => void) | null>(null);
   const [relay, setRelay] = useState<boolean | null>(null);
   const [usedMb, setUsedMb] = useState(0);
   const [note, setNote] = useState<string | null>(null);
@@ -164,6 +165,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       await report();
       pc.current?.close();
       pc.current = null;
+      unregMic.current?.();
+      unregMic.current = null;
       local.current?.getTracks().forEach((t) => t.stop());
       local.current = null;
       callId.current = null;
@@ -193,6 +196,19 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const c = videoCaps({ relay: true, saver: saver.current });
     const cfg = withVideo ? { width: { ideal: c.width }, height: { ideal: c.height }, frameRate: { ideal: c.frameRate } } : false;
     local.current = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: cfg });
+    // ไมค์ของสายเปลี่ยนได้ (Android: เลือกไมค์ "อุปกรณ์สื่อสาร" = สลับลำโพง/หูฟังโทรศัพท์/บลูทูธ · #call-audio-output)
+    unregMic.current?.();
+    unregMic.current = registerMic({
+      track: () => local.current?.getAudioTracks()[0],
+      swap: async (t) => {
+        const s = local.current;
+        const old = s?.getAudioTracks()[0];
+        const sender = pc.current?.getSenders().find((x) => x.track === old || (!x.track && old === undefined));
+        if (sender) await sender.replaceTrack(t);
+        if (s && old) s.removeTrack(old);
+        s?.addTrack(t);
+      },
+    });
     // ผู้โทรเรียกตอนยังไม่มีจอสาย (phase idle) → <video> เล็กยังไม่ mount · ผูกซ้ำใน ref ตอน mount (bindLocal)
     bindLocal(localVideo.current);
     setCamOn(!!withVideo);
