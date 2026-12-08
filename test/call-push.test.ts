@@ -138,7 +138,25 @@ const fastForward = (stub: DurableObjectStub, ms: number) =>
       state.storage.sql.exec("UPDATE push_outbox SET created_at = ?, content = ? WHERE id = ?", Date.now() - 1, content, j.id);
     }
   });
-const until = async (f: () => Promise<boolean>, ms = 3000) => {
+/** รอจน DO รับ vis แล้ว (socket ของผู้ใช้ away ตามค่า) — แทนการหน่วงเวลาคงที่ที่พังตอน CI ช้า */
+const awayIs = (stub: DurableObjectStub, uid: string, v: boolean) =>
+  until(() =>
+    runInDurableObject(stub, (_i, state) =>
+      state.getWebSockets().some((w) => {
+        const a = w.deserializeAttachment() as { userId?: string; away?: boolean } | null;
+        return a?.userId === uid && !!a.away === v;
+      }),
+    ),
+  );
+/**
+ * รัน alarm จนอุปกรณ์ได้ push ครบ n อัน — alarm จริงของ DO อาจทำงานพร้อมกัน (runDurableObjectAlarm คืน false ระหว่างนั้น)
+ * ถ้าอ่านผลทันทีจะได้ [] ตอน CI ช้า
+ */
+const alarmFor = async (stub: DurableObjectStub, d: Dev, n: number) => {
+  await runDurableObjectAlarm(stub);
+  await until(async () => (await runDurableObjectAlarm(stub), sent.filter((s) => s.url === d.endpoint).length >= n));
+};
+const until = async (f: () => Promise<boolean>, ms = 10_000) => {
   const s = Date.now();
   while (!(await f())) {
     if (Date.now() - s > ms) throw new Error("timeout");
@@ -152,7 +170,7 @@ describe("#arena-call-push: สายเข้า", () => {
     const ca = await connect(a, room);
     ca.send({ t: "call", action: "invite", callId: "p1", video: true });
     await until(async () => (await outbox(stub)).some((j) => j.kind === "call"));
-    await runDurableObjectAlarm(stub);
+    await alarmFor(stub, dev, 1);
     const [first] = await got(dev);
     expect(first).toMatchObject({ kind: "call", tag: "call-p1", url: `/chat/c/${encodeURIComponent(room)}?answer=p1`, call: { room, id: "p1" } });
     expect(String(first.title)).toMatch(/^วิดีโอคอลเข้าจาก /);
@@ -165,14 +183,14 @@ describe("#arena-call-push: สายเข้า", () => {
     expect(next).toHaveLength(1);
     expect(next[0].created_at - Date.now()).toBeGreaterThan(3000);
     await fastForward(stub, 5000);
-    await runDurableObjectAlarm(stub);
+    await alarmFor(stub, dev, 2);
     expect(await got(dev)).toHaveLength(2);
     // b เปิดแอป (ห้องนี้) แล้วกดรับ → ไม่มีงาน call ค้าง · ส่ง call_end answered tag เดิม
     const cb = await connect(b, room);
     cb.send({ t: "call", action: "accept", callId: "p1" });
     await ca.waitFor("call", (m) => m.action === "accept");
     await until(async () => !(await outbox(stub)).some((j) => j.kind === "call"));
-    await runDurableObjectAlarm(stub);
+    await alarmFor(stub, dev, 3);
     const all = await got(dev);
     expect(all.filter((p) => p.kind === "call")).toHaveLength(2);
     expect(all.at(-1)).toMatchObject({ kind: "call_end", tag: "call-p1", ended: "answered", title: "รับสายแล้ว" });
@@ -186,7 +204,7 @@ describe("#arena-call-push: สายเข้า", () => {
     const ca = await connect(a, room);
     ca.send({ t: "call", action: "invite", callId: "pv", video: false });
     await until(async () => (await outbox(stub)).some((j) => j.kind === "call"));
-    await runDurableObjectAlarm(stub);
+    await alarmFor(stub, dev, 1);
     const [first] = await got(dev);
     expect(String(first.title)).toMatch(/^Cuộc gọi đến từ /);
     expect(first.actions).toEqual({ answer: "Trả lời", decline: "Từ chối" });
@@ -199,12 +217,12 @@ describe("#arena-call-push: สายเข้า", () => {
     ca.send({ t: "call", action: "invite", callId: "p2", video: false });
     await until(async () => (await outbox(stub)).some((j) => j.kind === "call"));
     await fastForward(stub, 27_000); // เริ่มดังมาแล้ว 27 วิ
-    await runDurableObjectAlarm(stub);
+    await alarmFor(stub, dev, 1);
     expect(await got(dev)).toHaveLength(1);
     expect((await outbox(stub)).filter((j) => j.kind === "call")).toHaveLength(0); // ครบ 30 วิ ไม่นัดซ้ำ
     ca.send({ t: "call", action: "hangup", callId: "p2" });
     await until(async () => (await outbox(stub)).some((j) => j.kind === "call_end"));
-    await runDurableObjectAlarm(stub);
+    await alarmFor(stub, dev, 2);
     const last = (await got(dev)).at(-1)!;
     expect(last).toMatchObject({ kind: "call_end", tag: "call-p2", ended: "missed" });
     expect(String(last.title)).toMatch(/^สายที่ไม่ได้รับจาก /);
@@ -223,15 +241,15 @@ describe("#arena-call-push: สายเข้า", () => {
     await runDurableObjectAlarm(stub);
     sent = [];
     cb.send({ t: "vis", hidden: true });
-    await new Promise((r) => setTimeout(r, 50));
+    await awayIs(stub, b, true);
     ca.send({ t: "call", action: "invite", callId: "p4", video: false });
     await cb.waitFor("call", (m) => m.action === "invite" && m.callId === "p4"); // socket ยังได้ invite (เผื่อจอเปิดกลับ)
     await until(async () => (await outbox(stub)).some((j) => j.kind === "call"));
-    await runDurableObjectAlarm(stub);
+    await alarmFor(stub, dev, 1);
     expect((await got(dev)).map((p) => p.tag)).toEqual(["call-p4"]);
     // เปิดจอกลับ → รอบถัดไปไม่ส่ง
     cb.send({ t: "vis", hidden: false });
-    await new Promise((r) => setTimeout(r, 50));
+    await awayIs(stub, b, false);
     await fastForward(stub, 5000);
     await runDurableObjectAlarm(stub);
     expect(await got(dev)).toHaveLength(1);
@@ -294,13 +312,13 @@ describe("#arena-call-push: ข้อความ", () => {
     }
     expect(await got(dev)).toHaveLength(0);
     cb.send({ t: "vis", hidden: true });
-    await new Promise((r) => setTimeout(r, 50));
+    await awayIs(stub, b, true);
     // ล้าง hub_seen (ในเทสต์ไม่มีแท็บอื่น) แล้วส่งใหม่
     await runInDurableObject(stub, (_i, state) => state.storage.sql.exec("DELETE FROM meta WHERE key = 'hub_seen'"));
     ca.send({ t: "send", nonce: "m2", content: "x".repeat(200) });
     await until(async () => (await outbox(stub)).some((j) => j.kind === "msg"));
     await fastForward(stub, 0);
-    await runDurableObjectAlarm(stub);
+    await alarmFor(stub, dev, 1);
     const [p] = await got(dev);
     expect(p).toMatchObject({ url: `/chat/c/${encodeURIComponent(room)}`, tag: room });
     expect(String(p.body).length).toBeLessThanOrEqual(Push.PRIVATE_SNIPPET + 1);
