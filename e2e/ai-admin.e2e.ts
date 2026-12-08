@@ -11,6 +11,7 @@ import { chromium, expect, test, type Browser, type Page } from "@playwright/tes
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
 const SHOTS = "docs/review/ai-admin";
+const TAGS = "docs/review/brain-tags";
 test.describe.configure({ mode: "serial" });
 
 let browser: Browser;
@@ -78,7 +79,7 @@ test("คำถามในคู่มือ → ตอบจากคลัง
   await expect(a).toContainText("/settings/notifications");
   const b = await ask(user.page, "ระบบแรงก์ประจำซีซันคิดคะแนนยังไง qzv");
   await expect(b).toContainText("แอดมิน");
-  await expect(user.page.locator(".support-hero .badge")).toHaveText("รอแอดมินจริง");
+  await expect(user.page.locator(".support-face .badge[data-status]")).toHaveText("รอแอดมินจริง");
   // แอดมินเห็นเคส + คำถามที่ตอบไม่ได้ → ตอบ
   await admin.page.reload();
   await expect(admin.page.locator('[data-testid="admin-unanswered"]')).toContainText("qzv");
@@ -120,7 +121,7 @@ test("#esport-ai-general: คำถามทั่วไปตอบได้ ·
   const user = await open("mint", "/support");
   const g = await ask(user.page, "เมืองหลวงของญี่ปุ่นคืออะไร");
   await expect(g).toContainText("โตเกียว");
-  await expect(user.page.locator(".support-hero .badge")).toHaveText("AI ตอบอยู่");
+  await expect(user.page.locator(".support-face .badge[data-status]")).toHaveText("AI ตอบอยู่");
   const w = await ask(user.page, "อากาศกรุงเทพวันนี้เป็นยังไง");
   await expect(w).toHaveAttribute("data-source", "search");
   await expect(w).toContainText("https://weather.example.com/bangkok");
@@ -132,37 +133,75 @@ test("#esport-ai-general: คำถามทั่วไปตอบได้ ·
   await admin.ctx.close();
 });
 
-test("ใช้งบถึง 90% ของ $30 → ตอบจากคลัง FAQ ไม่เรียก AI · หน้าแอดมินแสดงยอด", async () => {
+test("ใช้งบถึง 90% ของ $30 → ตอบจากคลัง FAQ ไม่เรียก AI · หน้าแอดมินแสดงยอด @budget", async () => {
   const month = new Date().toISOString().slice(0, 7);
   d1(`INSERT INTO ai_admin_usage_monthly (month, cost_micro) VALUES ('${month}', 27000000) ON CONFLICT (month) DO UPDATE SET cost_micro = cost_micro + 27000000`);
   const admin = await open("nok", "/admin/support");
+  // project budget รันแยกหลังสุด → เตรียมเองให้รันเดี่ยวได้ (คลัง FAQ + ผู้ใช้รับทราบแจ้งก่อนคุย)
+  await api(admin.page, "/api/admin/support/kb", { lang: "th", question: "วิธีเปิดแจ้งเตือนสายเข้า", answer: "ไปที่ ตั้งค่า > การแจ้งเตือน แล้วเปิดแจ้งเตือน", link: "/settings/notifications" });
+  await admin.page.reload();
   await expect(admin.page.locator('[data-testid="ai-spend"]')).toContainText("$27");
   await admin.page.screenshot({ path: `${SHOTS}/admin-spend-384.png` });
   const user = await open("mint", "/support");
+  const ack = user.page.getByRole("button", { name: "รับทราบ เริ่มคุย" });
+  await expect(ack.or(user.page.locator(".composer textarea"))).toBeVisible();
+  if (await ack.isVisible()) await ack.click();
   const a = await ask(user.page, "วิธีเปิดแจ้งเตือนสายเข้า");
   await expect(a).toHaveAttribute("data-source", "budget");
   await expect(a).toContainText("ตั้งค่า");
-  // ไม่เรียก AI: คำตอบมาจากคลัง (data-source=budget) — ไม่นับ spend รวม เพราะเทสต์ AI ไฟล์อื่นรันขนานได้
+  // ไม่เรียก AI: คำตอบมาจากคลัง (data-source=budget) — คืนยอดเดิม (project budget รันหลังสุดอยู่แล้ว)
   d1(`UPDATE ai_admin_usage_monthly SET cost_micro = cost_micro - 27000000 WHERE month = '${month}'`);
   await user.ctx.close();
   await admin.ctx.close();
 });
 
-test("ภาพสีหน้า 8 โหมด + ท่าทาง 5 แบบ", async () => {
+test("ภาพสีหน้า: แท็กอารมณ์ 6 ตัว + ตา 11 โหมด + ท่าทาง 7 แบบ (#arena-kool-brain-tags-ok)", async () => {
   const p = await open("mint", "/support?preview=eyes");
-  await expect(p.page.locator('[data-testid="eye-grid"] figure')).toHaveCount(8);
+  const emo = p.page.locator('[data-testid="emotion-grid"] figure');
+  await expect(emo).toHaveCount(6);
+  await expect(p.page.locator('[data-testid="eye-grid"] figure')).toHaveCount(11);
+  await expect(p.page.locator('[data-testid="gesture-grid"] figure')).toHaveCount(7);
+  // หน้า + ท่าทางของแต่ละแท็ก (neutral = talk + พยักหน้า)
+  const want = { happy: ["happy", "wave"], heart: ["heart", "wave"], neutral: ["talk", "nod"], sorry: ["sorry", "bow"], surprised: ["surprised", "back"], confused: ["confused", "tilt"] };
+  for (const [e, [eye, g]] of Object.entries(want)) {
+    const r = p.page.locator(`[data-emotion="${e}"] .robot`);
+    await expect(r).toHaveAttribute("data-eye", eye);
+    await expect(r).toHaveAttribute("data-gesture", g);
+  }
+  expect(await p.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await p.page.emulateMedia({ reducedMotion: "reduce" });
   await p.page.screenshot({ path: `${SHOTS}/eyes-384.png`, fullPage: true });
-  for (const m of ["sleep", "blink", "listen", "think", "talk", "happy", "heart", "think_slow"]) {
-    await p.page.locator(`[data-eye="${m}"]`).first().screenshot({ path: `${SHOTS}/eye-${m}.png` });
+  mkdirSync(TAGS, { recursive: true });
+  await p.page.setViewportSize({ width: 384, height: 1900 }); // กันแถบเมนูล่างบังภาพเฉพาะส่วน
+  await p.page.locator('[data-testid="emotion-grid"]').screenshot({ path: `${TAGS}/emotions-384.png` });
+  for (const e of Object.keys(want)) await p.page.locator(`[data-emotion="${e}"]`).screenshot({ path: `${TAGS}/emotion-${e}-384.png` });
+  await p.page.locator('[data-testid="eye-grid"]').screenshot({ path: `${TAGS}/eye-modes-384.png` });
+  for (const m of ["sleep", "blink", "listen", "think", "talk", "happy", "heart", "think_slow", "sorry", "surprised", "confused"]) {
+    await p.page.locator(`[data-testid="eye-grid"] figure[data-eye="${m}"]`).screenshot({ path: `${SHOTS}/eye-${m}.png` });
   }
+  await p.ctx.close();
+});
+
+test("แชท: แท็ก sorry/surprised/confused → หน้าหุ่นด้านบนตามแท็ก · แท็กไม่หลุดถึงจอ", async () => {
+  const p = await open("mint", "/support");
+  const ack = p.page.getByRole("button", { name: "รับทราบ เริ่มคุย" });
+  if (await ack.isVisible().catch(() => false)) await ack.click(); // รันเดี่ยว (-g) ยังไม่ได้รับทราบ
+  for (const [q, e] of [["เกมแพ้อีกแล้ว", "sorry"], ["ว้าว ได้ดรอปหายาก", "surprised"], ["asdf", "confused"]] as const) {
+    const a = await ask(p.page, q);
+    // #60: หัวหุ่นติดบนจอแสดงอารมณ์แทนหัวเล็กในข้อความ (ค้าง 3 วิ)
+    await expect(p.page.locator(`[data-testid="support-face"] [data-eye="${e}"]`)).toBeVisible();
+    await expect(a).not.toContainText("<");
+  }
+  await expect(p.page.locator(".msgs")).not.toContainText(/<\s*(happy|heart|neutral|sorry|surprised|confused)\s*>/i);
+  await p.page.emulateMedia({ reducedMotion: "reduce" });
+  await p.page.screenshot({ path: `${TAGS}/chat-tags-384.png` });
   await p.ctx.close();
 });
 
 for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
   test(`แชทแอดมิน AI 384px ${locale}`, async () => {
     const p = await open("mint", "/support", { locale });
-    await expect(p.page.locator(".support-hero")).toBeVisible();
+    await expect(p.page.locator('[data-testid="support-face"]')).toBeVisible();
     expect(await p.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await p.page.screenshot({ path: `${SHOTS}/support-${locale}-384.png` });
     await p.ctx.close();

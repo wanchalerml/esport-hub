@@ -19,6 +19,9 @@ export function pageCsp(origin: string): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://lh3.googleusercontent.com", // ปกเกมผ่าน /m/c/ ของเราเอง (#esport-lumivara-logo)
     "font-src 'self'",
+    // ข้อความเสียง/เสียงผู้ช่วยเล่นจาก blob: (โหลดผ่าน fetch ที่ตรวจสิทธิ์แล้ว) — ไม่มีบรรทัดนี้ = ตกไปใช้ default-src 'self'
+    // ซึ่งไม่รวม blob: → เบราว์เซอร์บล็อก media ทุกไฟล์ (NotSupportedError · #esport-voice-play-bug)
+    "media-src 'self' blob:",
     `connect-src 'self' ${ws}`,
     "manifest-src 'self'",
     "worker-src 'self'",

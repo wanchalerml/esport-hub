@@ -2,7 +2,7 @@
 /**
  * ข้อความเสียง (#esport-voice-msg)
  * อัด: กดค้างปุ่มไมค์ = อัด · ปล่อย = ส่ง · เลื่อนซ้าย = ยกเลิก · เลื่อนขึ้น = ล็อก (อัดยาว ฟังก่อนส่ง/ลบได้) · ≤ 5 นาที · < 1 วิ ไม่ส่ง
- * ไฟล์: Opus (webm/ogg) 24 kbps · Safari/iPhone ที่อัด Opus ไม่ได้ = mp4/AAC · ส่งผ่านระบบไฟล์ (ตรวจ magic bytes + เพดานต่อวัน + 90 วัน)
+ * ไฟล์: AAC/MP4 32 kbps เมื่ออัดได้ (เล่นได้ทุกเครื่อง) · ไม่งั้น Opus (webm/ogg) 24 kbps · ส่งผ่านระบบไฟล์ (ตรวจ magic bytes + เพดานต่อวัน + 90 วัน)
  * เล่น: ฟองเสียง (เล่น/หยุด · คลื่นเสียงลากเลื่อน · เวลา · 1x/1.5x/2x · จุดยังไม่ฟัง) · เล่นทีละคลิป · ถอดเป็นข้อความเมื่อกดเท่านั้น
  */
 import { useEffect, useRef, useState } from "react";
@@ -33,7 +33,10 @@ const unb64u = (s: string) => {
 function pickMime(): string {
   const MR = typeof MediaRecorder !== "undefined" ? MediaRecorder : null;
   if (!MR) return "";
-  for (const m of ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4;codecs=mp4a.40.2", "audio/mp4"]) if (MR.isTypeSupported(m)) return m;
+  // #esport-voice-play-bug: AAC/MP4 ก่อน = ไฟล์ที่ iPhone/Android/คอมเล่นได้ในตัวทุกเครื่อง (Chrome 126+ และ Safari อัดได้)
+  // อัด MP4 ไม่ได้ (Firefox/Chrome เก่า) = Opus เหมือนเดิม · เครื่องที่เปิด Opus ไม่ได้ ตัวเล่นถอดรหัสเองด้วย Web Audio
+  // "audio/mp4" เฉย ๆ ไว้ท้าย: Chrome ที่ไม่มีตัวเข้ารหัส AAC จะใส่ Opus ใน MP4 (ไม่ใช่ไฟล์สากล) · Safari รุ่นเก่าตอบได้แค่ชื่อนี้
+  for (const m of ["audio/mp4;codecs=mp4a.40.2", "audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]) if (MR.isTypeSupported(m)) return m;
   return "";
 }
 function shrinkWave(levels: number[]): Uint8Array {
@@ -124,7 +127,8 @@ export function VoiceRecorder({ u, disabled, onClip, onError }: { u: UI; disable
       onError(u.voiceMicDenied);
       return false;
     }
-    const mr = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 24_000 });
+    // AAC ต้องบิตเรตสูงกว่า Opus เล็กน้อยให้ฟังชัดเท่ากัน (5 นาที ≈ 1.2 MB ยังต่ำกว่าเพดาน)
+    const mr = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: mime.startsWith("audio/mp4") ? 32_000 : 24_000 });
     const r: Rec = { mr, stream, chunks: [], t0: Date.now(), levels: [], ctx: null, timer: setInterval(() => {}, 1000) };
     clearInterval(r.timer);
     try {
@@ -332,94 +336,320 @@ export function VoiceRecorder({ u, disabled, onClip, onError }: { u: UI; disable
 function ClipPreview({ u, clip }: { u: UI; clip: VoiceClip }) {
   const [url] = useState(() => URL.createObjectURL(clip.blob));
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  return <Player u={u} src={url} dur={clip.dur} wave={clip.wave} id={`preview:${url}`} />;
+  return <Player u={u} src={url} blob={clip.blob} dur={clip.dur} wave={clip.wave} id={`preview:${url}`} ext={clip.blob.type.includes("mp4") ? "m4a" : clip.blob.type.includes("ogg") ? "ogg" : "webm"} />;
 }
 
 // ───────── เล่น ─────────
-let current: HTMLAudioElement | null = null; // เล่นได้ทีละคลิป
-const blobUrls = new Map<string, Promise<string>>();
-function loadClip(key: string): Promise<string> {
-  if (!blobUrls.has(key)) {
-    const p = fetch(`/api/files/${key}`).then(async (r) => {
-      if (!r.ok) throw new Error(r.status === 410 ? "file_expired" : "load_failed");
-      return URL.createObjectURL(await r.blob());
-    });
-    p.catch(() => blobUrls.delete(key));
-    blobUrls.set(key, p);
+/**
+ * #esport-voice-play-bug — เล่นไม่ได้แยกตามสาเหตุ · ล้มแล้วคืนไอคอน/ตำแหน่ง · ลองใหม่ได้ · ส่งรหัสเข้า log
+ * - ต้นเหตุเดิม: CSP ไม่มี media-src → blob: ถูกบล็อก (แก้ใน server/security.ts) แต่ตัวเล่นยังต้องทนสาเหตุอื่นด้วย
+ * - ชนิดไฟล์ที่เครื่องเล่นในตัวไม่รองรับ (เช่น WebM บน iPhone รุ่นเก่า) → ถอดรหัสเองด้วย Web Audio แล้วเล่นแทน
+ */
+export type PlayErr = "load_expired" | "load_http" | "load_offline" | "media_format" | "media_decode" | "media_network" | "play_blocked" | "play_failed";
+class PlayError extends Error {
+  constructor(public code: PlayErr) {
+    super(code);
   }
-  return blobUrls.get(key)!;
+}
+let current: { pause(): void } | null = null; // เล่นได้ทีละคลิป
+type Loaded = { url: string; blob: Blob };
+const clips = new Map<string, Promise<Loaded>>();
+function loadClip(key: string): Promise<Loaded> {
+  if (!clips.has(key)) {
+    const p = fetch(`/api/files/${key}`)
+      .catch(() => {
+        throw new PlayError("load_offline");
+      })
+      .then(async (r) => {
+        if (!r.ok) throw new PlayError(r.status === 410 || r.status === 404 ? "load_expired" : "load_http");
+        const blob = await r.blob();
+        // ได้ HTML/JSON แทนเสียง (เช่นหน้า error/แคช) = โหลดผิด ไม่ใช่ไฟล์เสียงเสีย
+        if (!blob.size || !/^audio\//.test(blob.type)) throw new PlayError("load_http");
+        return { url: URL.createObjectURL(blob), blob };
+      });
+    p.catch(() => clips.delete(key));
+    clips.set(key, p);
+  }
+  return clips.get(key)!;
+}
+function forgetClip(key: string) {
+  const p = clips.get(key);
+  clips.delete(key);
+  void p?.then((c) => URL.revokeObjectURL(c.url)).catch(() => {});
+}
+const extOf = (key: string) => key.match(/\.(webm|ogg|m4a)$/)?.[1] ?? "";
+/** ส่งรหัสข้อผิดพลาดเข้า log (ไม่มีเนื้อเสียง/ข้อความ) · ไม่สนผล */
+export function logPlayError(code: PlayErr, ext: string) {
+  try {
+    void fetch("/api/client-errors", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ code, ext }), keepalive: true }).catch(() => {});
+  } catch {
+    // ไม่มี fetch/ออฟไลน์
+  }
+}
+function mediaErr(a: HTMLAudioElement): PlayErr {
+  const c = a.error?.code;
+  return c === 4 ? "media_format" : c === 3 ? "media_decode" : c === 2 ? "media_network" : "play_failed";
+}
+
+/** เครื่องเล่นสำรอง: ถอดรหัสทั้งคลิปด้วย Web Audio (ใช้เมื่อ <audio> เปิดชนิดนี้ไม่ได้) */
+interface Clip {
+  readonly paused: boolean;
+  readonly duration: number;
+  currentTime: number;
+  playbackRate: number;
+  play(): Promise<void>;
+  pause(): void;
+  dispose(): void;
+  /** true = ถอดรหัสเองแล้ว (ไม่ต้องลองสำรองซ้ำ) */
+  readonly webAudio?: boolean;
+}
+async function webAudioClip(blob: Blob, ev: { play(): void; pause(): void; ended(): void; time(t: number): void }): Promise<Clip> {
+  const AC = (globalThis as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AC) throw new PlayError("media_format");
+  const ctx = new AC();
+  let buf: AudioBuffer;
+  try {
+    buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+  } catch {
+    void ctx.close().catch(() => {});
+    throw new PlayError("media_format");
+  }
+  let src: AudioBufferSourceNode | null = null;
+  let offset = 0;
+  let startedAt = 0;
+  let rate = 1;
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const now = () => (src ? Math.min(buf.duration, offset + (ctx.currentTime - startedAt) * rate) : offset);
+  const stop = (keep: boolean) => {
+    if (!src) return;
+    const t = now();
+    src.onended = null;
+    try {
+      src.stop();
+    } catch {
+      // หยุดไปแล้ว
+    }
+    src = null;
+    if (timer) clearInterval(timer);
+    timer = null;
+    offset = keep ? t : 0;
+  };
+  const clip: Clip = {
+    webAudio: true,
+    get paused() {
+      return !src;
+    },
+    get duration() {
+      return buf.duration;
+    },
+    get currentTime() {
+      return now();
+    },
+    set currentTime(t: number) {
+      const playing = !!src;
+      stop(true);
+      offset = Math.max(0, Math.min(buf.duration, t));
+      if (playing) void clip.play();
+    },
+    get playbackRate() {
+      return rate;
+    },
+    set playbackRate(r: number) {
+      const playing = !!src;
+      stop(true);
+      rate = r;
+      if (playing) void clip.play();
+    },
+    async play() {
+      if (src) return;
+      await ctx.resume().catch(() => {});
+      if (offset >= buf.duration) offset = 0;
+      src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = rate;
+      src.connect(ctx.destination);
+      src.onended = () => {
+        src = null;
+        if (timer) clearInterval(timer);
+        timer = null;
+        offset = 0;
+        ev.ended();
+      };
+      startedAt = ctx.currentTime;
+      src.start(0, offset);
+      timer = setInterval(() => ev.time(now()), 200);
+      ev.play();
+    },
+    pause() {
+      if (!src) return;
+      stop(true);
+      ev.pause();
+    },
+    dispose() {
+      stop(false);
+      void ctx.close().catch(() => {});
+    },
+  };
+  return clip;
 }
 
 const SPEEDS = [1, 1.5, 2];
 
-function Player({ u, src, load, dur, wave, id, onPlayed }: { u: UI; src?: string; load?: () => Promise<string>; dur: number; wave: string; id: string; onPlayed?: () => void }) {
-  const audio = useRef<HTMLAudioElement | null>(null);
+function Player({ u, src, blob, load, onReset, dur, wave, id, ext = "", onPlayed }: { u: UI; src?: string; blob?: Blob; load?: () => Promise<Loaded>; onReset?: () => void; dur: number; wave: string; id: string; ext?: string; onPlayed?: () => void }) {
+  const clip = useRef<Clip | null>(null);
+  const starting = useRef(false); // ระหว่าง play() ให้ catch ของ start() ตัดสินเอง (ไม่ให้ onerror ชิงล้มก่อนลองสำรอง)
   const [playing, setPlaying] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [pos, setPos] = useState(0);
   const [speed, setSpeed] = useState(1);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<PlayErr | null>(null);
   const playedRef = useRef(onPlayed);
   playedRef.current = onPlayed;
   const peaks = unb64u(wave);
   const bars = peaks.length ? [...peaks] : Array.from({ length: WAVE_N }, () => 60);
   const total = dur / 1000;
 
-  async function ensure(): Promise<HTMLAudioElement | null> {
-    if (audio.current) return audio.current;
+  /** ล้ม = คืนไอคอน/ตำแหน่ง · ทิ้งตัวเล่นเดิม (ลองใหม่จะโหลดใหม่) · ส่งรหัสเข้า log */
+  function fail(code: PlayErr) {
+    clip.current?.dispose();
+    clip.current = null;
+    setPlaying(false);
+    setBusy(false);
+    setPos(0);
+    setErr(code);
+    onReset?.();
+    logPlayError(code, ext);
+  }
+  const events = {
+    play: () => {
+      setPlaying(true);
+      playedRef.current?.();
+    },
+    pause: () => setPlaying(false),
+    ended: () => {
+      setPlaying(false);
+      setPos(0);
+    },
+    time: (t: number) => setPos(t),
+  };
+
+  function elementClip(url: string): Promise<Clip> {
+    const a = new Audio();
+    a.preload = "auto";
+    a.ontimeupdate = () => events.time(a.currentTime);
+    a.onended = events.ended;
+    a.onpause = events.pause;
+    a.onplaying = events.play; // "playing" = เสียงออกจริง (ไม่ใช่ "play" ที่ยิงก่อนรู้ว่าเปิดไฟล์ได้)
+    const wrap: Clip = {
+      get paused() {
+        return a.paused;
+      },
+      get duration() {
+        return Number.isFinite(a.duration) ? a.duration : total;
+      },
+      get currentTime() {
+        return a.currentTime;
+      },
+      set currentTime(t: number) {
+        a.currentTime = t;
+      },
+      get playbackRate() {
+        return a.playbackRate;
+      },
+      set playbackRate(r: number) {
+        a.playbackRate = r;
+      },
+      play: () => a.play(),
+      pause: () => a.pause(),
+      dispose: () => {
+        a.onerror = a.onpause = a.onplaying = a.onended = a.ontimeupdate = null;
+        a.pause();
+        a.removeAttribute("src");
+      },
+    };
+    a.onerror = () => {
+      if (clip.current === wrap && !starting.current) fail(mediaErr(a));
+    };
+    a.src = url;
+    return Promise.resolve(wrap);
+  }
+
+  async function ensure(): Promise<Clip | null> {
+    if (clip.current) return clip.current;
     try {
-      const url = src ?? (await load!());
-      const a = new Audio(url);
-      a.preload = "auto";
-      a.ontimeupdate = () => setPos(a.currentTime);
-      a.onended = () => {
-        setPlaying(false);
-        setPos(0);
-      };
-      a.onpause = () => setPlaying(false);
-      a.onplay = () => {
-        setPlaying(true);
-        playedRef.current?.();
-      };
-      audio.current = a;
-      return a;
+      const got = src ? { url: src, blob: blob! } : await load!();
+      const type = got.blob?.type ?? "";
+      const probe = document.createElement("audio");
+      // <audio> บอกตรง ๆ ว่าเปิดชนิดนี้ไม่ได้ → ถอดรหัสเองทันที (ไม่ต้องรอ error)
+      clip.current = type && probe.canPlayType(type) === "" && got.blob ? await webAudioClip(got.blob, events) : await elementClip(got.url);
+      return clip.current;
     } catch (e) {
-      setErr(e instanceof Error && e.message === "file_expired" ? u.fileGone : u.voiceCannotPlay);
+      fail(e instanceof PlayError ? e.code : "play_failed");
       return null;
     }
   }
   useEffect(
     () => () => {
-      audio.current?.pause();
+      clip.current?.dispose();
     },
     [],
   );
 
-  const toggle = async () => {
-    const a = await ensure();
-    if (!a) return;
-    if (!a.paused) return a.pause();
-    if (current && current !== a) current.pause();
-    current = a;
-    a.playbackRate = speed;
+  const start = async () => {
+    setErr(null);
+    setBusy(true);
+    const c = await ensure();
+    if (!c) return;
+    if (current && current !== c) current.pause();
+    current = c;
+    c.playbackRate = speed;
+    starting.current = true;
     try {
-      await a.play();
-    } catch {
-      setErr(u.voiceCannotPlay);
+      await c.play();
+      starting.current = false;
+      setBusy(false);
+    } catch (e) {
+      starting.current = false;
+      const name = (e as { name?: string })?.name;
+      if (name === "AbortError") return setBusy(false); // ถูกหยุด/เปลี่ยนคลิประหว่างโหลด — ไม่ใช่ความผิดพลาด
+      if (name === "NotAllowedError") return fail("play_blocked");
+      // NotSupportedError: <audio> เปิดไม่ได้ → ลองถอดรหัสเองก่อนยอมแพ้
+      const got = src ? { url: src, blob: blob! } : await load!().catch(() => null);
+      if (name === "NotSupportedError" && got?.blob && !c.webAudio) {
+        try {
+          c.dispose();
+          const w = await webAudioClip(got.blob, events);
+          clip.current = w;
+          current = w;
+          w.playbackRate = speed;
+          await w.play();
+          setBusy(false);
+          return;
+        } catch (e2) {
+          return fail(e2 instanceof PlayError ? e2.code : "media_format");
+        }
+      }
+      fail(name === "NotSupportedError" ? "media_format" : "play_failed");
     }
   };
+  const toggle = async () => {
+    if (clip.current && !clip.current.paused) return clip.current.pause();
+    await start();
+  };
   const seek = async (clientX: number, el: HTMLElement) => {
-    const a = await ensure();
-    if (!a) return;
+    const c = await ensure();
+    if (!c) return;
     const r = el.getBoundingClientRect();
     const f = Math.min(1, Math.max(0, (clientX - r.left) / r.width));
-    a.currentTime = f * (Number.isFinite(a.duration) ? a.duration : total);
-    setPos(a.currentTime);
+    c.currentTime = f * (c.duration || total);
+    setPos(c.currentTime);
   };
   const frac = total ? Math.min(1, pos / total) : 0;
+  const msg = err && { load_expired: u.fileGone, load_offline: u.voiceErrOffline, load_http: u.voiceErrLoad, media_network: u.voiceErrOffline, media_format: u.voiceErrFormat, media_decode: u.voiceErrFormat, play_blocked: u.voiceErrBlocked, play_failed: u.voiceCannotPlay }[err];
 
   return (
-    <div className="voice-player" data-id={id} onClick={(e) => e.stopPropagation()}>
-      <IconButton name={playing ? "pause" : "play"} label={playing ? u.voicePause : u.voicePlay} variant="accent" onClick={() => void toggle()} />
+    <div className="voice-player" data-id={id} data-error={err ?? undefined} onClick={(e) => e.stopPropagation()}>
+      <IconButton name={playing ? "pause" : "play"} label={playing ? u.voicePause : u.voicePlay} variant="accent" disabled={busy && !playing} onClick={() => void toggle()} />
       <div
         className="voice-wave"
         role="slider"
@@ -434,10 +664,10 @@ function Player({ u, src, load, dur, wave, id, onPlayed }: { u: UI; src?: string
         }}
         onPointerMove={(e) => e.buttons && void seek(e.clientX, e.currentTarget)}
         onKeyDown={async (e) => {
-          const a = await ensure();
-          if (!a) return;
-          if (e.key === "ArrowRight") a.currentTime = Math.min(total, a.currentTime + 5);
-          if (e.key === "ArrowLeft") a.currentTime = Math.max(0, a.currentTime - 5);
+          const c = await ensure();
+          if (!c) return;
+          if (e.key === "ArrowRight") c.currentTime = Math.min(total, c.currentTime + 5);
+          if (e.key === "ArrowLeft") c.currentTime = Math.max(0, c.currentTime - 5);
         }}
       >
         {bars.map((b, i) => (
@@ -452,12 +682,21 @@ function Player({ u, src, load, dur, wave, id, onPlayed }: { u: UI; src?: string
         onClick={() => {
           const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
           setSpeed(next);
-          if (audio.current) audio.current.playbackRate = next;
+          if (clip.current) clip.current.playbackRate = next;
         }}
       >
         {speed}x
       </button>
-      {err && <span className="help voice-err">{err}</span>}
+      {err && (
+        <p className="voice-err" role="alert">
+          <span>{msg}</span>
+          {err !== "load_expired" && (
+            <button type="button" className="tr-link" onClick={() => void start()}>
+              {u.voiceRetry}
+            </button>
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -500,6 +739,8 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
       <Player
         u={u}
         load={() => loadClip(f.key)}
+        onReset={() => forgetClip(f.key)}
+        ext={extOf(f.key)}
         dur={f.voice.dur}
         wave={f.voice.wave}
         id={f.key}

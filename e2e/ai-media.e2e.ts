@@ -120,7 +120,7 @@ test("ถามวิธีใช้แอป \"รูปไมค์ข้า�
   const r = await send(page, "รูปไมค์ข้างๆใช้ทำอะไร");
   await expect(r).toContainText("ไมค์");
   await expect(r).toContainText("/help#assistant");
-  await expect(page.locator(".support-hero .badge[data-status]")).toHaveAttribute("data-status", "ai");
+  await expect(page.locator(".support-face .badge[data-status]")).toHaveAttribute("data-status", "ai");
   await page.screenshot({ path: `${SHOTS}/guide-answer-384.png` });
   await ctx.close();
 });
@@ -135,6 +135,8 @@ test("วิดีโอคอลกับผู้ช่วย: จอเต็
   await expect(page.locator('[data-testid="call-phase"]')).toHaveAttribute("data-phase", "listening");
   await expect(screen.locator('.robot[data-eye="listen"]')).toBeVisible();
   expect((await gum(page)).video).toBe(0); // ยังไม่ขอกล้อง
+  // ปุ่มลำโพงอยู่ซ้ายสุดของแถบสาย (ลำโพง · ไมค์ · กล้อง · วางสาย · #esport-call-speaker)
+  await expect(screen.locator(".asst-call-bar button").first()).toHaveAttribute("data-testid", "call-speaker");
   await page.screenshot({ path: `${SHOTS}/call-listening-384.png` });
   // เปิดกล้อง → คำถามถัดไปแนบภาพนิ่ง 1 เฟรม
   const frame = page.waitForResponse((r) => r.url().includes("/api/support/media?kind=frame"), { timeout: 20_000 });
