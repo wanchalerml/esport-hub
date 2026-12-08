@@ -52,7 +52,11 @@ function birthForAge(y) {
 }
 
 /** บัญชีทดสอบคงที่ (อีเมล .test ไม่มีจริง) · โซนลาว (ไม่ติดยินยอมผู้ปกครองของโซนไทย) */
-async function login(name, age = 30) {
+// บัญชีใหม่ต่อ commit (โควตาถอดเสียง/ผู้ช่วยเป็นรายคนต่อวัน → รอบที่สองในวันเดียวกันไม่ชนโควตาของรอบแรก)
+// สร้างบัญชีได้ไม่ติดเพดานสมัคร/IP เพราะ EVAL_LOGIN_SECRET + @eval.aaiixz.test (preview เท่านั้น)
+const TAG = (process.env.GITHUB_SHA ?? "local").slice(0, 6);
+async function login(base, age = 30) {
+  const name = `${TAG}_${base}`;
   const s = new Session(`eval-${name}@eval.aaiixz.test`);
   const r = await s.req("POST", "/api/auth/preview-login", { email: s.email, secret: SECRET });
   if (!r.ok) throw new Error(`login ${name}: ${r.status} ${await r.text()}`);
