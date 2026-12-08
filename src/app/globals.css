@@ -507,7 +507,10 @@ input[type=range] { padding: 0; min-height: 32px; }
 .voice-explain .row { display: flex; gap: 8px; justify-content: flex-end; }
 .voice-bubble { position: relative; margin-top: 2px; min-width: 0; }
 .voice-bubble.off { padding: 6px 0; }
-.voice-player { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 320px; }
+.voice-player { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 320px; flex-wrap: wrap; }
+/* #esport-voice-play-bug: ข้อความเหตุผล + ลองใหม่ ขึ้นบรรทัดของตัวเอง (เดิมทับคลื่นเสียง/ปุ่ม 1x ที่ 384) */
+.voice-err { flex: 1 0 100%; margin: 2px 0 0; font-size: 12px; color: var(--danger); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.voice-err .tr-link { font-size: 12px; }
 .voice-wave { flex: 1; min-width: 80px; height: 32px; display: flex; align-items: center; gap: 2px; cursor: pointer; touch-action: none; }
 .voice-wave i { flex: 1; width: auto; min-width: 2px; max-width: 4px; }
 .voice-wave i.on { background: var(--accent); }

@@ -700,6 +700,8 @@ on("POST", "/api/me/delete", async (st, req) => {
   for (const c of clearSessionCookies()) h.append("Set-Cookie", c);
   return new Response('{"ok":true}', { headers: h });
 });
+// #esport-voice-play-bug: รหัสข้อผิดพลาดจากเครื่อง (ชุดรหัสตายตัว → นับรายวัน · สแปมได้แค่ตัวเลขนับ ไม่มีข้อความอิสระ)
+on("POST", "/api/client-errors", async (st, req) => (await Safety.recordClientError(st.ctx, await body(req), req.headers.get("User-Agent")), ok()));
 on("POST", "/api/feedback", async (st, req) => json({ id: await Safety.submitFeedback(st.ctx, await body(req), req.headers.get("User-Agent")) }, 201));
 on("POST", "/api/waitlist", async (st, req) => (await Safety.joinWaitlist(st.ctx, await body(req)), ok()));
 on("GET", "/api/admin/safety", async (st) => json(await Safety.safetyLists(st.ctx)));
