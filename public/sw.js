@@ -220,15 +220,26 @@ self.addEventListener("push", (e) => {
           return;
         }
       }
-      // ข้อความ (#esport-app-badge): รวมแจ้งเตือนต่อแชท "(3) …" แทนที่ของเดิม · เลขบนไอคอน +1 ต่อจากค่าที่แอปบอกไว้ล่าสุด
       if (!d.kind || d.kind === "message") {
-        const prev = (await self.registration.getNotifications({ tag: opts.tag })).find((n) => n.data && n.data.count);
-        const count = ((prev && prev.data.count) || 0) + 1;
-        opts.data.count = count;
-        if (count > 1) opts.body = d.hidden ? `(${count})` : `(${count}) ${opts.body}`;
+        opts.data.rtag = opts.tag; // tag ของห้อง (ใช้ปิดแจ้งเตือนของห้องที่อ่านแล้ว)
+        const mid = typeof d.mid === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(d.mid) ? d.mid : null;
+        if (mid) {
+          // #icon-badge-count-chat: 1 แจ้งเตือนต่อข้อความ (Android นับเลขบนไอคอนจากจำนวนแจ้งเตือนที่ค้าง) · สูงสุด MAX_PER_ROOM/ห้อง ปิดอันเก่าสุด
+          opts.tag = `${opts.data.rtag}#${mid}`;
+          const same = (await self.registration.getNotifications()).filter((n) => n.data && n.data.rtag === opts.data.rtag && n.tag !== opts.tag);
+          same.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+          for (const n of same.slice(0, Math.max(0, same.length - (MAX_PER_ROOM - 1)))) n.close();
+        } else {
+          // server เก่า (ไม่มี mid) — รวมแจ้งเตือนต่อแชท "(3) …" แทนที่ของเดิม (#esport-app-badge)
+          const prev = (await self.registration.getNotifications({ tag: opts.tag })).find((n) => n.data && n.data.count);
+          const count = ((prev && prev.data.count) || 0) + 1;
+          opts.data.count = count;
+          if (count > 1) opts.body = d.hidden ? `(${count})` : `(${count}) ${opts.body}`;
+        }
+        // เลขบนไอคอน (iPhone/คอม setAppBadge): server ส่งยอดค้างจริงมา = ใช้ค่านั้น · ไม่มี = +1 ต่อจากค่าที่แอปบอกไว้ล่าสุด
         const st = await badgeState();
         if (st.on) {
-          st.total = Math.min(999, (st.total || 0) + 1);
+          st.total = typeof d.badge === "number" && d.badge >= 0 ? Math.min(999, Math.floor(d.badge)) : Math.min(999, (st.total || 0) + 1);
           await saveBadge(st);
           if (self.navigator.setAppBadge) await self.navigator.setAppBadge(st.total).catch(() => {});
         }
@@ -238,6 +249,8 @@ self.addEventListener("push", (e) => {
   );
 });
 
+// #icon-badge-count-chat: แจ้งเตือนข้อความค้างได้สูงสุดต่อห้อง (Android นับเป็นเลขบนไอคอน)
+const MAX_PER_ROOM = 5;
 // ค่าเลขบนไอคอนล่าสุด (เก็บใน Cache Storage เพราะ service worker ถูกปิด/เปิดใหม่ได้ตลอด)
 const BADGE_URL = "/__badge-state";
 async function badgeState() {
@@ -265,7 +278,7 @@ self.addEventListener("message", (e) => {
       const unread = new Set(m.unread || []);
       for (const n of await self.registration.getNotifications()) {
         const kind = n.data && n.data.kind;
-        if ((!kind || kind === "message") && !unread.has(n.tag)) n.close();
+        if ((!kind || kind === "message") && !unread.has((n.data && n.data.rtag) || n.tag)) n.close(); // เปิด/อ่านห้อง = ปิดแจ้งเตือนทุกข้อความของห้องนั้น
       }
     })(),
   );

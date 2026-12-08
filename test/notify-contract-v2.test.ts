@@ -138,6 +138,35 @@ describe("#notify-contract-v2", () => {
     expect((await Push.unreadBadges(env.DB, [me], rooms[0], now)).get(me)).toBe(1);
   });
 
+  it("#icon-badge-count-chat: payload มี room + mid · tag ต่อห้อง · badge = ยอดข้อความค้างจริงของห้องนี้ (จาก DO) + ห้องอื่นห้องละ 1", async () => {
+    const me = await mkUser({ name: "Me" });
+    const x = await mkUser({ name: "X" });
+    const y = await mkUser({ name: "Y" });
+    const now = Date.now();
+    const rooms: string[] = [];
+    for (const o of [x, y]) {
+      await befriend(o, me);
+      const id = await startDm(ctxOf(o), me);
+      await env.DB.prepare("UPDATE dm_threads SET last_message_at = ?, last_author = ? WHERE id = ?").bind(now - 1000, o, id).run();
+      rooms.push(`dm:${id}`);
+    }
+    await env.DB.prepare("INSERT INTO read_states (user_id, room, last_read_at) VALUES (?, ?, ?)").bind(me, rooms[0], now - 5000).run();
+    const seen: [string, number][] = [];
+    const roomUnread = (uid: string, since: number) => (seen.push([uid, since]), 4);
+    // ห้องนี้ 4 ข้อความ + ห้อง y 1 = 5 · DO ได้เวลาอ่านล่าสุดของผู้รับ
+    expect((await Push.unreadBadges(env.DB, [me], rooms[0], now, roomUnread)).get(me)).toBe(5);
+    expect(seen).toEqual([[me, now - 5000]]);
+    // DO นับได้ 0 (D1 หน่วง) = ยังนับ 1 · ไม่เคยอ่าน = since 0
+    expect((await Push.unreadBadges(env.DB, [me], rooms[1], now, (_u, since) => (seen.push([me, since]), 0))).get(me)).toBe(2);
+    expect(seen[1]).toEqual([me, 0]);
+    const d = await device();
+    await Push.subscribe(ctxOf(me), d, SHELL);
+    const ps = pushService();
+    await Push.deliver(E, { users: [me], room: rooms[0], title: "X", body: "hi", url: "/c/x", mid: "m_123", roomUnread, urgent: true, ttl: 86400 }, 40, ps.f);
+    const p = await d.decrypt(ps.sent[0].body);
+    expect(p).toMatchObject({ tag: rooms[0], room: rooms[0], mid: "m_123", badge: 5, kind: "message" });
+  });
+
   it("สาย: kind call ไม่มี badge", async () => {
     const u = await mkUser();
     const d = await device();
@@ -147,6 +176,8 @@ describe("#notify-contract-v2", () => {
     const p = await d.decrypt(ps.sent[0].body);
     expect(p.kind).toBe("call");
     expect(p.badge).toBeUndefined();
+    expect(p.room).toBeUndefined(); // room/mid เฉพาะข้อความ (สายใช้ call.room)
+    expect(p.mid).toBeUndefined();
   });
 
   it("ข้อ 6: push ทดสอบ เฉพาะ endpoint ของบัญชีตัวเอง · เว้น 12 วิ · 410 = ลบ", async () => {

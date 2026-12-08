@@ -193,6 +193,10 @@ export interface PushJob {
   ended?: "answered" | "missed";
   /** origin ของ arena (ทำลิงก์เต็มให้ subscription จาก origin อื่น) */
   site?: string;
+  /** #icon-badge-count-chat: id ข้อความ (payload mid · แอปต่อ tag เป็น 1 แจ้งเตือนต่อข้อความ) */
+  mid?: string;
+  /** จำนวนข้อความยังไม่อ่านของห้องนี้ของผู้รับ (DO นับจาก SQLite) · ไม่ส่ง = ห้องนี้นับ 1 */
+  roomUnread?: (uid: string, since: number) => number;
 }
 
 /** ห้องส่วนตัว (DM/กลุ่ม): แจ้งเตือนแสดงแค่ข้อความสั้น */
@@ -217,13 +221,20 @@ export function pushUrl(env: Env, origin: string | null, url: string, site?: str
 }
 
 /**
- * badge ของแจ้งเตือนข้อความ = จำนวนห้องที่ยังไม่อ่าน (ชุดเดียวกับรายการแชท: DM/กลุ่ม + ห้องเซิร์ฟเวอร์ที่ติดตาม/ห้องแรก) ไม่นับห้องที่ปิดเสียง
- * ห้องของข้อความนี้นับ 1 เสมอ (D1 อัปเดตเวลาข้อความล่าสุดแบบหน่วง) · ห้อง 18+ ไม่นับ · เปิดแอปแล้วแอปตั้งตัวเลขจริงทับ
+ * badge ของแจ้งเตือนข้อความ = ยอดค้างจริง (ค่าเต็ม ไม่ใช่ +1 · Topic ต่อห้องแทนที่ข้อความที่ยังไม่ส่งได้ไม่ผิด)
+ * ห้องของข้อความนี้ = จำนวนข้อความยังไม่อ่านจริง (roomUnread จาก DO · อย่างน้อย 1) · ห้องอื่นที่ยังไม่อ่าน = ห้องละ 1
+ * (ชุดเดียวกับรายการแชท: DM/กลุ่ม + ห้องเซิร์ฟเวอร์ที่ติดตาม/ห้องแรก · เหมือน /api/unread ส่วนที่ไม่ได้นับละเอียด) · ไม่นับห้องที่ปิดเสียง/18+
  */
-export async function unreadBadges(db: D1Database, users: string[], room: string, now: number): Promise<Map<string, number>> {
+export async function unreadBadges(
+  db: D1Database,
+  users: string[],
+  room: string,
+  now: number,
+  roomUnread?: (uid: string, since: number) => number,
+): Promise<Map<string, number>> {
   if (!users.length) return new Map();
   const muted = (r: string) => `EXISTS (SELECT 1 FROM chat_mutes m WHERE m.user_id = u.id AND m.room = ${r} AND (m.until IS NULL OR m.until > ?2))`;
-  const rows = await all<{ id: string; n: number }>(
+  const rows = await all<{ id: string; n: number; since: number | null }>(
     db,
     `SELECT u.id,
        (SELECT count(*) FROM dm_threads t JOIN dm_members x ON x.thread_id = t.id AND x.user_id = u.id
@@ -235,13 +246,15 @@ export async function unreadBadges(db: D1Database, users: string[], room: string
           WHERE c.nsfw = 0 AND c.last_message_at IS NOT NULL AND coalesce(c.last_author, '') <> u.id AND c.last_message_at > coalesce(r.last_read_at, 0)
             AND (EXISTS (SELECT 1 FROM room_follows f WHERE f.user_id = u.id AND f.room = 'channel:' || c.id)
                  OR c.position = (SELECT min(position) FROM channels c2 WHERE c2.server_id = c.server_id))
-            AND 'channel:' || c.id <> ?1 AND NOT ${muted("'channel:' || c.id")}) AS n
+            AND 'channel:' || c.id <> ?1 AND NOT ${muted("'channel:' || c.id")}) AS n,
+       (SELECT last_read_at FROM read_states WHERE user_id = u.id AND room = ?1) AS since
      FROM profiles u WHERE u.id IN (${users.map((_, i) => `?${i + 3}`).join(",")})`,
     room,
     now,
     ...users,
   );
-  return new Map(rows.map((r) => [r.id, Math.min(999, r.n + (room ? 1 : 0))]));
+  const here = (r: { id: string; since: number | null }) => (!room ? 0 : roomUnread ? Math.max(1, roomUnread(r.id, r.since ?? 0)) : 1);
+  return new Map(rows.map((r) => [r.id, Math.min(999, r.n + here(r))]));
 }
 
 /** #notify-contract-v2 ข้อ 6: push ทดสอบ 1 อันไปที่ subscription ของบัญชีตัวเอง · เว้น ≥ 12 วิ ต่อเครื่อง */
@@ -292,8 +305,8 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
     now,
     budget,
   );
-  // #notify-contract-v2 ข้อ 5: เลขบนไอคอน (ห้องที่ยังไม่อ่าน · ไม่นับห้องที่ปิดเสียง) — ข้อความเท่านั้น · query เดียวต่อรอบ
-  const badges = job.kind || !subs.length ? new Map<string, number>() : await unreadBadges(env.DB, [...new Set(subs.map((s) => s.user_id))], job.room ?? "", now);
+  // #notify-contract-v2 ข้อ 5 + #icon-badge-count-chat: เลขบนไอคอน = ยอดค้างจริง (ไม่นับห้องที่ปิดเสียง) — ข้อความเท่านั้น · query เดียวต่อรอบ
+  const badges = job.kind || !subs.length ? new Map<string, number>() : await unreadBadges(env.DB, [...new Set(subs.map((s) => s.user_id))], job.room ?? "", now, job.roomUnread);
   const gone: string[] = [];
   const ok: string[] = [];
   for (const s of subs) {
@@ -310,6 +323,9 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
       hidden: !!s.hide,
       kind: job.kind ?? "message",
       badge: job.kind ? undefined : badges.get(s.user_id),
+      // #icon-badge-count-chat: แอป/SW แสดง 1 แจ้งเตือนต่อข้อความ (tag ต่อห้อง + mid) สูงสุด 5/ห้อง · เปิดห้อง = ปิดของห้องนั้น
+      room: job.kind ? undefined : job.room,
+      mid: job.kind ? undefined : job.mid,
       actions: job.kind === "call" ? { answer: L.answer ?? "✅", decline: L.decline ?? "❌" } : undefined,
       call: job.call,
       ended: job.ended,
