@@ -46,7 +46,7 @@ export function AgeGate({ l }: { l: Labels }) {
     setBusy(true);
     setErr(null);
     const birth = new FormData(e.currentTarget).get("birth_date");
-    const res = await fetch(withBase("/api/me/birth-date"), {
+    const res = await fetch("/chat/api/me/birth-date", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
