@@ -670,6 +670,7 @@ html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg);
 .link-card-body { display: flex; flex-direction: column; min-width: 0; }
 .link-card-body .help { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg .link-card { margin-top: 6px; max-width: 320px; }
+.msg .bubble a.link-card { text-decoration: none; }
 .share textarea { width: 100%; min-height: 64px; margin-top: 6px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; resize: vertical; }
 .share-row { cursor: pointer; }
 .share-row input[type=radio] { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
