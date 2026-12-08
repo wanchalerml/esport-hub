@@ -357,6 +357,18 @@ export const u: UI = {
   // ───── #esport-friends ─────
   noMatches: "没有结果",
   navChats: "聊天",
+  /** #arena-share-target */
+  shareTitle: "分享链接",
+  shareTo: "发送给",
+  shareSearch: "搜索好友或房间",
+  shareMessage: "消息（可选）",
+  shareSend: "发送",
+  shareSending: "发送中…",
+  shareBlocked: "只能分享来自 RRevX 和 AaiixZ Super Apps 的链接",
+  shareNoLink: "没有可分享的链接",
+  shareNoChats: "还没有聊天——请先添加好友",
+  shareFailed: "发送失败，请重试",
+  sharePick: "请先选择好友或房间",
   navFriends: "好友",
   chatSearch: "搜索聊天",
   newChat: "新聊天",

@@ -355,6 +355,18 @@ export const u: UI = {
   // ───── #esport-friends ─────
   noMatches: "Không có kết quả",
   navChats: "Chat",
+  /** #arena-share-target */
+  shareTitle: "Chia sẻ liên kết",
+  shareTo: "Gửi đến",
+  shareSearch: "Tìm bạn bè hoặc phòng",
+  shareMessage: "Tin nhắn (không bắt buộc)",
+  shareSend: "Gửi",
+  shareSending: "Đang gửi…",
+  shareBlocked: "Chỉ chia sẻ được liên kết từ RRevX và AaiixZ Super Apps",
+  shareNoLink: "Không có liên kết để chia sẻ",
+  shareNoChats: "Chưa có cuộc trò chuyện — hãy thêm bạn trước",
+  shareFailed: "Gửi không thành công. Vui lòng thử lại",
+  sharePick: "Hãy chọn bạn bè hoặc phòng trước",
   navFriends: "Bạn bè",
   chatSearch: "Tìm chat",
   newChat: "Chat mới",

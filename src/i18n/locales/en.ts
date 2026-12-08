@@ -355,6 +355,18 @@ export const u: UI = {
   // ───── #esport-friends ─────
   noMatches: "No matches",
   navChats: "Chats",
+  /** #arena-share-target */
+  shareTitle: "Share link",
+  shareTo: "Send to",
+  shareSearch: "Search friends or rooms",
+  shareMessage: "Message (optional)",
+  shareSend: "Send",
+  shareSending: "Sending…",
+  shareBlocked: "Only links from RRevX and AaiixZ Super Apps can be shared",
+  shareNoLink: "No link to share",
+  shareNoChats: "No chats yet — add a friend first",
+  shareFailed: "Could not send. Please try again.",
+  sharePick: "Choose a friend or room first",
   navFriends: "Friends",
   chatSearch: "Search chats",
   newChat: "New chat",

@@ -357,6 +357,18 @@ export const u: UI = {
   // ───── #esport-friends ─────
   noMatches: "ບໍ່ພົບ",
   navChats: "ແຊັດ",
+  /** #arena-share-target */
+  shareTitle: "ແບ່ງປັນລິ້ງ",
+  shareTo: "ສົ່ງຫາ",
+  shareSearch: "ຄົ້ນຫາໝູ່ ຫຼື ຫ້ອງ",
+  shareMessage: "ຂໍ້ຄວາມ (ບໍ່ບັງຄັບ)",
+  shareSend: "ສົ່ງ",
+  shareSending: "ກຳລັງສົ່ງ…",
+  shareBlocked: "ແບ່ງປັນໄດ້ສະເພາະລິ້ງຈາກ RRevX ແລະ AaiixZ Super Apps",
+  shareNoLink: "ບໍ່ມີລິ້ງໃຫ້ແບ່ງປັນ",
+  shareNoChats: "ຍັງບໍ່ມີແຊັດ — ເພີ່ມໝູ່ກ່ອນ",
+  shareFailed: "ສົ່ງບໍ່ສຳເລັດ ລອງໃໝ່",
+  sharePick: "ເລືອກໝູ່ ຫຼື ຫ້ອງກ່ອນ",
   navFriends: "ໝູ່",
   chatSearch: "ຊອກຫາແຊັດ",
   newChat: "ແຊັດໃໝ່",
