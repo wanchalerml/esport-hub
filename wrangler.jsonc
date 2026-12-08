@@ -75,7 +75,9 @@
         // #esport-ai-general: ค้นออนไลน์ (Anthropic web search $10/1,000 ครั้ง) · เพดานย่อย $10 ในเพดานรวม $30 · 5 ครั้ง/คน/วัน · "0" = ปิดฉุกเฉิน
         "AI_SEARCH_ENABLED": "1",
         "AI_SEARCH_MONTHLY_USD": "10",
-        "AI_SEARCH_USER_DAILY": "5"
+        "AI_SEARCH_USER_DAILY": "5",
+        // #arena-phase4-chat: shell app.aaiixz.com สมัคร push ด้วย VAPID ของแชท (origin เก็บแยกต่อ subscription) · ไม่ใช่ secret
+        "PUSH_EXTRA_ORIGINS": "https://app.aaiixz.com"
         // SUPER_ADMIN_EMAILS / TRAFFIC_PORT_HEADER: Kelvin ใส่ใน dashboard (ไม่ใส่อีเมลลง repo)
       },
       "r2_buckets": []
