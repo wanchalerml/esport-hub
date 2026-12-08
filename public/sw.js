@@ -4,7 +4,8 @@
 //   เสิร์ฟจากเครื่องทันที → โหลดของใหม่เบื้องหลัง → บอกแอปให้ refresh ข้อมูลจริง
 // - ไม่ cache API/ไฟล์แนบ/เสียง · ออกจากระบบ/session หมด/เปลี่ยนผู้ใช้ = ล้าง cache ของผู้ใช้ทั้งหมด
 const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
-const STATIC = "static-v1";
+// v2 (#esport-logo-rrevx): ไอคอนชื่อเดิมแต่เปลี่ยนเป็นโลโก้ใหม่ → เปลี่ยนชื่อ cache ให้ activate ลบของเก่า
+const STATIC = "static-v2";
 const STATIC_MAX = 400;
 const PAGES = "arena-pages"; // เนื้อหาของผู้ใช้ที่ล็อกอินอยู่ (มี tag ผู้ใช้ใน meta)
 const PAGES_MAX = 40;
@@ -12,7 +13,7 @@ const META = "arena-meta";
 const TAB_PATHS = ["/home", "/friends", "/servers", "/games", "/settings"];
 const OFFLINE_HTML =
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<title>Offline</title><body style="font-family:system-ui;padding:24px;background:#0e1016;color:#eceef5">' +
+  '<title>Offline</title><body style="font-family:system-ui;padding:24px;background:#0A1020;color:#EEF2F8">' +
   "<h1>ออฟไลน์ / Offline</h1><p>ไม่มีอินเทอร์เน็ต ลองใหม่อีกครั้ง<br>No connection. Please try again.</p></body>";
 
 function isPage(path) {
@@ -193,7 +194,7 @@ self.addEventListener("push", (e) => {
     tag: d.tag || url,
     renotify: d.kind !== "call_end",
     icon: "/icons/icon-192.png",
-    badge: "/icons/icon-48.png",
+    badge: "/icons/badge-96.png", // A โปร่งใส (Android ใช้เฉพาะรูปร่าง)
     data: { url, kind: d.kind || null, call: d.call && typeof d.call.id === "string" ? { room: String(d.call.room), id: d.call.id } : null },
   };
   // #arena-call-push: สายเข้าส่งซ้ำทุก ~5 วิ (tag call-<id> เดิม + renotify = สั่น/ดังทุกครั้ง) จนรับ/ปฏิเสธ/วาง → แทนที่ด้วย "สายที่ไม่ได้รับ"

@@ -60,7 +60,7 @@ test("ไมค์ขอสิทธิ์หลังกดเท่านั�
   expect(await page.evaluate(() => (window as unknown as { __gum: number }).__gum)).toBe(0);
   await page.locator('[data-testid="voice-toggle"]').click();
   await expect(phase(page)).toHaveAttribute("data-phase", "listening");
-  await expect(page.locator('.support-hero .robot[data-eye="listen"]')).toBeVisible();
+  await expect(page.locator('.support-face .robot[data-eye="listen"]')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __gum: number }).__gum)).toBe(1);
   await page.screenshot({ path: `${SHOTS}/listening-384.png` });
   await expect(page.locator('.support-msg[data-role="user"]').last()).toContainText("สวัสดีครับ", { timeout: 10_000 });
