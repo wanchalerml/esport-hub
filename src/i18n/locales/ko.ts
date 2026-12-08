@@ -397,6 +397,8 @@ export const u: UI = {
   acceptInvite: "수락",
   acceptInviteHint: "수락을 누르고 로그인 또는 가입하면 바로 친구가 됩니다",
   thisIsYou: "내 링크예요",
+  goChats: "채팅으로 가기",
+  inviteOpening: "친구 추가 후 채팅을 여는 중…",
   friendPolicy: "친구 요청을 보낼 수 있는 사람",
   policyEveryone: "모든 사람",
   policySameServer: "같은 서버에 있는 사람",

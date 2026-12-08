@@ -397,6 +397,8 @@ export const u: UI = {
   acceptInvite: "ຕອບຮັບ",
   acceptInviteHint: "ກົດຕອບຮັບ ແລ້ວເຂົ້າສູ່ລະບົບ ຫຼື ສະໝັກ — ເປັນໝູ່ກັນທັນທີ",
   thisIsYou: "ນີ້ແມ່ນລິ້ງຂອງເຈົ້າເອງ",
+  goChats: "ໄປໜ້າແຊັດ",
+  inviteOpening: "ກຳລັງເພີ່ມໝູ່ ແລະ ເປີດແຊັດ…",
   friendPolicy: "ໃຜສົ່ງຄຳຂໍເປັນໝູ່ໄດ້",
   policyEveryone: "ທຸກຄົນ",
   policySameServer: "ສະເພາະຄົນໃນເຊີບເວີດຽວກັນ",

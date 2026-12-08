@@ -396,6 +396,8 @@ export const u = {
   acceptInvite: "ตอบรับ",
   acceptInviteHint: "กดตอบรับแล้วเข้าสู่ระบบหรือสมัคร — เป็นเพื่อนกันทันที",
   thisIsYou: "นี่คือลิงก์ของคุณเอง",
+  goChats: "ไปหน้าแชท",
+  inviteOpening: "กำลังเพิ่มเพื่อนและเปิดแชท…",
   friendPolicy: "ใครส่งคำขอเป็นเพื่อนได้",
   policyEveryone: "ทุกคน",
   policySameServer: "เฉพาะคนในเซิร์ฟเวอร์เดียวกัน",

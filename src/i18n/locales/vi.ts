@@ -395,6 +395,8 @@ export const u: UI = {
   acceptInvite: "Chấp nhận",
   acceptInviteHint: "Bấm Chấp nhận rồi đăng nhập hoặc đăng ký — hai bạn thành bạn bè ngay",
   thisIsYou: "Đây là link của chính bạn",
+  goChats: "Đến trang chat",
+  inviteOpening: "Đang kết bạn và mở cuộc trò chuyện…",
   friendPolicy: "Ai có thể gửi lời mời kết bạn",
   policyEveryone: "Mọi người",
   policySameServer: "Người trong máy chủ của tôi",

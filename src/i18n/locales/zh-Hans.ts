@@ -397,6 +397,8 @@ export const u: UI = {
   acceptInvite: "接受",
   acceptInviteHint: "点击接受后登录或注册——立即成为好友",
   thisIsYou: "这是你自己的链接",
+  goChats: "前往聊天",
+  inviteOpening: "正在加好友并打开聊天…",
   friendPolicy: "谁可以发送好友请求",
   policyEveryone: "所有人",
   policySameServer: "同一服务器的人",

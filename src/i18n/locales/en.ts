@@ -395,6 +395,8 @@ export const u: UI = {
   acceptInvite: "Accept",
   acceptInviteHint: "Tap Accept, then log in or sign up — you become friends right away",
   thisIsYou: "This is your own link",
+  goChats: "Go to chats",
+  inviteOpening: "Adding friend and opening the chat…",
   friendPolicy: "Who can send friend requests",
   policyEveryone: "Everyone",
   policySameServer: "People in my servers",
