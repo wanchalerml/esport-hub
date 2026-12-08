@@ -12,7 +12,7 @@ import { AppError } from "../errors";
 import { detectVoice } from "../files/detect";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
 import { aiUsageToday } from "../translate/core";
-import { runWhisper, STT_SHARE, STT_USER_SECONDS, sttNeurons } from "../translate/stt";
+import { runWhisper, STT_SHARE, STT_USER_SECONDS, SttError, sttNeurons } from "../translate/stt";
 
 export const TTS_MODEL = "@cf/myshell-ai/melotts";
 /** ภาษาแอป → รหัสภาษา MeloTTS (ไทย/ลาวไม่มี = เบราว์เซอร์พูด) */
@@ -37,7 +37,10 @@ export async function voiceStatus(ctx: Ctx, lang: string) {
 }
 
 /** ถอดเสียงคำพูดในแชทแอดมิน AI (ไม่เก็บไฟล์) */
-export async function transcribeSupport(ctx: Ctx, audio: ArrayBuffer, durMs: number) {
+/** สถานะ HTTP ของ error ถอดเสียง (แยกรหัสให้หน้าแอปเลือกข้อความ/ลองใหม่ได้) */
+const STT_STATUS: Record<string, number> = { stt_busy: 503, stt_bad_audio: 415, stt_failed: 502, ai_not_configured: 503 };
+
+export async function transcribeSupport(ctx: Ctx, audio: ArrayBuffer, durMs: number, lang?: string | null) {
   const uid = await requireActive(ctx);
   const notice = await ctx.db.prepare("SELECT notice_at FROM support_threads WHERE user_id = ?").bind(uid).first<{ notice_at: number | null }>();
   if (!notice?.notice_at) throw new AppError("notice_required", 409);
@@ -50,7 +53,14 @@ export async function transcribeSupport(ctx: Ctx, audio: ArrayBuffer, durMs: num
   if (usage.neurons + cost > usage.limit || stt + cost > usage.limit * STT_SHARE) throw new AppError("transcribe_quota", 429);
   const mine = (await ctx.db.prepare("SELECT seconds FROM stt_user_daily WHERE day = ? AND user_id = ?").bind(usage.day, uid).first<{ seconds: number }>())?.seconds ?? 0;
   if (mine + seconds > STT_USER_SECONDS) throw new AppError("transcribe_user_limit", 429);
-  const raw = mock(ctx) ? "สวัสดีครับ" : await runWhisper(ctx.env, audio);
+  let raw: string;
+  try {
+    raw = mock(ctx) ? "สวัสดีครับ" : await runWhisper(ctx.env, audio, lang);
+  } catch (e) {
+    // ถอดไม่ได้ = ไม่คิดโควตา · ส่งรหัสแยกให้หน้าแอป
+    if (e instanceof SttError) throw new AppError(e.code, STT_STATUS[e.code] ?? 502);
+    throw e;
+  }
   await ctx.db.batch([
     ctx.db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests, stt_neurons) VALUES (?1, ?2, 1, ?2) ON CONFLICT (day) DO UPDATE SET neurons = neurons + ?2, requests = requests + 1, stt_neurons = stt_neurons + ?2").bind(usage.day, cost),
     ctx.db.prepare("INSERT INTO stt_user_daily (day, user_id, seconds) VALUES (?, ?, ?) ON CONFLICT (day, user_id) DO UPDATE SET seconds = seconds + excluded.seconds").bind(usage.day, uid, seconds),
