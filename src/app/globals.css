@@ -565,6 +565,9 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .robot[data-gesture="nod"] .rb-all { animation: rb-nod .5s ease-in-out 3; }
 .robot[data-gesture="shake"] .rb-all { animation: rb-shake .45s ease-in-out 3; }
 .robot[data-gesture="wave"] .rb-all { animation: rb-hop .5s ease-in-out 3; }
+.robot[data-gesture="bow"] .rb-all { animation: rb-bow 1.4s ease-in-out 2; }
+.robot[data-gesture="back"] .rb-all { animation: rb-back 1.2s ease-out 2; }
+.robot .rb-pop { animation: rb-pop .35s ease-out; }
 @keyframes rb-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 @keyframes rb-talk { from { transform: scaleY(.45); } to { transform: scaleY(1.15); } }
 @keyframes rb-look { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -2px); } }
@@ -574,6 +577,9 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 @keyframes rb-tilt { from { transform: rotate(-3deg); } to { transform: rotate(2deg); } }
 @keyframes rb-nod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 @keyframes rb-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2.5deg); } 75% { transform: rotate(2.5deg); } }
+@keyframes rb-bow { 0%, 100% { transform: translateY(0) scaleY(1); } 40%, 60% { transform: translateY(3%) scaleY(.97); } }
+@keyframes rb-back { 0%, 100% { transform: translateY(0) scale(1); } 25%, 60% { transform: translateY(-2%) scale(.95); } }
+@keyframes rb-pop { from { transform: scale(.6); } to { transform: scale(1); } }
 @keyframes rb-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4%); } }
 @media (prefers-reduced-motion: reduce) { .robot *, .robot { animation: none !important; } }
 
