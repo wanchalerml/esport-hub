@@ -18,8 +18,15 @@ export function ArenaLangBridge() {
     (window as unknown as { __arenaHydrated?: number }).__arenaHydrated = 1;
     window.dispatchEvent(new Event(HYDRATED_EVENT));
     // สคริปต์ในหัวซ่อนหัว/แถบ shell ไว้ก่อนในห้องแชท (กันกระโดด) → หน้านั้นไม่ได้ขอซ่อนจริง (เช่น เข้าห้องไม่ได้) = คืนให้
-    const t = setTimeout(releaseEarlyHide, 0);
-    return () => clearTimeout(t);
+    // รอ load (ส่วนที่ stream มาทีหลัง เช่น ห้องแชท hydrate ครบแล้ว) ไม่งั้นหัวโผล่แวบแล้วหายอีก
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const go = () => (t = setTimeout(releaseEarlyHide, 0));
+    if (document.readyState === "complete") go();
+    else window.addEventListener("load", go, { once: true });
+    return () => {
+      window.removeEventListener("load", go);
+      clearTimeout(t);
+    };
   }, []);
   useEffect(() => {
     const on = (e: Event) => {
