@@ -29,7 +29,7 @@ export function AssistantCall(props: {
   name: string;
   cameraToAi: boolean;
   ensureNotice: () => Promise<boolean>;
-  ask: (q: string, att?: Uploaded | null) => Promise<string | null>;
+  ask: (q: string, att?: Uploaded | null, voice?: boolean) => Promise<string | null>;
   onEnd: () => void;
   beforeStart: () => void;
   state: "idle" | "typing" | "waiting" | "streaming" | "error";
@@ -63,7 +63,7 @@ export function AssistantCall(props: {
           setErr(x instanceof Error ? x.message : "media_failed"); // ถึงเพดานภาพ/ผิดพลาด = ถามด้วยเสียงอย่างเดียว
         }
       }
-      return askRef.current(q, att);
+      return askRef.current(q, att, true);
     },
     [cameraToAi],
   );

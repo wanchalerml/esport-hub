@@ -54,7 +54,7 @@ export function detectHandoff(text: string): Handoff | null {
 }
 
 // ───────── กันคำตอบหลุด (prompt injection / สัญญาเกินสิทธิ์) ─────────
-const LEAK_RE = /Answer rules \(always\)|<safety>|<knowledge>|Extra rules from the admin team|Confirmed facts \(may quote\)|<user_message>/i;
+const LEAK_RE = /Answer rules \(always\)|<safety>|<knowledge>|Extra rules from the admin team|Confirmed facts \(may quote\)|<user_message[\s>]/i;
 const PROMISE_RE = /(?:จะ|ได้)(?:คืนเงิน|ปลดแบน|ปลดล็อก|กู้บัญชี)ให้|(?:I|we)(?:'ll| will| can) (?:refund|unban|restore your account|give you)|(?:给你|为你)(?:退款|解封)|환불해\s*(?:드릴|줄)|ຈະຄືນເງິນ/i;
 export const HANDOFF_TOKEN = "[HANDOFF]";
 export function guardAnswer(text: string): { ok: boolean; text: string; handoff: boolean } {
@@ -390,7 +390,7 @@ export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "sear
  * ถามแอดมิน AI — ส่ง event ทีละชิ้นผ่าน emit (router แปลงเป็น SSE)
  * ลำดับ: ตรวจ → บันทึกคำถาม → ส่งต่อทันที? → สวิตช์/งบ/โควตา → คลัง → AI (สตรีม) → ตัวกัน → บันทึก + ตัวนับ
  */
-export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null }, emit: (e: AskEvent) => void) {
+export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null; voice?: boolean }, emit: (e: AskEvent) => void) {
   const uid = await requireActive(ctx);
   const lang = ["th", "en", "zh-Hans", "ko", "lo", "vi"].includes(String(input.lang)) ? String(input.lang) : "th";
   // ไฟล์แนบ (#esport-ai-media): ของฉัน · ยังไม่ได้ส่ง · อัปโหลดภายใน 1 ชม.
@@ -403,7 +403,9 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   const t = (await threadOf(ctx, uid))!;
   if (!t.notice_at) throw new AppError("notice_required", 409);
   const prior = await messages(ctx.db, t.id, 14);
-  await addMsg(ctx, t.id, { role: "user", author_id: uid, content: text, attachment: media ? attachmentTag(media) : null });
+  // พูดผ่านไมค์ (#ai-chat-quality): ถอดเสียงอาจเพี้ยน → บอก AI ให้เดาคำที่ใกล้เสียงที่สุด · จำไว้ใน source ให้ประวัติรู้ด้วย
+  const voice = input.voice === true && !media;
+  await addMsg(ctx, t.id, { role: "user", author_id: uid, content: text, source: voice ? "voice" : null, attachment: media ? attachmentTag(media) : null });
   if (t.status === "closed") await ctx.db.prepare("UPDATE support_threads SET status = 'ai', handoff = NULL WHERE id = ?").bind(t.id).run();
 
   const finish = async (content: string, opts: { emotion?: Emotion; source: string; kb_id?: string | null; handoff?: string | null }) => {
@@ -455,7 +457,8 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     .map((m) => {
       const a = parseAttachment(m.attachment);
       const note = a ? `[${a.kind === "frame" ? "camera frame" : `attached ${a.kind}: ${a.name}`} — shown earlier, no longer available]\n` : "";
-      return { role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : note + m.content };
+      const heard = m.role === "user" && m.source === "voice" ? "[voice] " : "";
+      return { role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : note + heard + m.content };
     });
   const teen = (await ctx.db.prepare("SELECT age_group FROM profiles WHERE id = ?").bind(uid).first<{ age_group: string }>())?.age_group !== "adult";
   const canSearch = await searchAllowed(ctx, uid);
@@ -468,7 +471,7 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
         tokens: claimed.row.kind === "pdf" ? (claimed.row.pages ?? 1) * PDF_PAGE_TOKENS : claimed.row.kind === "text" ? estimateTokens(new TextDecoder().decode(claimed.data)) : IMAGE_TOKENS,
       }
     : undefined;
-  const req = buildRequest({ persona, lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen }, memory: { on: me.memoryOn, notes: me.notes }, guide: await appGuide(lang), attachment });
+  const req = buildRequest({ persona, lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen }, memory: { on: me.memoryOn, notes: me.notes }, guide: await appGuide(lang), attachment, voice });
   // เฟรมกล้อง: ลบภาพทันทีหลังตอบ (ไม่บันทึกวิดีโอ/ภาพจากคอล)
   const dropFrame = async () => {
     if (claimed?.row.kind === "frame") await ctx.db.prepare("DELETE FROM ai_media_chunks WHERE media_id = ?").bind(claimed.row.id).run();

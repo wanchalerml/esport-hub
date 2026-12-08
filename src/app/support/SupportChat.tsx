@@ -133,7 +133,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   }, []);
 
   /** ถาม AI แล้วคืนข้อความคำตอบ (ใช้ทั้งพิมพ์ เสียง และวิดีโอคอล) · att = ไฟล์ที่อัปโหลดแล้ว */
-  async function askText(q: string, att?: Uploaded | null): Promise<string | null> {
+  async function askText(q: string, att?: Uploaded | null, voice = false): Promise<string | null> {
     let answer: string | null = null;
     setBusy(true);
     setState("waiting");
@@ -141,7 +141,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     const mine: Msg = { id: `tmp-${Date.now()}`, role: "user", content: q, emotion: null, source: null, attachment: att ?? null, rating: null, created_at: Date.now() };
     setData((d) => ({ ...d, messages: [...d.messages, mine] }));
     try {
-      const res = await fetch("/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null }) });
+      const res = await fetch("/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null, voice }) });
       if (!res.ok || !res.body) throw new Error("http");
       let emotion: Emotion | null = null;
       for await (const ev of readEvents(res)) {
@@ -178,7 +178,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   }
 
   const [voiceErr, setVoiceErr] = useState<string | null>(null);
-  const voice = useVoiceChat({ lang: locale, ask: askText, onError: (c) => setVoiceErr(c) });
+  const voice = useVoiceChat({ lang: locale, ask: (q) => askText(q, null, true), onError: (c) => setVoiceErr(c) });
   useEffect(() => setVoicePhase(voice.phase), [voice.phase]);
 
   async function human() {
