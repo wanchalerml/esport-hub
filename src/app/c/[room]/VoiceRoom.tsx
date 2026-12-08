@@ -4,6 +4,7 @@
  * - เสียงฟรีไม่จำกัด · วิดีโอฟรี 360p simulcast (h = 360p, l = 180p) ≤ 8 จอ · แชร์จอ 720p/15fps
  * - สถานะห้อง (ใครอยู่/track ไหน) มาทาง WebSocket ของห้องเดิม · คุยกับ SFU ผ่าน /api/calls/voice/* (secret อยู่ฝั่ง server)
  */
+import { ScreenViewer } from "@/components/ScreenViewer";
 import { canShareScreen } from "@/lib/install";
 import { audioConstraints, dataSaverOn, tuneSender } from "@/lib/call-quality";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -56,6 +57,8 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
   const [muted, setMuted] = useState(false);
   const [cam, setCam] = useState(false);
   const [screen, setScreen] = useState(false);
+  /** tile ที่เปิดดูเต็มจอ + ซูม (#screen-share-desktop-only ③) */
+  const [viewing, setViewing] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const pc = useRef<RTCPeerConnection | null>(null);
   const session = useRef<string | null>(null);
@@ -320,6 +323,10 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
           ))}
         </div>
       )}
+      {(() => {
+        const v = tiles.find((t) => t.key === viewing);
+        return v ? <ScreenViewer stream={v.stream} title={u.viewerTitle} labels={{ close: u.viewerClose, hint: u.viewerZoomHint }} onClose={() => setViewing(null)} /> : null;
+      })()}
       {tiles.length > 0 && (
         <div className="tiles">
           {tiles.map((t) => (
@@ -328,7 +335,8 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
               autoPlay
               playsInline
               muted
-              onClick={(e) => void e.currentTarget.requestFullscreen?.().catch(() => {})}
+              data-testid="call-tile"
+              onClick={() => setViewing(t.key)}
               ref={(el) => {
                 if (el && el.srcObject !== t.stream) el.srcObject = t.stream;
               }}
@@ -354,7 +362,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
             />
             <IconButton name={cam ? "video-off" : VIDEO_ICON} label={cam ? u.camOff : u.camOn} aria-pressed={cam} data-testid="call-cam" onClick={() => void toggleCam()} />
             {cam && multiCam && <IconButton name="camera" label={u.camFlip} data-testid="call-flip" onClick={() => void flipCam()} />}
-            {/* มือถือที่แชร์จอไม่ได้: ปุ่มยังอยู่ กดแล้วบอกชัด (ไม่ซ่อนเงียบ) */}
+            {/* มือถือ: ปุ่มจาง (ไม่เรียก getDisplayMedia) กดแล้วบอกว่าแชร์จากคอมพิวเตอร์ได้ (#screen-share-desktop-only) */}
             <IconButton
               name="monitor-up"
               label={screen ? u.stopShare : u.shareScreen}
