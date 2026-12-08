@@ -7,12 +7,18 @@
  * - โหลด <shell>/_shell/nav.js = แถบล่าง 5 แท็บของ Super Apps (ตั้ง html.has-arena-nav + --arena-nav-h · ซ่อนเมื่อ html.arena-nav-hide/คีย์บอร์ด)
  *   โหลดไม่ได้ (404/ออฟไลน์/ไม่ตั้ง has-arena-nav) → /arena-nav-stub.js ของเราเอง (ทำตามสัญญาเดียวกัน)
  * - แท็บที่ไฮไลต์ = "chat" (html[data-arena-tab] + data-tab บน <script>)
+ * #arena-top-chat (Kelvin 8 ธ.ค. 19:53 "หน้าตาด้านบนให้เหมือนกันทุกหน้า") · สัญญา nav.js v2:
+ * - nav.js วาดหัวบน #arena-top (โลโก้ A + Arena → หน้าหลัก · ตัวเลือกภาษา · ช่อง [data-arena-top-action]) ตั้ง html.has-arena-top + --arena-top-h
+ * - เราตั้ง html[data-arena-nav-aware] = หน้าเว้นที่ให้หัว/แถบเอง (nav.js ไม่ต้องเติม padding ให้ body)
+ * - ของจริงยังเป็น v1 (มีแค่แถบล่าง) → stub ของเราวาดเฉพาะส่วนที่ขาด (หัวบน) · ของจริง v2 ขึ้นแล้ว stub ไม่ถูกโหลด
  * - ยังไม่ล็อกอิน: / → /home · /login → SSO ของ shell เอง (ไม่โชว์หน้า Get started) · มี ?error= = หน้าล็อกอินปกติ (กันวน)
  */
 export const APP_MODE_KEY = "arena-app";
 export const WA_CLASS = "wa-mode";
 export const NAV_HIDE_CLASS = "arena-nav-hide";
 import { NAV_STUB_SRC, type NavConfig } from "./shell-nav";
+import { locales } from "@/i18n/dict";
+const LOCALES: readonly string[] = locales;
 
 /** สคริปต์ใน <head> (ก่อนวาดหน้า กันกะพริบธีม) — CSP เดิมอนุญาต inline */
 export function appModeScript(c: NavConfig): string {
@@ -20,12 +26,13 @@ export function appModeScript(c: NavConfig): string {
   return `(function(){try{var d=document,h=d.documentElement,s=sessionStorage,q=new URLSearchParams(location.search),a=q.get("app");
 if(a==="superapp")s.setItem("${APP_MODE_KEY}","superapp");else if(a==="web")s.removeItem("${APP_MODE_KEY}");
 if(s.getItem("${APP_MODE_KEY}")!=="superapp")return;
-h.classList.add("${WA_CLASS}");h.setAttribute("data-arena-tab","chat");h.setAttribute("data-arena-shell",${j(c.shell)});
-var p=location.pathname;
+h.classList.add("${WA_CLASS}");h.setAttribute("data-arena-tab","chat");h.setAttribute("data-arena-nav-aware","");h.setAttribute("data-arena-shell",${j(c.shell)});
+var p=location.pathname,lg=q.get("lang");
+if(lg&&${j(LOCALES)}.indexOf(lg)>=0){d.cookie="lang="+lg+";path=/;max-age=31536000;samesite=lax;secure";q.delete("lang");var qs=q.toString();location.replace(p+(qs?"?"+qs:"")+location.hash);return}
 if(p==="/"){location.replace("/home");return}
 if(p==="/login"&&${c.sso ? "true" : "false"}&&!q.get("error")){location.replace("/api/auth/sso/start?next="+encodeURIComponent(q.get("next")||"/home"));return}
 var stub=false;function load(src){var e=d.createElement("script");e.src=src;e.async=true;e.setAttribute("data-tab","chat");e.setAttribute("data-shell",${j(c.shell)});
-e.onerror=fb;e.onload=function(){setTimeout(function(){if(!h.classList.contains("has-arena-nav"))fb()},800)};d.head.appendChild(e)}
+e.onerror=fb;e.onload=function(){setTimeout(function(){if(!h.classList.contains("has-arena-nav")||!h.classList.contains("has-arena-top"))fb()},800)};d.head.appendChild(e)}
 function fb(){if(stub)return;stub=true;load(${j(NAV_STUB_SRC)})}
 load(${j(c.navSrc)})}catch(e){}})()`;
 }

@@ -1,6 +1,7 @@
 import { getDict } from "@/i18n/server";
 import { MainNav, type Tab } from "./MainNav";
 import { ListSkeleton } from "./Skeleton";
+import { TopTabs, isTop } from "./TopTabs";
 
 /**
  * โครงหน้าระหว่างโหลด (#esport-speed) — เมนูล่าง/ซ้ายอยู่ที่เดิม ไม่กระพริบ · prefetch ไว้ล่วงหน้าโดย TabLink
@@ -13,6 +14,7 @@ export async function TabLoading({ tab, title }: { tab: Exclude<Tab, null>; titl
       <header className="app-top">
         <h1 className="app-title">{title ? String(u[title]) : ""}</h1>
       </header>
+      {isTop(tab) && <TopTabs u={u} tab={tab} />}
       <main className="app-main" aria-busy="true">
         <ListSkeleton />
       </main>

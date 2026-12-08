@@ -761,3 +761,18 @@ html.wa-mode .wa-toptabs { justify-content: center; }
   .install-banner .grow { flex: 1 1 0; line-height: 1.45; align-self: center; }
   .install-banner .btn-sm.primary { order: 3; flex: 1 0 100%; white-space: normal; min-height: 44px; }
 }
+
+/* ═══ #arena-top-chat (Kelvin 8 ธ.ค. 19:53 "หน้าตาด้านบนให้เหมือนกันทุกหน้า") — สัญญา nav.js v2 ═══
+   หัวบนเป็นของ shell (#arena-top: โลโก้ A + Arena · ภาษา · 56px+safe-area) → หัวเดิมของแชท (ไอคอน+ชื่อหน้า+ภาษา) และหัว
+   "AaiixZ Arena · In development" ซ่อน · ชื่อหน้า = แท็บย่อยใต้หัว (.wa-toptabs) · หน้าย่อยคงแถบ ย้อนกลับ+ชื่อ ใต้หัว
+   ห้องแชท/จอสาย = html.arena-nav-hide → หัว shell ซ่อน ใช้หัวห้องเดิม (ย้อนกลับ+ชื่อ+โทร) · เว็บปกติไม่เปลี่ยน */
+html.wa-mode.has-arena-top body { padding-top: var(--arena-top-h, 0px); }
+html.wa-mode.arena-nav-hide body { padding-top: 0; }
+html.wa-mode.has-arena-top .app { min-height: calc(100dvh - var(--arena-top-h, 0px)); }
+html.wa-mode.has-arena-top header.top { display: none; }
+html.wa-mode.has-arena-top .app > .app-top:not(.has-back) { display: none; }
+html.wa-mode.has-arena-top .app > .app-top { top: var(--arena-top-h, 0px); }
+html.wa-mode.has-arena-top .app > .app-top .wa-logo,
+html.wa-mode.has-arena-top .app > .app-top .lang,
+html.wa-mode.has-arena-top .app > .app-top .install-icon { display: none; }
+html.wa-mode.has-arena-top .wa-toptabs { position: sticky; top: var(--arena-top-h, 0px); z-index: 5; padding-top: 10px; }
