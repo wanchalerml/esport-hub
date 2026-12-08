@@ -10,6 +10,7 @@
  * #arena-top-chat (Kelvin 8 ธ.ค. 19:53 "หน้าตาด้านบนให้เหมือนกันทุกหน้า") · สัญญา nav.js v2:
  * - nav.js วาดหัวบน #arena-top (โลโก้ A + Arena → หน้าหลัก · ตัวเลือกภาษา · ช่อง [data-arena-top-action]) ตั้ง html.has-arena-top + --arena-top-h
  * - เราตั้ง html[data-arena-nav-aware] = หน้าเว้นที่ให้หัว/แถบเอง (nav.js ไม่ต้องเติม padding ให้ body)
+ * - html[data-arena-rail-aware] (v3) = เว้นที่ให้ rail ซ้ายเอง (globals.css: body padding-left: var(--arena-rail-w))
  * - โหลด nav.js หลัง React hydrate (event arena-hydrated จาก ArenaLangBridge · กันพลาด 6 วิ)
  * - ของจริงยังเป็น v1 (มีแค่แถบล่าง) → stub ของเราวาดเฉพาะส่วนที่ขาด (หัวบน) · ของจริง v2 (window.arenaNav.version 2) = ไม่โหลด stub แม้วาดช้า (รอ DOMContentLoaded)
  * - (เส้นทางทั้งหมดอยู่ใต้ /chat · #arena-chat-same-origin) · เปิดบน origin ของ shell (app.aaiixz.com/chat) = โหมด Super Apps เสมอ
@@ -32,7 +33,7 @@ export function appModeScript(c: NavConfig): string {
   return `(function(){try{var d=document,h=d.documentElement,s=sessionStorage,q=new URLSearchParams(location.search),a=q.get("app");
 if(a==="superapp"||location.origin===${j(c.shell)})s.setItem("${APP_MODE_KEY}","superapp");else if(a==="web")s.removeItem("${APP_MODE_KEY}");
 if(s.getItem("${APP_MODE_KEY}")!=="superapp")return;
-h.classList.add("${WA_CLASS}");h.setAttribute("data-arena-tab","chat");h.setAttribute("data-arena-nav-aware","");h.setAttribute("data-arena-shell",${j(c.shell)});
+h.classList.add("${WA_CLASS}");h.setAttribute("data-arena-tab","chat");h.setAttribute("data-arena-nav-aware","");h.setAttribute("data-arena-rail-aware","");h.setAttribute("data-arena-shell",${j(c.shell)});
 var p=location.pathname,lg=q.get("lang");
 if(lg&&${j(LOCALES)}.indexOf(lg)>=0){d.cookie="lang="+lg+";path="+(location.origin===${j(c.shell)}?"/chat":"/")+";max-age=31536000;samesite=lax;secure";q.delete("lang");var qs=q.toString();location.replace(p+(qs?"?"+qs:"")+location.hash);return}
 if(p==="/chat"||p==="/chat/"){location.replace("/chat/home");return}

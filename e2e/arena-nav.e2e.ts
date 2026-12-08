@@ -154,10 +154,16 @@ for (const [w, h] of VIEWS) {
     // ปุ่มลอย (แชทใหม่) อยู่เหนือแถบ shell ไม่ทับ
     const fab = await rect(page, "a.fab");
     const bar = await rect(page, '[data-testid="arena-nav"]');
-    expect(fab.bottom).toBeLessThanOrEqual(bar.top + 0.5);
-    // รายการแชทแถวสุดท้ายเลื่อนพ้นแถบได้ (padding ล่าง ≥ ความสูงแถบ)
-    const pad = await page.locator(".app-main").evaluate((e) => parseFloat(getComputedStyle(e).paddingBottom));
-    expect(pad).toBeGreaterThanOrEqual(bar.height);
+    const rail = w >= 1024; // v3: ≥1024 แถบซ้าย (rail) · ห้องเป็นสองช่อง คงแถบ+หัว shell
+    if (rail) {
+      await expect(page.locator("html")).toHaveClass(/arena-nav-rail/);
+      expect(fab.left).toBeGreaterThanOrEqual(bar.right - 0.5);
+    } else {
+      expect(fab.bottom).toBeLessThanOrEqual(bar.top + 0.5);
+      // รายการแชทแถวสุดท้ายเลื่อนพ้นแถบได้ (padding ล่าง ≥ ความสูงแถบ)
+      const pad = await page.locator(".app-main").evaluate((e) => parseFloat(getComputedStyle(e).paddingBottom));
+      expect(pad).toBeGreaterThanOrEqual(bar.height);
+    }
     for (const sel of ['[data-testid="wa-toptabs"] a.on span', '[data-testid="wa-toptabs"] a:not(.on) span', '[data-testid="arena-nav"] a[aria-current] span', '[data-testid="arena-nav"] a:not([aria-current]) span', '[data-testid="arena-top"] .at-logo span']) {
       expect(await contrastOf(page, sel), sel).toBeGreaterThanOrEqual(4.5);
     }
@@ -167,11 +173,19 @@ for (const [w, h] of VIEWS) {
     await page.goto(`/c/${encodeURIComponent(data().dm)}`);
     const box = page.locator(".composer textarea");
     await expect(box).toBeVisible();
-    await expect(page.locator("html")).toHaveClass(/arena-nav-hide/);
-    await expect(nav).toBeHidden();
-    await expect(top).toBeHidden(); // ห้องแชทใช้หัวห้อง (ย้อนกลับ+ชื่อ+โทร) แทนหัว shell
-    expect(await visibleBars(page)).toBe(0);
-    expect((await rect(page, ".chat .app-top")).top).toBe(0);
+    if (rail) {
+      await expect(page.locator("html")).not.toHaveClass(/arena-nav-hide/);
+      await expect(nav).toBeVisible();
+      await expect(top).toBeVisible();
+      expect((await rect(page, ".chat .app-top")).top).toBeGreaterThanOrEqual(topBox.bottom - 0.5);
+      expect((await rect(page, ".room-list")).left).toBeGreaterThanOrEqual(bar.right - 0.5);
+    } else {
+      await expect(page.locator("html")).toHaveClass(/arena-nav-hide/);
+      await expect(nav).toBeHidden();
+      await expect(top).toBeHidden(); // ห้องแชทใช้หัวห้อง (ย้อนกลับ+ชื่อ+โทร) แทนหัว shell
+      expect(await visibleBars(page)).toBe(0);
+      expect((await rect(page, ".chat .app-top")).top).toBe(0);
+    }
     await expect(page.locator(".chat .app-top .back").first()).toBeVisible();
     await expect(page.locator(".chat .app-top [data-arena-logo]").first()).toBeVisible();
     const ta = await rect(page, ".composer textarea");
@@ -377,7 +391,7 @@ test.describe("nav.js v2 ตัวจริง", () => {
       await expect(html).toHaveClass(/has-arena-top/);
       await page.waitForTimeout(900); // เกินเวลารอ fallback 800ms → ต้องไม่โหลด stub
       expect(await page.locator('script[src*="arena-nav-stub"]').count()).toBe(0);
-      expect(await page.evaluate(() => (window as unknown as { arenaNav?: { version?: number } }).arenaNav?.version)).toBe(2);
+      expect(await page.evaluate(() => (window as unknown as { arenaNav?: { version?: number } }).arenaNav?.version)).toBeGreaterThanOrEqual(2); // shell ขึ้น v3 (rail ≥1024) แล้ว
       expect(await visibleTops(page)).toBe(1);
       expect(await visibleBars(page)).toBe(1);
       const top = await rect(page, "#arena-top");
@@ -388,20 +402,29 @@ test.describe("nav.js v2 ตัวจริง", () => {
       await expect(tabs).toBeVisible();
       expect((await rect(page, '[data-testid="wa-toptabs"]')).top).toBeGreaterThanOrEqual(top.bottom - 0.5);
       const bar = await rect(page, "#arena-nav");
-      expect((await rect(page, "a.fab")).bottom).toBeLessThanOrEqual(bar.top + 0.5);
+      const rail = await html.evaluate((el) => el.classList.contains("arena-nav-rail"));
+      if (rail) expect((await rect(page, "a.fab")).left).toBeGreaterThanOrEqual(bar.right - 0.5);
+      else expect((await rect(page, "a.fab")).bottom).toBeLessThanOrEqual(bar.top + 0.5);
       expect(await noHScroll(page)).toBe(true);
       await page.screenshot({ path: `${SHOTS}/real-home-${w}x${h}-${browserName}.png` });
 
       await page.goto(`/c/${encodeURIComponent(data().dm)}`);
       const box = page.locator(".composer textarea");
       await expect(box).toBeVisible();
-      await expect(html).toHaveClass(/arena-nav-hide/);
-      await expect(html).toHaveClass(/arena-top-hide/);
-      await expect(page.locator("#arena-top")).toBeHidden();
-      await expect(page.locator("#arena-nav")).toBeHidden();
-      expect(await visibleTops(page)).toBe(0);
-      expect(await visibleBars(page)).toBe(0);
-      expect((await rect(page, ".chat .app-top")).top).toBe(0);
+      if (rail) { // v3 สองช่อง: คงหัว + rail · ห้องเริ่มหลัง rail ใต้หัว
+        await expect(html).not.toHaveClass(/arena-nav-hide/);
+        await expect(page.locator("#arena-nav")).toBeVisible();
+        expect((await rect(page, ".room-list")).left).toBeCloseTo(bar.right, 0);
+        expect((await rect(page, ".chat .app-top")).top).toBeGreaterThanOrEqual(top.bottom - 0.5);
+      } else {
+        await expect(html).toHaveClass(/arena-nav-hide/);
+        await expect(html).toHaveClass(/arena-top-hide/);
+        await expect(page.locator("#arena-top")).toBeHidden();
+        await expect(page.locator("#arena-nav")).toBeHidden();
+        expect(await visibleTops(page)).toBe(0);
+        expect(await visibleBars(page)).toBe(0);
+        expect((await rect(page, ".chat .app-top")).top).toBe(0);
+      }
       await box.click();
       const ta = await rect(page, ".composer textarea");
       expect(ta.bottom).toBeLessThanOrEqual(h + 0.5);
