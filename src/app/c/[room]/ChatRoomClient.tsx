@@ -275,6 +275,14 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       ws.current = s;
       s.onopen = () => {
         setStatus("");
+        // โทรกลับจากแจ้งเตือนพลาดสาย (?callback=voice|video · #call-ring-max ⑤) = เริ่มโทรทันทีครั้งเดียว
+        const cb = new URLSearchParams(location.search).get("callback");
+        if (cb === "voice" || cb === "video") {
+          const q = new URLSearchParams(location.search);
+          q.delete("callback");
+          history.replaceState(history.state, "", location.pathname + (q.size ? `?${q}` : "") + location.hash);
+          setTimeout(() => call.current?.start(cb === "video"), 300);
+        }
         delay = 1000;
         clearInterval(pinger);
         pinger = setInterval(() => {

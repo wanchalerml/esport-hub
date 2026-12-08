@@ -323,7 +323,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         if (want && want === m.callId) {
           history.replaceState(null, "", location.pathname);
           setTimeout(() => void acceptRef.current?.(), 0);
-        } else startRinging();
+        } else startRinging(`📞 ${u.incomingCallFrom.replace("{name}", peerName)}`);
         return;
       }
       if (m.callId !== callId.current) return;

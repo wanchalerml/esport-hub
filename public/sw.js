@@ -195,12 +195,18 @@ self.addEventListener("push", (e) => {
     renotify: d.kind !== "call_end",
     icon: "/icons/icon-192.png",
     badge: "/icons/badge-96.png", // A โปร่งใส (Android ใช้เฉพาะรูปร่าง)
-    data: { url, kind: d.kind || null, call: d.call && typeof d.call.id === "string" ? { room: String(d.call.room), id: d.call.id } : null },
+    data: {
+      url,
+      kind: d.kind || null,
+      call: d.call && typeof d.call.id === "string" ? { room: String(d.call.room), id: d.call.id } : null,
+      callback: typeof d.callback === "string" && (d.callback.startsWith("/") || d.callback.startsWith(self.location.origin + "/")) ? d.callback : null,
+    },
   };
   // #arena-call-push: สายเข้าส่งซ้ำทุก ~5 วิ (tag call-<id> เดิม + renotify = สั่น/ดังทุกครั้ง) จนรับ/ปฏิเสธ/วาง → แทนที่ด้วย "สายที่ไม่ได้รับ"
   if (call) {
     opts.requireInteraction = true;
-    opts.vibrate = [600, 300, 600, 300, 600, 300, 600, 300, 600];
+    // สั่นยาวแบบเสียงเรียก (~10 วิ ต่อรอบ · ส่งซ้ำทุก ~5 วิ จนครบ 45 วิ) · #call-ring-max
+    opts.vibrate = [1000, 500, 1000, 500, 1000, 500, 1000, 500, 1000, 500, 1000, 500, 1000];
     const a = d.actions || {};
     opts.actions = [
       { action: "answer", title: a.answer || "✅" },
@@ -208,6 +214,12 @@ self.addEventListener("push", (e) => {
     ];
   }
   if (d.kind === "call_end") opts.silent = true;
+  // พลาดสาย: ปุ่ม "โทรกลับ" (#call-ring-max ⑤)
+  if (d.kind === "call_end" && d.ended === "missed" && opts.data.callback) {
+    opts.silent = false;
+    opts.renotify = true;
+    opts.actions = [{ action: "callback", title: (d.actions && d.actions.callback) || "📞" }];
+  }
   e.waitUntil(
     (async () => {
       // รับสายแล้ว + เปิดแอปอยู่ = แค่ปิดแจ้งเตือนสายเข้า (ไม่ต้องโชว์ใหม่)
@@ -216,6 +228,17 @@ self.addEventListener("push", (e) => {
         if (focused) {
           for (const n of await self.registration.getNotifications({ tag: opts.tag })) n.close();
           return;
+        }
+      }
+      // สายเข้า + มีหน้าแอปเปิดดูอยู่ในเครื่องนี้ = แอปดังเอง (จอรับสายเต็มจอ) → แจ้งเตือนแบบเงียบ ไม่ดังซ้อน
+      if (call && (await self.clients.matchAll({ type: "window" })).some((w) => w.visibilityState === "visible")) opts.silent = true;
+      // พลาดสาย = เลขบนไอคอน +1 (แอปตั้งค่าจริงทับเมื่อเปิด)
+      if (d.kind === "call_end" && d.ended === "missed") {
+        const st = await badgeState();
+        if (st.on) {
+          st.total = Math.min(999, (st.total || 0) + 1);
+          await saveBadge(st);
+          if (self.navigator.setAppBadge) await self.navigator.setAppBadge(st.total).catch(() => {});
         }
       }
       // ข้อความ (#esport-app-badge): รวมแจ้งเตือนต่อแชท "(3) …" แทนที่ของเดิม · เลขบนไอคอน +1 ต่อจากค่าที่แอปบอกไว้ล่าสุด
@@ -276,7 +299,9 @@ self.addEventListener("notificationclick", (e) => {
     if (c) e.waitUntil(declineCall(c).catch(() => {}));
     return;
   }
-  const url = (e.notification.data && e.notification.data.url) || "/home";
+  const data = e.notification.data || {};
+  // โทรกลับจากแจ้งเตือนพลาดสาย = เปิดห้องแล้วเริ่มโทรทันที (?callback=voice|video)
+  const url = (e.action === "callback" && data.callback) || data.url || "/home";
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
       for (const w of wins) {

@@ -760,7 +760,7 @@ export const u = {
   pushUnsupported: "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน",
   pushIosInstall: "iPhone/iPad: ต้องติดตั้งแอปลงหน้าจอโฮมก่อน (แชร์ → เพิ่มไปยังหน้าจอโฮม) แล้วเปิดจากไอคอนแอป",
   pushHideContent: "ซ่อนข้อความบนจอล็อก (แสดงแค่ว่ามีข้อความใหม่)",
-  pushN: { callFrom: "สายเข้าจาก {name}", videoFrom: "วิดีโอคอลเข้าจาก {name}", missedFrom: "สายที่ไม่ได้รับจาก {name}", answered: "รับสายแล้ว", answer: "รับ", decline: "ปฏิเสธ", tap: "แตะเพื่อรับสาย" },
+  pushN: { callFrom: "สายเข้าจาก {name}", videoFrom: "วิดีโอคอลเข้าจาก {name}", missedFrom: "สายที่ไม่ได้รับจาก {name}", answered: "รับสายแล้ว", answer: "รับ", decline: "ปฏิเสธ", tap: "แตะเพื่อรับสาย", callBack: "โทรกลับ" },
   pushCalls: "แจ้งเตือนสายเรียกเข้า",
   pushMsgs: "แจ้งเตือนข้อความ",
   pushCta: "เปิดแจ้งเตือน เพื่อให้รู้ว่ามีสายเข้าหรือข้อความใหม่ตอนปิดแอปหรือจอดับ",

@@ -140,3 +140,43 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
     });
   }
 }
+
+test("#call-ring-max ④: สายเข้าตอนอยู่หน้าอื่น = จอรับสายเต็มจอ + ไตเติลกะพริบ '📞 …' → ปฏิเสธ = ไตเติลกลับเหมือนเดิม", async () => {
+  const callee = await open("mint", "/home", { width: 1280 });
+  await callee.page.waitForLoadState("domcontentloaded");
+  await callee.page.waitForTimeout(1500);
+  const before = (await callee.page.title()).replace(/^\(\d+\+?\)\s*/, "");
+  const caller = await open("ton", dmPath());
+  await inRoom(caller.page);
+  await callBtn(caller.page).click();
+  const ring = callee.page.locator(".ring-screen");
+  await expect(ring).toBeVisible({ timeout: 5000 });
+  const titles = new Set<string>();
+  for (let i = 0; i < 6; i++) {
+    titles.add(await callee.page.title());
+    await callee.page.waitForTimeout(400);
+  }
+  expect([...titles].some((t) => t.startsWith("📞 ") && t.includes("Ton"))).toBe(true);
+  expect([...titles].some((t) => !t.startsWith("📞"))).toBe(true); // สลับกับไตเติลเดิม = กะพริบ
+  await callee.page.screenshot({ path: `${SHOTS}/ring-desktop-1280.png` });
+  await ring.locator(".call-btn.end").click();
+  await expect(ring).toHaveCount(0);
+  await callee.page.waitForTimeout(1200);
+  expect((await callee.page.title()).replace(/^\(\d+\+?\)\s*/, "")).toBe(before);
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+test("#call-ring-max ⑤: ปุ่ม 'โทรกลับ' จากแจ้งเตือนพลาดสาย (?callback=voice) = เปิดห้องแล้วโทรทันที · URL สะอาด", async () => {
+  const callee = await open("mint", "/home");
+  await callee.page.waitForTimeout(1500);
+  const caller = await open("ton", `${dmPath()}?callback=voice`);
+  await inRoom(caller.page);
+  await expect(caller.page.locator(".call-overlay")).toBeVisible({ timeout: 8000 });
+  await expect(caller.page).not.toHaveURL(/callback=/);
+  await expect(callee.page.locator(".ring-screen")).toContainText("Ton", { timeout: 8000 });
+  await caller.page.locator(".call-btn.end").click();
+  await expect(callee.page.locator(".ring-screen")).toHaveCount(0, { timeout: 8000 });
+  await caller.ctx.close();
+  await callee.ctx.close();
+});

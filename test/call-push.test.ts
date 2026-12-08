@@ -1,4 +1,4 @@
-/** #arena-call-push: push สายเข้า (ส่งซ้ำทุก ~5 วิ ≤30 วิ · หยุดเมื่อรับ/วาง · แทนด้วยสายที่ไม่ได้รับ) · ไม่ push เมื่อเปิดห้องอยู่ · ตั้งค่าแยก · หลาย origin · ห้องส่วนตัวตัดข้อความ */
+/** #arena-call-push: push สายเข้า (ส่งซ้ำทุก ~5 วิ ≤45 วิ (#call-ring-max) · หยุดเมื่อรับ/วาง · แทนด้วยสายที่ไม่ได้รับ) · ไม่ push เมื่อเปิดห้องอยู่ · ตั้งค่าแยก · หลาย origin · ห้องส่วนตัวตัดข้อความ */
 import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSession } from "../src/server/auth/session";
@@ -147,7 +147,7 @@ const until = async (f: () => Promise<boolean>, ms = 3000) => {
 };
 
 describe("#arena-call-push: สายเข้า", () => {
-  it("ปลายสายไม่ได้เปิดแอป → push ด่วน (TTL 30 · tag call-<id> · ปุ่มรับ/ปฏิเสธ) ส่งซ้ำทุก ~5 วิ → รับสาย = หยุด + แทนด้วย 'รับสายแล้ว'", async () => {
+  it("ปลายสายไม่ได้เปิดแอป → push ด่วน (TTL = เวลาดังที่เหลือ 45 · tag call-<id> · ปุ่มรับ/ปฏิเสธ) ส่งซ้ำทุก ~5 วิ → รับสาย = หยุด + แทนด้วย 'รับสายแล้ว'", async () => {
     const { a, b, room, dev, stub } = await setup();
     const ca = await connect(a, room);
     ca.send({ t: "call", action: "invite", callId: "p1", video: true });
@@ -159,7 +159,7 @@ describe("#arena-call-push: สายเข้า", () => {
     expect(first.actions).toEqual({ answer: "รับ", decline: "ปฏิเสธ" });
     const h = sent[0].headers;
     expect(h.get("urgency")).toBe("high");
-    expect(h.get("ttl")).toBe("30");
+    expect(h.get("ttl")).toBe("45");
     // รอบถัดไปนัดไว้ ~5 วิ
     const next = (await outbox(stub)).filter((j) => j.kind === "call");
     expect(next).toHaveLength(1);
@@ -167,6 +167,7 @@ describe("#arena-call-push: สายเข้า", () => {
     await fastForward(stub, 5000);
     await runDurableObjectAlarm(stub);
     expect(await got(dev)).toHaveLength(2);
+    expect(Number(sent.at(-1)!.headers.get("ttl"))).toBeLessThanOrEqual(40); // TTL ลดตามเวลาที่เหลือ
     // b เปิดแอป (ห้องนี้) แล้วกดรับ → ไม่มีงาน call ค้าง · ส่ง call_end answered tag เดิม
     const cb = await connect(b, room);
     cb.send({ t: "call", action: "accept", callId: "p1" });
@@ -178,6 +179,28 @@ describe("#arena-call-push: สายเข้า", () => {
     expect(all.at(-1)).toMatchObject({ kind: "call_end", tag: "call-p1", ended: "answered", title: "รับสายแล้ว" });
     ca.ws.close();
     cb.ws.close();
+  });
+
+  it("#call-ring-max ①: ผู้รับมี 2 เครื่อง → ทั้งสองเครื่องได้สายเข้าทุกรอบ จนครบ 45 วิ (ไม่หยุดเพราะเครื่องหนึ่งเปิดแอป)", async () => {
+    const { a, b, room, dev, stub } = await setup();
+    const dev2 = await device();
+    await Push.subscribe(ctxOf(b), dev2);
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "pm", video: false });
+    await until(async () => (await outbox(stub)).some((j) => j.kind === "call"));
+    await runDurableObjectAlarm(stub);
+    for (const t of [5000, 5000, 5000]) {
+      await fastForward(stub, t);
+      await runDurableObjectAlarm(stub);
+    }
+    expect((await got(dev)).filter((p) => p.kind === "call")).toHaveLength(4);
+    expect((await got(dev2)).filter((p) => p.kind === "call")).toHaveLength(4);
+    expect((await outbox(stub)).filter((j) => j.kind === "call")).toHaveLength(1); // 20 วิ ยังนัดรอบต่อไป
+    ca.send({ t: "call", action: "hangup", callId: "pm" });
+    await until(async () => (await outbox(stub)).some((j) => j.kind === "call_end"));
+    await runDurableObjectAlarm(stub);
+    for (const d of [dev, dev2]) expect((await got(d)).at(-1)).toMatchObject({ kind: "call_end", tag: "call-pm", ended: "missed" });
+    ca.ws.close();
   });
 
   it("ภาษาของผู้รับ: เลือกเวียดนาม (ui_locale = vi) → แจ้งเตือนสายเป็นภาษาเวียดนาม", async () => {
@@ -193,21 +216,23 @@ describe("#arena-call-push: สายเข้า", () => {
     ca.ws.close();
   });
 
-  it("ไม่รับครบ 30 วิ → หยุดส่งซ้ำ · ผู้โทรวาง = 'สายที่ไม่ได้รับ' tag เดิม", async () => {
+  it("ไม่รับครบ 45 วิ → หยุดส่งซ้ำ · ผู้โทรวาง = 'สายที่ไม่ได้รับ' tag เดิม + ปุ่มโทรกลับ", async () => {
     const { a, room, dev, stub } = await setup();
     const ca = await connect(a, room);
     ca.send({ t: "call", action: "invite", callId: "p2", video: false });
     await until(async () => (await outbox(stub)).some((j) => j.kind === "call"));
-    await fastForward(stub, 27_000); // เริ่มดังมาแล้ว 27 วิ
+    await fastForward(stub, 42_000); // เริ่มดังมาแล้ว 42 วิ
     await runDurableObjectAlarm(stub);
     expect(await got(dev)).toHaveLength(1);
-    expect((await outbox(stub)).filter((j) => j.kind === "call")).toHaveLength(0); // ครบ 30 วิ ไม่นัดซ้ำ
+    expect((await outbox(stub)).filter((j) => j.kind === "call")).toHaveLength(0); // ครบ 45 วิ ไม่นัดซ้ำ
     ca.send({ t: "call", action: "hangup", callId: "p2" });
     await until(async () => (await outbox(stub)).some((j) => j.kind === "call_end"));
     await runDurableObjectAlarm(stub);
     const last = (await got(dev)).at(-1)!;
     expect(last).toMatchObject({ kind: "call_end", tag: "call-p2", ended: "missed" });
     expect(String(last.title)).toMatch(/^สายที่ไม่ได้รับจาก /);
+    expect(last.actions).toEqual({ callback: "โทรกลับ" });
+    expect(last.callback).toBe(`/c/${encodeURIComponent(room)}?callback=voice`);
     ca.ws.close();
   });
 

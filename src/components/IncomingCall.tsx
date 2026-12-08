@@ -37,10 +37,10 @@ export function IncomingCall({ u }: { u: UI }) {
     timeout.current = setTimeout(() => setRing(null), MAX_RING_MS);
   };
   useEffect(() => {
-    if (ring) startRinging();
+    if (ring) startRinging(`📞 ${u.incomingCallFrom.replace("{name}", ring.name ?? "?")}`);
     else stopRinging();
     return () => stopRinging();
-  }, [ring]);
+  }, [ring]); // eslint-disable-line react-hooks/exhaustive-deps
   // #arena-nav-chat: จอสายเข้าเต็มจอ = ซ่อนแถบล่าง Super Apps
   useEffect(() => (ring ? hideArenaNav() : undefined), [ring]);
 
