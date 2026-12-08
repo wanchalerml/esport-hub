@@ -233,8 +233,7 @@ on("GET", "/api/zones", async (st) => json(await listZones(st.ctx)));
 on("GET", "/api/me", async (st) => json(await getMyProfile(st.ctx)));
 on("POST", "/api/me/onboarding", async (st, req) => {
   const b = await body<Parameters<typeof completeOnboarding>[1]>(req);
-  // ต้องกดยอมรับร่างข้อกำหนด/นโยบาย/แนวปฏิบัติ (บันทึกเวอร์ชัน)
-  if (b.accept_legal !== true) throw new AppError("legal_acceptance_required", 422);
+  // #arena-no-age-step-ก: ไม่มีช่องติ๊กแล้ว — การเข้าใช้ (บรรทัดใต้ปุ่มเข้าสู่ระบบ) = ยืนยันอายุ + ยอมรับ (completeOnboarding บันทึกเวอร์ชันให้)
   const me = await completeOnboarding(st.ctx, b);
   // ภาษา: เคยเลือก (cookie) → Accept-Language → โซน
   const locale = await ensureLocale(st.ctx, { cookie: langCookieValue(req), acceptLanguage: req.headers.get("accept-language") });

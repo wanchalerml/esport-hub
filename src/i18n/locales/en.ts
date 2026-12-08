@@ -394,6 +394,7 @@ export const u: UI = {
   loginToAdd: "Log in to add friend",
   acceptInvite: "Accept",
   acceptInviteHint: "Tap Accept, then log in or sign up — you become friends right away",
+  loginAgeLine: "By continuing, you confirm you are 13 or older (if under 20, with your parent's or guardian's consent) and accept the {terms} and {privacy}.",
   thisIsYou: "This is your own link",
   friendPolicy: "Who can send friend requests",
   policyEveryone: "Everyone",

@@ -396,6 +396,7 @@ export const u: UI = {
   loginToAdd: "登录后添加好友",
   acceptInvite: "接受",
   acceptInviteHint: "点击接受后登录或注册——立即成为好友",
+  loginAgeLine: "继续使用即表示你确认已年满 13 岁（未满 20 岁者已获得父母或监护人同意），并接受{terms}和{privacy}。",
   thisIsYou: "这是你自己的链接",
   friendPolicy: "谁可以发送好友请求",
   policyEveryone: "所有人",

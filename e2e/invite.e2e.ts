@@ -40,11 +40,13 @@ test("คนใหม่: ลิงก์เชิญ → ตอบรับ →
   await page.click("form button.btn-primary");
   await page.goto((await page.locator('a[href*="/chat/api/auth/email/verify"]').getAttribute("href"))!);
   await page.waitForURL("**/chat/onboarding**");
-  await page.fill("input[name=birth_date]", "1999-01-02");
+  // #arena-no-age-step-ก: ไม่ถามวันเกิด · ไม่มีช่องติ๊ก · มีบรรทัดยืนยันอายุ + ลิงก์ข้อกำหนด/นโยบาย
+  await expect(page.locator("input[name=birth_date]")).toHaveCount(0);
+  await expect(page.locator("input[name=accept_legal]")).toHaveCount(0);
+  await expect(page.getByTestId("age-line")).toContainText("13");
   await page.fill("input[name=username]", who);
   const dn = page.locator("input[name=display_name]");
   if (await dn.count()) await dn.fill("Newbie");
-  await page.check("input[name=accept_legal]");
   await page.click("form button.btn-primary");
   // กลับมาที่ลิงก์ → ตอบรับให้เอง → ห้องแชทกับคนเชิญ
   await page.waitForURL(/\/chat\/c\/dm%3A/);

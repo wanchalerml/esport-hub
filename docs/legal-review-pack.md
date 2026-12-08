@@ -1,7 +1,7 @@
 # ชุดเอกสารส่งทนาย — AaiixZ Arena
 
 > **ร่าง ไม่ใช่ฉบับจริง** · ยังไม่เปิดให้บริการ · เอกสารนี้ใช้ขอความเห็นทางกฎหมายเท่านั้น ห้ามเผยแพร่เป็นข้อกำหนด/นโยบายฉบับจริง
-> สร้างจากโค้ด: commit `a58b3af` · 2026-12-02 · เวอร์ชันกฎหมาย `draft-2026-12-01-r3` · ยินยอมผู้ปกครอง `draft-2026-12-01-arena`
+> สร้างจากโค้ด: commit `a3612ce` · 2026-12-08 · เวอร์ชันกฎหมาย `draft-2026-12-08-r4` · ยินยอมผู้ปกครอง `draft-2026-12-01-arena`
 > ไม่มี secret/token/ข้อมูลผู้ใช้จริงในไฟล์นี้ · ข้อความในหัวข้อ 3 คัดลอกจากโค้ดคำต่อคำด้วย `node scripts/legal-pack.mjs` (ทีมพัฒนาไม่ได้เรียบเรียงใหม่)
 
 **วิธีอ่าน:** หัวข้อ 1–2, 4 = ภาพรวมและข้อเท็จจริงของระบบ · หัวข้อ 3 = ถ้อยคำร่างทั้งหมดที่ผู้ใช้/ผู้ปกครองเห็น · **หัวข้อ 5 = คำถามที่ขอให้ทนายตอบ** (ใช่/ไม่ + สิ่งที่ต้องแก้)
@@ -121,7 +121,7 @@
 > ถอนความยินยอมได้ทุกเมื่อ (บัญชีจะถูกระงับทันที) / Withdraw at any time (the account is suspended immediately):
 > <ลิงก์ถอนความยินยอม>
 
-### 3.3 /privacy — เวอร์ชัน `draft-2026-12-01-r3`
+### 3.3 /privacy — เวอร์ชัน `draft-2026-12-08-r4`
 แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
 
 **TH — นโยบายความเป็นส่วนตัว (ร่าง)**
@@ -130,7 +130,8 @@
 - HASHBX GLOBAL COMPANY LIMITED (“เรา”) 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900 ให้บริการ AaiixZ Arena (arena.aaiixz.com)
 
 *ข้อมูลที่เก็บ*
-- อีเมล, บัญชีที่ใช้ล็อกอิน (Google), วันเกิด (ไม่แสดงให้ผู้อื่น), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง
+- อีเมล, บัญชีที่ใช้ล็อกอิน (Google), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง
+- การยืนยันอายุเมื่อเข้าใช้: เราไม่ถามวันเกิด — การเข้าสู่ระบบถือว่าคุณยืนยันว่าอายุ 13 ปีขึ้นไป (ต่ำกว่า 20 ปีได้รับความยินยอมจากผู้ปกครองแล้ว) · วันเกิดที่เคยให้ไว้ก่อนหน้านี้ยังเก็บไว้และไม่แสดงให้ผู้อื่น
 - เวลาที่เห็นล่าสุด (แสดงให้คู่สนทนาเฉพาะเมื่อคุณเปิดแสดงสถานะออนไลน์) และประวัติสายที่ไม่ได้รับในแชท
 - ข้อความ รูป สติกเกอร์ที่คุณส่ง, เซิร์ฟเวอร์/ห้องที่เข้าร่วม, เกมที่เล่น/เกมโปรด, โพสต์หาทีม, รายงานที่ส่ง
 - ผู้ใช้โซนไทยอายุ 13–19 ปี: อีเมลผู้ปกครอง เวลาและเวอร์ชันข้อความที่ผู้ปกครองยินยอม
@@ -138,7 +139,7 @@
 
 *การโทร*
 - สายโทร 1:1 ระหว่างผู้ใหญ่อาจเชื่อมต่อตรงระหว่างอุปกรณ์ ทำให้คู่สายเห็นที่อยู่ IP ของกันและกัน
-- สายที่มีผู้ใช้อายุต่ำกว่า 18 ปี (หรือผู้ใช้โซนไทยอายุต่ำกว่า 20 ปี) และห้องเสียงกลุ่ม ส่งผ่านเซิร์ฟเวอร์ของ Cloudflare เสมอ คู่สายจะไม่เห็น IP ของกัน
+- สายที่มีผู้ใช้อายุต่ำกว่า 18 ปี (หรือผู้ใช้โซนไทยอายุต่ำกว่า 20 ปี) หรือผู้ใช้ที่ไม่ได้ให้วันเกิดไว้ และห้องเสียงกลุ่ม ส่งผ่านเซิร์ฟเวอร์ของ Cloudflare เสมอ คู่สายจะไม่เห็น IP ของกัน
 - เราไม่บันทึกเสียงหรือภาพจากการโทร
 
 *วัตถุประสงค์*
@@ -165,7 +166,8 @@
 - HASHBX GLOBAL COMPANY LIMITED (“we”), 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900, operates AaiixZ Arena (arena.aaiixz.com).
 
 *Data we collect*
-- Email, login provider (Google), date of birth (never shown to others), country zone, username/display name
+- Email, login provider (Google), country zone, username/display name
+- Age confirmation at login: we do not ask for your date of birth — by logging in you confirm you are 13 or older (if under 20, with parental consent) · a date of birth you gave earlier is kept and never shown to others
 - Last-seen time (shown to people you chat with only if you show your online status) and missed-call entries in chats
 - Messages, images and stickers you send, servers/rooms you join, games you play, LFG posts, reports you file
 - Thailand-zone users aged 13–19: parent email, time and text version of parental consent
@@ -173,7 +175,7 @@
 
 *Calls*
 - 1:1 calls between adults may connect directly between devices, so each side can see the other's IP address
-- Calls that include a user under 18 (or a Thailand-zone user under 20), and group voice rooms, always go through Cloudflare servers, so participants do not see each other's IP address
+- Calls that include a user under 18 (or a Thailand-zone user under 20) or a user who has not given a date of birth, and group voice rooms, always go through Cloudflare servers, so participants do not see each other's IP address
 - We do not record call audio or video
 
 *Purposes*
@@ -194,7 +196,7 @@
 *Retention*
 - Account/messages: until you delete your account · Traffic data: 90 days (or as the law requires) · Accounts without parental consent within 14 days: deleted
 
-### 3.4 /terms — เวอร์ชัน `draft-2026-12-01-r3`
+### 3.4 /terms — เวอร์ชัน `draft-2026-12-08-r4`
 แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
 
 **TH — ข้อกำหนดการใช้งาน (ร่าง)**
@@ -203,7 +205,9 @@
 - HASHBX GLOBAL COMPANY LIMITED · บริการอยู่ระหว่างทดสอบ (เบต้า) อาจเปลี่ยนแปลงหรือหยุดได้
 
 *อายุ*
-- ต้องมีอายุอย่างน้อย 13 ปี · ผู้ใช้โซนไทยอายุ 13–19 ปีต้องได้รับความยินยอมจากผู้ปกครองก่อนใช้งาน
+- ต้องมีอายุอย่างน้อย 13 ปี · ผู้ใช้อายุต่ำกว่า 20 ปีต้องได้รับความยินยอมจากผู้ปกครองก่อนใช้งาน
+- เราไม่ถามวันเกิด — การเข้าสู่ระบบ/เข้าใช้ ถือว่าคุณยืนยันว่าอายุ 13 ปีขึ้นไป (ต่ำกว่า 20 ปีได้รับความยินยอมจากผู้ปกครองแล้ว) และยอมรับข้อกำหนดนี้และนโยบายความเป็นส่วนตัว
+- ผู้ใช้ที่ไม่ได้ให้วันเกิดไว้ ใช้การตั้งค่าความปลอดภัยแบบผู้เยาว์ (เช่น ปิดข้อความจากคนแปลกหน้า · โทรผ่านเซิร์ฟเวอร์เสมอ)
 
 *บัญชี*
 - ข้อมูลที่ให้ต้องเป็นจริง · ห้ามแอบอ้างผู้อื่น · รักษาบัญชีของคุณเอง
@@ -223,7 +227,9 @@
 - HASHBX GLOBAL COMPANY LIMITED · The service is in beta and may change or stop.
 
 *Age*
-- You must be at least 13 · Thailand-zone users aged 13–19 need parental consent first
+- You must be at least 13 · Users under 20 need parental consent first
+- We do not ask for your date of birth — by logging in or using the service you confirm you are 13 or older (if under 20, with parental consent) and accept these Terms and the Privacy Policy
+- Users who have not given a date of birth get the minor safety settings (e.g. no messages from strangers · calls always relayed through servers)
 
 *Accounts*
 - Provide true information · No impersonation · Keep your account secure
@@ -237,7 +243,7 @@
 *Liability*
 - Provided as is during beta — draft, wording pending legal review
 
-### 3.5 /guidelines — เวอร์ชัน `draft-2026-12-01-r3`
+### 3.5 /guidelines — เวอร์ชัน `draft-2026-12-08-r4`
 แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
 
 **TH — แนวปฏิบัติชุมชน (ร่าง)**
@@ -276,12 +282,15 @@
 *Enforcement*
 - Server admins can delete messages, time out or ban · Our team reviews reports and may suspend accounts
 
-### 3.6 ข้อความยอมรับตอนสมัคร (หน้า /onboarding) — บันทึกเวอร์ชัน `draft-2026-12-01-r3` ต่อเอกสาร 3 ฉบับ
-- TH: ☐ ฉันยอมรับข้อกำหนดการใช้งาน นโยบายความเป็นส่วนตัว และแนวปฏิบัติชุมชน (ร่าง)
+### 3.6 บรรทัดยืนยันอายุใต้ปุ่มเข้าสู่ระบบ (หน้า /login · /onboarding · ลิงก์เชิญ) — ไม่มีช่องติ๊ก ไม่ถามวันเกิด (#arena-no-age-step-ก) · บันทึกเวอร์ชัน `draft-2026-12-08-r4` ต่อเอกสาร 3 ฉบับเมื่อสมัครเสร็จ
+- TH: การเข้าใช้ ถือว่าคุณยืนยันว่าอายุ 13 ปีขึ้นไป (ต่ำกว่า 20 ปีได้รับความยินยอมจากผู้ปกครองแล้ว) และยอมรับ{terms}และ{privacy}
+- EN: By continuing, you confirm you are 13 or older (if under 20, with your parent's or guardian's consent) and accept the {terms} and {privacy}.
+- ({terms} / {privacy} = ลิงก์ไปหน้าข้อกำหนด / นโยบายความเป็นส่วนตัว · zh-Hans/ko/lo/vi = แปลโดยเครื่อง รอตรวจ)
+- (เดิม ช่องติ๊ก — เลิกใช้) TH: ☐ ฉันยอมรับข้อกำหนดการใช้งาน นโยบายความเป็นส่วนตัว และแนวปฏิบัติชุมชน (ร่าง)
 - EN: ☐ I accept the Terms of Service, Privacy Policy and Community Guidelines (draft)
 - ช่วงเบต้า TH: “ช่วงเบต้าปิด: เปิดเฉพาะโซนไทย และต้องมีโค้ดเชิญ” · EN: “Closed beta: Thailand zone only, invite code required”
 
-### 3.7 ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน `draft-2026-12-01-r3` + เวลา
+### 3.7 ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน `draft-2026-12-08-r4` + เวลา
 - หัวข้อ TH: รอคิวเบต้า AaiixZ Arena · EN: AaiixZ Arena beta waitlist
 - TH: ☐ ยินยอมให้เก็บอีเมลเพื่อแจ้งเมื่อเปิดรับ (ถอนได้ทุกเมื่อ)
 - EN: ☐ I agree you may keep my email to tell me when sign-ups open (withdraw any time)

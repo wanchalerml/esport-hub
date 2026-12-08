@@ -4,8 +4,9 @@
  */
 export type LegalDoc = "privacy" | "terms" | "guidelines";
 /** r2 (#esport-teen-relay): เพิ่มหัวข้อการโทร (ผู้เยาว์ผ่านเซิร์ฟเวอร์เสมอ) + ตัด user agent ออกจากข้อมูลจราจร
- * r3 (#esport-no-discord): เลิกใช้ล็อกอินอื่นนอกจาก Google + ลิงก์อีเมล → ตัดชื่อบริการนั้นออก ถ้อยคำอื่นไม่เปลี่ยน */
-export const LEGAL_VERSION = "draft-2026-12-01-r3";
+ * r3 (#esport-no-discord): เลิกใช้ล็อกอินอื่นนอกจาก Google + ลิงก์อีเมล → ตัดชื่อบริการนั้นออก ถ้อยคำอื่นไม่เปลี่ยน
+ * r4 (#arena-no-age-step-ก · Kelvin ตัดสิน ก 8 ธ.ค.): ไม่ถามวันเกิด → ยืนยันอายุตอนเข้าใช้ (บรรทัดใต้ปุ่มเข้าสู่ระบบ) · ไม่รู้อายุ = ถือเป็นผู้เยาว์ · ร่าง รอทนายตรวจ */
+export const LEGAL_VERSION = "draft-2026-12-08-r4";
 export const PROVIDER = { name: "HASHBX GLOBAL COMPANY LIMITED", address: "78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900" };
 
 type Section = { h: string; p: string[] };
@@ -17,8 +18,8 @@ export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
       title: "นโยบายความเป็นส่วนตัว (ร่าง)",
       sections: [
         { h: "ผู้ควบคุมข้อมูล", p: [`${PROVIDER.name} (“เรา”) ${PROVIDER.address} ให้บริการ AaiixZ Arena (arena.aaiixz.com)`] },
-        { h: "ข้อมูลที่เก็บ", p: ["อีเมล, บัญชีที่ใช้ล็อกอิน (Google), วันเกิด (ไม่แสดงให้ผู้อื่น), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง", "เวลาที่เห็นล่าสุด (แสดงให้คู่สนทนาเฉพาะเมื่อคุณเปิดแสดงสถานะออนไลน์) และประวัติสายที่ไม่ได้รับในแชท", "ข้อความ รูป สติกเกอร์ที่คุณส่ง, เซิร์ฟเวอร์/ห้องที่เข้าร่วม, เกมที่เล่น/เกมโปรด, โพสต์หาทีม, รายงานที่ส่ง", "ผู้ใช้โซนไทยอายุ 13–19 ปี: อีเมลผู้ปกครอง เวลาและเวอร์ชันข้อความที่ผู้ปกครองยินยอม", "ข้อมูลจราจรคอมพิวเตอร์ต่อการเข้าสู่ระบบ: IP, เวลาเริ่ม/จบ (ตาม พ.ร.บ.คอมพิวเตอร์ ม.26) เก็บอย่างน้อย 90 วัน แยกจากเนื้อหา"] },
-        { h: "การโทร", p: ["สายโทร 1:1 ระหว่างผู้ใหญ่อาจเชื่อมต่อตรงระหว่างอุปกรณ์ ทำให้คู่สายเห็นที่อยู่ IP ของกันและกัน", "สายที่มีผู้ใช้อายุต่ำกว่า 18 ปี (หรือผู้ใช้โซนไทยอายุต่ำกว่า 20 ปี) และห้องเสียงกลุ่ม ส่งผ่านเซิร์ฟเวอร์ของ Cloudflare เสมอ คู่สายจะไม่เห็น IP ของกัน", "เราไม่บันทึกเสียงหรือภาพจากการโทร"] },
+        { h: "ข้อมูลที่เก็บ", p: ["อีเมล, บัญชีที่ใช้ล็อกอิน (Google), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง", "การยืนยันอายุเมื่อเข้าใช้: เราไม่ถามวันเกิด — การเข้าสู่ระบบถือว่าคุณยืนยันว่าอายุ 13 ปีขึ้นไป (ต่ำกว่า 20 ปีได้รับความยินยอมจากผู้ปกครองแล้ว) · วันเกิดที่เคยให้ไว้ก่อนหน้านี้ยังเก็บไว้และไม่แสดงให้ผู้อื่น", "เวลาที่เห็นล่าสุด (แสดงให้คู่สนทนาเฉพาะเมื่อคุณเปิดแสดงสถานะออนไลน์) และประวัติสายที่ไม่ได้รับในแชท", "ข้อความ รูป สติกเกอร์ที่คุณส่ง, เซิร์ฟเวอร์/ห้องที่เข้าร่วม, เกมที่เล่น/เกมโปรด, โพสต์หาทีม, รายงานที่ส่ง", "ผู้ใช้โซนไทยอายุ 13–19 ปี: อีเมลผู้ปกครอง เวลาและเวอร์ชันข้อความที่ผู้ปกครองยินยอม", "ข้อมูลจราจรคอมพิวเตอร์ต่อการเข้าสู่ระบบ: IP, เวลาเริ่ม/จบ (ตาม พ.ร.บ.คอมพิวเตอร์ ม.26) เก็บอย่างน้อย 90 วัน แยกจากเนื้อหา"] },
+        { h: "การโทร", p: ["สายโทร 1:1 ระหว่างผู้ใหญ่อาจเชื่อมต่อตรงระหว่างอุปกรณ์ ทำให้คู่สายเห็นที่อยู่ IP ของกันและกัน", "สายที่มีผู้ใช้อายุต่ำกว่า 18 ปี (หรือผู้ใช้โซนไทยอายุต่ำกว่า 20 ปี) หรือผู้ใช้ที่ไม่ได้ให้วันเกิดไว้ และห้องเสียงกลุ่ม ส่งผ่านเซิร์ฟเวอร์ของ Cloudflare เสมอ คู่สายจะไม่เห็น IP ของกัน", "เราไม่บันทึกเสียงหรือภาพจากการโทร"] },
         { h: "วัตถุประสงค์", p: ["ให้บริการแชท/โทร/ชุมชน, ความปลอดภัยของผู้ใช้ (โดยเฉพาะผู้เยาว์), ตรวจสอบรายงาน, ปฏิบัติตามกฎหมาย"] },
         { h: "ไฟล์แนบ", p: ["ไฟล์ที่คุณแนบในแชท (PDF, เอกสาร Office, ข้อความ, เสียง) เก็บในระบบของ Cloudflare ร่วมกับข้อความของห้องนั้น เปิดได้เฉพาะสมาชิกห้องที่ล็อกอิน", "ไฟล์ถูกลบอัตโนมัติเมื่อครบอายุ (ค่าเริ่มต้น 90 วัน) เมื่อคุณลบข้อความ หรือเมื่อลบบัญชี (ชื่อไฟล์/ขนาดอาจเก็บไว้กับข้อความที่ถูกรายงานเพื่อการตรวจสอบ)", "ระบบตรวจชนิดไฟล์จริงแต่ไม่มีการสแกนไวรัส — โปรดเปิดเฉพาะไฟล์จากคนที่ไว้ใจ"] },
         { h: "ผู้ประมวลผลข้อมูล", p: ["Cloudflare (โฮสต์/ฐานข้อมูล/การโทร · Workers AI แปลข้อความในแชทเมื่อคุณกดแปลหรือเปิดแปลอัตโนมัติ และถอดข้อความเสียงเป็นตัวอักษรเมื่อมีคนกด “แสดงข้อความ” (เสียงไม่ออกนอก Cloudflare · ผลถอดลบพร้อมคลิปเมื่อครบ 90 วัน) — ส่งเฉพาะข้อความที่จะแปล ไม่ใช้ฝึกโมเดล · เบราว์เซอร์ที่แปลในเครื่องได้จะไม่ส่งออก), Resend (ส่งอีเมล), Google (ล็อกอินเมื่อคุณเลือก)"] },
@@ -30,8 +31,8 @@ export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
       title: "Privacy Policy (draft)",
       sections: [
         { h: "Data controller", p: [`${PROVIDER.name} (“we”), ${PROVIDER.address}, operates AaiixZ Arena (arena.aaiixz.com).`] },
-        { h: "Data we collect", p: ["Email, login provider (Google), date of birth (never shown to others), country zone, username/display name", "Last-seen time (shown to people you chat with only if you show your online status) and missed-call entries in chats", "Messages, images and stickers you send, servers/rooms you join, games you play, LFG posts, reports you file", "Thailand-zone users aged 13–19: parent email, time and text version of parental consent", "Computer traffic data per login session: IP, start/end time (Thai Computer Crime Act s.26), kept at least 90 days, separate from content"] },
-        { h: "Calls", p: ["1:1 calls between adults may connect directly between devices, so each side can see the other's IP address", "Calls that include a user under 18 (or a Thailand-zone user under 20), and group voice rooms, always go through Cloudflare servers, so participants do not see each other's IP address", "We do not record call audio or video"] },
+        { h: "Data we collect", p: ["Email, login provider (Google), country zone, username/display name", "Age confirmation at login: we do not ask for your date of birth — by logging in you confirm you are 13 or older (if under 20, with parental consent) · a date of birth you gave earlier is kept and never shown to others", "Last-seen time (shown to people you chat with only if you show your online status) and missed-call entries in chats", "Messages, images and stickers you send, servers/rooms you join, games you play, LFG posts, reports you file", "Thailand-zone users aged 13–19: parent email, time and text version of parental consent", "Computer traffic data per login session: IP, start/end time (Thai Computer Crime Act s.26), kept at least 90 days, separate from content"] },
+        { h: "Calls", p: ["1:1 calls between adults may connect directly between devices, so each side can see the other's IP address", "Calls that include a user under 18 (or a Thailand-zone user under 20) or a user who has not given a date of birth, and group voice rooms, always go through Cloudflare servers, so participants do not see each other's IP address", "We do not record call audio or video"] },
         { h: "Purposes", p: ["Providing chat/calls/community, user safety (especially minors), handling reports, legal compliance"] },
         { h: "File attachments", p: ["Files you attach in chat (PDF, Office documents, text, audio) are stored on Cloudflare together with that room's messages and can only be opened by logged-in room members", "Files are deleted automatically when they expire (90 days by default), when you delete the message, or when you delete your account (file name/size may be kept with reported messages for review)", "File types are checked but files are not virus-scanned — only open files from people you trust"] },
         { h: "Processors", p: ["Cloudflare (hosting/database/calls · Workers AI translates chat messages when you tap Translate or turn on auto-translate, and transcribes a voice message when someone taps “Show text” (audio stays within Cloudflare · transcripts are deleted with the clip after 90 days) — only the message being translated is sent, not used for training · browsers that translate on-device send nothing), Resend (email), Google (login when you choose)"] },
@@ -45,7 +46,7 @@ export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
       title: "ข้อกำหนดการใช้งาน (ร่าง)",
       sections: [
         { h: "ผู้ให้บริการ", p: [`${PROVIDER.name} · บริการอยู่ระหว่างทดสอบ (เบต้า) อาจเปลี่ยนแปลงหรือหยุดได้`] },
-        { h: "อายุ", p: ["ต้องมีอายุอย่างน้อย 13 ปี · ผู้ใช้โซนไทยอายุ 13–19 ปีต้องได้รับความยินยอมจากผู้ปกครองก่อนใช้งาน"] },
+        { h: "อายุ", p: ["ต้องมีอายุอย่างน้อย 13 ปี · ผู้ใช้อายุต่ำกว่า 20 ปีต้องได้รับความยินยอมจากผู้ปกครองก่อนใช้งาน", "เราไม่ถามวันเกิด — การเข้าสู่ระบบ/เข้าใช้ ถือว่าคุณยืนยันว่าอายุ 13 ปีขึ้นไป (ต่ำกว่า 20 ปีได้รับความยินยอมจากผู้ปกครองแล้ว) และยอมรับข้อกำหนดนี้และนโยบายความเป็นส่วนตัว", "ผู้ใช้ที่ไม่ได้ให้วันเกิดไว้ ใช้การตั้งค่าความปลอดภัยแบบผู้เยาว์ (เช่น ปิดข้อความจากคนแปลกหน้า · โทรผ่านเซิร์ฟเวอร์เสมอ)"] },
         { h: "บัญชี", p: ["ข้อมูลที่ให้ต้องเป็นจริง · ห้ามแอบอ้างผู้อื่น · รักษาบัญชีของคุณเอง"] },
         { h: "เนื้อหา", p: ["คุณรับผิดชอบเนื้อหาที่ส่ง · ต้องทำตามแนวปฏิบัติชุมชน · เราอาจลบเนื้อหา ระงับ หรือปิดบัญชีที่ละเมิด"] },
         { h: "ค่าบริการ", p: ["ปัจจุบันไม่มีค่าบริการ ไม่มีการขาย ไม่มีโฆษณา · กิจกรรม/ทัวร์นาเมนต์บน Arena ไม่มีค่าสมัครและไม่มีรางวัลเงิน"] },
@@ -56,7 +57,7 @@ export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
       title: "Terms of Service (draft)",
       sections: [
         { h: "Provider", p: [`${PROVIDER.name} · The service is in beta and may change or stop.`] },
-        { h: "Age", p: ["You must be at least 13 · Thailand-zone users aged 13–19 need parental consent first"] },
+        { h: "Age", p: ["You must be at least 13 · Users under 20 need parental consent first", "We do not ask for your date of birth — by logging in or using the service you confirm you are 13 or older (if under 20, with parental consent) and accept these Terms and the Privacy Policy", "Users who have not given a date of birth get the minor safety settings (e.g. no messages from strangers · calls always relayed through servers)"] },
         { h: "Accounts", p: ["Provide true information · No impersonation · Keep your account secure"] },
         { h: "Content", p: ["You are responsible for what you post · Follow the Community Guidelines · We may remove content, suspend or close violating accounts"] },
         { h: "Fees", p: ["No fees, no sales, no ads at this time · Events/tournaments on Arena have no entry fees and no cash prizes"] },

@@ -1,6 +1,7 @@
 import { Avatar } from "@/components/Avatar";
 import { Header } from "@/components/Header";
 import { L } from "@/components/L";
+import { AgeConfirmLine } from "@/components/AgeConfirmLine";
 import { cookies } from "next/headers";
 import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
@@ -40,6 +41,7 @@ export default async function FriendLinkPage({ params }: { params: Promise<{ tok
               <>
                 <AddFriendButton u={u} token={token} relation="login" />
                 <p className="help" style={{ margin: 0 }}>{u.acceptInviteHint}</p>
+                <AgeConfirmLine u={u} />
               </>
             )}
             {info.relation === "self" && <p className="help">{u.thisIsYou}</p>}

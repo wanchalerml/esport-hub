@@ -26,7 +26,6 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
           u={u}
           beta={await needsBetaCode(ctx, me)}
           next={next}
-          hasBirthDate={Boolean(me.birth_date)}
           defaults={{ username: me.username ?? "", display_name: me.display_name ?? "", country_zone: me.country_zone ?? "th" }}
           zones={zones.map((z) => ({ code: z.code, name: locale === "th" ? z.name_th : z.name_en }))}
         />

@@ -113,9 +113,12 @@ export async function completeOnboarding(ctx: Ctx, input: OnboardingInput): Prom
   const uid = requireUser(ctx);
   const me = await getMyProfile(ctx);
   const now = ctx.now();
+  // #arena-no-age-step-ก (Kelvin 8 ธ.ค.): ไม่ถามวันเกิดแล้ว — การเข้าใช้ = ยืนยันอายุ 13+ (ต่ำกว่า 20 ได้รับความยินยอมแล้ว)
+  // ไม่มีวันเกิด = age_group "unknown" → ทุกจุดถือเป็นผู้เยาว์ (DM คนแปลกหน้าปิด · โทร 1:1 relay เท่านั้น) · ข้อมูลอายุเดิมเก็บไว้ไม่ลบ
+  // API เก่าที่ยังส่ง birth_date มา ตรวจเหมือนเดิม
   let birth = me.birth_date;
-  if (!birth) {
-    const b = input.birth_date ?? "";
+  if (!birth && input.birth_date) {
+    const b = input.birth_date;
     if (!DATE_RE.test(b) || Number.isNaN(Date.parse(b + "T00:00:00Z"))) throw invalid("birth_date_required");
     if (Date.parse(b + "T00:00:00Z") > now) throw invalid("birth_date_in_future");
     if (ageOn(b, now) < minAge(ctx)) throw invalid("under_minimum_age");
@@ -156,7 +159,7 @@ export async function completeOnboarding(ctx: Ctx, input: OnboardingInput): Prom
     uid,
   );
   if (needConsent) await startConsent(ctx, uid);
-  if (input.accept_legal) await acceptLegal(ctx, uid);
+  await acceptLegal(ctx, uid);
   return getMyProfile(ctx);
 }
 

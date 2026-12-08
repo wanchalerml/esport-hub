@@ -396,6 +396,7 @@ export const u: UI = {
   loginToAdd: "로그인하고 친구 추가",
   acceptInvite: "수락",
   acceptInviteHint: "수락을 누르고 로그인 또는 가입하면 바로 친구가 됩니다",
+  loginAgeLine: "이용을 계속하면 만 13세 이상이며(20세 미만은 보호자의 동의를 받았음) {terms} 및 {privacy}에 동의하는 것으로 간주됩니다.",
   thisIsYou: "내 링크예요",
   friendPolicy: "친구 요청을 보낼 수 있는 사람",
   policyEveryone: "모든 사람",

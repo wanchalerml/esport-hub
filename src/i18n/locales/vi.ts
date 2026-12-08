@@ -394,6 +394,7 @@ export const u: UI = {
   loginToAdd: "Đăng nhập để kết bạn",
   acceptInvite: "Chấp nhận",
   acceptInviteHint: "Bấm Chấp nhận rồi đăng nhập hoặc đăng ký — hai bạn thành bạn bè ngay",
+  loginAgeLine: "Khi tiếp tục, bạn xác nhận mình từ 13 tuổi trở lên (nếu dưới 20 tuổi thì đã được cha mẹ hoặc người giám hộ đồng ý) và chấp nhận {terms} và {privacy}.",
   thisIsYou: "Đây là link của chính bạn",
   friendPolicy: "Ai có thể gửi lời mời kết bạn",
   policyEveryone: "Mọi người",

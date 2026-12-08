@@ -11,6 +11,7 @@ Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare
 - **ไม่มี RLS**: ทุก query ผ่าน `src/server/authz.ts` + `src/server/services/*` · `src/app/**`, `src/lib/**`, `src/server/router.ts` ห้าม import `@/server/db` หรือเรียก `.prepare/.batch/.exec` (ESLint บังคับ)
 - ข้อความแชทเก็บใน Durable Object `ChatRoom` (SQLite) 1 ตัว/ห้อง · DO ตรวจสิทธิ์กับ D1 ทุกครั้งที่ส่ง/แก้/ลบ
 - อายุ: MIN_AGE=13 ทุกโซน · โซนไทย 13–19 ต้องผู้ปกครองยินยอมก่อนใช้งาน (`services/consent.ts`, ไม่ยินยอมใน 14 วัน = ลบ, ถอน = ระงับ) · ข้อความยินยอม `src/consent/texts.ts` เป็นร่าง รอทนายตรวจ
+- **ไม่ถามวันเกิด** (#arena-no-age-step-ก Kelvin 8 ธ.ค.): ยืนยันอายุด้วยบรรทัด `u.loginAgeLine` ใต้ปุ่มเข้าสู่ระบบ (`AgeConfirmLine`) · ไม่มีวันเกิด = age_group unknown = ถือเป็นผู้เยาว์ทุกจุด (โทร relay) · วันเกิดเดิมเก็บไว้ห้ามลบ · Premium 18+ ยืนยันที่ปุ่มซื้อ
 - ข้อมูลอายุ (`birth_date`) ห้ามคืนให้คนอื่น (`PUBLIC_PROFILE_COLUMNS`) · teen (<18) ปิด DM คนแปลกหน้าเสมอ · ลบข้อความ = ซ่อน (เก็บไว้ให้คิวรีวิว)
 - ภาษา 6 ภาษา (#esport-i18n · #arena-lang-vi): th/en/zh-Hans/ko/lo/vi · ข้อความ UI อยู่ใน `src/i18n/locales/<locale>.ts` เท่านั้น ห้าม hardcode (test ตรวจ key ครบ + ไม่มีข้อความไทยใน src/app) · zh/ko/lo/vi = machine draft (`docs/i18n-review.md`) · ภาษาในโปรไฟล์ = `profiles.ui_locale` · ข้อความกฎหมายมีแค่ th/en ห้ามแปลเอง
 - ชื่อแอป = AaiixZ Arena · cookie ต้องเป็น `__Host-` (host-only ห้าม `Domain=.aaiixz.com`) · CORS/CSP/Origin เฉพาะ arena · บัญชีแยกจากเกม aaiixz.com · ห้ามแตะ DNS record อื่นของ aaiixz.com
