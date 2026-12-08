@@ -36,6 +36,11 @@ async function open(b: Browser, qr: number[][] | null | "none") {
     delete w.BarcodeDetector;
     w.__tracks = 0;
     w.__stopped = 0;
+    const protoStop = MediaStreamTrack.prototype.stop;
+    MediaStreamTrack.prototype.stop = function (this: MediaStreamTrack) {
+      w.__stopped++;
+      return protoStop.call(this);
+    };
     navigator.mediaDevices.getUserMedia = async () => {
       if (m === null) throw new DOMException("denied", "NotAllowedError");
       if (m === "none") throw new DOMException("no camera", "NotFoundError");
@@ -53,11 +58,7 @@ async function open(b: Browser, qr: number[][] | null | "none") {
       };
       draw();
       const s = c.captureStream(15);
-      for (const t of s.getTracks()) {
-        w.__tracks++;
-        const stop = t.stop.bind(t);
-        t.stop = () => (w.__stopped++, stop());
-      }
+      w.__tracks += s.getTracks().length;
       return s;
     };
   }, qr);
@@ -96,7 +97,8 @@ test("หน้าสแกน 384px: วิดีโอ playsinline/muted/autop
   await page.getByTestId("scan-btn").click();
   const v = page.getByTestId("scan-video");
   await expect(v).toBeVisible();
-  expect(await v.evaluate((e: HTMLVideoElement) => [e.playsInline, e.muted, e.autoplay])).toEqual([true, true, true]);
+  // Firefox ไม่มี property playsInline → ตรวจ attribute (iPhone อ่านจาก attribute)
+  expect(await v.evaluate((e: HTMLVideoElement) => [e.hasAttribute("playsinline"), e.muted, e.autoplay])).toEqual([true, true, true]);
   await expect(page.getByTestId("scan-note")).toHaveText("QR นี้ไม่ใช่ลิงก์เพิ่มเพื่อน Arena");
   expect(page.url()).toContain("/friends/add");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
