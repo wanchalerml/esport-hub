@@ -377,7 +377,7 @@ test.describe("nav.js v2 ตัวจริง", () => {
       await expect(html).toHaveClass(/has-arena-top/);
       await page.waitForTimeout(900); // เกินเวลารอ fallback 800ms → ต้องไม่โหลด stub
       expect(await page.locator('script[src*="arena-nav-stub"]').count()).toBe(0);
-      expect(await page.evaluate(() => (window as unknown as { arenaNav?: { version?: number } }).arenaNav?.version)).toBe(2);
+      expect(await page.evaluate(() => (window as unknown as { arenaNav?: { version?: number } }).arenaNav?.version)).toBeGreaterThanOrEqual(2); // shell ขึ้น v3 (rail ≥1024) แล้ว
       expect(await visibleTops(page)).toBe(1);
       expect(await visibleBars(page)).toBe(1);
       const top = await rect(page, "#arena-top");
@@ -388,7 +388,8 @@ test.describe("nav.js v2 ตัวจริง", () => {
       await expect(tabs).toBeVisible();
       expect((await rect(page, '[data-testid="wa-toptabs"]')).top).toBeGreaterThanOrEqual(top.bottom - 0.5);
       const bar = await rect(page, "#arena-nav");
-      expect((await rect(page, "a.fab")).bottom).toBeLessThanOrEqual(bar.top + 0.5);
+      if (await html.evaluate((el) => el.classList.contains("arena-nav-rail"))) expect((await rect(page, "a.fab")).left).toBeGreaterThanOrEqual(bar.right - 0.5);
+      else expect((await rect(page, "a.fab")).bottom).toBeLessThanOrEqual(bar.top + 0.5);
       expect(await noHScroll(page)).toBe(true);
       await page.screenshot({ path: `${SHOTS}/real-home-${w}x${h}-${browserName}.png` });
 
