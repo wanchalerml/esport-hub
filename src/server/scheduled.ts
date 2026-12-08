@@ -9,6 +9,7 @@ import { cleanupTraffic } from "./safety/traffic";
 import { cleanupNonces } from "./services/guild";
 import { cleanupSignupIps } from "./safety/signup-cap";
 import { cleanupSupport } from "./services/support";
+import { purgeExpiredRecordings } from "./services/voice-recordings";
 
 /**
  * cron รายชั่วโมง (wrangler triggers.crons — ตัวเดียว ไม่เพิ่ม trigger)
@@ -26,6 +27,7 @@ export async function runScheduled(env: Env): Promise<{ purged: number; games: I
   await cleanupNonces(ctx);
   await cleanupSignupIps(ctx);
   await cleanupSupport(ctx); // แชทแอดมิน AI เกินระยะเก็บ (#esport-ai-admin)
+  await purgeExpiredRecordings(ctx); // ไฟล์อัดเสียงครบอายุเก็บที่ตกลงกับผู้อัด (#arena-voice-r2-ok · R2 binding ไม่ใช่ subrequest ภายนอก)
   // มิเตอร์ข้อมูลโทร: ดึงยอดจริงจาก Cloudflare (ถ้ามี token) แล้วตรวจเพดาน 80%/100%
   await refreshCloudflareMedia(env);
   await checkMediaAlerts(ctx);

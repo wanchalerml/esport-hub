@@ -13,6 +13,7 @@ import { ageOn, requireUser } from "../authz";
 import { EMAIL_RE, sendEmail } from "../auth/email";
 import { randomToken, sha256 } from "../auth/crypto";
 import type { Ctx } from "../ctx";
+import { deleteUserRecordings } from "./voice-recordings";
 import { all, first, run } from "../db";
 import { AppError, invalid, notFound } from "../errors";
 import { disconnectFromRooms } from "./rooms";
@@ -243,6 +244,7 @@ export async function deleteAccount(ctx: Ctx, userId: string): Promise<void> {
     userId,
   );
   await rememberAuthorsOf(ctx, owned.map((r) => r.room));
+  await deleteUserRecordings(ctx, userId); // ไฟล์อัดเสียงใน R2 (#arena-voice-r2-ok)
   const email = await first<{ email: string | null }>(ctx.db, "SELECT email FROM users WHERE id = ?", userId);
   await ctx.db.batch([
     ctx.db.prepare("DELETE FROM servers WHERE owner_id = ?").bind(userId),
