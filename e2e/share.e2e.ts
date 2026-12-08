@@ -10,9 +10,11 @@ const LINK = "https://rrevx.com/p/e2e-share";
 test("ยังไม่ล็อกอิน → /login?next=/share?... (กลับมาหน้าเดิมหลังล็อกอิน)", async ({ browser }) => {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: VIEW });
   const page = await ctx.newPage();
+  // โหมด Super Apps (#66): /login ส่งต่อ SSO ของ shell ทันที → จับคำขอ /login แทนการรอหน้าโหลด · shell จำลอง
+  await ctx.route("https://app.aaiixz.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>sso</title>" }));
+  const loginReq = page.waitForRequest((r) => new URL(r.url()).pathname === "/login");
   await page.goto(`/share?app=superapp&lang=en&url=${encodeURIComponent(LINK)}&text=hi`);
-  await page.waitForURL("**/login**");
-  const next = new URL(page.url()).searchParams.get("next")!;
+  const next = new URL((await loginReq).url()).searchParams.get("next")!;
   expect(next.startsWith("/share?")).toBe(true);
   const q = new URLSearchParams(next.split("?")[1]);
   expect([q.get("app"), q.get("url"), q.get("text")]).toEqual(["superapp", LINK, "hi"]);
