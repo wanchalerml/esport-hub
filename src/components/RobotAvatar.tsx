@@ -2,18 +2,31 @@
  * หน้าแอดมิน AI (#esport-ai-avatar · #esport-ai-robot-image) — ภาพเรนเดอร์จริงจากแบบเปิดของ KOOLAB (docs CC BY-SA 4.0 · เครดิตใน /help · ไม่ใช้โลโก้)
  * เปลือกขาว + หน้ากากดำ + ตา LED (วาดทับ)
  * ตา 8 โหมดชุดเดียวกับหุ่นจริง (kool-robot ui/eyes · EYE_MODES): sleep blink listen think talk happy heart think_slow · สีหลัก #1F5BFF
- * ท่าทาง v1 (CSS ล้วน ไม่ใช้ three.js): breathe tilt nod shake wave · prefers-reduced-motion = หยุดเคลื่อนไหว
+ * + หน้าเฉพาะของแท็กใหม่ (#arena-kool-brain-tags-ok): sorry surprised confused — หุ่นจริงยัง map เป็น think_slow/happy/think ไปก่อน
+ * ท่าทาง v1 (CSS ล้วน ไม่ใช้ three.js): breathe tilt nod shake wave + bow (sorry ก้มหัว) back (surprised ถอยเล็กน้อย) · prefers-reduced-motion = หยุดเคลื่อนไหว
  */
-export type EyeMode = "sleep" | "blink" | "listen" | "think" | "talk" | "happy" | "heart" | "think_slow";
-export const EYE_MODES: EyeMode[] = ["sleep", "blink", "listen", "think", "talk", "happy", "heart", "think_slow"];
-export type Gesture = "breathe" | "tilt" | "nod" | "shake" | "wave" | null;
+export type EyeMode = "sleep" | "blink" | "listen" | "think" | "talk" | "happy" | "heart" | "think_slow" | "sorry" | "surprised" | "confused";
+export const EYE_MODES: EyeMode[] = ["sleep", "blink", "listen", "think", "talk", "happy", "heart", "think_slow", "sorry", "surprised", "confused"];
+export type Gesture = "breathe" | "tilt" | "nod" | "shake" | "wave" | "bow" | "back" | null;
+
+/** แท็กอารมณ์ 6 ตัวจากสมอง (ชุดเดียวกับหุ่น · ห้ามเพิ่มเอง) */
+export const EMOTIONS = ["happy", "heart", "neutral", "sorry", "surprised", "confused"] as const;
+export type Emotion = (typeof EMOTIONS)[number];
+/** อารมณ์ → ท่าทาง: happy/heart โบก · sorry ก้มหัว · surprised ถอย · confused เอียงหัว · neutral พยักหน้า */
+export function emotionGesture(e: Emotion | null | undefined): Exclude<Gesture, null> {
+  return e === "happy" || e === "heart" ? "wave" : e === "sorry" ? "bow" : e === "surprised" ? "back" : e === "confused" ? "tilt" : "nod";
+}
+/** อารมณ์ → ตา (neutral = ไม่มีหน้าเฉพาะ) */
+export function emotionEye(e: Emotion | null | undefined): EyeMode | null {
+  return e && e !== "neutral" ? e : null;
+}
 
 const BLUE = "#1F5BFF";
 const ORANGE = "#FF8A1F";
 const PINK = "#FF4FA3";
 
 /** level (0–1) = ระดับเสียงที่กำลังเล่นจริง → ตา talk ขยับตามเสียง (#esport-ai-voice) */
-function Eyes({ mode, level }: { mode: EyeMode; level?: number }) {
+export function Eyes({ mode, level }: { mode: EyeMode; level?: number }) {
   // พิกัดบนหน้ากาก (กลาง 50,46) · ตาซ้าย x≈38 ขวา x≈62
   const c = mode === "think_slow" ? ORANGE : BLUE;
   switch (mode) {
@@ -27,6 +40,34 @@ function Eyes({ mode, level }: { mode: EyeMode; level?: number }) {
       return (
         <g className="rb-eyes" stroke={c} strokeWidth="3" strokeLinecap="round" fill="none">
           <path d="M33 49q5-7 10 0M57 49q5-7 10 0" />
+        </g>
+      );
+    case "sorry":
+      // คิ้วตก (ด้านในยก) + ตาหรี่ต่ำ
+      return (
+        <g className="rb-eyes rb-sorry" fill={c} stroke={c} strokeWidth="2.2" strokeLinecap="round">
+          <path d="M32 42l11-3M68 42l-11-3" fill="none" />
+          <rect x="33" y="46" width="10" height="5" rx="2.5" stroke="none" />
+          <rect x="57" y="46" width="10" height="5" rx="2.5" stroke="none" />
+        </g>
+      );
+    case "surprised":
+      // ตากลมโต + รูม่านตาเล็ก
+      return (
+        <g className="rb-eyes rb-pop" fill="none" stroke={c} strokeWidth="2.6">
+          <circle cx="38" cy="46" r="6.5" />
+          <circle cx="62" cy="46" r="6.5" />
+          <circle cx="38" cy="46" r="2" fill={c} stroke="none" />
+          <circle cx="62" cy="46" r="2" fill={c} stroke="none" />
+        </g>
+      );
+    case "confused":
+      // ตาไม่เท่ากัน: ซ้ายกลมโต ขวาหรี่เฉียง + คิ้วขวายก
+      return (
+        <g className="rb-eyes rb-confused" fill={c} stroke={c} strokeLinecap="round">
+          <rect x="33" y="41" width="10" height="10" rx="3.5" stroke="none" />
+          <path d="M57 48l10-3" strokeWidth="3" fill="none" />
+          <path d="M57 39q5-3 10 0" strokeWidth="2" fill="none" />
         </g>
       );
     case "heart":
@@ -124,13 +165,11 @@ export function RobotFull({ mode = "blink", gesture = "breathe", size = 160, lab
   );
 }
 
-/** สถานะแชท → ตา (#esport-ai-avatar-tags): รอ = blink · ส่งแล้วรอ = think · ข้อความไหล = talk · แท็กจากสมอง = happy/heart · neutral = talk แล้วกลับ blink · ล่ม = think_slow */
-export function eyeFor(state: "idle" | "typing" | "waiting" | "streaming" | "error" | "away", emotion?: "happy" | "heart" | "neutral" | null): EyeMode {
+/** สถานะแชท → ตา (#esport-ai-avatar-tags): รอ = blink · ส่งแล้วรอ = think · ข้อความไหล = talk · แท็กจากสมอง (5 ตัวที่ไม่ใช่ neutral) = หน้าตามแท็ก · neutral = talk แล้วกลับ blink · ล่ม = think_slow */
+export function eyeFor(state: "idle" | "typing" | "waiting" | "streaming" | "error" | "away", emotion?: Emotion | null): EyeMode {
   if (state === "error") return "think_slow";
   if (state === "away") return "sleep";
   if (state === "waiting") return "think";
   if (state === "typing") return "listen";
-  if (state === "streaming") return emotion === "happy" ? "happy" : emotion === "heart" ? "heart" : "talk";
-  if (emotion === "happy" || emotion === "heart") return emotion;
-  return "blink";
+  return emotionEye(emotion) ?? (state === "streaming" ? "talk" : "blink");
 }

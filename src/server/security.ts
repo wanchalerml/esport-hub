@@ -5,6 +5,7 @@
  */
 import { shellOrigins } from "./auth/sso";
 import type { Env } from "./env";
+import { navScriptOrigin } from "@/lib/shell-nav";
 
 /**
  * #arena-phase4-chat (arena-superapp docs/notify-contract.md §1): endpoint ที่ shell (SHELL_ORIGINS · ค่าเริ่ม https://app.aaiixz.com)
@@ -38,15 +39,19 @@ export function allowedOrigin(env: Env, req: Request): string {
 }
 
 /** CSP ของหน้าเว็บ (Next.js ยังต้องใช้ inline script/style สำหรับ hydration) */
-export function pageCsp(origin: string): string {
+export function pageCsp(origin: string, shellScript?: string): string {
   const host = new URL(origin).host;
   const ws = origin.startsWith("https:") ? `wss://${host}` : `ws://${host}`;
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    // #arena-nav-chat: แถบล่าง Super Apps (nav.js) จาก shell เท่านั้น — โหลดเฉพาะโหมด ?app=superapp
+    `script-src 'self' 'unsafe-inline'${shellScript ? ` ${shellScript}` : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://lh3.googleusercontent.com", // ปกเกมผ่าน /m/c/ ของเราเอง (#esport-lumivara-logo)
     "font-src 'self'",
+    // ข้อความเสียง/เสียงผู้ช่วยเล่นจาก blob: (โหลดผ่าน fetch ที่ตรวจสิทธิ์แล้ว) — ไม่มีบรรทัดนี้ = ตกไปใช้ default-src 'self'
+    // ซึ่งไม่รวม blob: → เบราว์เซอร์บล็อก media ทุกไฟล์ (NotSupportedError · #esport-voice-play-bug)
+    "media-src 'self' blob:",
     `connect-src 'self' ${ws}`,
     "manifest-src 'self'",
     "worker-src 'self'",
@@ -75,7 +80,7 @@ export function withSecurity(res: Response, env: Env, req: Request, kind: "page"
   const out = new Response(res.body, res);
   const origin = allowedOrigin(env, req);
   for (const [k, v] of Object.entries(BASE_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
-  if (!out.headers.has("Content-Security-Policy")) out.headers.set("Content-Security-Policy", kind === "page" ? pageCsp(origin) : API_CSP);
+  if (!out.headers.has("Content-Security-Policy")) out.headers.set("Content-Security-Policy", kind === "page" ? pageCsp(origin, navScriptOrigin(env)) : API_CSP);
   if (kind === "api") {
     out.headers.append("Vary", "Origin");
     const allow = req.headers.get("Origin") === origin ? origin : shellCorsOrigin(env, req);

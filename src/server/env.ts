@@ -34,6 +34,8 @@ export interface Env {
   SHELL_ORIGIN?: string;
   /** iss ที่ยอมรับ คั่นด้วย comma (var · ไม่ตั้ง = SHELL_ORIGIN) · ใส่ origin preview เฉพาะเมื่อตั้งใจ */
   SHELL_ORIGINS?: string;
+  /** #arena-nav-chat: ไฟล์แถบล่าง shell (https) ระหว่างรอของจริง เช่น nav.js จาก preview ของ shell · ไม่ตั้ง = SHELL_ORIGIN/_shell/nav.js */
+  SHELL_NAV_URL?: string;
   RESEND_API_KEY?: string;
   /** ตัวนับคำขอทั้งบัญชี (ไม่บังคับ): token สิทธิ์ Account Analytics Read + account id */
   CF_ANALYTICS_TOKEN?: string;

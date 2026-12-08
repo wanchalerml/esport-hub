@@ -3,7 +3,8 @@ import { NavTracker } from "@/components/BackLink";
 import { RegisterSW } from "@/components/RegisterSW";
 import { InAppBanner } from "@/components/InAppBanner";
 import { OPEN_EXTERNAL_SCRIPT } from "@/lib/in-app";
-import { APP_MODE_SCRIPT } from "@/lib/app-mode";
+import { appModeScript } from "@/lib/app-mode";
+import { navConfig } from "@/lib/shell-nav";
 import { getDict, getLocale } from "@/i18n/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import "./globals.css";
@@ -14,6 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const metadata: Metadata = {
+  metadataBase: new URL("https://arena.aaiixz.com"),
   title: "AaiixZ Arena",
   applicationName: "AaiixZ Arena",
   manifest: "/manifest.webmanifest",
@@ -21,17 +23,20 @@ const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
-      { url: "/icons/arena-icon-sm.svg", type: "image/svg+xml" },
+      { url: "/icons/arena-icon.svg", type: "image/svg+xml" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
     apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" },
   },
+  // รูปตอนแชร์ลิงก์ (#esport-logo-rrevx): โลโก้ใหม่บนพื้น navy 1200×630
+  openGraph: { title: "AaiixZ Arena", siteName: "AaiixZ Arena", images: [{ url: "/icons/og.png", width: 1200, height: 630, alt: "AaiixZ Arena" }] },
+  twitter: { card: "summary_large_image", images: ["/icons/og.png"] },
   // ยังเป็นช่วงทดสอบ: ไม่ให้ search engine เก็บ
   robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#6d4aff",
+  themeColor: "#0A1020",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -51,7 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* #esport-open-external: เปิดจากแอปแชท (Messenger/LINE/FB ฯลฯ) → พาออกไปเบราว์เซอร์หลักก่อนหน้าโหลด */}
         <script dangerouslySetInnerHTML={{ __html: OPEN_EXTERNAL_SCRIPT }} />
         {/* #arena-wa-mode: ?app=superapp → html.wa-mode (ธีม Arena + แชทแบบ WhatsApp) */}
-        <script dangerouslySetInnerHTML={{ __html: APP_MODE_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: appModeScript(navConfig(env as unknown as Record<string, string>)) }} />
       </head>
       <body>
         {maintenance && (

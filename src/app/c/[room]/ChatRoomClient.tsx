@@ -1,11 +1,14 @@
 "use client";
 import { useWaMode } from "@/lib/use-wa-mode";
+import { hideArenaNav } from "@/lib/arena-nav-hide";
+import { Logo } from "@/components/Logo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
 import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
+import { shareCard } from "@/lib/share";
 import { loadQueue, loadRoom, saveQueue, saveRoom } from "@/lib/local-store";
 import type { Message, ServerMsg } from "@/realtime/protocol";
 import type { RoomInfo } from "@/server/services/directory";
@@ -91,6 +94,9 @@ const mediaSrc = (key: string, capability: boolean) => (capability ? `/m/${key.s
 /** ข้อความ + ลิงก์ (ผ่านหน้าเตือน /out) · วัยรุ่น: ลิงก์จากคนนอก trusted ถูกซ่อน */
 function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hiddenText: string }) {
   const parts = text.split(LINK_RE);
+  // #arena-share-target: การ์ดตัวอย่างสำหรับลิงก์แรกที่มาจากเว็บในเครือ (SHARE_SITES) เท่านั้น
+  const first = parts.find((p, i) => i % 2 === 1 && shareCard(p));
+  const card = first ? { href: first, ...shareCard(first)! } : null;
   return (
     <div className="text">
       {parts.map((p, i) =>
@@ -103,6 +109,15 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
         ) : (
           <span key={i}>{p}</span>
         ),
+      )}
+      {!hide && card && (
+        <a className="link-card" href={`/out?url=${encodeURIComponent(card.href)}`} rel="noopener noreferrer nofollow" data-testid="link-card">
+          <img src="/icons/icon-48.png" alt="" width={36} height={36} />
+          <span className="link-card-body">
+            <strong>{card.site}</strong>
+            <span className="help">{card.label}</span>
+          </span>
+        </a>
       )}
     </div>
   );
@@ -163,6 +178,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const hasVoice = info.kind === "channel" || canGroupCall;
   const [autoJoin, setAutoJoin] = useState(false);
   const [voiceCount, setVoiceCount] = useState(0);
+  // #arena-nav-chat: ในห้องแชท/จอสาย ซ่อนแถบล่างของ Super Apps (ช่องพิมพ์อยู่ล่างสุด) · ออกจากห้อง = แถบกลับมา
+  useEffect(() => hideArenaNav(), []);
   useEffect(() => {
     const h = (e: Event) => {
       const m = (e as CustomEvent<ServerMsg>).detail;
@@ -503,6 +520,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       <div className="chat">
         <header className="app-top">
           <BackLink href={back} label={u.back} />
+          <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
           <h1 className="app-title">{info.title} <span className="badge">18+</span></h1>
         </header>
         <section className="card stack" style={{ margin: 16 }}>
@@ -555,6 +573,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       )}
       <header className="app-top">
         <BackLink href={back} label={u.back} />
+        <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
         <h1 className="app-title">
           {oneToOne && peer ? <L href={`/u/${peer.id}`} style={{ color: "inherit", textDecoration: "none" }}>{info.title}</L> : info.title}
           {info.serverName && <span className="help"> · {info.serverName}</span>}

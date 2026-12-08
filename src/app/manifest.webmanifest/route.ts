@@ -13,8 +13,10 @@ export async function GET() {
     start_url: "/home",
     scope: "/",
     display: "standalone",
-    background_color: "#0e1016",
-    theme_color: "#6d4aff",
+    background_color: "#0A1020",
+    theme_color: "#0A1020",
+    // #arena-share-target: แชร์ลิงก์จากแอปอื่นเข้า Arena (Android/Chrome ที่ติดตั้ง PWA) → /share ตรวจ allowlist เอง
+    share_target: { action: "/share", method: "GET", params: { title: "title", text: "text", url: "url" } },
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },

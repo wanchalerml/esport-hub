@@ -63,4 +63,8 @@ describe("CSP", () => {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toMatch(/\s\*(\s|;|$)/);
   });
+  it("#esport-voice-play-bug: เล่นเสียงจาก blob: ได้ (media-src) · ไม่เปิดกว้างกว่า self + blob:", () => {
+    const media = pageCsp(ARENA).split("; ").find((d) => d.startsWith("media-src "));
+    expect(media).toBe("media-src 'self' blob:");
+  });
 });

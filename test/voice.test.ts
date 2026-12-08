@@ -97,3 +97,18 @@ describe("ส่ง/เล่น/ถอดเสียง", () => {
     expect(((await q.json()) as { error: string }).error).toBe("transcribe_quota");
   });
 });
+
+describe("#esport-voice-play-bug: รหัสเล่นไม่ได้จากเครื่อง → error_daily (ไม่มี UA/ผู้ใช้)", () => {
+  it("รหัสในชุดเท่านั้น · บันทึก key = client:voice:<code>:<ext>:<กลุ่มเครื่อง> · ไม่ล็อกอิน = 401", async () => {
+    const uid = await mkUser();
+    const h = { ...(await headers(uid)), "Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131 Mobile" };
+    const send = (b: unknown, hh: Record<string, string> = h) => SELF.fetch(`${ORIGIN}/api/client-errors`, { method: "POST", headers: hh, body: JSON.stringify(b) });
+    expect((await send({ code: "media_format", ext: "webm" })).status).toBe(200);
+    expect((await send({ code: "media_format", ext: "webm" })).status).toBe(200);
+    expect((await send({ code: "rm -rf", ext: "webm" })).status).toBe(422);
+    expect((await send({ code: "media_format", ext: "exe" })).status).toBe(422);
+    expect((await send({ code: "media_format", ext: "webm" }, { "Content-Type": "application/json", Origin: ORIGIN })).status).toBe(401);
+    const row = await env.DB.prepare("SELECT count, last_message FROM error_daily WHERE key = ?").bind("client:voice:media_format:webm:android").first<{ count: number; last_message: string }>();
+    expect(row).toEqual({ count: 2, last_message: "" });
+  });
+});
