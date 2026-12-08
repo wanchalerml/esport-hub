@@ -1,7 +1,7 @@
 import { makeCtx, type Ctx } from "./ctx";
 import type { Env } from "./env";
 import { AppError } from "./errors";
-import { allowedOrigin } from "./security";
+import { allowedOrigin, shellWriteOk } from "./security";
 import { CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, csrfOk, readSession, type Session } from "./auth/session";
 
 export function parseCookies(header: string | null): Record<string, string> {
@@ -67,9 +67,10 @@ export async function loadRequest(env: Env, req: Request): Promise<RequestState>
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-/** mutation ต้องมา same-origin และ (ถ้าล็อกอิน) มี x-csrf-token ตรงกับ session */
+/** mutation ต้องมา same-origin และ (ถ้าล็อกอิน) มี x-csrf-token ตรงกับ session · ยกเว้นคำขอจาก shell ตาม shellWriteOk */
 export function checkCsrf(env: Env, req: Request, st: RequestState): AppError | null {
   if (!MUTATING.has(req.method)) return null;
+  if (shellWriteOk(env, req)) return null; // #arena-phase4-chat: shell app.aaiixz.com (security.ts)
   if (!sameOrigin(env, req)) return new AppError("csrf_origin", 403);
   if (st.session && !csrfOk(st.session, req.headers.get(CSRF_HEADER))) return new AppError("csrf_token", 403);
   return null;
