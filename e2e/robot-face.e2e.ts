@@ -108,9 +108,9 @@ test("คุยสด 384: หัวใหญ่ขึ้นและติด�
 test("ภาพหัวหุ่น 384px ทุกโหมดตา", async () => {
   const { ctx, page } = await open(384, 830, "/support?preview=eyes");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.locator('[data-testid="face-grid"] figure')).toHaveCount(8);
+  await expect(page.locator('[data-testid="face-grid"] figure')).toHaveCount(11);
   await page.locator('[data-testid="face-grid"]').screenshot({ path: `${SHOTS}/faces-384.png` });
-  for (const m of ["sleep", "blink", "listen", "think", "talk", "happy", "heart", "think_slow"]) {
+  for (const m of ["sleep", "blink", "listen", "think", "talk", "happy", "heart", "think_slow", "sorry", "surprised", "confused"]) {
     await page.locator(`[data-face="${m}"]`).screenshot({ path: `${SHOTS}/face-${m}.png` });
   }
   await ctx.close();

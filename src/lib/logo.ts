@@ -1,13 +1,10 @@
 /**
- * โลโก้ธงทัพโรมัน (#esport-logo-banner · Kelvin อนุมัติ 2 ธ.ค. 2569 01:37) — 3 ระดับให้ชัดทุกขนาด
- * ใหญ่ (≥96px บนจอ เช่นหน้าแรก/login) · กลาง (24–95px header/เมนู/ติดตั้งแอป) · เล็ก (<24px)
- * ไฟล์ static โดเมนเดียวกันเท่านั้น · สร้างด้วย scripts/make-logo.py + scripts/make-icons.py
+ * โลโก้ A ธีม RRevX (#esport-logo-rrevx · Kelvin 8 ธ.ค. 2569 "ใช้อันใหม่ทุกที่") — ไฟล์ชุดกลางจาก repo arena-superapp
+ * (public/_shell/icon.svg = brand/arena-logo-rrevx.svg) ห้ามวาดใหม่/ทำเวอร์ชันเอง · คัดลอกด้วย scripts/make-icons.py
+ * เวกเตอร์ไฟล์เดียวคมทุกขนาด 16–512 · พื้น navy มีมุมโค้งในตัว ใช้ได้ทั้งบนพื้นสว่างและแถบ navy
  */
 export const LOGO_SRC = "/icons/arena-icon.svg";
-export const LOGO_MD = "/icons/arena-icon-md.svg";
-export const LOGO_SM = "/icons/arena-icon-sm.svg";
 export const LOGO_ALT = "AaiixZ Arena";
 
-export function logoSrc(size: number): string {
-  return size >= 96 ? LOGO_SRC : size >= 24 ? LOGO_MD : LOGO_SM;
-}
+/** ทุกขนาดใช้ไฟล์เดียว (เวกเตอร์) — คงฟังก์ชันไว้ให้ <Logo size> เดิม */
+export const logoSrc = (): string => LOGO_SRC;

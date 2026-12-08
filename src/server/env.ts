@@ -26,6 +26,14 @@ export interface Env {
   // secrets (wrangler secret put / dashboard เท่านั้น)
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** ล็อกอินเดียวผ่าน shell (#arena-sso-routes · docs/sso-contract.md): secret ค่าเดียวกับ shell (≥ 32 ไบต์ ใช้ไบต์ UTF-8 ทั้งก้อน) · ไม่ตั้ง = /api/auth/sso/* ตอบ 404 */
+  SSO_SHARED_KEY?: string;
+  /** key ก่อนหน้า/ถัดไปช่วงหมุน (secret · ไม่บังคับ) */
+  SSO_SHARED_KEY_PREV?: string;
+  /** origin ของ shell ที่ start ส่งไป (var · https เท่านั้น · ค่าเริ่ม https://app.aaiixz.com) */
+  SHELL_ORIGIN?: string;
+  /** iss ที่ยอมรับ คั่นด้วย comma (var · ไม่ตั้ง = SHELL_ORIGIN) · ใส่ origin preview เฉพาะเมื่อตั้งใจ */
+  SHELL_ORIGINS?: string;
   RESEND_API_KEY?: string;
   /** ตัวนับคำขอทั้งบัญชี (ไม่บังคับ): token สิทธิ์ Account Analytics Read + account id */
   CF_ANALYTICS_TOKEN?: string;

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
 import { useHub } from "@/lib/use-hub";
-import { eyeFor, type Gesture } from "@/components/RobotAvatar";
+import { emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
 import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
 import { SEND_ICON } from "@/lib/icon-style";
@@ -12,7 +12,6 @@ import { ackMediaNotice, kindOf, shrinkImage, uploadMedia, type Uploaded } from 
 import { CALL_EVENT } from "./AssistantHeader";
 import { AssistantCall } from "./AssistantCall";
 
-type Emotion = "happy" | "heart" | "neutral";
 type Attachment = { id: string; kind: "image" | "frame" | "pdf" | "text"; name: string; pages: number | null; url: string | null };
 type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number };
 export type MediaState = { notice: boolean; cameraToAi: boolean; left: { image: number; pdf: number; text: number; frame: number }; callSecondsLeft: number };
@@ -158,7 +157,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
           setStream(null);
           setSearching(false);
           setLastEmotion(ev.message?.emotion ?? null);
-          setGesture(ev.handoff ? "shake" : ev.message?.emotion === "happy" || ev.message?.emotion === "heart" ? "wave" : "nod");
+          setGesture(ev.handoff && (ev.message?.emotion ?? "neutral") === "neutral" ? "shake" : emotionGesture(ev.message?.emotion));
           setState("idle");
           await reload();
         }
