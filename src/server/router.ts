@@ -36,7 +36,7 @@ import {
 } from "./http";
 import { blockUser, listMyBlocks, unblockUser } from "./services/blocks";
 import * as F from "./services/friends";
-import { listChats, setFollow } from "./services/chats";
+import { listChats, setFollow, shellUnread } from "./services/chats";
 import { invitePreview, listContacts, usageReport } from "./services/directory";
 import * as Calls from "./services/calls";
 import * as Presence from "./services/presence";
@@ -320,6 +320,13 @@ on("DELETE", "/api/channels/:id", async (st, _r, p) => (await S.deleteChannel(st
 
 // ───────── เพื่อน + รายการแชท (#esport-friends) ─────────
 on("GET", "/api/chats", async (st) => json(await listChats(st.ctx)));
+// #arena-unread-api: ตัวเลขยังไม่อ่านให้ shell app.aaiixz.com (CORS เฉพาะ SHELL_ORIGINS · security.ts) · ไม่มีเนื้อหาข้อความ
+on("GET", "/api/shell/unread", async (st, _req, _p, env) => {
+  if (!st.ctx.userId) return json({ error: "not_authenticated" }, 401);
+  const uid = st.ctx.userId;
+  const r = await shellUnread(st.ctx, (room, since) => stub(env, room).unreadCount(room, uid, since));
+  return json(r);
+});
 on("PUT", "/api/follows", async (st, req) => {
   const b = await body<{ room: string; follow: boolean }>(req);
   await setFollow(st.ctx, String(b.room ?? ""), b.follow !== false);

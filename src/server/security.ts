@@ -3,7 +3,15 @@
  * - origin ที่อนุญาต = SITE_URL (production: https://arena.aaiixz.com) เท่านั้น · ไม่ตั้ง SITE_URL (preview/local) = origin ของคำขอเอง
  * - cookie session เป็น __Host- (host-only: ไม่มี Domain=) จึงไม่ชนกับเกม AaiixZ บน aaiixz.com
  */
+import { shellOrigins } from "./auth/sso";
 import type { Env } from "./env";
+
+/** #arena-unread-api: endpoint เดียวที่ shell (SHELL_ORIGINS · ค่าเริ่ม https://app.aaiixz.com) อ่านข้ามโดเมนพร้อม cookie ได้ · GET เท่านั้น */
+export const SHELL_CORS_PATHS = new Set(["/api/shell/unread"]);
+const shellCorsOrigin = (env: Env, req: Request): string | null => {
+  const o = req.headers.get("Origin");
+  return o && SHELL_CORS_PATHS.has(new URL(req.url).pathname) && shellOrigins(env).includes(o) ? o : null;
+};
 
 export function allowedOrigin(env: Env, req: Request): string {
   return env.SITE_URL ? new URL(env.SITE_URL).origin : new URL(req.url).origin;
@@ -50,8 +58,9 @@ export function withSecurity(res: Response, env: Env, req: Request, kind: "page"
   if (!out.headers.has("Content-Security-Policy")) out.headers.set("Content-Security-Policy", kind === "page" ? pageCsp(origin) : API_CSP);
   if (kind === "api") {
     out.headers.append("Vary", "Origin");
-    if (req.headers.get("Origin") === origin) {
-      out.headers.set("Access-Control-Allow-Origin", origin);
+    const allow = req.headers.get("Origin") === origin ? origin : req.method === "GET" ? shellCorsOrigin(env, req) : null;
+    if (allow) {
+      out.headers.set("Access-Control-Allow-Origin", allow);
       out.headers.set("Access-Control-Allow-Credentials", "true");
     }
   }
@@ -61,6 +70,12 @@ export function withSecurity(res: Response, env: Env, req: Request, kind: "page"
 /** preflight: อนุญาตเฉพาะ origin ของ arena */
 export function preflight(env: Env, req: Request): Response {
   const origin = allowedOrigin(env, req);
+  const shell = shellCorsOrigin(env, req);
+  if (shell && req.headers.get("Access-Control-Request-Method") === "GET")
+    return new Response(null, {
+      status: 204,
+      headers: { "Access-Control-Allow-Origin": shell, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "600", Vary: "Origin" },
+    });
   if (req.headers.get("Origin") !== origin) return new Response(null, { status: 403, headers: { Vary: "Origin" } });
   return new Response(null, {
     status: 204,

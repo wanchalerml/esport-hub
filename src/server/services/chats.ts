@@ -20,6 +20,12 @@ export interface ChatRow {
 }
 
 export async function listChats(ctx: Ctx): Promise<ChatRow[]> {
+  return (await chatRows(ctx)).map((r) => ({ room: r.room, kind: r.kind, title: r.title, subtitle: r.subtitle, preview: r.preview, preview_author: r.preview_author, last_at: r.last_at, unread: r.unread }));
+}
+
+type InternalRow = ChatRow & { sort: number; read_at: number };
+
+async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
   const uid = await requireActive(ctx);
   const me = await first<{ birth_date: string | null }>(ctx.db, "SELECT birth_date FROM profiles WHERE id = ?", uid);
   const adult = ageGroupOf(me?.birth_date ?? null, ctx.now()) === "adult";
@@ -47,7 +53,7 @@ export async function listChats(ctx: Ctx): Promise<ChatRow[]> {
     uid,
     adult ? 1 : 0,
   );
-  const rows: (ChatRow & { sort: number })[] = [
+  const rows: InternalRow[] = [
     ...dms.map((d) => ({
       room: `dm:${d.id}`,
       kind: (d.is_group === 1 ? "group" : "dm") as ChatRow["kind"],
@@ -58,6 +64,7 @@ export async function listChats(ctx: Ctx): Promise<ChatRow[]> {
       last_at: d.last_message_at,
       unread: !!d.last_message_at && d.last_author !== uid && d.last_message_at > (d.last_read_at ?? 0),
       sort: d.last_message_at ?? d.created_at,
+      read_at: d.last_read_at ?? 0,
     })),
     ...chans.map((c) => ({
       room: `channel:${c.id}`,
@@ -69,10 +76,41 @@ export async function listChats(ctx: Ctx): Promise<ChatRow[]> {
       last_at: c.last_message_at,
       unread: !!c.last_message_at && c.last_author !== uid && c.last_message_at > (c.last_read_at ?? 0),
       sort: c.last_message_at ?? c.created_at,
+      read_at: c.last_read_at ?? 0,
     })),
   ];
   rows.sort((a, b) => b.sort - a.sort);
-  return rows.map((r) => ({ room: r.room, kind: r.kind, title: r.title, subtitle: r.subtitle, preview: r.preview, preview_author: r.preview_author, last_at: r.last_at, unread: r.unread }));
+  return rows;
+}
+
+/** #arena-unread-api: ห้องที่นับจำนวนจริงจาก DO ได้สูงสุดต่อคำขอ (ที่เหลือนับห้องละ 1 + exact=false) · เพดานต่อห้อง */
+export const SHELL_UNREAD_COUNTED = 10;
+export const SHELL_UNREAD_TOP = 5;
+export const SHELL_UNREAD_CAP = 99;
+
+export interface ShellUnread {
+  total: number;
+  rooms_unread: number;
+  exact: boolean;
+  top: { room: string; kind: ChatRow["kind"]; title: string; unread: number; last_at: number | null }[];
+}
+
+/**
+ * #arena-unread-api: จำนวนยังไม่อ่านสำหรับ shell app.aaiixz.com — รวม + ต่อห้อง (5 ห้องล่าสุด) · ไม่มีเนื้อหาข้อความ/ผู้ส่ง
+ * ห้องชุดเดียวกับรายการแชท (DM + กลุ่ม + ห้องเซิร์ฟเวอร์ที่ติดตาม · ผู้เยาว์ไม่เห็น 18+) · นับจาก DO ด้วย count(room, since)
+ */
+export async function shellUnread(ctx: Ctx, count: (room: string, since: number) => Promise<number>): Promise<ShellUnread> {
+  const unread = (await chatRows(ctx)).filter((r) => r.unread);
+  const counted = await Promise.all(
+    unread.slice(0, SHELL_UNREAD_COUNTED).map((r) => count(r.room, r.read_at).then((n) => Math.min(SHELL_UNREAD_CAP, Math.max(1, n)), () => 1)),
+  );
+  const rest = unread.length - counted.length;
+  return {
+    total: counted.reduce((a, b) => a + b, 0) + rest,
+    rooms_unread: unread.length,
+    exact: rest === 0 && counted.every((n) => n < SHELL_UNREAD_CAP),
+    top: unread.slice(0, SHELL_UNREAD_TOP).map((r, i) => ({ room: r.room, kind: r.kind, title: r.title, unread: counted[i], last_at: r.last_at })),
+  };
 }
 
 /** ติดตาม/เลิกติดตามห้องเซิร์ฟเวอร์ในรายการแชท */
