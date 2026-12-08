@@ -3,7 +3,8 @@ import { NavTracker } from "@/components/BackLink";
 import { RegisterSW } from "@/components/RegisterSW";
 import { InAppBanner } from "@/components/InAppBanner";
 import { OPEN_EXTERNAL_SCRIPT } from "@/lib/in-app";
-import { APP_MODE_SCRIPT } from "@/lib/app-mode";
+import { appModeScript } from "@/lib/app-mode";
+import { navConfig } from "@/lib/shell-nav";
 import { getDict, getLocale } from "@/i18n/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import "./globals.css";
@@ -55,7 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* #esport-open-external: เปิดจากแอปแชท (Messenger/LINE/FB ฯลฯ) → พาออกไปเบราว์เซอร์หลักก่อนหน้าโหลด */}
         <script dangerouslySetInnerHTML={{ __html: OPEN_EXTERNAL_SCRIPT }} />
         {/* #arena-wa-mode: ?app=superapp → html.wa-mode (ธีม Arena + แชทแบบ WhatsApp) */}
-        <script dangerouslySetInnerHTML={{ __html: APP_MODE_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: appModeScript(navConfig(env as unknown as Record<string, string>)) }} />
       </head>
       <body>
         {maintenance && (

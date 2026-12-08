@@ -374,6 +374,7 @@ export const u: UI = {
   shareFailed: "보내지 못했습니다. 다시 시도하세요",
   sharePick: "먼저 친구나 방을 선택하세요",
   navFriends: "친구",
+  chatSections: "채팅 메뉴",
   chatSearch: "채팅 검색",
   newChat: "새 채팅",
   noChatsTitle: "아직 채팅이 없어요",
