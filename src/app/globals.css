@@ -129,6 +129,14 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 /* สถานะ + ปุ่มอยู่กองเดียวกันที่ล่างจอ: ปุ่มขึ้น 2 แถว (จอแคบ) แล้วสถานะไม่ทับ */
 .call-bottom { position: absolute; left: 0; right: 0; bottom: calc(32px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .call-bottom .call-status, .call-bottom .call-actions { position: static; }
+/* ปุ่มลำโพง + ลูกศรรายการอุปกรณ์ (#call-audio-output): ลูกศรเล็กมุมบนขวา พื้นที่แตะ 44px */
+.spk-wrap { position: relative; display: inline-flex; }
+.spk-more { position: absolute; top: -14px; right: -14px; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; z-index: 1; }
+.spk-more::before { content: ""; position: absolute; width: 22px; height: 22px; border-radius: 999px; background: rgba(0,0,0,.7); border: 1px solid rgba(255,255,255,.5); }
+.spk-more .icon { position: relative; }
+.spk-wrap-icon .spk-more { top: -16px; right: -16px; }
+.spk-more:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }
 .audio-menu-back { position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
 .audio-menu { width: min(420px, 100%); background: var(--card); color: var(--fg); border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 10px; max-height: 80vh; overflow: auto; text-align: left; }

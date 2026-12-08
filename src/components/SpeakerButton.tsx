@@ -1,22 +1,23 @@
 "use client";
 /**
- * ปุ่ม "ลำโพง" ของจอสายทุกแบบ (#esport-call-speaker)
- * - เครื่องที่มีคู่ ลำโพง/ลำโพงหู (setSinkId) → แตะ = สลับทันที · ปุ่มข้าง ๆ เปิดเมนูอุปกรณ์ (บลูทูธ/หูฟังสาย) ถ้ามีมากกว่าคู่นั้น
- * - เครื่องที่ไม่มีคู่ (คอม/Android ส่วนใหญ่) → แตะ = เมนูเลือกอุปกรณ์เสียง + คำแนะนำ
- * - เบราว์เซอร์ที่สลับจากเว็บไม่ได้ (iPhone Safari ฯลฯ) → ปุ่มไม่ซ่อน: แตะ = คำแนะนำ (ศูนย์ควบคุม/AirPlay/เสียบหูฟัง)
- * ring = หน้าจอสายเข้าก่อนรับ: แค่จำค่าที่เลือกให้สายที่กำลังจะรับ
+ * ปุ่ม "ลำโพง" ของจอสายทุกแบบ (#esport-call-speaker · #call-audio-output)
+ * - มีลำโพง + ทางส่วนตัว (หูฟังโทรศัพท์/บลูทูธ/หูฟังมีสาย) → แตะ = สลับทันที · กดค้าง/ลูกศร = รายการอุปกรณ์ (เมื่อมี > 2 ตัว)
+ * - ไม่มีคู่แต่มีหลายอุปกรณ์ (คอม: ลำโพง/หูฟัง USB) → แตะ = รายการ
+ * - Firefox (selectAudioOutput) → แตะ = ตัวเลือกของเบราว์เซอร์
+ * - สลับไม่ได้จริง → ซ่อนปุ่ม (ไม่มีแผ่นทางตัน)
+ * ring = หน้าจอสายเข้าก่อนรับ: แค่จำค่าที่เลือกให้สายที่กำลังจะรับ (แสดงเฉพาะเครื่องที่น่าจะสลับได้)
  */
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from "react";
 import type { UI } from "@/i18n/ui";
 import { Icon } from "./Icon";
 import {
-  isIos,
-  listOutputs,
+  chooseOutput,
+  listChoices,
+  onDevicesChanged,
   outputState,
   outputSupport,
   pickOutput,
   rememberNext,
-  setOutput,
   speakerPair,
   subscribeOutput,
   type OutDevice,
@@ -24,78 +25,163 @@ import {
 } from "@/lib/audio-output";
 
 type Variant = "call" | "icon";
+const HOLD_MS = 500;
 
 export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = false, extraHint }: { u: UI; variant?: Variant; ring?: boolean; defaultSpeaker?: boolean; extraHint?: string }) {
   const st = useSyncExternalStore(subscribeOutput, outputState, outputState);
-  const [support, setSupport] = useState<OutSupport>("none");
-  const [devs, setDevs] = useState<OutDevice[]>([]);
+  const [choices, setChoices] = useState<{ via: OutSupport; devs: OutDevice[] }>({ via: "none", devs: [] });
   const [menu, setMenu] = useState(false);
   const [ringSpeaker, setRingSpeaker] = useState(defaultSpeaker);
+  const [ringOk, setRingOk] = useState(false);
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  const last = useRef<OutDevice[]>([]);
 
   useEffect(() => {
-    setSupport(outputSupport());
+    if (ring) {
+      const s = outputSupport();
+      setRingOk(s !== "none" && s !== "pick");
+      return;
+    }
     let live = true;
-    const load = () => void listOutputs().then((d) => live && setDevs(d));
-    load();
-    navigator.mediaDevices?.addEventListener?.("devicechange", load);
+    const load = (changed: boolean) =>
+      void listChoices().then((c) => {
+        if (!live) return;
+        if (changed) void onDevicesChanged(last.current, c);
+        last.current = c.devs;
+        setChoices(c);
+      });
+    load(false);
+    const onChange = () => load(true);
+    navigator.mediaDevices?.addEventListener?.("devicechange", onChange);
     return () => {
       live = false;
-      navigator.mediaDevices?.removeEventListener?.("devicechange", load);
+      navigator.mediaDevices?.removeEventListener?.("devicechange", onChange);
     };
-  }, []);
+  }, [ring]);
+  // ไมค์ของสายผูก/เปลี่ยน (registerMic) หรือทางสลับเปลี่ยน → โหลดรายการใหม่
   useEffect(() => {
-    if (menu) void listOutputs().then(setDevs); // ชื่ออุปกรณ์อ่านได้หลังอนุญาตไมค์ → โหลดใหม่ตอนเปิดเมนู
-  }, [menu]);
+    if (ring) return;
+    let live = true;
+    void listChoices().then((c) => {
+      if (!live) return;
+      last.current = c.devs;
+      setChoices(c);
+    });
+    return () => {
+      live = false;
+    };
+  }, [ring, st.via, st.deviceId]);
 
-  const pair = support === "sink" ? speakerPair(devs) : null;
-  const canPick = typeof navigator !== "undefined" && typeof (navigator.mediaDevices as { selectAudioOutput?: unknown } | undefined)?.selectAudioOutput === "function";
-  // มีหูฟังบลูทูธ/สายต่ออยู่ (หรือเบราว์เซอร์มีตัวเลือกเอง) = แตะแล้วเปิดรายการแบบมือถือทั่วไป · มีแค่ลำโพง/ลำโพงหู = แตะสลับ
-  const extra = devs.some((d) => d.kind === "bluetooth" || d.kind === "wired") || canPick;
-  const toggles = ring ? support === "sink" : !!pair && !extra;
+  const { via, devs } = choices;
+  const pair = speakerPair(devs);
+  const many = devs.filter((d) => d.kind !== "default").length > 2 || (!pair && devs.length >= 2);
+  const toggles = ring ? ringOk : !!pair;
   const speaker = ring ? ringSpeaker : st.speaker;
-  const current = devs.find((d) => d.id === st.deviceId);
+  const current = devs.find((d) => d.id === st.deviceId) ?? (st.via === "sink" && !st.deviceId ? devs.find((d) => d.kind === "default") : undefined);
   const name = (d: OutDevice, i: number) => (d.kind === "other" ? u.audioOutKinds.other.replace("{n}", String(i + 1)) : u.audioOutKinds[d.kind]);
 
-  const status = toggles ? (speaker ? u.audioOutKinds.speaker : u.audioOutKinds.earpiece) : current && current.kind !== "default" ? name(current, devs.indexOf(current)) : u.audioOutAuto;
+  // สลับไม่ได้จริง = ไม่มีปุ่ม
+  if (ring ? !ringOk : via === "none" || (via !== "pick" && !pair && !many)) return null;
+
+  const status = ring
+    ? speaker
+      ? u.audioOutKinds.speaker
+      : u.audioOutKinds.earpiece
+    : current
+      ? name(current, devs.indexOf(current))
+      : u.audioOutAuto;
   const label = toggles ? (speaker ? u.speakerOff : u.speakerOn) : `${u.speaker} · ${u.audioOut}`;
 
   function tap() {
-    if (!toggles) return setMenu(true);
-    const next = !speaker;
+    if (held.current) {
+      held.current = false;
+      return;
+    }
     if (ring) {
+      const next = !speaker;
       setRingSpeaker(next);
       return rememberNext(next);
     }
-    setOutput({ speaker: next, deviceId: next ? pair!.speaker : pair!.earpiece });
+    if (via === "pick" && !pair) return void pickOutput();
+    if (!pair) return setMenu(true);
+    void chooseOutput(speaker ? pair.other : pair.speaker, via);
   }
-
-  const hint =
-    support === "none" ? (isIos() ? u.audioOutHint.ios : u.audioOutHint.none) : support === "sink" && devs.filter((d) => d.kind !== "default").length <= 1 && !canPick ? u.audioOutHint.one : null;
+  const up = () => {
+    if (hold.current) clearTimeout(hold.current);
+    hold.current = null;
+  };
+  const common = {
+    type: "button" as const,
+    "aria-pressed": toggles ? speaker : undefined,
+    "aria-haspopup": toggles ? undefined : ("dialog" as const),
+    "data-testid": "call-speaker",
+    "data-support": ring ? outputSupport() : via,
+    "data-toggle": toggles ? "1" : "0",
+    onClick: tap,
+    onPointerDown: () => {
+      if (ring || !many) return;
+      held.current = false;
+      hold.current = setTimeout(() => {
+        held.current = true;
+        setMenu(true);
+      }, HOLD_MS);
+    },
+    onPointerUp: up,
+    onPointerLeave: up,
+    onPointerCancel: up,
+    onContextMenu: (e: MouseEvent) => {
+      if (!many || ring) return;
+      e.preventDefault();
+      up();
+      setMenu(true);
+    },
+    onKeyDown: (e: KeyboardEvent) => {
+      if (many && !ring && (e.key === "ArrowUp" || (e.altKey && e.key === "ArrowDown"))) {
+        e.preventDefault();
+        setMenu(true);
+      }
+    },
+  };
+  const privIcon = current?.kind === "bluetooth" ? "bluetooth" : current?.kind === "wired" ? "headphones" : "ear";
+  const icon = <Icon name={toggles && !speaker ? privIcon : "volume-2"} />;
+  const more = many && !ring && toggles && (
+    <button type="button" className="spk-more" aria-haspopup="dialog" aria-label={u.audioOut} title={u.audioOut} data-testid="audio-more" onClick={() => setMenu(true)}>
+      <Icon name="chevron-up" size={14} />
+    </button>
+  );
 
   const btn =
     variant === "call" ? (
-      <button type="button" className={speaker && toggles ? "call-btn on" : "call-btn"} aria-pressed={toggles ? speaker : undefined} aria-haspopup={toggles ? undefined : "dialog"} aria-label={label} title={label} data-testid="call-speaker" data-support={support} data-toggle={toggles ? "1" : "0"} onClick={tap}>
-        <Icon name={toggles && !speaker ? "ear" : "volume-2"} />
+      <button {...common} className={speaker && toggles ? "call-btn on" : "call-btn"} aria-label={label} title={label}>
+        {icon}
         <span>{u.speaker}</span>
         <small className="call-btn-sub" data-testid="speaker-status">{status}</small>
       </button>
     ) : (
-      <button type="button" className={speaker && toggles ? "ibtn ibtn-accent" : "ibtn ibtn-glass"} aria-pressed={toggles ? speaker : undefined} aria-haspopup={toggles ? undefined : "dialog"} aria-label={`${label} (${status})`} title={`${label} (${status})`} data-testid="call-speaker" data-support={support} data-toggle={toggles ? "1" : "0"} onClick={tap}>
-        <Icon name={toggles && !speaker ? "ear" : "volume-2"} />
+      <button {...common} className={speaker && toggles ? "ibtn ibtn-accent" : "ibtn ibtn-glass"} aria-label={`${label} (${status})`} title={`${label} (${status})`}>
+        {icon}
       </button>
     );
 
   return (
     <>
-      {btn}
+      {more ? (
+        <span className={variant === "call" ? "spk-wrap" : "spk-wrap spk-wrap-icon"}>
+          {btn}
+          {more}
+        </span>
+      ) : (
+        btn
+      )}
       {menu && (
-        <div className="audio-menu-back" onClick={() => setMenu(false)}>
+        <div className="audio-menu-back" onClick={() => setMenu(false)} onKeyDown={(e) => e.key === "Escape" && setMenu(false)}>
           <div className="audio-menu" role="dialog" aria-modal="true" aria-label={u.audioOut} data-testid="audio-menu" onClick={(e) => e.stopPropagation()}>
             <strong>{u.audioOut}</strong>
-            {support === "sink" && devs.length > 0 && !ring && (
+            {devs.length > 0 && (
               <ul role="radiogroup" aria-label={u.audioOut}>
                 {devs.map((d, i) => {
-                  const on = st.deviceId === d.id || (!st.deviceId && d.kind === "default");
+                  const on = current?.id === d.id;
                   return (
                     <li key={d.id || i}>
                       <button
@@ -105,14 +191,14 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
                         className={on ? "audio-dev on" : "audio-dev"}
                         data-kind={d.kind}
                         onClick={() => {
-                          setOutput({ deviceId: d.id === "default" ? "" : d.id, speaker: d.kind === "speaker" });
+                          void chooseOutput(d, via);
                           setMenu(false);
                         }}
                       >
                         <Icon name={d.kind === "bluetooth" ? "bluetooth" : d.kind === "wired" ? "headphones" : d.kind === "earpiece" ? "ear" : "volume-2"} />
                         <span>
                           {name(d, i)}
-                          {d.label && d.kind !== "default" && <small>{d.label}</small>}
+                          {d.label && d.kind !== "default" && via === "sink" && <small>{d.label}</small>}
                         </span>
                       </button>
                     </li>
@@ -120,14 +206,15 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
                 })}
               </ul>
             )}
-            {canPick && !ring && (
+            {via === "pick" && (
               <button type="button" className="btn" data-testid="audio-pick" onClick={() => void pickOutput().then((d) => d && setMenu(false))}>
                 {u.audioOutPick}
               </button>
             )}
-            {hint && <p className="help" data-testid="audio-hint">{hint}</p>}
             {extraHint && <p className="help" data-testid="audio-hint-extra">{extraHint}</p>}
-            <button type="button" className="btn" onClick={() => setMenu(false)}>{u.audioOutClose}</button>
+            <button type="button" className="btn" onClick={() => setMenu(false)}>
+              {u.audioOutClose}
+            </button>
           </div>
         </div>
       )}

@@ -14,7 +14,7 @@ import type { ServerMsg, VoiceState, VoiceTrack } from "@/realtime/protocol";
 import type { CallConfig } from "@/server/calls/config";
 import { Icon, IconButton } from "@/components/Icon";
 import { SpeakerButton } from "@/components/SpeakerButton";
-import { attachOutput, startOutput } from "@/lib/audio-output";
+import { attachOutput, registerMic, startOutput } from "@/lib/audio-output";
 import { VIDEO_ICON } from "@/lib/icon-style";
 
 const STATS_EVERY_MS = 5 * 60_000;
@@ -62,6 +62,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
   const cfg = useRef<CallConfig | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pulled = useRef(new Map<string, { mid?: string; userId: string; kind: VoiceTrack["kind"] }>());
+  const unregMic = useRef<(() => void) | null>(null);
   const localTracks = useRef(new Map<string, { sender: RTCRtpTransceiver; track: MediaStreamTrack; kind: VoiceTrack["kind"] }>());
   const reported = useRef(0);
   const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -196,6 +197,19 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
     setErr(null);
     try {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints() });
+      let micTrack = mic.getAudioTracks()[0];
+      // ไมค์เปลี่ยนได้ (Android: ไมค์ "อุปกรณ์สื่อสาร" = สลับเสียงออก · #call-audio-output)
+      unregMic.current?.();
+      unregMic.current = registerMic({
+        track: () => [...localTracks.current.values()].find((v) => v.kind === "audio")?.track ?? micTrack,
+        swap: async (t) => {
+          const e = [...localTracks.current.values()].find((v) => v.kind === "audio");
+          if (e) {
+            await e.sender.sender.replaceTrack(t);
+            e.track = t;
+          } else micTrack = t;
+        },
+      });
       await startOutput(false).catch(() => {}); // ห้องเสียง/โทรกลุ่ม = เริ่มที่ลำโพงหู (เครื่องที่สลับได้) แตะลำโพงเพื่อเปิด
       const j = await post<{ sessionId: string; state: VoiceState; config: CallConfig & { videoCapped: boolean } }>("join", { room });
       session.current = j.sessionId;
@@ -217,7 +231,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
       };
       setJoined(true);
       setState(j.state);
-      await publish(mic.getAudioTracks()[0], "audio", [{ maxBitrate: j.config.audioMaxBitrate }]);
+      await publish(micTrack, "audio", [{ maxBitrate: j.config.audioMaxBitrate }]);
       await syncPulls(j.state);
       statsTimer.current = setInterval(() => void report(), STATS_EVERY_MS);
     } catch (e) {
@@ -231,6 +245,8 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
     statsTimer.current = null;
     await report().catch(() => {});
     if (notify && session.current) await post("leave", { room }).catch(() => {});
+    unregMic.current?.();
+    unregMic.current = null;
     for (const v of localTracks.current.values()) v.track.stop();
     localTracks.current.clear();
     pulled.current.clear();
