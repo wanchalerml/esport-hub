@@ -292,3 +292,8 @@ if (res.assistantSummary) {
 }
 writeFileSync(join(OUT, "report.md"), md.join("\n") + "\n");
 console.log(md.join("\n"));
+// ส่วนใดล่ม = exit 1 (results.json เขียนแล้วด้านบน) → step วัดผลแดง (workflow ใช้ set -o pipefail)
+if (Object.keys(res.failed).length) {
+  console.log(`\n**ตัววัดล่ม:** ${JSON.stringify(res.failed)}`);
+  process.exitCode = 1;
+}

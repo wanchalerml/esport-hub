@@ -28,15 +28,19 @@ export async function previewLogin(ctx: Ctx, req: Request, input: { email?: unkn
   const email = String(input.email ?? "").trim().toLowerCase();
   if (!EMAIL_RE.test(email)) throw invalid("invalid_email");
   const a = await sha256(String(input.secret ?? ""));
-  let ok = false;
-  for (const s of secretsOf(ctx.env)) {
-    const b = await sha256(s);
+  const same = async (s: string | undefined) => {
+    if ((s ?? "").length < 24) return false;
+    const b = await sha256(s!);
     let diff = a.length ^ b.length;
     for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-    ok ||= diff === 0;
-  }
-  if (!ok) throw forbidden("preview_login_denied");
-  const userId = await loginWithIdentity(ctx, { provider: "email", email, emailVerified: true });
+    return diff === 0;
+  };
+  const viaEval = await same(ctx.env.EVAL_LOGIN_SECRET);
+  if (!viaEval && !(await same(ctx.env.PREVIEW_LOGIN_SECRET))) throw forbidden("preview_login_denied");
+  // workflow วัดผล (#esport-voice-ai-quality-eval-fix): บัญชี @eval.aaiixz.test เท่านั้น และไม่นับเพดานสมัครต่อ IP
+  // (ทำได้เฉพาะ preview: previewLoginEnabled ปิดบน aaiixz.com เสมอ · production เพดานเดิมไม่เปลี่ยน)
+  if (viaEval && !email.endsWith("@eval.aaiixz.test")) throw forbidden("preview_login_denied");
+  const userId = await loginWithIdentity(viaEval ? { ...ctx, ip: null } : ctx, { provider: "email", email, emailVerified: true });
   await audit({ ...ctx, userId }, "preview_login", { email });
   return userId;
 }

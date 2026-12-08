@@ -84,11 +84,13 @@ jobs:
           python3 -I eval/voice-ai/prepare_audio.py "$RUNNER_TEMP/audio"
       - name: วัดผล
         run: |
+          set -o pipefail
           mkdir -p out
           node eval/voice-ai/run.mjs "$RUNNER_TEMP/audio" out | tee -a "$GITHUB_STEP_SUMMARY"
       - name: ตัวนับหลัง + สาเหตุ error จาก log
         if: always()
         run: |
+          set -o pipefail
           kill "$(cat tail.pid)" 2>/dev/null || true
           npx wrangler d1 execute DB --remote --json --command "SELECT (SELECT coalesce(sum(cost_micro),0) FROM ai_admin_usage_monthly) AS cost_micro, (SELECT coalesce(sum(neurons),0) FROM ai_usage_daily) AS neurons" > after.json || true
           node eval/voice-ai/tail-summary.mjs tail.jsonl before.json after.json out | tee -a "$GITHUB_STEP_SUMMARY"

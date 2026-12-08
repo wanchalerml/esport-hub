@@ -42,3 +42,19 @@ describe("EVAL_LOGIN_SECRET (#esport-voice-ai-quality)", () => {
     expect(previewLoginEnabled({ ...ev, SITE_URL: "https://arena.aaiixz.com" }, "x.workers.dev")).toBe(false);
   });
 });
+
+describe("EVAL_LOGIN_SECRET ไม่นับเพดานสมัคร/IP (#esport-voice-ai-quality-eval-fix)", () => {
+  const EVAL = "eval-secret-0123456789abcdef-xyz";
+  const run = async (email: string, secret: string, extra: Record<string, string> = {}) => {
+    const { previewLogin } = await import("../src/server/auth/preview-login");
+    const { makeCtx } = await import("../src/server/ctx");
+    const e = { ...env, EVAL_LOGIN_SECRET: EVAL, PREVIEW_LOGIN_SECRET: SECRET, SIGNUP_PER_IP_DAY: "1", ...extra };
+    return previewLogin(makeCtx(e, null, "203.0.113.77"), new Request("https://example.com/api/auth/preview-login"), { email, secret });
+  };
+  it("eval secret + @eval.aaiixz.test สร้างบัญชีใหม่ได้เกินเพดาน · PREVIEW secret ยังติดเพดาน · eval secret กับอีเมลอื่น = 403", async () => {
+    for (let i = 0; i < 3; i++) expect(await run(`cap${i}@eval.aaiixz.test`, EVAL)).toBeTruthy();
+    await run("p1@preview.test", SECRET); // ใช้เพดาน 1 ของ IP นี้
+    await expect(run("p2@preview.test", SECRET)).rejects.toMatchObject({ message: "signup_ip_limit" });
+    await expect(run("someone@gmail.com", EVAL)).rejects.toMatchObject({ message: "preview_login_denied" });
+  });
+});
