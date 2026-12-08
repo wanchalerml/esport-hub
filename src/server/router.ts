@@ -37,6 +37,7 @@ import {
 import { blockUser, listMyBlocks, unblockUser } from "./services/blocks";
 import * as F from "./services/friends";
 import { listChats, setFollow, shellUnread } from "./services/chats";
+import * as VoiceRec from "./services/voice-recordings";
 import { invitePreview, listContacts, usageReport } from "./services/directory";
 import * as Calls from "./services/calls";
 import * as Presence from "./services/presence";
@@ -327,6 +328,19 @@ on("GET", "/api/shell/unread", async (st, _req, _p, env) => {
   const r = await shellUnread(st.ctx, (room, since) => stub(env, room).unreadCount(room, uid, since));
   return json(r);
 });
+// #arena-voice-r2-ok: ไฟล์อัดเสียงวัดคุณภาพผู้ช่วย AI — R2 private (VOICE_REC) · เชิญเท่านั้น · อ่านผ่าน Worker ตรวจสิทธิ์
+on("GET", "/api/voice-rec/me", async (st) => json(await VoiceRec.myRecorderStatus(st.ctx)));
+on("POST", "/api/voice-rec/invites", async (st, req) => json(await VoiceRec.inviteRecorder(st.ctx, await body(req))));
+on("POST", "/api/voice-rec/accept", async (st, req) => json(await VoiceRec.acceptInvite(st.ctx, String((await body<{ consent_version?: string }>(req)).consent_version ?? ""))));
+on("POST", "/api/voice-rec/withdraw", async (st) => json(await VoiceRec.withdraw(st.ctx)));
+on("GET", "/api/voice-rec", async (st, req) => json(await VoiceRec.listRecordings(st.ctx, new URL(req.url).searchParams.get("all") === "1")));
+on("POST", "/api/voice-rec", async (st, req) => {
+  if (Number(req.headers.get("Content-Length") ?? "0") > VoiceRec.VOICE_REC_MAX_BYTES) throw new AppError("invalid_audio_size", 413);
+  const buf = await req.arrayBuffer();
+  return json(await VoiceRec.saveRecording(st.ctx, buf, req.headers.get("Content-Type") ?? "", new URL(req.url).searchParams.get("script")), 201);
+});
+on("GET", "/api/voice-rec/:id", async (st, _req, p) => VoiceRec.readRecording(st.ctx, p.id));
+on("DELETE", "/api/voice-rec/:id", async (st, _req, p) => json(await VoiceRec.deleteRecording(st.ctx, p.id)));
 on("PUT", "/api/follows", async (st, req) => {
   const b = await body<{ room: string; follow: boolean }>(req);
   await setFollow(st.ctx, String(b.room ?? ""), b.follow !== false);

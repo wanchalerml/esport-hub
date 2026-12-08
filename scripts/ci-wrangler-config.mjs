@@ -9,6 +9,8 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const prod = process.argv.includes("production");
 const DB_NAME = prod ? "aaiixz-arena" : "esport-hub";
 const BUCKET = prod ? "aaiixz-arena-media" : "esport-hub-media";
+// #arena-voice-r2-ok: bucket private เฉพาะไฟล์อัดเสียง AI (Kelvin 14:42 อนุมัติ · สร้างใน dashboard โดยแผน · location hint APAC)
+const VOICE_BUCKET = prod ? "aaiixz-arena-voice" : "esport-hub-voice";
 const wr = (...args) => execFileSync("npx", ["wrangler", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const summary = (line) => process.env.GITHUB_STEP_SUMMARY && appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + "\n");
 
@@ -40,8 +42,11 @@ if (!db) {
 if (!db?.uuid) throw new Error("D1 database not found after create");
 
 let hasBucket = false;
+let hasVoice = false;
 try {
-  hasBucket = new RegExp(`name:\\s+${BUCKET}\\b`).test(wr("r2", "bucket", "list"));
+  const buckets = wr("r2", "bucket", "list");
+  hasBucket = new RegExp(`name:\\s+${BUCKET}\\b`).test(buckets);
+  hasVoice = new RegExp(`name:\\s+${VOICE_BUCKET}\\b`).test(buckets);
 } catch {
   console.log("R2 not enabled on this account (ok — media features stay off)");
 }
@@ -52,11 +57,15 @@ const cut = cfg.indexOf('"env": {');
 let [head, tail] = cut < 0 ? [cfg, ""] : [cfg.slice(0, cut), cfg.slice(cut)];
 const patch = (part) => {
   part = part.replace(/"database_name":\s*"[^"]+",\s*"database_id":\s*"[^"]*"/, `"database_name": "${useName}", "database_id": "${db.uuid}"`);
-  if (hasBucket) part = part.replace(/"r2_buckets":\s*\[\]/, `"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "${BUCKET}" }]`);
+  const r2 = [
+    ...(hasBucket ? [`{ "binding": "MEDIA", "bucket_name": "${BUCKET}" }`] : []),
+    ...(hasVoice ? [`{ "binding": "VOICE_REC", "bucket_name": "${VOICE_BUCKET}" }`] : []),
+  ];
+  if (r2.length) part = part.replace(/"r2_buckets":\s*\[\]/, `"r2_buckets": [${r2.join(", ")}]`);
   return part;
 };
 if (prod) tail = patch(tail);
 else head = patch(head);
 writeFileSync("wrangler.jsonc", head + tail);
-console.log(`${prod ? "production" : "preview"}: D1 ${useName} = ${db.uuid} · R2 ${hasBucket ? "on" : "off"}`);
-summary(`- ${prod ? "production" : "preview"} · D1: \`${useName}\` · R2: ${hasBucket ? "เปิด" : "ยังไม่เปิด (รูป/สติกเกอร์ปิดอยู่)"}`);
+console.log(`${prod ? "production" : "preview"}: D1 ${useName} = ${db.uuid} · R2 ${hasBucket ? "on" : "off"} · voice ${hasVoice ? "on" : "off"}`);
+summary(`- ${prod ? "production" : "preview"} · D1: \`${useName}\` · R2: ${hasBucket ? "เปิด" : "ยังไม่เปิด (รูป/สติกเกอร์ปิดอยู่)"} · ไฟล์อัดเสียง: ${hasVoice ? "เปิด" : "ยังไม่มี bucket"}`);

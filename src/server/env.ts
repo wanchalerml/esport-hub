@@ -15,6 +15,10 @@ export interface Env {
   USER_HUB: DurableObjectNamespace<UserHub>;
   /** R2 (ไม่บังคับ: ถ้ายังไม่เปิด R2 ฟีเจอร์รูป/สติกเกอร์จะปิด) */
   MEDIA?: R2Bucket;
+  /** #arena-voice-r2-ok: R2 private เฉพาะไฟล์อัดเสียงวัดคุณภาพผู้ช่วย AI (bucket aaiixz-arena-voice · ไม่มี = ปิด) */
+  VOICE_REC?: R2Bucket;
+  /** เพดานรวมไฟล์อัด GB (ค่าเริ่ม 5 · สูงสุด 9 < โควตาฟรี 10 GB) */
+  VOICE_REC_MAX_GB?: string;
   ASSETS?: Fetcher;
   // vars
   SITE_URL?: string;

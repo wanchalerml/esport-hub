@@ -38,6 +38,7 @@
     "AI_SEARCH_ENABLED": "0"
   },
   // R2 ว่างไว้ก่อน (เปิด R2 = Kelvin ตัดสิน) · CI ใส่ binding MEDIA ให้อัตโนมัติถ้ามี bucket "esport-hub-media"
+  // + VOICE_REC ถ้ามี bucket "esport-hub-voice" (#arena-voice-r2-ok · private · ไฟล์อัดเสียง AI เท่านั้น)
   "r2_buckets": [],
 
   // ───── production: arena.aaiixz.com (#esport-name) — ตั้งไว้ในโค้ด ยังไม่ผูกจริง ─────
@@ -80,6 +81,7 @@
         "PUSH_EXTRA_ORIGINS": "https://app.aaiixz.com"
         // SUPER_ADMIN_EMAILS / TRAFFIC_PORT_HEADER: Kelvin ใส่ใน dashboard (ไม่ใส่อีเมลลง repo)
       },
+      // CI ใส่ VOICE_REC → aaiixz-arena-voice (private · APAC) เมื่อแผนสร้าง bucket แล้ว (#arena-voice-r2-ok)
       "r2_buckets": []
     }
   }

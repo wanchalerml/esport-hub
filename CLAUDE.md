@@ -6,7 +6,8 @@ Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare
 
 ## กติกา
 - ตอบไทย สั้น · รายงานกลับแชท "Esport Hub แผน" ผ่าน items หน้างานค้าง (kind "dispatch", to "Esport Hub แผน")
-- **ห้าม** บริการเสียเงิน (ยกเว้น Cloudflare Realtime/TURN ภายในเพดาน $100/เดือนที่ Kelvin อนุมัติ), Workers Paid, R2, Cloudflare Images, ระบบรับเงิน/ขายพรีเมียม, โฆษณา · เงิน/กฎหมาย = Kelvin ตัดสิน · ห้ามลบโปรเจกต์ Netlify `esport-hub-preview`
+- **ห้าม** บริการเสียเงิน (ยกเว้น Cloudflare Realtime/TURN ภายในเพดาน $100/เดือนที่ Kelvin อนุมัติ), Workers Paid, R2 (ยกเว้นข้อเดียวด้านล่าง), Cloudflare Images, ระบบรับเงิน/ขายพรีเมียม, โฆษณา · เงิน/กฎหมาย = Kelvin ตัดสิน · ห้ามลบโปรเจกต์ Netlify `esport-hub-preview`
+- **ข้อยกเว้น R2 (Kelvin 8 ธ.ค. 2569 14:42 #arena-voice-r2-ok)**: เฉพาะไฟล์อัดเสียงวัดคุณภาพผู้ช่วย AI → R2 bucket private `aaiixz-arena-voice` (binding `VOICE_REC`, APAC) · ห้ามเปิด public/r2.dev/custom domain · อ่าน/ลบผ่าน Worker ตรวจสิทธิ์เท่านั้น (`services/voice-recordings.ts`) · อัดได้เฉพาะคนที่แอดมินเชิญ + ยอมรับ + ผู้ใหญ่ · อายุเก็บตามที่ตกลงตอนเชิญ (1–365 วัน) cron ลบ · เพดานรวม ≤ 5 GB (ต่ำกว่าฟรี 10 GB) · ไฟล์/รูปอื่นห้ามใช้ R2 นี้
 - `migrations/` (D1) = source of truth ห้ามแก้ไฟล์ที่ apply แล้ว → เพิ่ม `migrations/000N_<ชื่อ>.sql` + test
 - **ไม่มี RLS**: ทุก query ผ่าน `src/server/authz.ts` + `src/server/services/*` · `src/app/**`, `src/lib/**`, `src/server/router.ts` ห้าม import `@/server/db` หรือเรียก `.prepare/.batch/.exec` (ESLint บังคับ)
 - ข้อความแชทเก็บใน Durable Object `ChatRoom` (SQLite) 1 ตัว/ห้อง · DO ตรวจสิทธิ์กับ D1 ทุกครั้งที่ส่ง/แก้/ลบ
