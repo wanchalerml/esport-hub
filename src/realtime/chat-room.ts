@@ -1441,7 +1441,7 @@ export class ChatRoom extends DurableObject<Env> {
         title: roomTitle ? `${who} · ${roomTitle}` : who,
         body: j.content ?? "",
         url: roomUrl,
-        urgent: room.startsWith("dm:"),
+        urgent: true, // #notify-contract-v2 ข้อ 4: ข้อความ Urgency high TTL 86400
         ttl: 86400,
         site,
       }, budget);

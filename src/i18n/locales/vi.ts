@@ -831,7 +831,7 @@ export const u: UI = {
   changeGame: "Đổi game",
   genreNames: { moba: "MOBA", fps: "Bắn súng / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "Thể thao / Đua xe", strategy: "Chiến thuật", casual: "Giải trí / Mobile", survival: "Sinh tồn / Kinh dị", other: "Khác" },
   back: "Quay lại",
-  pushN: { callFrom: "Cuộc gọi đến từ {name}", videoFrom: "Cuộc gọi video đến từ {name}", missedFrom: "Cuộc gọi nhỡ từ {name}", answered: "Đã trả lời cuộc gọi", answer: "Trả lời", decline: "Từ chối", tap: "Chạm để trả lời" },
+  pushN: { callFrom: "Cuộc gọi đến từ {name}", videoFrom: "Cuộc gọi video đến từ {name}", missedFrom: "Cuộc gọi nhỡ từ {name}", answered: "Đã trả lời cuộc gọi", answer: "Trả lời", decline: "Từ chối", tap: "Chạm để trả lời", test: "Thông báo thử — đã hoạt động" },
   pushCalls: "Thông báo cuộc gọi đến",
   pushMsgs: "Thông báo tin nhắn",
   pushCta: "Bật thông báo để biết cuộc gọi và tin nhắn mới khi đóng ứng dụng hoặc tắt màn hình",

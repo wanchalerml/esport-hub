@@ -380,6 +380,14 @@ on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
 });
 // #esport-discordlike PR-A: แจ้งเตือน push
 on("GET", "/api/push", async (st) => json(await Push.pushStatus(st.ctx)));
+// #notify-contract-v2 ข้อ 2: คีย์สาธารณะ VAPID (ค่าสาธารณะ · ไม่ต้องล็อกอิน) ให้ SW ของแอปสมัครก่อนล็อกอินแชท
+on("GET", "/api/push/key", async (_st, _req, _p, env) => {
+  const keys = Push.pushKeys(env);
+  if (!keys) throw notFound();
+  return new Response(JSON.stringify({ publicKey: keys.publicKey }), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
+});
+// #notify-contract-v2 ข้อ 6: push ทดสอบ 1 อันไปเครื่องนี้ (ล็อกอิน + CSRF ตาม mutation ทั่วไป)
+on("POST", "/api/push/test", async (st, req) => json(await Push.sendTestPush(st.ctx, String((await body<{ endpoint: string }>(req)).endpoint ?? ""))));
 on("POST", "/api/push/subscriptions", async (st, req, _p, env) =>
   json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req), Push.pushOrigin(env, req.headers.get("Origin"), allowedOrigin(env, req)))),
 );

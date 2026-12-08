@@ -761,7 +761,7 @@ export const u: UI = {
   pushUnsupported: "此浏览器不支持通知",
   pushIosInstall: "iPhone/iPad：请先将应用添加到主屏幕（分享 → 添加到主屏幕），再从图标打开",
   pushHideContent: "在锁屏上隐藏消息内容（只显示有新消息）",
-  pushN: { callFrom: "{name} 来电", videoFrom: "{name} 视频来电", missedFrom: "{name} 的未接来电", answered: "已接听", answer: "接听", decline: "拒绝", tap: "点按接听" },
+  pushN: { callFrom: "{name} 来电", videoFrom: "{name} 视频来电", missedFrom: "{name} 的未接来电", answered: "已接听", answer: "接听", decline: "拒绝", tap: "点按接听", test: "测试通知 — 已可正常使用" },
   pushCalls: "来电通知",
   pushMsgs: "消息通知",
   pushCta: "开启通知，在应用关闭或屏幕熄灭时也能收到来电和新消息",

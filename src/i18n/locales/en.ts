@@ -759,7 +759,7 @@ export const u: UI = {
   pushUnsupported: "This browser doesn't support notifications",
   pushIosInstall: "iPhone/iPad: add the app to your Home Screen first (Share → Add to Home Screen), then open it from the app icon",
   pushHideContent: "Hide message text on the lock screen (just say there's a new message)",
-  pushN: { callFrom: "Incoming call from {name}", videoFrom: "Incoming video call from {name}", missedFrom: "Missed call from {name}", answered: "Call answered", answer: "Answer", decline: "Decline", tap: "Tap to answer" },
+  pushN: { callFrom: "Incoming call from {name}", videoFrom: "Incoming video call from {name}", missedFrom: "Missed call from {name}", answered: "Call answered", answer: "Answer", decline: "Decline", tap: "Tap to answer", test: "Test notification — it works" },
   pushCalls: "Incoming call notifications",
   pushMsgs: "Message notifications",
   pushCta: "Turn on notifications to know about calls and new messages when the app is closed or the screen is off",

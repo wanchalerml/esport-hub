@@ -221,7 +221,7 @@ self.addEventListener("push", (e) => {
         }
       }
       // ข้อความ (#esport-app-badge): รวมแจ้งเตือนต่อแชท "(3) …" แทนที่ของเดิม · เลขบนไอคอน +1 ต่อจากค่าที่แอปบอกไว้ล่าสุด
-      if (!d.kind) {
+      if (!d.kind || d.kind === "message") {
         const prev = (await self.registration.getNotifications({ tag: opts.tag })).find((n) => n.data && n.data.count);
         const count = ((prev && prev.data.count) || 0) + 1;
         opts.data.count = count;
@@ -265,7 +265,7 @@ self.addEventListener("message", (e) => {
       const unread = new Set(m.unread || []);
       for (const n of await self.registration.getNotifications()) {
         const kind = n.data && n.data.kind;
-        if (!kind && !unread.has(n.tag)) n.close();
+        if ((!kind || kind === "message") && !unread.has(n.tag)) n.close();
       }
     })(),
   );
