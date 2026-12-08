@@ -37,7 +37,7 @@ export function IncomingCall({ u }: { u: UI }) {
     timeout.current = setTimeout(() => setRing(null), MAX_RING_MS);
   };
   useEffect(() => {
-    if (ring) startRinging(`📞 ${u.incomingCallFrom.replace("{name}", ring.name ?? "?")}`);
+    if (ring) startRinging(u.incomingCallFrom.replace("{name}", ring.name ?? "?"));
     else stopRinging();
     return () => stopRinging();
   }, [ring]); // eslint-disable-line react-hooks/exhaustive-deps

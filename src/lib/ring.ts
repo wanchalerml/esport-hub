@@ -84,6 +84,7 @@ function startFlash(text: string) {
   if (typeof document === "undefined") return;
   stopFlash();
   flashBase = document.title;
+  text = `📞 ${text}`;
   flashText = text;
   let on = false;
   const tick = () => {
