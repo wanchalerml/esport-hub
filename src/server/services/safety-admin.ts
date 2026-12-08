@@ -140,6 +140,25 @@ export async function recordServerError(env: Env, key: string, message: string, 
     // บันทึก error ไม่ได้ก็ปล่อย (ห้ามทำให้คำขอพังเพิ่ม)
   }
 }
+/**
+ * #esport-voice-play-bug: รหัสข้อผิดพลาดจากเครื่องผู้ใช้ (เล่นเสียงไม่ได้ ฯลฯ) → error_daily เดียวกับฝั่งเซิร์ฟเวอร์ (หน้าแอดมินเห็น)
+ * เก็บเฉพาะ รหัส · ชนิดไฟล์ · กลุ่มเครื่อง (android/ios/desktop) — ไม่เก็บ UA เต็ม/IP/ผู้ใช้/เนื้อเสียง
+ */
+export const CLIENT_ERROR_CODES = ["load_expired", "load_http", "load_offline", "media_format", "media_decode", "media_network", "play_blocked", "play_failed"] as const;
+export function deviceGroup(ua: string | null): "android" | "ios" | "desktop" | "other" {
+  if (!ua) return "other";
+  if (/Android/i.test(ua)) return "android";
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && /Mobile\//i.test(ua))) return "ios";
+  return /Windows|Macintosh|Linux|CrOS/i.test(ua) ? "desktop" : "other";
+}
+export async function recordClientError(ctx: Ctx, input: { code?: unknown; ext?: unknown }, ua: string | null): Promise<void> {
+  requireUser(ctx);
+  const code = String(input.code ?? "");
+  const ext = String(input.ext ?? "");
+  if (!(CLIENT_ERROR_CODES as readonly string[]).includes(code)) throw invalid("invalid_input");
+  if (!["", "webm", "ogg", "m4a"].includes(ext)) throw invalid("invalid_input");
+  await recordServerError(ctx.env, `client:voice:${code}:${ext || "-"}:${deviceGroup(ua)}`, "", ctx.now());
+}
 export async function errorSummary(ctx: Ctx) {
   await requireAppAdmin(ctx);
   return all(ctx.db, "SELECT day, key, count, last_message, last_at FROM error_daily WHERE day >= ? ORDER BY day DESC, count DESC LIMIT 100", utcDay(ctx.now() - 13 * 24 * 3600_000));

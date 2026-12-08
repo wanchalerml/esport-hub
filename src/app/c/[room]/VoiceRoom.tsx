@@ -257,6 +257,26 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
         { rid: "l", scaleResolutionDownBy: 2, maxBitrate: c.simulcastLowBitrate },
       ]);
       setCam(true);
+      void navigator.mediaDevices.enumerateDevices().then((d) => setMultiCam(d.filter((x) => x.kind === "videoinput").length > 1)).catch(() => {});
+    } catch (e) {
+      showErr(e instanceof DOMException ? new Error("permission") : e);
+    }
+  }
+
+  // สลับกล้องหน้า/หลัง (#esport-call-cam-share): เปลี่ยน track ใน sender เดิม ไม่ต้อง publish ใหม่
+  const [facing, setFacing] = useState<"user" | "environment">("user");
+  const [multiCam, setMultiCam] = useState(false);
+  async function flipCam() {
+    const v = [...localTracks.current.values()].find((x) => x.kind === "video");
+    if (!v) return;
+    const f = facing === "user" ? "environment" : "user";
+    const c = cfg.current!;
+    try {
+      const t = (await navigator.mediaDevices.getUserMedia({ video: { facingMode: f, width: { ideal: c.camera.width }, height: { ideal: c.camera.height }, frameRate: { max: c.camera.frameRate } } })).getVideoTracks()[0];
+      await v.sender.sender.replaceTrack(t);
+      v.track.stop();
+      v.track = t;
+      setFacing(f);
     } catch (e) {
       showErr(e instanceof DOMException ? new Error("permission") : e);
     }
@@ -332,12 +352,17 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
                 setMuted(!muted);
               }}
             />
-            <IconButton name={cam ? "video-off" : VIDEO_ICON} label={cam ? u.camOff : u.camOn} aria-pressed={cam} onClick={() => void toggleCam()} />
-            {canShareScreen() ? (
-              <IconButton name="monitor-up" label={screen ? u.stopShare : u.shareScreen} aria-pressed={screen} onClick={() => void toggleScreen()} />
-            ) : (
-              <span className="help">{u.screenDesktopOnly}</span>
-            )}
+            <IconButton name={cam ? "video-off" : VIDEO_ICON} label={cam ? u.camOff : u.camOn} aria-pressed={cam} data-testid="call-cam" onClick={() => void toggleCam()} />
+            {cam && multiCam && <IconButton name="camera" label={u.camFlip} data-testid="call-flip" onClick={() => void flipCam()} />}
+            {/* มือถือที่แชร์จอไม่ได้: ปุ่มยังอยู่ กดแล้วบอกชัด (ไม่ซ่อนเงียบ) */}
+            <IconButton
+              name="monitor-up"
+              label={screen ? u.stopShare : u.shareScreen}
+              aria-pressed={screen}
+              data-testid="call-share"
+              data-support={canShareScreen() ? "1" : "0"}
+              onClick={() => (canShareScreen() ? void toggleScreen() : setErr(u.shareUnsupported))}
+            />
             <IconButton name="phone-off" label={u.leaveVoice} variant="danger" onClick={() => void leave(true)} />
           </>
         )}

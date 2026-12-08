@@ -29,7 +29,12 @@ describe("แท็กอารมณ์ (ชุดเดียวกับต�
     expect(splitEmotion("<happy>สวัสดี")).toEqual({ emotion: "happy", text: "สวัสดี" });
     expect(splitEmotion(" < HEART > ขอบคุณ")).toEqual({ emotion: "heart", text: "ขอบคุณ" });
     expect(splitEmotion("ปกติ")).toEqual({ emotion: "neutral", text: "ปกติ" });
-    expect(splitEmotion("<sorry>x").emotion).toBe("neutral"); // ไม่มีแท็กใหม่ฝั่ง Arena
+    // 6 แท็กสุดท้าย (#arena-kool-brain-tags-ok)
+    expect(splitEmotion("<sorry>ตอบไม่ได้")).toEqual({ emotion: "sorry", text: "ตอบไม่ได้" });
+    expect(splitEmotion("<Surprised> ว้าว")).toEqual({ emotion: "surprised", text: "ว้าว" });
+    expect(splitEmotion("<CONFUSED>พูดใหม่ได้ไหม <neutral>")).toEqual({ emotion: "confused", text: "พูดใหม่ได้ไหม " });
+    // แท็กนอกชุด = ไม่รู้จัก (ไม่ตัด · ห้ามเพิ่มเอง)
+    expect(splitEmotion("<angry>x")).toEqual({ emotion: "neutral", text: "<angry>x" });
   });
 });
 

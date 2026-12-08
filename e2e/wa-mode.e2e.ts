@@ -1,4 +1,5 @@
-/** #arena-wa-mode: ?app=superapp = ธีม Arena + หน้าแรกแชทแบบ WhatsApp (DM + กลุ่ม) · ไม่มี ?app = เว็บเดิมทุกอย่าง */
+/** #arena-wa-mode: ?app=superapp = หน้าแรกแชทแบบ WhatsApp (DM + กลุ่ม) · ไม่มี ?app = เว็บเดิมทุกอย่าง
+ * สี: ทั้งสองโหมดใช้ธีม RRevX เดียวกัน (#arena-theme-rrevx-chat) */
 import { readFileSync } from "node:fs";
 import { chromium, expect, test, type Page } from "@playwright/test";
 
@@ -9,12 +10,12 @@ const bg = () => getComputedStyle(document.body).backgroundColor;
 
 for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
   test(`โหมด Super Apps 384px ${locale}`, async ({ browser }) => {
-    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: VIEW, storageState: `${STATE}/nok.json` });
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: VIEW, storageState: `${STATE}/nok.json`, colorScheme: "light" });
     await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
     const page = await ctx.newPage();
     await page.goto("/home?app=superapp");
     await expect(page.locator("html")).toHaveClass(/wa-mode/);
-    expect(await page.evaluate(bg)).toBe("rgb(24, 24, 24)");
+    expect(await page.evaluate(bg)).toBe("rgb(245, 246, 241)"); // ธีม RRevX (#F5F6F1)
     // DM + กลุ่ม เท่านั้น · มีค้นหา + ปุ่มแชทใหม่ · ไม่มีแท็บเซิร์ฟเวอร์/เกม · ไม่มีลิงก์ Premium
     await expect(page.locator('.chatrow[data-kind="dm"]').first()).toBeVisible();
     await expect(page.locator('.chatrow[data-kind="group"]').first()).toBeVisible();
@@ -24,7 +25,7 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
     await expect(page.locator(".tab-servers")).toBeHidden();
     await expect(page.locator(".tab-games")).toBeHidden();
     expect(await page.locator('a[href*="premium" i]').count()).toBe(0);
-    expect(await page.evaluate(() => { const s = getComputedStyle(document.querySelector("a.fab")!); return `${s.backgroundColor} ${s.backgroundImage}`; })).toMatch(/239, 102, 23/);
+    expect(await page.evaluate(() => { const s = getComputedStyle(document.querySelector("a.fab")!); return `${s.backgroundColor} ${s.backgroundImage}`; })).toMatch(/34, 211, 238/); // gradient แบรนด์ RRevX
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     if (locale === "th") await page.screenshot({ path: "docs/review/wa-mode/home-384.png" });
     // ไปหน้าอื่น / รีโหลด = ยังอยู่ในโหมด (จำในแท็บนี้)
@@ -38,7 +39,7 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
   });
 }
 
-test("ไม่มี ?app=superapp = เว็บเดิม (Discord): ห้องเซิร์ฟเวอร์อยู่ในรายการ · แท็บครบ · สีเดิม", async ({ browser }) => {
+test("ไม่มี ?app=superapp = เว็บเดิม (Discord): ห้องเซิร์ฟเวอร์อยู่ในรายการ · แท็บครบ · ธีมเดียวกัน", async ({ browser }) => {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: VIEW, storageState: `${STATE}/nok.json`, colorScheme: "light" });
   const page = await ctx.newPage();
   await page.goto("/home");
@@ -46,7 +47,7 @@ test("ไม่มี ?app=superapp = เว็บเดิม (Discord): ห้
   await expect(page.locator('.chatrow[data-kind="channel"]').first()).toBeVisible();
   await expect(page.locator(".tab-servers")).toBeVisible();
   await expect(page.locator(".tab-games")).toBeVisible();
-  expect(await page.evaluate(bg)).toBe("rgb(246, 247, 251)");
+  expect(await page.evaluate(bg)).toBe("rgb(245, 246, 241)");
   // แท็บใหม่ (ไม่มี sessionStorage) ไม่ติดโหมดจากแท็บอื่น
   const p2 = await ctx.newPage();
   await p2.goto("/home?app=superapp");
