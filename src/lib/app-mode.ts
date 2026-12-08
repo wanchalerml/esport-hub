@@ -38,7 +38,7 @@ var p=location.pathname,lg=q.get("lang");
 if(lg&&${j(LOCALES)}.indexOf(lg)>=0){d.cookie="lang="+lg+";path="+(location.origin===${j(c.shell)}?"/chat":"/")+";max-age=31536000;samesite=lax;secure";q.delete("lang");var qs=q.toString();location.replace(p+(qs?"?"+qs:"")+location.hash);return}
 if(p==="/chat"||p==="/chat/"){location.replace("/chat/home");return}
 if(p==="/chat/login"&&${c.sso ? "true" : "false"}&&!q.get("error")){location.replace("/chat/api/auth/sso/start?next="+encodeURIComponent(q.get("next")||"/chat/home"));return}
-var stub=false;function load(src){var e=d.createElement("script");e.src=src;e.async=true;e.setAttribute("data-tab","chat");e.setAttribute("data-shell",${j(c.shell)});
+var stub=false;function load(src){var e=d.createElement("script");e.src=src;e.async=true;e.setAttribute("data-tab","chat");e.setAttribute("data-chat-base",location.origin+"/chat");e.setAttribute("data-shell",${j(c.shell)});
 e.onerror=fb;e.onload=function(){setTimeout(function(){var v2=window.arenaNav&&window.arenaNav.version>=2;if(!h.classList.contains("has-arena-nav")&&!window.__arenaNav||!v2&&!h.classList.contains("has-arena-top"))fb()},800)};d.head.appendChild(e)}
 function fb(){if(stub)return;stub=true;load(${j(NAV_STUB_SRC)})}
 var go=false;function start(){if(go)return;go=true;load(${j(c.navSrc)})}
