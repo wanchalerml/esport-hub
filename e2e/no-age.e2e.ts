@@ -33,7 +33,7 @@ for (const lang of LOCALES) {
   });
 }
 
-test("ลิงก์เชิญ (ยังไม่ล็อกอิน): บรรทัดยืนยันอายุใต้ปุ่มตอบรับ", async ({ browser, browserName }) => {
+test("ลิงก์เชิญ (ยังไม่ล็อกอิน): ไปหน้า login ทันที (#invite-to-chat) · บรรทัดยืนยันอายุใต้ปุ่ม login", async ({ browser, browserName }) => {
   const owner = await browser.newContext({ ignoreHTTPSErrors: true, storageState: ".e2e/state/invowner.json" });
   const token = (await (await owner.request.get(`${BASE}/chat/api/friends`)).json()).link.token as string;
   await owner.close();
@@ -41,12 +41,9 @@ test("ลิงก์เชิญ (ยังไม่ล็อกอิน): บ
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
   const page = await ctx.newPage();
   await page.goto(`${BASE}/chat/f/${token}`);
-  await expect(page.getByTestId("invite-accept")).toBeVisible();
+  await page.waitForURL((u) => u.pathname === "/chat/login");
   await expect(page.getByTestId("age-line")).toContainText("13");
   await page.screenshot({ path: `docs/review/no-age/invite-th-384-${browserName}.png` });
-  await page.getByTestId("invite-accept").click();
-  await page.waitForURL((u) => u.pathname === "/chat/login");
-  await expect(page.getByTestId("age-line")).toBeVisible();
   await ctx.close();
 });
 
