@@ -581,7 +581,12 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 @keyframes rb-back { 0%, 100% { transform: translateY(0) scale(1); } 25%, 60% { transform: translateY(-2%) scale(.95); } }
 @keyframes rb-pop { from { transform: scale(.6); } to { transform: scale(1); } }
 @keyframes rb-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4%); } }
-@media (prefers-reduced-motion: reduce) { .robot *, .robot { animation: none !important; } }
+/* หัวหุ่นหน้าตรง (#esport-ai-robot-face): ว่าง = กะพริบจังหวะสุ่ม (JS ใส่ data-blinking) แทนจังหวะคงที่ · หัวขยับจากคอ */
+.robot-face .rb-blink { animation: none; transition: transform .07s; }
+.robot-face .rb-face-eyes[data-blinking] .rb-eyes { transform: scaleY(.1); }
+.robot-face .rb-all { transform-origin: 50% 92%; }
+.robot-face[data-gesture="wave"] .rb-all { animation: rb-hop .5s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .robot *, .robot { animation: none !important; transition: none !important; } .robot-face .rb-face-eyes[data-blinking] .rb-eyes { transform: none; } }
 
 /* แชทแอดมิน AI */
 .support-hero { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 8px 0 4px; }
@@ -598,7 +603,21 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .ai-chip { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 6px; background: #1F5BFF; color: #fff; }
 .support-room { display: flex; flex-direction: column; height: calc(var(--vvh, 100dvh) - 150px); min-height: 360px; margin: -8px -16px 0; }
 @media (min-width: 1024px) { .support-room { height: calc(var(--vvh, 100dvh) - 90px); } }
-.support-room .msgs { gap: 2px; }
+/* #esport-ai-robot-face: ให้ flex แบ่งความสูงจริง (เดิมเดา -150px → ฟอนต์/หัวต่างเครื่องสูงขึ้นไม่กี่ px = ทั้งหน้าเลื่อนได้ หัวขยับ) */
+@supports selector(:has(a)) {
+  .app:has(.support-room) { height: var(--vvh, 100dvh); min-height: 0; }
+  .app:has(.support-room) .app-main { display: flex; flex-direction: column; min-height: 0; }
+  .app:has(.support-room) .support-room { flex: 1; height: auto; }
+}
+.support-room .msgs { gap: 2px; flex: 1; min-height: 0; }
+/* หัวหุ่นติดบนสุดของห้องแชทผู้ช่วย (นอกส่วนที่เลื่อน) · แชทพิมพ์ ~22% จอ · คุยสด ~32% จอ */
+.support-face { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 16px 6px; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); background: radial-gradient(ellipse at 50% 40%, rgba(31,91,255,.10), transparent 70%); }
+.support-face .robot-face { height: clamp(120px, 22vh, 190px); width: auto; transition: height .25s ease; }
+.support-face[data-voice] .robot-face { height: clamp(150px, 32vh, 280px); }
+.support-face-line { margin: 0; display: flex; gap: 6px; align-items: center; justify-content: center; max-width: 100%; white-space: nowrap; overflow: hidden; font-size: 12px; }
+.support-face-line .help { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.support-hello { text-align: center; padding: 8px 0; }
+@media (prefers-reduced-motion: reduce) { .support-face .robot-face { transition: none; } }
 .support-room .composer textarea { flex: 1; resize: none; min-height: 40px; }
 .eye-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
 .eye-grid figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
@@ -657,6 +676,7 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .asst-call-top .badge { background: rgba(255,255,255,.14); color: #fff; border-color: transparent; }
 .asst-call-robot { flex: 1; display: grid; place-items: center; min-height: 0; }
 .asst-call-robot .robot-full { max-height: 52vh; width: auto; }
+.asst-call-robot .robot-face { height: min(40vh, 340px); width: auto; filter: drop-shadow(0 10px 30px rgba(31,91,255,.25)); }
 .asst-call-self { position: absolute; right: 14px; top: 64px; width: 96px; height: 128px; object-fit: cover; border-radius: 14px; border: 2px solid rgba(255,255,255,.7); background: #000; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
 .asst-call-note { margin: 0; font-size: 13px; text-align: center; color: rgba(255,255,255,.8); max-width: 420px; }
 .asst-call .err { color: #ffb4b4; margin: 0; text-align: center; }

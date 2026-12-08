@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
-import { emotionEye, emotionGesture, eyeFor, RobotFull, type Emotion, type Gesture } from "@/components/RobotAvatar";
+import { emotionEye, emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
+import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
 import { useVoiceChat } from "./useVoiceChat";
 import { SpeakerButton } from "@/components/SpeakerButton";
@@ -167,7 +168,7 @@ export function AssistantCall(props: {
         {voice.active && <span className="badge" data-testid="call-phase" data-phase={voice.phase}>{u.sup.voice[voice.phase as Exclude<typeof voice.phase, "off">]}</span>}
       </div>
       <div className="asst-call-robot">
-        <RobotFull mode={eye} gesture={gesture} size={230} label={name} level={voice.phase === "speaking" ? voice.level : undefined} />
+        <RobotFace mode={eye} gesture={gesture} height={300} label={name} level={voice.phase === "speaking" ? voice.level : undefined} />
       </div>
       <video ref={video} className="asst-call-self" playsInline muted hidden={!cam} aria-label={c.self} data-testid="call-self" style={{ transform: facing === "user" ? "scaleX(-1)" : undefined }} />
       <p className="asst-call-note" data-testid="call-note">

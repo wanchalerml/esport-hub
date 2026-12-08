@@ -1,4 +1,5 @@
 import { EMOTIONS, EYE_MODES, RobotFull, RobotHead, emotionEye, emotionGesture, type Gesture } from "@/components/RobotAvatar";
+import { RobotFace } from "@/components/RobotFace";
 
 const GESTURES: Exclude<Gesture, null>[] = ["breathe", "tilt", "nod", "shake", "wave", "bow", "back"];
 
@@ -24,6 +25,15 @@ export function EyeGallery() {
         {EYE_MODES.map((m) => (
           <figure key={m} data-eye={m}>
             <RobotHead size={72} mode={m} />
+            <figcaption>{m}</figcaption>
+          </figure>
+        ))}
+      </section>
+      {/* หัวหุ่นหน้าตรง (#esport-ai-robot-face) ทุกโหมดตา */}
+      <section className="eye-grid" data-testid="face-grid">
+        {EYE_MODES.map((m) => (
+          <figure key={m} data-face={m}>
+            <RobotFace height={120} mode={m} gesture={null} />
             <figcaption>{m}</figcaption>
           </figure>
         ))}
