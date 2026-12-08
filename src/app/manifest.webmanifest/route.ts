@@ -17,6 +17,8 @@ export async function GET() {
     display: "standalone",
     background_color: "#0A1020",
     theme_color: "#0A1020",
+    // #arena-share-target: แชร์ลิงก์จากแอปอื่นเข้า Arena (Android/Chrome ที่ติดตั้ง PWA) → /share ตรวจ allowlist เอง
+    share_target: { action: "/share", method: "GET", params: { title: "title", text: "text", url: "url" } },
     icons: [
       { src: "/chat/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/chat/icons/icon-512.png", sizes: "512x512", type: "image/png" },

@@ -260,7 +260,8 @@ test("nav.js ของจริง v2 (หัว+แถบ) → ไม่โห�
   expect((await rect(page, '[data-testid="wa-toptabs"]')).top).toBeGreaterThanOrEqual(56 - 0.5);
   await page.goto(`/c/${encodeURIComponent(data().dm)}`);
   await expect(page.locator("#shell-real-top")).toBeHidden();
-  expect((await rect(page, ".chat .app-top")).top).toBe(0);
+  // WebKit: padding ของ body ตามคลาส arena-top-hide หลัง hydrate — รอให้นิ่ง
+  await expect.poll(async () => (await rect(page, ".chat .app-top")).top, { timeout: 8_000 }).toBe(0);
   await ctx.close();
 });
 
