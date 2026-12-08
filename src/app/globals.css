@@ -114,13 +114,18 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .call-status { position: absolute; bottom: 120px; left: 0; right: 0; text-align: center; z-index: 2; font-size: 14px;
   text-shadow: 0 1px 2px #000; }
 .call-actions { position: absolute; bottom: calc(32px + env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; flex-wrap: wrap;
-  justify-content: center; gap: 10px; z-index: 2; padding: 0 8px; }
+  justify-content: center; gap: 8px; z-index: 2; padding: 0 8px; }
 /* ลำโพง · ปิดไมค์ · กล้อง · วางสาย — ไอคอนบน ป้ายล่าง ให้ 4 ปุ่มพอดีจอ 360–384px (#esport-call-speaker) */
-.call-btn { min-width: 72px; min-height: 64px; border-radius: 20px; border: 0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
-  background: rgba(255,255,255,.18); color: #fff; padding: 6px 10px; }
+.call-btn { min-width: 64px; min-height: 64px; border-radius: 20px; border: 0; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  background: rgba(255,255,255,.18); color: #fff; padding: 6px 6px; }
+.call-btn:disabled { opacity: .45; cursor: not-allowed; }
 .call-btn.on { background: #fff; color: #0b0d12; }
 .call-btn-sub { display: block; font-size: 11px; font-weight: 500; opacity: .8; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.call-btn-more { min-width: 48px; padding: 6px; }
+/* สลับกล้องหน้า/หลัง: มุมภาพตัวเอง (#esport-call-cam-share) */
+.call-flip { position: absolute; right: 16px; top: 100px; z-index: 3; width: 44px; height: 44px; border-radius: 999px; border: 0;
+  background: rgba(0,0,0,.55); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.call-hint { margin: 0 16px; max-width: 360px; padding: 8px 12px; border-radius: 12px; background: rgba(0,0,0,.7); color: #fff;
+  font-size: 13px; text-align: center; }
 /* สถานะ + ปุ่มอยู่กองเดียวกันที่ล่างจอ: ปุ่มขึ้น 2 แถว (จอแคบ) แล้วสถานะไม่ทับ */
 .call-bottom { position: absolute; left: 0; right: 0; bottom: calc(32px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .call-bottom .call-status, .call-bottom .call-actions { position: static; }

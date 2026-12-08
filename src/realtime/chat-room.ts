@@ -1046,6 +1046,13 @@ export class ChatRoom extends DurableObject<Env> {
       if (raw.view === "on" || raw.view === "off") data.view = raw.view;
       if (raw.cam === "on" || raw.cam === "off") data.cam = raw.cam;
       if (!data.sdp && data.candidate === undefined && !data.view && !data.cam) return;
+      // โทรเสียงแล้วเปิดกล้อง/แชร์จอกลางสาย (#esport-call-cam-share): SDP ใหม่มี m=video → อัปเกรดเป็นสายวิดีโอ
+      // ถ้ายังไม่ถึงเพดานงบวันนี้ · ถึงแล้ว = ยังปิด m=video เหมือนเดิม (relay/ผู้เยาว์ ยังบังคับ TURN ตามเดิม)
+      // (สายผู้ใหญ่ก็ตั้ง video=true เพื่อให้มิเตอร์ข้อมูลนับเพดานบิตเรตของวิดีโอ)
+      if (!c.video && data.sdp?.sdp && /^m=video [1-9]/m.test(String(data.sdp.sdp)) && !(c.relay && (await isVideoCapped(this.env)))) {
+        c.video = true;
+        this.setCall({ ...c, video: true });
+      }
       if (c.relay) {
         // บังคับฝั่ง server: client ที่ถูกแก้ส่ง host/srflx มาก็ถูกทิ้ง
         if (data.candidate?.candidate && !isRelayCandidate(data.candidate.candidate)) return;
