@@ -8,6 +8,7 @@ import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
+import { shareCard } from "@/lib/share";
 import { loadQueue, loadRoom, saveQueue, saveRoom } from "@/lib/local-store";
 import type { Message, ServerMsg } from "@/realtime/protocol";
 import type { RoomInfo } from "@/server/services/directory";
@@ -93,6 +94,9 @@ const mediaSrc = (key: string, capability: boolean) => (capability ? `/chat/m/${
 /** ข้อความ + ลิงก์ (ผ่านหน้าเตือน /out) · วัยรุ่น: ลิงก์จากคนนอก trusted ถูกซ่อน */
 function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hiddenText: string }) {
   const parts = text.split(LINK_RE);
+  // #arena-share-target: การ์ดตัวอย่างสำหรับลิงก์แรกที่มาจากเว็บในเครือ (SHARE_SITES) เท่านั้น
+  const first = parts.find((p, i) => i % 2 === 1 && shareCard(p));
+  const card = first ? { href: first, ...shareCard(first)! } : null;
   return (
     <div className="text">
       {parts.map((p, i) =>
@@ -105,6 +109,15 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
         ) : (
           <span key={i}>{p}</span>
         ),
+      )}
+      {!hide && card && (
+        <a className="link-card" href={`/out?url=${encodeURIComponent(card.href)}`} rel="noopener noreferrer nofollow" data-testid="link-card">
+          <img src="/icons/icon-48.png" alt="" width={36} height={36} />
+          <span className="link-card-body">
+            <strong>{card.site}</strong>
+            <span className="help">{card.label}</span>
+          </span>
+        </a>
       )}
     </div>
   );
