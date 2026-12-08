@@ -358,6 +358,7 @@ export const u: UI = {
   noMatches: "결과 없음",
   navChats: "채팅",
   navFriends: "친구",
+  chatSections: "채팅 메뉴",
   chatSearch: "채팅 검색",
   newChat: "새 채팅",
   noChatsTitle: "아직 채팅이 없어요",

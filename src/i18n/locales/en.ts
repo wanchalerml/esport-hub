@@ -356,6 +356,7 @@ export const u: UI = {
   noMatches: "No matches",
   navChats: "Chats",
   navFriends: "Friends",
+  chatSections: "Chat sections",
   chatSearch: "Search chats",
   newChat: "New chat",
   noChatsTitle: "No chats yet",

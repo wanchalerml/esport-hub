@@ -11,6 +11,7 @@ import { useVoiceChat } from "./useVoiceChat";
 import { ackMediaNotice, kindOf, shrinkImage, uploadMedia, type Uploaded } from "./media";
 import { CALL_EVENT } from "./AssistantHeader";
 import { AssistantCall } from "./AssistantCall";
+import { hideArenaNav } from "@/lib/arena-nav-hide";
 
 type Attachment = { id: string; kind: "image" | "frame" | "pdf" | "text"; name: string; pages: number | null; url: string | null };
 type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number };
@@ -64,6 +65,8 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   useHub((ev) => {
     if (ev.t === "support" || ev.t === "resync") void reload();
   });
+  // #arena-nav-chat: ห้องคุยกับผู้ช่วย = ห้องแชท → ซ่อนแถบล่าง Super Apps (ช่องพิมพ์ล่างสุด)
+  useEffect(() => hideArenaNav(), []);
   useEffect(() => {
     void api("/api/support/read", { method: "POST" }).catch(() => {});
   }, [data.messages.length]);

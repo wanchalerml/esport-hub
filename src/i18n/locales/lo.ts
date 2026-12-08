@@ -358,6 +358,7 @@ export const u: UI = {
   noMatches: "ບໍ່ພົບ",
   navChats: "ແຊັດ",
   navFriends: "ໝູ່",
+  chatSections: "ສ່ວນຂອງແຊັດ",
   chatSearch: "ຊອກຫາແຊັດ",
   newChat: "ແຊັດໃໝ່",
   noChatsTitle: "ຍັງບໍ່ມີແຊັດ",
