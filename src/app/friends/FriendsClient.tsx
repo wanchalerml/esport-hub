@@ -8,6 +8,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { withBase } from "@/lib/base-path";
+import { decodeFile, inviteToken, makeDecoder } from "@/lib/qr-scan";
 
 type Person = { id: string; username: string | null; display_name: string | null; avatar_url: string | null };
 type Req = Person & { request_id: string; created_at: number };
@@ -29,6 +30,8 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const url = `${origin}/chat/f/${data.link.token}`;
   const errText = (e: unknown) => {
@@ -62,37 +65,88 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
     }
   };
 
-  // สแกน QR ในเว็บ (BarcodeDetector) · ไม่รองรับ = ใช้แอปกล้อง (QR เป็นลิงก์ปกติ)
+  // สแกน QR ในแอป (#qr-scan-ios): BarcodeDetector ถ้ามี · ไม่งั้น jsQR (iPhone/Safari) · รับเฉพาะลิงก์เชิญของเรา → เข้า /f/<token> (#69 เพิ่มเพื่อนอัตโนมัติ)
+  const stopScan = () => {
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
+    if (video.current) video.current.srcObject = null;
+    setScanning(false);
+  };
+  const handleCodes = (codes: string[]): boolean => {
+    if (!codes.length) return false;
+    const token = codes.map((c) => inviteToken(c, location.origin)).find(Boolean);
+    if (!token) {
+      setScanNote(u.scanNotInvite);
+      return false;
+    }
+    stopScan();
+    window.location.href = withBase(`/f/${token}`);
+    return true;
+  };
   const startScan = async () => {
     setScanNote(null);
-    const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> } }).BarcodeDetector;
-    if (!BD || !navigator.mediaDevices?.getUserMedia) return setScanNote(u.scanHint);
+    if (!navigator.mediaDevices?.getUserMedia) return setScanNote(u.scanHint);
+    let s: MediaStream;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      setScanning(true);
-      const det = new BD({ formats: ["qr_code"] });
-      requestAnimationFrame(async function loop() {
-        const v = video.current;
-        if (!v) return stream.getTracks().forEach((t) => t.stop());
-        if (!v.srcObject) {
-          v.srcObject = stream;
-          await v.play().catch(() => {});
-        }
-        const codes = await det.detect(v).catch(() => []);
-        const hit = codes.map((c) => c.rawValue).find((x) => /\/f\/[A-Za-z0-9_-]{16,64}$/.test(x));
-        if (hit) {
-          stream.getTracks().forEach((t) => t.stop());
-          setScanning(false);
-          window.location.href = withBase(new URL(hit).pathname);
-          return;
-        }
-        if (video.current) requestAnimationFrame(loop);
-        else stream.getTracks().forEach((t) => t.stop());
-      });
-    } catch {
-      setScanNote(u.scanHint);
+      s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    } catch (e) {
+      const n = e instanceof DOMException ? e.name : "";
+      return setScanNote(n === "NotFoundError" || n === "OverconstrainedError" ? u.scanNoCamera : n === "NotAllowedError" || n === "SecurityError" ? u.scanBlocked : u.scanHint);
     }
+    stream.current = s;
+    setScanning(true);
+    const decode = await makeDecoder().catch(() => null);
+    if (!decode) {
+      stopScan();
+      return setScanNote(u.scanHint);
+    }
+    let last = "";
+    const loop = async () => {
+      const v = video.current;
+      if (stream.current !== s) return; // หยุดแล้ว/เริ่มใหม่
+      if (!v) return void requestAnimationFrame(loop);
+      if (v.srcObject !== s) {
+        v.srcObject = s;
+        await v.play().catch(() => {});
+      }
+      if (v.readyState >= 2) {
+        const codes = await decode(v).catch(() => [] as string[]);
+        // QR เดิมที่ไม่ใช่ลิงก์เชิญ = ไม่ต้องเตือนซ้ำทุกเฟรม
+        if (codes.length && codes.join() !== last) {
+          last = codes.join();
+          if (handleCodes(codes)) return;
+        }
+      }
+      setTimeout(() => requestAnimationFrame(loop), 120);
+    };
+    requestAnimationFrame(loop);
   };
+  const pickImage = async (file: File | undefined) => {
+    if (!file) return;
+    stopScan();
+    setScanNote(null);
+    const codes = await decodeFile(file).catch(() => [] as string[]);
+    if (!codes.length) return setScanNote(u.scanNoQr);
+    handleCodes(codes);
+  };
+  // เปิดกล้องแล้วเลื่อนให้เห็นกรอบสแกน (อยู่ใต้ QR ของฉัน)
+  useEffect(() => {
+    if (scanning) video.current?.closest(".scanbox")?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [scanning]);
+    // ออกจากหน้า/ซ่อนแอป = ปิดกล้องเสมอ
+  useEffect(() => {
+    const off = () => {
+      if (document.visibilityState === "hidden") stopScan();
+    };
+    document.addEventListener("visibilitychange", off);
+    window.addEventListener("pagehide", stopScan);
+    return () => {
+      document.removeEventListener("visibilitychange", off);
+      window.removeEventListener("pagehide", stopScan);
+      stream.current?.getTracks().forEach((t) => t.stop());
+      stream.current = null;
+    };
+  }, []);
 
   // จากปุ่มแชทใหม่โหมด Super Apps: ?do=scan เปิดกล้องสแกน · ?do=search โฟกัสช่องค้น
   useEffect(() => {
@@ -159,14 +213,29 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
       {/* สแกน + ค้นหา */}
       <section className="card stack">
         {scanning ? (
-          <div className="scanbox stack">
-            <video ref={video} playsInline muted />
-            <button className="btn" onClick={() => setScanning(false)}>{u.stopScan}</button>
+          <div className="scanbox stack" data-testid="scanbox">
+            <video ref={video} playsInline muted autoPlay data-testid="scan-video" />
+            <p className="help" style={{ margin: 0 }}>{u.scanAim}</p>
+            <button className="btn" onClick={stopScan} data-testid="scan-stop">{u.stopScan}</button>
           </div>
         ) : (
-          <button className="btn" onClick={startScan}><Icon name="scan-qr-code" size={20} /> {u.scanQr}</button>
+          <button className="btn" onClick={startScan} data-testid="scan-btn"><Icon name="scan-qr-code" size={20} /> {u.scanQr}</button>
         )}
-        {scanNote && <p className="help" style={{ margin: 0 }}>{scanNote}</p>}
+        <button className="btn-sm" onClick={() => picker.current?.click()} data-testid="scan-pick">
+          <Icon name="image-plus" size={18} /> {u.scanPick}
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          accept="image/*"
+          hidden
+          data-testid="scan-file"
+          onChange={(e) => {
+            void pickImage(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        {scanNote && <p className="help" style={{ margin: 0 }} role="status" data-testid="scan-note">{scanNote}</p>}
         <input ref={searchBox} className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u.searchUsername} aria-label={u.searchUsername} autoCapitalize="none" />
         {teen && <p className="help" style={{ margin: 0 }}>{u.teenFriendNote}</p>}
         {found && found.length === 0 && <p className="help" style={{ margin: 0 }}>{u.noMatches}</p>}
