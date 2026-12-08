@@ -1,19 +1,27 @@
 /*
- * แถบล่าง Arena Super Apps — stub ของแชท ตามสัญญา #arena-nav v1 (#arena-nav-chat · Kelvin 8 ธ.ค. 2569)
- * ใช้เฉพาะเมื่อโหลด <shell>/_shell/nav.js ของจริงไม่ได้ (ยังไม่ขึ้น/ออฟไลน์) · ของจริงมาเมื่อไหร่ ตัวนี้ไม่ถูกโหลด
- * สัญญา: 5 แท็บ หน้าหลัก · แชท · เรียกรถ · ส่งของ · ฉัน · html.has-arena-nav + --arena-nav-h
- *        ซ่อนเมื่อ html.arena-nav-hide หรือคีย์บอร์ดเปิด (--arena-nav-h = 0px) · [data-arena-logo] → หน้าหลัก shell
+ * หัวบน + แถบล่าง Arena Super Apps — stub ของแชท ตามสัญญา nav.js v2 (#arena-nav-chat · #arena-top-chat · Kelvin 8 ธ.ค. 2569)
+ * โหลดเมื่อ <shell>/_shell/nav.js ของจริงโหลดไม่ได้ หรือยังวาดไม่ครบ (v1 มีแค่แถบล่าง) → วาดเฉพาะส่วนที่ขาด
+ * สัญญา v1: แถบล่าง #arena-nav 5 แท็บ หน้าหลัก · แชท · เรียกรถ · ส่งของ · ฉัน · html.has-arena-nav + --arena-nav-h
+ *          ซ่อนเมื่อ html.arena-nav-hide หรือคีย์บอร์ดเปิด (--arena-nav-h = 0px) · [data-arena-logo] → หน้าหลัก shell
+ * สัญญา v2: หัวบน #arena-top 56px + safe-area (โลโก้ A + Arena → หน้าหลัก · ตัวเลือกภาษา · ช่อง [data-arena-top-action] 1 ปุ่ม)
+ *          html.has-arena-top + --arena-top-h · ซ่อนเมื่อ html.arena-top-hide (สัญญา v2 แยกจาก arena-nav-hide · ห้องแชท/จอสายตั้งทั้งสอง)
+ *          เปลี่ยนภาษา → event "arena-lang" {detail:{lang}} บน document (หน้าเรียก preventDefault แล้วจัดการเอง ไม่งั้นเติม ?lang= แล้วโหลดใหม่)
+ *          html[data-arena-nav-aware] = หน้าเว้นที่ให้หัว/แถบเอง → ไม่เติม padding ให้ body
  */
 (function () {
   var d = document, h = d.documentElement;
-  if (h.classList.contains("has-arena-nav") || d.getElementById("arena-nav")) return;
+  var needNav = !h.classList.contains("has-arena-nav") && !d.getElementById("arena-nav");
+  var needTop = !h.classList.contains("has-arena-top") && !d.getElementById("arena-top");
+  if (!needNav && !needTop) return;
+  var aware = h.hasAttribute("data-arena-nav-aware");
   var me = d.currentScript;
   var shell = (me && me.getAttribute("data-shell")) || h.getAttribute("data-arena-shell") || "https://app.aaiixz.com";
   var active = (me && me.getAttribute("data-tab")) || h.getAttribute("data-arena-tab") || "home";
   var th = /^th/i.test(h.lang || "");
   var L = th
-    ? { home: "หน้าหลัก", chat: "แชท", ride: "เรียกรถ", send: "ส่งของ", me: "ฉัน", nav: "เมนู Super Apps" }
-    : { home: "Home", chat: "Chat", ride: "Ride", send: "Delivery", me: "Me", nav: "Super Apps menu" };
+    ? { home: "หน้าหลัก", chat: "แชท", ride: "เรียกรถ", send: "ส่งของ", me: "ฉัน", nav: "เมนู Super Apps", top: "Arena Super Apps", lang: "ภาษา", logo: "Arena หน้าหลัก" }
+    : { home: "Home", chat: "Chat", ride: "Ride", send: "Delivery", me: "Me", nav: "Super Apps menu", top: "Arena Super Apps", lang: "Language", logo: "Arena home" };
+  var LANGS = [["th", "ไทย"], ["en", "English"], ["zh-Hans", "简体中文"], ["ko", "한국어"], ["lo", "ລາວ"], ["vi", "Tiếng Việt"]];
   var ICON = {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
@@ -31,7 +39,7 @@
   var H = 64;
   var st = d.createElement("style");
   st.textContent =
-    "#arena-nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:space-around;background:#0A1020;" +
+    "#arena-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;background:#0A1020;" +
     "border-top:1px solid rgba(255,255,255,.14);padding:4px max(0px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left));" +
     "font:12px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif}" +
     "#arena-nav a{flex:1;max-width:120px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#C9D2E3;text-decoration:none;border-radius:12px}" +
@@ -39,7 +47,18 @@
     "#arena-nav a:focus-visible{outline:2px solid #22D3EE;outline-offset:-2px}" +
     "#arena-nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}" +
     "html.arena-nav-hide #arena-nav,html.arena-kb #arena-nav{display:none}" +
-    "@media (max-height:500px) and (orientation:landscape){#arena-nav a{flex-direction:row;min-height:40px;gap:6px}}";
+    "@media (max-height:500px) and (orientation:landscape){#arena-nav a{flex-direction:row;min-height:40px;gap:6px}}" +
+    "#arena-top{position:fixed;left:0;right:0;top:0;z-index:30;box-sizing:border-box;height:calc(56px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;" +
+    "padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:#0A1020;color:#fff;border-bottom:1px solid rgba(255,255,255,.14);" +
+    "font:15px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif}" +
+    "#arena-top .at-logo{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding-right:6px;color:#fff;text-decoration:none;font-weight:800;font-size:17px;border-radius:10px}" +
+    "#arena-top .at-logo img{width:32px;height:32px;border-radius:8px;flex:none}" +
+    "#arena-top .at-sp{flex:1;min-width:0}" +
+    "#arena-top [data-arena-top-action]{display:inline-flex;align-items:center}" +
+    "#arena-top select{min-height:36px;max-width:42vw;background:#16203A;color:#fff;border:1px solid rgba(255,255,255,.24);border-radius:10px;padding:4px 8px;font:inherit;font-size:14px}" +
+    "#arena-top a:focus-visible,#arena-top select:focus-visible{outline:2px solid #22D3EE;outline-offset:2px}" +
+    "html.arena-top-hide #arena-top{display:none}" +
+    (aware ? "" : "html.has-arena-top body{padding-top:var(--arena-top-h,0px)}html.has-arena-nav body{padding-bottom:var(--arena-nav-h,0px)}");
   d.head.appendChild(st);
   var nav = d.createElement("nav");
   nav.id = "arena-nav";
@@ -53,16 +72,61 @@
     a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[t[0]] + "</svg><span>" + L[t[0]] + "</span>";
     nav.appendChild(a);
   });
+  var top = d.createElement("header");
+  top.id = "arena-top";
+  top.setAttribute("aria-label", L.top);
+  top.setAttribute("data-testid", "arena-top");
+  var logo = d.createElement("a");
+  logo.className = "at-logo";
+  logo.href = shell + "/";
+  logo.setAttribute("data-arena-logo", "");
+  logo.setAttribute("aria-label", L.logo);
+  logo.innerHTML = '<img src="/icons/arena-icon.svg" alt="" width="32" height="32"><span>Arena</span>';
+  var sp = d.createElement("span");
+  sp.className = "at-sp";
+  var slot = d.createElement("span");
+  slot.setAttribute("data-arena-top-action", "");
+  var sel = d.createElement("select");
+  sel.setAttribute("aria-label", L.lang);
+  sel.setAttribute("data-testid", "arena-top-lang");
+  var cur = h.lang || "th";
+  LANGS.forEach(function (l) {
+    var o = d.createElement("option");
+    o.value = l[0];
+    o.lang = l[0];
+    o.textContent = l[1];
+    if (l[0] === cur) o.selected = true;
+    sel.appendChild(o);
+  });
+  sel.addEventListener("change", function () {
+    var ev = new CustomEvent("arena-lang", { detail: { lang: sel.value }, cancelable: true });
+    if (d.dispatchEvent(ev)) {
+      var u = new URL(location.href);
+      u.searchParams.set("lang", sel.value);
+      location.href = u.toString();
+    }
+  });
+  top.appendChild(logo);
+  top.appendChild(sp);
+  top.appendChild(slot);
+  top.appendChild(sel);
   var kb = false;
   function size() {
-    var hidden = h.classList.contains("arena-nav-hide") || kb;
-    var px = hidden ? 0 : nav.getBoundingClientRect().height || H;
-    h.style.setProperty("--arena-nav-h", px + "px");
+    var hide = h.classList.contains("arena-nav-hide"), hideTop = h.classList.contains("arena-top-hide");
+    if (needNav) h.style.setProperty("--arena-nav-h", (hide || kb ? 0 : nav.getBoundingClientRect().height || H) + "px");
+    if (needTop) h.style.setProperty("--arena-top-h", (hideTop ? 0 : top.getBoundingClientRect().height || 56) + "px");
   }
   function mount() {
-    d.body.appendChild(nav);
-    h.classList.add("has-arena-nav");
+    if (needTop) {
+      d.body.insertBefore(top, d.body.firstChild);
+      h.classList.add("has-arena-top");
+    }
+    if (needNav) {
+      d.body.appendChild(nav);
+      h.classList.add("has-arena-nav");
+    }
     size();
+    d.dispatchEvent(new CustomEvent("arena-nav-ready"));
   }
   if (d.body) mount();
   else d.addEventListener("DOMContentLoaded", mount);

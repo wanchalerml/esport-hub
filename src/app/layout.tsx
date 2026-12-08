@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { NavTracker } from "@/components/BackLink";
 import { RegisterSW } from "@/components/RegisterSW";
 import { InAppBanner } from "@/components/InAppBanner";
+import { ArenaLangBridge } from "@/components/ArenaLangBridge";
 import { OPEN_EXTERNAL_SCRIPT } from "@/lib/in-app";
 import { appModeScript } from "@/lib/app-mode";
 import { navConfig } from "@/lib/shell-nav";
@@ -68,6 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <RegisterSW newVersion={u.newVersion} reloadNow={u.reloadNow} />
         <NavTracker />
         <InAppBanner l={u.inApp} />
+        <ArenaLangBridge />
       </body>
     </html>
   );

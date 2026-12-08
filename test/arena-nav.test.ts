@@ -35,6 +35,10 @@ describe("#arena-nav-chat", () => {
     expect(on).toContain('!q.get("error")');
     expect(on).toContain('p==="/login"&&true');
     expect(appModeScript({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", sso: false })).toContain('p==="/login"&&false');
+    // #arena-top-chat: v2 — บอก nav.js ว่าหน้าเว้นที่เอง · ของจริงยังไม่วาดหัวบน → stub เติม · ?lang= จาก shell
+    expect(on).toContain('h.setAttribute("data-arena-nav-aware","")');
+    expect(on).toContain('!h.classList.contains("has-arena-top")');
+    expect(on).toContain('["th","en","zh-Hans","ko","lo","vi"].indexOf(lg)');
     // ใช้ได้เป็น JS จริง (ไม่พังทั้งหน้า)
     expect(() => new Function(on)).not.toThrow();
   });
