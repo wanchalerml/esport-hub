@@ -772,3 +772,15 @@ html.wa-mode .wa-toptabs { justify-content: center; }
   .install-banner .grow { flex: 1 1 0; line-height: 1.45; align-self: center; }
   .install-banner .btn-sm.primary { order: 3; flex: 1 0 100%; white-space: normal; min-height: 44px; }
 }
+
+/* #screen-share-desktop-only: มือถือแชร์จอไม่ได้ = ปุ่มจาง (กดได้ เพื่อบอกว่าแชร์จากคอมพิวเตอร์) */
+[data-testid="call-share"][data-support="0"] { opacity: .45; }
+/* ดูจอที่แชร์/ภาพอีกฝั่ง เต็มจอ + ซูม */
+.screen-viewer { position: fixed; inset: 0; z-index: 1000; background: #000; overflow: hidden; touch-action: none; user-select: none;
+  display: flex; align-items: center; justify-content: center; }
+.screen-viewer video { width: 100%; height: 100%; object-fit: contain; transform-origin: center; will-change: transform; }
+.screen-viewer-bar { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px; background: linear-gradient(rgba(0, 0, 0, .6), transparent); color: #fff; }
+.screen-viewer-bar .help { color: rgba(255, 255, 255, .8); }
+.screen-viewer-bar .ibtn { background: rgba(255, 255, 255, .14); color: #fff; border: 1px solid rgba(255, 255, 255, .25); }
+.voice .tiles video, .call-remote { cursor: zoom-in; }

@@ -15,7 +15,8 @@ test.describe.configure({ mode: "serial" });
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { speakerDm: string; speakerGroup: string };
 const roomPath = (r: string) => `/c/${encodeURIComponent(r)}`;
 
-type Mode = "phone" | "phone-bt" | "desktop" | "ios";
+type Mode = "phone" | "phone-bt" | "desktop" | "ios" | "android";
+const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
 
 let browser: Browser;
@@ -32,7 +33,8 @@ async function open(who: "sa" | "sb", path: string, mode: Mode, locale = "th", w
     viewport: { width, height: width > 800 ? 800 : 830 },
     storageState: `${STATE}/${who}.json`,
     permissions: ["camera", "microphone"],
-    userAgent: mode === "ios" ? IPHONE_UA : undefined,
+    userAgent: mode === "ios" ? IPHONE_UA : mode === "android" ? ANDROID_UA : undefined,
+    hasTouch: mode === "android" || undefined,
   });
   await ctx.addCookies([{ name: "lang", value: locale, url: BASE }]);
   await ctx.addInitScript((m: Mode) => {
@@ -42,7 +44,14 @@ async function open(who: "sa" | "sb", path: string, mode: Mode, locale = "th", w
     const real = md.enumerateDevices.bind(md);
     const mobile = m !== "desktop";
     // มือถือ = ไม่มี getDisplayMedia (แชร์จอไม่ได้) + กล้องหน้า/หลัง 2 ตัว · คอม = แชร์จอได้ (จอจำลองจาก canvas 720p/15fps)
-    if (mobile) Reflect.deleteProperty(MediaDevices.prototype, "getDisplayMedia");
+    // android = มี API แต่ปฏิเสธทันทีแบบ Chrome/Samsung Android จริง · นับว่าถูกเรียกกี่ครั้ง (ต้อง 0)
+    if (m === "android") {
+      (window as unknown as { __gdm: number }).__gdm = 0;
+      md.getDisplayMedia = async () => {
+        (window as unknown as { __gdm: number }).__gdm++;
+        throw new DOMException("Not supported", "NotAllowedError");
+      };
+    } else if (mobile) Reflect.deleteProperty(MediaDevices.prototype, "getDisplayMedia");
     else
       md.getDisplayMedia = async () => {
         const c = document.createElement("canvas");
@@ -185,7 +194,7 @@ test("โทรเสียง → กดกล้อง = วิดีโอท
   const share = caller.page.locator("[data-testid=call-share]");
   await expect(share).toHaveAttribute("data-support", "0");
   await share.click();
-  await expect(caller.page.locator("[data-testid=call-hint]")).toHaveText("แชร์จอได้จากคอมพิวเตอร์ หรือแอปที่ติดตั้ง (เร็ว ๆ นี้)");
+  await expect(caller.page.locator("[data-testid=call-hint]")).toHaveText("แชร์หน้าจอได้จากคอมพิวเตอร์");
   await caller.page.screenshot({ path: `${SHOTS}/share-unsupported-384.png` });
   // เปิดกล้องกลางสาย (renegotiate) → อีกฝั่งเห็นภาพ
   await caller.page.locator("[data-testid=call-cam]").click();
@@ -232,6 +241,21 @@ test("คอม 1366px: แชร์จอระหว่างโทรเส�
   await expect.poll(() => callee.page.locator(".call-remote").evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
   await caller.page.screenshot({ path: `${SHOTS}/share-sharing-1366.png` });
   await callee.page.screenshot({ path: `${SHOTS}/share-callee-384.png` });
+  // ③ อีกฝั่งกดภาพ = ดูเต็มจอ + ซูม (ล้อเมาส์/ดับเบิลคลิก) · ปิดกลับมาสายเดิม
+  await callee.page.locator(".call-remote").click();
+  const viewer = callee.page.locator("[data-testid=screen-viewer]");
+  await expect(viewer).toBeVisible();
+  await expect.poll(() => callee.page.locator("[data-testid=screen-viewer-video]").evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+  const vb = (await viewer.boundingBox())!;
+  expect(vb.width).toBe(callee.page.viewportSize()!.width); // ทับเต็มหน้า
+  await viewer.dblclick({ position: { x: vb.width / 2, y: vb.height / 2 } });
+  await expect(viewer).toHaveAttribute("data-zoom", "2.50");
+  await callee.page.mouse.wheel(0, -200);
+  await expect.poll(async () => Number(await viewer.getAttribute("data-zoom"))).toBeGreaterThan(2.5);
+  await callee.page.screenshot({ path: `${SHOTS}/share-viewer-zoom-desktop.png` });
+  await callee.page.locator("[data-testid=screen-viewer-close]").click();
+  await expect(viewer).toHaveCount(0);
+  await expect(callee.page.locator(".call-overlay")).toBeVisible();
   await share.click();
   await expect(share).toHaveAttribute("aria-pressed", "false");
   await caller.page.locator("[data-testid=call-cam]").click();
@@ -324,7 +348,7 @@ test("ห้องเสียง/โทรกลุ่ม: ลำโพง · �
   const ids = await s.page.locator(".voice .inline button").evaluateAll((bs) => bs.map((b) => b.getAttribute("data-testid") ?? b.getAttribute("aria-label")));
   expect(ids).toEqual(["call-speaker", "ปิดไมค์", "call-cam", "call-share", "ออกจากห้องเสียง"]);
   await s.page.locator(".voice [data-testid=call-share]").click(); // มือถือ: บอกชัด
-  await expect(s.page.locator(".voice .err")).toHaveText("แชร์จอได้จากคอมพิวเตอร์ หรือแอปที่ติดตั้ง (เร็ว ๆ นี้)");
+  await expect(s.page.locator(".voice .err")).toHaveText("แชร์หน้าจอได้จากคอมพิวเตอร์");
   await sp.click();
   await expect(sp).toHaveAttribute("aria-pressed", "true");
   await s.page.locator(".voice [data-testid=call-cam]").click(); // กล้องในห้องเสียง (ขอสิทธิ์ตอนกด) + สลับหน้า/หลัง
@@ -354,3 +378,58 @@ for (const locale of ["en", "zh-Hans", "ko", "lo"]) {
     await caller.ctx.close();
   });
 }
+
+test("#screen-share-desktop-only: Android (มี API แต่ปฏิเสธ) = ปุ่มจาง ไม่เรียก getDisplayMedia · บอกให้แชร์จากคอม · ดูจอที่คอมแชร์ได้เต็มจอ + ซูมสองนิ้ว/แตะสองครั้ง", async () => {
+  const phone = await open("sb", roomPath(data().speakerDm), "android");
+  await inRoom(phone.page);
+  const pc = await open("sa", roomPath(data().speakerDm), "desktop", "th", 1366);
+  await inRoom(pc.page);
+  await pc.page.locator(".app-top button.ibtn-accent").first().click(); // คอมโทรเสียง
+  await phone.page.locator(".call-overlay").getByRole("button", { name: "รับสาย" }).click();
+  await expect(pc.page.locator(".call-overlay .call-status")).toContainText("เชื่อมต่อแล้ว", { timeout: 15_000 });
+  const share = phone.page.locator("[data-testid=call-share]");
+  await expect(share).toHaveAttribute("data-support", "0");
+  expect(Number(await share.evaluate((b) => getComputedStyle(b).opacity))).toBeLessThan(0.6);
+  await share.click();
+  await expect(phone.page.locator("[data-testid=call-hint]")).toHaveText("แชร์หน้าจอได้จากคอมพิวเตอร์");
+  expect(await phone.page.evaluate(() => (window as unknown as { __gdm: number }).__gdm)).toBe(0);
+  await expect(share).toHaveAttribute("aria-pressed", "false");
+  await phone.page.screenshot({ path: `${SHOTS}/share-android-dim-384.png` });
+  // คอมแชร์จอ → มือถือเห็น → แตะ = เต็มจอ
+  await pc.page.locator("[data-testid=call-share]").click();
+  await expect(pc.page.locator("[data-testid=call-share]")).toHaveAttribute("aria-pressed", "true");
+  const remote = phone.page.locator(".call-remote");
+  await expect.poll(() => remote.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+  await remote.tap();
+  const viewer = phone.page.locator("[data-testid=screen-viewer]");
+  await expect(viewer).toBeVisible();
+  const vb = (await viewer.boundingBox())!;
+  expect(vb.width).toBe(384);
+  expect(vb.height).toBeGreaterThanOrEqual(800);
+  // แตะสองครั้ง = 2.5×
+  await viewer.evaluate((el) => {
+    for (const id of [11, 12]) {
+      el.dispatchEvent(new PointerEvent("pointerdown", { pointerId: id, pointerType: "touch", clientX: 190, clientY: 400, bubbles: true, isPrimary: true }));
+      el.dispatchEvent(new PointerEvent("pointerup", { pointerId: id, pointerType: "touch", clientX: 190, clientY: 400, bubbles: true, isPrimary: true }));
+    }
+  });
+  await expect(viewer).toHaveAttribute("data-zoom", "2.50");
+  // สองนิ้วถ่างออก = ซูมเพิ่ม (pointer events แบบ touch)
+  await viewer.evaluate((el) => {
+    const ev = (type: string, id: number, x: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", clientX: x, clientY: 400, bubbles: true, isPrimary: id === 1 }));
+    ev("pointerdown", 1, 150);
+    ev("pointerdown", 2, 230);
+    ev("pointermove", 1, 110);
+    ev("pointermove", 2, 270);
+    ev("pointerup", 1, 110);
+    ev("pointerup", 2, 270);
+  });
+  await expect.poll(async () => Number(await viewer.getAttribute("data-zoom"))).toBeGreaterThan(4);
+  await phone.page.screenshot({ path: `${SHOTS}/share-viewer-zoom-android-384.png` });
+  await phone.page.locator("[data-testid=screen-viewer-close]").tap();
+  await expect(viewer).toHaveCount(0);
+  await pc.page.locator(".call-btn.end").click();
+  await pc.ctx.close();
+  await phone.ctx.close();
+});
+
