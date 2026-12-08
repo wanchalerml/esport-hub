@@ -10,11 +10,23 @@ const LINK = "https://rrevx.com/p/e2e-share";
 test("ยังไม่ล็อกอิน → /login?next=/share?... (กลับมาหน้าเดิมหลังล็อกอิน)", async ({ browser }) => {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: VIEW });
   const page = await ctx.newPage();
-  await page.goto(`/share?url=${encodeURIComponent(LINK)}&text=hi`);
+  await page.goto(`/share?app=superapp&lang=en&url=${encodeURIComponent(LINK)}&text=hi`);
   await page.waitForURL("**/login**");
   const next = new URL(page.url()).searchParams.get("next")!;
   expect(next.startsWith("/share?")).toBe(true);
-  expect(new URLSearchParams(next.split("?")[1]).get("url")).toBe(LINK);
+  const q = new URLSearchParams(next.split("?")[1]);
+  expect([q.get("app"), q.get("url"), q.get("text")]).toEqual(["superapp", LINK, "hi"]);
+  expect((await ctx.cookies()).find((c) => c.name === "lang")?.value).toBe("en"); // ?lang= → cookie (ทั้งเว็บ)
+  await ctx.close();
+});
+
+test("?app=superapp&lang=en → โหมด shell + ข้อความภาษาอังกฤษ", async ({ browser }) => {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: VIEW, storageState: `${STATE}/qa.json` });
+  const page = await ctx.newPage();
+  await page.goto(`/share?app=superapp&lang=en&url=${encodeURIComponent("https://app.aaiixz.com/ride/track?t=abc")}`);
+  await expect(page.locator("html")).toHaveClass(/wa-mode/);
+  await expect(page.getByTestId("share-card")).toContainText("AaiixZ Super Apps");
+  await expect(page.getByTestId("share-send")).toHaveText("Send");
   await ctx.close();
 });
 
