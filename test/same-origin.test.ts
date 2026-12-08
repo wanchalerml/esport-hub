@@ -11,6 +11,12 @@ import type { Env } from "@/server/env";
 const PROD = { SITE_URL: "https://arena.aaiixz.com" } as unknown as Env;
 
 describe("#arena-chat-same-origin", () => {
+  it("ฝั่ง client เรียก API ผ่าน /chat/api เสมอ (กัน /api/... ตกหล่นแบบ /share ที่ 404 หลัง basePath)", () => {
+    const src = import.meta.glob(["../src/app/**/*.tsx", "../src/components/**/*.tsx", "../src/lib/**/*.ts"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const bad = Object.entries(src).flatMap(([f, s]) => (!f.endsWith("/base-path.ts") && /["'`]\/api\//.test(s) ? [f] : []));
+    expect(bad).toEqual([]);
+  });
+
   it("withBase/stripBase: เติม /chat ครั้งเดียว · URL เต็ม/// คืนเดิม", () => {
     expect(BASE_PATH).toBe("/chat");
     expect(withBase("/api/x?y=1")).toBe("/chat/api/x?y=1");
