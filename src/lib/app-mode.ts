@@ -10,13 +10,18 @@
  * #arena-top-chat (Kelvin 8 ธ.ค. 19:53 "หน้าตาด้านบนให้เหมือนกันทุกหน้า") · สัญญา nav.js v2:
  * - nav.js วาดหัวบน #arena-top (โลโก้ A + Arena → หน้าหลัก · ตัวเลือกภาษา · ช่อง [data-arena-top-action]) ตั้ง html.has-arena-top + --arena-top-h
  * - เราตั้ง html[data-arena-nav-aware] = หน้าเว้นที่ให้หัว/แถบเอง (nav.js ไม่ต้องเติม padding ให้ body)
- * - ของจริงยังเป็น v1 (มีแค่แถบล่าง) → stub ของเราวาดเฉพาะส่วนที่ขาด (หัวบน) · ของจริง v2 ขึ้นแล้ว stub ไม่ถูกโหลด
+ * - โหลด nav.js หลัง React hydrate (event arena-hydrated จาก ArenaLangBridge · กันพลาด 6 วิ)
+ * - ของจริงยังเป็น v1 (มีแค่แถบล่าง) → stub ของเราวาดเฉพาะส่วนที่ขาด (หัวบน) · ของจริง v2 (window.arenaNav.version 2) = ไม่โหลด stub แม้วาดช้า (รอ DOMContentLoaded)
  * - (เส้นทางทั้งหมดอยู่ใต้ /chat · #arena-chat-same-origin) · เปิดบน origin ของ shell (app.aaiixz.com/chat) = โหมด Super Apps เสมอ
  * - ยังไม่ล็อกอิน: / → /home · /login → SSO ของ shell เอง (ไม่โชว์หน้า Get started) · มี ?error= = หน้าล็อกอินปกติ (กันวน)
  */
 export const APP_MODE_KEY = "arena-app";
 export const WA_CLASS = "wa-mode";
 export const NAV_HIDE_CLASS = "arena-nav-hide";
+/** React hydrate เสร็จ → ค่อยโหลด nav.js (nav.js ของจริงแทรก #arena-top เป็นลูกแรกของ body — ถ้าแทรกก่อน hydrate React จะ render ใหม่ทั้งหน้า ลบแถบ+class ทิ้ง) */
+export const HYDRATED_EVENT = "arena-hydrated";
+/** สัญญา nav.js v2 §3b: หัวบนซ่อนแยก (arena-nav-hide = แถบล่างอย่างเดียว) */
+export const TOP_HIDE_CLASS = "arena-top-hide";
 import { NAV_STUB_SRC, type NavConfig } from "./shell-nav";
 import { locales } from "@/i18n/dict";
 const LOCALES: readonly string[] = locales;
@@ -33,7 +38,8 @@ if(lg&&${j(LOCALES)}.indexOf(lg)>=0){d.cookie="lang="+lg+";path=/;max-age=315360
 if(p==="/chat"||p==="/chat/"){location.replace("/chat/home");return}
 if(p==="/chat/login"&&${c.sso ? "true" : "false"}&&!q.get("error")){location.replace("/chat/api/auth/sso/start?next="+encodeURIComponent(q.get("next")||"/chat/home"));return}
 var stub=false;function load(src){var e=d.createElement("script");e.src=src;e.async=true;e.setAttribute("data-tab","chat");e.setAttribute("data-shell",${j(c.shell)});
-e.onerror=fb;e.onload=function(){setTimeout(function(){if(!h.classList.contains("has-arena-nav")||!h.classList.contains("has-arena-top"))fb()},800)};d.head.appendChild(e)}
+e.onerror=fb;e.onload=function(){setTimeout(function(){var v2=window.arenaNav&&window.arenaNav.version>=2;if(!h.classList.contains("has-arena-nav")&&!window.__arenaNav||!v2&&!h.classList.contains("has-arena-top"))fb()},800)};d.head.appendChild(e)}
 function fb(){if(stub)return;stub=true;load(${j(NAV_STUB_SRC)})}
-load(${j(c.navSrc)})}catch(e){}})()`;
+var go=false;function start(){if(go)return;go=true;load(${j(c.navSrc)})}
+if(window.__arenaHydrated)start();else{addEventListener("${HYDRATED_EVENT}",start);setTimeout(start,6000)}}catch(e){}})()`;
 }

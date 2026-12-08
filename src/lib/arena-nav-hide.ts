@@ -1,4 +1,4 @@
-import { NAV_HIDE_CLASS, WA_CLASS } from "./app-mode";
+import { NAV_HIDE_CLASS, TOP_HIDE_CLASS, WA_CLASS } from "./app-mode";
 /** เปิดอยู่บน origin ของ shell (app.aaiixz.com/chat · #arena-chat-same-origin) — head script ตั้ง data-arena-shell */
 export function onShellOrigin(): boolean {
   return typeof document !== "undefined" && document.documentElement.getAttribute("data-arena-shell") === location.origin;
@@ -9,17 +9,17 @@ export function isWaMode(): boolean {
 }
 
 
-/** ห้องแชท/จอสาย: ซ่อนแถบล่างของ shell (สัญญา #arena-nav) · คืนฟังก์ชันคืนค่าเดิม (นับซ้อนได้ เช่น ห้อง + สายเข้า) */
+/** ห้องแชท/จอสาย: ซ่อนแถบล่าง + หัวบนของ shell (สัญญา nav.js v2: arena-nav-hide + arena-top-hide แยกกัน) · คืนฟังก์ชันคืนค่าเดิม (นับซ้อนได้ เช่น ห้อง + สายเข้า) */
 let hideCount = 0;
 export function hideArenaNav(): () => void {
   if (typeof document === "undefined") return () => {};
   hideCount++;
-  document.documentElement.classList.add(NAV_HIDE_CLASS);
+  document.documentElement.classList.add(NAV_HIDE_CLASS, TOP_HIDE_CLASS);
   let done = false;
   return () => {
     if (done) return;
     done = true;
     hideCount = Math.max(0, hideCount - 1);
-    if (hideCount === 0) document.documentElement.classList.remove(NAV_HIDE_CLASS);
+    if (hideCount === 0) document.documentElement.classList.remove(NAV_HIDE_CLASS, TOP_HIDE_CLASS);
   };
 }

@@ -4,7 +4,7 @@
  * สัญญา v1: แถบล่าง #arena-nav 5 แท็บ หน้าหลัก · แชท · เรียกรถ · ส่งของ · ฉัน · html.has-arena-nav + --arena-nav-h
  *          ซ่อนเมื่อ html.arena-nav-hide หรือคีย์บอร์ดเปิด (--arena-nav-h = 0px) · [data-arena-logo] → หน้าหลัก shell
  * สัญญา v2: หัวบน #arena-top 56px + safe-area (โลโก้ A + Arena → หน้าหลัก · ตัวเลือกภาษา · ช่อง [data-arena-top-action] 1 ปุ่ม)
- *          html.has-arena-top + --arena-top-h · ซ่อนเมื่อ html.arena-nav-hide (ห้องแชท/จอสายใช้หัวของตัวเอง)
+ *          html.has-arena-top + --arena-top-h · ซ่อนเมื่อ html.arena-top-hide (สัญญา v2 แยกจาก arena-nav-hide · ห้องแชท/จอสายตั้งทั้งสอง)
  *          เปลี่ยนภาษา → event "arena-lang" {detail:{lang}} บน document (หน้าเรียก preventDefault แล้วจัดการเอง ไม่งั้นเติม ?lang= แล้วโหลดใหม่)
  *          html[data-arena-nav-aware] = หน้าเว้นที่ให้หัว/แถบเอง → ไม่เติม padding ให้ body
  */
@@ -39,7 +39,7 @@
   var H = 64;
   var st = d.createElement("style");
   st.textContent =
-    "#arena-nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:space-around;background:#0A1020;" +
+    "#arena-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;background:#0A1020;" +
     "border-top:1px solid rgba(255,255,255,.14);padding:4px max(0px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left));" +
     "font:12px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif}" +
     "#arena-nav a{flex:1;max-width:120px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#C9D2E3;text-decoration:none;border-radius:12px}" +
@@ -48,7 +48,7 @@
     "#arena-nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}" +
     "html.arena-nav-hide #arena-nav,html.arena-kb #arena-nav{display:none}" +
     "@media (max-height:500px) and (orientation:landscape){#arena-nav a{flex-direction:row;min-height:40px;gap:6px}}" +
-    "#arena-top{position:fixed;left:0;right:0;top:0;z-index:41;box-sizing:border-box;height:calc(56px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;" +
+    "#arena-top{position:fixed;left:0;right:0;top:0;z-index:30;box-sizing:border-box;height:calc(56px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;" +
     "padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:#0A1020;color:#fff;border-bottom:1px solid rgba(255,255,255,.14);" +
     "font:15px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif}" +
     "#arena-top .at-logo{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding-right:6px;color:#fff;text-decoration:none;font-weight:800;font-size:17px;border-radius:10px}" +
@@ -57,7 +57,7 @@
     "#arena-top [data-arena-top-action]{display:inline-flex;align-items:center}" +
     "#arena-top select{min-height:36px;max-width:42vw;background:#16203A;color:#fff;border:1px solid rgba(255,255,255,.24);border-radius:10px;padding:4px 8px;font:inherit;font-size:14px}" +
     "#arena-top a:focus-visible,#arena-top select:focus-visible{outline:2px solid #22D3EE;outline-offset:2px}" +
-    "html.arena-nav-hide #arena-top{display:none}" +
+    "html.arena-top-hide #arena-top{display:none}" +
     (aware ? "" : "html.has-arena-top body{padding-top:var(--arena-top-h,0px)}html.has-arena-nav body{padding-bottom:var(--arena-nav-h,0px)}");
   d.head.appendChild(st);
   var nav = d.createElement("nav");
@@ -112,9 +112,9 @@
   top.appendChild(sel);
   var kb = false;
   function size() {
-    var hide = h.classList.contains("arena-nav-hide");
+    var hide = h.classList.contains("arena-nav-hide"), hideTop = h.classList.contains("arena-top-hide");
     if (needNav) h.style.setProperty("--arena-nav-h", (hide || kb ? 0 : nav.getBoundingClientRect().height || H) + "px");
-    if (needTop) h.style.setProperty("--arena-top-h", (hide ? 0 : top.getBoundingClientRect().height || 56) + "px");
+    if (needTop) h.style.setProperty("--arena-top-h", (hideTop ? 0 : top.getBoundingClientRect().height || 56) + "px");
   }
   function mount() {
     if (needTop) {

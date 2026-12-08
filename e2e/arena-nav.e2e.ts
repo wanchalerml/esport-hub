@@ -18,13 +18,31 @@ const VIEWS: [number, number][] = [
   [844, 390], [768, 1024], [1024, 1366], [1280, 800], [1920, 1080],
 ];
 
-type Shell = "404" | "contract" | "v2";
+type Shell = "404" | "contract" | "v2" | "real";
+/** nav.js v2 ตัวจริงของ Super Apps (#arena-top-retest-chat): ไฟล์ในเครื่อง ARENA_NAV_JS หรือดึงจาก preview (CI) · ไม่ได้ = ข้ามเทสชุดนี้ */
+const REAL_NAV_URL = process.env.ARENA_NAV_URL ?? "https://arena-superapp-preview.wanchalerml7.workers.dev/_shell/nav.js";
+let realNav: string | null | undefined;
+async function loadRealNav(): Promise<string | null> {
+  if (realNav !== undefined) return realNav;
+  try {
+    if (process.env.ARENA_NAV_JS) realNav = readFileSync(process.env.ARENA_NAV_JS, "utf8");
+    else {
+      const r = await fetch(REAL_NAV_URL, { signal: AbortSignal.timeout(10_000) });
+      realNav = r.ok ? await r.text() : null;
+    }
+  } catch {
+    realNav = null;
+  }
+  if (realNav && !/arena-top-hide/.test(realNav)) realNav = null; // ยังไม่ใช่ v2
+  return realNav;
+}
 /** ดัก shell: nav.js = 404 (ยังไม่ขึ้น → stub) หรือไฟล์ตามสัญญา (จำลองของจริง) · หน้าอื่นของ shell = หน้าเปล่าบอกที่อยู่ */
 async function shell(ctx: BrowserContext, mode: Shell = "404") {
   await ctx.route(`${SHELL}/**`, async (r) => {
     const url = new URL(r.request().url());
     if (url.pathname === "/_shell/nav.js") {
       if (mode === "404") return r.fulfill({ status: 404, body: "not found" });
+      if (mode === "real") return r.fulfill({ contentType: "text/javascript", body: realNav ?? "" });
       return r.fulfill({ contentType: "text/javascript", body: mode === "v2" ? CONTRACT_NAV + CONTRACT_TOP : CONTRACT_NAV });
     }
     return r.fulfill({ contentType: "text/html", body: `<!doctype html><title>shell</title><h1 id="shell-page">${url.pathname}</h1>` });
@@ -38,7 +56,7 @@ new MutationObserver(s).observe(h,{attributes:true,attributeFilter:["class"]})})
 /** หัวบนตามสัญญา v2 (แบบย่อ) */
 const CONTRACT_TOP = `;(function(){var d=document,h=d.documentElement,t=d.createElement("header");t.id="shell-real-top";t.innerHTML='<a data-arena-logo href="${SHELL}/">A Arena</a><span data-arena-top-action></span>';
 t.style.cssText="position:fixed;left:0;right:0;top:0;height:56px;background:#0A1020;color:#fff";d.body?d.body.prepend(t):d.addEventListener("DOMContentLoaded",function(){d.body.prepend(t)});h.classList.add("has-arena-top");
-function s(){var x=h.classList.contains("arena-nav-hide");h.style.setProperty("--arena-top-h",x?"0px":"56px");t.style.display=x?"none":"block"}s();
+function s(){var x=h.classList.contains("arena-top-hide");h.style.setProperty("--arena-top-h",x?"0px":"56px");t.style.display=x?"none":"block"}s();
 new MutationObserver(s).observe(h,{attributes:true,attributeFilter:["class"]})})()`;
 
 async function open(browser: Browser, w: number, h: number, opts: { state?: boolean | string; shell?: Shell; standalone?: boolean } = {}) {
@@ -204,6 +222,7 @@ test("แท็บบน: เพื่อน / ตั้งค่า ไปถ�
   const { ctx, page } = await open(browser, 390, 844);
   await page.goto("/home?app=superapp");
   const tabs = page.getByTestId("wa-toptabs");
+  await expect(tabs).toHaveCount(1); // โครงระหว่างโหลดมีแท็บซ้ำ → รอหน้าจริง
   await tabs.locator('a[href="/chat/friends"]').click();
   await expect(page).toHaveURL(/\/friends(\?|$)/);
   await expect(tabs.locator('a[aria-current="page"]')).toHaveAttribute("href", "/chat/friends");
@@ -341,4 +360,74 @@ test("กล่องเปิดแจ้งเตือนจอแคบ: ข
       await ctx.close();
     }
   }
+});
+
+/* #arena-top-retest-chat: nav.js v2 ตัวจริง (ไม่ใช่ stub) — หัวเดียว แถบเดียว · ห้องแชท/จอผู้ช่วยเต็มจอซ่อนทั้งสอง · ช่องพิมพ์ไม่ถูกบัง */
+test.describe("nav.js v2 ตัวจริง", () => {
+  test.beforeEach(async () => {
+    test.skip(!(await loadRealNav()), "ไม่มี nav.js v2 ตัวจริง (ตั้ง ARENA_NAV_JS หรือเน็ตถึง preview)");
+  });
+  for (const [w, h] of VIEWS) {
+    test(`${w}×${h}: หัว+แถบของจริง ชั้นเดียว · ไม่โหลด stub · ห้องแชทซ่อนทั้งสอง · ช่องพิมพ์ไม่ถูกบัง`, async ({ browser, browserName }) => {
+      const { ctx, page } = await open(browser, w, h, { shell: "real" });
+      await page.goto("/home?app=superapp");
+      const html = page.locator("html");
+      await expect(html).toHaveClass(/has-arena-nav/);
+      await expect(html).toHaveClass(/has-arena-top/);
+      await page.waitForTimeout(900); // เกินเวลารอ fallback 800ms → ต้องไม่โหลด stub
+      expect(await page.locator('script[src*="arena-nav-stub"]').count()).toBe(0);
+      expect(await page.evaluate(() => (window as unknown as { arenaNav?: { version?: number } }).arenaNav?.version)).toBe(2);
+      expect(await visibleTops(page)).toBe(1);
+      expect(await visibleBars(page)).toBe(1);
+      const top = await rect(page, "#arena-top");
+      expect(top.top).toBe(0);
+      expect(top.height).toBeGreaterThanOrEqual(56);
+      const tabs = page.getByTestId("wa-toptabs");
+      await expect(tabs).toHaveCount(1);
+      await expect(tabs).toBeVisible();
+      expect((await rect(page, '[data-testid="wa-toptabs"]')).top).toBeGreaterThanOrEqual(top.bottom - 0.5);
+      const bar = await rect(page, "#arena-nav");
+      expect((await rect(page, "a.fab")).bottom).toBeLessThanOrEqual(bar.top + 0.5);
+      expect(await noHScroll(page)).toBe(true);
+      await page.screenshot({ path: `${SHOTS}/real-home-${w}x${h}-${browserName}.png` });
+
+      await page.goto(`/c/${encodeURIComponent(data().dm)}`);
+      const box = page.locator(".composer textarea");
+      await expect(box).toBeVisible();
+      await expect(html).toHaveClass(/arena-nav-hide/);
+      await expect(html).toHaveClass(/arena-top-hide/);
+      await expect(page.locator("#arena-top")).toBeHidden();
+      await expect(page.locator("#arena-nav")).toBeHidden();
+      expect(await visibleTops(page)).toBe(0);
+      expect(await visibleBars(page)).toBe(0);
+      expect((await rect(page, ".chat .app-top")).top).toBe(0);
+      await box.click();
+      const ta = await rect(page, ".composer textarea");
+      expect(ta.bottom).toBeLessThanOrEqual(h + 0.5);
+      expect(await noHScroll(page)).toBe(true);
+      await page.screenshot({ path: `${SHOTS}/real-room-${w}x${h}-${browserName}.png` });
+      await page.locator(".chat .app-top .back").first().click();
+      await expect(page).toHaveURL(/\/home/);
+      await expect(page.locator("#arena-top")).toBeVisible();
+      await expect(page.locator("#arena-nav")).toBeVisible();
+      await expect(html).not.toHaveClass(/arena-top-hide/);
+      await ctx.close();
+    });
+  }
+  test("โลโก้ในหัวห้อง → หน้าหลัก Super Apps · ผู้ช่วย (เต็มจอ) ซ่อนทั้งสอง · standalone หัวเดียว", async ({ browser, browserName }) => {
+    const { ctx, page } = await open(browser, 390, 844, { shell: "real", standalone: true });
+    await page.goto("/home?app=superapp");
+    await expect(page.locator("html")).toHaveClass(/has-arena-top/);
+    expect(await visibleTops(page)).toBe(1);
+    await page.screenshot({ path: `${SHOTS}/real-standalone-390x844-${browserName}.png` });
+    await page.goto("/support");
+    await expect(page.locator("html")).toHaveClass(/arena-top-hide/);
+    expect(await visibleTops(page)).toBe(0);
+    expect(await visibleBars(page)).toBe(0);
+    await page.goto(`/c/${encodeURIComponent(data().dm)}`);
+    await expect(page.locator("html")).toHaveClass(/arena-top-hide/);
+    await page.locator(".chat .app-top [data-arena-logo]").first().click();
+    await expect(page).toHaveURL(new RegExp(`^${SHELL}/`));
+    await ctx.close();
+  });
 });
