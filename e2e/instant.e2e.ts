@@ -36,10 +36,10 @@ async function freshLogin(b: Browser, sw: boolean) {
   const c = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: sw ? "allow" : "block", viewport: { width: 384, height: 830 } });
   await c.addCookies([{ name: "lang", value: "th", url: BASE }]);
   const p = await c.newPage();
-  await p.goto(`${BASE}/login`);
+  await p.goto(`${BASE}/chat/login`);
   await p.fill("input[type=email]", "e2e_nok@example.com");
   await p.click("form button.btn-primary");
-  await p.goto((await p.locator('a[href*="/api/auth/email/verify"]').getAttribute("href"))!);
+  await p.goto((await p.locator('a[href*="/chat/api/auth/email/verify"]').getAttribute("href"))!);
   await p.waitForURL("**/home");
   return { c, p };
 }
@@ -55,12 +55,12 @@ async function slow4g(p: Page, on = true) {
 /** เวลาตั้งแต่เริ่มเปิดหน้า → เห็นแถวแชทแถวแรก (ms) */
 async function timeToChats(p: Page, path = "/home") {
   const t0 = Date.now();
-  await p.goto(`${BASE}${path}`, { waitUntil: "commit" });
+  await p.goto(`${BASE}/chat${path}`, { waitUntil: "commit" });
   await p.locator(".chatrow").first().waitFor({ timeout: 15_000 });
   return Date.now() - t0;
 }
 const pageCached = (p: Page, path: string) =>
-  p.evaluate(async (path) => !!(await (await caches.open("arena-pages")).match(location.origin + path)), path);
+  p.evaluate(async (path) => !!(await (await caches.open("arena-pages")).match(location.origin + (path.startsWith("/chat") ? path : "/chat" + path))), path);
 const idbRoom = (p: Page) =>
   p.evaluate(
     () =>
@@ -99,7 +99,7 @@ test("เปิดครั้งที่ 2 ตัดเน็ต → เห็
   await page.reload();
   await expect.poll(() => pageCached(page, "/home"), { timeout: 10_000 }).toBe(true);
   // เปิดห้อง → ข้อความลงเครื่อง
-  await page.goto(`${BASE}${dm()}`);
+  await page.goto(`${BASE}/chat${dm()}`);
   await page.waitForSelector(".composer textarea");
   await page.locator(".bubble").first().waitFor();
   const before = await page.locator(".msg").count();
@@ -117,13 +117,13 @@ test("เปิดครั้งที่ 2 ตัดเน็ต → เห็
   await slow4g(page, false);
   await cdp.detach();
   // สลับแท็บ (กดเมนู → เห็นเนื้อหาแท็บ) หลังเคยเปิดแล้ว
-  await page.locator('nav.tabbar a.tab[href="/friends"]').click();
+  await page.locator('nav.tabbar a.tab[href="/chat/friends"]').click();
   await page.waitForURL("**/friends");
-  await page.locator('nav.tabbar a.tab[href="/home"]').click();
+  await page.locator('nav.tabbar a.tab[href="/chat/home"]').click();
   await page.waitForURL("**/home");
   const t0 = Date.now();
-  await page.locator('nav.tabbar a.tab[href="/friends"]').click();
-  await page.locator('nav.tabbar a.tab[href="/friends"][aria-current="page"]').waitFor();
+  await page.locator('nav.tabbar a.tab[href="/chat/friends"]').click();
+  await page.locator('nav.tabbar a.tab[href="/chat/friends"][aria-current="page"]').waitFor();
   nums.tab_switch_ms = Date.now() - t0;
 
   // ตัดเน็ต → เปิดแอปใหม่ (หน้าแรก) ยังเห็นแชท
@@ -132,7 +132,7 @@ test("เปิดครั้งที่ 2 ตัดเน็ต → เห็
   await expect(page.locator(".chatrow").first()).toBeVisible();
   await page.screenshot({ path: "docs/review/instant-offline-home.png" });
   // ห้องแชทออฟไลน์: เห็นข้อความเดิมจากเครื่อง + บอกว่าออฟไลน์
-  await page.goto(`${BASE}${dm()}`);
+  await page.goto(`${BASE}/chat${dm()}`);
   await page.locator(".bubble").first().waitFor({ timeout: 10_000 });
   expect(await page.locator(".msg:not(.pending)").count()).toBeGreaterThanOrEqual(Math.min(before, 1));
   await expect(page.locator(".composer p.help")).toContainText("ออฟไลน์");
@@ -154,14 +154,14 @@ test("เปิดครั้งที่ 2 ตัดเน็ต → เห็
   await expect(page.locator(".msg.pending")).toHaveCount(0);
 
   // ออกจากระบบ → ล้างทุกอย่างในเครื่อง
-  await page.goto(`${BASE}/settings/account`);
+  await page.goto(`${BASE}/chat/settings/account`);
   await page.locator("button", { hasText: "ออกจากระบบ" }).click();
-  await page.waitForURL((u) => u.pathname === "/");
+  await page.waitForURL((u) => u.pathname === "/chat" || u.pathname === "/chat/");
   await expect.poll(() => page.evaluate(async () => (await caches.keys()).includes("arena-pages") && !!(await (await caches.open("arena-pages")).keys()).length), { timeout: 10_000 }).toBe(false);
   expect(await idbRoom(page)).toBe(0);
   // ตัดเน็ตหลัง logout → ไม่มีแชทเหลือให้เห็น
   await ctx.setOffline(true);
-  await page.goto(`${BASE}/home`).catch(() => {});
+  await page.goto(`${BASE}/chat/home`).catch(() => {});
   await expect(page.locator(".chatrow")).toHaveCount(0);
   await ctx.setOffline(false);
 });

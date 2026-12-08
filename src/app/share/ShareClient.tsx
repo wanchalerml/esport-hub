@@ -37,7 +37,7 @@ export function ShareClient({ u, share, chats }: { u: UI; share: ShareParsed; ch
     setErr(null);
     try {
       const content = text.trim() ? `${text.trim()}\n${share.url}` : share.url!;
-      await api(`/api/rooms/${encodeURIComponent(room)}/messages`, { method: "POST", body: JSON.stringify({ content, nonce: crypto.randomUUID() }) });
+      await api(`/chat/api/rooms/${encodeURIComponent(room)}/messages`, { method: "POST", body: JSON.stringify({ content, nonce: crypto.randomUUID() }) });
       router.replace(`/c/${encodeURIComponent(room)}`);
     } catch {
       setErr(u.shareFailed);

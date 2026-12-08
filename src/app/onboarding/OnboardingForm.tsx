@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Dict } from "@/i18n/dict";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { withBase } from "@/lib/base-path";
 
 type Props = {
   t: Dict;
@@ -25,7 +26,7 @@ export function OnboardingForm({ t, u, beta, next, hasBirthDate, defaults, zones
     setError(null);
     const f = new FormData(e.currentTarget);
     try {
-      const me = await api<{ account_status: string }>("/api/me/onboarding", {
+      const me = await api<{ account_status: string }>("/chat/api/me/onboarding", {
         method: "POST",
         body: JSON.stringify({
           birth_date: f.get("birth_date") || null,
@@ -36,7 +37,7 @@ export function OnboardingForm({ t, u, beta, next, hasBirthDate, defaults, zones
           beta_code: f.get("beta_code") || null,
         }),
       });
-      window.location.href = me.account_status === "pending_consent" ? "/consent" : next;
+      window.location.href = withBase(me.account_status === "pending_consent" ? "/consent" : next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "generic");
       setBusy(false);
@@ -86,15 +87,15 @@ export function OnboardingForm({ t, u, beta, next, hasBirthDate, defaults, zones
         <label>
           {u.betaCode}
           <input name="beta_code" required autoComplete="off" placeholder="BETA-XXXXXXXXXX" />
-          <span className="help">{u.betaNote} · <a href="/waitlist">{u.joinWaitlist}</a></span>
+          <span className="help">{u.betaNote} · <a href="/chat/waitlist">{u.joinWaitlist}</a></span>
         </label>
       )}
       <p className="help">{t.safetyNote}</p>
       <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400 }}>
         <input type="checkbox" name="accept_legal" required style={{ width: "auto", minHeight: 0, margin: "4px 0 0" }} />
         <span>
-          {u.acceptLegal} — <a href="/terms" target="_blank">{u.terms}</a> · <a href="/privacy" target="_blank">{u.privacy}</a> ·{" "}
-          <a href="/guidelines" target="_blank">{u.guidelines}</a>
+          {u.acceptLegal} — <a href="/chat/terms" target="_blank">{u.terms}</a> · <a href="/chat/privacy" target="_blank">{u.privacy}</a> ·{" "}
+          <a href="/chat/guidelines" target="_blank">{u.guidelines}</a>
         </span>
       </label>
       {error && <p className="err" role="alert">{u.safetyErrors[error] ?? t.errors[error as keyof Dict["errors"]] ?? `${t.errors.generic} (${error})`}</p>}

@@ -56,7 +56,7 @@ function shrinkWave(levels: number[]): Uint8Array {
 export function uploadVoice(room: string, blob: Blob, dur: number, wave: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/files?room=${encodeURIComponent(room)}&voice=1&dur=${Math.round(dur)}&wave=${wave}`);
+    xhr.open("POST", `/chat/api/files?room=${encodeURIComponent(room)}&voice=1&dur=${Math.round(dur)}&wave=${wave}`);
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
     xhr.setRequestHeader("x-csrf-token", csrfToken());
     xhr.onload = () => {
@@ -356,7 +356,7 @@ type Loaded = { url: string; blob: Blob };
 const clips = new Map<string, Promise<Loaded>>();
 function loadClip(key: string): Promise<Loaded> {
   if (!clips.has(key)) {
-    const p = fetch(`/api/files/${key}`)
+    const p = fetch(`/chat/api/files/${key}`)
       .catch(() => {
         throw new PlayError("load_offline");
       })
@@ -381,7 +381,7 @@ const extOf = (key: string) => key.match(/\.(webm|ogg|m4a)$/)?.[1] ?? "";
 /** ส่งรหัสข้อผิดพลาดเข้า log (ไม่มีเนื้อเสียง/ข้อความ) · ไม่สนผล */
 export function logPlayError(code: PlayErr, ext: string) {
   try {
-    void fetch("/api/client-errors", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ code, ext }), keepalive: true }).catch(() => {});
+    void fetch("/chat/api/client-errors", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ code, ext }), keepalive: true }).catch(() => {});
   } catch {
     // ไม่มี fetch/ออฟไลน์
   }
@@ -721,7 +721,7 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
     setBusy(true);
     setNote(null);
     try {
-      const r = await fetch(`/api/rooms/${encodeURIComponent(room)}/transcribe`, {
+      const r = await fetch(`/chat/api/rooms/${encodeURIComponent(room)}/transcribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
         body: JSON.stringify({ key: f.key }),

@@ -13,7 +13,7 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
   const [name, setName] = useState(initial.custom ? initial.name : "");
   const [err, setErr] = useState<string | null>(null);
   const [askConsent, setAskConsent] = useState(false);
-  const reload = async () => setD(await api<Data>("/api/assistant"));
+  const reload = async () => setD(await api<Data>("/chat/api/assistant"));
   const run = async (f: () => Promise<unknown>) => {
     setErr(null);
     try {
@@ -36,7 +36,7 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
           className="stack"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => api("/api/assistant/name", { method: "PUT", body: JSON.stringify({ name }) }));
+            void run(() => api("/chat/api/assistant/name", { method: "PUT", body: JSON.stringify({ name }) }));
           }}
         >
           <label>
@@ -47,7 +47,7 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
           <div className="row" style={{ gap: 8 }}>
             <button className="btn btn-primary">{a.save}</button>
             {d.custom && (
-              <button type="button" className="btn-sm" onClick={() => (setName(""), void run(() => api("/api/assistant/name", { method: "PUT", body: JSON.stringify({ name: null }) })))}>
+              <button type="button" className="btn-sm" onClick={() => (setName(""), void run(() => api("/chat/api/assistant/name", { method: "PUT", body: JSON.stringify({ name: null }) })))}>
                 {a.reset}
               </button>
             )}
@@ -68,7 +68,7 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
               onChange={(e) => {
                 const on = e.target.checked;
                 if (on && !d.memory.consented) return setAskConsent(true);
-                void run(() => api("/api/assistant/memory", { method: "PUT", body: JSON.stringify({ on }) }));
+                void run(() => api("/chat/api/assistant/memory", { method: "PUT", body: JSON.stringify({ on }) }));
               }}
             />{" "}
             {a.memoryOn}
@@ -82,7 +82,7 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
               className="btn btn-primary"
               onClick={() => {
                 setAskConsent(false);
-                void run(() => api("/api/assistant/memory", { method: "PUT", body: JSON.stringify({ on: true, consent: true }) }));
+                void run(() => api("/chat/api/assistant/memory", { method: "PUT", body: JSON.stringify({ on: true, consent: true }) }));
               }}
             >
               {a.consentAccept}
@@ -94,13 +94,13 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
         {d.memory.notes.map((n) => (
           <div key={n.id} className="row memory-note" style={{ gap: 8, alignItems: "center" }}>
             <span className="grow">{n.note}</span>
-            <button type="button" className="btn-sm" onClick={() => void run(() => api(`/api/assistant/memory/${n.id}`, { method: "DELETE" }))}>
+            <button type="button" className="btn-sm" onClick={() => void run(() => api(`/chat/api/assistant/memory/${n.id}`, { method: "DELETE" }))}>
               {a.remove}
             </button>
           </div>
         ))}
         {d.memory.notes.length > 0 && (
-          <button type="button" className="btn-sm danger" data-testid="memory-clear" onClick={() => void run(() => api("/api/assistant/memory", { method: "DELETE" }))}>
+          <button type="button" className="btn-sm danger" data-testid="memory-clear" onClick={() => void run(() => api("/chat/api/assistant/memory", { method: "DELETE" }))}>
             {a.removeAll}
           </button>
         )}

@@ -60,7 +60,7 @@ describe("โปรไฟล์", () => {
     await expect(PS.uploadAvatar(ctx, new TextEncoder().encode("<svg onload=x>").buffer as ArrayBuffer)).rejects.toEqual(code("invalid_image"));
     await expect(PS.uploadAvatar(ctx, new Uint8Array(200 * 1024 + 1).buffer)).rejects.toEqual(code("avatar_too_large"));
     const r = await PS.uploadAvatar(ctx, PNG.buffer);
-    expect(r.avatar).toMatch(/^\/m\/a\/[A-Za-z0-9_-]{32}$/);
+    expect(r.avatar).toMatch(/^\/chat\/m\/a\/[A-Za-z0-9_-]{32}$/);
     const res = await SELF.fetch(`https://arena.test${r.avatar}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");

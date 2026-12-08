@@ -47,7 +47,9 @@
     "production": {
       "name": "aaiixz-arena",
       "workers_dev": false,
-      "routes": [{ "pattern": "arena.aaiixz.com", "custom_domain": true }],
+      // #arena-chat-same-origin: app.aaiixz.com/chat* → Worker นี้ (Worker route ใน zone aaiixz.com เดิม ไม่สร้าง/แก้ DNS record)
+      // รากของ app.aaiixz.com เป็นของ shell · route ที่เจาะจง path ชนะ route/โดเมนทั้งโฮสต์ของ shell
+      "routes": [{ "pattern": "arena.aaiixz.com", "custom_domain": true }, { "pattern": "app.aaiixz.com/chat*", "zone_name": "aaiixz.com" }],
       "d1_databases": [
         { "binding": "DB", "database_name": "aaiixz-arena", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
       ],

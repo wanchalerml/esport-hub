@@ -84,9 +84,14 @@ export async function readJson<T>(req: Request): Promise<T> {
   }
 }
 
-/** cookie ภาษา (host-only · ไม่ใช่ข้อมูลลับ) — ตั้งจากตัวเลือก/โปรไฟล์ */
-export function langCookie(locale: string): string {
-  return `lang=${encodeURIComponent(locale)}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`;
+/** cookie ภาษา (host-only · ไม่ใช่ข้อมูลลับ) — ตั้งจากตัวเลือก/โปรไฟล์ · บน origin ของ shell (app.aaiixz.com/chat) Path=/chat (สัญญา nav.js §7 ไม่ทับคุกกี้ของแอป) */
+export function langCookie(locale: string, onShell = false): string {
+  return `lang=${encodeURIComponent(locale)}; Path=${onShell ? "/chat" : "/"}; Max-Age=31536000; SameSite=Lax; Secure`;
+}
+
+/** ภาษาที่เลือกไว้: arena_lang (ตัวเลือกเดียวของทั้งแอป · มีเฉพาะบน app.aaiixz.com · สัญญา nav.js §7) → lang ของแชทเอง */
+export function langCookieValue(req: Request): string | null {
+  return cookieValue(req, "arena_lang") ?? cookieValue(req, "lang");
 }
 
 export function cookieValue(req: Request, name: string): string | null {

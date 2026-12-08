@@ -1,6 +1,6 @@
 /** #arena-nav-chat: ที่อยู่ shell + nav.js (ไม่มี DOM — ใช้ได้ทั้ง layout และ server/security.ts) */
 export const DEFAULT_SHELL = "https://app.aaiixz.com";
-export const NAV_STUB_SRC = "/arena-nav-stub.js";
+export const NAV_STUB_SRC = "/chat/arena-nav-stub.js";
 
 const httpsOrigin = (v: string | undefined): string | null => {
   try {

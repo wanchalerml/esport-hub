@@ -33,6 +33,7 @@ import {
   type VoiceState,
   type VoiceTrack,
 } from "./protocol";
+import { withBase } from "@/lib/base-path";
 
 interface ActiveCall {
   id: string;
@@ -671,7 +672,7 @@ export class ChatRoom extends DurableObject<Env> {
         content: r.content,
         attachments: r.attachments,
         // ไฟล์ของเรา (#esport-files): ชื่อ/ขนาด/อายุ + ลิงก์ดาวน์โหลด (ล็อกอินแล้วเปิดได้จนหมดอายุ)
-        files: this.fileMetas(JSON.parse(r.attachments) as string[]).map((f) => ({ ...f, download: f.gone ? null : `/api/files/${f.key}` })),
+        files: this.fileMetas(JSON.parse(r.attachments) as string[]).map((f) => ({ ...f, download: f.gone ? null : withBase(`/api/files/${f.key}`) })),
         sticker_id: r.sticker_id,
         created_at: r.created_at,
         edited_at: r.edited_at,

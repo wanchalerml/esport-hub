@@ -53,7 +53,7 @@ test("Messenger Android → พาออกไป Chrome (intent) ครั้�
   const { ctx, page } = await open(browser, "/f/abc123?x=1", { ua: UA.messengerAndroid });
   const n = await navs(page);
   expect(n).toHaveLength(1);
-  expect(n[0].url).toBe(`intent://localhost:8790/f/abc123?x=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(`${BASE}/f/abc123?x=1`)};end`);
+  expect(n[0].url).toBe(`intent://localhost:8790/chat/f/abc123?x=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(`${BASE}/chat/f/abc123?x=1`)};end`);
   await page.reload();
   expect(await navs(page)).toHaveLength(0); // ครั้งเดียวต่อการเปิด
   await expect(page.locator('[data-testid="inapp-banner"]')).toBeVisible();
@@ -64,7 +64,7 @@ test("Messenger Android → พาออกไป Chrome (intent) ครั้�
 
 test("Messenger iPhone → x-safari-https:// แล้วถ้ายังอยู่ ~1.5 วิ = แถบวิธีเปิดใน Safari + คัดลอกลิงก์ · ใช้ต่อในแอปได้ (ปุ่มค้าง)", async ({ browser }) => {
   const { ctx, page } = await open(browser, "/login", { ua: UA.messengerIOS });
-  expect((await navs(page))[0].url).toBe(`x-safari-${BASE}/login`);
+  expect((await navs(page))[0].url).toBe(`x-safari-${BASE}/chat/login`);
   await expect(page.locator('[data-testid="inapp-banner"]')).toBeVisible({ timeout: 4000 });
   await expect(page.locator('[data-testid="inapp-banner"]')).toContainText("Safari");
   await expect(page.locator('[data-testid="google-inapp-note"]')).toBeVisible();
@@ -79,7 +79,7 @@ test("LINE → เติม openExternalBrowser=1 (LINE เปิดเบรา
   for (const ua of [UA.lineAndroid, UA.lineIOS]) {
     const { ctx, page } = await open(browser, "/help?a=1", { ua });
     const n = await navs(page);
-    expect(n[0]).toEqual({ url: `${BASE}/help?a=1&openExternalBrowser=1`, replace: true });
+    expect(n[0]).toEqual({ url: `${BASE}/chat/help?a=1&openExternalBrowser=1`, replace: true });
     await ctx.close();
   }
 });

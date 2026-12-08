@@ -5,6 +5,7 @@
  */
 import type { Ctx } from "../ctx";
 import { first, run } from "../db";
+import { withBase } from "@/lib/base-path";
 
 const TOKEN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -20,7 +21,7 @@ export async function mediaKeyForToken(ctx: Ctx, token: string): Promise<string 
 
 /** URL ที่ client ใช้แสดงรูป */
 export function mediaUrl(key: string, capability: boolean): string {
-  if (!capability) return `/api/media/${key}`;
+  if (!capability) return withBase(`/api/media/${key}`);
   const file = key.split("/").pop()!;
-  return `/m/${file}`;
+  return withBase(`/m/${file}`);
 }

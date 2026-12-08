@@ -7,11 +7,12 @@
  */
 import type { Badge, HubEvent, HubServerMsg } from "@/realtime/user-hub";
 import { messageBlip } from "./ring";
+import { withBase } from "@/lib/base-path";
 
 /** ข้อความเข้าห้องอื่นตอนเปิดแอปอยู่ = เสียงสั้น (#arena-call-push) · ห้องที่เปิดอยู่/ข้อความตัวเอง/ห้องปิดเสียง (count=false) ไม่ดัง */
 function blip(ev: HubEvent) {
   if (ev.t !== "chat" || ev.mine || !ev.count || document.visibilityState !== "visible") return;
-  if (location.pathname === `/c/${encodeURIComponent(ev.room)}`) return;
+  if (location.pathname === withBase(`/c/${encodeURIComponent(ev.room)}`)) return;
   messageBlip();
 }
 
@@ -54,7 +55,7 @@ function setConnected(v: boolean) {
 function open() {
   clearTimeout(retry);
   if (stopped || (ws && ws.readyState <= WebSocket.OPEN)) return;
-  const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/hub${document.visibilityState === "hidden" ? "?away=1" : ""}`);
+  const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/chat/api/hub${document.visibilityState === "hidden" ? "?away=1" : ""}`);
   ws = s;
   s.onopen = () => {
     delay = 1000;
@@ -106,7 +107,7 @@ function start() {
   if (started || typeof window === "undefined") return;
   started = true;
   // ตรวจก่อนว่าล็อกอินไหม (WebSocket บอกสถานะ 401 ไม่ได้)
-  fetch("/api/auth/session", { cache: "no-store" })
+  fetch("/chat/api/auth/session", { cache: "no-store" })
     .then((r) => r.json() as Promise<{ user?: unknown; userId?: unknown }>)
     .then((s) => {
       if (!s || (!s.user && !s.userId)) {

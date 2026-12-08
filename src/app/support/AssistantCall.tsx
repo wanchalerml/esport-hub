@@ -81,7 +81,7 @@ export function AssistantCall(props: {
     const now = Date.now();
     const sec = Math.round((now - lastTick.current) / 1000);
     lastTick.current = now;
-    const r = await post<{ secondsLeft: number; ended: boolean }>("/api/support/call/tick", { sec });
+    const r = await post<{ secondsLeft: number; ended: boolean }>("/chat/api/support/call/tick", { sec });
     if (!r.ok) return;
     setLeft(r.data.secondsLeft);
     if (r.data.ended) {
@@ -97,7 +97,7 @@ export function AssistantCall(props: {
     beforeStart();
     void startOutput(true); // วิดีโอคอลกับผู้ช่วย = ลำโพงเป็นค่าเริ่มต้น (#esport-call-speaker)
     void (async () => {
-      const r = await post<{ secondsLeft: number }>("/api/support/call/start");
+      const r = await post<{ secondsLeft: number }>("/chat/api/support/call/start");
       if (dead) return;
       if (!r.ok) return setErr(r.data.error ?? "media_failed");
       setLeft(r.data.secondsLeft);

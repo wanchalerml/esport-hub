@@ -22,7 +22,7 @@ export default async function Landing() {
         <Link className="btn btn-primary" href="/login">{t.getStarted}</Link>
       </section>
       <p className="help" style={{ marginTop: 16, textAlign: "center" }}>
-        <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/guidelines">Guidelines</a> {beta && <> · <a href="/waitlist">Waitlist</a></>} (draft) · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
+        <a href="/chat/terms">Terms</a> · <a href="/chat/privacy">Privacy</a> · <a href="/chat/guidelines">Guidelines</a> {beta && <> · <a href="/chat/waitlist">Waitlist</a></>} (draft) · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
       </p>
     </main>
   );

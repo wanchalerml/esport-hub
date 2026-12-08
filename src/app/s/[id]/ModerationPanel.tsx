@@ -25,7 +25,7 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
             defaultChecked={filterOn}
             style={{ width: "auto", minHeight: 0, margin: 0 }}
             onChange={async (e) => {
-              await api(`/api/servers/${serverId}/filter`, { method: "PUT", body: JSON.stringify({ on: e.target.checked }) });
+              await api(`/chat/api/servers/${serverId}/filter`, { method: "PUT", body: JSON.stringify({ on: e.target.checked }) });
             }}
           />
           {u.profanityFilter}
@@ -39,7 +39,7 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
                 className={c.nsfw ? "btn-sm danger" : "btn-sm"}
                 aria-pressed={c.nsfw}
                 onClick={async () => {
-                  await api(`/api/channels/${c.id}`, { method: "PATCH", body: JSON.stringify({ nsfw: !c.nsfw }) });
+                  await api(`/chat/api/channels/${c.id}`, { method: "PATCH", body: JSON.stringify({ nsfw: !c.nsfw }) });
                   reload();
                 }}
               >
@@ -58,7 +58,7 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
                 className={c.allowFiles ? "btn-sm" : "btn-sm danger"}
                 aria-pressed={c.allowFiles}
                 onClick={async () => {
-                  await api(`/api/channels/${c.id}`, { method: "PATCH", body: JSON.stringify({ allow_files: !c.allowFiles }) });
+                  await api(`/chat/api/channels/${c.id}`, { method: "PATCH", body: JSON.stringify({ allow_files: !c.allowFiles }) });
                   reload();
                 }}
               >
@@ -78,7 +78,7 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
               <button
                 className="btn-sm"
                 onClick={async () => {
-                  await api(`/api/servers/${serverId}/bans/${b.user_id}`, { method: "DELETE" });
+                  await api(`/chat/api/servers/${serverId}/bans/${b.user_id}`, { method: "DELETE" });
                   reload();
                 }}
               >

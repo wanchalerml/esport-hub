@@ -30,7 +30,7 @@ export function pushEnv(): PushEnv {
   return "ok";
 }
 
-export const loadPushStatus = () => api<PushStatus>("/api/push");
+export const loadPushStatus = () => api<PushStatus>("/chat/api/push");
 
 export async function currentSubscription(): Promise<PushSubscription | null> {
   try {
@@ -52,14 +52,14 @@ export async function enablePush(publicKey: string): Promise<{ st: PushStatus; s
   const sub =
     (await reg.pushManager.getSubscription()) ??
     (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(publicKey) as unknown as BufferSource }));
-  const st = await api<PushStatus>("/api/push/subscriptions", { method: "POST", body: JSON.stringify(sub.toJSON()) });
+  const st = await api<PushStatus>("/chat/api/push/subscriptions", { method: "POST", body: JSON.stringify(sub.toJSON()) });
   return { st, sub };
 }
 
 export async function disablePush(sub: PushSubscription) {
-  await api("/api/push/subscriptions", { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) });
+  await api("/chat/api/push/subscriptions", { method: "DELETE", body: JSON.stringify({ endpoint: sub.endpoint }) });
   await sub.unsubscribe();
 }
 
 export const setPushPrefs = (p: Partial<Pick<PushStatus, "hide_content" | "calls" | "msgs">>) =>
-  api<PushStatus>("/api/push/prefs", { method: "PUT", body: JSON.stringify(p) });
+  api<PushStatus>("/chat/api/push/prefs", { method: "PUT", body: JSON.stringify(p) });

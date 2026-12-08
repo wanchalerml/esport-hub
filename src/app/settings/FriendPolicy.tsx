@@ -16,7 +16,7 @@ export function FriendPolicy({ u, initial }: { u: UI; initial: string }) {
           const p = e.target.value;
           setV(p);
           setSaved(false);
-          await api("/api/me/friend-policy", { method: "PUT", body: JSON.stringify({ policy: p }) });
+          await api("/chat/api/me/friend-policy", { method: "PUT", body: JSON.stringify({ policy: p }) });
           setSaved(true);
         }}
       >

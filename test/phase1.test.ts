@@ -1,4 +1,5 @@
 /** #esport-p1: สติกเกอร์ฟรี static, รูปแนบสำรองไม่ใช้ R2, ลิงก์เชิญ, รายชื่อ DM, ข้อมูลห้อง, ตัวนับคำขอ */
+import { stripBase } from "@/lib/base-path";
 import { env, SELF } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSession } from "../src/server/auth/session";
@@ -37,7 +38,7 @@ describe("สติกเกอร์ฟรีชุดแรก (static ไม�
   it("แพ็ก starter เผยแพร่แล้ว 12 ชิ้น · URL เป็นไฟล์ static /stickers/...", async () => {
     const starter = (await listStickerPacks(ctxOf(null))).find((p) => p.slug === "starter")!;
     expect(starter.stickers.length).toBe(12);
-    expect(starter.stickers[0].url).toBe("/stickers/starter/gg.svg");
+    expect(starter.stickers[0].url).toBe("/chat/stickers/starter/gg.svg");
   });
   it("ส่งสติกเกอร์ starter ได้โดยไม่มี R2", async () => {
     const m = await mkUser();
@@ -68,11 +69,11 @@ describe("รูปแนบสำรอง (ไม่มี R2 → เก็บ
       noR2,
     );
     expect(send!.status).toBe(201);
-    const got = await handleApi(new Request(`${ORIGIN}${url}`, { headers: await headers(owner) }), noR2);
+    const got = await handleApi(new Request(`${ORIGIN}${stripBase(url)}`, { headers: await headers(owner) }), noR2);
     expect(got!.status).toBe(200);
     expect(got!.headers.get("Content-Type")).toBe("image/png");
     expect(new Uint8Array(await got!.arrayBuffer())).toEqual(bytes);
-    expect((await handleApi(new Request(`${ORIGIN}${url}`, { headers: await headers(outsider) }), noR2))!.status).toBe(404);
+    expect((await handleApi(new Request(`${ORIGIN}${stripBase(url)}`, { headers: await headers(outsider) }), noR2))!.status).toBe(404);
     const big = await handleApi(
       new Request(`${ORIGIN}/api/upload?room=${encodeURIComponent(room)}`, {
         method: "POST",

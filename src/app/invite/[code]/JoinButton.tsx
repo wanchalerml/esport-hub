@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { withBase } from "@/lib/base-path";
 
 export function JoinButton({ code, serverId, already, label, errorText }: { code: string; serverId: string; already: boolean; label: string; errorText: string }) {
   const [err, setErr] = useState<string | null>(null);
@@ -9,10 +10,10 @@ export function JoinButton({ code, serverId, already, label, errorText }: { code
       <button
         className="btn btn-primary"
         onClick={async () => {
-          if (already) return void (window.location.href = `/s/${serverId}`);
+          if (already) return void (window.location.href = withBase(`/s/${serverId}`));
           try {
-            const r = await api<{ id: string }>(`/api/invites/${encodeURIComponent(code)}/join`, { method: "POST" });
-            window.location.href = `/s/${r.id}`;
+            const r = await api<{ id: string }>(`/chat/api/invites/${encodeURIComponent(code)}/join`, { method: "POST" });
+            window.location.href = withBase(`/s/${r.id}`);
           } catch (e) {
             setErr(`${errorText} (${e instanceof Error ? e.message : ""})`);
           }

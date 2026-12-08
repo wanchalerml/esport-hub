@@ -92,17 +92,17 @@ describe("SSO ผ่าน shell (เส้นทางจริง)", () => {
     const s = await start("/friends");
     const code = await signSsoCode(K_NEW, payload(s.state));
     const r = await cb(code, s.state, s.cookie);
-    expect(loc(r)).toBe("/onboarding?next=%2Ffriends");
+    expect(loc(r)).toBe("/chat/onboarding?next=%2Ffriends");
     expect(sid(r)).toMatch(/HttpOnly/);
     expect(cleared(r)).toBe(true);
     const again = await cb(code, s.state, s.cookie);
-    expect(loc(again)).toBe("/login?error=sso");
+    expect(loc(again)).toBe("/chat/login?error=sso");
     expect(sid(again)).toBeUndefined();
   });
 
   it("หมุน key: SSO_SHARED_KEY_PREV ใช้ได้ · key อื่น = ไม่ผ่าน", async () => {
-    expect(loc(await attempt({}, K_OLD))).toMatch(/^\/onboarding/);
-    expect(loc(await attempt({}, K_BAD))).toBe("/login?error=sso");
+    expect(loc(await attempt({}, K_OLD))).toMatch(/^\/chat\/onboarding/);
+    expect(loc(await attempt({}, K_BAD))).toBe("/chat/login?error=sso");
   });
 
   it("ช่อง payload ผิดสัญญา = ไม่ผ่าน (aud/iss/email_verified/sub/exp-iat)", async () => {
@@ -118,14 +118,14 @@ describe("SSO ผ่าน shell (เส้นทางจริง)", () => {
       { iat: now - 10, exp: now + 120 }, // exp - iat > 60
     ]) {
       const r = await attempt(over);
-      expect(loc(r), JSON.stringify(over)).toBe("/login?error=sso");
+      expect(loc(r), JSON.stringify(over)).toBe("/chat/login?error=sso");
       expect(sid(r)).toBeUndefined();
     }
   });
 
   it("หมดอายุ = sso_expired", async () => {
     const now = Math.floor(Date.now() / 1000);
-    expect(loc(await attempt({ iat: now - 90, exp: now - 30 }))).toBe("/login?error=sso_expired");
+    expect(loc(await attempt({ iat: now - 90, exp: now - 30 }))).toBe("/chat/login?error=sso_expired");
   });
 
   it("state ผิด: ไม่มี cookie / cookie ไม่ตรง / code เซ็นให้ state อื่น = ไม่ผ่าน (กัน login CSRF) · ล้าง cookie เสมอ", async () => {
@@ -133,25 +133,25 @@ describe("SSO ผ่าน shell (เส้นทางจริง)", () => {
     const b = await start();
     const codeA = await signSsoCode(K_NEW, payload(a.state));
     const r1 = await cb(codeA, a.state);
-    expect(loc(r1)).toBe("/login?error=sso");
+    expect(loc(r1)).toBe("/chat/login?error=sso");
     expect(cleared(r1)).toBe(true);
-    expect(loc(await cb(codeA, a.state, b.cookie))).toBe("/login?error=sso");
-    expect(loc(await cb(codeA, b.state, b.cookie))).toBe("/login?error=sso"); // b ถูกใช้ไปแล้วด้วย
-    expect(loc(await cb(codeA, a.state, a.cookie))).toMatch(/^\/onboarding/); // a ยังไม่ถูกลบ (cookie ไม่ตรงในครั้งก่อน)
+    expect(loc(await cb(codeA, a.state, b.cookie))).toBe("/chat/login?error=sso");
+    expect(loc(await cb(codeA, b.state, b.cookie))).toBe("/chat/login?error=sso"); // b ถูกใช้ไปแล้วด้วย
+    expect(loc(await cb(codeA, a.state, a.cookie))).toMatch(/^\/chat\/onboarding/); // a ยังไม่ถูกลบ (cookie ไม่ตรงในครั้งก่อน)
   });
 
   it("error=unavailable → หน้าล็อกอินปกติ + ลบ state + ล้าง cookie", async () => {
     const s = await start();
     const r = await callback(`error=unavailable&state=${s.state}`, s.cookie);
-    expect(loc(r)).toBe("/login");
+    expect(loc(r)).toBe("/chat/login");
     expect(cleared(r)).toBe(true);
-    expect(loc(await cb(await signSsoCode(K_NEW, payload(s.state)), s.state, s.cookie))).toBe("/login?error=sso"); // state ใช้ไปแล้ว
+    expect(loc(await cb(await signSsoCode(K_NEW, payload(s.state)), s.state, s.cookie))).toBe("/chat/login?error=sso"); // state ใช้ไปแล้ว
   });
 
   it("email_verified=true ผูกบัญชีเดิมตามอีเมล", async () => {
     const uid = await mkUser();
     const r = await attempt({ email: `${uid}@x.test` });
-    expect(loc(r)).toBe("/home");
+    expect(loc(r)).toBe("/chat/home");
     const linked = await env.DB.prepare("SELECT user_id FROM auth_accounts WHERE user_id = ? AND provider = 'google'").bind(uid).first();
     expect(linked).not.toBeNull();
   });
@@ -159,7 +159,7 @@ describe("SSO ผ่าน shell (เส้นทางจริง)", () => {
   it("open redirect: next ออกนอกเว็บ → /home", async () => {
     for (const next of ["//evil.test", "https://evil.test", "/\\evil.test"]) {
       const uid = await mkUser();
-      expect(loc(await attempt({ email: `${uid}@x.test` }, K_NEW, next))).toBe("/home");
+      expect(loc(await attempt({ email: `${uid}@x.test` }, K_NEW, next))).toBe("/chat/home");
     }
   });
 

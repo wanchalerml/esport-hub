@@ -37,12 +37,12 @@ for (const [w, h] of [[1366, 768], [375, 812]] as const) {
     if (w >= 420) {
       const bell = page.locator(".chat header button.hdr-mute");
       const before = await bell.getAttribute("aria-pressed");
-      await Promise.all([page.waitForResponse((r) => r.url().includes("/api/push/mutes/")), bell.click()]);
+      await Promise.all([page.waitForResponse((r) => r.url().includes("/chat/api/push/mutes/")), bell.click()]);
       await expect(bell).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
     } else {
       await expect(page.locator(".chat header button.hdr-mute")).toBeHidden();
       await page.locator(".chat header button[aria-expanded]").last().click();
-      await Promise.all([page.waitForResponse((r) => r.url().includes("/api/push/mutes/")), page.locator(".menu-pop .menu-mute").click()]);
+      await Promise.all([page.waitForResponse((r) => r.url().includes("/chat/api/push/mutes/")), page.locator(".menu-pop .menu-mute").click()]);
     }
     await page.reload();
     await page.waitForSelector(".composer textarea");

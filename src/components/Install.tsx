@@ -90,7 +90,7 @@ function Guide({ u, kind, onClose }: { u: UI; kind: "ios" | "inapp" | "manual"; 
               className="btn btn-primary"
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(window.location.origin + "/home");
+                  await navigator.clipboard.writeText(window.location.origin + "/chat/home");
                   setCopied(true);
                 } catch {
                   setCopied(false);

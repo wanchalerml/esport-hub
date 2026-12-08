@@ -31,7 +31,7 @@ interface Props {
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`/api/calls/voice/${path}`, {
+  const res = await fetch(`/chat/api/calls/voice/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
     body: JSON.stringify(body),

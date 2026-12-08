@@ -10,7 +10,9 @@ export async function GET() {
     short_name: "Arena",
     description: t.manifestDescription,
     lang: locale,
-    start_url: "/home",
+    // #arena-chat-same-origin: แอปอยู่ใต้ /chat · id คงค่าเดิม ("/home" = start_url เดิม) → เครื่องที่ติดตั้งไว้ยังเป็นแอปเดิม
+    id: "/home",
+    start_url: "/chat/home",
     scope: "/",
     display: "standalone",
     background_color: "#0A1020",
@@ -18,9 +20,9 @@ export async function GET() {
     // #arena-share-target: แชร์ลิงก์จากแอปอื่นเข้า Arena (Android/Chrome ที่ติดตั้ง PWA) → /share ตรวจ allowlist เอง
     share_target: { action: "/share", method: "GET", params: { title: "title", text: "text", url: "url" } },
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      { src: "/icons/icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/chat/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/chat/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/chat/icons/icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
   return new Response(JSON.stringify(body), {

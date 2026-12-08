@@ -33,7 +33,7 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
               <br />
               <span className="help">{f.author} · {f.page} · {new Date(f.created_at).toLocaleString()}</span>
             </span>
-            <button className="btn-sm" onClick={async () => (await api(`/api/admin/feedback/${f.id}/done`, { method: "POST" }), reload())}>{u.markDone}</button>
+            <button className="btn-sm" onClick={async () => (await api(`/chat/api/admin/feedback/${f.id}/done`, { method: "POST" }), reload())}>{u.markDone}</button>
           </div>
         ))}
       </section>
@@ -57,7 +57,7 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
       <section className="card stack">
         <div className="inline">
           {lists.words.map((w) => (
-            <button key={w.word} className="btn-sm" title={u.delete} onClick={async () => (await api(`/api/admin/safety/words/${encodeURIComponent(w.word)}`, { method: "DELETE" }), reload())}>
+            <button key={w.word} className="btn-sm" title={u.delete} onClick={async () => (await api(`/chat/api/admin/safety/words/${encodeURIComponent(w.word)}`, { method: "DELETE" }), reload())}>
               {w.word} ({w.lang}) <Icon name="x" size={14} />
             </button>
           ))}
@@ -67,7 +67,7 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
           onSubmit={async (e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
-            await api("/api/admin/safety/words", { method: "POST", body: JSON.stringify({ word: f.get("word"), lang: f.get("lang") }) });
+            await api("/chat/api/admin/safety/words", { method: "POST", body: JSON.stringify({ word: f.get("word"), lang: f.get("lang") }) });
             reload();
           }}
         >
@@ -83,7 +83,7 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
         </form>
         <div className="inline">
           {lists.domains.map((d) => (
-            <button key={d.domain} className="btn-sm" title={u.delete} onClick={async () => (await api(`/api/admin/safety/domains/${encodeURIComponent(d.domain)}`, { method: "DELETE" }), reload())}>
+            <button key={d.domain} className="btn-sm" title={u.delete} onClick={async () => (await api(`/chat/api/admin/safety/domains/${encodeURIComponent(d.domain)}`, { method: "DELETE" }), reload())}>
               {d.domain} <Icon name="x" size={14} />
             </button>
           ))}
@@ -93,7 +93,7 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
           onSubmit={async (e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
-            await api("/api/admin/safety/domains", { method: "POST", body: JSON.stringify({ domain: f.get("domain") }) });
+            await api("/chat/api/admin/safety/domains", { method: "POST", body: JSON.stringify({ domain: f.get("domain") }) });
             reload();
           }}
         >
@@ -111,7 +111,7 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
           onSubmit={async (e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
-            const r = await api<{ code: string }>("/api/admin/beta-codes", {
+            const r = await api<{ code: string }>("/chat/api/admin/beta-codes", {
               method: "POST",
               body: JSON.stringify({ max_uses: Number(f.get("max")) || 1, expires_in_days: Number(f.get("days")) || null, note: f.get("note") || null }),
             });
@@ -141,7 +141,7 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
               const f = new FormData(e.currentTarget);
               const q = new URLSearchParams();
               if (f.get("user")) q.set("user", String(f.get("user")));
-              const rows = await api<unknown[]>(`/api/admin/traffic?${q}`);
+              const rows = await api<unknown[]>(`/chat/api/admin/traffic?${q}`);
               const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
               setTraffic(URL.createObjectURL(blob));
             }}

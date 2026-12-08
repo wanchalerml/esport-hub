@@ -10,6 +10,7 @@ import { RobotHead } from "@/components/RobotAvatar";
 import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
 import { canPreload } from "@/lib/local-store";
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
+import { withBase } from "@/lib/base-path";
 
 /** ตอนว่าง (#esport-instant): เตรียม 5 ห้องบนสุดไว้ (หน้า + ข้อมูล) → แตะแล้วเปิดทันที · เฉพาะ Wi-Fi/ไม่ประหยัดดาต้า · ไม่ซ้ำภายใน 5 นาที */
 let lastPreload = 0;
@@ -23,7 +24,7 @@ function usePreloadTop(rooms: string[], prefetch: (href: string) => void) {
       lastPreload = Date.now();
       const paths = key.split("|").map((r) => `/c/${encodeURIComponent(r)}`);
       for (const p of paths) prefetch(p);
-      navigator.serviceWorker?.controller?.postMessage({ t: "warm", paths });
+      navigator.serviceWorker?.controller?.postMessage({ t: "warm", paths: paths.map(withBase) });
     };
     const id = w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 10_000 }) : window.setTimeout(run, 4000);
     return () => (w.cancelIdleCallback ? w.cancelIdleCallback(id) : clearTimeout(id));

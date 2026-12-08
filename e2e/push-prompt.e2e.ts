@@ -66,7 +66,7 @@ test("ตั้งค่า: เปิด/ปิดแจ้งเตือน�
   const calls = page.getByTestId("push-calls");
   await expect(calls).toBeVisible();
   const was = await calls.isChecked(); // retry ไม่พึ่งค่าเดิม
-  const flip = () => Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/push/prefs")), page.getByTestId("push-calls").click()]);
+  const flip = () => Promise.all([page.waitForResponse((r) => r.url().endsWith("/chat/api/push/prefs")), page.getByTestId("push-calls").click()]);
   await flip();
   await page.reload();
   await expect(page.getByTestId("push-calls")).toBeChecked({ checked: !was });

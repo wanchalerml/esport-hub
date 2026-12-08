@@ -59,7 +59,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   const pick = useRef<Record<"camera" | "photo" | "file", HTMLInputElement | null>>({ camera: null, photo: null, file: null });
 
   const reload = useCallback(async () => {
-    const d = await api<Data>("/api/support").catch(() => null);
+    const d = await api<Data>("/chat/api/support").catch(() => null);
     if (d) setData(d);
   }, []);
   useHub((ev) => {
@@ -68,7 +68,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   // #arena-nav-chat: ห้องคุยกับผู้ช่วย = ห้องแชท → ซ่อนแถบล่าง Super Apps (ช่องพิมพ์ล่างสุด)
   useEffect(() => hideArenaNav(), []);
   useEffect(() => {
-    void api("/api/support/read", { method: "POST" }).catch(() => {});
+    void api("/chat/api/support/read", { method: "POST" }).catch(() => {});
   }, [data.messages.length]);
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
@@ -141,7 +141,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     const mine: Msg = { id: `tmp-${Date.now()}`, role: "user", content: q, emotion: null, source: null, attachment: att ?? null, rating: null, created_at: Date.now() };
     setData((d) => ({ ...d, messages: [...d.messages, mine] }));
     try {
-      const res = await fetch("/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null }) });
+      const res = await fetch("/chat/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null }) });
       if (!res.ok || !res.body) throw new Error("http");
       let emotion: Emotion | null = null;
       for await (const ev of readEvents(res)) {
@@ -182,12 +182,12 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   useEffect(() => setVoicePhase(voice.phase), [voice.phase]);
 
   async function human() {
-    await api("/api/support/human", { method: "POST", body: JSON.stringify({ lang: locale }) }).catch(() => {});
+    await api("/chat/api/support/human", { method: "POST", body: JSON.stringify({ lang: locale }) }).catch(() => {});
     setGesture("nod");
     await reload();
   }
   async function rate(id: string, rating: number) {
-    await api(`/api/support/messages/${id}/rating`, { method: "PUT", body: JSON.stringify({ rating }) }).catch(() => {});
+    await api(`/chat/api/support/messages/${id}/rating`, { method: "PUT", body: JSON.stringify({ rating }) }).catch(() => {});
     setData((d) => ({ ...d, messages: d.messages.map((m) => (m.id === id ? { ...m, rating } : m)) }));
   }
 
@@ -210,7 +210,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
           <button
             className="btn btn-primary"
             onClick={async () => {
-              await api("/api/support/notice", { method: "POST" });
+              await api("/chat/api/support/notice", { method: "POST" });
               setData((d) => ({ ...d, notice: true }));
             }}
           >

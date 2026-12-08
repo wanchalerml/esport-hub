@@ -18,7 +18,7 @@ export function LoginForm({ next, labels }: { next: string; labels: Labels }) {
     e.preventDefault();
     setState("busy");
     try {
-      const r = await api<{ devLink?: string }>("/api/auth/email", { method: "POST", body: JSON.stringify({ email, next }) });
+      const r = await api<{ devLink?: string }>("/chat/api/auth/email", { method: "POST", body: JSON.stringify({ email, next }) });
       setDevLink(r.devLink ?? null);
       setState("sent");
     } catch {
@@ -28,7 +28,7 @@ export function LoginForm({ next, labels }: { next: string; labels: Labels }) {
 
   return (
     <div className="stack">
-      <GoogleButton href={`/api/auth/google/start${q}`} label={labels.google} />
+      <GoogleButton href={`/chat/api/auth/google/start${q}`} label={labels.google} />
       {inApp && <p className="help" data-testid="google-inapp-note" style={{ margin: 0 }}>{labels.inAppNote}</p>}
       <p className="divider">{labels.orEmail}</p>
       <form onSubmit={magicLink} className="stack">

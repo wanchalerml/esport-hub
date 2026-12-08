@@ -46,10 +46,10 @@ export function grabFrame(v: HTMLVideoElement): Promise<Blob> {
 }
 
 export async function uploadMedia(kind: MediaKind, name: string, body: Blob): Promise<Uploaded> {
-  const res = await fetch(`/api/support/media?kind=${kind}&name=${encodeURIComponent(name)}`, { method: "POST", headers: { "Content-Type": body.type || "application/octet-stream", "x-csrf-token": csrfToken() }, body });
+  const res = await fetch(`/chat/api/support/media?kind=${kind}&name=${encodeURIComponent(name)}`, { method: "POST", headers: { "Content-Type": body.type || "application/octet-stream", "x-csrf-token": csrfToken() }, body });
   const data = (await res.json().catch(() => ({}))) as Uploaded & { error?: string };
   if (!res.ok) throw new Error(data.error ?? "media_failed");
   return data;
 }
 
-export const ackMediaNotice = () => fetch("/api/support/media/notice", { method: "POST", headers: { "x-csrf-token": csrfToken() } }).then((r) => r.ok);
+export const ackMediaNotice = () => fetch("/chat/api/support/media/notice", { method: "POST", headers: { "x-csrf-token": csrfToken() } }).then((r) => r.ok);

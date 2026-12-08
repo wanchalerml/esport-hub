@@ -81,7 +81,7 @@ test("แนบรูป: แจ้งส่งไป Anthropic ครั้ง�
   await page.locator('[data-testid="pick-photo"]').setInputFiles({ name: "screen.png", mimeType: "image/png", buffer: readFileSync("public/icons/icon-512.png") });
   await expect(page.locator('[data-testid="media-notice"]')).toContainText("Anthropic");
   await page.screenshot({ path: `${SHOTS}/notice-384.png` });
-  const up = page.waitForResponse((r) => r.url().includes("/api/support/media?kind=image"));
+  const up = page.waitForResponse((r) => r.url().includes("/chat/api/support/media?kind=image"));
   await page.locator('[data-testid="media-notice"] .btn-primary').click();
   const res = await up;
   expect(res.status()).toBe(201);
@@ -91,7 +91,7 @@ test("แนบรูป: แจ้งส่งไป Anthropic ครั้ง�
   const r = await send(page, "นี่คือรูปอะไร");
   await expect(r).toContainText("ในรูปนี้");
   const img = page.locator('.support-msg[data-role="user"] [data-testid="att-image"]').last();
-  await expect(img).toHaveAttribute("src", /^\/m\/s\/[0-9a-f-]{36}\.jpg$/);
+  await expect(img).toHaveAttribute("src", /^\/chat\/m\/s\/[0-9a-f-]{36}\.jpg$/);
   expect(await img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
   await page.screenshot({ path: `${SHOTS}/image-answer-384.png` });
   await ctx.close();
@@ -106,7 +106,7 @@ test("แนบ PDF → ชื่อ + จำนวนหน้า → AI อ่
   await expect(await send(page, "สรุปให้หน่อย")).toContainText("PDF");
   await expect(page.locator('.support-msg[data-role="user"] [data-testid="att-pdf"]').last()).toContainText("ตารางแข่ง.pdf");
   let uploads = 0;
-  page.on("request", (r) => r.url().includes("/api/support/media?") && uploads++);
+  page.on("request", (r) => r.url().includes("/chat/api/support/media?") && uploads++);
   await page.locator('[data-testid="attach-toggle"]').click();
   await page.locator('[data-testid="pick-file"]').setInputFiles({ name: "game.zip", mimeType: "application/zip", buffer: Buffer.from("PK\u0003\u0004") });
   await expect(page.locator('[data-testid="media-error"]')).toContainText("ยังอ่านไฟล์ชนิดนี้ไม่ได้");
@@ -139,7 +139,7 @@ test("วิดีโอคอลกับผู้ช่วย: จอเต็
   await expect(screen.locator(".asst-call-bar button").first()).toHaveAttribute("data-testid", "call-speaker");
   await page.screenshot({ path: `${SHOTS}/call-listening-384.png` });
   // เปิดกล้อง → คำถามถัดไปแนบภาพนิ่ง 1 เฟรม
-  const frame = page.waitForResponse((r) => r.url().includes("/api/support/media?kind=frame"), { timeout: 20_000 });
+  const frame = page.waitForResponse((r) => r.url().includes("/chat/api/support/media?kind=frame"), { timeout: 20_000 });
   await page.locator('[data-testid="call-camera"]').click();
   await expect(page.locator('[data-testid="call-self"]')).toBeVisible();
   expect((await gum(page)).video).toBe(1);
@@ -151,7 +151,7 @@ test("วิดีโอคอลกับผู้ช่วย: จอเต็
   await expect(screen).toHaveCount(0);
   // ภาพกล้องไม่แสดงซ้ำในแชท (ลบภาพหลังตอบ) — มีแค่ป้าย "ภาพจากกล้อง"
   await expect(page.locator('.support-msg[data-role="user"] [data-testid="att-frame"]').first()).toContainText("ภาพจากกล้อง");
-  expect(await page.locator('.support-msg [data-testid="att-image"][src*="/m/s/"]').count()).toBe(1); // รูปที่แนบเอง (ข้อก่อน) เท่านั้น
+  expect(await page.locator('.support-msg [data-testid="att-image"][src*="/chat/m/s/"]').count()).toBe(1); // รูปที่แนบเอง (ข้อก่อน) เท่านั้น
   await page.screenshot({ path: `${SHOTS}/call-ended-384.png` });
   await ctx.close();
 });

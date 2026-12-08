@@ -24,7 +24,7 @@ describe("ลิงก์อีเมล", () => {
     const { devLink } = (await r.json()) as { devLink: string };
     const v = await SELF.fetch(devLink, { redirect: "manual" });
     expect(v.status).toBe(302);
-    expect(v.headers.get("Location")).toBe("/onboarding?next=%2Fhome");
+    expect(v.headers.get("Location")).toBe("/chat/onboarding?next=%2Fhome");
     const cookies = cookiesOf(v);
     const sid = cookies.find((c) => c.startsWith("__Host-eh_sid="))!;
     expect(sid).toMatch(/HttpOnly/);
@@ -32,7 +32,7 @@ describe("ลิงก์อีเมล", () => {
     expect(sid).toMatch(/SameSite=Lax/);
     expect(cookies.find((c) => c.startsWith("__Host-eh_csrf="))).not.toMatch(/HttpOnly/);
     const again = await SELF.fetch(devLink, { redirect: "manual" });
-    expect(again.headers.get("Location")).toBe("/login?error=link_invalid");
+    expect(again.headers.get("Location")).toBe("/chat/login?error=link_invalid");
   });
 
   it("กันสแปม: ขอเกิน 5 ครั้ง/ชั่วโมง → 429 · อีเมลผิดรูปแบบ → 422", async () => {
@@ -50,7 +50,7 @@ describe("ลิงก์อีเมล", () => {
       body: JSON.stringify({ email: "redir@x.test", next: "//evil.test" }),
     });
     const { devLink } = (await r.json()) as { devLink: string };
-    expect((await SELF.fetch(devLink, { redirect: "manual" })).headers.get("Location")).toBe("/onboarding?next=%2Fhome");
+    expect((await SELF.fetch(devLink, { redirect: "manual" })).headers.get("Location")).toBe("/chat/onboarding?next=%2Fhome");
   });
 });
 
@@ -116,7 +116,7 @@ describe("OAuth (Google เท่านั้น · #esport-no-discord)", () => 
       return new Response("unexpected", { status: 500 });
     });
     const r = await finishOAuth(ctx, "google", ORIGIN, "code-1", state);
-    expect(r.next).toBe("/home");
+    expect(r.next).toBe("/home") // ฝั่ง service = เส้นทางในแอป · redirect() เติม /chat;
     const tokenCall = fetchSpy.mock.calls.find((c) => String(c[0]).includes("oauth2.googleapis.com"))!;
     expect(String((tokenCall[1] as RequestInit).body)).toContain("code_verifier=");
     await expect(finishOAuth(ctx, "google", ORIGIN, "code-1", state)).rejects.toEqual(code("oauth_state_invalid"));
@@ -136,7 +136,7 @@ describe("OAuth (Google เท่านั้น · #esport-no-discord)", () => 
 
   it("callback ที่ state ผิด → กลับหน้า login พร้อม error", async () => {
     const r = await SELF.fetch(`${ORIGIN}/api/auth/callback/google?code=x&state=y`, { redirect: "manual" });
-    expect(r.headers.get("Location")).toMatch(/^\/login\?error=/);
+    expect(r.headers.get("Location")).toMatch(/^\/chat\/login\?error=/);
   });
 
   it("Discord ถูกเอาออก: /api/auth/discord/start และ callback = 404 · หน้า login ทุกภาษาไม่มี Discord", async () => {

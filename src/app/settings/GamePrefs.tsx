@@ -24,7 +24,7 @@ export function GamePrefs({ u, zone, names, playing, favorites }: { u: UI; zone:
             emptyText={u.notPlaying}
             onChange={async (ids) => {
               setPlay(ids);
-              await api("/api/me/playing", { method: "PUT", body: JSON.stringify({ game_id: ids[0] ?? null }) });
+              await api("/chat/api/me/playing", { method: "PUT", body: JSON.stringify({ game_id: ids[0] ?? null }) });
               setMsg(`${u.playingNow} ✓`);
             }}
           />
@@ -42,7 +42,7 @@ export function GamePrefs({ u, zone, names, playing, favorites }: { u: UI; zone:
             label={u.pickGame}
             onChange={async (ids) => {
               setFav(ids);
-              await api("/api/me/favorites", { method: "PUT", body: JSON.stringify({ game_ids: ids }) });
+              await api("/chat/api/me/favorites", { method: "PUT", body: JSON.stringify({ game_ids: ids }) });
             }}
           />
         </div>

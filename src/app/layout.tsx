@@ -8,11 +8,16 @@ import { appModeScript } from "@/lib/app-mode";
 import { navConfig } from "@/lib/shell-nav";
 import { getDict, getLocale } from "@/i18n/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { headers } from "next/headers";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDict();
-  return { ...metadata, description: `${t.appName} — ${t.manifestDescription}` };
+  // #arena-chat-same-origin: บน app.aaiixz.com/chat ใช้ manifest/ไอคอนแอปของ shell (แอปเดียวกัน) ไม่ประกาศ manifest ของแชทซ้อน
+  const { env } = await getCloudflareContext({ async: true });
+  const host = (await headers()).get("host");
+  const onShell = !!host && host === new URL(navConfig(env as unknown as Record<string, string>).shell).host;
+  return { ...metadata, ...(onShell ? { manifest: null } : {}), description: `${t.appName} — ${t.manifestDescription}` };
 }
 
 const metadata: Metadata = {
@@ -23,15 +28,15 @@ const metadata: Metadata = {
   appleWebApp: { capable: true, title: "AaiixZ Arena", statusBarStyle: "black-translucent" },
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
-      { url: "/icons/arena-icon.svg", type: "image/svg+xml" },
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/chat/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/chat/icons/arena-icon.svg", type: "image/svg+xml" },
+      { url: "/chat/icons/icon-192.png", sizes: "192x192", type: "image/png" },
     ],
-    apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" },
+    apple: { url: "/chat/icons/apple-touch-icon.png", sizes: "180x180" },
   },
   // รูปตอนแชร์ลิงก์ (#esport-logo-rrevx): โลโก้ใหม่บนพื้น navy 1200×630
-  openGraph: { title: "AaiixZ Arena", siteName: "AaiixZ Arena", images: [{ url: "/icons/og.png", width: 1200, height: 630, alt: "AaiixZ Arena" }] },
-  twitter: { card: "summary_large_image", images: ["/icons/og.png"] },
+  openGraph: { title: "AaiixZ Arena", siteName: "AaiixZ Arena", images: [{ url: "/chat/icons/og.png", width: 1200, height: 630, alt: "AaiixZ Arena" }] },
+  twitter: { card: "summary_large_image", images: ["/chat/icons/og.png"] },
   // ยังเป็นช่วงทดสอบ: ไม่ให้ search engine เก็บ
   robots: { index: false, follow: false },
 };

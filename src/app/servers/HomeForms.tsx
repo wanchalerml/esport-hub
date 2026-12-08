@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { Dict } from "@/i18n/dict";
 import { api } from "@/lib/api";
+import { withBase } from "@/lib/base-path";
 
 /** สร้างเซิร์ฟเวอร์ / เข้าด้วยโค้ดเชิญ */
 export function HomeForms({ t, zone }: { t: Dict; zone: string }) {
@@ -21,11 +22,11 @@ export function HomeForms({ t, zone }: { t: Dict; zone: string }) {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             try {
-              const r = await api<{ id: string }>("/api/servers", {
+              const r = await api<{ id: string }>("/chat/api/servers", {
                 method: "POST",
                 body: JSON.stringify({ name: f.get("name"), country_zone: zone, is_discoverable: f.get("disc") === "on" }),
               });
-              window.location.href = `/s/${r.id}`;
+              window.location.href = withBase(`/s/${r.id}`);
             } catch (x) {
               msg(x);
             }
@@ -47,8 +48,8 @@ export function HomeForms({ t, zone }: { t: Dict; zone: string }) {
             const raw = String(new FormData(e.currentTarget).get("code") ?? "").trim();
             const code = raw.split("/invite/").pop() ?? raw;
             try {
-              const r = await api<{ id: string }>(`/api/invites/${encodeURIComponent(code)}/join`, { method: "POST" });
-              window.location.href = `/s/${r.id}`;
+              const r = await api<{ id: string }>(`/chat/api/invites/${encodeURIComponent(code)}/join`, { method: "POST" });
+              window.location.href = withBase(`/s/${r.id}`);
             } catch (x) {
               msg(x);
             }

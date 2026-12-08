@@ -149,7 +149,7 @@ test("ข้อ 3: โหมด Super Apps — ข้อความเสีย
     "base64",
   );
   const imgs0 = await p.locator(".msg.mine img.att").count();
-  const up = p.waitForResponse((r) => r.url().includes("/api/upload"));
+  const up = p.waitForResponse((r) => r.url().includes("/chat/api/upload"));
   await p.locator('input[type=file][accept^="image/"]').setInputFiles({ name: "big.png", mimeType: "image/png", buffer: png });
   const res = await up;
   expect(res.status()).toBe(201);
@@ -173,7 +173,7 @@ test("แชทใหม่ (Kelvin ค): โหมด Super Apps = QR/ลิง
   const first = await p.locator(".chatrow:visible").first().getAttribute("data-testid");
   expect(first).toBe("wa-scan");
   await expect(p.getByTestId("wa-myqr")).toBeVisible();
-  await expect(p.locator('.chatrow.wa-hide[href="/friends/add"]')).toBeHidden();
+  await expect(p.locator('.chatrow.wa-hide[href="/chat/friends/add"]')).toBeHidden();
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await p.screenshot({ path: "docs/review/wa-mode/new-384.png" });
   await p.getByTestId("wa-search").click();
@@ -186,6 +186,6 @@ test("แชทใหม่ (Kelvin ค): โหมด Super Apps = QR/ลิง
   const p2 = await ctx.newPage();
   await p2.goto("/new?app=web");
   await expect(p2.getByTestId("wa-newchat")).toBeHidden();
-  await expect(p2.locator('.chatrow.wa-hide[href="/friends/add"]')).toBeVisible();
+  await expect(p2.locator('.chatrow.wa-hide[href="/chat/friends/add"]')).toBeVisible();
   await ctx.close();
 });

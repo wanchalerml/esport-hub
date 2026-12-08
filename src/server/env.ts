@@ -36,6 +36,8 @@ export interface Env {
   SHELL_ORIGINS?: string;
   /** #arena-nav-chat: ไฟล์แถบล่าง shell (https) ระหว่างรอของจริง เช่น nav.js จาก preview ของ shell · ไม่ตั้ง = SHELL_ORIGIN/_shell/nav.js */
   SHELL_NAV_URL?: string;
+  /** "0" = ปิด /api/* ที่ราก (ใช้ใน E2E จับ URL ที่ลืมใส่ /chat) · ค่าเริ่ม = เปิด (OAuth callback/ภายนอกเดิม) */
+  ROOT_API?: string;
   RESEND_API_KEY?: string;
   /** ตัวนับคำขอทั้งบัญชี (ไม่บังคับ): token สิทธิ์ Account Analytics Read + account id */
   CF_ANALYTICS_TOKEN?: string;

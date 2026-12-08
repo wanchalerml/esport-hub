@@ -7,6 +7,7 @@ import type { Dict } from "@/i18n/dict";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { GamePicker } from "@/components/GamePicker";
+import { withBase } from "@/lib/base-path";
 
 type Role = "owner" | "admin" | "member";
 interface Props {
@@ -47,7 +48,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
         <button
           className="btn btn-primary"
           onClick={run(async () => {
-            await api(`/api/servers/${server.id}/join`, { method: "POST" });
+            await api(`/chat/api/servers/${server.id}/join`, { method: "POST" });
             reload();
           })}
         >
@@ -80,7 +81,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                   onClick={run(async () => {
                     const name = prompt(u.channelName, c.name)?.trim();
                     if (!name) return;
-                    await api(`/api/channels/${c.id}`, { method: "PATCH", body: JSON.stringify({ name }) });
+                    await api(`/chat/api/channels/${c.id}`, { method: "PATCH", body: JSON.stringify({ name }) });
                     reload();
                   })}
                 >
@@ -91,7 +92,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                     className="btn-sm danger"
                     onClick={run(async () => {
                       if (!confirm(u.confirmDelete)) return;
-                      await api(`/api/channels/${c.id}`, { method: "DELETE" });
+                      await api(`/chat/api/channels/${c.id}`, { method: "DELETE" });
                       reload();
                     })}
                   >
@@ -111,7 +112,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
             e.preventDefault();
             const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
             void run(async () => {
-              await api(`/api/servers/${server.id}/channels`, { method: "POST", body: JSON.stringify({ name }) });
+              await api(`/chat/api/servers/${server.id}/channels`, { method: "POST", body: JSON.stringify({ name }) });
               reload();
             })();
           }}
@@ -133,7 +134,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                 const maxUses = Number(f.get("max_uses")) || null;
                 const hours = Number(f.get("hours")) || null;
                 void run(async () => {
-                  await api(`/api/servers/${server.id}/invites`, { method: "POST", body: JSON.stringify({ max_uses: maxUses, expires_in_hours: hours }) });
+                  await api(`/chat/api/servers/${server.id}/invites`, { method: "POST", body: JSON.stringify({ max_uses: maxUses, expires_in_hours: hours }) });
                   reload();
                 })();
               }}
@@ -145,7 +146,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
               <button className="btn-sm primary" data-guide="invite">{t.createInvite}</button>
             </form>
             {invites.map((i) => {
-              const link = typeof window === "undefined" ? `/invite/${i.code}` : `${location.origin}/invite/${i.code}`;
+              const link = typeof window === "undefined" ? `/chat/invite/${i.code}` : `${location.origin}/chat/invite/${i.code}`;
               const dead = i.revoked_at || (i.expires_at && i.expires_at < Date.now()) || (i.max_uses && i.uses >= i.max_uses);
               return (
                 <div key={i.code} className="row" style={{ opacity: dead ? 0.5 : 1 }}>
@@ -173,7 +174,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                       <button
                         className="btn-sm danger"
                         onClick={run(async () => {
-                          await api(`/api/invites/${i.code}`, { method: "DELETE" });
+                          await api(`/chat/api/invites/${i.code}`, { method: "DELETE" });
                           reload();
                         })}
                       >
@@ -206,7 +207,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
               <button
                 className="btn-sm danger"
                 onClick={run(async () => {
-                  await api(`/api/events/${e.id}`, { method: "DELETE" });
+                  await api(`/chat/api/events/${e.id}`, { method: "DELETE" });
                   reload();
                 })}
               >
@@ -226,7 +227,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
               const f = new FormData(e.currentTarget);
               const ts = (k: string) => (f.get(k) ? new Date(String(f.get(k))).getTime() : null);
               void run(async () => {
-                await api(`/api/servers/${server.id}/events`, {
+                await api(`/chat/api/servers/${server.id}/events`, {
                   method: "POST",
                   body: JSON.stringify({ title: f.get("title"), kind: f.get("kind"), starts_at: ts("starts"), ends_at: ts("ends") }),
                 });
@@ -264,7 +265,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                 <button
                   className="btn-sm"
                   onClick={run(async () => {
-                    await api(`/api/servers/${server.id}/members/${m.user_id}`, {
+                    await api(`/chat/api/servers/${server.id}/members/${m.user_id}`, {
                       method: "PATCH",
                       body: JSON.stringify({ role: m.role === "admin" ? "member" : "admin" }),
                     });
@@ -279,7 +280,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                   <button
                     className="btn-sm"
                     onClick={run(async () => {
-                      await api(`/api/servers/${server.id}/timeouts/${m.user_id}`, { method: "PUT", body: JSON.stringify({ minutes: 10 }) });
+                      await api(`/chat/api/servers/${server.id}/timeouts/${m.user_id}`, { method: "PUT", body: JSON.stringify({ minutes: 10 }) });
                       reload();
                     })}
                   >
@@ -290,7 +291,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                     onClick={run(async () => {
                       const reason = prompt(`${u.ban}: ${u.reason}`) ?? "";
                       if (!confirm(`${u.ban}?`)) return;
-                      await api(`/api/servers/${server.id}/bans/${m.user_id}`, { method: "PUT", body: JSON.stringify({ reason }) });
+                      await api(`/chat/api/servers/${server.id}/bans/${m.user_id}`, { method: "PUT", body: JSON.stringify({ reason }) });
                       reload();
                     })}
                   >
@@ -303,7 +304,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
                   className="btn-sm danger"
                   onClick={run(async () => {
                     if (!confirm(`${u.kick}?`)) return;
-                    await api(`/api/servers/${server.id}/members/${m.user_id}`, { method: "DELETE" });
+                    await api(`/chat/api/servers/${server.id}/members/${m.user_id}`, { method: "DELETE" });
                     reload();
                   })}
                 >
@@ -324,7 +325,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               void run(async () => {
-                await api(`/api/servers/${server.id}`, {
+                await api(`/chat/api/servers/${server.id}`, {
                   method: "PATCH",
                   body: JSON.stringify({
                     name: f.get("name"),
@@ -376,8 +377,8 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
             className="btn"
             onClick={run(async () => {
               if (!confirm(`${u.leaveServer}?`)) return;
-              await api(`/api/servers/${server.id}/leave`, { method: "POST" });
-              window.location.href = "/servers";
+              await api(`/chat/api/servers/${server.id}/leave`, { method: "POST" });
+              window.location.href = withBase("/servers");
             })}
           >
             {u.leaveServer}
@@ -389,8 +390,8 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
             style={{ color: "var(--danger)" }}
             onClick={run(async () => {
               if (!confirm(u.confirmDelete)) return;
-              await api(`/api/servers/${server.id}`, { method: "DELETE" });
-              window.location.href = "/servers";
+              await api(`/chat/api/servers/${server.id}`, { method: "DELETE" });
+              window.location.href = withBase("/servers");
             })}
           >
             {u.deleteServer}

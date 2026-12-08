@@ -44,7 +44,7 @@ export function AdminClient({ u, reports, usage, media }: { u: UI; reports: Repo
   const acc = usage.account && "total" in usage.account ? usage.account : null;
   const pct = (n: number) => Math.min(100, Math.round((n / usage.limit) * 1000) / 10);
   const act = async (r: Report, status: "reviewing" | "actioned" | "dismissed") => {
-    await api(`/api/admin/reports/${r.id}`, { method: "PATCH", body: JSON.stringify({ status, note: notes[r.id] || null }) });
+    await api(`/chat/api/admin/reports/${r.id}`, { method: "PATCH", body: JSON.stringify({ status, note: notes[r.id] || null }) });
     setDone((d) => ({ ...d, [r.id]: status }));
   };
 
@@ -136,14 +136,14 @@ export function AdminClient({ u, reports, usage, media }: { u: UI; reports: Repo
               <span className="badge">{done[r.id] ?? r.status}</span>
             </div>
             <p className="help" style={{ margin: 0 }}>
-              {new Date(r.created_at).toLocaleString()} · {r.target_type === "user" ? <a href={`/u/${r.target_id}`}>{r.target_id.slice(0, 8)}</a> : r.target_type === "server" ? <a href={`/s/${r.target_id}`}>{r.target_id.slice(0, 8)}</a> : r.room}
+              {new Date(r.created_at).toLocaleString()} · {r.target_type === "user" ? <a href={`/chat/u/${r.target_id}`}>{r.target_id.slice(0, 8)}</a> : r.target_type === "server" ? <a href={`/chat/s/${r.target_id}`}>{r.target_id.slice(0, 8)}</a> : r.room}
             </p>
             {r.details && <p style={{ margin: 0 }}>“{r.details}”</p>}
             {snap && (
               <blockquote style={{ margin: 0, padding: "6px 10px", borderLeft: "3px solid var(--line)" }}>
                 <span className="help">{snap.author_id?.slice(0, 8)}{snap.deleted_at ? " · deleted" : ""}</span>
                 <div className="text">{snap.content}</div>
-                {snap.attachments?.map((k) => <img key={k} src={`/api/media/${k}`} alt="" loading="lazy" style={{ maxWidth: "100%", maxHeight: 200 }} />)}
+                {snap.attachments?.map((k) => <img key={k} src={`/chat/api/media/${k}`} alt="" loading="lazy" style={{ maxWidth: "100%", maxHeight: 200 }} />)}
               </blockquote>
             )}
             <input placeholder={u.note} value={notes[r.id] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))} />
@@ -155,7 +155,7 @@ export function AdminClient({ u, reports, usage, media }: { u: UI; reports: Repo
                 <button
                   className="btn-sm danger"
                   onClick={async () => {
-                    await api("/api/admin/messages/hide", { method: "POST", body: JSON.stringify({ room: r.room, id: r.target_id }) });
+                    await api("/chat/api/admin/messages/hide", { method: "POST", body: JSON.stringify({ room: r.room, id: r.target_id }) });
                     setDone((d) => ({ ...d, [r.id]: "hidden" }));
                   }}
                 >

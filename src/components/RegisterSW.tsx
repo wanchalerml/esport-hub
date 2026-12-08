@@ -3,6 +3,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { installCapture } from "./Install";
 import { canPreload } from "@/lib/local-store";
+import { withBase } from "@/lib/base-path";
+import { onShellOrigin } from "@/lib/arena-nav-hide";
 
 // โหลดโมดูล Install ทุกหน้า → เก็บ beforeinstallprompt ได้ตั้งแต่ต้น
 void installCapture;
@@ -24,7 +26,10 @@ export function RegisterSW({ newVersion, reloadNow }: { newVersion?: string; rel
     if (!("serviceWorker" in navigator) || process.env.NODE_ENV !== "production") return;
     const sw = navigator.serviceWorker;
     const hadController = !!sw.controller;
-    sw.register(`/sw.js?v=${encodeURIComponent(BUILD)}`).catch(() => {});
+    // #arena-chat-same-origin: บน origin ของ shell (app.aaiixz.com/chat) ใช้ SW/แจ้งเตือนของ shell ไม่ลงทะเบียนของเรา (scope ชนกัน)
+    // arena.aaiixz.com: ไฟล์อยู่ใต้ /chat แต่คง scope "/" = registration เดิม (อัปเดตแทนที่ ไม่เสียการสมัครแจ้งเตือน)
+    if (onShellOrigin()) return;
+    sw.register(`/chat/sw.js?v=${encodeURIComponent(BUILD)}`, { scope: "/" }).catch(() => {});
     const onChange = () => {
       if (!hadController) return; // ติดตั้งครั้งแรก ไม่ต้องแจ้ง
       if (document.visibilityState === "hidden") location.reload();
@@ -49,7 +54,7 @@ export function RegisterSW({ newVersion, reloadNow }: { newVersion?: string; rel
     const id = ric(
       () => {
         if (!canPreload()) return;
-        navigator.serviceWorker?.controller?.postMessage({ t: "warm", paths: TABS.filter((p) => p !== path) });
+        navigator.serviceWorker?.controller?.postMessage({ t: "warm", paths: TABS.filter((p) => p !== path).map(withBase) });
       },
       { timeout: 8000 },
     );

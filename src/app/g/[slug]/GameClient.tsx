@@ -7,6 +7,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import type { LfgPost } from "@/server/services/lfg";
 import { Icon } from "@/components/Icon";
+import { withBase } from "@/lib/base-path";
 
 interface Props {
   u: UI;
@@ -25,7 +26,7 @@ export function GameClient({ u, me, teen, slug, gameId, zone, hasGroups, lfg }: 
     const c = e instanceof Error ? e.message : "error";
     setErr(c === "dm_not_allowed" ? u.dmNotAllowed : `${u.error} (${c})`);
   };
-  const goDm = (id: string) => (window.location.href = `/c/${encodeURIComponent(`dm:${id}`)}`);
+  const goDm = (id: string) => (window.location.href = withBase(`/c/${encodeURIComponent(`dm:${id}`)}`));
   return (
     <>
       {hasGroups && (
@@ -34,8 +35,8 @@ export function GameClient({ u, me, teen, slug, gameId, zone, hasGroups, lfg }: 
           style={{ marginTop: 8 }}
           onClick={async () => {
             try {
-              const r = await api<{ id: string }>(`/api/games/${slug}/join-group`, { method: "POST", body: JSON.stringify({ zone }) });
-              window.location.href = `/s/${r.id}`;
+              const r = await api<{ id: string }>(`/chat/api/games/${slug}/join-group`, { method: "POST", body: JSON.stringify({ zone }) });
+              window.location.href = withBase(`/s/${r.id}`);
             } catch (e) {
               fail(e);
             }
@@ -56,7 +57,7 @@ export function GameClient({ u, me, teen, slug, gameId, zone, hasGroups, lfg }: 
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             try {
-              await api("/api/lfg", {
+              await api("/chat/api/lfg", {
                 method: "POST",
                 body: JSON.stringify({
                   game_id: gameId,
@@ -116,7 +117,7 @@ export function GameClient({ u, me, teen, slug, gameId, zone, hasGroups, lfg }: 
                       disabled={p.joined < 2}
                       onClick={async () => {
                         try {
-                          goDm((await api<{ dm: string }>(`/api/lfg/${p.id}/group`, { method: "POST" })).dm);
+                          goDm((await api<{ dm: string }>(`/chat/api/lfg/${p.id}/group`, { method: "POST" })).dm);
                         } catch (x) {
                           fail(x);
                         }
@@ -127,7 +128,7 @@ export function GameClient({ u, me, teen, slug, gameId, zone, hasGroups, lfg }: 
                     <button
                       className="btn-sm danger"
                       onClick={async () => {
-                        await api(`/api/lfg/${p.id}/close`, { method: "POST" });
+                        await api(`/chat/api/lfg/${p.id}/close`, { method: "POST" });
                         window.location.reload();
                       }}
                     >
@@ -140,7 +141,7 @@ export function GameClient({ u, me, teen, slug, gameId, zone, hasGroups, lfg }: 
                       className="btn-sm primary"
                       onClick={async () => {
                         try {
-                          goDm((await api<{ dm: string }>(`/api/lfg/${p.id}/join`, { method: "POST" })).dm);
+                          goDm((await api<{ dm: string }>(`/chat/api/lfg/${p.id}/join`, { method: "POST" })).dm);
                         } catch (x) {
                           fail(x);
                         }

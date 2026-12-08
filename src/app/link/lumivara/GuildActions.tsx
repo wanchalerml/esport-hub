@@ -2,14 +2,15 @@
 import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { withBase } from "@/lib/base-path";
 
 export function GuildActions({ u, params, serverId, isMember, canCreate }: { u: UI; params: Record<string, string | undefined>; serverId: string | null; isMember: boolean; canCreate: boolean }) {
   const [err, setErr] = useState<string | null>(null);
-  const go = (id: string) => (window.location.href = `/s/${id}`);
+  const go = (id: string) => (window.location.href = withBase(`/s/${id}`));
   const act = async (action: "join" | "create") => {
     setErr(null);
     try {
-      const r = await api<{ serverId: string }>("/api/lumivara/link", { method: "POST", body: JSON.stringify({ ...params, action }) });
+      const r = await api<{ serverId: string }>("/chat/api/lumivara/link", { method: "POST", body: JSON.stringify({ ...params, action }) });
       go(r.serverId);
     } catch (e) {
       setErr(`${u.error} (${e instanceof Error ? e.message : ""})`);

@@ -5,7 +5,7 @@
  */
 import { shellOrigins } from "./auth/sso";
 import type { Env } from "./env";
-import { navScriptOrigin } from "@/lib/shell-nav";
+import { navConfig, navScriptOrigin } from "@/lib/shell-nav";
 
 /**
  * #arena-phase4-chat (arena-superapp docs/notify-contract.md §1): endpoint ที่ shell (SHELL_ORIGINS · ค่าเริ่ม https://app.aaiixz.com)
@@ -35,7 +35,11 @@ export function shellWriteOk(env: Env, req: Request): boolean {
 }
 
 export function allowedOrigin(env: Env, req: Request): string {
-  return env.SITE_URL ? new URL(env.SITE_URL).origin : new URL(req.url).origin;
+  const own = new URL(req.url).origin;
+  if (!env.SITE_URL) return own;
+  // #arena-chat-same-origin: app.aaiixz.com/chat/* ถูกส่งมาที่ Worker นี้ด้วย Worker route (เฉพาะ /chat*) = เว็บเราเองบน origin ของ shell
+  if (own === navConfig(env).shell) return own;
+  return new URL(env.SITE_URL).origin;
 }
 
 /** CSP ของหน้าเว็บ (Next.js ยังต้องใช้ inline script/style สำหรับ hydration) */

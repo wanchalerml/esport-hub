@@ -89,7 +89,7 @@ function relTime(at: number, locale: string): string {
 }
 
 const LINK_RE = /(https?:\/\/[^\s<>"']+)/g;
-const mediaSrc = (key: string, capability: boolean) => (capability ? `/m/${key.split("/").pop()}` : `/api/media/${key}`);
+const mediaSrc = (key: string, capability: boolean) => (capability ? `/chat/m/${key.split("/").pop()}` : `/chat/api/media/${key}`);
 
 /** ข้อความ + ลิงก์ (ผ่านหน้าเตือน /out) · วัยรุ่น: ลิงก์จากคนนอก trusted ถูกซ่อน */
 function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hiddenText: string }) {
@@ -104,7 +104,7 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
           hide ? (
             <em key={i} className="help">{hiddenText}</em>
           ) : (
-            <a key={i} href={`/out?url=${encodeURIComponent(p)}`} rel="noopener noreferrer nofollow">{p}</a>
+            <a key={i} href={`/chat/out?url=${encodeURIComponent(p)}`} rel="noopener noreferrer nofollow">{p}</a>
           )
         ) : (
           <span key={i}>{p}</span>
@@ -271,7 +271,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       clearTimeout(retry);
       // หน้าซ่อนอยู่ตอนต่อ (#arena-call-push) = บอก server ว่า "ไม่ได้ดูห้อง" → สาย/ข้อความไป push
       const away = document.visibilityState === "hidden" ? "?away=1" : "";
-      const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/rt/${encodeURIComponent(info.room)}${away}`);
+      const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/chat/api/rt/${encodeURIComponent(info.room)}${away}`);
       ws.current = s;
       s.onopen = () => {
         setStatus("");
@@ -452,7 +452,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     setStatus(u.uploading);
     try {
       const blob = await shrinkImage(file);
-      const res = await fetch(`/api/upload?room=${encodeURIComponent(info.room)}`, {
+      const res = await fetch(`/chat/api/upload?room=${encodeURIComponent(info.room)}`, {
         method: "POST",
         headers: { "Content-Type": blob.type || file.type, "x-csrf-token": csrfToken() },
         body: blob,
@@ -594,7 +594,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             onClick={async () => {
               const next = !pinned;
               setPinned(next);
-              await fetch("/api/follows", { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ room: info.room, follow: next }) });
+              await fetch("/chat/api/follows", { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ room: info.room, follow: next }) });
             }}
           >
             <Icon name="pin" />
@@ -611,7 +611,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           onClick={async () => {
             const next = !muted;
             setMuted(next);
-            await fetch(`/api/push/mutes/${encodeURIComponent(info.room)}`, { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ muted: next }) });
+            await fetch(`/chat/api/push/mutes/${encodeURIComponent(info.room)}`, { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ muted: next }) });
           }}
         />
         {!oneToOne && (
@@ -633,7 +633,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                     const next = !muted;
                     setMuted(next);
                     setMenu(false);
-                    await fetch(`/api/push/mutes/${encodeURIComponent(info.room)}`, { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ muted: next }) });
+                    await fetch(`/chat/api/push/mutes/${encodeURIComponent(info.room)}`, { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ muted: next }) });
                   }}
                 >
                   {muted ? u.unmuteChat : u.muteChat}
@@ -643,7 +643,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                     role="menuitem"
                     onClick={async () => {
                       if (!confirm(`${u.unfriend}?`)) return;
-                      await fetch(`/api/friends/${peer.id}`, { method: "DELETE", headers: { "x-csrf-token": csrfToken() } });
+                      await fetch(`/chat/api/friends/${peer.id}`, { method: "DELETE", headers: { "x-csrf-token": csrfToken() } });
                       window.location.reload();
                     }}
                   >
@@ -653,7 +653,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 <button
                   role="menuitem"
                   onClick={async () => {
-                    await fetch(`/api/blocks/${peer.id}`, { method: peer.iBlocked ? "DELETE" : "PUT", headers: { "x-csrf-token": csrfToken() } });
+                    await fetch(`/chat/api/blocks/${peer.id}`, { method: peer.iBlocked ? "DELETE" : "PUT", headers: { "x-csrf-token": csrfToken() } });
                     window.location.reload();
                   }}
                 >

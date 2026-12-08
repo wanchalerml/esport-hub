@@ -1,6 +1,8 @@
 /**
  * Worker หลัก (custom entry ของ @opennextjs/cloudflare)
- * /api/* → src/server/router.ts (API + WebSocket + R2) · อื่น ๆ → Next.js
+ * /chat/api/* (และ /api/* เดิม) → src/server/router.ts (API + WebSocket + R2) · /chat/* อื่น ๆ → Next.js (basePath /chat)
+ * #arena-chat-same-origin: app.aaiixz.com/chat/* ส่งมาที่นี่ (รากของ app.aaiixz.com เป็นของ shell)
+ * arena.aaiixz.com รากเดิม: หน้า → 308 ไป /chat/... (ลิงก์/บุ๊กมาร์ก/แอปที่ติดตั้งไว้ยังใช้ได้) · /api/* เดิมยังตอบ (OAuth callback/ภายนอก)
  */
 // @ts-expect-error: สร้างโดย `opennextjs-cloudflare build`
 import { default as nextHandler } from "./.open-next/worker.js";
@@ -11,7 +13,9 @@ import { runScheduled } from "./src/server/scheduled";
 import type { Env } from "./src/server/env";
 import { langFromQuery } from "./src/i18n/dict";
 import { langCookie } from "./src/server/http";
+import { shellOrigin } from "./src/server/auth/sso";
 import { serverTiming, takeCold, timeDb, type ReqStats } from "./src/server/timing";
+import { BASE_PATH, stripBase } from "./src/lib/base-path";
 
 export { ChatRoom } from "./src/realtime/chat-room";
 export { UserHub } from "./src/realtime/user-hub";
@@ -57,12 +61,25 @@ export default {
     const st: ReqStats = { d1: 0, d1Ms: 0, reads: new Map(), readonly: rawEnv.D1_READONLY === "1" };
     const env: Env = { ...rawEnv, DB: timeDb(rawEnv.DB, st) };
     countRequest(env, ctx);
-    // ?lang=vi (ฯลฯ) บนหน้าเว็บ → ตั้ง cookie ภาษาแล้วพากลับ URL เดิม (#arena-lang-vi)
-    if (request.method === "GET" && !new URL(request.url).pathname.startsWith("/api/")) {
-      const q = langFromQuery(new URL(request.url));
-      if (q) return new Response(null, { status: 302, headers: { Location: q.clean, "Set-Cookie": langCookie(q.locale), "Cache-Control": "no-store" } });
+    const url0 = new URL(request.url);
+    const p0 = url0.pathname;
+    const underBase = p0 === BASE_PATH || p0.startsWith(`${BASE_PATH}/`);
+    if (!underBase) {
+      // รากเดิม (arena.aaiixz.com เท่านั้น — app.aaiixz.com ส่งมาเฉพาะ /chat*)
+      if (p0.startsWith("/api/") || p0.startsWith("/m/")) {
+        if (env.ROOT_API === "0") return new Response("not found", { status: 404 }); // E2E: จับ URL ที่ลืมใส่ /chat
+      } else if (request.method === "GET" || request.method === "HEAD") {
+        return new Response(null, { status: 308, headers: { Location: BASE_PATH + (p0 === "/" ? "" : p0) + url0.search, "Cache-Control": "no-store" } });
+      } else return new Response("not found", { status: 404 });
     }
-    const api = await handleApi(request, env);
+    // router ของ API ใช้เส้นทางแบบไม่มี /chat (/api/...) — WebSocket/body ส่งต่อเหมือนเดิม
+    const apiReq = p0.startsWith(`${BASE_PATH}/api/`) || p0.startsWith(`${BASE_PATH}/m/`) ? new Request(new URL(stripBase(p0) + url0.search, url0), request) : request;
+    // ?lang=vi (ฯลฯ) บนหน้าเว็บ → ตั้ง cookie ภาษาแล้วพากลับ URL เดิม (#arena-lang-vi)
+    if (request.method === "GET" && !/^\/(api|m)\//.test(stripBase(p0))) {
+      const q = langFromQuery(new URL(request.url));
+      if (q) return new Response(null, { status: 302, headers: { Location: q.clean, "Set-Cookie": langCookie(q.locale, url0.origin === shellOrigin(env)), "Cache-Control": "no-store" } });
+    }
+    const api = await handleApi(apiReq, env);
     const res = api ?? withSecurity(keepAppMode(request, await nextHandler.fetch(request, env, ctx)), env, request, "page");
     if (res.status === 101 || res.webSocket) return res;
     const out = new Response(res.body, res);

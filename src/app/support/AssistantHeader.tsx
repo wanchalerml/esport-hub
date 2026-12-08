@@ -27,7 +27,7 @@ export function AssistantTitle({ u, name: initial }: { u: UI; name: string }) {
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ name: string }>("/api/assistant/name", { method: "PUT", body: JSON.stringify({ name: edit }) });
+      const r = await api<{ name: string }>("/chat/api/assistant/name", { method: "PUT", body: JSON.stringify({ name: edit }) });
       setName(r.name);
       setEdit(null);
     } catch (x) {

@@ -4,7 +4,7 @@
  */
 import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireRoom, requireUser, roomAccess, type ServerRole } from "./authz";
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
-import { SSO_COOKIE, clearSsoCookie, consumeSsoState, finishSso, ssoEnabled, ssoStateCookie, startSso } from "./auth/sso";
+import { SSO_COOKIE, clearSsoCookie, consumeSsoState, finishSso, shellOrigin, ssoEnabled, ssoStateCookie, startSso } from "./auth/sso";
 import { consumeEmailToken, requestEmailLink } from "./auth/email";
 import { fromAcceptLanguage } from "@/i18n/dict";
 import { createSession, destroySession } from "./auth/session";
@@ -25,6 +25,7 @@ import {
   clearSessionCookies,
   cookieValue,
   langCookie,
+  langCookieValue,
   errorResponse,
   json,
   loadRequest,
@@ -61,6 +62,7 @@ import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
 import * as SupportMedia from "./services/support-media";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
+import { BASE_PATH, withBase } from "@/lib/base-path";
 
 type Handler = (st: RequestState, req: Request, p: Record<string, string>, env: Env) => Promise<Response>;
 interface Route {
@@ -106,7 +108,7 @@ async function viaDo<T>(p: Promise<T>): Promise<T> {
 }
 
 function redirect(location: string, cookies: string[] = []) {
-  const h = new Headers({ Location: location, "Cache-Control": "no-store" });
+  const h = new Headers({ Location: withBase(location), "Cache-Control": "no-store" }); // หน้าเว็บอยู่ใต้ /chat (#arena-chat-same-origin)
   for (const c of cookies) h.append("Set-Cookie", c);
   return new Response(null, { status: 302, headers: h });
 }
@@ -118,7 +120,7 @@ async function afterLogin(ctx: Ctx, userId: string, next: string, req: Request) 
   const me = await getMyProfile({ ...ctx, userId });
   // ภาษาที่บันทึกในโปรไฟล์ → cookie lang (อุปกรณ์ใหม่ได้ภาษาเดิม)
   const cookies = sessionCookies(s.token, s.csrf, s.expires);
-  if (me.locale) cookies.push(langCookie(me.locale));
+  if (me.locale) cookies.push(langCookie(me.locale, new URL(req.url).origin === shellOrigin(ctx.env)));
   return redirect(me.onboarded_at ? next : `/onboarding?next=${encodeURIComponent(next)}`, cookies);
 }
 
@@ -131,7 +133,10 @@ on("GET", "/api/auth/session", async (st) =>
 // ล็อกอินเดียวผ่าน shell (#arena-sso-routes) — ต้องลงทะเบียนก่อน :provider · ไม่มี key = 404
 on("GET", "/api/auth/sso/start", async (st, req, _p, env) => {
   if (!ssoEnabled(env)) throw notFound();
-  const r = await startSso(st.ctx, new URL(req.url).searchParams.get("next"));
+  // #arena-chat-same-origin: เปิดจาก app.aaiixz.com/chat → cookie state อยู่ที่ app.aaiixz.com → ขอ shell ส่งกลับมาที่ /chat ของ origin เดียวกัน
+  const own = new URL(req.url).origin;
+  const cb = own === shellOrigin(env) ? `${own}${BASE_PATH}/api/auth/sso/callback` : null;
+  const r = await startSso(st.ctx, new URL(req.url).searchParams.get("next"), cb);
   return redirect(r.url, [ssoStateCookie(r.state)]);
 });
 on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
@@ -154,6 +159,11 @@ on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
 });
 on("GET", "/api/auth/:provider/start", async (st, req, p, env) => {
   if (!PROVIDERS.has(p.provider)) throw notFound();
+  // app.aaiixz.com/chat: redirect_uri ของ Google ลงทะเบียนไว้ที่ arena.aaiixz.com เท่านั้น → origin ของ shell ล็อกอินผ่าน SSO ของ shell
+  if (new URL(req.url).origin === shellOrigin(env) && ssoEnabled(env)) {
+    const next = new URL(req.url).searchParams.get("next");
+    return redirect(`/api/auth/sso/start${next ? `?next=${encodeURIComponent(next)}` : ""}`);
+  }
   const url = await startOAuth(st.ctx, p.provider as Provider, siteOrigin(env, req), new URL(req.url).searchParams.get("next"));
   return redirect(url);
 });
@@ -172,7 +182,7 @@ on("GET", "/api/auth/callback/:provider", async (st, req, p, env) => {
 });
 on("POST", "/api/auth/email", async (st, req, _p, env) => {
   const b = await body<{ email: string; next?: string }>(req);
-  return json(await requestEmailLink(st.ctx, String(b.email ?? ""), siteOrigin(env, req), b.next, cookieValue(req, "lang") ?? fromAcceptLanguage(req.headers.get("accept-language"))));
+  return json(await requestEmailLink(st.ctx, String(b.email ?? ""), siteOrigin(env, req), b.next, langCookieValue(req) ?? fromAcceptLanguage(req.headers.get("accept-language"))));
 });
 on("GET", "/api/auth/email/verify", async (st, req) => {
   try {
@@ -227,12 +237,12 @@ on("POST", "/api/me/onboarding", async (st, req) => {
   if (b.accept_legal !== true) throw new AppError("legal_acceptance_required", 422);
   const me = await completeOnboarding(st.ctx, b);
   // ภาษา: เคยเลือก (cookie) → Accept-Language → โซน
-  const locale = await ensureLocale(st.ctx, { cookie: cookieValue(req, "lang"), acceptLanguage: req.headers.get("accept-language") });
-  return json({ ...me, locale }, 200, { "Set-Cookie": langCookie(locale) });
+  const locale = await ensureLocale(st.ctx, { cookie: langCookieValue(req), acceptLanguage: req.headers.get("accept-language") });
+  return json({ ...me, locale }, 200, { "Set-Cookie": langCookie(locale, new URL(req.url).origin === shellOrigin(st.ctx.env)) });
 });
 on("PUT", "/api/me/locale", async (st, req) => {
   const locale = await setMyLocale(st.ctx, String((await body<{ locale?: string }>(req)).locale ?? ""));
-  return json({ locale }, 200, { "Set-Cookie": langCookie(locale) });
+  return json({ locale }, 200, { "Set-Cookie": langCookie(locale, new URL(req.url).origin === shellOrigin(st.ctx.env)) });
 });
 on("PATCH", "/api/me", async (st, req) => json(await updateMyProfile(st.ctx, await body(req))));
 on("GET", "/api/users/:id", async (st, _r, p) => json(await getPublicProfile(st.ctx, p.id)));
@@ -553,7 +563,7 @@ on("POST", "/api/upload", async (st, req, _p, env) => {
   // URL สุ่ม (UUID v4 = 122 บิต) สำหรับโหมด cache ได้ (CSAM Scanning Tool) — เก็บไว้ทุกครั้งเพื่อสลับโหมดได้ทันที
   const token = key.split("/").pop()!.split(".")[0];
   await registerMediaToken(st.ctx, token, key, a.room, uid);
-  return json({ key, url: `/api/media/${key}`, storage: env.MEDIA ? "r2" : "fallback" }, 201);
+  return json({ key, url: withBase(`/api/media/${key}`), storage: env.MEDIA ? "r2" : "fallback" }, 201);
 });
 // #esport-files: แนบไฟล์ทั่วไป — body = เนื้อไฟล์ · ?room=&name= · ตรวจชนิดจริง/ขนาด/ต่อวัน/ห้องปิดไฟล์/บัญชีใหม่
 on("POST", "/api/files", async (st, req, _p, env) => {

@@ -24,7 +24,7 @@ test("วัดความเร็วหน้า + สลับหน้า�
 
   const doc: Record<string, { ttfb: number; timing: string }> = {};
   for (const p of [...PAGES, dm]) {
-    const res = await page.goto(p, { waitUntil: "load" });
+    const res = await page.goto(`/chat${p}`, { waitUntil: "load" });
     const t = await page.evaluate(() => {
       const n = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
       return n.responseStart - n.requestStart;
@@ -33,20 +33,20 @@ test("วัดความเร็วหน้า + สลับหน้า�
   }
 
   // สลับแท็บในแอป: แตะเมนูล่าง (หลังโหลดครั้งแรกแล้ว)
-  await page.goto("/home", { waitUntil: "load" });
+  await page.goto("/chat/home", { waitUntil: "load" });
   const nav: Record<string, { feedback: number; done: number }> = {};
   for (const round of [1, 2]) {
     for (const [href, label] of [["/friends", "friends"], ["/servers", "servers"], ["/games", "games"], ["/settings", "settings"], ["/home", "home"]] as const) {
-      const link = page.locator(`nav.tabbar a.tab[href="${href}"]`);
+      const link = page.locator(`nav.tabbar a.tab[href="/chat${href}"]`);
       await link.dispatchEvent("touchstart").catch(() => {});
       const t0 = Date.now();
       const fb = page.waitForFunction(
-        (h) => location.pathname === h || !!document.querySelector(".skeleton, [aria-busy=true], .tab.pending"),
+        (h) => location.pathname === "/chat" + h || !!document.querySelector(".skeleton, [aria-busy=true], .tab.pending"),
         href,
         { polling: 16 },
       ).then(() => Date.now() - t0);
       await link.click();
-      await page.waitForURL(`**${href}`);
+      await page.waitForURL(`**/chat${href}`);
       await page.waitForFunction(() => !document.querySelector(".skeleton, [aria-busy=true]"), null, { polling: 16 });
       const done = Date.now() - t0;
       nav[`${label}#${round}`] = { feedback: await fb, done };

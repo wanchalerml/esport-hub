@@ -40,7 +40,7 @@ export function ReportButton({
         e.preventDefault();
         setState("busy");
         try {
-          await api("/api/reports", { method: "POST", body: JSON.stringify({ target_type: targetType, target_id: targetId, room, reason, details: details || null }) });
+          await api("/chat/api/reports", { method: "POST", body: JSON.stringify({ target_type: targetType, target_id: targetId, room, reason, details: details || null }) });
           setState("sent");
         } catch {
           setState("error");

@@ -7,6 +7,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { IconButton } from "@/components/Icon";
 import { useEscape } from "@/lib/use-escape";
+import { withBase } from "@/lib/base-path";
 
 type Member = { id: string; username: string | null; display_name: string | null; is_creator: boolean };
 type Friend = { id: string; username: string | null; display_name: string | null };
@@ -21,7 +22,7 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
   const [err, setErr] = useState<string | null>(null);
   const errText = (x: unknown) => u.groupErrors[x instanceof Error ? x.message : ""] ?? u.error;
   useEscape(open !== null, () => setOpen(null));
-  const loadMembers = async () => setMembers(await api(`/api/dms/${threadId}/members`));
+  const loadMembers = async () => setMembers(await api(`/chat/api/dms/${threadId}/members`));
 
   return (
     <span className="menu">
@@ -33,7 +34,7 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
             role="menuitem"
             onClick={async () => {
               await loadMembers();
-              const f = await api<{ friends: Friend[] }>("/api/friends");
+              const f = await api<{ friends: Friend[] }>("/chat/api/friends");
               setFriends(f.friends);
               setPicked([]);
               setErr(null);
@@ -47,7 +48,7 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
             onClick={async () => {
               const n = prompt(u.renameGroup);
               if (n === null) return;
-              await api(`/api/dms/${threadId}`, { method: "PATCH", body: JSON.stringify({ name: n.trim() || null }) });
+              await api(`/chat/api/dms/${threadId}`, { method: "PATCH", body: JSON.stringify({ name: n.trim() || null }) });
               window.location.reload();
             }}
           >
@@ -57,8 +58,8 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
             role="menuitem"
             onClick={async () => {
               if (!confirm(`${u.leaveGroup}?`)) return;
-              await api(`/api/dms/${threadId}/leave`, { method: "POST" });
-              window.location.href = "/home";
+              await api(`/chat/api/dms/${threadId}/leave`, { method: "POST" });
+              window.location.href = withBase("/home");
             }}
           >
             {u.leaveGroup}
@@ -82,7 +83,7 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
                         className="btn-sm"
                         onClick={async () => {
                           try {
-                            await api(`/api/dms/${threadId}/members/${m.id}`, { method: "DELETE" });
+                            await api(`/chat/api/dms/${threadId}/members/${m.id}`, { method: "DELETE" });
                             await loadMembers();
                           } catch (x) {
                             setErr(errText(x));
@@ -127,7 +128,7 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
                   onClick={async () => {
                     setErr(null);
                     try {
-                      await api(`/api/dms/${threadId}/members`, { method: "POST", body: JSON.stringify({ user_ids: picked }) });
+                      await api(`/chat/api/dms/${threadId}/members`, { method: "POST", body: JSON.stringify({ user_ids: picked }) });
                       window.location.reload();
                     } catch (x) {
                       setErr(errText(x));

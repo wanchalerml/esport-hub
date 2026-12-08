@@ -14,7 +14,7 @@ export function WithdrawButton({ t, token }: { t: Dict; token: string }) {
         onClick={async () => {
           setState("busy");
           try {
-            await api("/api/consent/withdraw", { method: "POST", body: JSON.stringify({ token }) });
+            await api("/chat/api/consent/withdraw", { method: "POST", body: JSON.stringify({ token }) });
             setState("done");
           } catch {
             setState("error");

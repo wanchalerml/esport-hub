@@ -154,7 +154,7 @@ describe("การแจ้งเตือน", () => {
     expect(s1.headers.get("content-encoding")).toBe("aes128gcm");
     expect(s1.headers.get("urgency")).toBe("high");
     expect(s1.headers.get("authorization")).toMatch(/^vapid t=/);
-    expect(JSON.parse(await devs[0].decrypt(s1.body))).toMatchObject({ title: "Nok", body: "secret text", url: "/c/x" });
+    expect(JSON.parse(await devs[0].decrypt(s1.body))).toMatchObject({ title: "Nok", body: "secret text", url: "/chat/c/x" });
     expect(JSON.parse(await devs[2].decrypt(sent.find((s) => s.url === eps[2])!.body))).toMatchObject({ title: "AaiixZ Arena", body: "", hidden: true });
     expect(await env.DB.prepare("SELECT count(*) AS n FROM push_subscriptions WHERE endpoint = ?").bind(eps[2]).first("n")).toBe(0);
     expect(await Push.deliver(env, { users: [u1], title: "x", body: "y", url: "/" }, 40, f)).toBe(0); // ไม่มีคีย์ VAPID

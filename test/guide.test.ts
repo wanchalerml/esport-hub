@@ -17,7 +17,7 @@ describe("คู่มือในแอป", () => {
   });
 
   it("มีรูป webp ครบทุกหัวข้อ ทุกขั้น ทุกภาษา (scripts/guide-shots.mjs)", () => {
-    const files = new Set(Object.keys(import.meta.glob("../public/guide/**/*.webp", { query: "?url", import: "default", eager: false })).map((k) => k.replace("../public", "")));
+    const files = new Set(Object.keys(import.meta.glob("../public/guide/**/*.webp", { query: "?url", import: "default", eager: false })).map((k) => k.replace("../public", "/chat")));
     const missing: string[] = [];
     for (const l of locales) for (const t of GUIDE_TOPICS) for (let n = 1; n <= t.steps; n++) if (!files.has(guideImage(l, t.id, n))) missing.push(guideImage(l, t.id, n));
     expect(missing).toEqual([]);

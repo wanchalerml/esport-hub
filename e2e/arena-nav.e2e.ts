@@ -149,7 +149,7 @@ for (const [w, h] of VIEWS) {
     await expect(tabs).toBeVisible();
     expect((await rect(page, '[data-testid="wa-toptabs"]')).top).toBeGreaterThanOrEqual(topBox.bottom - 0.5); // ชื่อหน้า = แท็บย่อยใต้หัว
     await expect(tabs.locator("a")).toHaveCount(3);
-    await expect(tabs.locator('a[aria-current="page"]')).toHaveAttribute("href", "/home");
+    await expect(tabs.locator('a[aria-current="page"]')).toHaveAttribute("href", "/chat/home");
     expect(await noHScroll(page)).toBe(true);
     // ปุ่มลอย (แชทใหม่) อยู่เหนือแถบ shell ไม่ทับ
     const fab = await rect(page, "a.fab");
@@ -176,7 +176,7 @@ for (const [w, h] of VIEWS) {
     await expect(page.locator(".chat .app-top [data-arena-logo]").first()).toBeVisible();
     const ta = await rect(page, ".composer textarea");
     expect(ta.bottom).toBeLessThanOrEqual(h + 0.5);
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--arena-nav-h").trim())).toBe("0px");
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--arena-nav-h").trim())).toBe("0px"); // stub โหลดหลัง hydrate
     expect(await noHScroll(page)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/room-${w}x${h}-${browserName}.png` });
     // ออกจากห้อง → แถบกลับมา
@@ -223,12 +223,12 @@ test("แท็บบน: เพื่อน / ตั้งค่า ไปถ�
   await page.goto("/home?app=superapp");
   const tabs = page.getByTestId("wa-toptabs");
   await expect(tabs).toHaveCount(1); // โครงระหว่างโหลดมีแท็บซ้ำ → รอหน้าจริง
-  await tabs.locator('a[href="/friends"]').click();
+  await tabs.locator('a[href="/chat/friends"]').click();
   await expect(page).toHaveURL(/\/friends(\?|$)/);
-  await expect(tabs.locator('a[aria-current="page"]')).toHaveAttribute("href", "/friends");
-  await tabs.locator('a[href="/settings"]').click();
+  await expect(tabs.locator('a[aria-current="page"]')).toHaveAttribute("href", "/chat/friends");
+  await tabs.locator('a[href="/chat/settings"]').click();
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(tabs.locator('a[aria-current="page"]')).toHaveAttribute("href", "/settings");
+  await expect(tabs.locator('a[aria-current="page"]')).toHaveAttribute("href", "/chat/settings");
   expect(await visibleBars(page)).toBe(1);
   await page.screenshot({ path: `${SHOTS}/settings-390x844.png` });
   await ctx.close();
@@ -260,7 +260,8 @@ test("nav.js ของจริง v2 (หัว+แถบ) → ไม่โห�
   expect((await rect(page, '[data-testid="wa-toptabs"]')).top).toBeGreaterThanOrEqual(56 - 0.5);
   await page.goto(`/c/${encodeURIComponent(data().dm)}`);
   await expect(page.locator("#shell-real-top")).toBeHidden();
-  expect((await rect(page, ".chat .app-top")).top).toBe(0);
+  // WebKit: padding ของ body ตามคลาส arena-top-hide หลัง hydrate — รอให้นิ่ง
+  await expect.poll(async () => (await rect(page, ".chat .app-top")).top, { timeout: 8_000 }).toBe(0);
   await ctx.close();
 });
 
@@ -297,7 +298,7 @@ test("ยังไม่ล็อกอิน: / และ /home ในโหม
     const { ctx, page } = await open(browser, 390, 844, { state: false });
     // redirect 302 ข้ามโดเมนไม่ผ่าน route ของ Playwright → ดูคำขอที่เบราว์เซอร์ส่งไปหา shell แทน
     let started = 0;
-    page.on("request", (q) => { if (new URL(q.url()).pathname === "/api/auth/sso/start") started++; });
+    page.on("request", (q) => { if (new URL(q.url()).pathname === "/chat/api/auth/sso/start") started++; });
     const sso = page.waitForRequest((r) => r.url().startsWith(`${SHELL}/_shell/sso?state=`) && r.isNavigationRequest());
     await page.goto(start).catch(() => {});
     const r = await sso;
@@ -324,14 +325,14 @@ test("เว็บปกติ (ไม่มี ?app) เหมือนเด�
   await expect(page.getByTestId("wa-toptabs")).toBeHidden();
   await expect(page.getByTestId("arena-nav")).toHaveCount(0);
   await expect(page.getByTestId("arena-top")).toHaveCount(0);
-  await expect(page.locator(".app-top [data-arena-logo]")).toHaveAttribute("href", "/home");
+  await expect(page.locator(".app-top [data-arena-logo]")).toHaveAttribute("href", "/chat/home");
   await expect(page.locator(".app-top .app-title")).toBeVisible(); // หัวเดิมของเว็บปกติยังอยู่
   await page.goto(`/c/${encodeURIComponent(data().dm)}`);
   await expect(page.locator(".app-top .wa-logo").first()).toBeHidden();
   expect(navJs).toBe(0);
   const anon = await open(browser, 390, 844, { state: false });
   await anon.page.goto("/");
-  await expect(anon.page.locator('a[href="/login"]')).toBeVisible();
+  await expect(anon.page.locator('a[href="/chat/login"]')).toBeVisible();
   await anon.ctx.close();
   await ctx.close();
 });

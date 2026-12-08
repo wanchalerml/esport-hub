@@ -16,6 +16,8 @@ import type { Env } from "../env";
 import { invalid } from "../errors";
 import { allowedEndpoint, sendPush } from "../push/webpush";
 import type { UI } from "@/i18n/ui";
+import { withBase } from "@/lib/base-path";
+import { navConfig } from "@/lib/shell-nav";
 
 export const MAX_SUBS_PER_USER = 10;
 /** ต่อรอบ alarm/คำขอ: ≤ 40 การส่ง (เพดาน subrequest ของ Workers Free = 50) */
@@ -230,7 +232,9 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
     const L = job.text ? job.text(await textFor(s.locale)) : {};
     const title = L.title ?? job.title;
     const body = snippet(job.room, L.body ?? job.body);
-    const url = s.origin && job.site ? job.site + job.url : job.url;
+    const path = withBase(job.url); // หน้าแชทอยู่ใต้ /chat (#arena-chat-same-origin)
+    // สมัครจาก origin ของ shell (app.aaiixz.com) = แชทอยู่ที่ app.aaiixz.com/chat แล้ว → เปิดในแอปเดียวกัน ไม่เด้งไป arena (หน้าต่างซ้อน)
+    const url = s.origin && s.origin === navConfig(env).shell ? s.origin + path : s.origin && job.site ? job.site + path : path;
     const payload = {
       title: s.hide ? "AaiixZ Arena" : title,
       body: s.hide ? (job.kind === "call" ? (L.title ?? "") : "") : body,
