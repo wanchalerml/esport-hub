@@ -837,6 +837,8 @@ export const u: UI = {
   pushCta: "Bật thông báo để biết cuộc gọi và tin nhắn mới khi đóng ứng dụng hoặc tắt màn hình",
   pushCtaBtn: "Bật thông báo",
   pushCtaLater: "Để sau",
+  pushMove: "Tài khoản này đã nhận thông báo trong ứng dụng AaiixZ (app.aaiixz.com). Nếu thiết bị này có ứng dụng, hãy chuyển thông báo sang đó để không hiện hai lần",
+  pushMoveBtn: "Chuyển sang ứng dụng",
   pushIosSteps: "iPhone/iPad: chạm Chia sẻ → \"Thêm vào Màn hình chính\", mở AaiixZ Arena từ biểu tượng trên Màn hình chính, rồi chạm \"Bật thông báo\" (iOS 16.4 trở lên)",
   pushMsgSound: "Âm thanh ngắn cho tin nhắn ở cuộc trò chuyện khác (khi đang mở ứng dụng)",
   pushPerChat: "Tắt tiếng một cuộc trò chuyện hoặc nhóm từ menu ⋯ trong cuộc trò chuyện",

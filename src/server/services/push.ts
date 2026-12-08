@@ -32,13 +32,15 @@ export async function pushStatus(ctx: Ctx) {
   const uid = requireUser(ctx);
   const keys = pushKeys(ctx.env);
   const [subs, prefs] = await Promise.all([
-    first<{ n: number }>(ctx.db, "SELECT count(*) AS n FROM push_subscriptions WHERE user_id = ?", uid),
+    first<{ n: number; app: number }>(ctx.db, "SELECT count(*) AS n, count(CASE WHEN origin = ? THEN 1 END) AS app FROM push_subscriptions WHERE user_id = ?", navConfig(ctx.env).shell, uid),
     first<{ hide_content: number; calls: number; msgs: number }>(ctx.db, "SELECT hide_content, calls, msgs FROM push_prefs WHERE user_id = ?", uid),
   ]);
   return {
     enabled: !!keys,
     publicKey: keys?.publicKey ?? null,
     devices: subs?.n ?? 0,
+    /** #notify-contract-v2 ข้อ 7: เครื่องที่สมัครผ่านแอป app.aaiixz.com (SW ของแอป) → arena.aaiixz.com ชวนย้ายแจ้งเตือนไปที่แอป */
+    app_devices: subs?.app ?? 0,
     hide_content: prefs?.hide_content === 1,
     calls: prefs ? prefs.calls === 1 : true,
     msgs: prefs ? prefs.msgs === 1 : true,

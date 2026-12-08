@@ -101,7 +101,7 @@ describe("#notify-contract-v2", () => {
     await Push.subscribe(ctxOf(b), phone, SHELL);
     await Push.subscribe(ctxOf(b), phone, SHELL); // ส่งซ้ำทุก 12 ชม. = แถวเดิม
     await Push.subscribe(ctxOf(b), pc, null);
-    expect((await Push.pushStatus(ctxOf(b))).devices).toBe(2);
+    expect(await Push.pushStatus(ctxOf(b))).toMatchObject({ devices: 2, app_devices: 1 }); // ข้อ 7: arena รู้ว่ามีเครื่องในแอป
     const ps = pushService();
     expect(await Push.deliver(E, { users: [b], room: dm, title: "Ann", body: "hi", url: `/c/${encodeURIComponent(dm)}`, urgent: true, ttl: 86400 }, 40, ps.f)).toBe(2);
     const byUrl = new Map(ps.sent.map((s) => [s.url, s]));

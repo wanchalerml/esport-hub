@@ -767,6 +767,8 @@ export const u: UI = {
   pushCta: "开启通知，在应用关闭或屏幕熄灭时也能收到来电和新消息",
   pushCtaBtn: "开启通知",
   pushCtaLater: "稍后",
+  pushMove: "此账号已在 AaiixZ 应用（app.aaiixz.com）中接收通知。如果这台设备装有该应用，请把通知移到应用中，以免重复显示两次",
+  pushMoveBtn: "移到应用",
   pushIosSteps: "iPhone/iPad：点按“分享”→“添加到主屏幕”，从主屏幕图标打开 AaiixZ Arena，再点按“开启通知”（需 iOS 16.4 及以上）",
   pushMsgSound: "应用打开时，其他聊天有新消息播放短提示音",
   pushPerChat: "可在聊天中的 ⋯ 菜单将单个聊天或群组静音",

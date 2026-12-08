@@ -765,6 +765,8 @@ export const u: UI = {
   pushCta: "Turn on notifications to know about calls and new messages when the app is closed or the screen is off",
   pushCtaBtn: "Turn on notifications",
   pushCtaLater: "Later",
+  pushMove: "This account already gets notifications in the AaiixZ app (app.aaiixz.com). If this device has the app, move notifications there so they don’t show twice",
+  pushMoveBtn: "Move to the app",
   pushIosSteps: "iPhone/iPad: tap Share → \"Add to Home Screen\", open AaiixZ Arena from the Home Screen icon, then tap \"Turn on notifications\" (iOS 16.4 or later)",
   pushMsgSound: "Short sound for messages in other chats (while the app is open)",
   pushPerChat: "Mute a chat or group from the ⋯ menu in the chat",

@@ -767,6 +767,8 @@ export const u: UI = {
   pushCta: "알림을 켜면 앱이 닫혀 있거나 화면이 꺼져 있어도 전화와 새 메시지를 알 수 있어요",
   pushCtaBtn: "알림 켜기",
   pushCtaLater: "나중에",
+  pushMove: "이 계정은 이미 AaiixZ 앱(app.aaiixz.com)에서 알림을 받고 있습니다. 이 기기에 앱이 있다면 알림이 두 번 뜨지 않도록 앱으로 옮기세요",
+  pushMoveBtn: "앱으로 옮기기",
   pushIosSteps: "iPhone/iPad: 공유 → \"홈 화면에 추가\"를 누른 뒤 홈 화면 아이콘으로 AaiixZ Arena를 열고 \"알림 켜기\"를 누르세요 (iOS 16.4 이상)",
   pushMsgSound: "앱을 사용 중일 때 다른 채팅의 새 메시지에 짧은 소리",
   pushPerChat: "채팅의 ⋯ 메뉴에서 채팅/그룹별로 알림을 끌 수 있어요",
