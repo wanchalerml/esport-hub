@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { setLanguage } from "@/app/actions";
 import { isLocale } from "@/i18n/dict";
 import { swWipe } from "@/lib/local-store";
+import { HYDRATED_EVENT } from "@/lib/app-mode";
 
 /**
  * ตัวเลือกภาษาบนหัว shell (#arena-top · สัญญา nav.js v2) → event "arena-lang" {detail:{lang}}
@@ -11,6 +12,11 @@ import { swWipe } from "@/lib/local-store";
  */
 export function ArenaLangBridge() {
   const router = useRouter();
+  useEffect(() => {
+    // hydrate เสร็จ → สคริปต์ในหัว (appModeScript) โหลด nav.js ได้ (ไม่ชนการ hydrate)
+    (window as unknown as { __arenaHydrated?: number }).__arenaHydrated = 1;
+    window.dispatchEvent(new Event(HYDRATED_EVENT));
+  }, []);
   useEffect(() => {
     const on = (e: Event) => {
       const lang = (e as CustomEvent<{ lang?: string }>).detail?.lang;
