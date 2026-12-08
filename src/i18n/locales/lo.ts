@@ -415,6 +415,8 @@ export const u: UI = {
   ageAskCancel: "ໄວ້ທີຫຼັງ",
   ageLockedNsfw: "ເຊີບເວີນີ້ມີຫ້ອງ 18+ — ຢືນຢັນວັນເກີດເພື່ອເບິ່ງ",
   thisIsYou: "ນີ້ແມ່ນລິ້ງຂອງເຈົ້າເອງ",
+  goChats: "ໄປໜ້າແຊັດ",
+  inviteOpening: "ກຳລັງເພີ່ມໝູ່ ແລະ ເປີດແຊັດ…",
   friendPolicy: "ໃຜສົ່ງຄຳຂໍເປັນໝູ່ໄດ້",
   policyEveryone: "ທຸກຄົນ",
   policySameServer: "ສະເພາະຄົນໃນເຊີບເວີດຽວກັນ",

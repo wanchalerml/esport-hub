@@ -414,6 +414,8 @@ export const u = {
   ageAskCancel: "ไว้ทีหลัง",
   ageLockedNsfw: "มีห้อง 18+ ในเซิร์ฟเวอร์นี้ — ยืนยันวันเกิดเพื่อดู",
   thisIsYou: "นี่คือลิงก์ของคุณเอง",
+  goChats: "ไปหน้าแชท",
+  inviteOpening: "กำลังเพิ่มเพื่อนและเปิดแชท…",
   friendPolicy: "ใครส่งคำขอเป็นเพื่อนได้",
   policyEveryone: "ทุกคน",
   policySameServer: "เฉพาะคนในเซิร์ฟเวอร์เดียวกัน",

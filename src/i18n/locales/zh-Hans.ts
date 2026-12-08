@@ -415,6 +415,8 @@ export const u: UI = {
   ageAskCancel: "以后再说",
   ageLockedNsfw: "此服务器有 18+ 房间 — 确认出生日期后可查看",
   thisIsYou: "这是你自己的链接",
+  goChats: "前往聊天",
+  inviteOpening: "正在加好友并打开聊天…",
   friendPolicy: "谁可以发送好友请求",
   policyEveryone: "所有人",
   policySameServer: "同一服务器的人",

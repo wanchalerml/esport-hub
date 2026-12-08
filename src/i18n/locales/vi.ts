@@ -413,6 +413,8 @@ export const u: UI = {
   ageAskCancel: "Để sau",
   ageLockedNsfw: "Máy chủ này có phòng 18+ — xác nhận ngày sinh để xem",
   thisIsYou: "Đây là link của chính bạn",
+  goChats: "Đến trang chat",
+  inviteOpening: "Đang kết bạn và mở cuộc trò chuyện…",
   friendPolicy: "Ai có thể gửi lời mời kết bạn",
   policyEveryone: "Mọi người",
   policySameServer: "Người trong máy chủ của tôi",

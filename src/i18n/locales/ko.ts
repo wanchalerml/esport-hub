@@ -415,6 +415,8 @@ export const u: UI = {
   ageAskCancel: "나중에",
   ageLockedNsfw: "이 서버에 18+ 방이 있어요 — 생년월일을 확인하면 볼 수 있어요",
   thisIsYou: "내 링크예요",
+  goChats: "채팅으로 가기",
+  inviteOpening: "친구 추가 후 채팅을 여는 중…",
   friendPolicy: "친구 요청을 보낼 수 있는 사람",
   policyEveryone: "모든 사람",
   policySameServer: "같은 서버에 있는 사람",

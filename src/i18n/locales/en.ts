@@ -413,6 +413,8 @@ export const u: UI = {
   ageAskCancel: "Not now",
   ageLockedNsfw: "This server has 18+ rooms — confirm your date of birth to see them",
   thisIsYou: "This is your own link",
+  goChats: "Go to chats",
+  inviteOpening: "Adding friend and opening the chat…",
   friendPolicy: "Who can send friend requests",
   policyEveryone: "Everyone",
   policySameServer: "People in my servers",
