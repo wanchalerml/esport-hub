@@ -360,6 +360,18 @@ export const u = {
   // ───── #esport-friends ─────
   noMatches: "ไม่พบ",
   navChats: "แชท",
+  /** #arena-share-target */
+  shareTitle: "แชร์ลิงก์",
+  shareTo: "ส่งถึง",
+  shareSearch: "ค้นหาเพื่อนหรือห้อง",
+  shareMessage: "ข้อความ (ไม่บังคับ)",
+  shareSend: "ส่ง",
+  shareSending: "กำลังส่ง…",
+  shareBlocked: "แชร์ได้เฉพาะลิงก์จาก RRevX และ AaiixZ Super Apps",
+  shareNoLink: "ไม่มีลิงก์ให้แชร์",
+  shareNoChats: "ยังไม่มีแชท — เพิ่มเพื่อนก่อน",
+  shareFailed: "ส่งไม่สำเร็จ ลองใหม่อีกครั้ง",
+  sharePick: "เลือกเพื่อนหรือห้องก่อน",
   navFriends: "เพื่อน",
   chatSections: "ส่วนของแชท",
   chatSearch: "ค้นหาแชท",

@@ -44,7 +44,10 @@ async function openApp(browser: Browser, w: number, h: number, standalone = fals
     if (u.pathname === "/_shell/nav.js") return real ? r.fulfill({ contentType: "text/javascript", body: realNav ?? "" }) : r.fulfill({ status: 404, body: "" }); // ไม่ใช้ของจริง = stub ของแชท
     if (u.pathname === "/chat" || u.pathname.startsWith("/chat/")) {
       // Worker route app.aaiixz.com/chat* → Worker เดียวกัน (ในเครื่อง = localhost) · Host เดิม = Worker เห็น https://app.aaiixz.com/chat/...
-      const headers = { ...(await r.request().allHeaders()), host: "app.aaiixz.com" }; // allHeaders = รวม cookie (WebKit ไม่ใส่ใน headers())
+      const headers: Record<string, string> = { ...(await r.request().allHeaders()), host: "app.aaiixz.com" };
+      // คุกกี้: WebKit ไม่ใส่ Cookie ในคำขอที่ถูกดัก (ทั้ง headers()/allHeaders()) → ประกอบจากคุกกี้ของ context ตาม URL เอง (ทุกเบราว์เซอร์)
+      const jar = await ctx.cookies(r.request().url());
+      if (jar.length) headers.cookie = jar.map((c) => `${c.name}=${c.value}`).join("; ");
       try {
         const res = await r.fetch({ url: LOCAL + u.pathname + u.search, headers, maxRedirects: 0 });
         const out = { ...res.headers() };
@@ -90,8 +93,8 @@ for (const [w, h] of VIEWS) {
     await expect(page).toHaveURL(`${APP}/chat/home`);
     // origin ของ shell = โหมด Super Apps เสมอ (ไม่ต้องมี ?app=superapp)
     await expect(page.locator("html")).toHaveClass(/wa-mode/);
-    await expect(page.getByTestId("arena-top")).toBeVisible();
-    await expect(page.getByTestId("arena-nav")).toBeVisible();
+    await expect(page.getByTestId("arena-top")).toBeVisible({ timeout: 12_000 }); // nav.js โหลดหลัง hydrate (กันพลาด 6 วิ)
+    await expect(page.getByTestId("arena-nav")).toBeVisible({ timeout: 12_000 });
     await expect(page.locator(".chatrow").first()).toBeVisible();
     expect(await noHScroll(page)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/app-origin-home-${w}x${h}-${browserName}.png` });
@@ -110,7 +113,7 @@ for (const [w, h] of VIEWS) {
 test("app.aaiixz.com standalone (แอปที่ติดตั้ง) 390×844: แท็บ เพื่อน/ตั้งค่า อยู่ใน origin เดียว · ไม่มี SW/manifest ของแชทซ้อน", async ({ browser, browserName }) => {
   const { ctx, page, stray } = await openApp(browser, 390, 844, true);
   await page.goto(`${APP}/chat/home`);
-  await expect(page.getByTestId("arena-top")).toBeVisible();
+  await expect(page.getByTestId("arena-top")).toBeVisible({ timeout: 12_000 }); // nav.js โหลดหลัง hydrate (กันพลาด 6 วิ)
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
   const tabs = page.getByTestId("wa-toptabs");
   await expect(tabs).toHaveCount(1); // โครงระหว่างโหลดมีแท็บซ้ำ → รอหน้าจริง
@@ -119,8 +122,11 @@ test("app.aaiixz.com standalone (แอปที่ติดตั้ง) 390×8
   await tabs.locator('a[href="/chat/settings"]').click();
   await expect(page).toHaveURL(`${APP}/chat/settings`);
   // โลโก้ A → หน้าหลักของแอป (origin เดียวกัน)
-  await page.locator("#arena-top [data-arena-logo]").click();
-  await expect(page).toHaveURL(`${APP}/`);
+  // Firefox: หน้าตั้งค่ายังโหลด/hydrate อยู่ตอนกดครั้งแรก → กดซ้ำได้จนออกไปหน้าแอป
+  await expect(async () => {
+    if (new URL(page.url()).pathname !== "/") await page.locator("#arena-top [data-arena-logo]").click({ timeout: 2_000 });
+    await expect(page).toHaveURL(`${APP}/`, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.locator("#shell-page")).toBeVisible();
   expect(stray).toEqual([]);
   await page.screenshot({ path: `${SHOTS}/app-origin-standalone-390x844-${browserName}.png` });

@@ -45,7 +45,7 @@ export async function pushStatus(ctx: Ctx) {
   };
 }
 
-/** origin ที่สมัครได้: arena เอง (+ เฟส 2: PUSH_EXTRA_ORIGINS เช่น https://app.aaiixz.com — ยังไม่เปิด) */
+/** origin ที่สมัครได้: arena เอง + PUSH_EXTRA_ORIGINS (production: https://app.aaiixz.com · #arena-phase4-chat) */
 export function pushOrigin(env: Env, origin: string | null, self: string): string | null {
   if (!origin || origin === self) return null;
   const extra = (env.PUSH_EXTRA_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);

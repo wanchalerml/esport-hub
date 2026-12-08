@@ -721,6 +721,17 @@ html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg);
 .btn-primary:hover, .btn-sm.primary:hover { filter: brightness(1.04); }
 /* ลิงก์ในบับเบิลของเรา (พื้นอมฟ้า): สีตัวอักษรบับเบิล + ขีดเส้นใต้ (สี accent บนพื้นนี้ไม่ถึง 4.5:1) */
 .msg.mine .bubble a, .support-msg.mine .bubble a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+/* #arena-share-target: การ์ดลิงก์ในเครือ (หน้า /share + ในห้องแชท) · เลือกปลายทาง */
+.link-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; text-decoration: none; min-width: 0; }
+.link-card img { flex: none; border-radius: 8px; }
+.link-card-body { display: flex; flex-direction: column; min-width: 0; }
+.link-card-body .help { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg .link-card { margin-top: 6px; max-width: 320px; }
+.msg .bubble a.link-card { text-decoration: none; }
+.share textarea { width: 100%; min-height: 64px; margin-top: 6px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; resize: vertical; }
+.share-row { cursor: pointer; }
+.share-row input[type=radio] { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.share-list { max-height: 50vh; overflow-y: auto; }
 
 /* ═══ #arena-nav-chat (Kelvin 8 ธ.ค. 16:39) — โหมด Super Apps: แถบล่างเป็นของ shell (nav.js · สัญญา #arena-nav v1) ═══
    เว็บปกติ (ไม่มี html.wa-mode) ไม่เปลี่ยน: .wa-logo / .wa-toptabs ซ่อน · แถบล่าง/แถบซ้ายเดิมอยู่ครบ */
