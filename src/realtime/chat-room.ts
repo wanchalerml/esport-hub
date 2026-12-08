@@ -1041,7 +1041,8 @@ export class ChatRoom extends DurableObject<Env> {
       if (raw.sdp) data.sdp = raw.sdp;
       if (raw.candidate !== undefined) data.candidate = raw.candidate;
       if (raw.view === "on" || raw.view === "off") data.view = raw.view;
-      if (!data.sdp && data.candidate === undefined && !data.view) return;
+      if (raw.cam === "on" || raw.cam === "off") data.cam = raw.cam;
+      if (!data.sdp && data.candidate === undefined && !data.view && !data.cam) return;
       if (c.relay) {
         // บังคับฝั่ง server: client ที่ถูกแก้ส่ง host/srflx มาก็ถูกทิ้ง
         if (data.candidate?.candidate && !isRelayCandidate(data.candidate.candidate)) return;
