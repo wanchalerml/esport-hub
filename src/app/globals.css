@@ -777,3 +777,8 @@ html.wa-mode.has-arena-top .app > .app-top .wa-logo,
 html.wa-mode.has-arena-top .app > .app-top .lang,
 html.wa-mode.has-arena-top .app > .app-top .install-icon { display: none; }
 html.wa-mode.has-arena-top .wa-toptabs { position: sticky; top: var(--arena-top-h, 0px); z-index: 5; padding-top: 10px; }
+
+/* #arena-age-jit-ก: แผ่นถามวันเกิด (ในหน้า ไม่ใช่หน้าแยก) — ล่างจอบนมือถือ · กลางจอบนคอม */
+.age-sheet-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.age-sheet { width: 100%; max-width: 420px; margin: 0; }
+@media (min-width: 768px) { .age-sheet-backdrop { align-items: center; } }

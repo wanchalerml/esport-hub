@@ -47,7 +47,7 @@ import * as Lfg from "./services/lfg";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
 import { addGroupMembers, createGroupDm, groupMembers, leaveGroupDm, removeGroupMember, listMyDms, renameGroupDm, startDm } from "./services/dm";
-import { completeOnboarding, ensureLocale, getMyProfile, setMyLocale, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
+import { completeOnboarding, ensureLocale, getMyProfile, setBirthDate, setMyLocale, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
 import { adminHideMessage, listMyReports, reviewQueue, reviewReport, submitReport } from "./services/reports";
 import { markRead, unreadRooms } from "./services/rooms";
 import * as S from "./services/servers";
@@ -239,6 +239,8 @@ on("POST", "/api/me/onboarding", async (st, req) => {
   const locale = await ensureLocale(st.ctx, { cookie: langCookieValue(req), acceptLanguage: req.headers.get("accept-language") });
   return json({ ...me, locale }, 200, { "Set-Cookie": langCookie(locale, new URL(req.url).origin === shellOrigin(st.ctx.env)) });
 });
+// #arena-age-jit-ก: แผ่นกรอกวันเกิด (ครั้งแรกที่จะใช้ฟีเจอร์ที่ต้องรู้อายุ) · ตั้งได้ครั้งเดียว
+on("POST", "/api/me/birth-date", async (st, req) => json(await setBirthDate(st.ctx, String((await body<{ birth_date?: string }>(req)).birth_date ?? ""))));
 on("PUT", "/api/me/locale", async (st, req) => {
   const locale = await setMyLocale(st.ctx, String((await body<{ locale?: string }>(req)).locale ?? ""));
   return json({ locale }, 200, { "Set-Cookie": langCookie(locale, new URL(req.url).origin === shellOrigin(st.ctx.env)) });

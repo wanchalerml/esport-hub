@@ -66,6 +66,7 @@ for (const doc of ["privacy", "terms", "guidelines"]) {
 
 L.push(`\n### 3.${n++} บรรทัดยืนยันอายุใต้ปุ่มเข้าสู่ระบบ (หน้า /login · /onboarding · ลิงก์เชิญ) — ไม่มีช่องติ๊ก ไม่ถามวันเกิด (#arena-no-age-step-ก) · บันทึกเวอร์ชัน \`${m.LEGAL_VERSION}\` ต่อเอกสาร 3 ฉบับเมื่อสมัครเสร็จ`);
 L.push(`- TH: ${ui.th.loginAgeLine}`, `- EN: ${ui.en.loginAgeLine}`, "- ({terms} / {privacy} = ลิงก์ไปหน้าข้อกำหนด / นโยบายความเป็นส่วนตัว · zh-Hans/ko/lo/vi = แปลโดยเครื่อง รอตรวจ)");
+L.push(`- แผ่นถามวันเกิดตอนจะใช้ (#arena-age-jit-ก) TH: ${ui.th.ageAskTitle} — ${ui.th.ageAskBody}`, `- EN: ${ui.en.ageAskTitle} — ${ui.en.ageAskBody}`);
 L.push(`- (เดิม ช่องติ๊ก — เลิกใช้) TH: ☐ ${ui.th.acceptLegal}`, `- EN: ☐ ${ui.en.acceptLegal}`);
 L.push(`- ช่วงเบต้า TH: “${ui.th.betaNote}” · EN: “${ui.en.betaNote}”`);
 L.push(`\n### 3.${n++} ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน \`${m.LEGAL_VERSION}\` + เวลา`);

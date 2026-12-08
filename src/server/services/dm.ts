@@ -1,4 +1,4 @@
-import { ageGroupOf, canDm, isDmMember, requireActive, requireUser } from "../authz";
+import { ageGroupOf, assertBirthDateKnown, canDm, isDmMember, requireActive, requireUser } from "../authz";
 import { notifyUsers } from "../hub";
 import type { Ctx } from "../ctx";
 import { all, first, run, stmt, uuid } from "../db";
@@ -16,7 +16,11 @@ export async function startDm(ctx: Ctx, otherId: string): Promise<string> {
   const existing = await first<{ id: string }>(ctx.db, "SELECT id FROM dm_threads WHERE pair_key = ?", key);
   // ห้องเดิมที่เป็นสมาชิกอยู่แล้ว เปิดได้ (ถ้าบล็อกกัน ห้องจะอ่านได้แต่ส่งไม่ได้)
   if (existing && (await isDmMember(ctx.db, existing.id, uid))) return existing.id;
-  if (!(await canDm(ctx.db, uid, otherId, ctx.now()))) throw forbidden("dm_not_allowed");
+  if (!(await canDm(ctx.db, uid, otherId, ctx.now()))) {
+    // #arena-age-jit-ก: ทักคนแปลกหน้าครั้งแรกโดยยังไม่มีวันเกิด → ถามวันเกิดก่อน (กรอกแล้วใช้กฎตามอายุจริง)
+    await assertBirthDateKnown(ctx.db, uid);
+    throw forbidden("dm_not_allowed");
+  }
   const id = uuid();
   const now = ctx.now();
   try {

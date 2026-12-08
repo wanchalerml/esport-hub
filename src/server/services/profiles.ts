@@ -1,5 +1,5 @@
 import { defaultLocale, fromAcceptLanguage, fromZone, isLocale, type Locale } from "@/i18n/dict";
-import { accountStatus, ageGroupOf, ageOn, minAge, requireUser, type AccountStatus } from "../authz";
+import { accountStatus, ageGroupOf, ageOn, assertBirthDateKnown, minAge, requireUser, type AccountStatus } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import { invalid, notFound } from "../errors";
@@ -163,6 +163,36 @@ export async function completeOnboarding(ctx: Ctx, input: OnboardingInput): Prom
   return getMyProfile(ctx);
 }
 
+/**
+ * #arena-age-jit-ก (Kelvin 8 ธ.ค. 22:4x): กรอกวันเกิดจากแผ่นเล็กในหน้า (ครั้งแรกที่จะใช้ฟีเจอร์ที่ต้องรู้อายุ) · ตั้งได้ครั้งเดียว
+ * กรอกแล้วใช้กฎตามอายุจริง: ต่ำกว่า MIN_AGE = ไม่รับ · โซนไทย < 20 = ต้องผู้ปกครองยินยอม (สถานะรอยินยอมตามเดิม) · 18+ = ผู้ใหญ่
+ */
+export async function setBirthDate(ctx: Ctx, birthDate: string): Promise<MyProfile> {
+  const uid = requireUser(ctx);
+  const me = await getMyProfile(ctx);
+  if (me.birth_date) throw invalid("birth_date_already_set");
+  const b = String(birthDate ?? "");
+  const now = ctx.now();
+  if (!DATE_RE.test(b) || Number.isNaN(Date.parse(b + "T00:00:00Z"))) throw invalid("birth_date_required");
+  if (Date.parse(b + "T00:00:00Z") > now) throw invalid("birth_date_in_future");
+  if (ageOn(b, now) < minAge(ctx)) throw invalid("under_minimum_age");
+  const ageGroup = ageGroupOf(b, now);
+  const needConsent = me.parental_consent === "not_required" && consentRequired(ctx, me.country_zone, b, now);
+  await run(
+    ctx.db,
+    `UPDATE profiles SET birth_date = ?, age_group = ?,
+       allow_stranger_dm = CASE WHEN ? = 'adult' THEN allow_stranger_dm ELSE 0 END, updated_at = ?
+     WHERE id = ? AND birth_date IS NULL`,
+    b,
+    ageGroup,
+    ageGroup,
+    now,
+    uid,
+  );
+  if (needConsent) await startConsent(ctx, uid);
+  return getMyProfile(ctx);
+}
+
 export interface ProfilePatch {
   display_name?: string;
   avatar_url?: string | null;
@@ -179,6 +209,8 @@ export async function updateMyProfile(ctx: Ctx, patch: ProfilePatch): Promise<My
     throw invalid("invalid_display_name");
   }
   const allow = patch.allow_stranger_dm === undefined ? me.allow_stranger_dm : patch.allow_stranger_dm;
+  // #arena-age-jit-ก: เปิดรับ DM คนแปลกหน้าโดยยังไม่มีวันเกิด → ถามวันเกิดก่อน
+  if (patch.allow_stranger_dm === true && !me.birth_date) await assertBirthDateKnown(ctx.db, uid);
   await run(
     ctx.db,
     `UPDATE profiles SET display_name = ?, avatar_url = ?, country_zone = ?, allow_stranger_dm = ?, updated_at = ?
