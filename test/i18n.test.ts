@@ -2,7 +2,8 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createSession, loginWithIdentity } from "../src/server/auth/session";
-import { fromAcceptLanguage, fromZone, legalLocale, locales } from "../src/i18n/dict";
+import { fromAcceptLanguage, fromZone, langFromQuery, legalLocale, locales } from "../src/i18n/dict";
+import { loginMail } from "../src/server/auth/email";
 import { loadLocale } from "../src/i18n/load";
 import { maskProfanity } from "../src/server/safety/filter";
 import { completeOnboarding, getMyProfile, setMyLocale } from "../src/server/services/profiles";
@@ -18,7 +19,7 @@ function values(o: Tree, pre = ""): [string, string][] {
 }
 const ALLOWED_EMPTY = new Set(["t.legalFallbackNote"]);
 
-describe("ไฟล์แปล 5 ภาษา", () => {
+describe("ไฟล์แปล 6 ภาษา", () => {
   it("ทุกภาษามี key ตรงกับภาษาไทย (ไม่ขาด ไม่เกิน) และไม่มีค่าว่าง", async () => {
     const th = await loadLocale("th");
     const base = { t: paths(th.t as unknown as Tree), u: paths(th.u as unknown as Tree) };
@@ -33,9 +34,9 @@ describe("ไฟล์แปล 5 ภาษา", () => {
     }
   });
 
-  it("ภาษาที่ DEV แปล (zh-Hans/ko/lo) ติดป้าย MACHINE DRAFT · มีบรรทัดแจ้งว่ากฎหมายใช้ฉบับไทย/อังกฤษ", async () => {
+  it("ภาษาที่ DEV แปล (zh-Hans/ko/lo/vi) ติดป้าย MACHINE DRAFT · มีบรรทัดแจ้งว่ากฎหมายใช้ฉบับไทย/อังกฤษ", async () => {
     const raw = import.meta.glob("../src/i18n/locales/*.ts", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-    for (const l of ["zh-Hans", "ko", "lo"] as const) {
+    for (const l of ["zh-Hans", "ko", "lo", "vi"] as const) {
       expect(raw[`../src/i18n/locales/${l}.ts`]).toContain("MACHINE DRAFT");
       expect((await loadLocale(l)).t.legalFallbackNote.length).toBeGreaterThan(10);
       expect(legalLocale(l)).toBe("en");
@@ -65,7 +66,10 @@ describe("เลือกภาษา", () => {
     expect(fromZone("la")).toBe("lo");
     expect(fromZone("kr")).toBe("ko");
     expect(fromZone("tw")).toBe("zh-Hans");
-    expect(fromZone("vn")).toBe("en");
+    expect(fromZone("vn")).toBe("vi");
+    expect(fromZone("sg")).toBe("en");
+    expect(fromAcceptLanguage("vi-VN,vi;q=0.9,en;q=0.8")).toBe("vi");
+    expect(locales).toEqual(["th", "en", "zh-Hans", "ko", "lo", "vi"]);
   });
 
   it("<html lang> + ข้อความตาม cookie / Accept-Language", async () => {
@@ -73,6 +77,7 @@ describe("เลือกภาษา", () => {
       [{ Cookie: "lang=ko" }, "ko", "로그인"],
       [{ "Accept-Language": "lo-LA,lo;q=0.9" }, "lo", "ເຂົ້າ"],
       [{ "Accept-Language": "zh-CN" }, "zh-Hans", "登录"],
+      [{ "Accept-Language": "vi-VN" }, "vi", "Đăng nhập"],
       [{}, "th", "เข้าสู่ระบบ"],
     ] as const) {
       const html = await (await SELF.fetch(`${ORIGIN}/login`, { headers: hdr })).text().catch(() => "");
@@ -128,5 +133,31 @@ describe("คำหยาบจีน/เกาหลี/ลาว", () => {
     expect(maskProfanity("야 씨발 뭐해", words).text).toBe("야 *** 뭐해");
     expect(maskProfanity("ເຫີ້ຍແທ້", words).text).toBe("***ແທ້");
     expect(maskProfanity("안녕하세요 你好 ສະບາຍດີ", words).masked).toBe(false);
+  });
+});
+
+describe("#arena-lang-vi", () => {
+  it("?lang=vi → cookie + กลับ URL เดิม (ไม่มี lang) · ค่าที่ไม่รองรับ = ไม่ทำอะไร", () => {
+    expect(langFromQuery(new URL("https://arena.aaiixz.com/home?lang=vi&x=1#a"))).toEqual({ locale: "vi", clean: "/home?x=1#a" });
+    expect(langFromQuery(new URL("https://arena.aaiixz.com/?lang=vi"))).toEqual({ locale: "vi", clean: "/" });
+    expect(langFromQuery(new URL("https://arena.aaiixz.com/home?lang=fr"))).toBeNull();
+    expect(langFromQuery(new URL("https://arena.aaiixz.com/home"))).toBeNull();
+  });
+
+  it("โปรไฟล์เก็บ vi ได้ (ui_locale) · locale เดิม (CHECK 5 ภาษา) = NULL · สลับกลับ ko ได้ทั้งสองคอลัมน์", async () => {
+    const uid = await mkUser();
+    expect(await setMyLocale(ctxOf(uid), "vi")).toBe("vi");
+    expect((await getMyProfile(ctxOf(uid))).locale).toBe("vi");
+    const row = await env.DB.prepare("SELECT locale, ui_locale FROM profiles WHERE id = ?").bind(uid).first<{ locale: string | null; ui_locale: string }>();
+    expect(row).toEqual({ locale: null, ui_locale: "vi" });
+    await setMyLocale(ctxOf(uid), "ko");
+    expect(await env.DB.prepare("SELECT locale, ui_locale FROM profiles WHERE id = ?").bind(uid).first()).toEqual({ locale: "ko", ui_locale: "ko" });
+  });
+
+  it("อีเมลล็อกอิน: th/en = ไทย+อังกฤษ เดิม · vi = เวียดนาม+อังกฤษ", async () => {
+    expect((await loginMail("th"))[0].button).toBe("เข้าสู่ระบบ");
+    const [vi, en] = await loginMail("vi");
+    expect(en.button).toBe("Log in");
+    expect(vi.body).toMatch(/[ăâđêôơư]/i);
   });
 });

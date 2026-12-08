@@ -51,6 +51,11 @@ async function hold(p: Page, ms: number, move?: { dx: number; dy: number }) {
   await p.mouse.up();
 }
 const bubbles = (p: Page) => p.locator(".msg.mine .voice-bubble").count();
+/** เสียงออกจริง: คลื่นเสียงเดินหน้า (timeupdate) และไม่มีข้อความผิดพลาด */
+async function playsForReal(b: import("@playwright/test").Locator) {
+  await expect(b.locator(".voice-wave i.on").first()).toBeVisible({ timeout: 6000 });
+  await expect(b.locator(".voice-player[data-error]")).toHaveCount(0);
+}
 
 test.describe("อัด/ส่ง (Chromium + ไมค์จำลอง)", () => {
   test.beforeAll(async ({ browserName }) => {
@@ -76,6 +81,7 @@ test.describe("อัด/ส่ง (Chromium + ไมค์จำลอง)", ()
     await expect(b.locator(".voice-unheard")).toBeVisible();
     await b.getByRole("button", { name: "เล่น" }).click();
     await expect(b.getByRole("button", { name: "หยุดชั่วคราว" })).toBeVisible({ timeout: 5000 });
+    await playsForReal(b); // #esport-voice-play-bug: เดิมเช็กแค่ไอคอน (ไอคอนเปลี่ยนแม้เล่นไม่ได้)
     await expect(b.locator(".voice-unheard")).toHaveCount(0);
     // ความเร็ว + ถอดเสียง (AI จำลอง)
     await b.locator(".voice-speed").click();
@@ -83,6 +89,35 @@ test.describe("อัด/ส่ง (Chromium + ไมค์จำลอง)", ()
     await b.getByRole("button", { name: "แสดงข้อความ" }).click();
     await expect(b.locator(".voice-transcript")).toContainText("[stt]");
     await reader.page.screenshot({ path: `${SHOTS}/play-384.png` });
+    // ผู้ส่งเล่นของตัวเองได้ (ก่อนและหลัง reload)
+    const mine = s.page.locator(".msg.mine .voice-bubble").last();
+    await mine.getByRole("button", { name: "เล่น" }).click();
+    await playsForReal(mine);
+    await s.page.reload();
+    await inRoom(s.page);
+    const mine2 = s.page.locator(".msg.mine .voice-bubble").last();
+    await mine2.getByRole("button", { name: "เล่น" }).click();
+    await playsForReal(mine2);
+    // ออฟไลน์หลัง reload: บอกเหตุผล + ปุ่มลองใหม่ (ไม่ค้างไอคอนหยุด) · กลับมาออนไลน์ → ลองใหม่เล่นได้
+    await reader.page.reload();
+    await inRoom(reader.page);
+    await reader.ctx.setOffline(true);
+    const off = reader.page.locator(".msg:not(.mine) .voice-bubble").last();
+    await off.getByRole("button", { name: "เล่น" }).click();
+    await expect(off.locator(".voice-err")).toContainText("โหลดเสียงไม่สำเร็จ");
+    await expect(off.getByRole("button", { name: "เล่น" })).toBeVisible(); // ไอคอนคืนเป็นเล่น
+    await expect(off.locator(".voice-time")).not.toHaveText("0:00");
+    // 384: ข้อความอยู่ใต้คลื่นเสียง ไม่ทับปุ่ม 1x
+    const wave = (await off.locator(".voice-wave").boundingBox())!;
+    const err = (await off.locator(".voice-err").boundingBox())!;
+    const speed = (await off.locator(".voice-speed").boundingBox())!;
+    expect(err.y).toBeGreaterThanOrEqual(wave.y + wave.height - 1);
+    expect(err.y).toBeGreaterThanOrEqual(speed.y + speed.height - 1);
+    expect(await reader.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await reader.page.screenshot({ path: `${SHOTS}/error-offline-384.png` });
+    await reader.ctx.setOffline(false);
+    await off.getByRole("button", { name: "ลองใหม่" }).click();
+    await playsForReal(off);
     await s.ctx.close();
     await reader.ctx.close();
   });
@@ -173,6 +208,22 @@ test("เล่นคลิปได้ทุกชนิดที่เบร�
       }
     }, key);
     expect(played, `${browserName} เล่น ${ext}`).toBe(true);
+    // #esport-voice-play-bug: เล่นผ่าน <audio> จาก blob: ภายใต้ CSP จริงของหน้า (เดิม CSP บล็อก → NotSupportedError ทุกเครื่อง)
+    const element = await s.page.evaluate(async (k) => {
+      const url = URL.createObjectURL(await (await fetch(`/api/files/${k}`)).blob());
+      const a = new Audio(url);
+      a.muted = true;
+      try {
+        await a.play();
+        await new Promise((r) => setTimeout(r, 400));
+        return a.error ? `error ${a.error.code}` : "ok";
+      } catch (e) {
+        return `${(e as Error).name} ${a.error?.code ?? ""}`;
+      } finally {
+        a.pause();
+      }
+    }, key);
+    expect(element, `${browserName} <audio> ${ext}`).toBe("ok");
   }
   await s.ctx.close();
 });

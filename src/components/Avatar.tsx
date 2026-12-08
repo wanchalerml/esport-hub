@@ -10,7 +10,7 @@ export function Avatar({ name, size = 32 }: { name: string | null | undefined; s
         width: size,
         height: size,
         borderRadius: "50%",
-        background: `hsl(${h} 55% 45%)`,
+        background: `hsl(${h} 55% 30%)`, // ตัวขาวบนทุกเฉด ≥ 4.7:1 (AA · #arena-theme-rrevx-chat)
         color: "#fff",
         display: "inline-flex",
         alignItems: "center",

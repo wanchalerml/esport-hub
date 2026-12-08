@@ -157,7 +157,7 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
           <label>{a.a}<textarea rows={3} value={kbForm.answer ?? ""} onChange={(e) => setKbForm({ ...kbForm, answer: e.target.value })} /></label>
           <label>{a.link}<input value={kbForm.link ?? ""} onChange={(e) => setKbForm({ ...kbForm, link: e.target.value || null })} /></label>
           <select value={kbForm.lang ?? "th"} onChange={(e) => setKbForm({ ...kbForm, lang: e.target.value })} aria-label="lang">
-            {["th", "en", "zh-Hans", "ko", "lo"].map((l) => <option key={l} value={l}>{l}</option>)}
+            {["th", "en", "zh-Hans", "ko", "lo", "vi"].map((l) => <option key={l} value={l}>{l}</option>)}
           </select>
           <button className="btn btn-primary" disabled={!kbForm.question?.trim() || !kbForm.answer?.trim()}>{kbForm.id ? a.save : a.kbAdd}</button>
         </form>

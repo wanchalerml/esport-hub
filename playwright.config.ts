@@ -16,13 +16,15 @@ export default defineConfig({
   timeout: 90_000,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: { baseURL: `https://localhost:${PORT}`, ignoreHTTPSErrors: true, serviceWorkers: "block", trace: "off" },
+  // @budget = เทสต์ที่ดันยอดใช้ AI ทั้งเดือนจนชนเพดาน (ตัวนับรวมทั้งระบบ) → รันหลังทุกเบราว์เซอร์เสร็จ ไม่ให้เทสต์ AI อื่นที่รันขนานชนเพดานไปด้วย
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "chromium", grepInvert: /@budget/, use: { ...devices["Desktop Chrome"] } },
+    { name: "webkit", grepInvert: /@budget/, use: { ...devices["Desktop Safari"] } },
+    { name: "firefox", grepInvert: /@budget/, use: { ...devices["Desktop Firefox"] } },
+    { name: "budget", grep: /@budget/, dependencies: ["chromium", "webkit", "firefox"], use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
-    command: `rm -rf .e2e && mkdir -p .e2e && node scripts/wrangler-local.mjs && npx wrangler d1 migrations apply esport-hub --local --config wrangler.local.jsonc --persist-to .e2e/d1 && npx wrangler dev --config wrangler.local.jsonc --port ${PORT} --persist-to .e2e/d1 --local-protocol https --var DEV_EMAIL_ECHO:1 --var AI_MOCK:1 --var SFU_MOCK:1 --var AI_ADMIN_ENABLED:1 --var AI_SEARCH_ENABLED:1`,
+    command: `rm -rf .e2e && mkdir -p .e2e && node scripts/wrangler-local.mjs && npx wrangler d1 migrations apply esport-hub --local --config wrangler.local.jsonc --persist-to .e2e/d1 && npx wrangler dev --config wrangler.local.jsonc --port ${PORT} --persist-to .e2e/d1 --local-protocol https --var DEV_EMAIL_ECHO:1 --var AI_MOCK:1 --var SFU_MOCK:1 --var AI_ADMIN_ENABLED:1 --var AI_SEARCH_ENABLED:1 --var SIGNUP_PER_IP_DAY:30`,
     url: `https://localhost:${PORT}/`,
     ignoreHTTPSErrors: true,
     timeout: 180_000,

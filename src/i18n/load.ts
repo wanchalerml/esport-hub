@@ -8,6 +8,7 @@ const LOADERS: Record<Locale, () => Promise<{ t: Dict; u: UI }>> = {
   "zh-Hans": () => import("./locales/zh-Hans"),
   ko: () => import("./locales/ko"),
   lo: () => import("./locales/lo"),
+  vi: () => import("./locales/vi"),
 };
 
 export async function loadLocale(locale: Locale): Promise<{ t: Dict; u: UI }> {

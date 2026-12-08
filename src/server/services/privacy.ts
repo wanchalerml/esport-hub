@@ -58,7 +58,7 @@ export async function exportMyData(ctx: Ctx) {
     login_providers: await q("SELECT provider, created_at FROM auth_accounts WHERE user_id = ?"),
     profile: await first(
       ctx.db,
-      "SELECT username, display_name, avatar_url, avatar_mode, bio, status_emoji, status_text, status_expires_at, banner, username_changed_at, profile_visibility, show_online, show_playing, country_zone, birth_date, age_group, allow_stranger_dm, friend_requests_from, locale, parental_consent, onboarded_at, playing_game_id, playing_since, created_at FROM profiles WHERE id = ?",
+      "SELECT username, display_name, avatar_url, avatar_mode, bio, status_emoji, status_text, status_expires_at, banner, username_changed_at, profile_visibility, show_online, show_playing, country_zone, birth_date, age_group, allow_stranger_dm, friend_requests_from, coalesce(ui_locale, locale) AS locale, parental_consent, onboarded_at, playing_game_id, playing_since, created_at FROM profiles WHERE id = ?",
       uid,
     ),
     parental_consent: consent ? { ...consent, parent_email: consent.parent_email ? "(เก็บไว้ ไม่แสดงในไฟล์นี้)" : null } : null,

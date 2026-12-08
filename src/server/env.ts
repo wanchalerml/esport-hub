@@ -26,6 +26,14 @@ export interface Env {
   // secrets (wrangler secret put / dashboard เท่านั้น)
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** ล็อกอินเดียวผ่าน shell (#arena-sso-routes · docs/sso-contract.md): secret ค่าเดียวกับ shell (≥ 32 ไบต์ ใช้ไบต์ UTF-8 ทั้งก้อน) · ไม่ตั้ง = /api/auth/sso/* ตอบ 404 */
+  SSO_SHARED_KEY?: string;
+  /** key ก่อนหน้า/ถัดไปช่วงหมุน (secret · ไม่บังคับ) */
+  SSO_SHARED_KEY_PREV?: string;
+  /** origin ของ shell ที่ start ส่งไป (var · https เท่านั้น · ค่าเริ่ม https://app.aaiixz.com) */
+  SHELL_ORIGIN?: string;
+  /** iss ที่ยอมรับ คั่นด้วย comma (var · ไม่ตั้ง = SHELL_ORIGIN) · ใส่ origin preview เฉพาะเมื่อตั้งใจ */
+  SHELL_ORIGINS?: string;
   RESEND_API_KEY?: string;
   /** ตัวนับคำขอทั้งบัญชี (ไม่บังคับ): token สิทธิ์ Account Analytics Read + account id */
   CF_ANALYTICS_TOKEN?: string;
@@ -40,6 +48,8 @@ export interface Env {
   FILE_MAX_MB?: string;
   FILE_DAILY_MB?: string;
   FILE_TTL_DAYS?: string;
+  /** เพดานพื้นที่ไฟล์รวม (GB · ค่าเริ่ม 4 · สูงสุด 4.5 ใต้ 5 GB ฟรีของ DO) */
+  FILE_STORAGE_CAP_GB?: string;
   AI_MOCK?: string;
   /** แอดมิน AI (#esport-ai-admin): สวิตช์ "1" = เปิด (ต้องมี ANTHROPIC_API_KEY = Worker secret ที่ Kelvin วางเอง) · เพดาน USD/เดือน (ตัดที่ 90%) · คำถาม/คน/วัน · เก็บบทสนทนากี่วัน */
   AI_ADMIN_ENABLED?: string;
@@ -62,6 +72,8 @@ export interface Env {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  /** #arena-call-push เฟส 2: origin อื่นที่สมัคร push แล้วส่งมาผูกได้ (คั่นด้วย ,) เช่น https://app.aaiixz.com · ไม่ตั้ง = arena เท่านั้น */
+  PUSH_EXTRA_ORIGINS?: string;
   REALTIME_APP_SECRET?: string;
   /** Cloudflare Realtime TURN: key id + API token ของ key (secret) */
   TURN_KEY_ID?: string;

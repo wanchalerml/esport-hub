@@ -39,6 +39,8 @@ export interface CallCard {
 
 export type ClientMsg =
   | { t: "ping" }
+  /** หน้าซ่อน/แสดง (#arena-call-push): ซ่อน = ไม่นับว่าเปิดห้องอยู่ → สาย/ข้อความไป push */
+  | { t: "vis"; hidden: boolean }
   | { t: "typing" }
   | { t: "read" }
   | { t: "history"; before?: number | null }
@@ -57,7 +59,7 @@ export interface CallSignal {
   candidate?: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null } | null;
   /** อีกฝั่งดูภาพอยู่ไหม (#esport-call-quality): off = พับจอ/หน้าต่างเล็ก → ลดภาพที่ส่ง */
   view?: "on" | "off";
-  /** อีกฝั่งเปิด/ปิดกล้อง (#esport-call-cam-share): off = แสดงรูปโปรไฟล์แทนภาพค้าง */
+  /** ผู้ส่งปิด/เปิดกล้อง (#esport-video-pip-bug · #esport-call-cam-share) — ปลายทางโชว์รูป/ชื่อแทนกรอบดำ (track.enabled=false ส่งภาพดำ ไม่มี event mute) */
   cam?: "on" | "off";
 }
 
@@ -85,6 +87,7 @@ export type ServerMsg =
   | { t: "update"; message: Message }
   | { t: "typing"; user_id: string }
   | { t: "read"; user_id: string; at: number }
+  | { t: "delivered"; user_id: string; at: number }
   | { t: "presence"; online: string[] }
   | { t: "ack"; nonce?: string; id: string }
   | { t: "error"; code: string; nonce?: string }

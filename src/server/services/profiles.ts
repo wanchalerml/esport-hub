@@ -58,7 +58,7 @@ export async function getMyProfile(ctx: Ctx): Promise<MyProfile> {
   const p = await first<Omit<MyProfile, "allow_stranger_dm" | "is_app_admin" | "account_status"> & { allow_stranger_dm: number; is_app_admin: number }>(
     ctx.db,
     `SELECT p.id, p.username, p.display_name, p.avatar_url, p.country_zone, p.birth_date, p.allow_stranger_dm,
-            p.parental_consent, p.onboarded_at, p.suspended_at, p.locale,
+            p.parental_consent, p.onboarded_at, p.suspended_at, coalesce(p.ui_locale, p.locale) AS locale,
             EXISTS (SELECT 1 FROM app_admins a WHERE a.user_id = p.id) AS is_app_admin
      FROM profiles p WHERE p.id = ?`,
     uid,
@@ -222,7 +222,16 @@ async function consumeBetaCode(ctx: Ctx, code: string, uid: string) {
 export async function setMyLocale(ctx: Ctx, locale: string): Promise<Locale> {
   const uid = requireUser(ctx);
   if (!isLocale(locale)) throw invalid("invalid_locale");
-  await run(ctx.db, "UPDATE profiles SET locale = ?, updated_at = ? WHERE id = ?", locale, ctx.now(), uid);
+  // ui_locale = ทุกภาษา · locale เดิม (CHECK 5 ภาษา · 0008) เขียนเฉพาะภาษาที่อยู่ในรายการเดิม
+  await run(
+    ctx.db,
+    "UPDATE profiles SET ui_locale = ?, locale = CASE WHEN ? IN ('th', 'en', 'zh-Hans', 'ko', 'lo') THEN ? ELSE NULL END, updated_at = ? WHERE id = ?",
+    locale,
+    locale,
+    locale,
+    ctx.now(),
+    uid,
+  );
   return locale;
 }
 

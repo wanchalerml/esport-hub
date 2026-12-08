@@ -12,7 +12,7 @@ Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare
 - ข้อความแชทเก็บใน Durable Object `ChatRoom` (SQLite) 1 ตัว/ห้อง · DO ตรวจสิทธิ์กับ D1 ทุกครั้งที่ส่ง/แก้/ลบ
 - อายุ: MIN_AGE=13 ทุกโซน · โซนไทย 13–19 ต้องผู้ปกครองยินยอมก่อนใช้งาน (`services/consent.ts`, ไม่ยินยอมใน 14 วัน = ลบ, ถอน = ระงับ) · ข้อความยินยอม `src/consent/texts.ts` เป็นร่าง รอทนายตรวจ
 - ข้อมูลอายุ (`birth_date`) ห้ามคืนให้คนอื่น (`PUBLIC_PROFILE_COLUMNS`) · teen (<18) ปิด DM คนแปลกหน้าเสมอ · ลบข้อความ = ซ่อน (เก็บไว้ให้คิวรีวิว)
-- ภาษา 5 ภาษา (#esport-i18n): th/en/zh-Hans/ko/lo · ข้อความ UI อยู่ใน `src/i18n/locales/<locale>.ts` เท่านั้น ห้าม hardcode (test ตรวจ key ครบ + ไม่มีข้อความไทยใน src/app) · zh/ko/lo = machine draft (`docs/i18n-review.md`) · ข้อความกฎหมายมีแค่ th/en ห้ามแปลเอง
+- ภาษา 6 ภาษา (#esport-i18n · #arena-lang-vi): th/en/zh-Hans/ko/lo/vi · ข้อความ UI อยู่ใน `src/i18n/locales/<locale>.ts` เท่านั้น ห้าม hardcode (test ตรวจ key ครบ + ไม่มีข้อความไทยใน src/app) · zh/ko/lo/vi = machine draft (`docs/i18n-review.md`) · ภาษาในโปรไฟล์ = `profiles.ui_locale` · ข้อความกฎหมายมีแค่ th/en ห้ามแปลเอง
 - ชื่อแอป = AaiixZ Arena · cookie ต้องเป็น `__Host-` (host-only ห้าม `Domain=.aaiixz.com`) · CORS/CSP/Origin เฉพาะ arena · บัญชีแยกจากเกม aaiixz.com · ห้ามแตะ DNS record อื่นของ aaiixz.com
 - โทร (เฟส 2): 1:1 ผู้ใหญ่ = P2P + TURN · **สายที่มีผู้เยาว์ (<18 / ไทย <20) = relay เท่านั้น** (DO ทิ้ง candidate ที่ไม่ใช่ relay + ล้าง IP ใน SDP · ไม่มี TURN = โทรไม่ได้ ห้ามตกกลับ P2P · `src/server/calls/relay.ts`) · กลุ่ม = Cloudflare Realtime SFU · วิดีโอฟรี ≤ 360p ≤ 8 จอ · พรีเมียม (`PREMIUM_VIDEO_ENABLED`) ปิดไว้ ห้ามเปิดขาย · เพดานข้อมูล 100 GB/วัน (`MEDIA_DAILY_CAP_GB`) ถึงแล้วปิดวิดีโอกลุ่มใหม่
 - เกม (เฟส 3): หน้าเว็บอ่าน D1 อย่างเดียว · ข้อมูลภายนอกผ่าน cron รายชั่วโมงตัวเดิม ภายนอก ≤ 40/รอบ · เกมในเครือห้ามบวกคะแนน + ลิงก์หน้าแรกเท่านั้น (ห้ามลิงก์ shop/Gold) · ห้ามแตะ repo/shop/ทางรับเงิน Lumivara · กิจกรรมไม่มีค่าสมัคร/รางวัลเงิน
@@ -30,4 +30,4 @@ Next.js App Router (TS, PWA) บน Workers ผ่าน `@opennextjs/cloudflare
 | รันในเครื่องแบบ Workers จริง | `npx wrangler d1 migrations apply esport-hub --local` แล้ว `pnpm preview` |
 | deploy preview | push → GitHub Actions `deploy-preview.yml` (ต้องมี secret) |
 | deploy production (arena.aaiixz.com) | อัตโนมัติเมื่อ merge/push เข้า main (`deploy-production.yml` · ยกเว้น docs/*.md) · เส้นเงินต้อง #review + #อนุญาต ก่อน merge · กดเองได้ (Run workflow + พิมพ์ยืนยัน) |
-| ไอคอน PWA | `python3 scripts/make-icons.py` |
+| ไอคอน PWA (คัดลอกโลโก้ชุดกลางจาก arena-superapp ห้ามวาดเอง) | `python3 scripts/make-icons.py <โฟลเดอร์ arena-superapp>` |

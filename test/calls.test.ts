@@ -116,6 +116,15 @@ describe("โทร 1:1 (DM) — signaling ผ่าน WebSocket เดิม",
     cb.send({ t: "call", action: "signal", callId: "c1", data: { candidate: { candidate: "candidate:1 1 udp 1 1.2.3.4 9 typ host" } } });
     await ca.waitFor("call", (m) => m.action === "signal" && "data" in m && !!m.data.candidate);
     expect(ca.msgs.some((m) => m.t === "call" && m.action === "signal" && "data" in m && !!m.data.sdp)).toBe(false); // ไม่สะท้อนกลับ
+    // #esport-video-pip-bug: สัญญาณปิด/เปิดกล้องส่งต่อได้ · ค่าแปลก ๆ ถูกทิ้ง
+    ca.send({ t: "call", action: "signal", callId: "c1", data: { cam: "off" } });
+    expect(((await cb.waitFor("call", (m) => m.action === "signal" && "data" in m && !!m.data.cam)) as { data: { cam?: string } }).data.cam).toBe("off");
+    const before = cb.msgs.length;
+    ca.send({ t: "call", action: "signal", callId: "c1", data: { cam: "hack" as "on" } });
+    ca.send({ t: "call", action: "signal", callId: "c1", data: { cam: "on" } });
+    const on = (await cb.waitFor("call", (m) => m.action === "signal" && "data" in m && m.data.cam === "on")) as unknown as { data: Record<string, unknown> };
+    expect(on.data).toEqual({ cam: "on" });
+    expect(cb.msgs.slice(before).filter((m) => m.t === "call" && m.action === "signal").length).toBe(1);
     cb.send({ t: "call", action: "hangup", callId: "c1" });
     await ca.waitFor("call", (m) => m.action === "hangup");
     ca.send({ t: "call", action: "signal", callId: "c1", data: {} });

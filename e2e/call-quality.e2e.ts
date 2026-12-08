@@ -101,6 +101,53 @@ const senders = (p: Page) =>
     return pc.getSenders().map((s) => ({ kind: s.track?.kind, active: s.getParameters().encodings?.[0]?.active !== false, max: s.getParameters().encodings?.[0]?.maxBitrate ?? null }));
   });
 
+/** กรอบเล็ก (ภาพตัวเอง): มี stream กล้องจริง + เฟรมเดินจริง (กล้องจำลอง) — ไม่ใช่กรอบดำ */
+const pipFrames = (p: Page) =>
+  p.evaluate(async () => {
+    const v = document.querySelector<HTMLVideoElement>('[data-testid="call-local"] video');
+    if (!v) return { el: false, live: false, w: 0, frames: 0, advanced: false };
+    const tr = (v.srcObject as MediaStream | null)?.getVideoTracks()[0];
+    const t0 = v.currentTime;
+    let frames = 0;
+    await new Promise<void>((done) => {
+      const end = setTimeout(done, 1500);
+      const tick = () => {
+        frames++;
+        if (frames >= 5) return (clearTimeout(end), done());
+        v.requestVideoFrameCallback(tick);
+      };
+      v.requestVideoFrameCallback(tick);
+    });
+    return { el: true, live: tr?.readyState === "live" && tr.enabled, w: v.videoWidth, frames, advanced: v.currentTime > t0 };
+  });
+
+test("#esport-video-pip-bug: กรอบเล็กมีภาพจริงทั้งฝั่งโทรออก/รับสาย · อีกฝั่งปิดกล้อง = รูป/ชื่อแทนกรอบดำ", async () => {
+  const { caller, callee } = await videoCall(false);
+  for (const [who, p] of [["caller", caller.page], ["callee", callee.page]] as const) {
+    const f = await pipFrames(p);
+    expect(f, who).toMatchObject({ el: true, live: true, advanced: true });
+    expect(f.w, who).toBeGreaterThan(0);
+    expect(f.frames, who).toBeGreaterThanOrEqual(5);
+  }
+  await expect(callee.page.locator('[data-testid="call-remote"]')).toBeVisible();
+  await caller.page.screenshot({ path: `${SHOTS}/pip-caller-384.png` });
+  await callee.page.screenshot({ path: `${SHOTS}/pip-callee-384.png` });
+  // ฝั่งโทรปิดกล้อง → กรอบเล็กตัวเองเป็นไอคอน · อีกฝั่งเห็นรูป+ชื่อแทนภาพดำ
+  await caller.page.locator('[data-testid="call-cam"]').click();
+  await expect(caller.page.locator('[data-testid="call-local"]')).toHaveAttribute("data-off", "1");
+  await expect(callee.page.locator('[data-testid="call-remote"]')).toBeHidden();
+  await expect(callee.page.locator(".call-center h2")).toBeVisible();
+  await callee.page.screenshot({ path: `${SHOTS}/pip-peer-cam-off-384.png` });
+  await caller.page.screenshot({ path: `${SHOTS}/pip-self-cam-off-384.png` });
+  // เปิดกลับ → ภาพกลับมาทั้งสองฝั่ง
+  await caller.page.locator('[data-testid="call-cam"]').click();
+  await expect(callee.page.locator('[data-testid="call-remote"]')).toBeVisible();
+  expect((await pipFrames(caller.page)).advanced).toBe(true);
+  await caller.page.locator(".call-btn.end").click();
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
 test("ก่อน (ค่าเดิม): วัด kbps/MB ต่อนาที วิดีโอ 1:1", async () => {
   const { caller, callee } = await videoCall(true);
   nums.before_video_1to1 = { ...(await measure(caller.page, 12)), received: await inbound(callee.page) };

@@ -8,11 +8,12 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { csrfToken } from "@/lib/api";
+import { attachOutput, outputState, subscribeOutput } from "@/lib/audio-output";
 
 export type VoicePhase = "off" | "listening" | "transcribing" | "thinking" | "speaking";
 type Hooks = { __voiceAutoStopMs?: number };
 
-const SPEECH_LANG: Record<string, string> = { th: "th-TH", en: "en-US", "zh-Hans": "zh-CN", ko: "ko-KR", lo: "lo-LA" };
+const SPEECH_LANG: Record<string, string> = { th: "th-TH", en: "en-US", "zh-Hans": "zh-CN", ko: "ko-KR", lo: "lo-LA", vi: "vi-VN" };
 const SILENCE_MS = 1100;
 const MAX_MS = 15_000;
 const START_RMS = 0.035;
@@ -31,8 +32,12 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
   const ctxRef = useRef<AudioContext | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const raf = useRef(0);
+  const detachOut = useRef<(() => void) | null>(null);
   const audioEl = useRef<HTMLAudioElement | null>(null);
   const optsRef = useRef(opts);
+  // ปุ่มลำโพงเปลี่ยนอุปกรณ์กลางคำพูด → AudioContext ตามด้วย
+  useEffect(() => subscribeOutput(() => ctxRef.current && sinkCtx(ctxRef.current)), []);
+  useEffect(() => () => detachOut.current?.(), []);
   optsRef.current = opts;
 
   const cleanup = useCallback(() => {
@@ -112,6 +117,8 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
       const url = URL.createObjectURL(await res.blob());
       const a = new Audio(url);
       audioEl.current = a;
+      detachOut.current?.();
+      detachOut.current = attachOutput(a); // ตามปุ่มลำโพง (#esport-call-speaker)
       const ac = ctxRef.current;
       let an: AnalyserNode | null = null;
       if (ac) {
@@ -121,6 +128,7 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
           const src = ac.createMediaElementSource(a);
           src.connect(an);
           an.connect(ac.destination);
+          sinkCtx(ac); // เสียงผ่าน AudioContext → ตั้งเสียงออกที่ context ด้วย (Chrome 110+)
         } catch {
           an = null;
         }
@@ -214,4 +222,11 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
   }, [loop]);
 
   return { phase, level, engine, start, stop: cleanup, active: phase !== "off" };
+}
+
+/** AudioContext.setSinkId (Chrome/Edge 110+) · เบราว์เซอร์อื่นไม่มี = ออกตามเครื่อง */
+function sinkCtx(ac: AudioContext) {
+  const a = ac as AudioContext & { setSinkId?: (id: string) => Promise<void>; sinkId?: string };
+  const id = outputState().deviceId;
+  if (typeof a.setSinkId === "function" && a.sinkId !== id) void a.setSinkId(id).catch(() => {});
 }

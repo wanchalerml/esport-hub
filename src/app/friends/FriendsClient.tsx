@@ -28,6 +28,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
   const [scanning, setScanning] = useState(false);
   const [scanNote, setScanNote] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const searchBox = useRef<HTMLInputElement>(null);
   const url = `${origin}/f/${data.link.token}`;
   const errText = (e: unknown) => {
     const c = e instanceof Error ? e.message : "";
@@ -91,6 +92,15 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
       setScanNote(u.scanHint);
     }
   };
+
+  // จากปุ่มแชทใหม่โหมด Super Apps: ?do=scan เปิดกล้องสแกน · ?do=search โฟกัสช่องค้น
+  useEffect(() => {
+    if (mode !== "add") return;
+    const d = new URLSearchParams(location.search).get("do");
+    if (d === "scan") void startScan();
+    else if (d === "search") searchBox.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="stack">
@@ -156,7 +166,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
           <button className="btn" onClick={startScan}><Icon name="scan-qr-code" size={20} /> {u.scanQr}</button>
         )}
         {scanNote && <p className="help" style={{ margin: 0 }}>{scanNote}</p>}
-        <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u.searchUsername} aria-label={u.searchUsername} autoCapitalize="none" />
+        <input ref={searchBox} className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u.searchUsername} aria-label={u.searchUsername} autoCapitalize="none" />
         {teen && <p className="help" style={{ margin: 0 }}>{u.teenFriendNote}</p>}
         {found && found.length === 0 && <p className="help" style={{ margin: 0 }}>{u.noMatches}</p>}
         {found?.map((p) => (

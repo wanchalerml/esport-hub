@@ -2,11 +2,13 @@
 import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { useWaMode } from "@/lib/use-wa-mode";
 
 /** ความเป็นส่วนตัว (#esport-profile): ใครดูโปรไฟล์ได้ · แสดงออนไลน์ · แสดงเกมที่กำลังเล่น · ผู้เยาว์ล็อก "เฉพาะเพื่อน" */
-export function PrivacyForm({ u, initial }: { u: UI; initial: { profile_visibility: string; show_online: boolean; show_playing: boolean; minor: boolean } }) {
+export function PrivacyForm({ u, initial }: { u: UI; initial: { profile_visibility: string; show_online: boolean; show_playing: boolean; read_receipts: boolean; minor: boolean } }) {
   const [s, setS] = useState(initial);
   const [msg, setMsg] = useState<string | null>(null);
+  const wa = useWaMode();
   const save = async (patch: Partial<typeof s>) => {
     try {
       const r = await api<typeof s>("/api/me/privacy", { method: "PUT", body: JSON.stringify(patch) });
@@ -32,6 +34,15 @@ export function PrivacyForm({ u, initial }: { u: UI; initial: { profile_visibili
       <label className="check">
         <input type="checkbox" checked={s.show_playing} onChange={(e) => save({ show_playing: e.target.checked })} /> {u.showPlaying}
       </label>
+      {/* #arena-wa-mode ข้อ 2: สวิตช์แบบ WhatsApp แสดงในโหมด Super Apps (ผลใช้ทั้งระบบ) */}
+      {wa && (
+        <>
+          <label className="check">
+            <input type="checkbox" data-testid="read-receipts" checked={s.read_receipts} onChange={(e) => save({ read_receipts: e.target.checked })} /> {u.readReceipts}
+          </label>
+          <p className="help" style={{ margin: 0 }}>{u.readReceiptsHelp}</p>
+        </>
+      )}
       {msg && <p className="help" role="status">{msg}</p>}
     </section>
   );

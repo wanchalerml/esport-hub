@@ -4,7 +4,9 @@
  */
 import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireRoom, requireUser, roomAccess, type ServerRole } from "./authz";
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
+import { SSO_COOKIE, clearSsoCookie, consumeSsoState, finishSso, ssoEnabled, ssoStateCookie, startSso } from "./auth/sso";
 import { consumeEmailToken, requestEmailLink } from "./auth/email";
+import { fromAcceptLanguage } from "@/i18n/dict";
 import { createSession, destroySession } from "./auth/session";
 import { previewLogin, previewLoginEnabled } from "./auth/preview-login";
 import { exportTraffic, recordSessionEnd, recordSessionStart, syncSuperAdmin } from "./safety/traffic";
@@ -17,7 +19,7 @@ import { deleteMyAccount, exportMyData } from "./services/privacy";
 import { mediaKeyForToken, registerMediaToken } from "./services/media";
 import type { Ctx } from "./ctx";
 import type { Env } from "./env";
-import { AppError, forbidden, notFound } from "./errors";
+import { AppError, forbidden, invalid, notFound } from "./errors";
 import {
   checkCsrf,
   clearSessionCookies,
@@ -50,7 +52,7 @@ import { markRead, unreadRooms } from "./services/rooms";
 import * as S from "./services/servers";
 import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
 import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
-import { preflight, withSecurity } from "./security";
+import { allowedOrigin, preflight, withSecurity } from "./security";
 import * as PS from "./services/profile-settings";
 import * as Push from "./services/push";
 import * as Files from "./services/files";
@@ -126,6 +128,30 @@ const PROVIDERS = new Set(["google"]);
 on("GET", "/api/auth/session", async (st) =>
   json({ user: st.ctx.userId ? await getMyProfile(st.ctx) : null, csrf: st.session?.csrf ?? null }),
 );
+// ล็อกอินเดียวผ่าน shell (#arena-sso-routes) — ต้องลงทะเบียนก่อน :provider · ไม่มี key = 404
+on("GET", "/api/auth/sso/start", async (st, req, _p, env) => {
+  if (!ssoEnabled(env)) throw notFound();
+  const r = await startSso(st.ctx, new URL(req.url).searchParams.get("next"));
+  return redirect(r.url, [ssoStateCookie(r.state)]);
+});
+on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
+  if (!ssoEnabled(env)) throw notFound();
+  const q = new URL(req.url).searchParams;
+  // ลำดับตามสัญญา shell: ① state (ลบแถว + ล้าง cookie ทุกกรณี) ② error=unavailable ③–⑦ code → ล็อกอิน
+  try {
+    const next = await consumeSsoState(st.ctx, q.get("state"), cookieValue(req, SSO_COOKIE));
+    if (q.get("error")) return redirect("/login", [clearSsoCookie()]);
+    if (!q.get("code")) throw invalid("sso_invalid");
+    const userId = await finishSso(st.ctx, q.get("code")!, q.get("state")!);
+    await cleanupExpired(st.ctx);
+    const res = await afterLogin(st.ctx, userId, next, req);
+    res.headers.append("Set-Cookie", clearSsoCookie());
+    return res;
+  } catch (e) {
+    const c = e instanceof AppError && ["sso_expired", "signup_ip_limit"].includes(e.code) ? e.code : "sso";
+    return redirect(`/login?error=${c}`, [clearSsoCookie()]);
+  }
+});
 on("GET", "/api/auth/:provider/start", async (st, req, p, env) => {
   if (!PROVIDERS.has(p.provider)) throw notFound();
   const url = await startOAuth(st.ctx, p.provider as Provider, siteOrigin(env, req), new URL(req.url).searchParams.get("next"));
@@ -146,7 +172,7 @@ on("GET", "/api/auth/callback/:provider", async (st, req, p, env) => {
 });
 on("POST", "/api/auth/email", async (st, req, _p, env) => {
   const b = await body<{ email: string; next?: string }>(req);
-  return json(await requestEmailLink(st.ctx, String(b.email ?? ""), siteOrigin(env, req), b.next));
+  return json(await requestEmailLink(st.ctx, String(b.email ?? ""), siteOrigin(env, req), b.next, cookieValue(req, "lang") ?? fromAcceptLanguage(req.headers.get("accept-language"))));
 });
 on("GET", "/api/auth/email/verify", async (st, req) => {
   try {
@@ -337,9 +363,11 @@ on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
 });
 // #esport-discordlike PR-A: แจ้งเตือน push
 on("GET", "/api/push", async (st) => json(await Push.pushStatus(st.ctx)));
-on("POST", "/api/push/subscriptions", async (st, req) => json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req))));
+on("POST", "/api/push/subscriptions", async (st, req, _p, env) =>
+  json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req), Push.pushOrigin(env, req.headers.get("Origin"), allowedOrigin(env, req)))),
+);
 on("DELETE", "/api/push/subscriptions", async (st, req) => json(await Push.unsubscribe(st.ctx, String((await body<{ endpoint: string }>(req)).endpoint ?? ""))));
-on("PUT", "/api/push/prefs", async (st, req) => json(await Push.setHideContent(st.ctx, !!(await body<{ hide_content: boolean }>(req)).hide_content)));
+on("PUT", "/api/push/prefs", async (st, req) => json(await Push.setPrefs(st.ctx, await body<{ hide_content?: boolean; calls?: boolean; msgs?: boolean }>(req))));
 // ───────── แชทแอดมิน AI (#esport-ai-admin) ─────────
 on("GET", "/api/support", async (st) => json(await Support.mySupport(st.ctx)));
 on("POST", "/api/support/notice", async (st) => json(await Support.ackNotice(st.ctx)));
@@ -509,7 +537,12 @@ on("POST", "/api/upload", async (st, req, _p, env) => {
   const key = `att/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${ext}`;
   if (a.kind === "dm" && (await isNewAccount(st.ctx, uid))) throw new AppError("new_account_media", 403);
   if (env.MEDIA) await env.MEDIA.put(key, buf, { httpMetadata: { contentType: type } });
-  else await viaDo(stub(env, a.room).putBlob(a.room, key, type, buf));
+  else {
+    // รูปใน DO นับรวมพื้นที่ไฟล์ด้วย (#arena-wa-mode ข้อ 3) · เต็ม = ปฏิเสธ ไม่มีทางเกินฟรี
+    if (!(await Files.storageHasRoom(st.ctx, buf.byteLength))) throw new AppError("storage_full", 507);
+    await viaDo(stub(env, a.room).putBlob(a.room, key, type, buf));
+    await Files.countStorage(st.ctx, buf.byteLength);
+  }
   // URL สุ่ม (UUID v4 = 122 บิต) สำหรับโหมด cache ได้ (CSAM Scanning Tool) — เก็บไว้ทุกครั้งเพื่อสลับโหมดได้ทันที
   const token = key.split("/").pop()!.split(".")[0];
   await registerMediaToken(st.ctx, token, key, a.room, uid);
@@ -541,6 +574,7 @@ on("POST", "/api/files", async (st, req, _p, env) => {
     vet = { ext, name: `voice.${ext}` };
     voiceMeta = { dur, wave };
   } else vet = await Files.vetFile(st.ctx, q.get("name") ?? "file", new Uint8Array(buf));
+  if (!(await Files.storageHasRoom(st.ctx, buf.byteLength))) throw new AppError("storage_full", 507);
   if (!(await Files.reserveDaily(st.ctx, uid, buf.byteLength))) throw new AppError("file_daily_limit", 429);
   const key = `file/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${vet.ext}`;
   const meta = await viaDo(stub(env, a.room).putFile(a.room, key, { author: uid, name: vet.name, ext: vet.ext, ttlMs: lim.ttlMs, voice: voiceMeta }, buf));
@@ -666,6 +700,8 @@ on("POST", "/api/me/delete", async (st, req) => {
   for (const c of clearSessionCookies()) h.append("Set-Cookie", c);
   return new Response('{"ok":true}', { headers: h });
 });
+// #esport-voice-play-bug: รหัสข้อผิดพลาดจากเครื่อง (ชุดรหัสตายตัว → นับรายวัน · สแปมได้แค่ตัวเลขนับ ไม่มีข้อความอิสระ)
+on("POST", "/api/client-errors", async (st, req) => (await Safety.recordClientError(st.ctx, await body(req), req.headers.get("User-Agent")), ok()));
 on("POST", "/api/feedback", async (st, req) => json({ id: await Safety.submitFeedback(st.ctx, await body(req), req.headers.get("User-Agent")) }, 201));
 on("POST", "/api/waitlist", async (st, req) => (await Safety.joinWaitlist(st.ctx, await body(req)), ok()));
 on("GET", "/api/admin/safety", async (st) => json(await Safety.safetyLists(st.ctx)));
@@ -698,7 +734,9 @@ async function hubSocket(st: RequestState, req: Request, env: Env): Promise<Resp
   if (!sameOrigin(env, req)) return json({ error: "csrf_origin" }, 403);
   if (!st.ctx.userId) return json({ error: "not_authenticated" }, 401);
   if (!(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "forbidden" }, 403);
-  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId });
+  // เปิดแอป = ข้อความที่รออยู่ "ถึงแล้ว" (ติ๊กสองอันสีเทา · #arena-wa-mode ข้อ 2) — ใช้เห็นล่าสุดตัวเดิม ≤ 1 ครั้ง/5 นาที
+  await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {});
+  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-away": new URL(req.url).searchParams.get("away") === "1" ? "1" : "0" });
   return hubOf(env, st.ctx.userId).fetch(new Request("https://do/hub", { headers }));
 }
 
@@ -711,7 +749,8 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
   if (!a || !(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "room_forbidden" }, 403);
   const hidden = await PS.hidesOnline(st.ctx.db, st.ctx.userId);
   await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {}); // เห็นล่าสุด (≤ 1 ครั้ง/5 นาที · ช่วงย้าย D1 ข้าม)
-  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0", "x-eh-hidden": hidden ? "1" : "0" });
+  const away = new URL(req.url).searchParams.get("away") === "1" ? "1" : "0"; // เปิด socket ตอนหน้าซ่อน (#arena-call-push)
+  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0", "x-eh-hidden": hidden ? "1" : "0", "x-eh-away": away });
   return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
 }
 

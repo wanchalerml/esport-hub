@@ -1,10 +1,16 @@
 :root {
-  --bg: #f6f7fb; --fg: #14161f; --muted: #5b6070; --card: #ffffff; --line: #e2e5ee;
-  --accent: #6d4aff; --accent-fg: #ffffff; --danger: #c62828;
+  /* ธีม RRevX (#arena-theme-rrevx-chat · Kelvin 8 ธ.ค. 2569 "ทั้ง arena.aaiixz.com") = สีเดียวกับ shell app.aaiixz.com (_shell/app.css)
+     พื้นสว่าง + การ์ดขาว · หัว/แถบนำทาง navy · gradient ฟ้า→มิ้นต์→เขียวมะนาว ใช้เป็นพื้นปุ่มหลักเท่านั้น (ห้ามเป็นสีตัวอักษรบนพื้นสว่าง) · contrast ≥ 4.5:1 */
+  --bg: #F5F6F1; --fg: #14213D; --ink2: #2F3A52; --muted: #4F586C; --card: #FFFFFF; --card-2: #F1F3EC; --line: #DEE2D9;
+  --tick-read: #075A6C; --badge-red: #B42318;
+  --accent: #0C7489; --accent-fg: #FFFFFF; /* #0E7C94 ของ shell = 4.47:1 บน #F5F6F1 → เข้มขึ้นเล็กน้อยให้ผ่าน AA ทุกพื้น */ --danger: #B42318;
+  --navy: #0A1020; --navy-2: #0F1A2F; --on-navy: #FFFFFF; --on-navy-muted: #B9C2D3; --on-navy-accent: #22D3EE;
+  --brand-grad: linear-gradient(92deg, #22D3EE 0%, #7DF0C0 55%, #A3E635 100%); --brand-grad-fg: #0A1020;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0e1016; --fg: #eceef5; --muted: #9aa0b2; --card: #171a23; --line: #262a37; --accent: #8b6dff; }
+  :root { --bg: #0A1020; --fg: #EEF2F8; --ink2: #D5DCE8; --muted: #B9C2D3; --card: #0F1A2F; --card-2: #15223B; --line: #24324D;
+    --accent: #5FD6E8; --accent-fg: #0A1020; --danger: #FF8A80; --tick-read: #5FD6E8; }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg);
@@ -37,7 +43,7 @@ input, select { width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12p
 .logo { display: block; flex: none; }
 .hero-logo { margin: 0 auto; }
 .pill { white-space: nowrap; display: inline-block; vertical-align: middle; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
-.lang { display: flex; gap: 4px; }
+.lang { display: flex; gap: 4px; flex: none; }
 .lang select { min-height: 32px; max-width: 120px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--card); color: var(--fg); font: inherit; font-size: 14px; }
 .lang-wide select { max-width: none; width: 100%; min-height: 44px; }
@@ -100,7 +106,9 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
   align-items: center; justify-content: center; }
 .call-remote { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
 .call-local { position: absolute; right: 12px; top: 12px; width: 96px; height: 128px; object-fit: cover; border-radius: 10px;
-  border: 2px solid rgba(255,255,255,.6); background: #222; z-index: 2; }
+  border: 2px solid rgba(255,255,255,.6); background: #222; z-index: 2; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.8); }
+.call-local video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .call-center { text-align: center; z-index: 1; }
 .call-center h2 { margin: 12px 0 0; }
 .call-status { position: absolute; bottom: 120px; left: 0; right: 0; text-align: center; z-index: 2; font-size: 14px;
@@ -152,8 +160,8 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .chatrow .time.unread { color: var(--accent); font-weight: 700; }
 .empty { text-align: center; }
 .fab { position: fixed; right: max(16px, calc(50% - 240px + 16px)); bottom: calc(72px + env(safe-area-inset-bottom)); width: 56px; height: 56px;
-  border-radius: 50%; background: var(--grad); color: #fff; display: flex; align-items: center; justify-content: center;
-  font-size: 24px; text-decoration: none; box-shadow: 0 4px 18px rgba(91, 63, 230, .45); z-index: 5; }
+  border-radius: 50%; background: var(--grad); color: var(--brand-grad-fg); display: flex; align-items: center; justify-content: center;
+  font-size: 24px; text-decoration: none; box-shadow: 0 4px 18px rgba(14, 124, 148, .45); z-index: 5; }
 .qr { width: 200px; height: 200px; margin: 0 auto; background: #fff; padding: 6px; border-radius: 12px; }
 .qr svg { width: 100%; height: 100%; display: block; }
 .person { display: flex; gap: 10px; align-items: center; padding: 8px 0; min-width: 0; }
@@ -168,7 +176,8 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .msg.mine .bubble { background: color-mix(in srgb, var(--accent) 18%, var(--card)); border-color: transparent; border-top-right-radius: 4px; }
 .msg:not(.mine) .bubble { border-top-left-radius: 4px; }
 .msg .stamp { font-size: 11px; color: var(--muted); margin-top: 2px; }
-.msg .tick.read { color: #34b7f1; }
+.msg .tick.read { color: var(--tick-read); } /* ฟ้าธีม RRevX ที่อ่านออกบนบับเบิลอมฟ้า (≥ 4.5:1) */
+.msg .tick.delivered { color: var(--muted); }
 .menu { position: relative; }
 .menu-pop { position: absolute; right: 0; top: 100%; z-index: 20; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
   min-width: 180px; display: flex; flex-direction: column; padding: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
@@ -201,13 +210,14 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 
 /* ───── #esport-ui-icons: ไอคอนเส้น + ปุ่มกลม glass ม่วง→ฟ้าอมม่วง (เข้าชุดโลโก้) · CSS ล้วน ไม่มีแอนิเมชันวน ───── */
 :root {
-  --neon: #8b6bff; --neon-2: #4f7dff; --bolt: #ffc53d;
-  --glass: rgba(109, 74, 255, .08); --glass-line: rgba(109, 74, 255, .35);
-  --grad: linear-gradient(135deg, #7c4dff 0%, #5a3fe6 45%, #3d63f5 100%);
-  --glow: 0 0 0 1px rgba(139, 107, 255, .55), 0 0 12px rgba(139, 107, 255, .45);
+  /* ธีม RRevX: ปุ่มไอคอนใช้ gradient แบรนด์ + ตัวอักษร navy */
+  --neon: #22D3EE; --neon-2: #0E7C94; --bolt: #ffc53d;
+  --glass: rgba(14, 124, 148, .08); --glass-line: rgba(14, 124, 148, .35);
+  --grad: var(--brand-grad);
+  --glow: 0 0 0 1px rgba(34, 211, 238, .55), 0 0 12px rgba(34, 211, 238, .4);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --glass: rgba(139, 107, 255, .12); --glass-line: rgba(160, 135, 255, .38); }
+  :root { --glass: rgba(95, 214, 232, .12); --glass-line: rgba(95, 214, 232, .38); }
 }
 .icon { display: block; flex: none; }
 .ibtn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px;
@@ -217,9 +227,9 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .ibtn-glass:hover, .ibtn-glass:focus-visible, .ibtn-glass[aria-pressed="true"], .ibtn-glass[aria-expanded="true"] {
   color: var(--accent); box-shadow: var(--glow); }
-.ibtn-accent { background: var(--grad); color: #fff; border: 1px solid rgba(255, 255, 255, .18);
-  box-shadow: 0 2px 10px rgba(91, 63, 230, .35); }
-.ibtn-accent:hover, .ibtn-accent:focus-visible { box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 0 16px rgba(124, 77, 255, .6); }
+.ibtn-accent { background: var(--grad); color: var(--brand-grad-fg); border: 1px solid rgba(255, 255, 255, .18);
+  box-shadow: 0 2px 10px rgba(14, 124, 148, .35); }
+.ibtn-accent:hover, .ibtn-accent:focus-visible { box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 0 16px rgba(34, 211, 238, .6); }
 .ibtn-danger { background: #c62828; color: #fff; border: 1px solid rgba(255, 255, 255, .18); }
 .ibtn-ok { background: #15803d; color: #fff; border: 1px solid rgba(255, 255, 255, .18); }
 .ibtn:active { transform: scale(.94); }
@@ -234,8 +244,8 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .tab { position: relative; }
 .tab .icon { transition: filter .15s ease; }
 .tab.on::before { content: ""; position: absolute; top: -4px; left: 22%; right: 22%; height: 3px; border-radius: 0 0 3px 3px;
-  background: linear-gradient(90deg, var(--neon), var(--neon-2)); box-shadow: 0 0 10px rgba(124, 77, 255, .8); }
-.tab.on .icon { filter: drop-shadow(0 0 5px rgba(124, 77, 255, .65)); }
+  background: linear-gradient(90deg, var(--neon), var(--neon-2)); box-shadow: 0 0 10px rgba(34, 211, 238, .8); }
+.tab.on .icon { filter: drop-shadow(0 0 5px rgba(34, 211, 238, .65)); }
 .app-top .back { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0; }
 .call-btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 @media (prefers-reduced-motion: reduce) {
@@ -339,7 +349,7 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 .stk-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
 .stk-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px;
   border: 1px solid var(--glass-line); background: var(--glass); color: var(--fg); font: inherit; font-size: 14px; cursor: pointer; }
-.stk-tabs button[aria-selected="true"] { background: var(--grad); color: #fff; border-color: transparent; }
+.stk-tabs button[aria-selected="true"] { background: var(--grad); color: var(--brand-grad-fg); border-color: transparent; }
 .stk-tabs img { display: block; }
 .stk-grid button { min-height: 44px; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
 .stk-grid .help { grid-column: 1 / -1; }
@@ -425,7 +435,7 @@ img.gp-tile { object-fit: cover; padding: 0; }
 /* #esport-profile-2: รูปโปรไฟล์ใหญ่กดเปลี่ยนได้ + ครอป */
 .avatar-btn { position: relative; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; flex: none; }
 .avatar-btn .avatar-edit { position: absolute; right: 0; bottom: 0; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-  background: var(--grad); color: #fff; border: 2px solid var(--card); }
+  background: var(--grad); color: var(--brand-grad-fg); border: 2px solid var(--card); }
 .crop-preview { width: 240px; height: 240px; border-radius: 50%; margin: 0 auto; display: block; background: var(--line); }
 input[type=range] { padding: 0; min-height: 32px; }
 .profile-head { margin-top: -48px; }
@@ -478,7 +488,7 @@ input[type=range] { padding: 0; min-height: 32px; }
 
 /* ───── #esport-ring-groupcall: จอสายเข้าเต็มจอ ───── */
 .ring-screen { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
-  padding: calc(env(safe-area-inset-top, 0px) + 64px) 24px calc(env(safe-area-inset-bottom, 0px) + 48px); background: #0e1016; color: #fff; text-align: center; }
+  padding: calc(env(safe-area-inset-top, 0px) + 64px) 24px calc(env(safe-area-inset-bottom, 0px) + 48px); background: #0A1020; color: #fff; text-align: center; }
 .ring-center h2 { margin: 18px 0 6px; font-size: 26px; }
 .ring-center p { margin: 0; opacity: .8; }
 .ring-pulse { display: inline-block; border-radius: 50%; animation: ring-pulse 1.4s ease-out infinite; }
@@ -491,7 +501,7 @@ input[type=range] { padding: 0; min-height: 32px; }
 /* ───── #esport-voice-msg ───── */
 .composer form { position: relative; }
 .mic-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
-.mic-btn.recording { transform: scale(1.25); background: var(--danger); border-color: var(--danger); }
+.mic-btn.recording { transform: scale(1.25); background: var(--badge-red); border-color: var(--badge-red); color: #fff; }
 .voice-hold, .voice-panel { position: absolute; inset: 0 52px 0 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); min-width: 0; }
 .voice-panel { inset: 0; }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; animation: rec-blink 1s steps(2) infinite; }
@@ -509,7 +519,10 @@ input[type=range] { padding: 0; min-height: 32px; }
 .voice-explain .row { display: flex; gap: 8px; justify-content: flex-end; }
 .voice-bubble { position: relative; margin-top: 2px; min-width: 0; }
 .voice-bubble.off { padding: 6px 0; }
-.voice-player { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 320px; }
+.voice-player { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 320px; flex-wrap: wrap; }
+/* #esport-voice-play-bug: ข้อความเหตุผล + ลองใหม่ ขึ้นบรรทัดของตัวเอง (เดิมทับคลื่นเสียง/ปุ่ม 1x ที่ 384) */
+.voice-err { flex: 1 0 100%; margin: 2px 0 0; font-size: 12px; color: var(--danger); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.voice-err .tr-link { font-size: 12px; }
 .voice-wave { flex: 1; min-width: 80px; height: 32px; display: flex; align-items: center; gap: 2px; cursor: pointer; touch-action: none; }
 .voice-wave i { flex: 1; width: auto; min-width: 2px; max-width: 4px; }
 .voice-wave i.on { background: var(--accent); }
@@ -520,7 +533,7 @@ input[type=range] { padding: 0; min-height: 32px; }
 .voice-retry { display: flex; align-items: center; gap: 6px; margin: 0 auto 6px; max-width: 860px; border: 1px dashed var(--danger); border-radius: 10px; background: transparent; color: var(--danger); padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
 
 /* ───── #esport-app-badge ───── */
-.tab-count { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.tab-count { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--badge-red); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .unread-count { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
 
 /* #esport-instant: แตะแล้วตอบสนองทันที (ไม่มีหน่วง double-tap zoom) + แจ้งเวอร์ชันใหม่ */
@@ -557,6 +570,9 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .robot[data-gesture="nod"] .rb-all { animation: rb-nod .5s ease-in-out 3; }
 .robot[data-gesture="shake"] .rb-all { animation: rb-shake .45s ease-in-out 3; }
 .robot[data-gesture="wave"] .rb-all { animation: rb-hop .5s ease-in-out 3; }
+.robot[data-gesture="bow"] .rb-all { animation: rb-bow 1.4s ease-in-out 2; }
+.robot[data-gesture="back"] .rb-all { animation: rb-back 1.2s ease-out 2; }
+.robot .rb-pop { animation: rb-pop .35s ease-out; }
 @keyframes rb-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 @keyframes rb-talk { from { transform: scaleY(.45); } to { transform: scaleY(1.15); } }
 @keyframes rb-look { from { transform: translate(-3px, 1px); } to { transform: translate(3px, -2px); } }
@@ -566,8 +582,16 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 @keyframes rb-tilt { from { transform: rotate(-3deg); } to { transform: rotate(2deg); } }
 @keyframes rb-nod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
 @keyframes rb-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2.5deg); } 75% { transform: rotate(2.5deg); } }
+@keyframes rb-bow { 0%, 100% { transform: translateY(0) scaleY(1); } 40%, 60% { transform: translateY(3%) scaleY(.97); } }
+@keyframes rb-back { 0%, 100% { transform: translateY(0) scale(1); } 25%, 60% { transform: translateY(-2%) scale(.95); } }
+@keyframes rb-pop { from { transform: scale(.6); } to { transform: scale(1); } }
 @keyframes rb-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4%); } }
-@media (prefers-reduced-motion: reduce) { .robot *, .robot { animation: none !important; } }
+/* หัวหุ่นหน้าตรง (#esport-ai-robot-face): ว่าง = กะพริบจังหวะสุ่ม (JS ใส่ data-blinking) แทนจังหวะคงที่ · หัวขยับจากคอ */
+.robot-face .rb-blink { animation: none; transition: transform .07s; }
+.robot-face .rb-face-eyes[data-blinking] .rb-eyes { transform: scaleY(.1); }
+.robot-face .rb-all { transform-origin: 50% 92%; }
+.robot-face[data-gesture="wave"] .rb-all { animation: rb-hop .5s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .robot *, .robot { animation: none !important; transition: none !important; } .robot-face .rb-face-eyes[data-blinking] .rb-eyes { transform: none; } }
 
 /* แชทแอดมิน AI */
 .support-hero { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 8px 0 4px; }
@@ -584,7 +608,21 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .ai-chip { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 6px; background: #1F5BFF; color: #fff; }
 .support-room { display: flex; flex-direction: column; height: calc(var(--vvh, 100dvh) - 150px); min-height: 360px; margin: -8px -16px 0; }
 @media (min-width: 1024px) { .support-room { height: calc(var(--vvh, 100dvh) - 90px); } }
-.support-room .msgs { gap: 2px; }
+/* #esport-ai-robot-face: ให้ flex แบ่งความสูงจริง (เดิมเดา -150px → ฟอนต์/หัวต่างเครื่องสูงขึ้นไม่กี่ px = ทั้งหน้าเลื่อนได้ หัวขยับ) */
+@supports selector(:has(a)) {
+  .app:has(.support-room) { height: var(--vvh, 100dvh); min-height: 0; }
+  .app:has(.support-room) .app-main { display: flex; flex-direction: column; min-height: 0; }
+  .app:has(.support-room) .support-room { flex: 1; height: auto; }
+}
+.support-room .msgs { gap: 2px; flex: 1; min-height: 0; }
+/* หัวหุ่นติดบนสุดของห้องแชทผู้ช่วย (นอกส่วนที่เลื่อน) · แชทพิมพ์ ~22% จอ · คุยสด ~32% จอ */
+.support-face { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 16px 6px; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); background: radial-gradient(ellipse at 50% 40%, rgba(31,91,255,.10), transparent 70%); }
+.support-face .robot-face { height: clamp(120px, 22vh, 190px); width: auto; transition: height .25s ease; }
+.support-face[data-voice] .robot-face { height: clamp(150px, 32vh, 280px); }
+.support-face-line { margin: 0; display: flex; gap: 6px; align-items: center; justify-content: center; max-width: 100%; white-space: nowrap; overflow: hidden; font-size: 12px; }
+.support-face-line .help { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.support-hello { text-align: center; padding: 8px 0; }
+@media (prefers-reduced-motion: reduce) { .support-face .robot-face { transition: none; } }
 .support-room .composer textarea { flex: 1; resize: none; min-height: 40px; }
 .eye-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
 .eye-grid figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
@@ -638,15 +676,48 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .asst-att-file { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; margin-bottom: 4px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; background: var(--card); overflow-wrap: anywhere; }
 .asst-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(10, 12, 20, .55); }
 .asst-modal .card { max-width: 440px; width: 100%; }
-.asst-call { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); background: radial-gradient(circle at 50% 35%, #1b2550 0%, #0b0f1f 70%); color: #fff; overflow: hidden; }
+.asst-call { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); background: radial-gradient(circle at 50% 35%, #15223B 0%, #0A1020 70%); color: #fff; overflow: hidden; }
 .asst-call-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; width: 100%; }
 .asst-call-top .badge { background: rgba(255,255,255,.14); color: #fff; border-color: transparent; }
 .asst-call-robot { flex: 1; display: grid; place-items: center; min-height: 0; }
 .asst-call-robot .robot-full { max-height: 52vh; width: auto; }
+.asst-call-robot .robot-face { height: min(40vh, 340px); width: auto; filter: drop-shadow(0 10px 30px rgba(31,91,255,.25)); }
 .asst-call-self { position: absolute; right: 14px; top: 64px; width: 96px; height: 128px; object-fit: cover; border-radius: 14px; border: 2px solid rgba(255,255,255,.7); background: #000; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
 .asst-call-note { margin: 0; font-size: 13px; text-align: center; color: rgba(255,255,255,.8); max-width: 420px; }
 .asst-call .err { color: #ffb4b4; margin: 0; text-align: center; }
 .asst-call-bar { display: flex; gap: 18px; justify-content: center; }
 .asst-call-bar .ibtn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; border: 0; }
-.asst-call-bar .ibtn[aria-pressed="true"] { background: #fff; color: #0b0f1f; }
+.asst-call-bar .ibtn[aria-pressed="true"] { background: #fff; color: #0A1020; }
 .asst-call-bar .asst-call-end { background: #e53935; }
+
+/* ═══ โหมด Arena Super Apps (#arena-wa-mode) — เปิดด้วย ?app=superapp เท่านั้น · ธีม RRevX เดียวกับทั้งเว็บ ═══ */
+/* ธีม: ใช้ธีม RRevX เดียวกับทั้งเว็บ (#arena-theme-rrevx-chat · เดิมส้มมืด) */
+/* แชทเป็นหลักแบบ WhatsApp: ซ่อนแท็บเซิร์ฟเวอร์/เกม (ยังเข้าได้จากลิงก์) */
+html.wa-mode .tab-servers, html.wa-mode .tab-games { display: none; }
+/* หน้าแรกแชท = DM + กลุ่มที่เป็นสมาชิก (ห้องเซิร์ฟเวอร์อยู่แท็บเซิร์ฟเวอร์ของเว็บปกติ) */
+html.wa-mode .chatrow[data-kind="channel"] { display: none; }
+.wa-only { display: none; }
+html.wa-mode .wa-only { display: block; }
+html.wa-mode .wa-hide { display: none; }
+html.wa-mode .wa-newchat { margin-bottom: 12px; }
+html.wa-mode .wa-newchat .wa-big .avatar-icon { background: var(--accent); color: var(--accent-fg); }
+html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg); }
+
+/* ═══ ธีม RRevX (#arena-theme-rrevx-chat): หัว/แถบนำทาง/แถบข้าง = navy ทั้งโหมดสว่างและมืด ═══
+   ตั้งตัวแปรใหม่ในขอบเขตของแถบ → ลูกทุกตัว (ปุ่ม/ชื่อ/badge) ได้สีบน navy อัตโนมัติ */
+.app-top, .tabbar {
+  background: linear-gradient(180deg, var(--navy), var(--navy-2)); color: var(--on-navy); border-color: rgba(255, 255, 255, .12);
+  --fg: var(--on-navy); --muted: var(--on-navy-muted); --line: rgba(255, 255, 255, .16); --card: var(--navy-2);
+  --accent: var(--on-navy-accent); --accent-fg: #0A1020; --glass: rgba(255, 255, 255, .08); --glass-line: rgba(255, 255, 255, .22);
+  color-scheme: dark;
+}
+.tabbar { background: var(--navy); }
+.tab.on .icon { filter: drop-shadow(0 0 5px rgba(34, 211, 238, .6)); }
+:focus-visible { outline-color: var(--accent); }
+/* ปุ่มหลัก = gradient แบรนด์ + ตัวอักษร navy (≥ 9:1 ทุกจุดของ gradient) */
+.btn-primary, .btn-sm.primary, .lang button[aria-pressed="true"] {
+  background: var(--brand-grad); border-color: transparent; color: var(--brand-grad-fg);
+}
+.btn-primary:hover, .btn-sm.primary:hover { filter: brightness(1.04); }
+/* ลิงก์ในบับเบิลของเรา (พื้นอมฟ้า): สีตัวอักษรบับเบิล + ขีดเส้นใต้ (สี accent บนพื้นนี้ไม่ถึง 4.5:1) */
+.msg.mine .bubble a, .support-msg.mine .bubble a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
