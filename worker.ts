@@ -13,6 +13,7 @@ import { runScheduled } from "./src/server/scheduled";
 import type { Env } from "./src/server/env";
 import { langFromQuery } from "./src/i18n/dict";
 import { langCookie } from "./src/server/http";
+import { shellOrigin } from "./src/server/auth/sso";
 import { serverTiming, takeCold, timeDb, type ReqStats } from "./src/server/timing";
 import { BASE_PATH, stripBase } from "./src/lib/base-path";
 
@@ -76,7 +77,7 @@ export default {
     // ?lang=vi (ฯลฯ) บนหน้าเว็บ → ตั้ง cookie ภาษาแล้วพากลับ URL เดิม (#arena-lang-vi)
     if (request.method === "GET" && !/^\/(api|m)\//.test(stripBase(p0))) {
       const q = langFromQuery(new URL(request.url));
-      if (q) return new Response(null, { status: 302, headers: { Location: q.clean, "Set-Cookie": langCookie(q.locale), "Cache-Control": "no-store" } });
+      if (q) return new Response(null, { status: 302, headers: { Location: q.clean, "Set-Cookie": langCookie(q.locale, url0.origin === shellOrigin(env)), "Cache-Control": "no-store" } });
     }
     const api = await handleApi(apiReq, env);
     const res = api ?? withSecurity(keepAppMode(request, await nextHandler.fetch(request, env, ctx)), env, request, "page");

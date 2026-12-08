@@ -18,7 +18,22 @@ const VIEWS: [number, number][] = [
   [844, 390], [768, 1024], [1024, 1366], [1280, 800], [1920, 1080],
 ];
 
-async function openApp(browser: Browser, w: number, h: number, standalone = false) {
+/** nav.js v2 ตัวจริง (ไฟล์ ARENA_NAV_JS หรือดึงจาก preview) — ไม่ได้ = ข้ามเทสที่ใช้ */
+let realNav: string | null | undefined;
+async function loadRealNav(): Promise<string | null> {
+  if (realNav !== undefined) return realNav;
+  try {
+    realNav = process.env.ARENA_NAV_JS
+      ? readFileSync(process.env.ARENA_NAV_JS, "utf8")
+      : await fetch(process.env.ARENA_NAV_URL ?? "https://arena-superapp-preview.wanchalerml7.workers.dev/_shell/nav.js", { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? r.text() : null));
+  } catch {
+    realNav = null;
+  }
+  if (realNav && !/arena-top-hide/.test(realNav)) realNav = null;
+  return realNav ?? null;
+}
+
+async function openApp(browser: Browser, w: number, h: number, standalone = false, real = false) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: w, height: h } });
   // ล็อกอินเดิม (คุกกี้ host-only ของ localhost) → ย้ายมาเป็นของ app.aaiixz.com (จำลองว่าล็อกอินผ่าน SSO บน origin นี้แล้ว)
   const st = JSON.parse(readFileSync(`${STATE}/nok.json`, "utf8")) as { cookies: { name: string; value: string }[] };
@@ -26,14 +41,22 @@ async function openApp(browser: Browser, w: number, h: number, standalone = fals
   const stray: string[] = [];
   await ctx.route(`${APP}/**`, async (r) => {
     const u = new URL(r.request().url());
-    if (u.pathname === "/_shell/nav.js") return r.fulfill({ status: 404, body: "" }); // ของจริงยังไม่มี v2 → stub ของแชท
+    if (u.pathname === "/_shell/nav.js") return real ? r.fulfill({ contentType: "text/javascript", body: realNav ?? "" }) : r.fulfill({ status: 404, body: "" }); // ไม่ใช้ของจริง = stub ของแชท
     if (u.pathname === "/chat" || u.pathname.startsWith("/chat/")) {
       // Worker route app.aaiixz.com/chat* → Worker เดียวกัน (ในเครื่อง = localhost) · Host เดิม = Worker เห็น https://app.aaiixz.com/chat/...
-      const headers = { ...r.request().headers(), host: "app.aaiixz.com" };
+      const headers = { ...(await r.request().allHeaders()), host: "app.aaiixz.com" }; // allHeaders = รวม cookie (WebKit ไม่ใส่ใน headers())
       try {
         const res = await r.fetch({ url: LOCAL + u.pathname + u.search, headers, maxRedirects: 0 });
         const out = { ...res.headers() };
         if (out.location?.startsWith(LOCAL)) out.location = APP + out.location.slice(LOCAL.length);
+        // ตัวเนื้อหาที่ได้ถูกถอดแล้ว — ไม่ส่งต่อ header การบีบอัด/chunked (ไม่งั้น redirect เปล่า = หน้า error ของเบราว์เซอร์)
+        for (const k of ["content-encoding", "transfer-encoding", "content-length"]) delete out[k];
+        // redirect ของหน้า (เช่น ?lang= → 302): Playwright ไม่ดักคำขอถัดจาก redirect ที่ route ตอบเอง (หลุดออกเน็ตจริง)
+        // → ตอบหน้าเล็กที่ไปต่อด้วย location.replace (คุกกี้จาก Set-Cookie ติดเหมือนเดิม) · เฉพาะในเทส
+        if (res.status() >= 300 && res.status() < 400 && r.request().isNavigationRequest() && out.location) {
+          const { location, ...rest } = out;
+          return await r.fulfill({ status: 200, headers: { ...rest, "content-type": "text/html" }, body: `<!doctype html><script>location.replace(${JSON.stringify(location)})</script>` });
+        }
         return await r.fulfill({ response: res, headers: out });
       } catch {
         return; // context ปิดระหว่างคำขอค้าง (เทสจบแล้ว) — ไม่ใช่ความผิดของแอป
@@ -90,6 +113,7 @@ test("app.aaiixz.com standalone (แอปที่ติดตั้ง) 390×8
   await expect(page.getByTestId("arena-top")).toBeVisible();
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(0);
   const tabs = page.getByTestId("wa-toptabs");
+  await expect(tabs).toHaveCount(1); // โครงระหว่างโหลดมีแท็บซ้ำ → รอหน้าจริง
   await tabs.locator('a[href="/chat/friends"]').click();
   await expect(page).toHaveURL(`${APP}/chat/friends`);
   await tabs.locator('a[href="/chat/settings"]').click();
@@ -109,11 +133,37 @@ test("arena.aaiixz.com เดิมยังใช้ได้: รากเด�
   const page = await ctx.newPage();
   await page.goto("/home");
   await expect(page).toHaveURL(/\/chat\/home$/);
+  await expect(page.locator(".tabbar")).toHaveCount(1); // โครงระหว่างโหลดมีแถบซ้ำ → รอหน้าจริง
   await expect(page.locator(".tabbar")).toBeVisible(); // เว็บปกติไม่เปลี่ยน
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
   const r = await page.request.get("/friends?x=1", { maxRedirects: 0 });
   expect(r.status()).toBe(308);
   expect(r.headers().location).toBe("/chat/friends?x=1");
+  await ctx.unrouteAll({ behavior: "ignoreErrors" });
+  await ctx.close();
+});
+
+test("nav.js v2 ตัวจริงบน app.aaiixz.com/chat: หัวเดียว · เลือกภาษาบนหัว → แชทเปลี่ยนภาษา (arena_lang) · ห้องซ่อนหัว+แถบ", async ({ browser, browserName }) => {
+  test.skip(!(await loadRealNav()), "ไม่มี nav.js v2 ตัวจริง");
+  const { ctx, page, stray } = await openApp(browser, 390, 844, false, true);
+  await page.goto(`${APP}/chat/home`);
+  await expect(page.locator("html")).toHaveClass(/has-arena-top/);
+  await page.waitForTimeout(900);
+  expect(await page.locator('script[src*="arena-nav-stub"]').count()).toBe(0);
+  await expect(page.locator(".chatrow").first()).toBeVisible();
+  await page.locator("#arena-top select").selectOption("en");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page).toHaveURL(`${APP}/chat/home`);
+  const jar = await ctx.cookies(`${APP}/chat/home`); // รวมคุกกี้ Path=/chat
+  expect(jar.find((c) => c.name === "arena_lang")?.value).toBe("en");
+  expect(jar.find((c) => c.name === "lang" && c.path === "/chat")?.value).toBe("en"); // คุกกี้ของแชทอยู่ใต้ /chat (สัญญา §7)
+  await page.goto(`${APP}/chat/c/${encodeURIComponent(data().dm)}`);
+  await expect(page.locator(".composer textarea")).toBeVisible();
+  await expect(page.locator("html")).toHaveClass(/arena-top-hide/);
+  await expect(page.locator("#arena-top")).toBeHidden();
+  await expect(page.locator("#arena-nav")).toBeHidden();
+  expect(stray).toEqual([]);
+  await page.screenshot({ path: `${SHOTS}/app-origin-real-room-390x844-${browserName}.png` });
   await ctx.unrouteAll({ behavior: "ignoreErrors" });
   await ctx.close();
 });

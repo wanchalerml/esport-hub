@@ -5,6 +5,7 @@ import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { BASE_PATH, stripBase, withBase } from "@/lib/base-path";
 import { allowedOrigin } from "@/server/security";
+import { langCookie, langCookieValue } from "@/server/http";
 import type { Env } from "@/server/env";
 
 const PROD = { SITE_URL: "https://arena.aaiixz.com" } as unknown as Env;
@@ -51,5 +52,11 @@ describe("#arena-chat-same-origin", () => {
     const s = await SELF.fetch("https://app.aaiixz.com/chat/api/auth/google/start?next=/home", { redirect: "manual" });
     expect(s.status).toBe(302);
     expect(s.headers.get("Location")).toBe("/chat/api/auth/sso/start?next=%2Fhome");
+  });
+  it("ภาษา (สัญญา nav.js §7): arena_lang ของแอปมาก่อน lang · บน app.aaiixz.com คุกกี้ lang = Path=/chat", () => {
+    expect(langCookie("vi")).toContain("Path=/;");
+    expect(langCookie("vi", true)).toContain("Path=/chat;");
+    expect(langCookieValue(new Request("https://app.aaiixz.com/chat/api/x", { headers: { Cookie: "lang=th; arena_lang=lo" } }))).toBe("lo");
+    expect(langCookieValue(new Request("https://arena.aaiixz.com/api/x", { headers: { Cookie: "lang=th" } }))).toBe("th");
   });
 });

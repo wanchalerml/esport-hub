@@ -25,6 +25,7 @@ import {
   clearSessionCookies,
   cookieValue,
   langCookie,
+  langCookieValue,
   errorResponse,
   json,
   loadRequest,
@@ -119,7 +120,7 @@ async function afterLogin(ctx: Ctx, userId: string, next: string, req: Request) 
   const me = await getMyProfile({ ...ctx, userId });
   // ภาษาที่บันทึกในโปรไฟล์ → cookie lang (อุปกรณ์ใหม่ได้ภาษาเดิม)
   const cookies = sessionCookies(s.token, s.csrf, s.expires);
-  if (me.locale) cookies.push(langCookie(me.locale));
+  if (me.locale) cookies.push(langCookie(me.locale, new URL(req.url).origin === shellOrigin(ctx.env)));
   return redirect(me.onboarded_at ? next : `/onboarding?next=${encodeURIComponent(next)}`, cookies);
 }
 
@@ -181,7 +182,7 @@ on("GET", "/api/auth/callback/:provider", async (st, req, p, env) => {
 });
 on("POST", "/api/auth/email", async (st, req, _p, env) => {
   const b = await body<{ email: string; next?: string }>(req);
-  return json(await requestEmailLink(st.ctx, String(b.email ?? ""), siteOrigin(env, req), b.next, cookieValue(req, "lang") ?? fromAcceptLanguage(req.headers.get("accept-language"))));
+  return json(await requestEmailLink(st.ctx, String(b.email ?? ""), siteOrigin(env, req), b.next, langCookieValue(req) ?? fromAcceptLanguage(req.headers.get("accept-language"))));
 });
 on("GET", "/api/auth/email/verify", async (st, req) => {
   try {
@@ -236,12 +237,12 @@ on("POST", "/api/me/onboarding", async (st, req) => {
   if (b.accept_legal !== true) throw new AppError("legal_acceptance_required", 422);
   const me = await completeOnboarding(st.ctx, b);
   // ภาษา: เคยเลือก (cookie) → Accept-Language → โซน
-  const locale = await ensureLocale(st.ctx, { cookie: cookieValue(req, "lang"), acceptLanguage: req.headers.get("accept-language") });
-  return json({ ...me, locale }, 200, { "Set-Cookie": langCookie(locale) });
+  const locale = await ensureLocale(st.ctx, { cookie: langCookieValue(req), acceptLanguage: req.headers.get("accept-language") });
+  return json({ ...me, locale }, 200, { "Set-Cookie": langCookie(locale, new URL(req.url).origin === shellOrigin(st.ctx.env)) });
 });
 on("PUT", "/api/me/locale", async (st, req) => {
   const locale = await setMyLocale(st.ctx, String((await body<{ locale?: string }>(req)).locale ?? ""));
-  return json({ locale }, 200, { "Set-Cookie": langCookie(locale) });
+  return json({ locale }, 200, { "Set-Cookie": langCookie(locale, new URL(req.url).origin === shellOrigin(st.ctx.env)) });
 });
 on("PATCH", "/api/me", async (st, req) => json(await updateMyProfile(st.ctx, await body(req))));
 on("GET", "/api/users/:id", async (st, _r, p) => json(await getPublicProfile(st.ctx, p.id)));

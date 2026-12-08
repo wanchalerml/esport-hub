@@ -19,6 +19,9 @@
 คุกกี้: คง `__Host-eh_sid` / `__Host-eh_csrf` (Path=/ ตามกฎ CLAUDE.md ห้ามใช้ Domain) — **ไม่ได้ทำ Path=/chat ตามที่แผนเสนอ** เพราะ `__Host-` บังคับ Path=/
 ชื่อไม่ชนกับ shell · HttpOnly · ส่งไปกับคำขอของ shell บน app.aaiixz.com ด้วย (origin เดียวกันอ่าน/เรียก API แทนกันได้อยู่แล้วโดยธรรมชาติ) → ถ้าต้องการ Path=/chat ต้องเปลี่ยนเป็น `__Secure-` = แก้กฎใน CLAUDE.md (Kelvin ตัดสิน)
 
+ภาษา (สัญญา nav.js §7): อ่าน `arena_lang` ของแอปก่อน `lang` ของแชท · บน app.aaiixz.com คุกกี้ `lang` = `Path=/chat` · เลือกภาษาในหน้าตั้งค่าของแชทบน origin นี้ตั้ง `arena_lang` ด้วย (ตัวเลือกเดียวทั้งแอป)
+Service worker: บน origin ของแอปแชทไม่ลง SW ของตัวเอง (สัญญาอนุญาต "if the chat keeps one") · บน arena.aaiixz.com คงเดิม
+
 ## ต้องให้ shell ทำ (สัญญา)
 1. `/_shell/sso`: รับ `return_to` เฉพาะ allowlist `https://arena.aaiixz.com/api/auth/sso/callback`, `https://app.aaiixz.com/chat/api/auth/sso/callback` แล้วส่ง code กลับที่นั่น (ไม่มี = ที่เดิม)
 2. Service worker ของ shell (scope `/`) **ไม่ยุ่งกับ `/chat/*`** (ไม่ cache/ไม่ตอบ offline แทน · ปล่อยผ่านเครือข่าย) — แชทใช้ cache ของตัวเองไม่ได้บน origin นี้

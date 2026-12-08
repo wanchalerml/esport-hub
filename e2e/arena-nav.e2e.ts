@@ -176,7 +176,7 @@ for (const [w, h] of VIEWS) {
     await expect(page.locator(".chat .app-top [data-arena-logo]").first()).toBeVisible();
     const ta = await rect(page, ".composer textarea");
     expect(ta.bottom).toBeLessThanOrEqual(h + 0.5);
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--arena-nav-h").trim())).toBe("0px");
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--arena-nav-h").trim())).toBe("0px"); // stub โหลดหลัง hydrate
     expect(await noHScroll(page)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/room-${w}x${h}-${browserName}.png` });
     // ออกจากห้อง → แถบกลับมา
