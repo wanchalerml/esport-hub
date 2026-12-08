@@ -41,15 +41,22 @@ describe("GET /api/shell/unread", () => {
     expect(r.headers.get("Access-Control-Allow-Credentials")).toBe("true");
     expect(r.headers.get("Vary")).toContain("Origin");
     expect(r.headers.get("Cache-Control")).toBe("no-store");
-    const b = (await r.json()) as { total: number; rooms_unread: number; exact: boolean; top: Record<string, unknown>[] };
-    expect(b).toMatchObject({ total: 3, rooms_unread: 1, exact: true });
+    const b = (await r.json()) as { unread: number; rooms: number; exact: boolean; top: Record<string, unknown>[] };
+    expect(b).toMatchObject({ unread: 3, rooms: 1, exact: true });
     expect(b.top).toEqual([{ room, kind: "channel", title: "Unread Srv", unread: 3, last_at: expect.any(Number) }]);
     expect(JSON.stringify(b)).not.toContain("secret");
   });
 
   it("ข้อความของตัวเองไม่นับ", async () => {
     const r = await SELF.fetch(URL_, { headers: { Cookie: (await cookie(owner)).Cookie, Origin: SHELL } });
-    expect(await r.json()).toEqual({ total: 0, rooms_unread: 0, exact: true, top: [] });
+    expect(await r.json()).toEqual({ unread: 0, rooms: 0, exact: true, top: [] });
+  });
+
+  it("ห้องที่ปิดเสียงไม่นับ (ตรงกับ badge แท็บแชท)", async () => {
+    await env.DB.prepare("INSERT INTO chat_mutes (user_id, room, until, created_at) VALUES (?, ?, NULL, ?)").bind(member, room, Date.now()).run();
+    const r = await SELF.fetch(URL_, { headers: { Cookie: (await cookie(member)).Cookie, Origin: SHELL } });
+    expect(await r.json()).toEqual({ unread: 0, rooms: 0, exact: true, top: [] });
+    await env.DB.prepare("DELETE FROM chat_mutes WHERE user_id = ? AND room = ?").bind(member, room).run();
   });
 
   it("ไม่ล็อกอิน → 401 (shell อ่านได้เพื่อพาไปล็อกอิน)", async () => {
@@ -72,7 +79,11 @@ describe("GET /api/shell/unread", () => {
     const ok = await SELF.fetch(URL_, { method: "OPTIONS", headers: { Origin: SHELL, "Access-Control-Request-Method": "GET" } });
     expect(ok.status).toBe(204);
     expect(ok.headers.get("Access-Control-Allow-Origin")).toBe(SHELL);
-    expect(ok.headers.get("Access-Control-Allow-Methods")).toBe("GET");
+    expect(ok.headers.get("Access-Control-Allow-Methods")).toBe("GET, POST, DELETE");
+    expect(ok.headers.get("Access-Control-Allow-Headers")).toBe("content-type, accept");
+    const sub = await SELF.fetch(`${ORIGIN}/api/push/subscriptions`, { method: "OPTIONS", headers: { Origin: SHELL, "Access-Control-Request-Method": "POST" } });
+    expect(sub.status).toBe(204);
+    expect((await SELF.fetch(`${ORIGIN}/api/push/prefs`, { method: "OPTIONS", headers: { Origin: SHELL, "Access-Control-Request-Method": "PUT" } })).status).toBe(403);
     expect((await SELF.fetch(URL_, { method: "OPTIONS", headers: { Origin: SHELL, "Access-Control-Request-Method": "POST" } })).status).toBe(403);
     expect((await SELF.fetch(`${ORIGIN}/api/chats`, { method: "OPTIONS", headers: { Origin: SHELL, "Access-Control-Request-Method": "GET" } })).status).toBe(403);
   });
@@ -83,5 +94,42 @@ describe("GET /api/shell/unread", () => {
     const res = withSecurity(new Response("{}"), { ...env, SHELL_ORIGINS: "https://preview.example" }, req, "api");
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe("https://preview.example");
     expect(withSecurity(new Response("{}"), env, req, "api").headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+});
+
+describe("push จาก shell (/api/push · /api/push/subscriptions)", () => {
+  const SUB = { endpoint: "https://fcm.googleapis.com/fcm/send/shell-test", keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" } };
+  const shellEnv = { ...env, PUSH_EXTRA_ORIGINS: SHELL };
+
+  it("GET /api/push จาก shell → ACAO", async () => {
+    const r = await SELF.fetch(`${ORIGIN}/api/push`, { headers: { Cookie: (await cookie(member)).Cookie, Origin: SHELL } });
+    expect(r.headers.get("Access-Control-Allow-Origin")).toBe(SHELL);
+  });
+
+  it("CSRF: shell + json + same-site ผ่านโดยไม่มี x-csrf-token · ขาดข้อใดข้อหนึ่ง = ไม่ผ่าน", async () => {
+    const { checkCsrf } = await import("../src/server/http");
+    const st = { ctx: ctxOf(member), session: { userId: member, csrf: "x" }, token: "t" } as never;
+    const req = (h: Record<string, string>, path = "/api/push/subscriptions", method = "POST") => new Request(`${ORIGIN}${path}`, { method, headers: h });
+    const ok = { Origin: SHELL, "Content-Type": "application/json", "Sec-Fetch-Site": "same-site" };
+    expect(checkCsrf(shellEnv, req(ok), st)).toBeNull();
+    expect(checkCsrf(shellEnv, req({ Origin: SHELL, "Content-Type": "application/json" }), st)).toBeNull();
+    expect(checkCsrf(shellEnv, req(ok, "/api/push/subscriptions", "DELETE"), st)).toBeNull();
+    expect(checkCsrf(shellEnv, req({ ...ok, "Content-Type": "text/plain" }), st)?.message).toBe("csrf_origin");
+    expect(checkCsrf(shellEnv, req({ ...ok, "Sec-Fetch-Site": "cross-site" }), st)?.message).toBe("csrf_origin");
+    expect(checkCsrf(shellEnv, req({ ...ok, Origin: "https://evil.example" }), st)?.message).toBe("csrf_origin");
+    expect(checkCsrf(shellEnv, req(ok, "/api/push/prefs", "PUT"), st)?.message).toBe("csrf_origin");
+    expect(checkCsrf(shellEnv, req(ok, "/api/servers"), st)?.message).toBe("csrf_origin");
+  });
+
+  it("POST /api/push/subscriptions จาก shell → เก็บ origin = app.aaiixz.com · DELETE ได้", async () => {
+    const { handleApi } = await import("../src/server/router");
+    const h = { Cookie: (await cookie(member)).Cookie, Origin: SHELL, "Content-Type": "application/json", "Sec-Fetch-Site": "same-site" };
+    const r = (await handleApi(new Request(`${ORIGIN}/api/push/subscriptions`, { method: "POST", headers: h, body: JSON.stringify(SUB) }), shellEnv))!;
+    expect(r.status).toBe(200);
+    expect(r.headers.get("Access-Control-Allow-Origin")).toBe(SHELL);
+    const row = await env.DB.prepare("SELECT origin FROM push_subscriptions WHERE endpoint = ?").bind(SUB.endpoint).first<{ origin: string }>();
+    expect(row?.origin).toBe(SHELL);
+    const d = (await handleApi(new Request(`${ORIGIN}/api/push/subscriptions`, { method: "DELETE", headers: h, body: JSON.stringify({ endpoint: SUB.endpoint }) }), shellEnv))!;
+    expect(d.status).toBe(200);
   });
 });

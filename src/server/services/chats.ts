@@ -89,25 +89,31 @@ export const SHELL_UNREAD_TOP = 5;
 export const SHELL_UNREAD_CAP = 99;
 
 export interface ShellUnread {
-  total: number;
-  rooms_unread: number;
+  unread: number;
+  rooms: number;
   exact: boolean;
   top: { room: string; kind: ChatRow["kind"]; title: string; unread: number; last_at: number | null }[];
 }
 
 /**
- * #arena-unread-api: จำนวนยังไม่อ่านสำหรับ shell app.aaiixz.com — รวม + ต่อห้อง (5 ห้องล่าสุด) · ไม่มีเนื้อหาข้อความ/ผู้ส่ง
+ * #arena-unread-api (สัญญา arena-superapp docs/notify-contract.md §1): จำนวนยังไม่อ่านสำหรับ shell app.aaiixz.com
+ * unread = ข้อความยังไม่อ่านรวม (ไม่นับห้องที่ปิดเสียง) · rooms = จำนวนห้องที่ยังไม่อ่าน · top = 5 ห้องล่าสุด (ชื่อ + ตัวเลข ไม่มีเนื้อหา/ผู้ส่ง)
  * ห้องชุดเดียวกับรายการแชท (DM + กลุ่ม + ห้องเซิร์ฟเวอร์ที่ติดตาม · ผู้เยาว์ไม่เห็น 18+) · นับจาก DO ด้วย count(room, since)
  */
 export async function shellUnread(ctx: Ctx, count: (room: string, since: number) => Promise<number>): Promise<ShellUnread> {
-  const unread = (await chatRows(ctx)).filter((r) => r.unread);
+  const rows = await chatRows(ctx);
+  const now = ctx.now();
+  const muted = new Set(
+    (await all<{ room: string }>(ctx.db, "SELECT room FROM chat_mutes WHERE user_id = ? AND (until IS NULL OR until > ?)", ctx.userId, now)).map((m) => m.room),
+  );
+  const unread = rows.filter((r) => r.unread && !muted.has(r.room));
   const counted = await Promise.all(
     unread.slice(0, SHELL_UNREAD_COUNTED).map((r) => count(r.room, r.read_at).then((n) => Math.min(SHELL_UNREAD_CAP, Math.max(1, n)), () => 1)),
   );
   const rest = unread.length - counted.length;
   return {
-    total: counted.reduce((a, b) => a + b, 0) + rest,
-    rooms_unread: unread.length,
+    unread: counted.reduce((a, b) => a + b, 0) + rest,
+    rooms: unread.length,
     exact: rest === 0 && counted.every((n) => n < SHELL_UNREAD_CAP),
     top: unread.slice(0, SHELL_UNREAD_TOP).map((r, i) => ({ room: r.room, kind: r.kind, title: r.title, unread: counted[i], last_at: r.last_at })),
   };

@@ -6,12 +6,32 @@
 import { shellOrigins } from "./auth/sso";
 import type { Env } from "./env";
 
-/** #arena-unread-api: endpoint เดียวที่ shell (SHELL_ORIGINS · ค่าเริ่ม https://app.aaiixz.com) อ่านข้ามโดเมนพร้อม cookie ได้ · GET เท่านั้น */
-export const SHELL_CORS_PATHS = new Set(["/api/shell/unread"]);
-const shellCorsOrigin = (env: Env, req: Request): string | null => {
-  const o = req.headers.get("Origin");
-  return o && SHELL_CORS_PATHS.has(new URL(req.url).pathname) && shellOrigins(env).includes(o) ? o : null;
+/**
+ * #arena-phase4-chat (arena-superapp docs/notify-contract.md §1): endpoint ที่ shell (SHELL_ORIGINS · ค่าเริ่ม https://app.aaiixz.com)
+ * เรียกข้ามโดเมนพร้อม cookie ได้ — เฉพาะ path + method ในรายการนี้ · origin ตรงตัว (ไม่มี *) · endpoint อื่นยัง same-origin
+ */
+export const SHELL_CORS: Record<string, readonly string[]> = {
+  "/api/shell/unread": ["GET"],
+  "/api/push": ["GET"],
+  "/api/push/subscriptions": ["POST", "DELETE"],
 };
+/** origin ของ shell ถ้าคำขอนี้ (path + method) เปิดให้ shell · ไม่งั้น null */
+export function shellCorsOrigin(env: Env, req: Request, method = req.method): string | null {
+  const o = req.headers.get("Origin");
+  const methods = SHELL_CORS[new URL(req.url).pathname];
+  return o && methods?.includes(method) && shellOrigins(env).includes(o) ? o : null;
+}
+
+/**
+ * เขียนจาก shell โดยไม่มี x-csrf-token (อ่าน cookie __Host-eh_csrf ข้ามโฮสต์ไม่ได้): ต้องครบทุกข้อ
+ * Origin ∈ SHELL_ORIGINS + path/method ในรายการ · content-type application/json (บังคับ preflight ที่ผ่านเฉพาะ shell) · Sec-Fetch-Site same-site หรือไม่มี
+ */
+export function shellWriteOk(env: Env, req: Request): boolean {
+  if (!shellCorsOrigin(env, req)) return false;
+  if (!(req.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/json")) return false;
+  const sfs = req.headers.get("Sec-Fetch-Site");
+  return sfs === null || sfs === "same-site";
+}
 
 export function allowedOrigin(env: Env, req: Request): string {
   return env.SITE_URL ? new URL(env.SITE_URL).origin : new URL(req.url).origin;
@@ -58,7 +78,7 @@ export function withSecurity(res: Response, env: Env, req: Request, kind: "page"
   if (!out.headers.has("Content-Security-Policy")) out.headers.set("Content-Security-Policy", kind === "page" ? pageCsp(origin) : API_CSP);
   if (kind === "api") {
     out.headers.append("Vary", "Origin");
-    const allow = req.headers.get("Origin") === origin ? origin : req.method === "GET" ? shellCorsOrigin(env, req) : null;
+    const allow = req.headers.get("Origin") === origin ? origin : shellCorsOrigin(env, req);
     if (allow) {
       out.headers.set("Access-Control-Allow-Origin", allow);
       out.headers.set("Access-Control-Allow-Credentials", "true");
@@ -70,11 +90,18 @@ export function withSecurity(res: Response, env: Env, req: Request, kind: "page"
 /** preflight: อนุญาตเฉพาะ origin ของ arena */
 export function preflight(env: Env, req: Request): Response {
   const origin = allowedOrigin(env, req);
-  const shell = shellCorsOrigin(env, req);
-  if (shell && req.headers.get("Access-Control-Request-Method") === "GET")
+  const shell = shellCorsOrigin(env, req, req.headers.get("Access-Control-Request-Method") ?? "");
+  if (shell)
     return new Response(null, {
       status: 204,
-      headers: { "Access-Control-Allow-Origin": shell, "Access-Control-Allow-Credentials": "true", "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "600", Vary: "Origin" },
+      headers: {
+        "Access-Control-Allow-Origin": shell,
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Allow-Methods": "GET, POST, DELETE",
+        "Access-Control-Allow-Headers": "content-type, accept",
+        "Access-Control-Max-Age": "600",
+        Vary: "Origin",
+      },
     });
   if (req.headers.get("Origin") !== origin) return new Response(null, { status: 403, headers: { Vary: "Origin" } });
   return new Response(null, {
