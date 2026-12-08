@@ -199,13 +199,13 @@ test("ยังไม่ล็อกอิน: / และ /home ในโหม
   for (const start of ["/?app=superapp", "/home?app=superapp"]) {
     const { ctx, page } = await open(browser, 390, 844, { state: false });
     // redirect 302 ข้ามโดเมนไม่ผ่าน route ของ Playwright → ดูคำขอที่เบราว์เซอร์ส่งไปหา shell แทน
+    let started = 0;
+    page.on("request", (q) => { if (new URL(q.url()).pathname === "/api/auth/sso/start") started++; });
     const sso = page.waitForRequest((r) => r.url().startsWith(`${SHELL}/_shell/sso?state=`) && r.isNavigationRequest());
     await page.goto(start).catch(() => {});
     const r = await sso;
     expect(new URL(r.url()).searchParams.get("state"), start).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
-    const chain: string[] = [];
-    for (let x = r.redirectedFrom(); x; x = x.redirectedFrom()) chain.unshift(new URL(x.url()).pathname);
-    expect(chain, start).toContain("/api/auth/sso/start");
+    expect(started, start).toBeGreaterThanOrEqual(1); // ผ่าน /api/auth/sso/start ของเรา (WebKit ไม่รายงาน redirectedFrom ข้ามโดเมน)
     await ctx.close();
   }
   // SSO แจ้ง error กลับมา = หน้าล็อกอินปกติ ไม่วนกลับไป SSO
