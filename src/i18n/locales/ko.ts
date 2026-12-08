@@ -761,7 +761,7 @@ export const u: UI = {
   pushUnsupported: "이 브라우저는 알림을 지원하지 않습니다",
   pushIosInstall: "iPhone/iPad: 먼저 앱을 홈 화면에 추가(공유 → 홈 화면에 추가)한 뒤 앱 아이콘으로 여세요",
   pushHideContent: "잠금 화면에서 메시지 내용 숨기기 (새 메시지 알림만)",
-  pushN: { callFrom: "{name}님의 전화", videoFrom: "{name}님의 영상 통화", missedFrom: "{name}님의 부재중 전화", answered: "통화 연결됨", answer: "받기", decline: "거절", tap: "눌러서 받기" },
+  pushN: { callFrom: "{name}님의 전화", videoFrom: "{name}님의 영상 통화", missedFrom: "{name}님의 부재중 전화", answered: "통화 연결됨", answer: "받기", decline: "거절", tap: "눌러서 받기", callBack: "다시 걸기" },
   pushCalls: "수신 전화 알림",
   pushMsgs: "메시지 알림",
   pushCta: "알림을 켜면 앱이 닫혀 있거나 화면이 꺼져 있어도 전화와 새 메시지를 알 수 있어요",

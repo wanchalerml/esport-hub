@@ -761,7 +761,7 @@ export const u: UI = {
   pushUnsupported: "ບຣາວເຊີນີ້ບໍ່ຮອງຮັບການແຈ້ງເຕືອນ",
   pushIosInstall: "iPhone/iPad: ຕ້ອງຕິດຕັ້ງແອັບລົງໜ້າຈໍໂຮມກ່ອນ (ແບ່ງປັນ → ເພີ່ມໃສ່ໜ້າຈໍໂຮມ) ແລ້ວເປີດຈາກໄອຄອນແອັບ",
   pushHideContent: "ເຊື່ອງຂໍ້ຄວາມໃນໜ້າຈໍລັອກ (ສະແດງແຕ່ວ່າມີຂໍ້ຄວາມໃໝ່)",
-  pushN: { callFrom: "ສາຍເຂົ້າຈາກ {name}", videoFrom: "ວິດີໂອຄອລເຂົ້າຈາກ {name}", missedFrom: "ສາຍທີ່ບໍ່ໄດ້ຮັບຈາກ {name}", answered: "ຮັບສາຍແລ້ວ", answer: "ຮັບ", decline: "ປະຕິເສດ", tap: "ແຕະເພື່ອຮັບສາຍ" },
+  pushN: { callFrom: "ສາຍເຂົ້າຈາກ {name}", videoFrom: "ວິດີໂອຄອລເຂົ້າຈາກ {name}", missedFrom: "ສາຍທີ່ບໍ່ໄດ້ຮັບຈາກ {name}", answered: "ຮັບສາຍແລ້ວ", answer: "ຮັບ", decline: "ປະຕິເສດ", tap: "ແຕະເພື່ອຮັບສາຍ", callBack: "ໂທກັບ" },
   pushCalls: "ແຈ້ງເຕືອນສາຍເຂົ້າ",
   pushMsgs: "ແຈ້ງເຕືອນຂໍ້ຄວາມ",
   pushCta: "ເປີດແຈ້ງເຕືອນ ເພື່ອໃຫ້ຮູ້ວ່າມີສາຍເຂົ້າ ຫຼື ຂໍ້ຄວາມໃໝ່ ຕອນປິດແອັບ ຫຼື ຈໍດັບ",

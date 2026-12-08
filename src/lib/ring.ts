@@ -73,8 +73,38 @@ function tone(freqs: number[], ms: number, gain = 0.18) {
 }
 
 /** เสียงเรียกเข้าวนซ้ำ + สั่น (คนรับ) */
-export function startRinging(): boolean {
+/**
+ * ไตเติลกะพริบตอนสายเข้า (#call-ring-max ④ · คอม/แท็บเบื้องหลัง) — สลับ "📞 สายเข้าจาก …" กับไตเติลเดิมทุก 1 วิ
+ * เบราว์เซอร์ไม่ยอมให้เว็บดึงหน้าต่างขึ้นมาหน้าสุดเอง → ไตเติลกะพริบ + แจ้งเตือนระบบ (push) แทน
+ */
+let flashTimer: ReturnType<typeof setInterval> | undefined;
+let flashBase: string | null = null;
+let flashText: string | null = null;
+function startFlash(text: string) {
+  if (typeof document === "undefined") return;
+  stopFlash();
+  flashBase = document.title;
+  text = `📞 ${text}`;
+  flashText = text;
+  let on = false;
+  const tick = () => {
+    on = !on;
+    if (!on && document.title !== flashText) flashBase = document.title; // แอปเปลี่ยนไตเติลระหว่างนั้น (เลขยังไม่อ่าน) = จำค่าใหม่
+    document.title = on ? text : (flashBase ?? "");
+  };
+  tick();
+  flashTimer = setInterval(tick, 1000);
+}
+function stopFlash() {
+  clearInterval(flashTimer);
+  flashTimer = undefined;
+  if (flashBase !== null && typeof document !== "undefined" && document.title === flashText) document.title = flashBase;
+  flashBase = flashText = null;
+}
+
+export function startRinging(flash?: string): boolean {
   stopRinging();
+  if (flash) startFlash(flash);
   const p = ringPrefs();
   if (p.dnd) return false;
   const play = () => {
@@ -100,6 +130,7 @@ export function startRingback() {
 }
 
 export function stopRinging() {
+  stopFlash();
   clearInterval(timer);
   timer = undefined;
   for (const n of nodes) {
