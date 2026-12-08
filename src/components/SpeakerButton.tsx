@@ -49,7 +49,9 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
 
   const pair = support === "sink" ? speakerPair(devs) : null;
   const canPick = typeof navigator !== "undefined" && typeof (navigator.mediaDevices as { selectAudioOutput?: unknown } | undefined)?.selectAudioOutput === "function";
-  const toggles = ring ? support === "sink" : !!pair;
+  // มีหูฟังบลูทูธ/สายต่ออยู่ (หรือเบราว์เซอร์มีตัวเลือกเอง) = แตะแล้วเปิดรายการแบบมือถือทั่วไป · มีแค่ลำโพง/ลำโพงหู = แตะสลับ
+  const extra = devs.some((d) => d.kind === "bluetooth" || d.kind === "wired") || canPick;
+  const toggles = ring ? support === "sink" : !!pair && !extra;
   const speaker = ring ? ringSpeaker : st.speaker;
   const current = devs.find((d) => d.id === st.deviceId);
   const name = (d: OutDevice, i: number) => (d.kind === "other" ? u.audioOutKinds.other.replace("{n}", String(i + 1)) : u.audioOutKinds[d.kind]);
@@ -66,8 +68,6 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
     }
     setOutput({ speaker: next, deviceId: next ? pair!.speaker : pair!.earpiece });
   }
-  // มีอุปกรณ์อื่นนอกจากคู่ลำโพง/ลำโพงหู (บลูทูธ/หูฟัง) → ปุ่มเมนูแยก
-  const more = !ring && !!pair && (devs.some((d) => d.kind === "bluetooth" || d.kind === "wired") || canPick);
 
   const hint =
     support === "none" ? (isIos() ? u.audioOutHint.ios : u.audioOutHint.none) : support === "sink" && devs.filter((d) => d.kind !== "default").length <= 1 && !canPick ? u.audioOutHint.one : null;
@@ -88,11 +88,6 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
   return (
     <>
       {btn}
-      {more && (
-        <button type="button" className={variant === "call" ? "call-btn call-btn-more" : "ibtn ibtn-glass"} aria-label={u.audioOut} title={u.audioOut} aria-haspopup="dialog" data-testid="speaker-menu-btn" onClick={() => setMenu(true)}>
-          <Icon name="headphones" />
-        </button>
-      )}
       {menu && (
         <div className="audio-menu-back" onClick={() => setMenu(false)}>
           <div className="audio-menu" role="dialog" aria-modal="true" aria-label={u.audioOut} data-testid="audio-menu" onClick={(e) => e.stopPropagation()}>

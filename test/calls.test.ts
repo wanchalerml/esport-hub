@@ -532,6 +532,22 @@ describe("#esport-teen-relay: สายที่มีผู้เยาว์�
     expect(cb.msgs.some((m) => m.t === "call" && m.action === "invite")).toBe(false);
   });
 
+  it("#esport-call-cam-share: สายเสียงวัยรุ่นเปิดกล้องกลางสาย → อัปเกรดเป็นวิดีโอ (ยัง relay) · ส่งต่อสัญญาณ cam", async () => {
+    // ยังไม่ถึงเพดานวันนี้ (เทสต์มิเตอร์ก่อนหน้าเติมยอดไว้ → เก็บแล้วคืน)
+    const saved = (await env.DB.prepare("SELECT source, bytes FROM media_usage_daily WHERE day = ?").bind(utcDay()).all<{ source: string; bytes: number }>()).results;
+    await env.DB.prepare("DELETE FROM media_usage_daily WHERE day = ?").bind(utcDay()).run();
+    const { ca, cb } = await call({ bBirth: birthForAge(15), bZone: "vn" }, false);
+    expect(await ca.waitFor("call", (m) => m.action === "limits")).toMatchObject({ relay: true, video: false });
+    ca.send({ t: "call", action: "signal", callId: "r1", data: { sdp: { type: "offer", sdp: SDP } } });
+    const sdp = ((await cb.waitFor("call", (m) => m.action === "signal" && "data" in m && !!m.data.sdp)) as Extract<ServerMsg, { action: "signal" }>).data.sdp!.sdp;
+    expect(sdp).toContain("m=video 50000 ");
+    expect(sdp).not.toMatch(/typ (host|srflx)/);
+    ca.send({ t: "call", action: "signal", callId: "r1", data: { cam: "off", junk: "x" } as never });
+    const cam = (await cb.waitFor("call", (m) => m.action === "signal" && "data" in m && !!m.data.cam)) as Extract<ServerMsg, { action: "signal" }>;
+    expect(cam.data).toEqual({ cam: "off" });
+    for (const r of saved) await addMediaBytes(env.DB, utcDay(), r.source as "sfu_est", r.bytes);
+  });
+
   it("ถึงเพดานข้อมูลวันนี้: สายวัยรุ่นเหลือเสียง (ปิด m=video) ไม่ตกกลับ P2P", async () => {
     const cur = await mediaUsage(env);
     await addMediaBytes(env.DB, utcDay(), "sfu_est", Math.max(0, 101 * GB - cur.billable));
