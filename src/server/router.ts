@@ -93,7 +93,7 @@ const DO_ERRORS: Record<string, number> = {
   room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429, announcements_only: 403,
   timed_out: 403, blocked_link: 422, new_account_media: 403, new_account_files: 403,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
-  too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
+  too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, stt_busy: 503, stt_bad_audio: 415, stt_failed: 502, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
 };
 async function viaDo<T>(p: Promise<T>): Promise<T> {
   try {
@@ -376,7 +376,7 @@ on("POST", "/api/support/human", async (st, req) => json(await Support.requestHu
 on("PUT", "/api/support/messages/:id/rating", async (st, req, p) => json(await Support.rateMessage(st.ctx, p.id, Number((await body<{ rating: number }>(req)).rating))));
 /** ถาม: ตอบเป็น SSE (ข้อความไหลทีละชิ้น) · error ก่อนเริ่ม = event error */
 on("POST", "/api/support/ask", async (st, req) => {
-  const input = await body<{ text?: string; lang?: string }>(req);
+  const input = await body<{ text?: string; lang?: string; media?: string | null; voice?: boolean }>(req);
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const w = writable.getWriter();
   const enc = new TextEncoder();
@@ -424,7 +424,7 @@ on("DELETE", "/api/assistant/memory/:id", async (st, _req, p) => json(await Assi
 on("GET", "/api/support/voice", async (st, req) => json(await SupportVoice.voiceStatus(st.ctx, new URL(req.url).searchParams.get("lang") ?? "th")));
 on("POST", "/api/support/voice/transcribe", async (st, req) => {
   const dur = Number(new URL(req.url).searchParams.get("dur") ?? 0);
-  return json(await SupportVoice.transcribeSupport(st.ctx, await req.arrayBuffer(), dur));
+  return json(await SupportVoice.transcribeSupport(st.ctx, await req.arrayBuffer(), dur, new URL(req.url).searchParams.get("lang")));
 });
 on("POST", "/api/support/voice/tts", async (st, req) => {
   const r = await SupportVoice.ttsSupport(st.ctx, await body(req));

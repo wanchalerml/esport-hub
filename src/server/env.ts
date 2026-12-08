@@ -107,6 +107,8 @@ export interface Env {
   SUPER_ADMIN_EMAILS?: string;
   /** ล็อกอินทดสอบเฉพาะ preview (workers.dev) — Worker secret · production ปิดเสมอ */
   PREVIEW_LOGIN_SECRET?: string;
+  /** ชุดวัดผลเสียง/ผู้ช่วย (#esport-voice-ai-quality): workflow สุ่มใส่ใน Worker preview ตอนเริ่มรอบ แล้วลบเมื่อจบ · ใช้ได้เฉพาะ host เดียวกับ preview login */
+  EVAL_LOGIN_SECRET?: string;
   /** ชื่อ header ที่ Transform Rule ใส่ source port ของผู้ใช้ (ไม่ตั้ง = ไม่เก็บ port) */
   TRAFFIC_PORT_HEADER?: string;
   /** "1" = รูปแนบใช้ URL สุ่มที่ cache ได้ (ให้ CSAM Scanning Tool สแกน) — ดู docs/gate-b-checklist.md */
