@@ -7,12 +7,13 @@ const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { q
 const VIEW = { width: 384, height: 830 };
 const LINK = "https://rrevx.com/p/e2e-share";
 
-test("ยังไม่ล็อกอิน → /login?next=/share?... (กลับมาหน้าเดิมหลังล็อกอิน)", async ({ browser }) => {
+test("ยังไม่ล็อกอิน → SSO ของ shell พร้อม next=/share?... (กลับมาหน้าเดิมหลังล็อกอิน)", async ({ browser }) => {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: VIEW });
   const page = await ctx.newPage();
-  await page.goto(`/share?app=superapp&lang=en&url=${encodeURIComponent(LINK)}&text=hi`);
-  await page.waitForURL("**/login**");
-  const next = new URL(page.url()).searchParams.get("next")!;
+  // โหมด Super Apps (#arena-nav-chat): /login → SSO ของ shell ทันที → next ต้องพก /share?... ไปถึง /api/auth/sso/start
+  const sso = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/auth/sso/start");
+  await page.goto(`/share?app=superapp&lang=en&url=${encodeURIComponent(LINK)}&text=hi`).catch(() => {});
+  const next = new URL((await sso).url()).searchParams.get("next")!;
   expect(next.startsWith("/share?")).toBe(true);
   const q = new URLSearchParams(next.split("?")[1]);
   expect([q.get("app"), q.get("url"), q.get("text")]).toEqual(["superapp", LINK, "hi"]);
