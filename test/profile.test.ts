@@ -60,11 +60,20 @@ describe("โปรไฟล์", () => {
     await expect(PS.uploadAvatar(ctx, new TextEncoder().encode("<svg onload=x>").buffer as ArrayBuffer)).rejects.toEqual(code("invalid_image"));
     await expect(PS.uploadAvatar(ctx, new Uint8Array(200 * 1024 + 1).buffer)).rejects.toEqual(code("avatar_too_large"));
     const r = await PS.uploadAvatar(ctx, PNG.buffer);
-    expect(r.avatar).toMatch(/^\/chat\/m\/a\/[A-Za-z0-9_-]{32}$/);
+    expect(r.avatar).toMatch(/^\/chat\/m\/a\/[A-Za-z0-9_-]{32}\?v=2$/);
     const res = await SELF.fetch(`https://arena.test${r.avatar}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("cache-control")).toContain("public");
+    // #chat-avatar-blank: ไบต์ต้องตรงไฟล์ที่อัปโหลด (D1 คืน BLOB เป็น number[] → เคยเสิร์ฟเป็นข้อความ "137,80,...")
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
+    const webp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 26, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x4c, 13, 0, 0, 0, 0x2f, 0, 0, 0, 0x10, 0x07, 0x10, 0x11, 0x11, 0x88, 0x88, 0xfe, 0x07, 0]);
+    const w = await PS.uploadAvatar(ctx, webp.buffer);
+    const wr = await SELF.fetch(`https://arena.test${w.avatar}`);
+    expect(wr.headers.get("content-type")).toBe("image/webp");
+    const wb = new Uint8Array(await wr.arrayBuffer());
+    expect(String.fromCharCode(...wb.slice(0, 4)) + String.fromCharCode(...wb.slice(8, 12))).toBe("RIFFWEBP");
+    expect(wb).toEqual(webp);
     await PS.deleteAvatar(ctx);
     expect((await PS.myProfileSettings(ctx)).avatar).toBeNull();
     await expect(PS.setAvatarMode(ctx, "google")).rejects.toEqual(code("no_google_avatar"));
