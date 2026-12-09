@@ -1,4 +1,5 @@
 "use client";
+import { iconUrl } from "@/lib/icon-version";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Avatar } from "@/components/Avatar";
@@ -49,7 +50,7 @@ export function ShareClient({ u, share, chats }: { u: UI; share: ShareParsed; ch
     <div className="stack share">
       {card && (
         <div className="link-card" data-testid="share-card">
-          <img src="/icons/icon-48.png" alt="" width={36} height={36} />
+          <img src={iconUrl("/chat/icons/icon-48.png")} alt="" width={36} height={36} />
           <div className="link-card-body">
             <strong>{card.site}</strong>
             <span className="help">{card.label}</span>

@@ -12,6 +12,8 @@ const PAGES_MAX = 40;
 const META = "arena-meta";
 // #arena-chat-same-origin: แชททั้งแอปอยู่ใต้ /chat (arena.aaiixz.com/chat/* · app.aaiixz.com/chat/*)
 const B = "/chat";
+// hash ไอคอน (scripts/make-icons.py เขียนให้) → ลิงก์ไอคอนแจ้งเตือนใหม่ทุกครั้งที่เปลี่ยนโลโก้
+const ICON_V = "530dcb3f";
 const TAB_PATHS = ["/home", "/friends", "/servers", "/games", "/settings"].map((p) => B + p);
 const OFFLINE_HTML =
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -195,8 +197,8 @@ self.addEventListener("push", (e) => {
     body: d.body || "",
     tag: d.tag || url,
     renotify: d.kind !== "call_end",
-    icon: B + "/icons/icon-192.png",
-    badge: B + "/icons/badge-96.png", // A โปร่งใส (Android ใช้เฉพาะรูปร่าง)
+    icon: B + "/icons/icon-192.png?v=" + ICON_V,
+    badge: B + "/icons/badge-96.png?v=" + ICON_V, // A โปร่งใส (Android ใช้เฉพาะรูปร่าง)
     data: { url, kind: d.kind || null, call: d.call && typeof d.call.id === "string" ? { room: String(d.call.room), id: d.call.id } : null },
   };
   // #arena-call-push: สายเข้าส่งซ้ำทุก ~5 วิ (tag call-<id> เดิม + renotify = สั่น/ดังทุกครั้ง) จนรับ/ปฏิเสธ/วาง → แทนที่ด้วย "สายที่ไม่ได้รับ"

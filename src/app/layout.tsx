@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { iconUrl } from "@/lib/icon-version";
 import { NavTracker } from "@/components/BackLink";
 import { RegisterSW } from "@/components/RegisterSW";
 import { InAppBanner } from "@/components/InAppBanner";
@@ -29,15 +30,15 @@ const metadata: Metadata = {
   appleWebApp: { capable: true, title: "AaiixZ Arena", statusBarStyle: "black-translucent" },
   icons: {
     icon: [
-      { url: "/chat/favicon.ico", sizes: "16x16 32x32 48x48" },
-      { url: "/chat/icons/arena-icon.svg", type: "image/svg+xml" },
-      { url: "/chat/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: iconUrl("/chat/favicon.ico"), sizes: "16x16 32x32 48x48" },
+      { url: iconUrl("/chat/icons/arena-icon.svg"), type: "image/svg+xml" },
+      { url: iconUrl("/chat/icons/icon-192.png"), sizes: "192x192", type: "image/png" },
     ],
-    apple: { url: "/chat/icons/apple-touch-icon.png", sizes: "180x180" },
+    apple: { url: iconUrl("/chat/icons/apple-touch-icon.png"), sizes: "180x180" },
   },
-  // รูปตอนแชร์ลิงก์ (#esport-logo-rrevx): โลโก้ใหม่บนพื้น navy 1200×630
-  openGraph: { title: "AaiixZ Arena", siteName: "AaiixZ Arena", images: [{ url: "/chat/icons/og.png", width: 1200, height: 630, alt: "AaiixZ Arena" }] },
-  twitter: { card: "summary_large_image", images: ["/chat/icons/og.png"] },
+  // รูปตอนแชร์ลิงก์ (#arena-logo-v3-chat): โลโก้ v3 บนพื้น navy 1200×630 · ทุกไอคอนต่อ ?v= (เปลี่ยนโลโก้ = URL ใหม่)
+  openGraph: { title: "AaiixZ Arena", siteName: "AaiixZ Arena", images: [{ url: iconUrl("/chat/icons/og.png"), width: 1200, height: 630, alt: "AaiixZ Arena" }] },
+  twitter: { card: "summary_large_image", images: [iconUrl("/chat/icons/og.png")] },
   // ยังเป็นช่วงทดสอบ: ไม่ให้ search engine เก็บ
   robots: { index: false, follow: false },
 };
