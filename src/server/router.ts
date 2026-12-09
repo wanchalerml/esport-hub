@@ -10,7 +10,6 @@ import { fromAcceptLanguage } from "@/i18n/dict";
 import { createSession, destroySession } from "./auth/session";
 import { previewLogin, previewLoginEnabled } from "./auth/preview-login";
 import { exportTraffic, recordSessionEnd, recordSessionStart, syncSuperAdmin } from "./safety/traffic";
-import { isNewAccount } from "./safety/limits";
 import type { SafetyLang } from "./safety/filter";
 import * as Mod from "./services/moderation";
 import * as Safety from "./services/safety-admin";
@@ -93,7 +92,7 @@ const stub = (env: Env, room: string) => env.CHAT_ROOM.get(env.CHAT_ROOM.idFromN
 /** แปลง error จาก Durable Object (ข้าม RPC มาเป็น Error ธรรมดา) เป็น AppError */
 const DO_ERRORS: Record<string, number> = {
   room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429, announcements_only: 403,
-  timed_out: 403, blocked_link: 422, new_account_media: 403, new_account_files: 403,
+  timed_out: 403, blocked_link: 422,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
   too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
 };
@@ -561,7 +560,6 @@ on("POST", "/api/upload", async (st, req, _p, env) => {
   const buf = await req.arrayBuffer();
   if (buf.byteLength === 0 || buf.byteLength > max) throw new AppError("file_too_large", 413);
   const key = `att/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${ext}`;
-  if (a.kind === "dm" && (await isNewAccount(st.ctx, uid))) throw new AppError("new_account_media", 403);
   if (env.MEDIA) await env.MEDIA.put(key, buf, { httpMetadata: { contentType: type } });
   else {
     // รูปใน DO นับรวมพื้นที่ไฟล์ด้วย (#arena-wa-mode ข้อ 3) · เต็ม = ปฏิเสธ ไม่มีทางเกินฟรี
@@ -574,7 +572,7 @@ on("POST", "/api/upload", async (st, req, _p, env) => {
   await registerMediaToken(st.ctx, token, key, a.room, uid);
   return json({ key, url: withBase(`/api/media/${key}`), storage: env.MEDIA ? "r2" : "fallback" }, 201);
 });
-// #esport-files: แนบไฟล์ทั่วไป — body = เนื้อไฟล์ · ?room=&name= · ตรวจชนิดจริง/ขนาด/ต่อวัน/ห้องปิดไฟล์/บัญชีใหม่
+// #esport-files: แนบไฟล์ทั่วไป — body = เนื้อไฟล์ · ?room=&name= · ตรวจชนิดจริง/ขนาด/ต่อวัน/ห้องปิดไฟล์ (ไม่ผูกอายุบัญชี · #no-24h-limit)
 on("POST", "/api/files", async (st, req, _p, env) => {
   const uid = await requireActive(st.ctx);
   const q = new URL(req.url).searchParams;
@@ -583,7 +581,6 @@ on("POST", "/api/files", async (st, req, _p, env) => {
   // ข้อความเสียง (#esport-voice-msg) = ส่งได้ทุกห้องที่พิมพ์ได้ (ไม่ผูกกับสวิตช์แนบไฟล์ของห้อง) · กฎอื่นเหมือนไฟล์ทุกข้อ
   const voice = q.get("voice") === "1";
   if (!voice && !(await Files.filesAllowedIn(st.ctx.db, a.kind, a.id))) throw forbidden("files_disabled");
-  if (await isNewAccount(st.ctx, uid)) throw new AppError("new_account_files", 403);
   const lim = Files.fileLimits(env);
   if (Number(req.headers.get("Content-Length") ?? "0") > lim.maxBytes) throw new AppError("file_too_large", 413);
   const buf = await req.arrayBuffer();

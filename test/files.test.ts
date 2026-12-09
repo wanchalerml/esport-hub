@@ -169,7 +169,7 @@ describe("กติกาผู้เยาว์ / เพดาน / ปิด�
     expect((await SELF.fetch(`${ORIGIN}/api/files/${meta.key}`)).status).toBe(401);
   });
 
-  it("ชนิดต้องห้าม = 415 · ใหญ่เกิน = 413 · บัญชีใหม่ < 24 ชม. = 403", async () => {
+  it("ชนิดต้องห้าม = 415 · ใหญ่เกิน = 413 · บัญชีอายุ 1 นาทีส่งไฟล์ได้ (#no-24h-limit)", async () => {
     const { a, room } = await dmPair();
     expect((await upload(a, room, "game.exe", new Uint8Array([0x4d, 0x5a, 0, 0]))).status).toBe(415);
     expect((await upload(a, room, "fake.pdf", new Uint8Array([0x4d, 0x5a, 0, 0]))).status).toBe(415);
@@ -181,8 +181,7 @@ describe("กติกาผู้เยาว์ / เพดาน / ปิด�
     await befriend(fresh, c);
     const r2 = `dm:${await startDm(ctxOf(fresh), c)}`;
     const res = await upload(fresh, r2, "a.pdf", PDF);
-    expect(res.status).toBe(403);
-    expect(((await res.json()) as { error: string }).error).toBe("new_account_files");
+    expect(res.status).toBe(201);
   });
 
   it("เพดานต่อคน/วัน = 429", async () => {
