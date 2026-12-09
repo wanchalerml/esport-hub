@@ -50,7 +50,8 @@ export function pageCsp(origin: string, shellScript?: string): string {
     "default-src 'self'",
     // #arena-nav-chat: แถบล่าง Super Apps (nav.js) จาก shell เท่านั้น — โหลดเฉพาะโหมด ?app=superapp
     `script-src 'self' 'unsafe-inline'${shellScript ? ` ${shellScript}` : ""}`,
-    "style-src 'self' 'unsafe-inline'",
+    // #nav-early-css: /_shell/nav-early.css จาก shell (origin เดียวกับ nav.js)
+    `style-src 'self' 'unsafe-inline'${shellScript ? ` ${shellScript}` : ""}`,
     "img-src 'self' data: blob: https://lh3.googleusercontent.com", // ปกเกมผ่าน /m/c/ ของเราเอง (#esport-lumivara-logo)
     "font-src 'self'",
     // ข้อความเสียง/เสียงผู้ช่วยเล่นจาก blob: (โหลดผ่าน fetch ที่ตรวจสิทธิ์แล้ว) — ไม่มีบรรทัดนี้ = ตกไปใช้ default-src 'self'

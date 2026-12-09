@@ -32,7 +32,9 @@ async function open(browser: Browser, width: number, height: number, who = "nok"
   await ctx.route(`${SHELL}/**`, (r) =>
     new URL(r.request().url()).pathname === "/_shell/nav.js"
       ? r.fulfill(nav ? { contentType: "application/javascript", body: nav } : { status: 404, body: "" })
-      : r.fulfill({ contentType: "text/html", body: "<!doctype html><title>shell</title>" }),
+      : new URL(r.request().url()).pathname === "/_shell/nav-early.css"
+        ? r.fulfill({ status: 404, body: "" })
+        : r.fulfill({ contentType: "text/html", body: "<!doctype html><title>shell</title>" }),
   );
   return { ctx, page: await ctx.newPage() };
 }
@@ -239,5 +241,22 @@ test("ไม่ล็อกอิน Super Apps 320: CLS ≤ 0.1 · ตัวเ
   const page = await ctx.newPage();
   await page.goto("/chat/help");
   expect((await page.locator("header.top .lang select").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await ctx.close();
+});
+
+// #nav-early-css (superapp-dev-25 · สัญญา §3d): โหมด Super Apps ใส่ <link> /_shell/nav-early.css ใน <head> · โหมดเว็บปกติไม่ใส่
+test("nav-early.css ของ shell: มีใน head เฉพาะโหมด Super Apps และตัวแปรใช้ได้ก่อน nav.js", async ({ browser }) => {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 320, height: 568 } });
+  await ctx.route(`${SHELL}/**`, (r) =>
+    new URL(r.request().url()).pathname === "/_shell/nav-early.css"
+      ? r.fulfill({ contentType: "text/css", headers: { "access-control-allow-origin": "*" }, body: ":root{--arena-early-probe:7px}" })
+      : r.fulfill({ status: 404, body: "" }),
+  );
+  const page = await ctx.newPage();
+  await page.goto("/chat/help?app=superapp");
+  await expect(page.locator(`head link[rel=stylesheet][href="${SHELL}/_shell/nav-early.css"]`)).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--arena-early-probe").trim())).toBe("7px");
+  await page.goto("/chat/help?app=web");
+  await expect(page.locator("link[data-arena-early]")).toHaveCount(0);
   await ctx.close();
 });

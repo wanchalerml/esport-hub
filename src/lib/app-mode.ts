@@ -13,6 +13,8 @@
  * - html[data-arena-rail-aware] (v3) = เว้นที่ให้ rail ซ้ายเอง (globals.css: body padding-left: var(--arena-rail-w))
  * - โหลด nav.js หลัง React hydrate (event arena-hydrated จาก ArenaLangBridge · กันพลาด 6 วิ)
  * - ของจริงยังเป็น v1 (มีแค่แถบล่าง) → stub ของเราวาดเฉพาะส่วนที่ขาด (หัวบน) · ของจริง v2 (window.arenaNav.version 2) = ไม่โหลด stub แม้วาดช้า (รอ DOMContentLoaded)
+ * - #nav-early-css (superapp-dev-25 · สัญญา §3d): <link> <shell>/_shell/nav-early.css ใน <head> ทันทีที่เข้าโหมด (blocking=render) = ตัวแปร --arena-top-h/--arena-nav-h/--arena-rail-w ก่อนเฟรมแรก
+ *   ไฟล์ไม่มา/ช้า = globals.css ของเราจองหัว 56px อยู่แล้ว (ไม่พึ่งไฟล์นี้)
  * - (เส้นทางทั้งหมดอยู่ใต้ /chat · #arena-chat-same-origin) · เปิดบน origin ของ shell (app.aaiixz.com/chat) = โหมด Super Apps เสมอ
  * - ยังไม่ล็อกอิน: / → /home · /login → SSO ของ shell เอง (ไม่โชว์หน้า Get started) · มี ?error= = หน้าล็อกอินปกติ (กันวน)
  */
@@ -34,7 +36,7 @@ export function appModeScript(c: NavConfig): string {
   return `(function(){try{var d=document,h=d.documentElement,s=sessionStorage,q=new URLSearchParams(location.search),a=q.get("app");
 if(a==="superapp"||location.origin===${j(c.shell)})s.setItem("${APP_MODE_KEY}","superapp");else if(a==="web")s.removeItem("${APP_MODE_KEY}");
 if(s.getItem("${APP_MODE_KEY}")!=="superapp")return;
-h.classList.add("${WA_CLASS}");h.setAttribute("data-arena-tab","chat");h.setAttribute("data-arena-nav-aware","");h.setAttribute("data-arena-rail-aware","");h.setAttribute("data-arena-shell",${j(c.shell)});
+h.classList.add("${WA_CLASS}");var lk=d.createElement("link");lk.rel="stylesheet";lk.href=${j(c.earlyCss)};lk.setAttribute("blocking","render");lk.setAttribute("data-arena-early","");d.head.appendChild(lk);h.setAttribute("data-arena-tab","chat");h.setAttribute("data-arena-nav-aware","");h.setAttribute("data-arena-rail-aware","");h.setAttribute("data-arena-shell",${j(c.shell)});
 var p=location.pathname,lg=q.get("lang");
 if(lg&&${j(LOCALES)}.indexOf(lg)>=0){d.cookie="lang="+lg+";path="+(location.origin===${j(c.shell)}?"/chat":"/")+";max-age=31536000;samesite=lax;secure";q.delete("lang");var qs=q.toString();location.replace(p+(qs?"?"+qs:"")+location.hash);return}
 if(p==="/chat"||p==="/chat/"){location.replace("/chat/home");return}
