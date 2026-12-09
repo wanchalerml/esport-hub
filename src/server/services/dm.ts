@@ -6,6 +6,7 @@ import { forbidden, invalid, notFound } from "../errors";
 import { disconnectFromRooms } from "./rooms";
 import { rememberDmRoom } from "./room-history";
 import { assertDailyLimit } from "../safety/limits";
+import { avatarSql } from "./avatar-url";
 
 export const GROUP_DM_MAX = 10;
 
@@ -127,7 +128,7 @@ export async function groupMembers(ctx: Ctx, threadId: string): Promise<{ name: 
   if (t.is_group !== 1) throw invalid("not_a_group");
   const rows = await all<Omit<GroupMember, "is_creator">>(
     ctx.db,
-    `SELECT p.id, p.username, p.display_name, p.avatar_url FROM dm_members m JOIN profiles p ON p.id = m.user_id
+    `SELECT p.id, p.username, p.display_name, ${avatarSql()} AS avatar_url FROM dm_members m JOIN profiles p ON p.id = m.user_id
      WHERE m.thread_id = ? ORDER BY m.joined_at`,
     threadId,
   );

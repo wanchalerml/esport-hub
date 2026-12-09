@@ -23,7 +23,7 @@ interface Props {
   u: UI;
   me: string;
   room: string;
-  people: Map<string, { display_name: string | null; username: string | null }>;
+  people: Map<string, { display_name: string | null; username: string | null; avatar_url?: string | null }>;
   sendWs: (m: unknown) => void;
   bus: EventTarget;
   /** เปิดมาแล้วเข้าห้องเลย (กดโทรกลุ่ม/รับสายกลุ่ม) */
@@ -314,7 +314,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
         <div className="inline" style={{ marginTop: 6 }}>
           {state.participants.map((p) => (
             <span key={p.user_id} className="inline" style={{ gap: 4 }}>
-              <Avatar name={nameOf(people.get(p.user_id), "?")} size={22} />
+              <Avatar name={nameOf(people.get(p.user_id), "?")} src={people.get(p.user_id)?.avatar_url} size={22} />
               <span className="help">{p.user_id === me ? u.you : nameOf(people.get(p.user_id), "?")}</span>
             </span>
           ))}
@@ -352,7 +352,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
                 setMuted(!muted);
               }}
             />
-            <IconButton name={cam ? "video-off" : VIDEO_ICON} label={cam ? u.camOff : u.camOn} aria-pressed={cam} data-testid="call-cam" onClick={() => void toggleCam()} />
+            <IconButton name={cam ? VIDEO_ICON : "video-off"} label={cam ? u.camOff : u.camOn} aria-pressed={cam} data-testid="call-cam" onClick={() => void toggleCam()} />
             {cam && multiCam && <IconButton name="camera" label={u.camFlip} data-testid="call-flip" onClick={() => void flipCam()} />}
             {/* มือถือที่แชร์จอไม่ได้: ปุ่มยังอยู่ กดแล้วบอกชัด (ไม่ซ่อนเงียบ) */}
             <IconButton

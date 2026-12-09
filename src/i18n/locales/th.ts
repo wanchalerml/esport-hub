@@ -790,6 +790,7 @@ export const u = {
   pinnedLabel: "ปักหมุดแล้ว",
   pushTest: "ส่งแจ้งเตือนทดสอบ",
   takePhoto: "ถ่ายรูป",
+  chooseFromLibrary: "เลือกจากคลังรูป",
   cropTitle: "ครอปรูปโปรไฟล์",
   zoomLabel: "ซูม",
   moveX: "เลื่อนซ้าย–ขวา",

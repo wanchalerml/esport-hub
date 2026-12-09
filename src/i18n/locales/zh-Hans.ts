@@ -791,6 +791,7 @@ export const u: UI = {
   pinnedLabel: "已置顶",
   pushTest: "发送测试通知",
   takePhoto: "拍照",
+  chooseFromLibrary: "从相册选择",
   cropTitle: "裁剪头像",
   zoomLabel: "缩放",
   moveX: "左右移动",

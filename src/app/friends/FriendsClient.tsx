@@ -172,7 +172,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
         {found && found.length === 0 && <p className="help" style={{ margin: 0 }}>{u.noMatches}</p>}
         {found?.map((p) => (
           <div key={p.id} className="person">
-            <Avatar name={name(p)} />
+            <Avatar name={name(p)} src={p.avatar_url} />
             <span className="grow">
               <strong>{name(p)}</strong> <span className="help">@{p.username}</span>
             </span>
@@ -196,7 +196,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
           <strong>{u.requestsIncoming} ({data.requests.incoming.length})</strong>
           {data.requests.incoming.map((r) => (
             <div key={r.request_id} className="person">
-              <Avatar name={name(r)} />
+              <Avatar name={name(r)} src={r.avatar_url} />
               <span className="grow">
                 <strong>{name(r)}</strong> <span className="help">@{r.username}</span>
               </span>
@@ -223,7 +223,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
           <strong>{u.requestsOutgoing}</strong>
           {data.requests.outgoing.map((r) => (
             <div key={r.request_id} className="person">
-              <Avatar name={name(r)} />
+              <Avatar name={name(r)} src={r.avatar_url} />
               <span className="grow">{name(r)}</span>
               <button className="btn-sm" onClick={async () => (await api(`/chat/api/friends/requests/${r.request_id}/cancel`, { method: "POST" }), reload())}>{u.friendCancel}</button>
             </div>
@@ -241,7 +241,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
         )}
         {data.friends.map((p) => (
           <div key={p.id} className="person">
-            <Avatar name={name(p)} />
+            <Avatar name={name(p)} src={p.avatar_url} />
             <L href={`/u/${p.id}`} className="grow" style={{ color: "inherit" }}>{name(p)}</L>
             <button
               className="btn-sm primary"

@@ -791,6 +791,7 @@ export const u: UI = {
   pinnedLabel: "고정됨",
   pushTest: "테스트 알림 보내기",
   takePhoto: "사진 찍기",
+  chooseFromLibrary: "앨범에서 선택",
   cropTitle: "프로필 사진 자르기",
   zoomLabel: "확대",
   moveX: "좌우 이동",

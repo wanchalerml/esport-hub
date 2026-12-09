@@ -14,6 +14,7 @@ import { forbidden, invalid, notFound } from "../errors";
 import { disconnectFromRooms } from "./rooms";
 import { rememberAuthorsOf, rememberServerRooms } from "./room-history";
 import { assertDailyLimit } from "../safety/limits";
+import { avatarSql } from "./avatar-url";
 
 export interface ServerRow {
   id: string;
@@ -275,7 +276,7 @@ export async function listMembers(ctx: Ctx, serverId: string) {
   await requireServerMember(ctx, serverId);
   return all<{ user_id: string; role: ServerRole; nickname: string | null; username: string | null; display_name: string | null; avatar_url: string | null }>(
     ctx.db,
-    `SELECT m.user_id, m.role, m.nickname, p.username, p.display_name, p.avatar_url
+    `SELECT m.user_id, m.role, m.nickname, p.username, p.display_name, ${avatarSql()} AS avatar_url
      FROM members m JOIN profiles p ON p.id = m.user_id
      WHERE m.server_id = ? AND p.parental_consent <> 'required' AND p.suspended_at IS NULL ORDER BY m.joined_at`,
     serverId,

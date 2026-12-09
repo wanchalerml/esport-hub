@@ -789,6 +789,7 @@ export const u: UI = {
   pinnedLabel: "Pinned",
   pushTest: "Send a test notification",
   takePhoto: "Take photo",
+  chooseFromLibrary: "Choose from library",
   cropTitle: "Crop profile picture",
   zoomLabel: "Zoom",
   moveX: "Move left–right",

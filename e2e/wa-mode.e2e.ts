@@ -150,7 +150,7 @@ test("ข้อ 3: โหมด Super Apps — ข้อความเสีย
   );
   const imgs0 = await p.locator(".msg.mine img.att").count();
   const up = p.waitForResponse((r) => r.url().includes("/chat/api/upload"));
-  await p.locator('input[type=file][accept^="image/"]').setInputFiles({ name: "big.png", mimeType: "image/png", buffer: png });
+  await p.locator('[data-testid=image-input]').setInputFiles({ name: "big.png", mimeType: "image/png", buffer: png });
   const res = await up;
   expect(res.status()).toBe(201);
   expect(((await res.json()) as { storage: string }).storage).toBe("fallback");

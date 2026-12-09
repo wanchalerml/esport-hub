@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as PS from "../src/server/services/profile-settings";
 import { resetSafetyCache } from "../src/server/safety/filter";
 import { exportMyData } from "../src/server/services/privacy";
+import { listFriends } from "../src/server/services/friends";
 import { birthForAge, ctxOf, mkUser } from "./helpers";
 
 const code = (c: string) => expect.objectContaining({ code: c });
@@ -77,6 +78,22 @@ describe("โปรไฟล์", () => {
     await PS.deleteAvatar(ctx);
     expect((await PS.myProfileSettings(ctx)).avatar).toBeNull();
     await expect(PS.setAvatarMode(ctx, "google")).rejects.toEqual(code("no_google_avatar"));
+  });
+
+  it("#chat-buttons-check: รายชื่อเพื่อนคืนรูปตาม avatar_mode (ตัวอักษร = null · Google · อัปโหลด)", async () => {
+    const a = await mkUser();
+    const b = await mkUser();
+    await friends(a, b);
+    await env.DB.prepare("UPDATE profiles SET avatar_url = 'https://lh3.googleusercontent.com/x' WHERE id = ?").bind(b).run();
+    const av = async () => (await listFriends(ctxOf(a))).find((p) => p.id === b)!.avatar_url;
+    expect(await av()).toBeNull(); // ค่าเริ่ม letter → ไม่ส่งรูป Google ดิบ
+    await PS.setAvatarMode(ctxOf(b), "google");
+    expect(await av()).toBe("https://lh3.googleusercontent.com/x");
+    const up = await PS.uploadAvatar(ctxOf(b), PNG.buffer);
+    expect(await av()).toBe(up.avatar);
+    expect(up.avatar).toMatch(/^\/chat\/m\/a\/[A-Za-z0-9_-]{32}\?v=2$/);
+    await PS.deleteAvatar(ctxOf(b));
+    expect(await av()).toBeNull();
   });
 
   it("ผู้เยาว์: โปรไฟล์/ไอดีเกม เห็นเฉพาะเพื่อน/เซิร์ฟเวอร์เดียวกัน เปิดกว้างไม่ได้ · ไม่คืนวันเกิด", async () => {
