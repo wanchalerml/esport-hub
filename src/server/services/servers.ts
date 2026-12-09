@@ -242,8 +242,13 @@ export async function leaveServer(ctx: Ctx, serverId: string) {
   const role = await serverRole(ctx.db, serverId, uid);
   if (!role) return;
   if (role === "owner") throw forbidden("owner_cannot_leave");
-  await ctx.db.batch([rememberServerRooms(ctx, serverId, uid), stmt(ctx.db, "DELETE FROM members WHERE server_id = ? AND user_id = ?", serverId, uid)]);
+  await ctx.db.batch([rememberServerRooms(ctx, serverId, uid), stmt(ctx.db, "DELETE FROM members WHERE server_id = ? AND user_id = ?", serverId, uid), unpinServer(ctx, serverId, uid)]);
   await disconnectFromRooms(ctx, await channelRooms(ctx, serverId), uid);
+}
+
+/** #chat-pin: ออก/ถูกเตะจากเซิร์ฟเวอร์ = หมุดห้องของเซิร์ฟเวอร์นั้นหาย */
+function unpinServer(ctx: Ctx, serverId: string, userId: string) {
+  return stmt(ctx.db, "DELETE FROM chat_pins WHERE user_id = ? AND room IN (SELECT 'channel:' || id FROM channels WHERE server_id = ?)", userId, serverId);
 }
 
 /** owner ตั้ง admin/member ได้ (ยกเว้นตัวเอง/owner) */
@@ -261,7 +266,7 @@ export async function kickMember(ctx: Ctx, serverId: string, userId: string) {
   if (!theirs) return;
   const ok = (mine === "owner" && theirs !== "owner") || (mine === "admin" && theirs === "member");
   if (!ok) throw forbidden();
-  await ctx.db.batch([rememberServerRooms(ctx, serverId, userId), stmt(ctx.db, "DELETE FROM members WHERE server_id = ? AND user_id = ?", serverId, userId)]);
+  await ctx.db.batch([rememberServerRooms(ctx, serverId, userId), stmt(ctx.db, "DELETE FROM members WHERE server_id = ? AND user_id = ?", serverId, userId), unpinServer(ctx, serverId, userId)]);
   await run(ctx.db, "INSERT INTO mod_log (id, server_id, actor_id, action, target_user, created_at) VALUES (?, ?, ?, 'kick', ?, ?)", uuid(), serverId, ctx.userId, userId, ctx.now());
   await disconnectFromRooms(ctx, await channelRooms(ctx, serverId), userId);
 }

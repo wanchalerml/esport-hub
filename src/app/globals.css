@@ -871,3 +871,17 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 /* รูปพรีวิวครอปย่อตามความสูงจอ (แนวนอน/จอเตี้ย) */
 .crop-preview { width: min(240px, 32dvh); height: min(240px, 32dvh); flex: none; }
 @media (min-width: 768px) { .install-sheet > .sheet-panel, .age-sheet.sheet-panel { border-radius: 14px; } }
+
+/* #chat-pin: แถวแชทมีปุ่ม ⋯ (คอม: โผล่ตอนชี้/โฟกัส · มือถือ: กดค้าง) + ไอคอนหมุด · แผ่นเมนูใช้ .sheet-panel/.sheet-actions */
+.chatrow-wrap { position: relative; }
+.chatrow-wrap > .chatrow { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.chatrow .row-pin { color: var(--muted); flex: none; margin: 0; }
+.chatrow-more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--card); color: inherit; display: none; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+@media (hover: hover) and (pointer: fine) {
+  .chatrow-wrap:hover > .chatrow-more, .chatrow-wrap:focus-within > .chatrow-more { display: inline-flex; }
+}
+.chatrow-more:focus-visible { display: inline-flex; outline: 2px solid var(--accent); }
+html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
+.pin-sheet-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pin-sheet-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-actions > .btn .icon, .sheet-actions > .btn svg { vertical-align: -4px; }

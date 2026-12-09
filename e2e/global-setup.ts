@@ -106,6 +106,23 @@ export default async function setup() {
   for (const r of (await api(n1, "/chat/api/friends", null, "GET")).requests.incoming) await api(n1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const freshDm = `dm:${(await api(n1, "/chat/api/dms", { user_id: (await api(n2, "/chat/api/me", null, "GET")).id })).id}`;
   await n1.context().storageState({ path: `${STATE}/n1.json` });
+  // #chat-pin: บัญชีแยกต่อเบราว์เซอร์ (หมุดเป็นของบัญชี — chromium/webkit/firefox รันพร้อมกันไม่ชนกัน) · เป็นเพื่อนกันสามคน + กลุ่ม + เซิร์ฟเวอร์ของตัวเอง
+  const pins = [] as Page[];
+  for (const br of ["chromium", "webkit", "firefox"]) pins.push(await signup(b, `e2e_pin_${br.slice(0, 2)}`, `Pin ${br}`));
+  const pinIds = [] as string[];
+  for (const x of pins) pinIds.push((await api(x, "/chat/api/me", null, "GET")).id);
+  const pin0Token = (await api(pins[0], "/chat/api/friends", null, "GET")).link.token;
+  for (const x of pins.slice(1)) await api(x, "/chat/api/friends/requests", { token: pin0Token });
+  for (const r of (await api(pins[0], "/chat/api/friends", null, "GET")).requests.incoming) await api(pins[0], `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  await api(pins[2], "/chat/api/friends/requests", { token: (await api(pins[1], "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(pins[1], "/chat/api/friends", null, "GET")).requests.incoming) await api(pins[1], `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  for (const [i, br] of ["chromium", "webkit", "firefox"].entries()) {
+    const others = pinIds.filter((_, j) => j !== i);
+    for (const o of others) await api(pins[i], "/chat/api/dms", { user_id: o });
+    await api(pins[i], "/chat/api/dms/group", { user_ids: others, name: `Pin group ${br}` });
+    await api(pins[i], "/chat/api/servers", { name: `Pin server ${br}`, country_zone: "th", is_discoverable: false });
+    await pins[i].context().storageState({ path: `${STATE}/pin-${br}.json` });
+  }
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
