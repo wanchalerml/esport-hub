@@ -42,6 +42,16 @@ export function ageOn(birthDate: string, now: number): number {
   return age;
 }
 
+/**
+ * #arena-age-jit-ก (Kelvin 8 ธ.ค. 22:4x): ไม่ถามอายุตอนสมัคร — ถามวันเกิดครั้งแรกที่คนที่ยังไม่มีวันเกิดจะใช้
+ * ค้นหา/ขอเป็นเพื่อนคนแปลกหน้า · เปิด/รับ DM คนแปลกหน้า · ห้อง 18+ → client เปิดแผ่นกรอกวันเกิดเมื่อเจอ code นี้
+ */
+export const AGE_REQUIRED = "age_required";
+export async function assertBirthDateKnown(db: D1Database, userId: string): Promise<void> {
+  const p = await first<{ birth_date: string | null }>(db, "SELECT birth_date FROM profiles WHERE id = ?", userId);
+  if (!p?.birth_date) throw forbidden(AGE_REQUIRED);
+}
+
 export function ageGroupOf(birthDate: string | null, now: number): AgeGroup {
   if (!birthDate) return "unknown";
   return ageOn(birthDate, now) < 18 ? "teen" : "adult";

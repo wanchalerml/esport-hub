@@ -3,6 +3,7 @@ import { NavTracker } from "@/components/BackLink";
 import { RegisterSW } from "@/components/RegisterSW";
 import { InAppBanner } from "@/components/InAppBanner";
 import { ArenaLangBridge } from "@/components/ArenaLangBridge";
+import { AgeGate } from "@/components/AgeGate";
 import { OPEN_EXTERNAL_SCRIPT } from "@/lib/in-app";
 import { appModeScript } from "@/lib/app-mode";
 import { navConfig } from "@/lib/shell-nav";
@@ -55,7 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // ช่วงย้ายฐานข้อมูล (#esport-d1-apac): แจ้งทุกหน้าว่าอ่าน/แชทได้ แต่บันทึกบางอย่างไม่ได้ชั่วคราว
   const { env } = await getCloudflareContext({ async: true });
   const maintenance = (env as unknown as { D1_READONLY?: string }).D1_READONLY === "1";
-  const { u } = await getDict();
+  const { u, t } = await getDict();
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
@@ -75,6 +76,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <NavTracker />
         <InAppBanner l={u.inApp} />
         <ArenaLangBridge />
+        <AgeGate
+          l={{ title: u.ageAskTitle, body: u.ageAskBody, label: t.birthDate, save: u.ageAskSave, cancel: u.ageAskCancel, errors: t.errors as Record<string, string>, generic: t.errors.generic }}
+        />
       </body>
     </html>
   );

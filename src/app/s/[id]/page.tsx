@@ -3,7 +3,8 @@ import { AppShell } from "@/components/AppShell";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listZones } from "@/server/services/profiles";
-import { getServer, listChannels, listInvites, listMembers } from "@/server/services/servers";
+import { ageLockedChannels, getServer, listChannels, listInvites, listMembers } from "@/server/services/servers";
+import { AgeUnlock } from "@/components/AgeUnlock";
 import { ServerClient } from "./ServerClient";
 import { listCatalog, listServerEvents } from "@/server/services/games";
 import { listBans, modLog } from "@/server/services/moderation";
@@ -19,13 +20,14 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
   if (!server) notFound();
   const member = !!server.my_role;
   const admin = server.my_role === "owner" || server.my_role === "admin";
-  const [channels, members, invites, zones, events, catalog] = await Promise.all([
+  const [channels, members, invites, zones, events, catalog, locked] = await Promise.all([
     member ? listChannels(ctx, id) : Promise.resolve([]),
     member ? listMembers(ctx, id) : Promise.resolve([]),
     admin ? listInvites(ctx, id) : Promise.resolve([]),
     listZones(ctx),
     member ? listServerEvents(ctx, id) : Promise.resolve([]),
     admin ? listCatalog(ctx) : Promise.resolve([]),
+    member ? ageLockedChannels(ctx, id) : Promise.resolve(0),
   ]);
   const [bans, log] = admin ? await Promise.all([listBans(ctx, id), modLog(ctx, id)]) : [[], []];
   return (
@@ -42,6 +44,7 @@ export default async function ServerPage({ params }: { params: Promise<{ id: str
         events={events}
         catalog={catalog.map((g) => ({ id: g.id, name: g.name }))}
       />
+      {locked > 0 && <section className="card stack" style={{ marginTop: 12 }}><p className="help" style={{ margin: 0 }}>{u.ageLockedNsfw}</p><AgeUnlock label={u.ageAskTitle} /></section>}
       {admin && (
         <ModerationPanel
           u={u}
