@@ -93,6 +93,11 @@ export default async function setup() {
   // บัญชีแยกสำหรับเทสเปลี่ยนภาษาบนหัว shell (#arena-top-chat) — เปลี่ยน ui_locale ในโปรไฟล์ ไม่ให้ชนเทสอื่นที่ใช้ nok (คาดหวังภาษาไทย)
   const lg = await signup(b, "e2e_lang", "Lang");
   await lg.context().storageState({ path: `${STATE}/lang.json` });
+  // บัญชีแยกสำหรับลิงก์เชิญ (#arena-invite-autofriend): เจ้าของลิงก์ + คนมีบัญชีอยู่แล้ว (ไม่ชนเพื่อนของ nok/ton)
+  for (const [w, n] of [["e2e_invowner", "Owner"], ["e2e_invold", "Oldie"]] as const) {
+    const x = await signup(b, w, n);
+    await x.context().storageState({ path: `${STATE}/${w.slice(4)}.json` });
+  }
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;

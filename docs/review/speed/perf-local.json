@@ -1,0 +1,71 @@
+{
+  "label": "local",
+  "doc": {
+    "/home": {
+      "ttfb": 151,
+      "timing": "total;dur=22.0, d1;dur=9.0;desc=\"6 queries +1 dedup\""
+    },
+    "/friends": {
+      "ttfb": 150,
+      "timing": "total;dur=15.0, d1;dur=10.0;desc=\"6 queries +3 dedup\""
+    },
+    "/servers": {
+      "ttfb": 150,
+      "timing": "total;dur=20.0, d1;dur=8.0;desc=\"6 queries\""
+    },
+    "/games": {
+      "ttfb": 150,
+      "timing": "total;dur=31.0, d1;dur=18.0;desc=\"4 queries\""
+    },
+    "/settings": {
+      "ttfb": 150,
+      "timing": "total;dur=19.0, d1;dur=12.0;desc=\"6 queries +2 dedup\""
+    },
+    "/c/<dm>": {
+      "ttfb": 150,
+      "timing": "total;dur=22.0, d1;dur=25.0;desc=\"16 queries +5 dedup\""
+    }
+  },
+  "nav": {
+    "friends#1": {
+      "feedback": 2547,
+      "done": 2857
+    },
+    "servers#1": {
+      "feedback": 154,
+      "done": 1564
+    },
+    "games#1": {
+      "feedback": 132,
+      "done": 914
+    },
+    "settings#1": {
+      "feedback": 122,
+      "done": 950
+    },
+    "home#1": {
+      "feedback": 206,
+      "done": 210
+    },
+    "friends#2": {
+      "feedback": 109,
+      "done": 109
+    },
+    "servers#2": {
+      "feedback": 143,
+      "done": 144
+    },
+    "games#2": {
+      "feedback": 133,
+      "done": 166
+    },
+    "settings#2": {
+      "feedback": 163,
+      "done": 163
+    },
+    "home#2": {
+      "feedback": 120,
+      "done": 121
+    }
+  }
+}
