@@ -21,12 +21,13 @@ describe("responsive", () => {
     expect(chat).toContain("visualViewport");
   });
 
-  it("viewport: viewport-fit=cover + interactive-widget · เมนูหลักไฟล์เดียว · รายการแชทข้างห้องโหลดเฉพาะจอ ≥768", () => {
+  it("viewport: viewport-fit=cover + interactive-widget · เมนูหลักไฟล์เดียว · รายการแชทข้างห้องโหลดเฉพาะจอสองช่อง (TWO_PANE)", () => {
     const layout = src["../src/app/layout.tsx"];
     expect(layout).toContain('viewportFit: "cover"');
     expect(layout).toContain('interactiveWidget: "resizes-content"');
     expect(src["../src/components/AppShell.tsx"]).toContain("<MainNav");
     expect(src["../src/app/c/[room]/page.tsx"]).toContain("<MainNav");
-    expect(src["../src/app/c/[room]/ChatPane.tsx"]).toContain('"(min-width: 768px)"');
+    expect(src["../src/app/c/[room]/ChatPane.tsx"]).toContain('TWO_PANE as WIDE } from "@/lib/layout"');
   });
 });
+

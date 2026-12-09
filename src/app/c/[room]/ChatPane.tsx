@@ -3,12 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import type { ChatRow } from "@/server/services/chats";
 import { ListSkeleton } from "@/components/Skeleton";
+import { TWO_PANE as WIDE } from "@/lib/layout";
 import { ChatList } from "../../home/ChatList";
 
-const WIDE = "(min-width: 768px)";
-
 /**
- * รายการแชทข้างห้องแชท (#esport-responsive · แท็บเล็ต/คอม ≥768) — โหลดเฉพาะจอกว้าง
+ * รายการแชทข้างห้องแชท (#esport-responsive · #arena-responsive-chat: สองช่อง = TWO_PANE) — โหลดเฉพาะจอกว้าง
  * มือถือไม่ยิงคำขอเพิ่ม (ประหยัดโควตา Worker) · ระหว่างโหลดแสดง skeleton
  */
 export function ChatPane({ u, active }: { u: UI; active: string }) {

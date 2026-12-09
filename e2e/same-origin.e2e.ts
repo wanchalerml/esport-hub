@@ -42,6 +42,7 @@ async function openApp(browser: Browser, w: number, h: number, standalone = fals
   await ctx.route(`${APP}/**`, async (r) => {
     const u = new URL(r.request().url());
     if (u.pathname === "/_shell/nav.js") return real ? r.fulfill({ contentType: "text/javascript", body: realNav ?? "" }) : r.fulfill({ status: 404, body: "" }); // ไม่ใช้ของจริง = stub ของแชท
+    if (u.pathname === "/_shell/nav-early.css") return r.fulfill({ contentType: "text/css", body: ":root{--arena-top-h:56px}" }); // #nav-early-css สัญญา §3d (ไฟล์ของ shell โดยตั้งใจ)
     if (u.pathname === "/chat" || u.pathname.startsWith("/chat/")) {
       // Worker route app.aaiixz.com/chat* → Worker เดียวกัน (ในเครื่อง = localhost) · Host เดิม = Worker เห็น https://app.aaiixz.com/chat/...
       const headers: Record<string, string> = { ...(await r.request().allHeaders()), host: "app.aaiixz.com" };
