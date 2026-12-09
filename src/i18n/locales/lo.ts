@@ -786,6 +786,7 @@ export const u: UI = {
   unmuteChat: "ເປີດແຈ້ງເຕືອນແຊັດນີ້",
   pushTest: "ສົ່ງແຈ້ງເຕືອນທົດສອບ",
   takePhoto: "ຖ່າຍຮູບ",
+  chooseFromLibrary: "ເລືອກຈາກຄັງຮູບ",
   cropTitle: "ຕັດຮູບໂປຣໄຟລ໌",
   zoomLabel: "ຊູມ",
   moveX: "ເລື່ອນຊ້າຍ–ຂວາ",

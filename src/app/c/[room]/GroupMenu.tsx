@@ -9,8 +9,8 @@ import { IconButton } from "@/components/Icon";
 import { useEscape } from "@/lib/use-escape";
 import { withBase } from "@/lib/base-path";
 
-type Member = { id: string; username: string | null; display_name: string | null; is_creator: boolean };
-type Friend = { id: string; username: string | null; display_name: string | null };
+type Member = { id: string; username: string | null; display_name: string | null; avatar_url?: string | null; is_creator: boolean };
+type Friend = { id: string; username: string | null; display_name: string | null; avatar_url?: string | null };
 const nm = (p: { display_name: string | null; username: string | null }) => p.display_name ?? p.username ?? "?";
 
 /** เมนู ⋯ ของกลุ่มสนทนา (#esport-group-chat): สมาชิก · เพิ่มเพื่อน · เปลี่ยนชื่อ · ออก · รายงาน · คนสร้างเอาคนออกได้ */
@@ -74,7 +74,7 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
                 <strong>{u.groupMembers} ({members.members.length}/10)</strong>
                 {members.members.map((m) => (
                   <div key={m.id} className="person">
-                    <Avatar name={nm(m)} />
+                    <Avatar name={nm(m)} src={m.avatar_url} />
                     <L href={`/u/${m.id}`} className="grow" style={{ color: "inherit" }}>
                       {nm(m)} {m.id === me && `(${u.you})`} {m.is_creator && <span className="help">· {u.groupCreator}</span>}
                     </L>
@@ -107,7 +107,7 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
                   .filter((f) => !members.members.some((m) => m.id === f.id))
                   .map((f) => (
                     <label key={f.id} className="person" style={{ fontWeight: 400 }}>
-                      <Avatar name={nm(f)} />
+                      <Avatar name={nm(f)} src={f.avatar_url} />
                       <span className="grow">{nm(f)}</span>
                       <input
                         type="checkbox"

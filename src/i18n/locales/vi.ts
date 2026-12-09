@@ -775,6 +775,7 @@ export const u: UI = {
   unmuteChat: "Bật tiếng chat này",
   pushTest: "Gửi thông báo thử",
   takePhoto: "Chụp ảnh",
+  chooseFromLibrary: "Chọn từ thư viện",
   cropTitle: "Cắt ảnh đại diện",
   zoomLabel: "Thu phóng",
   moveX: "Di chuyển trái–phải",

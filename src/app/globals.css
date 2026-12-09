@@ -667,6 +667,10 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .asst-rename input { flex: 1; min-width: 0; max-width: 220px; font: inherit; font-size: 15px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--fg); }
 .asst-rename-err { font-size: 12px; font-weight: 400; width: 100%; }
 .asst-pending { display: flex; align-items: center; gap: 8px; padding: 6px 4px; }
+/* #chat-buttons-check ④: เมนูปุ่มกล้องในช่องพิมพ์ (ถ่ายรูป / เลือกจากคลัง) · เป้ากด ≥ 44px */
+.attach-menu { display: grid; gap: 4px; padding: 8px; margin: 0 8px 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.attach-menu button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 0 12px; min-height: 44px; border-radius: 8px; }
+.attach-menu button:hover, .attach-menu button:focus-visible { background: var(--glass, rgba(0,0,0,.05)); }
 .asst-attach-menu { display: grid; gap: 4px; padding: 8px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .asst-attach-menu button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 8px; min-height: 24px; }
 .asst-attach-menu button:hover, .asst-attach-menu button:focus-visible { background: var(--glass, rgba(0,0,0,.05)); }

@@ -6,6 +6,7 @@ import { notFound } from "../errors";
 import { FREE_DAILY_REQUESTS, accountUsage, utcDay } from "../usage";
 import { aiUsageToday } from "../translate/core";
 import { fileLimits, filesAllowedIn, mayReceiveFile, storageReport } from "./files";
+import { avatarSql } from "./avatar-url";
 
 export interface PersonLite {
   id: string;
@@ -35,7 +36,7 @@ export async function listContacts(ctx: Ctx): Promise<PersonLite[]> {
   const uid = await requireActive(ctx);
   return all<PersonLite>(
     ctx.db,
-    `SELECT DISTINCT p.id, p.username, p.display_name, p.avatar_url
+    `SELECT DISTINCT p.id, p.username, p.display_name, ${avatarSql()} AS avatar_url
      FROM members me JOIN members m ON m.server_id = me.server_id AND m.user_id <> me.user_id
      JOIN profiles p ON p.id = m.user_id
      WHERE me.user_id = ?1 AND p.onboarded_at IS NOT NULL AND p.parental_consent <> 'required' AND p.suspended_at IS NULL
@@ -84,7 +85,7 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
     );
     const people = await all<PersonLite>(
       ctx.db,
-      `SELECT p.id, p.username, coalesce(m.nickname, p.display_name) AS display_name, p.avatar_url
+      `SELECT p.id, p.username, coalesce(m.nickname, p.display_name) AS display_name, ${avatarSql()} AS avatar_url
        FROM members m JOIN profiles p ON p.id = m.user_id WHERE m.server_id = ? LIMIT 1000`,
       a.serverId,
     );
@@ -110,7 +111,7 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
   const t = await first<{ is_group: number; name: string | null }>(ctx.db, "SELECT is_group, name FROM dm_threads WHERE id = ?", a.id);
   const people = await all<PersonLite>(
     ctx.db,
-    `SELECT p.id, p.username, p.display_name, p.avatar_url FROM dm_members d JOIN profiles p ON p.id = d.user_id WHERE d.thread_id = ?`,
+    `SELECT p.id, p.username, p.display_name, ${avatarSql()} AS avatar_url FROM dm_members d JOIN profiles p ON p.id = d.user_id WHERE d.thread_id = ?`,
     a.id,
   );
   const others = people.filter((p) => p.id !== uid);

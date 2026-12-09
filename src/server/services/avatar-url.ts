@@ -1,0 +1,13 @@
+/** URL รูปโปรไฟล์ตาม avatar_mode (#chat-avatar-blank · #chat-buttons-check) — ไม่มี DB ใช้ได้ทั้ง service และ SQL */
+import { withBase } from "@/lib/base-path";
+
+/** ?v=2: URL เดิมเคยเสิร์ฟไบต์เสียพร้อม cache immutable 1 วัน → เปลี่ยน URL ให้เบราว์เซอร์/edge ดึงใหม่ (router ใช้ cache key รุ่นใหม่ด้วย) */
+export const AVATAR_URL_VERSION = "2";
+export const avatarPath = (token: string) => withBase(`/m/a/${token}?v=${AVATAR_URL_VERSION}`);
+
+/**
+ * คอลัมน์ SQL = รูปที่ผู้ใช้เลือกไว้ (letter → NULL · google → รูป Google · upload → /chat/m/a/<token>?v=2)
+ * ใช้แทน p.avatar_url ดิบในทุก API รายชื่อ (เดิมคืนรูป Google แม้ผู้ใช้เลือกตัวอักษร/อัปโหลด)
+ */
+export const avatarSql = (p = "p") =>
+  `CASE ${p}.avatar_mode WHEN 'google' THEN ${p}.avatar_url WHEN 'upload' THEN (SELECT '${withBase("/m/a/")}' || av.token || '?v=${AVATAR_URL_VERSION}' FROM avatars av WHERE av.user_id = ${p}.id) END`;

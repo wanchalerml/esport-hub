@@ -786,6 +786,7 @@ export const u: UI = {
   unmuteChat: "이 채팅 알림 켜기",
   pushTest: "테스트 알림 보내기",
   takePhoto: "사진 찍기",
+  chooseFromLibrary: "앨범에서 선택",
   cropTitle: "프로필 사진 자르기",
   zoomLabel: "확대",
   moveX: "좌우 이동",

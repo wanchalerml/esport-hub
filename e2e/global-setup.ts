@@ -99,6 +99,19 @@ export default async function setup() {
     const x = await signup(b, w, n);
     await x.context().storageState({ path: `${STATE}/${w.slice(4)}.json` });
   }
+  // #chat-buttons-check: คู่/กลุ่มแยก (bb มีรูปอัปโหลด) — ไม่ชนสายของ sa/sb ที่ call-speaker โทรพร้อมกัน
+  const ba = await signup(b, "e2e_ba", "BA");
+  const bb = await signup(b, "e2e_bb", "BB");
+  const bc = await signup(b, "e2e_bc", "BC");
+  const baToken = (await api(ba, "/chat/api/friends", null, "GET")).link.token;
+  for (const x of [bb, bc]) await api(x, "/chat/api/friends/requests", { token: baToken });
+  for (const r of (await api(ba, "/chat/api/friends", null, "GET")).requests.incoming) await api(ba, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const bbId = (await api(bb, "/chat/api/me", null, "GET")).id;
+  const baId = (await api(ba, "/chat/api/me", null, "GET")).id; // ส่งรูปใน DM ได้ (บัญชีเก่า > 24 ชม. · ตั้งด้านล่าง)
+  const bcId = (await api(bc, "/chat/api/me", null, "GET")).id;
+  const avatarDm = `dm:${(await api(ba, "/chat/api/dms", { user_id: bbId })).id}`;
+  const avatarGroup = `dm:${(await api(ba, "/chat/api/dms/group", { user_ids: [bbId, bcId], name: "Faces" })).id}`;
+  for (const [x, n] of [[ba, "ba"], [bb, "bb"], [bc, "bc"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
@@ -113,7 +126,7 @@ export default async function setup() {
   }
   await nok.waitForSelector(".bubble");
   // แอดมิน = nok · nok/ton เป็นบัญชีเก่า > 24 ชม. (ส่งไฟล์ได้ · #esport-files) (D1 local ไฟล์เดียวกับ wrangler dev)
-  execFileSync("npx", ["wrangler", "d1", "execute", "esport-hub", "--local", "--config", "wrangler.local.jsonc", "--persist-to", ".e2e/d1", "--command", `INSERT OR IGNORE INTO app_admins (user_id, created_at) VALUES ('${nokId}', 0); UPDATE users SET created_at = created_at - 172800000 WHERE id IN ('${nokId}', '${tonId}', '${qaId}')`], { stdio: "ignore" });
+  execFileSync("npx", ["wrangler", "d1", "execute", "esport-hub", "--local", "--config", "wrangler.local.jsonc", "--persist-to", ".e2e/d1", "--command", `INSERT OR IGNORE INTO app_admins (user_id, created_at) VALUES ('${nokId}', 0); UPDATE users SET created_at = created_at - 172800000 WHERE id IN ('${nokId}', '${tonId}', '${qaId}', '${baId}')`], { stdio: "ignore" });
   await nok.context().storageState({ path: `${STATE}/nok.json` });
   await ton.context().storageState({ path: `${STATE}/ton.json` });
   await mint.context().storageState({ path: `${STATE}/mint.json` });
@@ -121,6 +134,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }

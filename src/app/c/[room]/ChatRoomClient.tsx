@@ -165,6 +165,9 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const stick = useRef(true);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const docInput = useRef<HTMLInputElement | null>(null);
+  // #chat-buttons-check ④ (แผนตัดสิน · Kelvin เลือกไอคอนกล้อง 2 ธ.ค.): กดกล้อง → เมนู ถ่ายรูป / เลือกจากคลัง
+  const cameraInput = useRef<HTMLInputElement | null>(null);
+  const [attachMenu, setAttachMenu] = useState(false);
   const [upload, setUpload] = useState<Upload | null>(null);
   const [dragging, setDragging] = useState(false);
   const hiddenFiles = useMemo(() => new Set(info.filesHiddenFrom), [info.filesHiddenFrom]);
@@ -666,7 +669,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         )}
       </header>
       {info.kind === "dm" && !info.isGroup && (
-        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} sendWs={sendWs} bus={bus} />
+        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} />
       )}
       {hasVoice && !voiceOpen && voiceCount > 0 && (
         <button type="button" className="voice-live-bar" onClick={startGroupCall}>
@@ -709,7 +712,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 setSelected(m.id);
               }}
             >
-              {!mine && !oneToOne && <Avatar name={who(m.author_id)} />}
+              {!mine && !oneToOne && <Avatar name={who(m.author_id)} src={people.get(m.author_id)?.avatar_url} />}
               <div className="body">
                 {!mine && !oneToOne && (
                   <div className="meta">
@@ -862,8 +865,18 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 }}
               />
             )}
+            {attachMenu && (
+              <div className="attach-menu" role="menu" aria-label={u.attach} data-testid="attach-menu">
+                <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); cameraInput.current?.click(); }}>
+                  <Icon name="camera-phone" size={20} /> {u.takePhoto}
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); fileInput.current?.click(); }}>
+                  <Icon name="image-plus" size={20} /> {u.chooseFromLibrary}
+                </button>
+              </div>
+            )}
             <form onSubmit={send}>
-              <IconButton name={ATTACH_ICON} label={u.attach} disabled={busy} onClick={() => fileInput.current?.click()} />
+              <IconButton name={ATTACH_ICON} label={u.attach} aria-haspopup="menu" aria-expanded={attachMenu} disabled={busy} data-testid="attach-btn" onClick={() => setAttachMenu((x) => !x)} />
               <IconButton
                 name="paperclip"
                 className="clip-btn"
@@ -889,6 +902,20 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 hidden
+                data-testid="image-input"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void attach(f);
+                }}
+              />
+              <input
+                ref={cameraInput}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+                data-testid="camera-input"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = "";
@@ -910,7 +937,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       <aside className="room-details" aria-label={u.members}>
         <div className="stack">
           <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
-            <Avatar name={info.title} />
+            <Avatar name={info.title} src={oneToOne && peer ? people.get(peer.id)?.avatar_url : null} />
             <strong style={{ minWidth: 0, overflowWrap: "anywhere" }}>{info.title}</strong>
           </div>
           {info.serverName && <p className="help" style={{ margin: 0 }}>{info.serverName}</p>}
@@ -925,7 +952,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           <ul className="member-list">
             {info.people.slice(0, 100).map((p) => (
               <li key={p.id} className={online.includes(p.id) ? "on" : undefined}>
-                <Avatar name={nameOf(p, p.id.slice(0, 6))} />
+                <Avatar name={nameOf(p, p.id.slice(0, 6))} src={p.avatar_url} />
                 <span className="grow">{p.id === me ? u.you : nameOf(p, p.id.slice(0, 6))}</span>
               </li>
             ))}
