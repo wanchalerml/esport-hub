@@ -155,9 +155,9 @@ describe("เพื่อน: บล็อก / ตั้งค่า / กั�
     await expect(F.sendFriendRequest(ctxOf(await mkUser()), { token: t3 })).rejects.toEqual(code("friend_link_invalid"));
   });
 
-  it("โควตาคำขอต่อวัน: บัญชีใหม่ 5 · ปกติ 20", async () => {
+  it("โควตาคำขอต่อวัน 20 เท่ากันทุกบัญชี (#no-24h-limit: บัญชีอายุ 1 นาทีไม่ถูกจำกัดเพิ่ม)", async () => {
     const fresh = await mkUser({ fresh: true });
-    for (let i = 0; i < 5; i++) await F.sendFriendRequest(ctxOf(fresh), { user_id: await mkUser() });
+    for (let i = 0; i < 20; i++) await F.sendFriendRequest(ctxOf(fresh), { user_id: await mkUser() });
     await expect(F.sendFriendRequest(ctxOf(fresh), { user_id: await mkUser() })).rejects.toEqual(code("daily_limit"));
     const normal = await mkUser();
     for (let i = 0; i < 20; i++) await F.sendFriendRequest(ctxOf(normal), { user_id: await mkUser() });

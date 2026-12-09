@@ -140,7 +140,7 @@ describe("ลิงก์กิลด์ Lumivara (0b)", () => {
 });
 
 describe("บัญชีใหม่ / rate limit / 18+", () => {
-  it("บัญชีใหม่ < 24 ชม. ส่งรูปใน DM ไม่ได้ (อัปโหลด + DO) · ในห้องเซิร์ฟเวอร์ได้", async () => {
+  it("#no-24h-limit: บัญชีอายุ 1 นาทีส่งรูปใน DM ได้ (อัปโหลด + DO) · ห้องเซิร์ฟเวอร์ก็ได้", async () => {
     const fresh = await mkUser({ fresh: true });
     const { owner, room } = await serverWith(fresh);
     const dmId = await startDm(ctxOf(owner), fresh);
@@ -150,9 +150,10 @@ describe("บัญชีใหม่ / rate limit / 18+", () => {
       headers: { ...(await headers(fresh)), "Content-Type": "image/png" },
       body: new Uint8Array([1, 2, 3]),
     });
-    expect(up.status).toBe(403);
-    expect(await up.json()).toEqual({ error: "new_account_media" });
-    expect(await rpcErr(() => stub(dm).sendMessage(dm, fresh, { attachments: [`att/dm/${dmId}/${fresh}/${crypto.randomUUID()}.png`] }))).toContain("new_account_media");
+    expect(up.status).toBe(201);
+    const { key } = (await up.json()) as { key: string };
+    const sent = await stub(dm).sendMessage(dm, fresh, { attachments: [key] });
+    expect(sent.attachments).toEqual([key]);
     const ok = await SELF.fetch(`${ORIGIN}/api/upload?room=${encodeURIComponent(room)}`, {
       method: "POST",
       headers: { ...(await headers(fresh)), "Content-Type": "image/png" },
@@ -161,17 +162,17 @@ describe("บัญชีใหม่ / rate limit / 18+", () => {
     expect(ok.status).toBe(201);
   });
 
-  it("จำกัดต่อวัน: บัญชีใหม่สร้างเซิร์ฟเวอร์ได้ 1 · ปกติ 3 · ข้อความบัญชีใหม่ 5/10 วิ", async () => {
+  it("จำกัดต่อวันเท่ากันทุกบัญชี (#no-24h-limit): สร้างเซิร์ฟเวอร์ 3 · ข้อความ 15/10 วิ · บัญชีอายุ 1 นาทีไม่ถูกจำกัดเพิ่ม", async () => {
     const fresh = await mkUser({ fresh: true });
-    await S.createServer(ctxOf(fresh), { name: "one", country_zone: "th" });
-    await expect(S.createServer(ctxOf(fresh), { name: "two", country_zone: "th" })).rejects.toEqual(code("daily_limit"));
+    for (const n of ["one", "two", "three"]) await S.createServer(ctxOf(fresh), { name: n, country_zone: "th" });
+    await expect(S.createServer(ctxOf(fresh), { name: "four", country_zone: "th" })).rejects.toEqual(code("daily_limit"));
     const old = await mkUser();
     for (const n of ["a1", "a2", "a3"]) await S.createServer(ctxOf(old), { name: n, country_zone: "th" });
     await expect(S.createServer(ctxOf(old), { name: "a4", country_zone: "th" })).rejects.toEqual(code("daily_limit"));
     const f2 = await mkUser({ fresh: true });
     const { room } = await serverWith(f2);
-    for (let i = 0; i < 5; i++) await stub(room).sendMessage(room, f2, { content: `m${i}` });
-    expect(await rpcErr(() => stub(room).sendMessage(room, f2, { content: "m5" }))).toContain("rate_limited");
+    for (let i = 0; i < 15; i++) await stub(room).sendMessage(room, f2, { content: `m${i}` });
+    expect(await rpcErr(() => stub(room).sendMessage(room, f2, { content: "m15" }))).toContain("rate_limited");
   });
 
   it("ห้อง 18+: วัยรุ่นมองไม่เห็นและเข้าไม่ได้ · ผู้ใหญ่เห็น · มี log", async () => {
@@ -416,10 +417,10 @@ describe("เบต้าปิด + ร่างกฎหมาย + แจ้�
     await completeOnboarding(makeCtx(open, teen), { birth_date: birthForAge(15), country_zone: "vn", username: "open_teen" });
     const { canDm } = await import("../src/server/authz");
     expect(await canDm(env.DB, vn, teen, Date.now())).toBe(false);
-    // กันสแปม: บัญชีใหม่สร้างเซิร์ฟเวอร์ได้ 1/วัน
+    // #no-24h-limit: บัญชีอายุ 1 นาทีสร้างเซิร์ฟเวอร์ได้เท่าบัญชีปกติ
     const fresh = await mkUser({ fresh: true });
     await S.createServer(makeCtx(open, fresh), { name: "f1", country_zone: "th" });
-    await expect(S.createServer(makeCtx(open, fresh), { name: "f2", country_zone: "th" })).rejects.toEqual(code("daily_limit"));
+    await S.createServer(makeCtx(open, fresh), { name: "f2", country_zone: "th" });
   });
 
   it("#arena-no-age-step-ก: onboarding ไม่ถามวันเกิด/ไม่มีช่องติ๊ก → อายุ unknown (ถือเป็นผู้เยาว์) + บันทึกการยอมรับเวอร์ชัน", async () => {
