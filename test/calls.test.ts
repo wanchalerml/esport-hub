@@ -353,23 +353,26 @@ describe("มิเตอร์ข้อมูล + เพดานรายว�
     await new Promise((r) => setTimeout(r, 100));
     expect((await stub.pendingStats()).turn).toBe(0);
     const cb = await connect(b, room);
+    // เวลาที่ DO นับ = นาฬิกาจริงระหว่างข้อความ → ขอบบนคิดจากเวลาที่วัดได้จริง (runner ช้าไม่ทำให้ flake)
+    const tCall = Date.now(); // สายเริ่มหลังจุดนี้เสมอ
     ca.send({ t: "call", action: "invite", callId: "m1", video: true });
     await cb.waitFor("call", (m) => m.action === "invite");
     cb.send({ t: "call", action: "accept", callId: "m1" });
     await ca.waitFor("call", (m) => m.action === "accept");
-    const t0 = Date.now();
+    const rate = (640_000 * 1.25) / 8; // ไบต์/วินาที เสียง+วิดีโอ 1 สตรีม
     await new Promise((r) => setTimeout(r, 400));
+    const tSend1 = Date.now(); // DO รับรายงานแรกหลังจุดนี้
     ca.send({ t: "media_stats", kind: "turn", bytes: 99 * GB }); // ปลอม 99 GB
     await new Promise((r) => setTimeout(r, 100));
-    const elapsed = (Date.now() - t0 + 200) / 1000;
-    const maxBytes = ((640_000 * 1.25) / 8) * elapsed; // เสียง+วิดีโอ 1 สตรีม
     const got = (await stub.pendingStats()).turn;
     expect(got).toBeGreaterThan(0);
-    expect(got).toBeLessThanOrEqual(maxBytes);
-    // ส่งซ้ำทันที: ช่วงเวลานี้ถูกนับไปแล้ว ได้แค่ส่วนที่เพิ่ม
+    expect(got).toBeLessThanOrEqual(rate * ((Date.now() - tCall) / 1000));
+    expect(got).toBeLessThan(GB / 1000); // ห่างจาก 99 GB มาก
+    // ส่งซ้ำทันที: ช่วงเวลาเดิมถูกนับไปแล้ว ได้แค่ส่วนที่เวลาเดินเพิ่มจริง
     ca.send({ t: "media_stats", kind: "turn", bytes: 99 * GB });
     await new Promise((r) => setTimeout(r, 50));
-    expect((await stub.pendingStats()).turn).toBeLessThan(got + ((640_000 * 1.25) / 8) * 0.3);
+    const got2 = (await stub.pendingStats()).turn;
+    expect(got2 - got).toBeLessThanOrEqual(rate * ((Date.now() - tSend1) / 1000));
     const before = await mediaUsage(env);
     await runDurableObjectAlarm(stub);
     const after = await mediaUsage(env);
