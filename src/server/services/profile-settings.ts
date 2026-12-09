@@ -5,7 +5,6 @@
  * - ผู้เยาว์: โปรไฟล์/ไอดีเกม เห็นเฉพาะเพื่อน/เซิร์ฟเวอร์เดียวกัน เปิดกว้างกว่านี้ไม่ได้ (teen-by-default)
  * - วันเกิดแก้ไม่ได้ · ไม่มีช่องเบอร์โทร/ที่อยู่/โรงเรียน
  */
-import { withBase } from "@/lib/base-path";
 import { ageGroupOf, areFriends, isBlockedBetween, requireActive, requireUser, sharesServer } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
@@ -13,6 +12,8 @@ import { AppError, invalid, notFound } from "../errors";
 import { blockedHost, loadSafetyLists, maskProfanity } from "../safety/filter";
 import { sha256 } from "../auth/crypto";
 import { getMyProfile, getPublicProfile } from "./profiles";
+import { AVATAR_URL_VERSION, avatarPath } from "./avatar-url";
+export { AVATAR_URL_VERSION };
 
 export const BIO_MAX = 160;
 export const STATUS_MAX = 60;
@@ -160,13 +161,6 @@ export async function uploadAvatar(ctx: Ctx, body: ArrayBuffer) {
   ]);
   return myProfileSettings(ctx);
 }
-
-/**
- * URL รูปอัปโหลด · ?v=2 (#chat-avatar-blank): URL เดิมเคยเสิร์ฟไบต์เสียพร้อม cache immutable 1 วัน
- * → เปลี่ยน URL ให้เบราว์เซอร์/edge ดึงใหม่ (router ใช้ cache key รุ่นใหม่ด้วย)
- */
-export const AVATAR_URL_VERSION = "2";
-export const avatarPath = (token: string) => withBase(`/m/a/${token}?v=${AVATAR_URL_VERSION}`);
 
 /** เสิร์ฟรูปตาม token (URL ลับ · cache สาธารณะผ่าน Cloudflare = สแกน CSAM แบบเดียวกับรูปแนบ) */
 export async function avatarByToken(db: D1Database, token: string): Promise<{ mime: string; data: Uint8Array<ArrayBuffer> } | null> {

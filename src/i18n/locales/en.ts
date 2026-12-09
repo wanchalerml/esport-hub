@@ -784,6 +784,7 @@ export const u: UI = {
   unmuteChat: "Unmute this chat",
   pushTest: "Send a test notification",
   takePhoto: "Take photo",
+  chooseFromLibrary: "Choose from library",
   cropTitle: "Crop profile picture",
   zoomLabel: "Zoom",
   moveX: "Move left–right",

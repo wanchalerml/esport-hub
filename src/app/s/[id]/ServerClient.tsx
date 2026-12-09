@@ -18,7 +18,7 @@ interface Props {
   events: { id: string; title: string; kind: string; starts_at: number; ends_at: number | null }[];
   catalog: { id: string; name: string }[];
   channels: { id: string; name: string; topic: string | null; unread: boolean }[];
-  members: { user_id: string; role: Role; nickname: string | null; username: string | null; display_name: string | null }[];
+  members: { user_id: string; role: Role; nickname: string | null; username: string | null; display_name: string | null; avatar_url?: string | null }[];
   invites: { code: string; max_uses: number | null; uses: number; expires_at: number | null; revoked_at: number | null }[];
   zones: { code: string; name: string }[];
 }
@@ -256,7 +256,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
           const canKick = m.user_id !== me && ((role === "owner" && m.role !== "owner") || (role === "admin" && m.role === "member"));
           return (
             <div key={m.user_id} className="row">
-              <Avatar name={m.nickname ?? nameOf(m)} />
+              <Avatar name={m.nickname ?? nameOf(m)} src={m.avatar_url} />
               <L href={`/u/${m.user_id}`} className="grow" style={{ color: "inherit", textDecoration: "none" }}>
                 {m.nickname ?? nameOf(m)} {m.user_id === me && <span className="help">({u.you})</span>}
               </L>

@@ -140,7 +140,7 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
           </div>
           <div className="inline">
             <button type="button" className="btn-sm" disabled={busy} onClick={() => file.current?.click()}>
-              <Icon name="camera-phone" size={18} /> {u.uploadPhoto}
+              <Icon name="image-plus" size={18} /> {u.uploadPhoto}
             </button>
             {s.upload_avatar && (
               <button type="button" className="btn-sm danger" disabled={busy} onClick={() => call("/chat/api/me/avatar", { method: "DELETE" })}>

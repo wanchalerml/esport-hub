@@ -1,11 +1,18 @@
-/** วงกลมตัวอักษรแรก (ไม่โหลดรูปภายนอก = ไม่มีคำขอเพิ่ม) */
-export function Avatar({ name, size = 32 }: { name: string | null | undefined; size?: number }) {
+import { AvatarImg } from "./AvatarImg";
+
+/**
+ * รูปโปรไฟล์: มี src (ตาม avatar_mode จาก API) → <img> · ไม่มี/โหลดพลาด → วงกลมตัวอักษรแรก (#chat-buttons-check)
+ * src มาจาก API ของเราเท่านั้น (/chat/m/a/… หรือรูป Google ที่ CSP อนุญาต)
+ * ไฟล์นี้ต้องไม่เป็น "use client" (หน้า server เรียก nameOf ได้) — ส่วนที่มี state อยู่ใน AvatarImg
+ */
+export function Avatar({ name, size = 32, src }: { name: string | null | undefined; size?: number; src?: string | null }) {
   const s = (name ?? "?").trim() || "?";
   let h = 0;
   for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return (
+  const letter = (
     <span
       aria-hidden
+      className="avatar-letter"
       style={{
         width: size,
         height: size,
@@ -23,6 +30,7 @@ export function Avatar({ name, size = 32 }: { name: string | null | undefined; s
       {[...s][0]?.toUpperCase()}
     </span>
   );
+  return src ? <AvatarImg src={src} size={size} fallback={letter} /> : letter;
 }
 
 export const nameOf = (p: { display_name?: string | null; username?: string | null } | undefined, fallback = "?") =>

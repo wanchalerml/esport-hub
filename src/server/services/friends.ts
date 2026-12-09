@@ -14,6 +14,7 @@ import { AppError, forbidden, invalid, notFound } from "../errors";
 import { assertDailyLimit } from "../safety/limits";
 import { startDm } from "./dm";
 import { deliver } from "./push";
+import { avatarSql } from "./avatar-url";
 
 export const DECLINE_COOLDOWN_MS = 30 * 24 * 3600_000;
 export type FriendPolicy = "everyone" | "same_server" | "nobody";
@@ -26,7 +27,7 @@ interface Person {
   display_name: string | null;
   avatar_url: string | null;
 }
-const PERSON = "p.id, p.username, p.display_name, p.avatar_url";
+const PERSON = `p.id, p.username, p.display_name, ${avatarSql()} AS avatar_url`;
 
 async function profileOf(ctx: Ctx, id: string) {
   return first<Person & { birth_date: string | null; friend_requests_from: FriendPolicy; onboarded_at: number | null }>(
