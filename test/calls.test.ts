@@ -452,8 +452,10 @@ describe("#esport-teen-relay: สายที่มีผู้เยาว์�
   const prflx = { candidate: "candidate:4 1 udp 1 203.0.113.10 50001 typ prflx", sdpMid: "0" };
   const relay = { candidate: "candidate:3 1 udp 41885439 198.51.100.7 3478 typ relay raddr 203.0.113.9 rport 50000", sdpMid: "0" };
 
-  async function call(opts: { bBirth?: string; bZone?: string; aBirth?: string; bThaiGranted?: boolean }, video = true) {
+  async function call(opts: { bBirth?: string; bZone?: string; aBirth?: string; bThaiGranted?: boolean; aNoBirth?: boolean }, video = true) {
     const p = await pair(opts);
+    // #arena-no-age-step-ก: ไม่ถามวันเกิดแล้ว → ไม่มีอายุ = ถือเป็นผู้เยาว์ (relay เสมอ)
+    if (opts.aNoBirth) await env.DB.prepare("UPDATE profiles SET birth_date = NULL, age_group = 'unknown' WHERE id = ?").bind(p.a).run();
     if (opts.aBirth) await env.DB.prepare("UPDATE profiles SET birth_date = ? WHERE id = ?").bind(opts.aBirth, p.a).run();
     // ไทย < 20 ที่ผู้ปกครองยินยอมแล้ว (ใช้งานได้ แต่ยังนับเป็นผู้เยาว์สำหรับการโทร)
     if (opts.bThaiGranted) await env.DB.prepare("UPDATE profiles SET country_zone = 'th', parental_consent = 'granted' WHERE id = ?").bind(p.b).run();
@@ -472,6 +474,7 @@ describe("#esport-teen-relay: สายที่มีผู้เยาว์�
     ["วัยรุ่น 15 (โซนอื่น) ↔ ผู้ใหญ่", { bBirth: birthForAge(15), bZone: "vn" }],
     ["ไทย 19 (ผู้ปกครองยินยอมแล้ว) ↔ ผู้ใหญ่", { bBirth: birthForAge(19), bZone: "vn", bThaiGranted: true }],
     ["วัยรุ่น ↔ วัยรุ่น", { bBirth: birthForAge(16), bZone: "vn", aBirth: birthForAge(17) }],
+    ["ไม่มีวันเกิด (ยืนยันอายุตอนเข้าใช้) ↔ ผู้ใหญ่", { bZone: "vn", aNoBirth: true }],
   ] as const) {
     it(`${name}: แจ้ง relay · DO ทิ้ง candidate host/srflx/prflx · SDP ไม่มี IP จริง`, async () => {
       const { ca, cb } = await call(opts);

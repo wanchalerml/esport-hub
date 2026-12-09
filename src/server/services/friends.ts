@@ -5,7 +5,7 @@
  *   คู่ที่มีผู้เยาว์ส่งคำขอได้เฉพาะผ่านลิงก์/QR ที่อีกฝ่ายแชร์เอง หรืออยู่เซิร์ฟเวอร์เดียวกัน · รอผู้ปกครองยินยอม = เพิ่มเพื่อนไม่ได้
  * กันสแปม: คำขอ 20/วัน (บัญชีใหม่ 5) · ถูกปฏิเสธแล้วส่งซ้ำได้หลัง 30 วัน · ตั้งได้ว่าใครส่งคำขอได้ (ทุกคน/เซิร์ฟเวอร์เดียวกัน/ไม่มีใคร)
  */
-import { ageGroupOf, areFriends, isActive, isBlockedBetween, requireActive, sharesServer } from "../authz";
+import { ageGroupOf, areFriends, assertBirthDateKnown, isActive, isBlockedBetween, requireActive, sharesServer } from "../authz";
 import { notifyUsers } from "../hub";
 import { randomToken } from "../auth/crypto";
 import type { Ctx } from "../ctx";
@@ -103,6 +103,8 @@ export async function searchPeople(ctx: Ctx, q: string): Promise<(Person & { rel
   const term = q.trim().replace(/^@/, "").toLowerCase();
   if (!/^[a-z0-9_]{2,24}$/.test(term)) return [];
   const me = await profileOf(ctx, uid);
+  // #arena-age-jit-ก: ค้นหาคนแปลกหน้าครั้งแรก → ถามวันเกิดก่อน
+  if (!me?.birth_date) await assertBirthDateKnown(ctx.db, uid);
   const viewerMinor = isMinor(me?.birth_date ?? null, ctx.now());
   const rows = await all<Person & { birth_date: string | null; friend_requests_from: FriendPolicy }>(
     ctx.db,
@@ -156,6 +158,8 @@ export async function sendFriendRequest(ctx: Ctx, input: { user_id?: string; tok
   const me = await profileOf(ctx, uid);
   if (target.friend_requests_from === "nobody") throw forbidden("friend_requests_closed");
   if (target.friend_requests_from === "same_server" && !same && !viaLink) throw forbidden("friend_requests_closed");
+  // #arena-age-jit-ก: ขอเป็นเพื่อนคนแปลกหน้า (ไม่ใช่ลิงก์/เซิร์ฟเวอร์เดียวกัน) ครั้งแรก → ถามวันเกิดก่อน
+  if (!me?.birth_date && !same && !viaLink) await assertBirthDateKnown(ctx.db, uid);
   // ผู้เยาว์ (ฝั่งใดฝั่งหนึ่ง): เฉพาะลิงก์/QR ที่อีกฝ่ายแชร์เอง หรือเซิร์ฟเวอร์เดียวกัน
   if ((isMinor(target.birth_date, ctx.now()) || isMinor(me?.birth_date ?? null, ctx.now())) && !same && !viaLink) throw forbidden("friend_minor_protected");
   const declined = await first<{ decided_at: number }>(

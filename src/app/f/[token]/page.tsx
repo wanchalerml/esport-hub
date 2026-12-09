@@ -1,6 +1,7 @@
 import { Avatar } from "@/components/Avatar";
 import { Header } from "@/components/Header";
 import { L } from "@/components/L";
+import { AgeConfirmLine } from "@/components/AgeConfirmLine";
 import { headers } from "next/headers";
 import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
@@ -61,6 +62,7 @@ export default async function FriendLinkPage({ params }: { params: Promise<{ tok
             {["login", "can_request", "pending_in", "friends", "pending_out"].includes(info.relation) && (
               <AddFriendButton u={u} token={token} relation={info.relation} />
             )}
+            {info.relation === "login" && <AgeConfirmLine u={u} />}
           </>
         )}
       </section>

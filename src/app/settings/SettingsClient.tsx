@@ -21,7 +21,8 @@ interface Props {
 export function SettingsClient({ u, t, me, zones, blocks, reports, show }: Props) {
   const has = (k: Props["show"][number]) => show.includes(k);
   const [msg, setMsg] = useState<string | null>(null);
-  const teen = me.age_group !== "adult";
+  // #arena-age-jit-ก: ยังไม่มีวันเกิด (unknown) ติ๊กได้ → เซิร์ฟเวอร์ถามวันเกิดก่อน (แผ่นในหน้า) · วัยรุ่นที่รู้อายุแล้ว = ล็อก
+  const teen = me.age_group === "teen";
   return (
     <>
       {(has("zone") || has("dm")) && <form
@@ -36,6 +37,7 @@ export function SettingsClient({ u, t, me, zones, blocks, reports, show }: Props
             });
             // ย้ายเข้าโซนไทยตอนอายุ < 20 → ต้องให้ผู้ปกครองยินยอม
             if (r.account_status !== "active") window.location.href = withBase("/consent");
+            else if (me.age_group === "unknown") window.location.reload(); // เพิ่งกรอกวันเกิด → แสดงสถานะตามอายุจริง
             else setMsg(u.save + " ✓");
           } catch (x) {
             setMsg(`${u.error} (${x instanceof Error ? x.message : ""})`);

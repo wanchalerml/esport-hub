@@ -5,6 +5,7 @@ import { pageCtx } from "@/lib/page-ctx";
 import { isBeta } from "@/server/services/safety-admin";
 import { LoginForm } from "./LoginForm";
 import { WipeLocal } from "@/components/WipeLocal";
+import { AgeConfirmLine } from "@/components/AgeConfirmLine";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             generic: t.errors.generic,
           }}
         />
+        <AgeConfirmLine u={u} />
       </section>
       <p className="help" style={{ marginTop: 16, textAlign: "center" }}>
         <a href="/chat/help">{u.guideLink}</a> · <a href="/chat/terms">Terms</a> · <a href="/chat/privacy">Privacy</a> · <a href="/chat/guidelines">Guidelines</a> {beta && <> · <a href="/chat/waitlist">Waitlist</a></>} (draft)

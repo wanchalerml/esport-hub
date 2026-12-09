@@ -422,12 +422,21 @@ describe("เบต้าปิด + ร่างกฎหมาย + แจ้�
     await expect(S.createServer(makeCtx(open, fresh), { name: "f2", country_zone: "th" })).rejects.toEqual(code("daily_limit"));
   });
 
-  it("onboarding ผ่าน API ต้องยอมรับร่างกฎหมาย → บันทึกเวอร์ชัน", async () => {
+  it("#arena-no-age-step-ก: onboarding ไม่ถามวันเกิด/ไม่มีช่องติ๊ก → อายุ unknown (ถือเป็นผู้เยาว์) + บันทึกการยอมรับเวอร์ชัน", async () => {
     const u = await mkUser({ onboard: false });
     const h = await headers(u);
-    const body = { birth_date: "1995-01-01", country_zone: "th", username: "legal_u" };
-    expect((await SELF.fetch(`${ORIGIN}/api/me/onboarding`, { method: "POST", headers: h, body: JSON.stringify(body) })).status).toBe(422);
-    expect((await SELF.fetch(`${ORIGIN}/api/me/onboarding`, { method: "POST", headers: h, body: JSON.stringify({ ...body, accept_legal: true }) })).status).toBe(200);
+    const r = await SELF.fetch(`${ORIGIN}/api/me/onboarding`, { method: "POST", headers: h, body: JSON.stringify({ country_zone: "th", username: "legal_u" }) });
+    expect(r.status).toBe(200);
+    const me = (await r.json()) as { age_group: string; birth_date: string | null; parental_consent: string; account_status: string };
+    expect(me.birth_date).toBeNull();
+    expect(me.age_group).toBe("unknown");
+    expect(me.parental_consent).toBe("not_required");
+    const p = await env.DB.prepare("SELECT allow_stranger_dm FROM profiles WHERE id = ?").bind(u).first<{ allow_stranger_dm: number }>();
+    expect(p?.allow_stranger_dm).toBe(0); // ไม่รู้อายุ = ปิด DM คนแปลกหน้า
+    // API เก่าที่ยังส่งวันเกิดมา ยังตรวจเหมือนเดิม
+    const v = await mkUser({ onboard: false });
+    const bad = await SELF.fetch(`${ORIGIN}/api/me/onboarding`, { method: "POST", headers: await headers(v), body: JSON.stringify({ country_zone: "th", username: "legal_v", birth_date: "2020-01-01" }) });
+    expect(bad.status).toBe(422);
     const rows = await env.DB.prepare("SELECT doc, version FROM legal_acceptances WHERE user_id = ?").bind(u).all<{ doc: string; version: string }>();
     expect(rows.results.map((r) => r.doc).sort()).toEqual(["guidelines", "privacy", "terms"]);
   });
