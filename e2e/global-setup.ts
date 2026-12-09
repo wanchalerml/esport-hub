@@ -99,6 +99,13 @@ export default async function setup() {
     const x = await signup(b, w, n);
     await x.context().storageState({ path: `${STATE}/${w.slice(4)}.json` });
   }
+  // #no-24h-limit: คู่บัญชีที่เพิ่งสมัคร (ไม่ย้อนอายุ) — ส่งรูป/ไฟล์/เสียงได้ทันที
+  const n1 = await signup(b, "e2e_n1", "N1");
+  const n2 = await signup(b, "e2e_n2", "N2");
+  await api(n2, "/chat/api/friends/requests", { token: (await api(n1, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(n1, "/chat/api/friends", null, "GET")).requests.incoming) await api(n1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const freshDm = `dm:${(await api(n1, "/chat/api/dms", { user_id: (await api(n2, "/chat/api/me", null, "GET")).id })).id}`;
+  await n1.context().storageState({ path: `${STATE}/n1.json` });
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
@@ -121,6 +128,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, freshDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }

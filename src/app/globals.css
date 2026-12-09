@@ -44,7 +44,7 @@ input, select { width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12p
 .hero-logo { margin: 0 auto; }
 .pill { white-space: nowrap; display: inline-block; vertical-align: middle; font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
 .lang { display: flex; gap: 4px; flex: none; }
-.lang select { min-height: 32px; max-width: 120px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line);
+.lang select { min-height: 44px; max-width: 120px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--card); color: var(--fg); font: inherit; font-size: 14px; }
 .lang-wide select { max-width: none; width: 100%; min-height: 44px; }
 .lang button { min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);
@@ -86,7 +86,9 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .chat { display: flex; flex-direction: column; height: var(--vvh, 100dvh); min-width: 0; }
 .msgs { flex: 1; overflow-y: auto; padding: 8px 16px; display: flex; flex-direction: column; gap: 10px; }
 .msg { display: flex; gap: 8px; align-items: flex-start; }
-.msg .body { min-width: 0; flex: 1; }
+/* ฟองข้อความกว้างสุด ~70% ของห้อง (จอแคบ 82% ให้อ่านง่าย) · ข้อความยาว/ลิงก์ยาวตัดบรรทัดในฟอง */
+.msg .body { min-width: 0; flex: 0 1 auto; max-width: 82%; display: flex; flex-direction: column; align-items: flex-start; }
+@media (min-width: 600px) { .msg .body { max-width: 70%; } }
 .msg .meta { font-size: 12px; color: var(--muted); }
 .msg .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg img.att { max-width: 100%; max-height: 260px; border-radius: 10px; display: block; margin-top: 4px; }
@@ -148,8 +150,8 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
   color: #fff; font-size: 13px; background: rgba(0,0,0,.35); }
 
 /* ───── รายการแชทแบบ WhatsApp (#esport-friends) ───── */
-.search { width: 100%; min-height: 40px; border-radius: 20px; border: 1px solid var(--line); background: var(--card); color: var(--fg);
-  padding: 0 14px; font: inherit; margin-bottom: 10px; }
+.search { width: 100%; min-height: 44px; border-radius: 20px; border: 1px solid var(--line); background: var(--card); color: var(--fg);
+  padding: 0 14px; font: inherit; font-size: max(16px, 1em); margin-bottom: 10px; }
 .chatlist { display: flex; flex-direction: column; }
 .chatrow { display: flex; gap: 12px; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; min-width: 0; }
 .chatrow .grow { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
@@ -203,6 +205,9 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 /* ───── คู่มือ (#esport-guide) ───── */
 .guide .card { margin-top: 12px; }
 .guide-toc { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+/* #responsive-fix-chat ①②: ลิงก์ในหน้าคู่มือเป็นเป้ากด ≥ 44px (ลิงก์ที่อยู่กลางประโยคยังเป็นลิงก์ในบรรทัดตามเดิม) */
+.guide-toc { gap: 0; }
+.guide-toc a, .guide p.help > a:only-child { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 .guide-topic h2 { font-size: 18px; margin: 0; }
 .guide-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 14px; }
 .guide-steps p { margin: 0 0 8px; }
@@ -302,12 +307,14 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
   .app-main { padding-bottom: 64px; }
   .fab { bottom: calc(56px + env(safe-area-inset-bottom)); }
 }
-/* แท็บเล็ต ≥768: รายการแชท + ห้องแชท */
-@media (min-width: 768px) {
-  .split { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; }
+/* สองช่อง (#arena-responsive-chat · ตรงกับ TWO_PANE ใน src/lib/layout.ts): ≥1024 หรือ ≥768 แนวนอน (สูง ≥500) = รายการแชทซ้าย 320–380 + ห้องขวา
+   แท็บเล็ตแนวตั้ง/มือถือแนวนอน = หน้าเดียว (รายการ → ห้อง) */
+:root { --list-w: clamp(320px, 30vw, 380px); }
+@media (min-width: 1024px), (min-width: 768px) and (orientation: landscape) and (min-height: 500px) {
+  .split { display: grid; grid-template-columns: var(--list-w) minmax(0, 1fr); }
   .split-list { max-width: none; margin: 0; border-right: 1px solid var(--line); overflow-y: auto; }
   .split-empty { display: flex; align-items: center; justify-content: center; padding: 24px; }
-  .room-shell { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); height: var(--vvh, 100dvh); }
+  .room-shell { display: grid; grid-template-columns: var(--list-w) minmax(0, 1fr); height: var(--vvh, 100dvh); }
   .room-list { display: block; overflow-y: auto; border-right: 1px solid var(--line); padding: 12px; background: var(--bg); }
   .room-shell .chat { height: var(--vvh, 100dvh); }
 }
@@ -323,7 +330,7 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
   .app-main { padding-bottom: 32px; max-width: 760px; }
   .split .app-main { max-width: none; }
   .fab { bottom: 24px; right: 24px; }
-  .room-shell { grid-template-columns: 88px minmax(300px, 360px) minmax(0, 1fr); }
+  .room-shell { grid-template-columns: 88px var(--list-w) minmax(0, 1fr); }
   .room-shell > .tabbar { display: flex; position: sticky; height: var(--vvh, 100dvh); width: auto; }
 }
 /* จอกว้าง ≥1440: แผงสมาชิก/รายละเอียดด้านขวา */
@@ -762,7 +769,7 @@ html.wa-mode .wa-toptabs { justify-content: center; }
 @media (min-width: 768px) { html.wa-mode .wa-toptabs { justify-content: flex-start; } }
 /* คอม ≥1024: ห้องแชทไม่มีคอลัมน์แถบซ้าย 88px แล้ว */
 @media (min-width: 1024px) {
-  html.wa-mode .room-shell { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); }
+  html.wa-mode .room-shell { grid-template-columns: var(--list-w) minmax(0, 1fr); }
   html.wa-mode .fab { right: 24px; }
 }
 
@@ -777,19 +784,90 @@ html.wa-mode .wa-toptabs { justify-content: center; }
    หัวบนเป็นของ shell (#arena-top: โลโก้ A + Arena · ภาษา · 56px+safe-area) → หัวเดิมของแชท (ไอคอน+ชื่อหน้า+ภาษา) และหัว
    "AaiixZ Arena · In development" ซ่อน · ชื่อหน้า = แท็บย่อยใต้หัว (.wa-toptabs) · หน้าย่อยคงแถบ ย้อนกลับ+ชื่อ ใต้หัว
    ห้องแชท/จอสาย = html.arena-nav-hide + arena-top-hide → แถบล่าง+หัว shell ซ่อน ใช้หัวห้องเดิม (ย้อนกลับ+ชื่อ+โทร) · เว็บปกติไม่เปลี่ยน */
-html.wa-mode.has-arena-top body { padding-top: var(--arena-top-h, 0px); }
+/* #responsive-fix-chat ③: nav.js โหลดหลัง hydrate → จองที่หัว 56px ตั้งแต่เฟรมแรก (CLS) · nav.js/stub ตั้ง --arena-top-h จริงทับ */
+/* ห้องแชทมือถือ (head script ตั้ง data-arena-room) ไม่จอง: ห้องซ่อนหัว shell เองตอน hydrate */
+html.wa-mode:not([data-arena-room]) { --arena-top-h: calc(56px + env(safe-area-inset-top, 0px)); }
+html.wa-mode { scroll-padding-top: calc(var(--arena-top-h, 0px) + 8px); scroll-padding-bottom: calc(var(--arena-nav-h, 0px) + 8px); }
+html.wa-mode.arena-top-hide { --arena-top-h: 0px; }
+html.wa-mode body { padding-top: var(--arena-top-h, 0px); }
 html.wa-mode.arena-top-hide body { padding-top: 0; }
-html.wa-mode.has-arena-top .maint-banner { top: var(--arena-top-h, 0px); z-index: 29; }
-html.wa-mode.has-arena-top .app { min-height: calc(100dvh - var(--arena-top-h, 0px)); }
-html.wa-mode.has-arena-top header.top { display: none; }
-html.wa-mode.has-arena-top .app > .app-top:not(.has-back) { display: none; }
-html.wa-mode.has-arena-top .app > .app-top { top: var(--arena-top-h, 0px); }
-html.wa-mode.has-arena-top .app > .app-top .wa-logo,
-html.wa-mode.has-arena-top .app > .app-top .lang,
-html.wa-mode.has-arena-top .app > .app-top .install-icon { display: none; }
-html.wa-mode.has-arena-top .wa-toptabs { position: sticky; top: var(--arena-top-h, 0px); z-index: 5; padding-top: 10px; }
+html.wa-mode .maint-banner { top: var(--arena-top-h, 0px); z-index: 29; }
+html.wa-mode .app { min-height: calc(100dvh - var(--arena-top-h, 0px)); }
+html.wa-mode header.top { display: none; }
+html.wa-mode .app > .app-top:not(.has-back) { display: none; }
+html.wa-mode .app > .app-top { top: var(--arena-top-h, 0px); }
+html.wa-mode .app > .app-top .wa-logo,
+html.wa-mode .app > .app-top .lang,
+html.wa-mode .app > .app-top .install-icon { display: none; }
+html.wa-mode .wa-toptabs { position: sticky; top: var(--arena-top-h, 0px); z-index: 5; padding-top: 10px; }
+
+/* ═══ #arena-responsive-chat (แผน v9 superapp-31 · Kelvin 9 ธ.ค. 02:32 "ปรับ UX/UI ทุกหน้าให้เข้ากับทุกอุปกรณ์") — สัญญา nav.js v3 ═══
+   ≥1024 shell วาดแถบซ้าย (html.arena-nav-rail + --arena-rail-w · --arena-nav-h = 0) → เนื้อหาแชทเริ่มหลัง rail
+   สองช่อง (TWO_PANE) ไม่ซ่อนหัว/แถบของ shell ในห้อง → ห้องสูงเท่าที่เหลือจริง (หัว shell + แถบล่าง 600–1023) */
+html.wa-mode.arena-nav-rail body { padding-left: var(--arena-rail-w, 0px); }
+html.wa-mode.arena-nav-rail .update-toast, html.wa-mode.arena-nav-rail .install-banner { margin-left: var(--arena-rail-w, 0px); }
+@media (min-width: 1024px), (min-width: 768px) and (orientation: landscape) and (min-height: 500px) {
+  html.wa-mode .room-shell, html.wa-mode .room-shell .chat, html.wa-mode .room-list, html.wa-mode .room-details {
+    height: calc(var(--vvh, 100dvh) - var(--arena-top-h, 0px) - var(--arena-nav-h, 0px));
+  }
+  html.wa-mode .room-shell { margin-bottom: var(--arena-nav-h, 0px); }
+  html.wa-mode .split { min-height: calc(100dvh - var(--arena-top-h, 0px) - var(--arena-nav-h, 0px)); }
+}
+/* จอโทร/วิดีโอ: แนวนอน (มือถือ/จอพับ) = ปุ่มเล็กลง ชิดล่าง · ภาพตัวเองเป็นแนวนอน · ภาพคู่สนทนาเต็มจอไม่ถูกตัดบนจอกว้าง */
+.call-overlay { height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.call-local { right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); }
+@media (orientation: landscape) {
+  .call-local { width: 144px; height: 96px; }
+  .call-flip { top: max(120px, calc(env(safe-area-inset-top) + 120px)); }
+}
+@media (min-aspect-ratio: 4/3) and (min-width: 1024px) { .call-remote { object-fit: contain; } }
+@media (max-height: 500px) and (orientation: landscape) {
+  .call-center .avatar, .call-center img { width: 56px; height: 56px; }
+  .call-center h2 { font-size: 18px; margin-top: 6px; }
+  .call-bottom { padding-bottom: calc(10px + env(safe-area-inset-bottom)); gap: 6px; }
+  .call-actions { bottom: calc(10px + env(safe-area-inset-bottom)); flex-wrap: nowrap; }
+  .call-status { bottom: 80px; }
+  .call-btn { min-width: 56px; min-height: 52px; border-radius: 16px; padding: 4px; }
+  .call-local { width: 120px; height: 68px; }
+  .call-flip { top: 92px; }
+}
+/* จอเตี้ย (แนวนอน) / จอแคบ (พับ 280): ชื่อ/สถานะ/ปุ่มเรียงตามกันในความสูงที่มี ไม่ลอยทับกัน */
+@media (max-height: 500px) and (orientation: landscape), (max-width: 359px) {
+  .call-overlay { justify-content: flex-start; }
+  .call-center { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .call-bottom { position: relative; bottom: auto; width: 100%; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+/* ช่องกรอกบนมือถือ ≥16px (iOS ไม่ซูมเข้า) */
+input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: max(16px, 1em); }
+/* modal/ชีต พอดีจอที่เหลือจริง (คีย์บอร์ด/แถบเบราว์เซอร์) */
+.menu-pop, .gp-panel, .audio-menu { max-height: min(80dvh, calc(var(--vvh, 100dvh) - 24px)); overflow: auto; }
 
 /* #arena-age-jit-ก: แผ่นถามวันเกิด (ในหน้า ไม่ใช่หน้าแยก) — ล่างจอบนมือถือ · กลางจอบนคอม */
 .age-sheet-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 .age-sheet { width: 100%; max-width: 420px; margin: 0; }
 @media (min-width: 768px) { .age-sheet-backdrop { align-items: center; } }
+
+/* ═══ #avatar-crop-safe-area (Kelvin 9 ธ.ค. 20:03 · Android ปุ่มนำทาง 3 ปุ่ม: ปุ่มใช้รูปถูกบัง) — คลาสกลางของทุกแผ่นล่าง/ป๊อปอัป ═══
+   .sheet-panel = สูงไม่เกินจอที่เหลือจริง (dvh · fallback vh) เนื้อหาเลื่อนในแผ่น
+   .sheet-actions = แถวปุ่ม (ยกเลิก + ปุ่มหลัก) ติดล่างแผ่นเสมอ (sticky) + เผื่อ safe-area/แถบนำทางของเครื่อง → เห็นและกดได้ทุกจอ
+   --sheet-safe-b = ระยะเผื่อล่าง (env safe-area · test จำลองแถบนำทาง 48px ด้วยการตั้งค่านี้) */
+:root { --sheet-safe-b: env(safe-area-inset-bottom, 0px); }
+.sheet-panel {
+  max-height: calc(100vh - 16px);
+  max-height: min(100%, calc(100dvh - 12px - env(safe-area-inset-top, 0px)));
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.sheet-panel:has(> .sheet-actions) { padding-bottom: 0; }
+.sheet-actions {
+  position: sticky; bottom: 0; z-index: 2; margin-top: auto;
+  display: flex; flex-wrap: wrap-reverse; gap: 8px; justify-content: flex-end;
+  background: var(--card); padding: 10px 0 calc(12px + var(--sheet-safe-b));
+}
+.sheet-actions > .btn { flex: 1 1 120px; min-height: 48px; margin: 0; }
+/* แผ่นที่มี .sheet-actions เผื่อขอบล่างเองแล้ว → พื้นหลังไม่ต้องเผื่อซ้ำ */
+.install-sheet:has(.sheet-actions), .age-sheet-backdrop:has(.sheet-actions) { padding-bottom: 0; }
+.install-sheet > .sheet-panel, .age-sheet.sheet-panel { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.audio-menu-back, .gp-sheet, .install-sheet, .age-sheet-backdrop { padding-top: max(12px, env(safe-area-inset-top, 0px)); }
+/* รูปพรีวิวครอปย่อตามความสูงจอ (แนวนอน/จอเตี้ย) */
+.crop-preview { width: min(240px, 32dvh); height: min(240px, 32dvh); flex: none; }
+@media (min-width: 768px) { .install-sheet > .sheet-panel, .age-sheet.sheet-panel { border-radius: 14px; } }

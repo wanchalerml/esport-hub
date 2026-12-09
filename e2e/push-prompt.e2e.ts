@@ -109,3 +109,39 @@ test("เปิดแอปอยู่หน้าอื่น → ข้อค
   await ca.close();
   await cb.close();
 });
+
+test("#notify-contract-v2 ข้อ 7: arena.aaiixz.com เปิดแจ้งเตือนอยู่ + บัญชีมีเครื่องในแอป → แถบย้ายไปที่แอป (ยกเลิกเมื่อกดเท่านั้น)", async ({ browser, browserName }) => {
+  test.skip(browserName !== "chromium", "จำลอง PushManager บน Chromium");
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 384, height: 830 }, storageState: `${STATE}/nok.json` });
+  let deleted = 0;
+  await ctx.route("**/api/push", (r) => (r.request().method() === "GET" ? r.fulfill({ json: { ...FAKE, devices: 2, app_devices: 1 } }) : r.continue()));
+  await ctx.route("**/api/push/subscriptions", (r) => {
+    if (r.request().method() !== "DELETE") return r.continue();
+    deleted++;
+    expect(JSON.parse(r.request().postData() ?? "{}").endpoint).toBe("https://fcm.googleapis.com/fcm/send/arena-device");
+    return r.fulfill({ json: { ...FAKE, devices: 1, app_devices: 1 } });
+  });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    const w = window as unknown as { __unsub: number };
+    w.__unsub = 0;
+    Object.defineProperty(Notification, "permission", { get: () => "granted" });
+    const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/arena-device", unsubscribe: async () => (w.__unsub++, true), toJSON: () => ({}) };
+    const reg = { pushManager: { getSubscription: async () => sub } };
+    Object.defineProperty(navigator, "serviceWorker", {
+      value: { ready: Promise.resolve(reg), register: async () => reg, addEventListener() {}, removeEventListener() {}, controller: null },
+    });
+  });
+  await page.goto("/home");
+  const bar = page.getByTestId("push-move");
+  await expect(bar).toBeVisible();
+  await expect(page.getByTestId("push-prompt")).toHaveCount(0);
+  expect(deleted).toBe(0); // ไม่ลบเอง
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: "docs/review/notify-contract-v2/push-move-384.png" });
+  await page.getByTestId("push-move-btn").click();
+  await expect(bar).toBeHidden();
+  expect(deleted).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __unsub: number }).__unsub)).toBe(1);
+  await ctx.close();
+});

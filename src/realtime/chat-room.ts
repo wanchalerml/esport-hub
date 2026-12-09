@@ -67,9 +67,7 @@ const FLUSH_DELAY_MS = 15_000;
 /** แจ้งเตือน push: รวบส่งหลังข้อความ ~1.5 วิ (#esport-discordlike PR-A) */
 const PUSH_DELAY_MS = 1_500;
 const RATE_WINDOW_MS = 10_000;
-const RATE_MAX = 15;
-const RATE_MAX_NEW = 5; // บัญชีใหม่ < 24 ชม.
-const NEW_ACCOUNT_MS = 24 * 3600_000;
+const RATE_MAX = 15; // ทุกบัญชีเท่ากัน (#no-24h-limit · Kelvin 9 ธ.ค. 16:44 "เอาเงื่อนไข 24 hrs ออกทุกฟังก์ชั่น")
 
 interface SocketState {
   userId: string;
@@ -355,12 +353,6 @@ export class ChatRoom extends DurableObject<Env> {
     return access;
   }
 
-  /** บัญชีอายุ < 24 ชม. (จำกัดเข้มกว่า) */
-  private async isNewAccount(userId: string): Promise<boolean> {
-    const r = await this.env.DB.prepare("SELECT created_at FROM users WHERE id = ?").bind(userId).first<{ created_at: number }>();
-    return !r || Date.now() - r.created_at < NEW_ACCOUNT_MS;
-  }
-
   /** ลิงก์ในรายการดำ = ส่งไม่ได้ · คำหยาบ = *** (ตามค่าตั้งเซิร์ฟเวอร์ · DM เปิดเสมอ) */
   private async screen(text: string, filterOn: boolean): Promise<string> {
     const lists = await loadSafetyLists(this.env.DB);
@@ -368,10 +360,10 @@ export class ChatRoom extends DurableObject<Env> {
     return filterOn ? maskProfanity(text, lists.words).text : text;
   }
 
-  private rateLimit(userId: string, newAccount = false) {
+  private rateLimit(userId: string) {
     const now = Date.now();
     const hits = (this.rate.get(userId) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
-    if (hits.length >= (newAccount ? RATE_MAX_NEW : RATE_MAX)) throw new Error("rate_limited");
+    if (hits.length >= RATE_MAX) throw new Error("rate_limited");
     hits.push(now);
     this.rate.set(userId, hits);
   }
@@ -386,8 +378,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.ensureRoom(room);
     const access = await this.authorize(userId);
     if (!access.canPost) throw new Error(access.timeoutUntil ? "timed_out" : access.kind === "channel" ? "announcements_only" : "blocked");
-    const newAccount = await this.isNewAccount(userId);
-    this.rateLimit(userId, newAccount);
+    this.rateLimit(userId);
     if (input.nonce) {
       const dup = this.sql.exec<Row>("SELECT * FROM messages WHERE author_id = ? AND nonce = ?", userId, input.nonce).toArray()[0];
       if (dup) return this.toMessage(dup);
@@ -410,8 +401,6 @@ export class ChatRoom extends DurableObject<Env> {
       const ext = key.split(".").pop() ?? "";
       if (!Object.values(ATTACHMENT_MIME).includes(ext)) throw new Error("invalid_attachment");
     }
-    // บัญชีใหม่ < 24 ชม. ส่งรูปใน DM ไม่ได้ (#esport-safety ข้อ 3)
-    if (attachments.length && access.kind === "dm" && newAccount) throw new Error("new_account_media");
     if (input.sticker_id && !(await isPublishedSticker(this.env.DB, input.sticker_id))) throw new Error("invalid_sticker");
     if (!content && attachments.length === 0 && !input.sticker_id) throw new Error("empty_message");
     const safeContent = content ? await this.screen(content, access.profanityFilter !== false) : null;
@@ -456,7 +445,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.setLastPreview({ id, author: userId, text: preview });
     // นับข้อความต่อเกม (#esport-p3): สะสมใน DO แล้วเขียน D1 ครั้งเดียวตอน alarm
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
-    await this.queuePush("msg", userId, null, preview);
+    await this.queuePush("msg", userId, id, preview); // target = id ข้อความ (mid ใน payload · #icon-badge-count-chat)
     // รายการแชทของสมาชิกอัปเดตเองทันที (#esport-realtime) — ไม่รอ push/ไม่ต้องรีเฟรช
     this.ctx.waitUntil(this.notifyChat(userId, now, preview, safeContent).catch(() => {}));
     await this.scheduleFlush();
@@ -1441,9 +1430,12 @@ export class ChatRoom extends DurableObject<Env> {
         title: roomTitle ? `${who} · ${roomTitle}` : who,
         body: j.content ?? "",
         url: roomUrl,
-        urgent: room.startsWith("dm:"),
+        urgent: true, // #notify-contract-v2 ข้อ 4: ข้อความ Urgency high TTL 86400
         ttl: 86400,
         site,
+        mid: j.target ?? undefined,
+        // #icon-badge-count-chat: ห้องนี้นับจำนวนข้อความจริง (SQLite ของ DO) · ห้องอื่นห้องละ 1
+        roomUnread: (uid, since) => this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE created_at > ? AND author_id <> ? AND deleted_at IS NULL", since, uid).toArray()[0]?.n ?? 0,
       }, budget);
     }
   }

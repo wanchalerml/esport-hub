@@ -126,7 +126,7 @@ export function GamePicker({
       </div>
       {open && (
         <div className="gp-sheet" role="dialog" aria-modal="true" aria-label={label} onClick={() => setOpen(false)}>
-          <div className="gp-panel" onClick={(e) => e.stopPropagation()}>
+          <div className="gp-panel sheet-panel" onClick={(e) => e.stopPropagation()}>
             <div className="gp-head">
               <strong className="grow">{label}</strong>
               {!single && <span className="help">{u.gameLimit.replace("{n}", String(max))} · {value.length}/{max}</span>}

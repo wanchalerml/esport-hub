@@ -68,7 +68,7 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
       )}
       {(open === "members" || open === "add") && (
         <div className="install-sheet" role="dialog" aria-modal="true" onClick={() => setOpen(null)}>
-          <div className="card stack" onClick={(e) => e.stopPropagation()} style={{ maxHeight: "80vh", overflowY: "auto" }}>
+          <div className="card stack sheet-panel" data-testid="group-sheet" onClick={(e) => e.stopPropagation()}>
             {open === "members" && members && (
               <>
                 <strong>{u.groupMembers} ({members.members.length}/10)</strong>
@@ -122,25 +122,30 @@ export function GroupMenu({ u, threadId, me }: { u: UI; threadId: string; me: st
                     {u.groupTooBig} · <L href="/servers">{u.createServerInstead}</L>
                   </p>
                 )}
-                <button
-                  className="btn btn-primary"
-                  disabled={picked.length === 0 || members.members.length + picked.length > 10}
-                  onClick={async () => {
-                    setErr(null);
-                    try {
-                      await api(`/chat/api/dms/${threadId}/members`, { method: "POST", body: JSON.stringify({ user_ids: picked }) });
-                      window.location.reload();
-                    } catch (x) {
-                      setErr(errText(x));
-                    }
-                  }}
-                >
-                  {u.addToGroup}
-                </button>
               </>
             )}
             {err && <p className="err">{err}</p>}
-            <button className="btn" onClick={() => setOpen(null)}>{u.close}</button>
+            <div className="sheet-actions">
+              <button className="btn" onClick={() => setOpen(null)}>{u.close}</button>
+              {open === "add" && friends && members && (
+                    <button
+                      className="btn btn-primary"
+                      data-testid="group-add-confirm"
+                      disabled={picked.length === 0 || members.members.length + picked.length > 10}
+                      onClick={async () => {
+                        setErr(null);
+                        try {
+                          await api(`/chat/api/dms/${threadId}/members`, { method: "POST", body: JSON.stringify({ user_ids: picked }) });
+                          window.location.reload();
+                        } catch (x) {
+                          setErr(errText(x));
+                        }
+                      }}
+                    >
+                      {u.addToGroup}
+                    </button>
+              )}
+            </div>
           </div>
         </div>
       )}

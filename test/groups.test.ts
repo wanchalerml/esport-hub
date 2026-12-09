@@ -82,7 +82,7 @@ describe("กลุ่มสนทนา", () => {
     await expect(D.addGroupMembers(ctxOf(a), g, [d])).rejects.toEqual(code("group_minor_protected"));
   });
 
-  it("จำกัดสร้างกลุ่มต่อวัน: บัญชีใหม่ 2 · ปกติ 10", async () => {
+  it("จำกัดสร้างกลุ่มต่อวัน 10 เท่ากันทุกบัญชี (#no-24h-limit)", async () => {
     const fresh = await mkUser({ fresh: true });
     const fs: string[] = [];
     for (let i = 0; i < 2; i++) {
@@ -90,8 +90,7 @@ describe("กลุ่มสนทนา", () => {
       await befriend(fresh, x);
       fs.push(x);
     }
-    await D.createGroupDm(ctxOf(fresh), fs);
-    await D.createGroupDm(ctxOf(fresh), fs);
+    for (let i = 0; i < 10; i++) await D.createGroupDm(ctxOf(fresh), fs);
     await expect(D.createGroupDm(ctxOf(fresh), fs)).rejects.toEqual(code("daily_limit"));
     void env;
   });

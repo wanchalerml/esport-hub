@@ -50,15 +50,15 @@ function CropDialog({ u, bmp, onCancel, onDone }: { u: UI; bmp: ImageBitmap; onC
   );
   return (
     <div className="gp-sheet" role="dialog" aria-modal="true" aria-label={u.cropTitle} onClick={onCancel}>
-      <div className="gp-panel stack" onClick={(e) => e.stopPropagation()}>
+      <div className="gp-panel stack sheet-panel" data-testid="crop-sheet" onClick={(e) => e.stopPropagation()}>
         <strong>{u.cropTitle}</strong>
         <canvas ref={canvas} className="crop-preview" width={240} height={240} />
         {range("zoom", u.zoomLabel, 1, 3)}
         {range("x", u.moveX, -1, 1)}
         {range("y", u.moveY, -1, 1)}
-        <div className="inline">
+        <div className="sheet-actions">
           <button type="button" className="btn" onClick={onCancel}>{u.cancel}</button>
-          <button type="button" className="btn btn-primary" onClick={async () => onDone(await cropWebp(bmp, crop))}>{u.usePhoto}</button>
+          <button type="button" className="btn btn-primary" data-testid="crop-use" onClick={async () => onDone(await cropWebp(bmp, crop))}>{u.usePhoto}</button>
         </div>
       </div>
     </div>
