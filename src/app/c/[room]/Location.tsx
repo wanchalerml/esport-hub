@@ -45,7 +45,7 @@ export function MiniMap({ p, width, height }: { p: GeoPoint; width: number; heig
     <span className="minimap" style={{ width: `min(${width}px, 100%)`, height }} aria-hidden="true">
       <span className="minimap-layer" style={{ width, height }}>
         {tiles.map((t) => (
-          <img key={`${t.x}-${t.y}`} src={`/chat/api/map/tile/${ZOOM}/${t.x}/${t.y}.png`} alt="" loading="lazy" draggable={false} style={{ left: t.dx, top: t.dy }} onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+          <img key={`${t.x}-${t.y}`} src={`/chat/api/map/tile/${ZOOM}/${t.x}/${t.y}.png`} alt="" draggable={false} style={{ left: t.dx, top: t.dy }} onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
         ))}
         <span className="minimap-acc" style={{ width: r * 2, height: r * 2 }} />
         <span className="minimap-pin">
