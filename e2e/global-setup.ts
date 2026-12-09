@@ -119,6 +119,14 @@ export default async function setup() {
   for (const r of (await api(n1, "/chat/api/friends", null, "GET")).requests.incoming) await api(n1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const freshDm = `dm:${(await api(n1, "/chat/api/dms", { user_id: (await api(n2, "/chat/api/me", null, "GET")).id })).id}`;
   await n1.context().storageState({ path: `${STATE}/n1.json` });
+  // #chat-composer-plus: บัญชีแยกต่อเบราว์เซอร์ (นับปุ่มใช้บ่อยต่อบัญชี) + เซิร์ฟเวอร์ของตัวเอง (ห้องให้ส่งตำแหน่ง)
+  const composer: Record<string, string> = {};
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const x = await signup(b, `e2e_cp_${br.slice(0, 2)}`, `CP ${br}`);
+    const srv = await api(x, "/chat/api/servers", { name: `CP ${br}`, country_zone: "la", is_discoverable: false });
+    composer[br] = `channel:${(await api(x, `/chat/api/servers/${srv.id}/channels`, null, "GET"))[0].id}`;
+    await x.context().storageState({ path: `${STATE}/cp-${br}.json` });
+  }
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
@@ -141,6 +149,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }

@@ -7,6 +7,7 @@ import { roomInfo } from "@/server/services/directory";
 import { relationWith } from "@/server/services/friends";
 import { listStickerPacks } from "@/server/services/stickers";
 import { isMuted } from "@/server/services/push";
+import { quickActions } from "@/server/services/composer";
 import { lastSeenOf } from "@/server/services/presence";
 import { MainNav } from "@/components/MainNav";
 import { ChatPane } from "./ChatPane";
@@ -20,11 +21,12 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
   const { u, t, locale } = await getDict();
   const { ctx, me } = await requirePage(`/c/${raw}`);
   // คำขอ D1 ที่ไม่พึ่งกันยิงพร้อมกัน (#esport-speed) — สิทธิ์ห้องยังตรวจใน roomInfo ก่อนใช้ผลอื่น
-  const [info, packs, muted, following] = await Promise.all([
+  const [info, packs, muted, following, quick] = await Promise.all([
     roomInfo(ctx, room).catch(() => null),
     listStickerPacks(ctx),
     isMuted(ctx, room).catch(() => false),
     room.startsWith("channel:") ? isFollowing(ctx, room).catch(() => false) : Promise.resolve(false),
+    quickActions(ctx).catch(() => undefined),
   ]);
   if (!info) notFound();
   // DM 1:1: คู่สนทนา + สถานะเพื่อน + เวลาอ่านล่าสุด (ติ๊กอ่านแล้ว)
@@ -53,6 +55,7 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
         peer={peer}
         following={following}
         muted={muted}
+        quick={quick}
         locale={locale}
       />
     </div>

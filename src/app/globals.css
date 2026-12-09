@@ -875,3 +875,29 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 /* รูปพรีวิวครอปย่อตามความสูงจอ (แนวนอน/จอเตี้ย) */
 .crop-preview { width: min(240px, 32dvh); height: min(240px, 32dvh); flex: none; }
 @media (min-width: 768px) { .install-sheet > .sheet-panel, .age-sheet.sheet-panel { border-radius: 14px; } }
+
+/* #chat-composer-plus: + รวมทุกอย่าง (แผ่นล่าง) + 2 ปุ่มใช้บ่อย · มือถือพิมพ์อยู่ = ซ่อนปุ่มใช้บ่อย ช่องพิมพ์กว้างขึ้น (แบบ WhatsApp) */
+.composer form .plus-btn, .composer form .quick-btn { flex: none; }
+@media (max-width: 599px) {
+  .composer form { gap: 4px; }
+  .composer form.is-typing .quick-btn { display: none; }
+}
+.plus-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.plus-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; min-width: 48px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--glass, transparent); color: inherit; font: inherit; font-size: 14px; text-align: center; cursor: pointer; overflow-wrap: anywhere; }
+.plus-item:hover:not(:disabled), .plus-item:focus-visible { border-color: var(--accent); }
+.plus-item:disabled { opacity: .45; cursor: not-allowed; }
+.plus-item > svg { color: var(--accent); flex: none; }
+/* แผนที่เล็ก (tile OSM ผ่านเรา) + การ์ดตำแหน่ง */
+.minimap { position: relative; display: block; overflow: hidden; border-radius: 12px; background: #dfe6e9; max-width: 100%; }
+.minimap-layer { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.minimap-layer > img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; }
+.minimap-acc { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(37, 99, 235, .16); border: 1px solid rgba(37, 99, 235, .5); pointer-events: none; }
+.minimap-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); color: #e11d48; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); line-height: 0; }
+.minimap-pin svg { fill: #fff; }
+.minimap-credit { position: absolute; right: 0; bottom: 0; font-size: 10px; line-height: 1.4; padding: 0 4px; background: rgba(255,255,255,.8); color: #333; border-top-left-radius: 6px; }
+.loc-card { display: grid; gap: 6px; width: 240px; max-width: 100%; min-width: 0; }
+.loc-card > a:first-child { display: block; line-height: 0; }
+.loc-meta { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.loc-open { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.loc-sheet .minimap { width: 100% !important; }
+.loc-open { max-width: 100%; }

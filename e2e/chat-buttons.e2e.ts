@@ -113,8 +113,10 @@ test("ช่องพิมพ์: ปุ่มกล้อง → เมนู 
   expect(await lib.element().getAttribute("accept")).toContain("image/png");
   await lib.setFiles({ name: "pic.png", mimeType: "image/png", buffer: PNG });
   await expect(page.locator(".bubble img").last()).toBeVisible({ timeout: 15_000 });
-  const clip = page.locator(".composer .clip-btn");
-  await expect(clip.locator("[data-icon]")).toHaveAttribute("data-icon", "paperclip");
+  // #chat-composer-plus: คลิป (ไฟล์) ย้ายเข้าแผ่น + แล้ว
+  await page.locator("[data-testid=plus-btn]").click();
+  await expect(page.locator("[data-testid=plus-file] [data-icon]")).toHaveAttribute("data-icon", "paperclip");
+  await page.locator("[data-testid=plus-sheet] .sheet-actions .btn").click();
   await ctx.close();
 });
 
