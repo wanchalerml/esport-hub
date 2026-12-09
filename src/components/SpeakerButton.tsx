@@ -90,7 +90,7 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
       {btn}
       {menu && (
         <div className="audio-menu-back" onClick={() => setMenu(false)}>
-          <div className="audio-menu" role="dialog" aria-modal="true" aria-label={u.audioOut} data-testid="audio-menu" onClick={(e) => e.stopPropagation()}>
+          <div className="audio-menu sheet-panel" role="dialog" aria-modal="true" aria-label={u.audioOut} data-testid="audio-menu" onClick={(e) => e.stopPropagation()}>
             <strong>{u.audioOut}</strong>
             {support === "sink" && devs.length > 0 && !ring && (
               <ul role="radiogroup" aria-label={u.audioOut}>
@@ -127,7 +127,9 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
             )}
             {hint && <p className="help" data-testid="audio-hint">{hint}</p>}
             {extraHint && <p className="help" data-testid="audio-hint-extra">{extraHint}</p>}
-            <button type="button" className="btn" onClick={() => setMenu(false)}>{u.audioOutClose}</button>
+            <div className="sheet-actions">
+              <button type="button" className="btn" onClick={() => setMenu(false)}>{u.audioOutClose}</button>
+            </div>
           </div>
         </div>
       )}
