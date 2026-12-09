@@ -3,6 +3,7 @@ import { iconUrl } from "@/lib/icon-version";
 import { NavTracker } from "@/components/BackLink";
 import { RegisterSW } from "@/components/RegisterSW";
 import { InAppBanner } from "@/components/InAppBanner";
+import { IconRefreshHint } from "@/components/IconRefreshHint";
 import { ArenaLangBridge } from "@/components/ArenaLangBridge";
 import { AgeGate } from "@/components/AgeGate";
 import { OPEN_EXTERNAL_SCRIPT } from "@/lib/in-app";
@@ -76,6 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <RegisterSW newVersion={u.newVersion} reloadNow={u.reloadNow} />
         <NavTracker />
         <InAppBanner l={u.inApp} />
+        <IconRefreshHint l={u.iconHint} />
         <ArenaLangBridge />
         <AgeGate
           l={{ title: u.ageAskTitle, body: u.ageAskBody, label: t.birthDate, save: u.ageAskSave, cancel: u.ageAskCancel, errors: t.errors as Record<string, string>, generic: t.errors.generic }}

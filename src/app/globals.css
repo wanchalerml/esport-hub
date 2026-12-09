@@ -875,3 +875,11 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 /* รูปพรีวิวครอปย่อตามความสูงจอ (แนวนอน/จอเตี้ย) */
 .crop-preview { width: min(240px, 32dvh); height: min(240px, 32dvh); flex: none; }
 @media (min-width: 768px) { .install-sheet > .sheet-panel, .age-sheet.sheet-panel { border-radius: 14px; } }
+
+/* #icon-refresh-hint-chat: แถบครั้งเดียวในแอปที่ติดตั้งไว้ก่อนไอคอน v3 */
+.icon-hint { position: fixed; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); z-index: 75; display: flex; align-items: flex-start; gap: 10px;
+  max-width: 560px; margin: 0 auto; padding: 12px; border-radius: 14px; background: var(--card); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(10, 16, 32, .18); }
+.icon-hint-img { flex: none; border-radius: 10px; }
+.icon-hint-body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.icon-hint-body p { margin: 4px 0 0; font-size: 14px; }
+.icon-hint > button { flex: none; }
