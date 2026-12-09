@@ -630,8 +630,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             <Icon name="bookmark" />
           </button>
         )}
-        {!oneToOne && (
-          <IconButton name={chatPinned ? "pin-off" : "pin"} label={chatPinned ? u.unpinChat : u.pinChat} aria-pressed={chatPinned} data-testid="room-pin" onClick={togglePin} />
+        {info.kind === "channel" && (
+          <IconButton name={chatPinned ? "pin-off" : "pin"} label={chatPinned ? u.unpinChat : u.pinChat} aria-pressed={chatPinned} data-testid="room-pin" className="hdr-pin" onClick={togglePin} />
         )}
         {info.kind === "channel" && (
           <IconButton name="volume-2" label={u.voiceRoom} aria-pressed={voiceOpen} onClick={() => setVoiceOpen((x) => !x)} />
@@ -652,7 +652,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             {othersOnline} {u.online}
           </span>
         )}
-        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} />}
+        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} pinned={chatPinned} onTogglePin={togglePin} />}
         {oneToOne && peer && (
           <span className="menu">
             <IconButton name="ellipsis" label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)} />

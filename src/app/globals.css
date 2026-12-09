@@ -427,6 +427,8 @@ textarea { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px;
 .menu-pop .menu-mute { display: none; }
 @media (max-width: 419px) {
   .hdr-mute { display: none !important; }
+  /* #chat-pin: หัวห้องช่องจอแคบไม่มีที่ → ปักหมุดจากรายการแชท (กดค้าง/⋯) แทน */
+  .hdr-pin { display: none !important; }
   .menu-pop .menu-mute { display: block; }
 }
 /* ───── #esport-lumivara-logo: เกมในเครือ Lumivara (โลโก้ static ใน repo) ───── */

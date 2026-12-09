@@ -101,13 +101,18 @@ for (const s of SCREENS) {
     if (s.w === 360 && browserName === "chromium") await page.screenshot({ path: `${SHOTS}/list-360x800-after-pin.png` });
     if (s.w === 1280 && browserName === "chromium") await page.screenshot({ path: `${SHOTS}/list-1280x800-after-pin.png` });
 
-    // 4) หน้าห้องกลุ่ม: ปุ่มหมุดบนหัวห้อง (aria-pressed) → เลิกปัก
+    // 4) หน้าห้องกลุ่ม: เมนู ⋯ บนหัวห้อง มี ปักหมุด/เลิกปัก (aria-checked) → เลิกปัก
     await row(page, group).locator(".chatrow").click();
     await expect(page).toHaveURL(/\/chat\/c\//);
-    const hdr = page.locator(".room-header [data-testid=room-pin], header [data-testid=room-pin]").first();
-    await expect(hdr).toHaveAttribute("aria-pressed", "true");
-    await hdr.click();
-    await expect(hdr).toHaveAttribute("aria-pressed", "false");
+    const more = page.locator("header.app-top .menu > button[aria-expanded]");
+    await more.click();
+    const item = page.getByTestId("room-pin");
+    await expect(item).toHaveAttribute("aria-checked", "true");
+    await item.click();
+    await expect(item).toHaveCount(0);
+    await more.click();
+    await expect(item).toHaveAttribute("aria-checked", "false");
+    await more.click();
     await page.goto("/chat/home");
     await expect(rows(page).nth(0)).toContainText(dmName);
     await expect(row(page, group).locator(".row-pin")).toHaveCount(0);
