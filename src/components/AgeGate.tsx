@@ -68,7 +68,7 @@ export function AgeGate({ l }: { l: Labels }) {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="age-sheet-backdrop" onClick={(e) => e.target === e.currentTarget && close(false)}>
-      <form className="age-sheet card stack" role="dialog" aria-modal="true" aria-labelledby="age-sheet-title" onSubmit={save} data-testid="age-sheet">
+      <form className="age-sheet card stack sheet-panel" role="dialog" aria-modal="true" aria-labelledby="age-sheet-title" onSubmit={save} data-testid="age-sheet">
         <h2 id="age-sheet-title" style={{ margin: 0, fontSize: 18 }}>{l.title}</h2>
         <p className="help" style={{ margin: 0 }}>{l.body}</p>
         <label>
@@ -76,7 +76,7 @@ export function AgeGate({ l }: { l: Labels }) {
           <input ref={input} type="date" name="birth_date" required max={today} />
         </label>
         {err && <p className="err" role="alert">{err}</p>}
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div className="sheet-actions">
           <button type="button" className="btn" onClick={() => close(false)}>{l.cancel}</button>
           <button className="btn btn-primary" disabled={busy}>{l.save}</button>
         </div>

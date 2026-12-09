@@ -13,7 +13,7 @@ import { areFriends, ageGroupOf, isBlockedBetween, requireUser, roomAccess } fro
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import type { Env } from "../env";
-import { invalid } from "../errors";
+import { AppError, invalid } from "../errors";
 import { allowedEndpoint, sendPush } from "../push/webpush";
 import type { UI } from "@/i18n/ui";
 import { withBase } from "@/lib/base-path";
@@ -32,13 +32,15 @@ export async function pushStatus(ctx: Ctx) {
   const uid = requireUser(ctx);
   const keys = pushKeys(ctx.env);
   const [subs, prefs] = await Promise.all([
-    first<{ n: number }>(ctx.db, "SELECT count(*) AS n FROM push_subscriptions WHERE user_id = ?", uid),
+    first<{ n: number; app: number }>(ctx.db, "SELECT count(*) AS n, count(CASE WHEN origin = ? THEN 1 END) AS app FROM push_subscriptions WHERE user_id = ?", navConfig(ctx.env).shell, uid),
     first<{ hide_content: number; calls: number; msgs: number }>(ctx.db, "SELECT hide_content, calls, msgs FROM push_prefs WHERE user_id = ?", uid),
   ]);
   return {
     enabled: !!keys,
     publicKey: keys?.publicKey ?? null,
     devices: subs?.n ?? 0,
+    /** #notify-contract-v2 ข้อ 7: เครื่องที่สมัครผ่านแอป app.aaiixz.com (SW ของแอป) → arena.aaiixz.com ชวนย้ายแจ้งเตือนไปที่แอป */
+    app_devices: subs?.app ?? 0,
     hide_content: prefs?.hide_content === 1,
     calls: prefs ? prefs.calls === 1 : true,
     msgs: prefs ? prefs.msgs === 1 : true,
@@ -47,6 +49,8 @@ export async function pushStatus(ctx: Ctx) {
 
 /** origin ที่สมัครได้: arena เอง + PUSH_EXTRA_ORIGINS (production: https://app.aaiixz.com · #arena-phase4-chat) */
 export function pushOrigin(env: Env, origin: string | null, self: string): string | null {
+  // #notify-contract-v2 ข้อ 5: สมัครจาก app.aaiixz.com/chat (SW ของแอป) → จำ origin ไว้ทำลิงก์เต็ม https://app.aaiixz.com/chat/...
+  if (origin && origin === navConfig(env).shell) return origin;
   if (!origin || origin === self) return null;
   const extra = (env.PUSH_EXTRA_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (extra.includes(origin)) return origin;
@@ -177,7 +181,7 @@ export interface PushJob {
   url: string;
   urgent?: boolean;
   ttl?: number;
-  /** call = สายเข้า (ค้างจนกด · สั่นแบบโทร · ปุ่มรับ/ปฏิเสธ) · call_end = แทนที่ด้วย "สายที่ไม่ได้รับ" */
+  /** call = สายเข้า (ค้างจนกด · สั่นแบบโทร · ปุ่มรับ/ปฏิเสธ) · call_end = แทนที่ด้วย "สายที่ไม่ได้รับ" · ไม่ระบุ = ข้อความ (payload kind "message") */
   kind?: "call" | "call_end";
   /** tag ของแจ้งเตือน (ค่าเริ่มต้น = ห้อง) · สาย = call-<id> */
   tag?: string;
@@ -189,6 +193,10 @@ export interface PushJob {
   ended?: "answered" | "missed";
   /** origin ของ arena (ทำลิงก์เต็มให้ subscription จาก origin อื่น) */
   site?: string;
+  /** #icon-badge-count-chat: id ข้อความ (payload mid · แอปต่อ tag เป็น 1 แจ้งเตือนต่อข้อความ) */
+  mid?: string;
+  /** จำนวนข้อความยังไม่อ่านของห้องนี้ของผู้รับ (DO นับจาก SQLite) · ไม่ส่ง = ห้องนี้นับ 1 */
+  roomUnread?: (uid: string, since: number) => number;
 }
 
 /** ห้องส่วนตัว (DM/กลุ่ม): แจ้งเตือนแสดงแค่ข้อความสั้น */
@@ -203,6 +211,78 @@ async function textFor(locale: string | null): Promise<PushText> {
   const l: Locale = locale && isLocale(locale) ? locale : "th";
   if (!texts.has(l)) texts.set(l, (await loadLocale(l)).u.pushN);
   return texts.get(l)!;
+}
+
+/** ลิงก์ในแจ้งเตือน: หน้าแชทอยู่ใต้ /chat · สมัครจาก app.aaiixz.com = https://app.aaiixz.com/chat/... (เปิดในแอปเดียวกัน) · origin อื่นใน PUSH_EXTRA_ORIGINS = ลิงก์เต็มของ arena · ที่เหลือ = path */
+export function pushUrl(env: Env, origin: string | null, url: string, site?: string): string {
+  const path = withBase(url);
+  if (origin && origin === navConfig(env).shell) return origin + path;
+  return origin && site ? site + path : path;
+}
+
+/**
+ * badge ของแจ้งเตือนข้อความ = ยอดค้างจริง (ค่าเต็ม ไม่ใช่ +1 · Topic ต่อห้องแทนที่ข้อความที่ยังไม่ส่งได้ไม่ผิด)
+ * ห้องของข้อความนี้ = จำนวนข้อความยังไม่อ่านจริง (roomUnread จาก DO · อย่างน้อย 1) · ห้องอื่นที่ยังไม่อ่าน = ห้องละ 1
+ * (ชุดเดียวกับรายการแชท: DM/กลุ่ม + ห้องเซิร์ฟเวอร์ที่ติดตาม/ห้องแรก · เหมือน /api/unread ส่วนที่ไม่ได้นับละเอียด) · ไม่นับห้องที่ปิดเสียง/18+
+ */
+export async function unreadBadges(
+  db: D1Database,
+  users: string[],
+  room: string,
+  now: number,
+  roomUnread?: (uid: string, since: number) => number,
+): Promise<Map<string, number>> {
+  if (!users.length) return new Map();
+  const muted = (r: string) => `EXISTS (SELECT 1 FROM chat_mutes m WHERE m.user_id = u.id AND m.room = ${r} AND (m.until IS NULL OR m.until > ?2))`;
+  const rows = await all<{ id: string; n: number; since: number | null }>(
+    db,
+    `SELECT u.id,
+       (SELECT count(*) FROM dm_threads t JOIN dm_members x ON x.thread_id = t.id AND x.user_id = u.id
+          LEFT JOIN read_states r ON r.user_id = u.id AND r.room = 'dm:' || t.id
+          WHERE t.last_message_at IS NOT NULL AND coalesce(t.last_author, '') <> u.id AND t.last_message_at > coalesce(r.last_read_at, 0)
+            AND 'dm:' || t.id <> ?1 AND NOT ${muted("'dm:' || t.id")})
+     + (SELECT count(*) FROM channels c JOIN members mb ON mb.server_id = c.server_id AND mb.user_id = u.id
+          LEFT JOIN read_states r ON r.user_id = u.id AND r.room = 'channel:' || c.id
+          WHERE c.nsfw = 0 AND c.last_message_at IS NOT NULL AND coalesce(c.last_author, '') <> u.id AND c.last_message_at > coalesce(r.last_read_at, 0)
+            AND (EXISTS (SELECT 1 FROM room_follows f WHERE f.user_id = u.id AND f.room = 'channel:' || c.id)
+                 OR c.position = (SELECT min(position) FROM channels c2 WHERE c2.server_id = c.server_id))
+            AND 'channel:' || c.id <> ?1 AND NOT ${muted("'channel:' || c.id")}) AS n,
+       (SELECT last_read_at FROM read_states WHERE user_id = u.id AND room = ?1) AS since
+     FROM profiles u WHERE u.id IN (${users.map((_, i) => `?${i + 3}`).join(",")})`,
+    room,
+    now,
+    ...users,
+  );
+  const here = (r: { id: string; since: number | null }) => (!room ? 0 : roomUnread ? Math.max(1, roomUnread(r.id, r.since ?? 0)) : 1);
+  return new Map(rows.map((r) => [r.id, Math.min(999, r.n + here(r))]));
+}
+
+/** #notify-contract-v2 ข้อ 6: push ทดสอบ 1 อันไปที่ subscription ของบัญชีตัวเอง · เว้น ≥ 12 วิ ต่อเครื่อง */
+export const PUSH_TEST_GAP_MS = 12_000;
+export async function sendTestPush(ctx: Ctx, endpoint: string, f: typeof fetch = fetch): Promise<{ sent: boolean; gone?: boolean }> {
+  const uid = requireUser(ctx);
+  const keys = pushKeys(ctx.env);
+  if (!keys) throw invalid("push_disabled");
+  const s = await first<{ id: string; endpoint: string; p256dh: string; auth: string; origin: string | null; last_test_at: number | null; locale: string | null }>(
+    ctx.db,
+    `SELECT s.id, s.endpoint, s.p256dh, s.auth, s.origin, s.last_test_at, coalesce(p.ui_locale, p.locale) AS locale
+     FROM push_subscriptions s LEFT JOIN profiles p ON p.id = s.user_id WHERE s.user_id = ? AND s.endpoint = ?`,
+    uid,
+    String(endpoint ?? ""),
+  );
+  if (!s) throw new AppError("not_found", 404);
+  const now = ctx.now();
+  if (s.last_test_at && now - s.last_test_at < PUSH_TEST_GAP_MS) throw new AppError("rate_limited", 429);
+  await run(ctx.db, "UPDATE push_subscriptions SET last_test_at = ? WHERE id = ?", now, s.id);
+  const L = await textFor(s.locale);
+  const payload = { title: "AaiixZ Arena", body: L.test ?? "✓", url: pushUrl(ctx.env, s.origin, "/home", ctx.env.SITE_URL ? new URL(ctx.env.SITE_URL).origin : undefined), tag: "push-test", kind: "test", hidden: false };
+  const st = await sendPush(f, s, payload, keys, { ttl: 60, urgency: "high" });
+  if (st === 404 || st === 410) {
+    await run(ctx.db, "DELETE FROM push_subscriptions WHERE id = ?", s.id);
+    return { sent: false, gone: true };
+  }
+  if (st >= 200 && st < 300) await run(ctx.db, "UPDATE push_subscriptions SET last_ok_at = ? WHERE id = ?", now, s.id);
+  return { sent: st >= 200 && st < 300 };
 }
 
 /** ส่งจริง: ใช้ ≤ budget การส่ง · คืนจำนวนที่ใช้ไป · 404/410 = ลบ subscription */
@@ -225,6 +305,8 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
     now,
     budget,
   );
+  // #notify-contract-v2 ข้อ 5 + #icon-badge-count-chat: เลขบนไอคอน = ยอดค้างจริง (ไม่นับห้องที่ปิดเสียง) — ข้อความเท่านั้น · query เดียวต่อรอบ
+  const badges = job.kind || !subs.length ? new Map<string, number>() : await unreadBadges(env.DB, [...new Set(subs.map((s) => s.user_id))], job.room ?? "", now, job.roomUnread);
   const gone: string[] = [];
   const ok: string[] = [];
   for (const s of subs) {
@@ -232,16 +314,18 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
     const L = job.text ? job.text(await textFor(s.locale)) : {};
     const title = L.title ?? job.title;
     const body = snippet(job.room, L.body ?? job.body);
-    const path = withBase(job.url); // หน้าแชทอยู่ใต้ /chat (#arena-chat-same-origin)
-    // สมัครจาก origin ของ shell (app.aaiixz.com) = แชทอยู่ที่ app.aaiixz.com/chat แล้ว → เปิดในแอปเดียวกัน ไม่เด้งไป arena (หน้าต่างซ้อน)
-    const url = s.origin && s.origin === navConfig(env).shell ? s.origin + path : s.origin && job.site ? job.site + path : path;
+    const url = pushUrl(env, s.origin, job.url, job.site);
     const payload = {
       title: s.hide ? "AaiixZ Arena" : title,
       body: s.hide ? (job.kind === "call" ? (L.title ?? "") : "") : body,
       url,
       tag: job.tag ?? job.room ?? job.url,
       hidden: !!s.hide,
-      kind: job.kind,
+      kind: job.kind ?? "message",
+      badge: job.kind ? undefined : badges.get(s.user_id),
+      // #icon-badge-count-chat: แอป/SW แสดง 1 แจ้งเตือนต่อข้อความ (tag ต่อห้อง + mid) สูงสุด 5/ห้อง · เปิดห้อง = ปิดของห้องนั้น
+      room: job.kind ? undefined : job.room,
+      mid: job.kind ? undefined : job.mid,
       actions: job.kind === "call" ? { answer: L.answer ?? "✅", decline: L.decline ?? "❌" } : undefined,
       call: job.call,
       ended: job.ended,

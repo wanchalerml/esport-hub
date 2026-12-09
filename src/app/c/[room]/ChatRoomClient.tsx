@@ -1,6 +1,7 @@
 "use client";
 import { useWaMode } from "@/lib/use-wa-mode";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
+import { TWO_PANE } from "@/lib/layout";
 import { Logo } from "@/components/Logo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
@@ -181,8 +182,24 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const hasVoice = info.kind === "channel" || canGroupCall;
   const [autoJoin, setAutoJoin] = useState(false);
   const [voiceCount, setVoiceCount] = useState(0);
-  // #arena-nav-chat: ในห้องแชท/จอสาย ซ่อนแถบล่างของ Super Apps (ช่องพิมพ์อยู่ล่างสุด) · ออกจากห้อง = แถบกลับมา
-  useEffect(() => hideArenaNav(), []);
+  // #arena-nav-chat: ในห้องแชทมือถือ (หน้าเดียว) ซ่อนแถบล่าง+หัวของ Super Apps (ช่องพิมพ์อยู่ล่างสุด) · ออกจากห้อง = แถบกลับมา
+  // #arena-responsive-chat: สองช่อง (แท็บเล็ตแนวนอน/คอม) = คงหัว + แถบ/rail ของ shell ไว้ แบบ WhatsApp Web
+  useEffect(() => {
+    const mq = window.matchMedia(TWO_PANE);
+    let undo: (() => void) | null = null;
+    const apply = () => {
+      if (mq.matches) {
+        undo?.();
+        undo = null;
+      } else if (!undo) undo = hideArenaNav();
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => {
+      mq.removeEventListener("change", apply);
+      undo?.();
+    };
+  }, []);
   useEffect(() => {
     const h = (e: Event) => {
       const m = (e as CustomEvent<ServerMsg>).detail;

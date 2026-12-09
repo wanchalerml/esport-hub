@@ -7,6 +7,8 @@
  *          html.has-arena-top + --arena-top-h · ซ่อนเมื่อ html.arena-top-hide (สัญญา v2 แยกจาก arena-nav-hide · ห้องแชท/จอสายตั้งทั้งสอง)
  *          เปลี่ยนภาษา → event "arena-lang" {detail:{lang}} บน document (หน้าเรียก preventDefault แล้วจัดการเอง ไม่งั้นเติม ?lang= แล้วโหลดใหม่)
  *          html[data-arena-nav-aware] = หน้าเว้นที่ให้หัว/แถบเอง → ไม่เติม padding ให้ body
+ * สัญญา v3 (#arena-responsive-chat · ตรง nav.js v3 จริง superapp #27): <600 แถบล่างเต็มกว้าง · 600–1023 แถบล่างกลางจอ กว้างสุด 560 · ≥1024 แถบซ้าย (rail)
+ *          html.arena-nav-rail + --arena-rail-w (ความกว้าง rail) · --arena-nav-h = 0 เมื่อเป็น rail
  */
 (function () {
   var d = document, h = d.documentElement;
@@ -37,6 +39,8 @@
     ["me", shell + "/me"],
   ];
   var H = 64;
+  var RAIL = 96; // = RAIL_W ของ nav.js v3 จริง (+ safe area ซ้าย)
+  var railMq = window.matchMedia("(min-width: 1024px)");
   var st = d.createElement("style");
   st.textContent =
     "#arena-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;background:#0A1020;" +
@@ -48,6 +52,10 @@
     "#arena-nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}" +
     "html.arena-nav-hide #arena-nav,html.arena-kb #arena-nav{display:none}" +
     "@media (max-height:500px) and (orientation:landscape){#arena-nav a{flex-direction:row;min-height:40px;gap:6px}}" +
+    "@media (min-width:600px) and (max-width:1023px){#arena-nav{max-width:560px;margin:0 auto;border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:16px 16px 0 0}}" +
+    "@media (min-width:1024px){#arena-nav{top:var(--arena-top-h,0px);right:auto;width:var(--arena-rail-w);flex-direction:column;justify-content:flex-start;gap:4px;" +
+    "padding:12px 0 max(12px,env(safe-area-inset-bottom)) env(safe-area-inset-left);border-top:0;border-right:1px solid rgba(255,255,255,.14)}" +
+    "#arena-nav a{flex:none;max-width:none;min-height:64px}}" +
     "#arena-top{position:fixed;left:0;right:0;top:0;z-index:30;box-sizing:border-box;height:calc(56px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;" +
     "padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));background:#0A1020;color:#fff;border-bottom:1px solid rgba(255,255,255,.14);" +
     "font:15px/1.2 system-ui,-apple-system,'Segoe UI',sans-serif}" +
@@ -58,7 +66,7 @@
     "#arena-top select{min-height:36px;max-width:42vw;background:#16203A;color:#fff;border:1px solid rgba(255,255,255,.24);border-radius:10px;padding:4px 8px;font:inherit;font-size:14px}" +
     "#arena-top a:focus-visible,#arena-top select:focus-visible{outline:2px solid #22D3EE;outline-offset:2px}" +
     "html.arena-top-hide #arena-top{display:none}" +
-    (aware ? "" : "html.has-arena-top body{padding-top:var(--arena-top-h,0px)}html.has-arena-nav body{padding-bottom:var(--arena-nav-h,0px)}");
+    (aware ? "" : "html.has-arena-top body{padding-top:var(--arena-top-h,0px)}html.has-arena-nav body{padding-bottom:var(--arena-nav-h,0px)}html.has-arena-nav:not([data-arena-rail-aware]) body{padding-left:var(--arena-rail-w,0px)}");
   d.head.appendChild(st);
   var nav = d.createElement("nav");
   nav.id = "arena-nav";
@@ -113,7 +121,12 @@
   var kb = false;
   function size() {
     var hide = h.classList.contains("arena-nav-hide"), hideTop = h.classList.contains("arena-top-hide");
-    if (needNav) h.style.setProperty("--arena-nav-h", (hide || kb ? 0 : nav.getBoundingClientRect().height || H) + "px");
+    if (needNav) {
+      var rail = railMq.matches && !hide;
+      if (h.classList.contains("arena-nav-rail") !== rail) h.classList.toggle("arena-nav-rail", rail);
+      h.style.setProperty("--arena-rail-w", rail ? "calc(" + RAIL + "px + env(safe-area-inset-left, 0px))" : "0px");
+      h.style.setProperty("--arena-nav-h", (hide || kb || rail ? 0 : nav.getBoundingClientRect().height || H) + "px");
+    }
     if (needTop) h.style.setProperty("--arena-top-h", (hideTop ? 0 : top.getBoundingClientRect().height || 56) + "px");
   }
   function mount() {
