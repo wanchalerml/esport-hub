@@ -69,6 +69,15 @@ describe("ส่ง/เล่น/ถอดเสียง", () => {
     expect((await up(a, room, WEBM, 5000, "bad wave!")).status).toBe(422);
   });
 
+  it("#no-24h-limit: บัญชีอายุ 1 นาทีส่งข้อความเสียงได้ (เดิม 403 new_account_files = 'ส่งเสียงไม่สำเร็จ')", async () => {
+    const a = await mkUser({ fresh: true });
+    const b = await mkUser();
+    await befriend(a, b);
+    const room = `dm:${await startDm(ctxOf(a), b)}`;
+    const res = await up(a, room, WEBM);
+    expect(res.status).toBe(201);
+  });
+
   it("นับรวมเพดานไฟล์ต่อวัน (50 MB)", async () => {
     const { a, room } = await pair();
     await env.DB.prepare("INSERT INTO file_usage_daily (day, user_id, bytes, files) VALUES (?, ?, ?, 1)").bind(utcDay(), a, fileLimits(env).dailyBytes).run();
