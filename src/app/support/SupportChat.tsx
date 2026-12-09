@@ -321,10 +321,10 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
       </div>
       {askNotice && (
         <div className="asst-modal" role="dialog" aria-modal="true" aria-labelledby="media-notice-title" data-testid="media-notice">
-          <div className="card stack">
+          <div className="card stack sheet-panel">
             <strong id="media-notice-title">{u.sup.media.noticeTitle}</strong>
             <p style={{ margin: 0 }}>{u.sup.media.notice}</p>
-            <div className="row" style={{ gap: 8, justifyContent: "flex-end" }}>
+            <div className="sheet-actions">
               <button type="button" className="btn" onClick={() => askNotice(false)}>{u.sup.media.cancel}</button>
               <button type="button" className="btn btn-primary" onClick={() => askNotice(true)}>{u.sup.media.accept}</button>
             </div>

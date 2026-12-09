@@ -72,7 +72,7 @@ function Guide({ u, kind, onClose }: { u: UI; kind: "ios" | "inapp" | "manual"; 
   useEscape(true, onClose);
   return (
     <div className="install-sheet" role="dialog" aria-modal="true" aria-label={u.installApp} onClick={onClose}>
-      <div className="card stack" onClick={(e) => e.stopPropagation()}>
+      <div className="card stack sheet-panel" onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           <Logo size={48} />
           <strong>{u.installApp}</strong>
@@ -102,7 +102,9 @@ function Guide({ u, kind, onClose }: { u: UI; kind: "ios" | "inapp" | "manual"; 
           </>
         )}
         {kind === "manual" && <p style={{ margin: 0 }}>{u.installManual}</p>}
-        <button className="btn" onClick={onClose}>{u.close}</button>
+        <div className="sheet-actions">
+          <button className="btn" onClick={onClose}>{u.close}</button>
+        </div>
       </div>
     </div>
   );

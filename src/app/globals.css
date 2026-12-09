@@ -846,3 +846,28 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .age-sheet-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; padding: 12px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 .age-sheet { width: 100%; max-width: 420px; margin: 0; }
 @media (min-width: 768px) { .age-sheet-backdrop { align-items: center; } }
+
+/* ═══ #avatar-crop-safe-area (Kelvin 9 ธ.ค. 20:03 · Android ปุ่มนำทาง 3 ปุ่ม: ปุ่มใช้รูปถูกบัง) — คลาสกลางของทุกแผ่นล่าง/ป๊อปอัป ═══
+   .sheet-panel = สูงไม่เกินจอที่เหลือจริง (dvh · fallback vh) เนื้อหาเลื่อนในแผ่น
+   .sheet-actions = แถวปุ่ม (ยกเลิก + ปุ่มหลัก) ติดล่างแผ่นเสมอ (sticky) + เผื่อ safe-area/แถบนำทางของเครื่อง → เห็นและกดได้ทุกจอ
+   --sheet-safe-b = ระยะเผื่อล่าง (env safe-area · test จำลองแถบนำทาง 48px ด้วยการตั้งค่านี้) */
+:root { --sheet-safe-b: env(safe-area-inset-bottom, 0px); }
+.sheet-panel {
+  max-height: calc(100vh - 16px);
+  max-height: min(100%, calc(100dvh - 12px - env(safe-area-inset-top, 0px)));
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.sheet-panel:has(> .sheet-actions) { padding-bottom: 0; }
+.sheet-actions {
+  position: sticky; bottom: 0; z-index: 2; margin-top: auto;
+  display: flex; flex-wrap: wrap-reverse; gap: 8px; justify-content: flex-end;
+  background: var(--card); padding: 10px 0 calc(12px + var(--sheet-safe-b));
+}
+.sheet-actions > .btn { flex: 1 1 120px; min-height: 48px; margin: 0; }
+/* แผ่นที่มี .sheet-actions เผื่อขอบล่างเองแล้ว → พื้นหลังไม่ต้องเผื่อซ้ำ */
+.install-sheet:has(.sheet-actions), .age-sheet-backdrop:has(.sheet-actions) { padding-bottom: 0; }
+.install-sheet > .sheet-panel, .age-sheet.sheet-panel { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.audio-menu-back, .gp-sheet, .install-sheet, .age-sheet-backdrop { padding-top: max(12px, env(safe-area-inset-top, 0px)); }
+/* รูปพรีวิวครอปย่อตามความสูงจอ (แนวนอน/จอเตี้ย) */
+.crop-preview { width: min(240px, 32dvh); height: min(240px, 32dvh); flex: none; }
+@media (min-width: 768px) { .install-sheet > .sheet-panel, .age-sheet.sheet-panel { border-radius: 14px; } }
