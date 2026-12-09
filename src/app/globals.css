@@ -785,7 +785,9 @@ html.wa-mode .wa-toptabs { justify-content: center; }
    "AaiixZ Arena · In development" ซ่อน · ชื่อหน้า = แท็บย่อยใต้หัว (.wa-toptabs) · หน้าย่อยคงแถบ ย้อนกลับ+ชื่อ ใต้หัว
    ห้องแชท/จอสาย = html.arena-nav-hide + arena-top-hide → แถบล่าง+หัว shell ซ่อน ใช้หัวห้องเดิม (ย้อนกลับ+ชื่อ+โทร) · เว็บปกติไม่เปลี่ยน */
 /* #responsive-fix-chat ③: nav.js โหลดหลัง hydrate → จองที่หัว 56px ตั้งแต่เฟรมแรก (CLS) · nav.js/stub ตั้ง --arena-top-h จริงทับ */
-html.wa-mode { --arena-top-h: calc(56px + env(safe-area-inset-top, 0px)); scroll-padding-top: calc(var(--arena-top-h) + 8px); scroll-padding-bottom: calc(var(--arena-nav-h, 0px) + 8px); }
+/* ห้องแชทมือถือ (head script ตั้ง data-arena-room) ไม่จอง: ห้องซ่อนหัว shell เองตอน hydrate */
+html.wa-mode:not([data-arena-room]) { --arena-top-h: calc(56px + env(safe-area-inset-top, 0px)); }
+html.wa-mode { scroll-padding-top: calc(var(--arena-top-h, 0px) + 8px); scroll-padding-bottom: calc(var(--arena-nav-h, 0px) + 8px); }
 html.wa-mode.arena-top-hide { --arena-top-h: 0px; }
 html.wa-mode body { padding-top: var(--arena-top-h, 0px); }
 html.wa-mode.arena-top-hide body { padding-top: 0; }
