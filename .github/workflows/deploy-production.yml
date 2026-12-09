@@ -65,7 +65,13 @@ jobs:
           sleep 20
           echo "### Smoke test https://arena.aaiixz.com" | tee -a "$GITHUB_STEP_SUMMARY"
           # หน้าที่ต้องล็อกอิน: ไม่ล็อกอิน = 307 ไป /login (404 = หน้าหาย) · /sw.js = 200
+          # #68 basePath /chat: ทางเก่า = 308 → /chat/... (แสดงปลายทาง) · ทางจริง /chat/* ตรวจตรง ๆ (ไม่ล็อกอิน = 307 ไป /chat/login · 404/5xx = ⚠️)
           for p in / /login /privacy /terms /guidelines /waitlist /preview-login /api/zones /api/auth/session /api/auth/preview-login /home /friends /friends/add /settings /sw.js; do
-            r=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "https://arena.aaiixz.com$p" || echo ERR)
+            r=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 20 "https://arena.aaiixz.com$p" || echo ERR)
             echo "- $p → $r" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          for p in /chat/login /chat/privacy /chat/terms /chat/guidelines /chat/home /chat/friends /chat/friends/add /chat/settings /chat/share /chat/sw.js /chat/manifest.webmanifest /chat/api/zones /chat/api/auth/session /chat/api/push/key; do
+            r=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "https://arena.aaiixz.com$p" || echo ERR)
+            case "$r" in 2*|3*) m="";; *) m=" ⚠️";; esac
+            echo "- $p → $r$m" | tee -a "$GITHUB_STEP_SUMMARY"
           done

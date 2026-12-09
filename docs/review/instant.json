@@ -1,8 +1,8 @@
 {
-  "before_home_ms": 105,
-  "before_home_slow4g_ms": 1149,
-  "after_home_ms": 75,
-  "after_home_slow4g_ms": 67,
-  "tab_switch_ms": 88,
-  "offline_home_ms": 58
+  "before_home_ms": 139,
+  "before_home_slow4g_ms": 1140,
+  "after_home_ms": 102,
+  "after_home_slow4g_ms": 99,
+  "tab_switch_ms": 97,
+  "offline_home_ms": 161
 }

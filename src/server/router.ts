@@ -47,7 +47,7 @@ import * as Lfg from "./services/lfg";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
 import { addGroupMembers, createGroupDm, groupMembers, leaveGroupDm, removeGroupMember, listMyDms, renameGroupDm, startDm } from "./services/dm";
-import { completeOnboarding, ensureLocale, getMyProfile, setMyLocale, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
+import { completeOnboarding, ensureLocale, getMyProfile, setBirthDate, setMyLocale, getPublicProfile, listZones, updateMyProfile } from "./services/profiles";
 import { adminHideMessage, listMyReports, reviewQueue, reviewReport, submitReport } from "./services/reports";
 import { markRead, unreadRooms } from "./services/rooms";
 import * as S from "./services/servers";
@@ -233,13 +233,14 @@ on("GET", "/api/zones", async (st) => json(await listZones(st.ctx)));
 on("GET", "/api/me", async (st) => json(await getMyProfile(st.ctx)));
 on("POST", "/api/me/onboarding", async (st, req) => {
   const b = await body<Parameters<typeof completeOnboarding>[1]>(req);
-  // ต้องกดยอมรับร่างข้อกำหนด/นโยบาย/แนวปฏิบัติ (บันทึกเวอร์ชัน)
-  if (b.accept_legal !== true) throw new AppError("legal_acceptance_required", 422);
+  // #arena-no-age-step-ก: ไม่มีช่องติ๊กแล้ว — การเข้าใช้ (บรรทัดใต้ปุ่มเข้าสู่ระบบ) = ยืนยันอายุ + ยอมรับ (completeOnboarding บันทึกเวอร์ชันให้)
   const me = await completeOnboarding(st.ctx, b);
   // ภาษา: เคยเลือก (cookie) → Accept-Language → โซน
   const locale = await ensureLocale(st.ctx, { cookie: langCookieValue(req), acceptLanguage: req.headers.get("accept-language") });
   return json({ ...me, locale }, 200, { "Set-Cookie": langCookie(locale, new URL(req.url).origin === shellOrigin(st.ctx.env)) });
 });
+// #arena-age-jit-ก: แผ่นกรอกวันเกิด (ครั้งแรกที่จะใช้ฟีเจอร์ที่ต้องรู้อายุ) · ตั้งได้ครั้งเดียว
+on("POST", "/api/me/birth-date", async (st, req) => json(await setBirthDate(st.ctx, String((await body<{ birth_date?: string }>(req)).birth_date ?? ""))));
 on("PUT", "/api/me/locale", async (st, req) => {
   const locale = await setMyLocale(st.ctx, String((await body<{ locale?: string }>(req)).locale ?? ""));
   return json({ locale }, 200, { "Set-Cookie": langCookie(locale, new URL(req.url).origin === shellOrigin(st.ctx.env)) });
@@ -380,6 +381,14 @@ on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
 });
 // #esport-discordlike PR-A: แจ้งเตือน push
 on("GET", "/api/push", async (st) => json(await Push.pushStatus(st.ctx)));
+// #notify-contract-v2 ข้อ 2: คีย์สาธารณะ VAPID (ค่าสาธารณะ · ไม่ต้องล็อกอิน) ให้ SW ของแอปสมัครก่อนล็อกอินแชท
+on("GET", "/api/push/key", async (_st, _req, _p, env) => {
+  const keys = Push.pushKeys(env);
+  if (!keys) throw notFound();
+  return new Response(JSON.stringify({ publicKey: keys.publicKey }), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" } });
+});
+// #notify-contract-v2 ข้อ 6: push ทดสอบ 1 อันไปเครื่องนี้ (ล็อกอิน + CSRF ตาม mutation ทั่วไป)
+on("POST", "/api/push/test", async (st, req) => json(await Push.sendTestPush(st.ctx, String((await body<{ endpoint: string }>(req)).endpoint ?? ""))));
 on("POST", "/api/push/subscriptions", async (st, req, _p, env) =>
   json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req), Push.pushOrigin(env, req.headers.get("Origin"), allowedOrigin(env, req)))),
 );

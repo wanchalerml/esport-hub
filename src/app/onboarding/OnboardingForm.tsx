@@ -4,21 +4,20 @@ import type { Dict } from "@/i18n/dict";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { withBase } from "@/lib/base-path";
+import { AgeConfirmLine } from "@/components/AgeConfirmLine";
 
 type Props = {
   t: Dict;
   u: UI;
   beta: boolean;
   next: string;
-  hasBirthDate: boolean;
   defaults: { username: string; display_name: string; country_zone: string };
   zones: { code: string; name: string }[];
 };
 
-export function OnboardingForm({ t, u, beta, next, hasBirthDate, defaults, zones }: Props) {
+export function OnboardingForm({ t, u, beta, next, defaults, zones }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -29,11 +28,9 @@ export function OnboardingForm({ t, u, beta, next, hasBirthDate, defaults, zones
       const me = await api<{ account_status: string }>("/chat/api/me/onboarding", {
         method: "POST",
         body: JSON.stringify({
-          birth_date: f.get("birth_date") || null,
           country_zone: f.get("country_zone"),
           username: f.get("username"),
           display_name: f.get("display_name"),
-          accept_legal: f.get("accept_legal") === "on",
           beta_code: f.get("beta_code") || null,
         }),
       });
@@ -46,13 +43,6 @@ export function OnboardingForm({ t, u, beta, next, hasBirthDate, defaults, zones
 
   return (
     <form onSubmit={submit} className="stack">
-      {!hasBirthDate && (
-        <label>
-          {t.birthDate}
-          <input type="date" name="birth_date" required max={today} />
-          <span className="help">{t.birthDateHelp}</span>
-        </label>
-      )}
       <label>
         {t.countryZone}
         <select name="country_zone" defaultValue={defaults.country_zone} required>
@@ -91,15 +81,10 @@ export function OnboardingForm({ t, u, beta, next, hasBirthDate, defaults, zones
         </label>
       )}
       <p className="help">{t.safetyNote}</p>
-      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontWeight: 400 }}>
-        <input type="checkbox" name="accept_legal" required style={{ width: "auto", minHeight: 0, margin: "4px 0 0" }} />
-        <span>
-          {u.acceptLegal} — <a href="/chat/terms" target="_blank">{u.terms}</a> · <a href="/chat/privacy" target="_blank">{u.privacy}</a> ·{" "}
-          <a href="/chat/guidelines" target="_blank">{u.guidelines}</a>
-        </span>
-      </label>
       {error && <p className="err" role="alert">{u.safetyErrors[error] ?? t.errors[error as keyof Dict["errors"]] ?? `${t.errors.generic} (${error})`}</p>}
       <button className="btn btn-primary" disabled={busy}>{t.save}</button>
+      {/* #arena-no-age-step-ก: ไม่ถามวันเกิด/ไม่มีช่องติ๊ก — การเข้าใช้ = ยืนยันอายุ + ยอมรับข้อกำหนด */}
+      <AgeConfirmLine u={u} />
     </form>
   );
 }

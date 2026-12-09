@@ -363,6 +363,16 @@ export async function listChannels(ctx: Ctx, serverId: string) {
   return adult ? rows : rows.filter((c) => c.nsfw !== 1);
 }
 
+/** #arena-age-jit-ก: จำนวนห้อง 18+ ที่ซ่อนอยู่เพราะยังไม่มีวันเกิด (วัยรุ่นที่รู้อายุแล้ว = 0 · ไม่บอกว่ามี) → หน้าเซิร์ฟเวอร์แสดงปุ่มยืนยันอายุ */
+export async function ageLockedChannels(ctx: Ctx, serverId: string): Promise<number> {
+  const uid = requireUser(ctx);
+  await requireServerMember(ctx, serverId);
+  const me = await first<{ birth_date: string | null }>(ctx.db, "SELECT birth_date FROM profiles WHERE id = ?", uid);
+  if (me?.birth_date) return 0;
+  const r = await first<{ n: number }>(ctx.db, "SELECT count(*) AS n FROM channels WHERE server_id = ? AND nsfw = 1", serverId);
+  return r?.n ?? 0;
+}
+
 export async function createChannel(ctx: Ctx, serverId: string, input: { name: string; topic?: string | null }) {
   await requireServerAdmin(ctx, serverId);
   if (!CHANNEL_NAME_RE.test(input.name)) throw invalid("invalid_channel_name");

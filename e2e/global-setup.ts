@@ -17,13 +17,14 @@ async function login(b: Browser, who: string) {
 }
 async function signup(b: Browser, who: string, name: string) {
   const p = await login(b, who);
-  await p.fill("input[name=birth_date]", "1998-04-10");
+  // #arena-no-age-step-ก: ฟอร์มไม่มีวันเกิด/ช่องติ๊กแล้ว (บรรทัดยืนยันอายุใต้ปุ่ม)
   await p.fill("input[name=username]", who);
   const dn = p.locator("input[name=display_name]");
   if (await dn.count()) await dn.fill(name);
-  await p.check("input[name=accept_legal]");
   await p.click("form button.btn-primary");
   await p.waitForURL("**/home");
+  // บัญชีทดสอบส่วนใหญ่เป็นผู้ใหญ่ (เทสต์ DM/ค้นหา/โทร P2P) → ใส่วันเกิดผ่าน API เดิม (ตั้งได้ครั้งเดียว)
+  await api(p, "/chat/api/me/onboarding", { birth_date: "1998-04-10", country_zone: "th", username: who });
   return p;
 }
 function api<T = any>(p: Page, path: string, body?: unknown, method = "POST"): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -93,6 +94,11 @@ export default async function setup() {
   // บัญชีแยกสำหรับเทสเปลี่ยนภาษาบนหัว shell (#arena-top-chat) — เปลี่ยน ui_locale ในโปรไฟล์ ไม่ให้ชนเทสอื่นที่ใช้ nok (คาดหวังภาษาไทย)
   const lg = await signup(b, "e2e_lang", "Lang");
   await lg.context().storageState({ path: `${STATE}/lang.json` });
+  // บัญชีแยกสำหรับลิงก์เชิญ (#arena-invite-autofriend): เจ้าของลิงก์ + คนมีบัญชีอยู่แล้ว (ไม่ชนเพื่อนของ nok/ton)
+  for (const [w, n] of [["e2e_invowner", "Owner"], ["e2e_invold", "Oldie"]] as const) {
+    const x = await signup(b, w, n);
+    await x.context().storageState({ path: `${STATE}/${w.slice(4)}.json` });
+  }
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;

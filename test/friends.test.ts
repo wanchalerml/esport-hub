@@ -68,8 +68,8 @@ describe("เพื่อน: ความปลอดภัยผู้เย�
     const info = await F.friendLinkInfo(ctxOf(adult), link.token);
     expect(info?.relation).toBe("can_request");
     const r = await F.sendFriendRequest(ctxOf(adult), { token: link.token });
-    expect(r.status).toBe("pending");
-    await F.acceptFriendRequest(ctxOf(kid), r.requestId!);
+    expect(r.status).toBe("friends"); // #arena-invite-autofriend: ลิงก์ที่เจ้าของแชร์ = เชิญแล้ว → ตอบรับ = เป็นเพื่อนทันที
+    expect(r.threadId).toBeTruthy();
     expect(await canDm(env.DB, adult, kid, Date.now())).toBe(true);
     const rot = await F.rotateFriendLink(ctxOf(kid));
     expect(rot.token).not.toBe(link.token);
@@ -118,11 +118,41 @@ describe("เพื่อน: บล็อก / ตั้งค่า / กั�
     await F.setFriendPolicy(ctxOf(b), "same_server");
     expect(await F.searchPeople(ctxOf(a), await uname(b))).toEqual([]);
     await expect(F.sendFriendRequest(ctxOf(a), { user_id: b })).rejects.toEqual(code("friend_requests_closed"));
-    expect((await F.sendFriendRequest(ctxOf(a), { token: (await F.myFriendLink(ctxOf(b))).token })).status).toBe("pending");
+    expect((await F.sendFriendRequest(ctxOf(a), { token: (await F.myFriendLink(ctxOf(b))).token })).status).toBe("friends");
     const c = await mkUser();
     await F.setFriendPolicy(ctxOf(c), "nobody");
     await expect(F.sendFriendRequest(ctxOf(a), { token: (await F.myFriendLink(ctxOf(c))).token })).rejects.toEqual(code("friend_requests_closed"));
     await expect(F.setFriendPolicy(ctxOf(c), "friends_of_friends")).rejects.toEqual(code("invalid_policy"));
+  });
+
+  it("#arena-invite-autofriend: ตอบรับลิงก์เชิญ = เพื่อนทันที + DM · ตัวเอง/บล็อก/ลิงก์ปิด กันไว้ · เป็นเพื่อนแล้ว = เปิดแชท · คำขอค้าง = รับ", async () => {
+    const owner = await mkUser();
+    const guest = await mkUser();
+    const token = (await F.myFriendLink(ctxOf(owner))).token;
+    await expect(F.sendFriendRequest(ctxOf(owner), { token })).rejects.toEqual(code("invalid_friend"));
+    const r = await F.sendFriendRequest(ctxOf(guest), { token });
+    expect(r).toMatchObject({ status: "friends" });
+    expect(await canDm(env.DB, guest, owner, Date.now())).toBe(true);
+    const log = await env.DB.prepare("SELECT via, status FROM friend_requests WHERE from_id = ? AND to_id = ?").bind(guest, owner).all<{ via: string; status: string }>();
+    expect(log.results).toEqual([{ via: "link", status: "accepted" }]); // ตรวจย้อนหลังได้ว่าเป็นเพื่อนผ่านลิงก์
+    const again = await F.sendFriendRequest(ctxOf(guest), { token });
+    expect(again).toEqual({ status: "friends", threadId: r.threadId }); // เป็นเพื่อนแล้ว = เปิดแชทเดิม
+    // ส่งคำขอปกติค้างไว้ก่อน แล้วค่อยกดลิงก์ → คำขอนั้นถูกรับ (ไม่ซ้ำ)
+    const o2 = await mkUser();
+    const g2 = await mkUser();
+    const pend = await F.sendFriendRequest(ctxOf(g2), { user_id: o2 });
+    expect(pend.status).toBe("pending");
+    expect((await F.sendFriendRequest(ctxOf(g2), { token: (await F.myFriendLink(ctxOf(o2))).token })).status).toBe("friends");
+    const rows = await env.DB.prepare("SELECT status FROM friend_requests WHERE from_id = ? AND to_id = ?").bind(g2, o2).all<{ status: string }>();
+    expect(rows.results).toEqual([{ status: "accepted" }]);
+    // บล็อกกัน = ไม่ได้ · ลิงก์ปิด = ไม่ได้
+    const o3 = await mkUser();
+    const g3 = await mkUser();
+    const t3 = (await F.myFriendLink(ctxOf(o3))).token;
+    await blockUser(ctxOf(o3), g3);
+    await expect(F.sendFriendRequest(ctxOf(g3), { token: t3 })).rejects.toEqual(code("friend_not_allowed"));
+    await F.setFriendLinkEnabled(ctxOf(o3), false);
+    await expect(F.sendFriendRequest(ctxOf(await mkUser()), { token: t3 })).rejects.toEqual(code("friend_link_invalid"));
   });
 
   it("โควตาคำขอต่อวัน: บัญชีใหม่ 5 · ปกติ 20", async () => {
