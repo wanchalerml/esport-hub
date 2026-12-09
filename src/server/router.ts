@@ -478,14 +478,16 @@ on("GET", "/api/profiles/:id", async (st, req, p) => json(await PS.profileView(s
 // รูปโปรไฟล์ = URL ลับ + cache สาธารณะ (แบบรูปแนบ /m/ → Cloudflare CSAM Scanning Tool สแกนได้)
 on("GET", "/m/a/:token", async (_st, req, p, env) => {
   const cache = typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
-  const hit = cache ? await cache.match(req).catch(() => undefined) : undefined;
+  // cache key รุ่นใหม่ (#chat-avatar-blank: ของเก่าที่ cache ไว้คือไบต์เสีย) · ไม่ขึ้นกับ query ที่ผู้ขอใส่มา
+  const key = new Request(`${new URL(req.url).origin}${new URL(req.url).pathname}?cv=${PS.AVATAR_URL_VERSION}`);
+  const hit = cache ? await cache.match(key).catch(() => undefined) : undefined;
   if (hit) return hit;
   const a = await PS.avatarByToken(env.DB, p.token);
   if (!a) throw notFound();
   const res = new Response(a.data, {
     headers: { "Content-Type": a.mime, "Cache-Control": "public, max-age=86400, immutable", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline", "X-Robots-Tag": "noindex" },
   });
-  if (cache) await cache.put(req, res.clone()).catch(() => {});
+  if (cache) await cache.put(key, res.clone()).catch(() => {});
   return res;
 });
 on("PUT", "/api/me/friend-policy", async (st, req) => (await F.setFriendPolicy(st.ctx, String((await body<{ policy: string }>(req)).policy ?? "")), ok()));

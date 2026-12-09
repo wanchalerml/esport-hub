@@ -161,10 +161,22 @@ export async function uploadAvatar(ctx: Ctx, body: ArrayBuffer) {
   return myProfileSettings(ctx);
 }
 
+/**
+ * URL รูปอัปโหลด · ?v=2 (#chat-avatar-blank): URL เดิมเคยเสิร์ฟไบต์เสียพร้อม cache immutable 1 วัน
+ * → เปลี่ยน URL ให้เบราว์เซอร์/edge ดึงใหม่ (router ใช้ cache key รุ่นใหม่ด้วย)
+ */
+export const AVATAR_URL_VERSION = "2";
+export const avatarPath = (token: string) => withBase(`/m/a/${token}?v=${AVATAR_URL_VERSION}`);
+
 /** เสิร์ฟรูปตาม token (URL ลับ · cache สาธารณะผ่าน Cloudflare = สแกน CSAM แบบเดียวกับรูปแนบ) */
-export async function avatarByToken(db: D1Database, token: string) {
+export async function avatarByToken(db: D1Database, token: string): Promise<{ mime: string; data: Uint8Array<ArrayBuffer> } | null> {
   if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return null;
-  return first<{ mime: string; data: ArrayBuffer }>(db, "SELECT mime, data FROM avatars WHERE token = ?", token);
+  const a = await first<{ mime: string; data: ArrayBuffer | ArrayBufferView | number[] }>(db, "SELECT mime, data FROM avatars WHERE token = ?", token);
+  if (!a) return null;
+  // #chat-avatar-blank: D1 คืน BLOB เป็น number[] (ไม่ใช่ ArrayBuffer) → ห่อเป็นไบต์เสมอ (แบบ support-media)
+  const d = a.data;
+  const data: Uint8Array<ArrayBuffer> = d instanceof ArrayBuffer ? new Uint8Array(d) : ArrayBuffer.isView(d) ? new Uint8Array(d.buffer, d.byteOffset, d.byteLength).slice() : new Uint8Array(d);
+  return { mime: a.mime, data };
 }
 
 export async function deleteAvatar(ctx: Ctx) {
@@ -258,7 +270,7 @@ export async function myProfileSettings(ctx: Ctx) {
     display_name: me.display_name,
     minor,
     google_avatar: me.avatar_url,
-    upload_avatar: avatar ? withBase(`/m/a/${avatar.token}`) : null,
+    upload_avatar: avatar ? avatarPath(avatar.token) : null,
     avatar: avatarOf(p!.avatar_mode, me.avatar_url, avatar?.token ?? null),
     avatar_mode: p!.avatar_mode,
     bio: p!.bio,
@@ -275,7 +287,7 @@ export async function myProfileSettings(ctx: Ctx) {
 }
 
 function avatarOf(mode: string, google: string | null, token: string | null): string | null {
-  if (mode === "upload" && token) return withBase(`/m/a/${token}`);
+  if (mode === "upload" && token) return avatarPath(token);
   if (mode === "google" && google) return google;
   return null;
 }
