@@ -7,6 +7,7 @@ export type PushStatus = {
   enabled: boolean;
   publicKey: string | null;
   devices: number;
+  app_devices: number;
   hide_content: boolean;
   calls: boolean;
   msgs: boolean;

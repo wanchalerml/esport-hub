@@ -456,7 +456,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.setLastPreview({ id, author: userId, text: preview });
     // นับข้อความต่อเกม (#esport-p3): สะสมใน DO แล้วเขียน D1 ครั้งเดียวตอน alarm
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
-    await this.queuePush("msg", userId, null, preview);
+    await this.queuePush("msg", userId, id, preview); // target = id ข้อความ (mid ใน payload · #icon-badge-count-chat)
     // รายการแชทของสมาชิกอัปเดตเองทันที (#esport-realtime) — ไม่รอ push/ไม่ต้องรีเฟรช
     this.ctx.waitUntil(this.notifyChat(userId, now, preview, safeContent).catch(() => {}));
     await this.scheduleFlush();
@@ -1441,9 +1441,12 @@ export class ChatRoom extends DurableObject<Env> {
         title: roomTitle ? `${who} · ${roomTitle}` : who,
         body: j.content ?? "",
         url: roomUrl,
-        urgent: room.startsWith("dm:"),
+        urgent: true, // #notify-contract-v2 ข้อ 4: ข้อความ Urgency high TTL 86400
         ttl: 86400,
         site,
+        mid: j.target ?? undefined,
+        // #icon-badge-count-chat: ห้องนี้นับจำนวนข้อความจริง (SQLite ของ DO) · ห้องอื่นห้องละ 1
+        roomUnread: (uid, since) => this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE created_at > ? AND author_id <> ? AND deleted_at IS NULL", since, uid).toArray()[0]?.n ?? 0,
       }, budget);
     }
   }
