@@ -1,31 +1,15 @@
-"use client";
-import { useState } from "react";
+import { AvatarImg } from "./AvatarImg";
 
 /**
  * รูปโปรไฟล์: มี src (ตาม avatar_mode จาก API) → <img> · ไม่มี/โหลดพลาด → วงกลมตัวอักษรแรก (#chat-buttons-check)
  * src มาจาก API ของเราเท่านั้น (/chat/m/a/… หรือรูป Google ที่ CSP อนุญาต)
+ * ไฟล์นี้ต้องไม่เป็น "use client" (หน้า server เรียก nameOf ได้) — ส่วนที่มี state อยู่ใน AvatarImg
  */
 export function Avatar({ name, size = 32, src }: { name: string | null | undefined; size?: number; src?: string | null }) {
-  const [broken, setBroken] = useState<string | null>(null);
   const s = (name ?? "?").trim() || "?";
-  if (src && broken !== src)
-    return (
-      <img
-        className="avatar-pic"
-        src={src}
-        alt=""
-        aria-hidden
-        width={size}
-        height={size}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        onError={() => setBroken(src)}
-        style={{ width: size, height: size, borderRadius: "50%", objectFit: "cover", flex: "none", background: "var(--line)" }}
-      />
-    );
   let h = 0;
   for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return (
+  const letter = (
     <span
       aria-hidden
       className="avatar-letter"
@@ -46,6 +30,7 @@ export function Avatar({ name, size = 32, src }: { name: string | null | undefin
       {[...s][0]?.toUpperCase()}
     </span>
   );
+  return src ? <AvatarImg src={src} size={size} fallback={letter} /> : letter;
 }
 
 export const nameOf = (p: { display_name?: string | null; username?: string | null } | undefined, fallback = "?") =>
