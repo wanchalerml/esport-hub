@@ -573,6 +573,8 @@ export const u: UI = {
     "float": "Mở bằng trình duyệt",
     "googleNote": "Không đăng nhập Google được trong trình duyệt của app chat — hãy mở bằng trình duyệt, hoặc dùng link email bên dưới"
   },
+  // ───── #icon-refresh-hint-chat ─────
+  iconHint: { title: "Có biểu tượng mới — cài lại để cập nhật", android: "Android: nhấn giữ biểu tượng AaiixZ Arena trên màn hình chính → Gỡ cài đặt/Xóa, rồi mở arena.aaiixz.com trong Chrome → ⋮ → Cài đặt ứng dụng (tin nhắn vẫn nằm trong tài khoản).", ios: "iPhone: nhấn giữ biểu tượng AaiixZ Arena → Xóa ứng dụng, rồi mở arena.aaiixz.com trong Safari → Chia sẻ ↑ → Thêm vào MH chính (tin nhắn vẫn nằm trong tài khoản).", close: "Đóng" },
   // ───── #esport-instant ─────
   newVersion: "Đã có phiên bản mới",
   reloadNow: "Cập nhật ngay",

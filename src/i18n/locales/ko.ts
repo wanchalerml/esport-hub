@@ -575,6 +575,8 @@ export const u: UI = {
     "float": "브라우저에서 열기",
     "googleNote": "채팅 앱 브라우저에서는 Google 로그인이 안 돼요 — 브라우저에서 열거나 아래 이메일 링크를 사용하세요"
   },
+  // ───── #icon-refresh-hint-chat ─────
+  iconHint: { title: "새 아이콘이 있어요 — 다시 설치하면 바뀌어요", android: "Android: 홈 화면의 AaiixZ Arena 아이콘을 길게 눌러 → 제거한 뒤, Chrome에서 arena.aaiixz.com 열기 → ⋮ → 앱 설치 (채팅은 계정에 남아 있어요).", ios: "iPhone: AaiixZ Arena 아이콘을 길게 눌러 → 앱 제거한 뒤, Safari에서 arena.aaiixz.com 열기 → 공유 ↑ → 홈 화면에 추가 (채팅은 계정에 남아 있어요).", close: "닫기" },
   // ───── #esport-instant ─────
   newVersion: "새 버전이 있어요",
   reloadNow: "지금 업데이트",

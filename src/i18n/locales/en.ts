@@ -573,6 +573,8 @@ export const u: UI = {
     "float": "Open in browser",
     "googleNote": "Google sign-in doesn't work inside chat apps' browsers — open in your browser, or use the email link below"
   },
+  // ───── #icon-refresh-hint-chat ─────
+  iconHint: { title: "New app icon — reinstall to update", android: "Android: long-press the AaiixZ Arena icon on your home screen → Uninstall/Remove, then open arena.aaiixz.com in Chrome → ⋮ → Install app (your chats stay in your account).", ios: "iPhone: long-press the AaiixZ Arena icon → Remove App, then open arena.aaiixz.com in Safari → Share ↑ → Add to Home Screen (your chats stay in your account).", close: "Close" },
   // ───── #esport-instant ─────
   newVersion: "A new version is available",
   reloadNow: "Update now",
