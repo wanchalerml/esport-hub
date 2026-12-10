@@ -97,6 +97,30 @@ test("รูปโปรไฟล์ขึ้น: รายชื่อเพื
 
 test("#avatar-fix: รายการแชท (DM = รูปอีกฝ่าย · กลุ่ม = ตัวอักษร) · แชทใหม่ · สร้างกลุ่ม · ภาพ 360/1280", async () => {
   const dmRow = (page: Page) => page.locator(`a.chatrow[href$="/c/${encodeURIComponent(data().avatarDm)}"]`);
+  // bb อัปโหลดรูปที่เห็นชัด (96×96 วงกลมหน้ายิ้ม) แทนรูป 1×1 ของเทสต์ก่อน → ภาพรายงานดูออกว่าเป็นรูปจริง
+  const up = await open("bb", `${BASE}/chat/settings`);
+  const st = await up.page.evaluate(async () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 96;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#1e3a8a";
+    g.fillRect(0, 0, 96, 96);
+    g.fillStyle = "#facc15";
+    g.beginPath();
+    g.arc(48, 48, 34, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#111";
+    for (const x of [36, 60]) g.fillRect(x - 4, 36, 8, 10);
+    g.lineWidth = 5;
+    g.beginPath();
+    g.arc(48, 52, 16, 0.15 * Math.PI, 0.85 * Math.PI);
+    g.stroke();
+    const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/png"));
+    const csrf = document.cookie.match(/(?:^|; )__Host-eh_csrf=([^;]+)/)?.[1] ?? document.cookie.match(/csrf[^=]*=([^;]+)/)?.[1] ?? "";
+    return (await fetch("/chat/api/me/avatar", { method: "POST", headers: { "Content-Type": "image/png", "x-csrf-token": decodeURIComponent(csrf) }, body: blob })).status;
+  });
+  expect(st).toBe(200);
+  await up.ctx.close();
   for (const width of [360, 1280]) {
     const home = await open("ba", `${BASE}/chat/home`, width);
     await expectPic(home.page, `a.chatrow[href$="/c/${encodeURIComponent(data().avatarDm)}"]`);
