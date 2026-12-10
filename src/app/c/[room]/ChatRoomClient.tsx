@@ -564,7 +564,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const PLUS_ROWS: { key: "file" | "library" | "camera" | "audio" | "location" | "sticker"; icon: IconName; label: string; disabled?: boolean; hidden?: boolean }[] = [
     { key: "file", icon: "file-text", label: u.plusRows.file, disabled: !fileOk },
     { key: "library", icon: "image-plus", label: u.plusRows.photos, disabled: busy },
-    { key: "camera", icon: "camera-phone", label: u.plusRows.camera, disabled: busy, hidden: !can.camera },
+    { key: "camera", icon: ATTACH_ICON, label: u.plusRows.camera, disabled: busy, hidden: !can.camera },
     { key: "audio", icon: "file-audio", label: u.plusRows.audio, disabled: !fileOk },
     { key: "location", icon: "map-pin", label: u.plusRows.location, hidden: !can.location },
     { key: "sticker", icon: STICKER_ICON, label: u.plusRows.sticker },
