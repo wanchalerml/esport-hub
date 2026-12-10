@@ -60,6 +60,7 @@ import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
 import * as ClientErrors from "./services/client-errors";
+import * as Report from "./services/report-problem";
 import * as SupportMedia from "./services/support-media";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 import { BASE_PATH, withBase } from "@/lib/base-path";
@@ -743,6 +744,22 @@ on("POST", "/api/health/voice", async (_st, req) => {
 // #client-error-log (+ รูปแบบเดิม #esport-voice-play-bug): error จากเครื่อง → client_errors (ไม่มีเนื้อหา · เพดาน/ชม. · 30 วัน)
 on("POST", "/api/client-errors", async (st, req) => ok({ ok: true, kept: await ClientErrors.recordClientEvent(st.ctx, await body(req), req.headers.get("User-Agent")) }));
 on("GET", "/api/admin/client-errors", async (st) => json(await ClientErrors.clientErrorDaily(st.ctx)));
+// #report-problem: แจ้งปัญหา (ข้อความ + รูปหน้าจอ ≤ 3 + ข้อมูลเครื่องอัตโนมัติ) · multipart/form-data
+on("POST", "/api/report-problem", async (st, req) => {
+  if (Number(req.headers.get("Content-Length") ?? "0") > 1_400_000) throw new AppError("file_too_large", 413);
+  const f = await req.formData().catch(() => null);
+  if (!f) throw invalid("invalid_input");
+  const files = f.getAll("images").filter((x): x is File => typeof x !== "string");
+  const images = await Promise.all(files.map(async (x) => new Uint8Array(await x.arrayBuffer())));
+  const r = await Report.submitReport(st.ctx, { message: String(f.get("message") ?? ""), page: String(f.get("page") ?? ""), app_version: String(f.get("app_version") ?? ""), images }, req.headers.get("User-Agent"));
+  return json(r, 201);
+});
+on("GET", "/api/report-problem/recent-errors", async (st) => json(await Report.recentErrorsOf(st.ctx, requireUser(st.ctx))));
+// แอดมินเท่านั้น · ไม่ cache · nosniff · ไม่ฝังในหน้าอื่น
+on("GET", "/api/admin/feedback/:id/images/:n", async (st, _req, p) => {
+  const img = await Report.reportImage(st.ctx, p.id, Number(p.n));
+  return new Response(img.body, { headers: { "Content-Type": img.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" } });
+});
 on("POST", "/api/feedback", async (st, req) => json({ id: await Safety.submitFeedback(st.ctx, await body(req), req.headers.get("User-Agent")) }, 201));
 on("POST", "/api/waitlist", async (st, req) => (await Safety.joinWaitlist(st.ctx, await body(req)), ok()));
 on("GET", "/api/admin/safety", async (st) => json(await Safety.safetyLists(st.ctx)));

@@ -904,3 +904,16 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .client-errors-table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .client-errors-table th, .client-errors-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .client-errors-table code { font-size: 12px; }
+
+/* #report-problem */
+.report-problem textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); box-sizing: border-box; }
+.report-thumbs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.report-thumb { position: relative; margin: 0; width: 88px; height: 88px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+.report-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.report-thumb button { position: absolute; top: 4px; right: 4px; padding: 2px; min-height: 0; }
+.report-add { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.report-auto { display: flex; flex-direction: column; gap: 2px; }
+.report-auto code { font-size: 12px; }
+.feedback-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.feedback-images { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.feedback-images img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }

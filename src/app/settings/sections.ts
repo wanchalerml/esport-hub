@@ -10,6 +10,7 @@ export const SETTINGS_SECTIONS = [
   { key: "language", icon: "compass", label: "settingsLanguage" },
   { key: "account", icon: "settings", label: "settingsAccount" },
   { key: "safety", icon: "book-open", label: "settingsSafety" },
+  { key: "report", icon: "image-plus", label: "settingsReport" },
 ] as const satisfies readonly { key: string; icon: IconName; label: string }[];
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]["key"];
