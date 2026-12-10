@@ -78,7 +78,10 @@ async function clickAndTime(p: Page) {
         const mo = new MutationObserver(() => badge.getAttribute("data-phase") === "listening" && (mo.disconnect(), done()));
         mo.observe(badge, { attributes: true });
         (document.querySelector('[data-testid="call-stop-answer"]') as HTMLButtonElement).click();
-        if (badge.getAttribute("data-phase") === "listening") (mo.disconnect(), done());
+        if (badge.getAttribute("data-phase") === "listening") {
+          mo.disconnect();
+          done();
+        }
       }),
   );
 }
