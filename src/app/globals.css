@@ -702,6 +702,11 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .asst-call-bar .ibtn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; border: 0; }
 .asst-call-bar .ibtn[aria-pressed="true"] { background: #fff; color: #0A1020; }
 .asst-call-bar .asst-call-end { background: #e53935; }
+/* หยุดตอบ (#kool-stop-answer): ■ + ข้อความ · แตะได้ ≥ 44px · แยกจากปุ่มวางสาย (สีขาว ไม่ใช่แดง) */
+.asst-call-stoprow { min-height: 48px; display: flex; justify-content: center; align-items: center; }
+.asst-call-stop { min-height: 48px; min-width: 44px; padding: 0 20px; border-radius: 24px; border: 0; background: #fff; color: #0A1020; font: inherit; font-weight: 600; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.asst-call-stop-ico { width: 14px; height: 14px; border-radius: 2px; background: currentColor; flex: none; }
+.asst-call-stop-sm { min-height: 44px; padding: 0 16px; background: var(--accent); color: var(--accent-fg, #fff); }
 
 /* ═══ โหมด Arena Super Apps (#arena-wa-mode) — เปิดด้วย ?app=superapp เท่านั้น · ธีม RRevX เดียวกับทั้งเว็บ ═══ */
 /* ธีม: ใช้ธีม RRevX เดียวกับทั้งเว็บ (#arena-theme-rrevx-chat · เดิมส้มมืด) */

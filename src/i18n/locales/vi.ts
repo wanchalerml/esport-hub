@@ -676,6 +676,7 @@ export const u: UI = {
       "start": "Nói bằng giọng",
       "stop": "Dừng chat thoại",
       "listening": "Đang nghe…",
+      "stopAnswer": "Dừng trả lời",
       "transcribing": "Đang nhận lời bạn nói…",
       "thinking": "Đang suy nghĩ…",
       "speaking": "Đang nói…",

@@ -678,6 +678,7 @@ export const u: UI = {
       "start": "음성으로 대화",
       "stop": "음성 대화 중지",
       "listening": "듣는 중…",
+      "stopAnswer": "답변 중지",
       "transcribing": "말씀을 알아듣는 중…",
       "thinking": "생각 중…",
       "speaking": "말하는 중…",
