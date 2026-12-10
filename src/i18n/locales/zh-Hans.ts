@@ -323,6 +323,7 @@ export const u: UI = {
   clientErrorsTitle: "客户端错误（14 天）",
   clientErrorsHelp: "按代码每日统计 · 仅存代码/页面/版本/浏览器/文件类型，无内容 · 30 天后自动删除",
   clientErrorsCols: { day: "日期", area: "类别", code: "代码", count: "次数", users: "人数", browser: "浏览器", mime: "文件类型" },
+  adminUsers: { title: "用户账号", open: "用户账号列表", total: "全部", today: "今日新增", week: "7 天", activeToday: "今日活跃", search: "搜索名称或 @用户名", from: "从", to: "到", apply: "搜索", clear: "清除", firstJoin: "首次使用", lastActive: "最近使用", never: "从未", method: { google: "Google / SSO Super Apps", email: "邮箱" }, lang: "应用语言", teen: "未成年账号", ageUnknown: "年龄未知", empty: "未找到账号", matched: "共 {n} 个账号", page: "第 {p}/{n} 页", prev: "上一页", next: "下一页", timeNote: "泰国时间 (UTC+7)" },
   feedbackTitle: "问题报告 / 反馈",
   markDone: "完成",
   safetyListsTitle: "脏话列表 / 屏蔽域名",

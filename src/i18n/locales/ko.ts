@@ -323,6 +323,7 @@ export const u: UI = {
   clientErrorsTitle: "클라이언트 오류 (14일)",
   clientErrorsHelp: "코드별 일일 집계 · 코드/페이지/버전/브라우저/파일 형식만 저장, 내용 없음 · 30일 후 자동 삭제",
   clientErrorsCols: { day: "날짜", area: "영역", code: "코드", count: "건수", users: "사용자", browser: "브라우저", mime: "파일 형식" },
+  adminUsers: { title: "사용자 계정", open: "사용자 계정 목록", total: "전체", today: "오늘 신규", week: "7일", activeToday: "오늘 활동", search: "이름 또는 @사용자명 검색", from: "시작", to: "끝", apply: "검색", clear: "지우기", firstJoin: "첫 이용", lastActive: "최근 이용", never: "없음", method: { google: "Google / SSO Super Apps", email: "이메일" }, lang: "앱 언어", teen: "미성년 계정", ageUnknown: "나이 모름", empty: "계정이 없습니다", matched: "{n}개 계정", page: "{p}/{n} 페이지", prev: "이전", next: "다음", timeNote: "태국 시간 (UTC+7)" },
   feedbackTitle: "버그 신고 / 의견",
   markDone: "완료",
   safetyListsTitle: "욕설 목록 / 차단 도메인",

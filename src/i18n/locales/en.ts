@@ -321,6 +321,7 @@ export const u: UI = {
   clientErrorsTitle: "Client errors (14 days)",
   clientErrorsHelp: "Daily counts by code · stores only code/page/version/browser/file type, no content · deleted after 30 days",
   clientErrorsCols: { day: "Day", area: "Area", code: "Code", count: "Events", users: "Users", browser: "Browser", mime: "File type" },
+  adminUsers: { title: "User accounts", open: "User account list", total: "Total", today: "New today", week: "7 days", activeToday: "Active today", search: "Search name or @username", from: "From", to: "To", apply: "Search", clear: "Clear", firstJoin: "First joined", lastActive: "Last active", never: "Never", method: { google: "Google / SSO Super Apps", email: "Email" }, lang: "App language", teen: "Minor account", ageUnknown: "Age unknown", empty: "No accounts found", matched: "{n} accounts", page: "Page {p}/{n}", prev: "Previous", next: "Next", timeNote: "Thailand time (UTC+7)" },
   feedbackTitle: "Bug reports / feedback",
   markDone: "Done",
   safetyListsTitle: "Profanity list / blocked domains",

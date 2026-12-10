@@ -322,6 +322,7 @@ export const u = {
   clientErrorsTitle: "error จากเครื่องผู้ใช้ (14 วัน)",
   clientErrorsHelp: "นับรายวันตามรหัส · เก็บแค่รหัส/หน้า/เวอร์ชัน/เบราว์เซอร์/ชนิดไฟล์ ไม่มีเนื้อหา · ลบเองหลัง 30 วัน",
   clientErrorsCols: { day: "วัน", area: "กลุ่ม", code: "รหัส", count: "ครั้ง", users: "คน", browser: "เบราว์เซอร์", mime: "ชนิดไฟล์" },
+  adminUsers: { title: "บัญชีผู้ใช้", open: "รายการบัญชีผู้ใช้", total: "ทั้งหมด", today: "ใหม่วันนี้", week: "7 วัน", activeToday: "ใช้งานวันนี้", search: "ค้นชื่อหรือ @username", from: "ตั้งแต่", to: "ถึง", apply: "ค้นหา", clear: "ล้าง", firstJoin: "เข้าใช้ครั้งแรก", lastActive: "ใช้งานล่าสุด", never: "ยังไม่เคย", method: { google: "Google / SSO Super Apps", email: "อีเมล" }, lang: "ภาษาแอป", teen: "บัญชีเด็ก", ageUnknown: "ไม่ทราบอายุ", empty: "ไม่พบบัญชี", matched: "พบ {n} บัญชี", page: "หน้า {p}/{n}", prev: "ก่อนหน้า", next: "ถัดไป", timeNote: "เวลาไทย (UTC+7)" },
   feedbackTitle: "แจ้งบั๊ก/ความเห็น",
   markDone: "เสร็จแล้ว",
   safetyListsTitle: "รายการคำหยาบ / โดเมนดำ",

@@ -953,3 +953,26 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .client-errors-table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .client-errors-table th, .client-errors-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .client-errors-table code { font-size: 12px; }
+
+/* #admin-user-list */
+.admin-user-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+@media (min-width: 720px) { .admin-user-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.admin-user-stat { margin: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px; }
+.admin-user-stat strong { font-size: 22px; }
+.admin-user-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 8px; }
+.admin-user-filter input[type="search"] { flex: 1 1 100%; min-height: 44px; }
+.admin-user-filter label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; flex: 1 1 130px; }
+.admin-user-filter input[type="date"] { min-height: 44px; }
+.admin-user-filter .btn { min-height: 44px; }
+.admin-user-list { list-style: none; margin: 0; padding: 0; }
+.admin-user { display: flex; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); min-width: 0; }
+.admin-user:last-child { border-bottom: 0; }
+.admin-user-main { flex: 1; min-width: 0; }
+.admin-user-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.admin-user-name strong { overflow-wrap: anywhere; }
+.badge-teen { background: #FDE68A; color: #0A1020; }
+.admin-user-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 6px 0 0; font-size: 13px; }
+@media (min-width: 720px) { .admin-user-meta { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.admin-user-meta dt { color: var(--muted); font-size: 12px; }
+.admin-user-meta dd { margin: 0; overflow-wrap: anywhere; }
+.admin-user-pager { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; }
