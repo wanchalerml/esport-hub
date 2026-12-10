@@ -111,6 +111,8 @@ export interface Env {
   GITHUB_ALERT_TOKEN?: string;
   /** #error-alert: repo ที่เปิด issue (ค่าเริ่มต้น wanchalerml/esport-hub) */
   GITHUB_ALERT_REPO?: string;
+  /** #error-alert-chat-push: Bearer key ของ POST /api/push/alert (Worker secret · ≥ 32 ตัว · ไม่ตั้ง = ปิด) */
+  ALERT_PUSH_KEY?: string;
   /** ล็อกอินทดสอบเฉพาะ preview (workers.dev) — Worker secret · production ปิดเสมอ */
   PREVIEW_LOGIN_SECRET?: string;
   /** ชื่อ header ที่ Transform Rule ใส่ source port ของผู้ใช้ (ไม่ตั้ง = ไม่เก็บ port) */
