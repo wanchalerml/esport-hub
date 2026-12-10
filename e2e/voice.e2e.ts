@@ -15,13 +15,15 @@ const roomPath = (r: string) => `/c/${encodeURIComponent(r)}`;
 let fakeMic: Browser | null = null;
 test.afterAll(async () => fakeMic?.close());
 
-async function open(b: Browser, who: "nok" | "ton" | "mint", path: string, opts: { locale?: string; explained?: boolean; maxMs?: number } = {}) {
+async function open(b: Browser, who: "nok" | "ton" | "mint", path: string, opts: { locale?: string; explained?: boolean; maxMs?: number; onlyMime?: string } = {}) {
   // Firefox ไม่รู้จักสิทธิ์ชื่อ microphone (ไมค์จำลองใช้เฉพาะ Chromium อยู่แล้ว)
   const mic = b.browserType().name() === "chromium" ? ["microphone"] : [];
   const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/${who}.json`, permissions: mic });
   await ctx.addCookies([{ name: "lang", value: opts.locale ?? "th", url: BASE }]);
   await ctx.addInitScript(
-    ({ explained, maxMs }) => {
+    ({ explained, maxMs, onlyMime }) => {
+      // #voice-msg-fail: บังคับชนิดไฟล์ที่ MediaRecorder ใช้ (จำลองเครื่องที่อัด MP4 ได้ เช่น Chrome Android)
+      if (onlyMime && typeof MediaRecorder !== "undefined") MediaRecorder.isTypeSupported = (m: string) => m === onlyMime;
       try {
         if (explained) localStorage.setItem("mic-explained", "1");
       } catch {
@@ -29,7 +31,7 @@ async function open(b: Browser, who: "nok" | "ton" | "mint", path: string, opts:
       }
       if (maxMs) (window as unknown as { __voiceMaxMs: number }).__voiceMaxMs = maxMs;
     },
-    { explained: opts.explained !== false, maxMs: opts.maxMs ?? 0 },
+    { explained: opts.explained !== false, maxMs: opts.maxMs ?? 0, onlyMime: opts.onlyMime ?? "" },
   );
   const page = await ctx.newPage();
   await page.goto(`${BASE}${path}`);
@@ -121,6 +123,27 @@ test.describe("อัด/ส่ง (Chromium + ไมค์จำลอง)", ()
     await s.ctx.close();
     await reader.ctx.close();
   });
+
+  // #voice-msg-fail (Kelvin 13:05 · Android Chrome): ไฟล์ MP4 ของ Chrome มี "vp09" ใน ftyp → เซิร์ฟเวอร์เคยปัดเป็น "ไฟล์ชนิดนี้ส่งไม่ได้"
+  for (const mime of ["audio/mp4", "audio/webm;codecs=opus"]) {
+    test(`อัดเป็น ${mime} (เหมือน Chrome Android / Chrome คอม) → ส่งสำเร็จ ไม่ขึ้น "ไฟล์ชนิดนี้ส่งไม่ได้"`, async () => {
+      const s = await open(fakeMic!, "nok", roomPath(data().dm), { onlyMime: mime });
+      await inRoom(s.page);
+      const before = await bubbles(s.page);
+      const res = s.page.waitForResponse((r) => r.url().includes("/api/files?") && r.url().includes("voice=1") && r.request().method() === "POST");
+      await hold(s.page, 1600);
+      const r = await res;
+      expect(r.status(), await r.text()).toBe(201);
+      expect((await r.json()).key).toMatch(mime.startsWith("audio/mp4") ? /\.m4a$/ : /\.webm$/);
+      await expect.poll(() => bubbles(s.page), { timeout: 8000 }).toBe(before + 1);
+      await expect(s.page.getByText("ไฟล์ชนิดนี้ส่งไม่ได้", { exact: false })).toHaveCount(0);
+      await expect(s.page.locator(".voice-retry, .voice-fail")).toHaveCount(0);
+      const mine = s.page.locator(".msg.mine .voice-bubble").last();
+      await mine.getByRole("button", { name: "เล่น" }).click();
+      await playsForReal(mine);
+      await s.ctx.close();
+    });
+  }
 
   test("เลื่อนซ้าย = ยกเลิก · สั้นกว่า 1 วิ = ไม่ส่ง", async () => {
     const s = await open(fakeMic!, "nok", roomPath(data().dm));
@@ -226,4 +249,40 @@ test("เล่นคลิปได้ทุกชนิดที่เบร�
     expect(element, `${browserName} <audio> ${ext}`).toBe("ok");
   }
   await s.ctx.close();
+});
+
+// #voice-msg-fail: WebKit (Safari) อัดด้วย MediaRecorder จริง (เสียงสังเคราะห์ ไม่ต้องใช้ไมค์) → เซิร์ฟเวอร์รับไฟล์ที่ Safari สร้าง
+test("WebKit: ไฟล์ที่ MediaRecorder ของ Safari อัด → อัปโหลดเป็นข้อความเสียงได้ (201)", async ({ browser, browserName }) => {
+  test.skip(browserName !== "webkit", "ทดสอบไฟล์ของ WebKit");
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", storageState: `${STATE}/nok.json` });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}${roomPath(data().dm)}`);
+  await inRoom(page);
+  const out = await page.evaluate(async (room) => {
+    if (typeof MediaRecorder === "undefined") return { skip: "no MediaRecorder" };
+    const ac = new AudioContext();
+    const osc = ac.createOscillator();
+    const dst = ac.createMediaStreamDestination();
+    osc.connect(dst);
+    osc.start();
+    const mime = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus"].find((m) => MediaRecorder.isTypeSupported(m));
+    if (!mime) return { skip: "no audio mime" };
+    const mr = new MediaRecorder(dst.stream, { mimeType: mime });
+    const chunks: Blob[] = [];
+    mr.ondataavailable = (e) => chunks.push(e.data);
+    mr.start(250);
+    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => { mr.onstop = r; mr.stop(); });
+    osc.stop();
+    const blob = new Blob(chunks);
+    if (!blob.size) return { skip: "empty recording" };
+    const csrf = document.cookie.match(/(?:^|;\s*)__Host-eh_csrf=([^;]+)/)?.[1] ?? "";
+    const r = await fetch(`/chat/api/files?room=${encodeURIComponent(room)}&voice=1&dur=1500&wave=AQID`, { method: "POST", headers: { "Content-Type": "application/octet-stream", "x-csrf-token": decodeURIComponent(csrf) }, body: blob });
+    return { mime, size: blob.size, status: r.status, body: await r.text() };
+  }, data().dm);
+  test.info().annotations.push({ type: "webkit-recorder", description: JSON.stringify({ ...out, body: undefined }) });
+  test.skip("skip" in out, String((out as { skip?: string }).skip));
+  const o = out as { status: number; body: string };
+  expect(o.status, o.body).toBe(201);
+  await ctx.close();
 });
