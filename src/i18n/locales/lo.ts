@@ -513,6 +513,8 @@ export const u: UI = {
   callBack: "ໂທກັບ",
   onlineNow: "ອອນລາຍ",
   lastSeenAgo: "ເຫັນລ່າສຸດ {t}",
+  // #room-header-fit: บรรทัดสถานะหัวห้อง (คำสั้น · ห้ามตัดตัวเลข+หน่วย)
+  roomHead: { min: "{n} ນາທີ", hour: "{n} ຊມ.", day: "{n} ມື້", seen: "ເຫັນ {t}ກ່ອນ", group: "{n} ຄົນ · ອອນລາຍ {m}", online: "ອອນລາຍ {m}", groupInfo: "ຂໍ້ມູນກຸ່ມ" },
   incomingCallFrom: "{name} ກຳລັງໂທຫາທ່ານ",
   openToAnswer: "ຮັບສາຍ",
   // ───── #esport-d1-apac ─────

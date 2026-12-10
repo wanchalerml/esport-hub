@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
@@ -11,10 +11,12 @@ import { withBase } from "@/lib/base-path";
 
 type Member = { id: string; username: string | null; display_name: string | null; avatar_url?: string | null; is_creator: boolean };
 type Friend = { id: string; username: string | null; display_name: string | null; avatar_url?: string | null };
+/** แตะชื่อ/รูปกลุ่มที่หัวห้อง = เปิดรายชื่อสมาชิก (ข้อมูลกลุ่ม · #room-header-fit) */
+export const GROUP_INFO_EVENT = "arena:group-info";
 const nm = (p: { display_name: string | null; username: string | null }) => p.display_name ?? p.username ?? "?";
 
 /** เมนู ⋯ ของกลุ่มสนทนา (#esport-group-chat): สมาชิก · เพิ่มเพื่อน · เปลี่ยนชื่อ · ออก · รายงาน · คนสร้างเอาคนออกได้ */
-export function GroupMenu({ u, threadId, me, pinned, onTogglePin }: { u: UI; threadId: string; me: string; pinned: boolean; onTogglePin: () => Promise<void> }) {
+export function GroupMenu({ u, threadId, me, pinned, onTogglePin, muted, onToggleMute }: { u: UI; threadId: string; me: string; pinned: boolean; onTogglePin: () => Promise<void>; muted?: boolean; onToggleMute?: () => Promise<void> }) {
   const [open, setOpen] = useState<null | "menu" | "members" | "add">(null);
   const [members, setMembers] = useState<{ creator: string; members: Member[] } | null>(null);
   const [friends, setFriends] = useState<Friend[] | null>(null);
@@ -23,6 +25,12 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin }: { u: UI; thr
   const errText = (x: unknown) => u.groupErrors[x instanceof Error ? x.message : ""] ?? u.error;
   useEscape(open !== null, () => setOpen(null));
   const loadMembers = async () => setMembers(await api(`/chat/api/dms/${threadId}/members`));
+  useEffect(() => {
+    const show = () => void loadMembers().then(() => setOpen("members"), () => {});
+    window.addEventListener(GROUP_INFO_EVENT, show);
+    return () => window.removeEventListener(GROUP_INFO_EVENT, show);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [threadId]);
 
   return (
     <span className="menu">
@@ -34,6 +42,12 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin }: { u: UI; thr
           <button role="menuitemcheckbox" aria-checked={pinned} data-testid="room-pin" onClick={async () => (setOpen(null), await onTogglePin())}>
             {pinned ? u.unpinChat : u.pinChat}
           </button>
+          {/* จอแคบ: ปุ่มกระดิ่งหัวห้องซ่อน → ปิดแจ้งเตือนจากเมนูนี้ (.menu-mute · #room-header-fit) */}
+          {onToggleMute && (
+            <button role="menuitemcheckbox" aria-checked={!!muted} className="menu-mute" onClick={async () => (setOpen(null), await onToggleMute())}>
+              {muted ? u.unmuteChat : u.muteChat}
+            </button>
+          )}
           <button
             role="menuitem"
             onClick={async () => {

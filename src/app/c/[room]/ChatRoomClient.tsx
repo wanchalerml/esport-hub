@@ -16,7 +16,8 @@ import type { Message, ServerMsg } from "@/realtime/protocol";
 import type { RoomInfo } from "@/server/services/directory";
 import type { StickerPack } from "@/server/services/stickers";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
-import { GroupMenu } from "./GroupMenu";
+import { GROUP_INFO_EVENT, GroupMenu } from "./GroupMenu";
+import { groupStatus, peerStatus as peerStatusOf, RoomHead, type RoomStatus } from "@/components/RoomHead";
 import { StickerImg, StickerPicker } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
 import dynamic from "next/dynamic";
@@ -87,16 +88,6 @@ async function shrinkImage(file: File): Promise<Blob> {
 }
 
 /** "10 นาทีที่แล้ว" ตามภาษา UI (Intl ไม่ต้อง hardcode ข้อความ) */
-function relTime(at: number, locale: string): string {
-  const diff = Math.round((at - Date.now()) / 1000);
-  const f = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-  const abs = Math.abs(diff);
-  if (abs < 60) return f.format(Math.min(-1, Math.round(diff / 60)), "minute");
-  if (abs < 3600) return f.format(Math.round(diff / 60), "minute");
-  if (abs < 86400) return f.format(Math.round(diff / 3600), "hour");
-  return f.format(Math.round(diff / 86400), "day");
-}
-
 const LINK_RE = /(https?:\/\/[^\s<>"']+)/g;
 const mediaSrc = (key: string, capability: boolean) => (capability ? `/chat/m/${key.split("/").pop()}` : `/chat/api/media/${key}`);
 
@@ -268,7 +259,19 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     const t = setInterval(() => setClock((x) => x + 1), 60_000);
     return () => clearInterval(t);
   }, []);
-  const peerStatus = peerOn ? u.onlineNow : peerSeen ? u.lastSeenAgo.replace("{t}", relTime(peerSeen, locale)) : null;
+  const people0 = info.people.length;
+  // ปิดแจ้งเตือนห้อง (ปุ่มหัวห้อง · จอแคบอยู่ในเมนู ⋯ ทั้ง 1:1 และกลุ่ม · #room-header-fit)
+  const toggleMute = async () => {
+    const next = !muted;
+    setMuted(next);
+    await fetch(`/chat/api/push/mutes/${encodeURIComponent(info.room)}`, { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ muted: next }) });
+  };
+  const headStatus: RoomStatus | null =
+    oneToOne && peer
+      ? peerStatusOf({ ...u.roomHead, onlineNow: u.onlineNow }, peerOn, peerSeen, Date.now())
+      : info.kind === "dm"
+        ? groupStatus(u.roomHead, people0, othersOnline)
+        : { kind: "text", text: info.serverName ? `${info.serverName} · ${u.roomHead.online.replace("{m}", String(othersOnline))}` : u.roomHead.online.replace("{m}", String(othersOnline)), compact: u.roomHead.online.replace("{m}", String(othersOnline)) };
 
   const people = useMemo(() => new Map(info.people.map((p) => [p.id, p])), [info.people]);
   const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s] as const))), [packs]);
@@ -707,22 +710,19 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           <span>{u.fileTypesHelp.replace("{mb}", String(Math.round(info.files.maxBytes / 1024 / 1024))).replace("{days}", String(info.files.ttlDays))}</span>
         </div>
       )}
-      <header className="app-top">
+      <header className="app-top room-top">
         <BackLink href={back} label={u.back} />
         <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
-        <h1 className="app-title">
-          {/* #avatar-same-everywhere: หัวห้อง 1:1 = รูปอีกฝ่ายจากแหล่งเดียวกับรายการแชท/เพื่อน (avatarSql) */}
-          {oneToOne && peer ? (
-            <L href={`/u/${peer.id}`} className="room-peer" style={{ color: "inherit", textDecoration: "none" }}>
-              <Avatar name={info.title} size={32} src={people.get(peer.id)?.avatar_url} seed={peer.id} />
-              <span className="room-peer-name">{info.title}</span>
-            </L>
-          ) : (
-            info.title
-          )}
-          {info.serverName && <span className="help"> · {info.serverName}</span>}
-          {oneToOne && peer && peerStatus && <span className="peer-status">{peerStatus}</span>}
-        </h1>
+        {/* #room-header-fit: รูป + ชื่อ 1 บรรทัด + สถานะไม่ตัด · แตะ = โปรไฟล์ (1:1) / ข้อมูลกลุ่ม · #avatar-same-everywhere: รูปจาก avatarSql */}
+        <RoomHead
+          title={info.title}
+          avatar={info.kind === "dm" ? <Avatar name={info.title} size={36} src={oneToOne && peer ? people.get(peer.id)?.avatar_url : null} seed={oneToOne && peer ? peer.id : info.room} /> : undefined}
+          status={headStatus}
+          href={oneToOne && peer ? `/u/${peer.id}` : undefined}
+          onOpen={info.kind === "dm" && info.isGroup ? () => window.dispatchEvent(new Event(GROUP_INFO_EVENT)) : undefined}
+          openLabel={u.roomHead.groupInfo}
+        />
+        <div className="room-actions">
         {canGroupCall && <IconButton name={PHONE_ICON} label={u.groupCall} variant="accent" onClick={startGroupCall} />}
         {canCall && (
           <>
@@ -754,19 +754,10 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           name={muted ? "bell-off" : "bell"}
           label={muted ? u.unmuteChat : u.muteChat}
           aria-pressed={muted}
-          className={oneToOne ? "hdr-mute" : undefined}
-          onClick={async () => {
-            const next = !muted;
-            setMuted(next);
-            await fetch(`/chat/api/push/mutes/${encodeURIComponent(info.room)}`, { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ muted: next }) });
-          }}
+          className={info.kind === "dm" ? "hdr-mute" : undefined}
+          onClick={toggleMute}
         />
-        {!oneToOne && (
-          <span className="badge">
-            {othersOnline} {u.online}
-          </span>
-        )}
-        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} pinned={chatPinned} onTogglePin={togglePin} />}
+        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} pinned={chatPinned} onTogglePin={togglePin} muted={muted} onToggleMute={toggleMute} />}
         {oneToOne && peer && (
           <span className="menu">
             <IconButton name="ellipsis" label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)} />
@@ -821,6 +812,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             )}
           </span>
         )}
+        </div>
       </header>
       {info.kind === "dm" && !info.isGroup && (
         <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} peerId={peer?.id} sendWs={sendWs} bus={bus} />

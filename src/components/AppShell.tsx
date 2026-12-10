@@ -18,11 +18,14 @@ export async function AppShell({
   wide,
   split,
   titleNode,
+  titleClassName,
   actions,
 }: {
   title: string;
   /** หัวแบบกดได้ (เช่น แตะชื่อผู้ช่วยเพื่อเปลี่ยนชื่อ) — แทน title ในหัว แต่ title ยังใช้เป็นชื่อหน้า */
   titleNode?: React.ReactNode;
+  /** #room-header-fit: หัวแบบห้องแชท (ห้อง AI) */
+  titleClassName?: string;
   /** ปุ่มเพิ่มที่หัว (เช่น วิดีโอคอลกับผู้ช่วย) */
   actions?: React.ReactNode;
   back?: string;
@@ -36,7 +39,7 @@ export async function AppShell({
   void isAdmin;
   return (
     <div className="app">
-      <header className={back ? "app-top has-back" : "app-top"}>
+      <header className={`${back ? "app-top has-back" : "app-top"}${titleClassName?.includes("room-head") ? " room-top" : ""}`}>
         {/* data-arena-logo: โหมด Super Apps → nav.js ของ shell ผูกให้กลับหน้าหลัก app.aaiixz.com (#arena-nav-chat) · เว็บปกติ = /home เหมือนเดิม */}
         {back ? (
           <>
@@ -46,10 +49,11 @@ export async function AppShell({
         ) : (
           <L href="/home" className="brand-sm" data-arena-logo data-testid="arena-logo"><Logo size={30} /></L>
         )}
-        <h1 className="app-title">{titleNode ?? title}</h1>
+        <h1 className={titleClassName ? `app-title ${titleClassName}` : "app-title"}>{titleNode ?? title}</h1>
         {actions}
-        <InstallIcon u={u} />
-        <LangSwitch locale={locale} label={t.language} />
+        {/* หัวแบบห้องแชท (ห้อง AI · #room-header-fit) = เหมือนห้องคน: ไม่มีปุ่มภาษา/ติดตั้ง (อยู่หน้าแรก/ตั้งค่า) */}
+        {!titleClassName?.includes("room-head") && <InstallIcon u={u} />}
+        {!titleClassName?.includes("room-head") && <LangSwitch locale={locale} label={t.language} />}
       </header>
       {/* โหมด Super Apps: แถบล่างเป็นของ shell → แชท · เพื่อน · ตั้งค่า ย้ายมาเป็นแท็บบน (เว็บปกติซ่อนไว้ ใช้แถบล่างเดิม) */}
       {!back && isTop(tab) && <TopTabs u={u} tab={tab} />}

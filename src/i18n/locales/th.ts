@@ -512,6 +512,8 @@ export const u = {
   callBack: "โทรกลับ",
   onlineNow: "ออนไลน์",
   lastSeenAgo: "เห็นล่าสุด {t}",
+  // #room-header-fit: บรรทัดสถานะหัวห้อง (คำสั้น · ห้ามตัดตัวเลข+หน่วย)
+  roomHead: { min: "{n} นาที", hour: "{n} ชม.", day: "{n} วัน", seen: "เห็น {t}ที่แล้ว", group: "{n} คน · ออนไลน์ {m}", online: "ออนไลน์ {m}", groupInfo: "ข้อมูลกลุ่ม" },
   incomingCallFrom: "{name} กำลังโทรหาคุณ",
   openToAnswer: "รับสาย",
   // ───── #esport-d1-apac ─────
