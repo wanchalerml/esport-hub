@@ -40,7 +40,7 @@ export async function previewLogin(ctx: Ctx, req: Request, input: { email?: unkn
   let diff = a.length ^ b.length;
   for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   if (diff !== 0) throw forbidden("preview_login_denied");
-  const userId = await loginWithIdentity(ctx, { provider: "email", email, emailVerified: true });
+  const userId = await loginWithIdentity(ctx, { provider: "email", email, emailVerified: true }, { via: "other" });
   await setupPreviewAccount(ctx, userId, acct);
   await audit({ ...ctx, userId }, "preview_login", { email });
   return userId;

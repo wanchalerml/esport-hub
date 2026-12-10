@@ -1,3 +1,4 @@
+import { recordSignupSource, type SignupVia } from "./signup-source";
 import { assertSignupAllowed } from "../safety/signup-cap";
 import type { Ctx } from "../ctx";
 import { first, run, uuid } from "../db";
@@ -99,6 +100,8 @@ export async function loginWithIdentity(
     name?: string | null;
     avatarUrl?: string | null;
   },
+  /** #admin-user-list-plus: ช่องทาง + next (ลิงก์เชิญ/ref) — ใช้เฉพาะตอนสร้างบัญชีใหม่ */
+  signup?: { via: SignupVia; next?: string | null },
 ): Promise<string> {
   const now = ctx.now();
   if (id.provider !== "email" && id.providerAccountId) {
@@ -131,6 +134,7 @@ export async function loginWithIdentity(
       emailFree && id.emailVerified ? 1 : 0,
       now,
     );
+    await recordSignupSource(ctx, userId, signup?.via ?? id.provider, signup?.next);
   }
   if (id.provider !== "email" && id.providerAccountId) {
     await run(

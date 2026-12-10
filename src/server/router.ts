@@ -149,7 +149,7 @@ on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
     const next = await consumeSsoState(st.ctx, q.get("state"), cookieValue(req, SSO_COOKIE));
     if (q.get("error")) return redirect("/login", [clearSsoCookie()]);
     if (!q.get("code")) throw invalid("sso_invalid");
-    const userId = await finishSso(st.ctx, q.get("code")!, q.get("state")!);
+    const userId = await finishSso(st.ctx, q.get("code")!, q.get("state")!, next);
     await cleanupExpired(st.ctx);
     const res = await afterLogin(st.ctx, userId, next, req);
     res.headers.append("Set-Cookie", clearSsoCookie());

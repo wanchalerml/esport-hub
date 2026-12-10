@@ -37,7 +37,25 @@ test("แอดมินเห็นรายการบัญชี ใหม�
     expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}(?! \d)/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     for (const el of await page.locator(".admin-user-filter input, .admin-user-filter .btn").all()) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // #admin-user-list-plus: กราฟ 30 แท่ง · ชี้แท่งวันนี้ = ตัวเลขวันนั้น · ป้ายช่องทาง 6 อัน กด ≥ 44px
+    const bars = page.locator(".admin-chart-svg g[data-day]");
+    await expect(bars).toHaveCount(30);
+    const last = bars.last();
+    const total = await last.getAttribute("data-total");
+    expect(Number(total)).toBeGreaterThan(0);
+    await bars.first().hover();
+    await last.hover();
+    await expect(page.locator(".admin-chart-head .help")).toContainText(String(total));
+    await expect(page.locator(".admin-src")).toHaveCount(6);
+    for (const el of await page.locator(".admin-src").all()) expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.locator(".admin-user-src").first()).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/users-${w}.png`, fullPage: w === 360 ? false : true });
+    // กรองช่องทางจากป้าย (บัญชี e2e สมัครผ่านลิงก์อีเมล)
+    await page.locator(".admin-src", { hasText: "อีเมล" }).click();
+    await page.waitForURL(/src=email/);
+    expect(await rows.count()).toBeGreaterThan(0);
+    for (const t of await page.locator(".admin-user-src dd").allInnerTexts()) expect(t).toContain("อีเมล");
+    await page.goto(`${BASE}/chat/admin/users`);
     // ค้นหา @username
     await page.locator('.admin-user-filter input[name="q"]').fill("@e2e_nok");
     await page.locator('.admin-user-filter button[type="submit"]').click();
