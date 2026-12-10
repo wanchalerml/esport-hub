@@ -15,6 +15,8 @@ export interface Env {
   USER_HUB: DurableObjectNamespace<UserHub>;
   /** R2 (ไม่บังคับ: ถ้ายังไม่เปิด R2 ฟีเจอร์รูป/สติกเกอร์จะปิด) */
   MEDIA?: R2Bucket;
+  /** #91-r2: R2 private เฉพาะรูปแจ้งปัญหา (aaiixz-arena-reports / aaiixz-arena-reports-preview) · ไม่มี = เก็บใน D1 ≤ 50 MB */
+  REPORTS?: R2Bucket;
   ASSETS?: Fetcher;
   // vars
   SITE_URL?: string;
@@ -103,10 +105,14 @@ export interface Env {
   TRAFFIC_RETENTION_DAYS?: string;
   /** "1" = เบต้าปิด: สมัครต้องมีโค้ดเชิญเบต้า + เฉพาะโซนไทย */
   BETA_MODE?: string;
-  /** เพดานสร้างบัญชีใหม่ต่อ IP ต่อวัน (ค่าเริ่มต้น 10) */
-  SIGNUP_PER_IP_DAY?: string;
   /** อีเมล super admin คั่นด้วย , (ล็อกอินอีเมลนี้ = super admin อัตโนมัติ) */
   SUPER_ADMIN_EMAILS?: string;
+  /** #error-alert: token GitHub (fine-grained · repo นี้ · Issues: read/write เท่านั้น) = Worker secret ที่ Kelvin วางเอง · ไม่มี = แจ้งแค่ web push แอดมิน */
+  GITHUB_ALERT_TOKEN?: string;
+  /** #error-alert: repo ที่เปิด issue (ค่าเริ่มต้น wanchalerml/esport-hub) */
+  GITHUB_ALERT_REPO?: string;
+  /** #error-alert-chat-push: Bearer key ของ POST /api/push/alert (Worker secret · ≥ 32 ตัว · ไม่ตั้ง = ปิด) */
+  ALERT_PUSH_KEY?: string;
   /** ล็อกอินทดสอบเฉพาะ preview (workers.dev) — Worker secret · production ปิดเสมอ */
   PREVIEW_LOGIN_SECRET?: string;
   /** "production" = ปิดของทดสอบทั้งหมด (preview-login) แม้ใส่ secret ผิดที่ · ตั้งใน wrangler env.production */

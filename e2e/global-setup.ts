@@ -1,8 +1,9 @@
 /** ข้อมูลสมมติสำหรับ E2E (DB ว่างใน .e2e/) — ผู้ใช้ 3 คน + เพื่อน + DM + กลุ่ม + เซิร์ฟเวอร์ + แอดมิน + คนยังไม่ onboard */
 import { execFileSync } from "node:child_process";
+import { localSql } from "./local-d1";
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
-import { localSql } from "./local-d1";
 
 const BASE = "https://localhost:8790";
 export const STATE = ".e2e/state";
@@ -43,8 +44,33 @@ function api<T = any>(p: Page, path: string, body?: unknown, method = "POST"): P
   );
 }
 
+/**
+ * #e2e-timing-fix: nav.js ตัวจริงของ shell = ดึงครั้งเดียวต่อรอบ แล้วทุกเทสใช้ไฟล์เดียวกัน (ARENA_NAV_JS)
+ * เดิมแต่ละเทสดึงจาก preview ของ superapp เอง — preview ถูก deploy ทับตาม PR ของ superapp → รอบเดียวกันได้คนละรุ่น
+ * = เทสพังคนละตัวทุกรอบโดยโค้ดแชทไม่เปลี่ยน · ค่าเริ่ม = production (เปลี่ยนเมื่อ superapp ปล่อยจริงเท่านั้น)
+ * ARENA_NAV_URL ตั้งเองได้ (เช่นทดสอบรุ่น preview ก่อนปล่อย) · ARENA_NAV_JS ตั้งไว้แล้ว = ใช้ไฟล์นั้น
+ */
+async function pinRealNav() {
+  if (process.env.ARENA_NAV_JS) return;
+  const url = process.env.ARENA_NAV_URL ?? "https://app.aaiixz.com/_shell/nav.js";
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const js = await r.text();
+    const file = `${STATE}/nav.js`;
+    writeFileSync(file, js);
+    process.env.ARENA_NAV_JS = file;
+    console.log(`[real-nav] ${url} sha256=${createHash("sha256").update(js).digest("hex").slice(0, 12)} bytes=${js.length}`);
+  } catch (e) {
+    console.log(`[real-nav] ${url} ดึงไม่ได้ (${(e as Error).message}) → เทสที่ใช้ nav.js ตัวจริงจะข้าม`);
+    process.env.ARENA_NAV_JS = "";
+    process.env.ARENA_NAV_URL = "about:blank";
+  }
+}
+
 export default async function setup() {
   mkdirSync(STATE, { recursive: true });
+  await pinRealNav();
   const b = await chromium.launch();
   const nok = await signup(b, "e2e_nok", "Nok");
   const ton = await signup(b, "e2e_ton", "Ton");
@@ -115,8 +141,6 @@ export default async function setup() {
   for (const [x, n] of [[ba, "ba"], [bb, "bb"], [bc, "bc"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // #avatar-same-everywhere: เพื่อนของ ba ที่มีรูป Google — gp ไม่เคยเลือกรูปแบบ (avatar_mode_set = 0) · gl กดเลือกตัวอักษรเอง
   // รูป Google มาจาก SSO (ทดสอบใน test/sso.test.ts) → ที่นี่ใส่ avatar_url ตรงใน D1 ของ e2e แทน (เครื่อง/CI เท่านั้น)
-  // บัญชีตั้งต้นเกินเพดานสมัครต่อ IP (30) ได้เมื่อเพิ่มบัญชี → ล้างตัวนับกลางทาง (D1 ของ e2e ในเครื่อง/CI เท่านั้น · ไม่แตะเพดานของเทสต์)
-  localSql("DELETE FROM signup_ips");
   const gp = await signup(b, "e2e_avg", "Gpic");
   const gl = await signup(b, "e2e_avl", "Lchose");
   for (const x of [gp, gl]) await api(x, "/chat/api/friends/requests", { token: baToken });
@@ -186,8 +210,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  // #e2e-account-cleanup: บัญชีตั้งต้นไม่กินโควตาสมัครของเทสต์ — ล้างตัวนับ (D1 ของ e2e เท่านั้น)
-  localSql("DELETE FROM signup_ips");
   writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, avatarGpDm, avatarGlDm, freshDm, composer, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }

@@ -12,14 +12,14 @@ const SHOTS = "docs/review/responsive-chat/after";
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string; group: string; speakerDm: string };
 const room = (r: string) => `/c/${encodeURIComponent(r)}`;
 
-/** nav.js v3 ตัวจริง (superapp #27): ARENA_NAV_JS=<ไฟล์> หรือ preview ของ shell ถ้าเน็ตถึง · ไม่มี = null */
+/** nav.js v3 ตัวจริง (superapp #27): ARENA_NAV_JS (global-setup ดึงครั้งเดียวต่อรอบ · #e2e-timing-fix) · ไม่มี = null */
 let realNav: string | null | undefined;
 async function loadRealNav() {
   if (realNav !== undefined) return realNav;
   try {
     realNav = process.env.ARENA_NAV_JS
       ? readFileSync(process.env.ARENA_NAV_JS, "utf8")
-      : await fetch(process.env.ARENA_NAV_URL ?? "https://arena-superapp-preview.wanchalerml7.workers.dev/_shell/nav.js", { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? r.text() : null));
+      : await fetch(process.env.ARENA_NAV_URL ?? "https://app.aaiixz.com/_shell/nav.js", { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? r.text() : null));
   } catch {
     realNav = null;
   }

@@ -20,6 +20,7 @@ import { PushSettings } from "../PushSettings";
 import { AutoTranslateDefault } from "../AutoTranslateDefault";
 import { ProfileForm } from "../ProfileForm";
 import { SafetySettings } from "../SafetySettings";
+import { ReportProblem } from "../ReportProblem";
 import { SettingsClient } from "../SettingsClient";
 import { SettingsNav } from "../SettingsNav";
 import { isSection, SETTINGS_SECTIONS } from "../sections";
@@ -99,6 +100,8 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
         <SettingsClient u={u} t={t} me={meLite} zones={[]} blocks={[]} reports={reports} show={["reports"]} />
       </>
     );
+  } else if (section === "report") {
+    body = <ReportProblem u={u} />;
   }
 
   return (

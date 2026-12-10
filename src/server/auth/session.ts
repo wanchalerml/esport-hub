@@ -1,4 +1,4 @@
-import { assertSignupAllowed } from "../safety/signup-cap";
+import { recordSignup } from "../safety/signup-cap";
 import type { Ctx } from "../ctx";
 import { first, run, uuid } from "../db";
 import { googlePictureUrl } from "../services/avatar-url";
@@ -123,8 +123,8 @@ export async function loginWithIdentity(
     }
   }
   if (!userId) {
-    // เพดานสร้างบัญชีใหม่ต่อ IP ต่อวัน (#esport-signup-cap) — บัญชีเดิมล็อกอินได้เสมอ
-    await assertSignupAllowed(ctx);
+    // สถิติสมัครต่อ IP (ดูอย่างเดียว ไม่กั้น · #remove-signup-cap)
+    await recordSignup(ctx);
     userId = uuid();
     const emailFree = id.email && !(await first(ctx.db, "SELECT 1 AS x FROM users WHERE email = ?", id.email));
     await run(

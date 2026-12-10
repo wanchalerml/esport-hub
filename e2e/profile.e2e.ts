@@ -13,7 +13,7 @@ for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", {
       await page.goto("/settings");
       // โปรไฟล์อยู่บนสุดของหน้า Settings (#esport-profile-2) · รายการหัวข้ออื่นอยู่ด้านล่าง
       await expect(page.locator("button.avatar-btn")).toBeVisible();
-      await expect(page.locator(".settings-more .settings-link")).toHaveCount(7); // + ผู้ช่วย AI (#esport-ai-assistant)
+      await expect(page.locator(".settings-more .settings-link")).toHaveCount(8); // + ผู้ช่วย AI (#esport-ai-assistant) + แจ้งปัญหา (#report-problem)
       await expect(page.locator(".settings-nav.rail")).toBeVisible({ visible: viewport.width >= 1024 });
       const bio = `bio ${locale} ${size}`;
       await page.fill("textarea[name=bio]", bio);

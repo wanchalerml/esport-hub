@@ -19,8 +19,8 @@ const VIEWS: [number, number][] = [
 ];
 
 type Shell = "404" | "contract" | "v2" | "real";
-/** nav.js v2 ตัวจริงของ Super Apps (#arena-top-retest-chat): ไฟล์ในเครื่อง ARENA_NAV_JS หรือดึงจาก preview (CI) · ไม่ได้ = ข้ามเทสชุดนี้ */
-const REAL_NAV_URL = process.env.ARENA_NAV_URL ?? "https://arena-superapp-preview.wanchalerml7.workers.dev/_shell/nav.js";
+/** nav.js v2 ตัวจริงของ Super Apps (#arena-top-retest-chat): ไฟล์ ARENA_NAV_JS (global-setup ดึงครั้งเดียวต่อรอบ · #e2e-timing-fix) · ไม่ได้ = ข้ามเทสชุดนี้ */
+const REAL_NAV_URL = process.env.ARENA_NAV_URL ?? "https://app.aaiixz.com/_shell/nav.js";
 let realNav: string | null | undefined;
 async function loadRealNav(): Promise<string | null> {
   if (realNav !== undefined) return realNav;

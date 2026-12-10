@@ -15,6 +15,7 @@ import { all, first, run } from "../db";
 import type { Env } from "../env";
 import { AppError, invalid } from "../errors";
 import { allowedEndpoint, sendPush } from "../push/webpush";
+import { safeEqual, sha256 } from "../auth/crypto";
 import type { UI } from "@/i18n/ui";
 import { withBase } from "@/lib/base-path";
 import { navConfig } from "@/lib/shell-nav";
@@ -343,4 +344,64 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
   if (ok.length) stmts.push(env.DB.prepare(`UPDATE push_subscriptions SET last_ok_at = ? WHERE id IN (${ok.map(() => "?").join(",")})`).bind(now, ...ok));
   if (stmts.length) await env.DB.batch(stmts);
   return subs.length;
+}
+
+/**
+ * #error-alert-chat-push: POST /api/push/alert (เซิร์ฟเวอร์ต่อเซิร์ฟเวอร์ · Arena Super Apps DEV)
+ * Authorization: Bearer ALERT_PUSH_KEY (เทียบเวลาคงที่บน sha256) · ส่งทุกเครื่องของแอดมินแชท (app_admins)
+ * Urgency high · ไม่สนการปิดแจ้งเตือนข้อความ/ปิดเสียงห้อง (เป็นแจ้งเตือนระบบ) · 404/410 = ลบ subscription · ≤ PUSH_BUDGET การส่ง/ครั้ง
+ */
+export interface AlertInput {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+}
+export function parseAlert(x: unknown): AlertInput {
+  const o = (x ?? {}) as Record<string, unknown>;
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  if (o.kind !== "alert") throw invalid("invalid_kind");
+  const title = str(o.title, 120);
+  const body = str(o.body, 400);
+  const url = str(o.url, 300) || "/admin";
+  const tag = str(o.tag, 64) || "alert";
+  if (!title) throw invalid("invalid_title");
+  // ลิงก์ในแอปเท่านั้น (path) — กันเปิดเว็บภายนอกจากแจ้งเตือน
+  if (!/^\/(?!\/)[^\s]*$/.test(url)) throw invalid("invalid_url");
+  if (!/^[A-Za-z0-9._:-]+$/.test(tag)) throw invalid("invalid_tag");
+  return { title, body, url, tag };
+}
+export async function alertKeyOk(env: Env, header: string | null): Promise<boolean> {
+  const key = env.ALERT_PUSH_KEY;
+  const m = header?.match(/^Bearer (.+)$/);
+  if (!key || key.length < 32 || !m) return false;
+  // เทียบ hash ความยาวเท่ากันเสมอ = ไม่รั่วความยาว/ตำแหน่งที่ต่าง
+  return safeEqual(await sha256(m[1]), await sha256(key));
+}
+export async function sendAlert(env: Env, a: AlertInput, f: typeof fetch = fetch, now = Date.now()): Promise<{ devices: number; sent: number; removed: number }> {
+  const keys = pushKeys(env);
+  if (!keys) throw new AppError("push_disabled", 503);
+  const subs = await all<{ id: string; endpoint: string; p256dh: string; auth: string; origin: string | null }>(
+    env.DB,
+    "SELECT s.id, s.endpoint, s.p256dh, s.auth, s.origin FROM push_subscriptions s JOIN app_admins a ON a.user_id = s.user_id ORDER BY s.last_ok_at DESC LIMIT ?",
+    PUSH_BUDGET,
+  );
+  const site = env.SITE_URL ? new URL(env.SITE_URL).origin : undefined;
+  const gone: string[] = [];
+  const ok: string[] = [];
+  for (const s of subs) {
+    const payload = { kind: "alert", title: a.title, body: a.body, url: pushUrl(env, s.origin, a.url, site), tag: a.tag, hidden: false };
+    try {
+      const st = await sendPush(f, s, payload, keys, { ttl: 3600, urgency: "high" });
+      if (st === 404 || st === 410) gone.push(s.id);
+      else if (st >= 200 && st < 300) ok.push(s.id);
+    } catch {
+      // push service ล่ม = ข้าม
+    }
+  }
+  const stmts: D1PreparedStatement[] = [];
+  if (gone.length) stmts.push(env.DB.prepare(`DELETE FROM push_subscriptions WHERE id IN (${gone.map(() => "?").join(",")})`).bind(...gone));
+  if (ok.length) stmts.push(env.DB.prepare(`UPDATE push_subscriptions SET last_ok_at = ? WHERE id IN (${ok.map(() => "?").join(",")})`).bind(now, ...ok));
+  if (stmts.length) await env.DB.batch(stmts);
+  return { devices: subs.length, sent: ok.length, removed: gone.length };
 }
