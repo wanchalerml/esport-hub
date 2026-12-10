@@ -678,6 +678,7 @@ export const u: UI = {
       "start": "ລົມດ້ວຍສຽງ",
       "stop": "ຢຸດລົມດ້ວຍສຽງ",
       "listening": "ກຳລັງຟັງ…",
+      "stopAnswer": "ຢຸດຕອບ",
       "transcribing": "ກຳລັງຟັງສິ່ງທີ່ເວົ້າ…",
       "thinking": "ກຳລັງຄິດ…",
       "speaking": "ກຳລັງເວົ້າ…",

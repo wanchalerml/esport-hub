@@ -418,8 +418,11 @@ on("POST", "/api/support/ask", async (st, req) => {
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const w = writable.getWriter();
   const enc = new TextEncoder();
-  const emit = (e: Support.AskEvent) => void w.write(enc.encode(`data: ${JSON.stringify(e)}\n\n`)).catch(() => {});
-  const run = Support.askSupport(st.ctx, input, emit)
+  // ผู้ใช้กด "หยุดตอบ"/ปิดการเชื่อมต่อ (#kool-stop-answer) = เขียนไม่ได้ → ยกเลิกคำตอบที่กำลังสร้าง (ไม่เสียค่า token ต่อ)
+  const stop = new AbortController();
+  req.signal?.addEventListener?.("abort", () => stop.abort(), { once: true });
+  const emit = (e: Support.AskEvent) => void w.write(enc.encode(`data: ${JSON.stringify(e)}\n\n`)).catch(() => stop.abort());
+  const run = Support.askSupport(st.ctx, input, emit, stop.signal)
     .catch((e: unknown) => emit({ t: "error", code: e instanceof AppError ? e.code : "server_error" }))
     .finally(() => void w.close().catch(() => {}));
   void run;

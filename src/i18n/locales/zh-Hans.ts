@@ -678,6 +678,7 @@ export const u: UI = {
       "start": "语音对话",
       "stop": "停止语音对话",
       "listening": "正在听…",
+      "stopAnswer": "停止回答",
       "transcribing": "正在识别你说的话…",
       "thinking": "正在思考…",
       "speaking": "正在说话…",

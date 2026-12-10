@@ -205,22 +205,43 @@ export async function streamBrain(
   onText: (chunk: string) => void,
   f: typeof fetch = fetch,
   onSearch?: () => void,
+  signal?: AbortSignal,
 ): Promise<{ text: string; usage: Usage; stop: string | null; sources: Source[]; searchError: string | null }> {
-  const res = await f("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01", "user-agent": "aaiixz-arena-ai-admin/1" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok || !res.body) throw new BrainError(`http_${res.status}`);
   const usage = emptyUsage();
   let text = "";
   let stop: string | null = null;
   const sources: Source[] = [];
   let searchError: string | null = null;
+  // ผู้ใช้กด "หยุดตอบ" (#kool-stop-answer): ตัดสตรีมทันที (Anthropic หยุดสร้างต่อเมื่อปิดการเชื่อมต่อ) · คืนส่วนที่ได้ + ค่า token โดยประมาณ
+  const aborted = () => ({ text, usage: { ...usage, output_tokens: Math.max(usage.output_tokens, estimateTokens(text)) }, stop: "aborted", sources, searchError });
+  if (signal?.aborted) return aborted();
+  let res: Response;
+  try {
+    res = await f("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01", "user-agent": "aaiixz-arena-ai-admin/1" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (e) {
+    if (signal?.aborted) return aborted();
+    throw e;
+  }
+  if (!res.ok || !res.body) throw new BrainError(`http_${res.status}`);
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const onAbort = () => void reader.cancel().catch(() => {});
+  signal?.addEventListener("abort", onAbort, { once: true });
   let buf = "";
   for (;;) {
-    const { done, value } = await reader.read();
+    let chunk: ReadableStreamReadResult<string>;
+    try {
+      chunk = await reader.read();
+    } catch (e) {
+      if (signal?.aborted) return aborted();
+      throw e;
+    }
+    if (signal?.aborted) return aborted();
+    const { done, value } = chunk;
     if (done) break;
     buf += value;
     let i: number;
@@ -259,6 +280,7 @@ export async function streamBrain(
       } else if (ev.type === "error") throw new BrainError(ev.error?.type ?? "stream_error");
     }
   }
+  signal?.removeEventListener("abort", onAbort);
   return { text, usage, stop, sources, searchError };
 }
 function pickUsage(u: Partial<Usage> & { server_tool_use?: { web_search_requests?: number } }): Partial<Usage> {
