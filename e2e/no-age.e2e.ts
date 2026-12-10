@@ -61,6 +61,11 @@ test("#arena-age-jit-ก: คนใหม่ (ไม่มีวันเกิ�
   await page.click("form button.btn-primary");
   await page.waitForURL("**/chat/home");
   await page.goto(`${BASE}/chat/friends/add`);
+  // #e2e-flaky-fix: ช่องค้นเป็น controlled input — พิมพ์ก่อน React hydrate = ค่าหาย ไม่ยิงค้นหา → รอให้ React ผูก handler ก่อน
+  await page.waitForFunction(() => {
+    const el = document.querySelector("input.search");
+    return !!el && Object.keys(el).some((k) => k.startsWith("__reactProps"));
+  });
   await page.locator("input.search").fill("e2e_to");
   const sheet = page.getByTestId("age-sheet");
   await expect(sheet).toBeVisible();
