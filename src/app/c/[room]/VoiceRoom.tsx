@@ -16,6 +16,7 @@ import { Icon, IconButton } from "@/components/Icon";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { attachOutput, startOutput } from "@/lib/audio-output";
 import { VIDEO_ICON } from "@/lib/icon-style";
+import { errorCode, reportClientError } from "@/lib/client-errors";
 
 const STATS_EVERY_MS = 5 * 60_000;
 
@@ -67,6 +68,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
   const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const showErr = (e: unknown) => {
     const c = e instanceof Error ? e.message : "error";
+    reportClientError({ area: "call", code: `group:${errorCode(c, "error")}` });
     setErr(u.callErrors[c] ?? `${u.error} (${c})`);
   };
   /** ต่อคิว negotiation ทีละงาน (กัน SDP ชนกัน) */
