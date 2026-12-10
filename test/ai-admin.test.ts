@@ -195,6 +195,16 @@ describe("#esport-ai-general: เรื่องทั่วไป + ค้น�
     expect(p).toContain("answer helpfully and fully from your own knowledge");
     expect(p).toContain("[HANDOFF]");
   });
+  it("#kool-smarter: ไม่รู้ให้ค้น · เดาคำที่ถอดเสียงผิด · ไทยใช้ ผม/ครับ · ตอบยาวได้เมื่อเป็นคำถามความรู้", () => {
+    const p = systemPrompt(DEFAULT_PERSONA, "th");
+    expect(p).toContain("research it rather than guessing");
+    expect(p).toContain("speech-to-text");
+    expect(p).toContain("ผม/ครับ");
+    expect(p).toContain("up to about 8 sentences");
+    const body = buildRequest({ persona: DEFAULT_PERSONA, lang: "th", history: [], kb: [], question: "x", userHash: "h", search: { available: true, teen: false } }).body as unknown as { messages: { content: unknown }[]; max_tokens: number };
+    expect(JSON.stringify(body.messages.at(-1))).toContain("do not know or are not confident");
+    expect(body.max_tokens).toBe(700);
+  });
   it("คำถามทั่วไป → AI ตอบเอง ไม่ส่งแอดมิน ไม่ค้น", async () => {
     const uid = await user();
     const r = await ask(sEnv(), uid, "เมืองหลวงของญี่ปุ่นคืออะไร");
@@ -235,10 +245,12 @@ describe("#esport-ai-general: เรื่องทั่วไป + ค้น�
     for (let i = 0; i < 5; i++) expect((await ask(sEnv(), uid, `ราคาทองวันนี้ ${i}`)).evs.some((x) => x.t === "searching")).toBe(true);
     expect((await ask(sEnv(), uid, "ราคาทองวันนี้ อีกครั้ง")).evs.some((x) => x.t === "searching")).toBe(false);
   });
-  it("tool: max_uses 1 · ตัดเว็บพนัน/ผู้ใหญ่/ละเมิดลิขสิทธิ์ · วัยรุ่นตัดเพิ่ม · ไม่มีสิทธิ์ค้น = ไม่ส่ง tool", () => {
+  it("tool: max_uses ≤ 2 (ไม่เกินโควตาที่เหลือ) · ตัดเว็บพนัน/ผู้ใหญ่/ละเมิดลิขสิทธิ์ · วัยรุ่นตัดเพิ่ม · ไม่มีสิทธิ์ค้น = ไม่ส่ง tool", () => {
     const base = { persona: DEFAULT_PERSONA, lang: "th", history: [], kb: [], question: "อากาศ", userHash: "h" };
     const adult = buildRequest({ ...base, search: { available: true, teen: false } }).body as unknown as { tools: { max_uses: number; blocked_domains: string[] }[] };
-    expect(adult.tools[0].max_uses).toBe(1);
+    expect(adult.tools[0].max_uses).toBe(2);
+    const last = buildRequest({ ...base, search: { available: true, teen: false, left: 1 } }).body as unknown as { tools: { max_uses: number }[] };
+    expect(last.tools[0].max_uses).toBe(1);
     expect(adult.tools[0].blocked_domains).toEqual(expect.arrayContaining(["pornhub.com", "bet365.com", "thepiratebay.org"]));
     const teen = buildRequest({ ...base, search: { available: true, teen: true } }).body as unknown as { tools: { blocked_domains: string[] }[] };
     expect(teen.tools[0].blocked_domains).toContain("tinder.com");

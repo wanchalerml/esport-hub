@@ -103,8 +103,6 @@ export interface Env {
   TRAFFIC_RETENTION_DAYS?: string;
   /** "1" = เบต้าปิด: สมัครต้องมีโค้ดเชิญเบต้า + เฉพาะโซนไทย */
   BETA_MODE?: string;
-  /** เพดานสร้างบัญชีใหม่ต่อ IP ต่อวัน (ค่าเริ่มต้น 10) */
-  SIGNUP_PER_IP_DAY?: string;
   /** อีเมล super admin คั่นด้วย , (ล็อกอินอีเมลนี้ = super admin อัตโนมัติ) */
   SUPER_ADMIN_EMAILS?: string;
   /** #error-alert: token GitHub (fine-grained · repo นี้ · Issues: read/write เท่านั้น) = Worker secret ที่ Kelvin วางเอง · ไม่มี = แจ้งแค่ web push แอดมิน */
