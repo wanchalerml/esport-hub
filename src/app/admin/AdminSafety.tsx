@@ -7,7 +7,7 @@ import type { ClientErrorDay } from "@/server/services/client-errors";
 
 interface Props {
   u: UI;
-  feedback: { id: string; kind: string; message: string; page: string | null; author: string | null; created_at: number }[];
+  feedback: { id: string; kind: string; message: string; page: string | null; author: string | null; created_at: number; app_version?: string | null; browser?: string | null; os?: string | null; recent_errors?: string | null; images?: number }[];
   errors: { day: string; key: string; count: number; last_message: string | null }[];
   clientErrors: ClientErrorDay[];
   lists: { words: { word: string; lang: string }[]; domains: { domain: string; reason: string | null }[] };
@@ -15,6 +15,15 @@ interface Props {
   waitlist: { total: number };
   betaMode: boolean;
   isSuper: boolean;
+}
+
+function recentErrors(j: string | null | undefined): { area: string; code: string }[] {
+  try {
+    const v = JSON.parse(j ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
 }
 
 /** เครื่องมือแอดมินระบบ (#esport-safety): แจ้งบั๊ก, error, รายการคำ/โดเมน, โค้ดเบต้า, ข้อมูลจราจร */
@@ -33,7 +42,24 @@ export function AdminSafety({ u, feedback, errors, clientErrors, lists, codes, w
             <span className="grow" style={{ whiteSpace: "normal" }}>
               {f.message}
               <br />
-              <span className="help">{f.author} · {f.page} · {new Date(f.created_at).toLocaleString()}</span>
+              <span className="help feedback-meta">
+                <span>{f.author} · {f.page} · {new Date(f.created_at).toLocaleString()}</span>
+                {(f.app_version || f.browser || f.os) && <span>{[f.app_version, f.browser, f.os].filter(Boolean).join(" · ")}</span>}
+              </span>
+              {recentErrors(f.recent_errors).length > 0 && (
+                <span className="help" data-testid="feedback-errors">
+                  {u.reportProblem.adminErrors}: {recentErrors(f.recent_errors).map((e) => `${e.area}:${e.code}`).join(", ")}
+                </span>
+              )}
+              {!!f.images && (
+                <span className="feedback-images" aria-label={u.reportProblem.adminImages}>
+                  {Array.from({ length: f.images }, (_, i) => (
+                    <a key={i} href={`/chat/api/admin/feedback/${f.id}/images/${i + 1}`} target="_blank" rel="noopener noreferrer">
+                      <img src={`/chat/api/admin/feedback/${f.id}/images/${i + 1}`} alt={`${u.reportProblem.adminImages} ${i + 1}`} loading="lazy" />
+                    </a>
+                  ))}
+                </span>
+              )}
             </span>
             <button className="btn-sm" onClick={async () => (await api(`/chat/api/admin/feedback/${f.id}/done`, { method: "POST" }), reload())}>{u.markDone}</button>
           </div>

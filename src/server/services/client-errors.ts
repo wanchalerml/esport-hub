@@ -12,6 +12,7 @@ import { invalid } from "../errors";
 import { sha256 } from "../auth/crypto";
 import { utcDay } from "../usage";
 import { CLIENT_ERROR_CODES, deviceGroup, recordServerError } from "./safety-admin";
+import { maybeAlert } from "./client-error-alert";
 
 export const CLIENT_ERROR_AREAS = ["voice", "voice_play", "file", "image", "message", "call", "js", "other"] as const;
 export type ClientErrorArea = (typeof CLIENT_ERROR_AREAS)[number];
@@ -163,6 +164,8 @@ export async function recordClientEvent(ctx: Ctx, input: ClientErrorInput, ua: s
     cleanSrc(input.src),
     hash,
   );
+  // #error-alert: รหัสเดียวกัน > 5 ครั้ง/10 นาที → GitHub issue + push แอดมิน (ล้มเหลว = ไม่กระทบการบันทึก)
+  await maybeAlert(ctx, area, code).catch((e) => console.warn("error-alert failed", e instanceof Error ? e.message : e));
   return true;
 }
 

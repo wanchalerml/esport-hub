@@ -32,3 +32,9 @@ DEV_EMAIL_ECHO=1
 # ล็อกอินเดียวผ่าน shell (#arena-sso-routes · docs/sso-contract.md) — ไม่ตั้ง = /api/auth/sso/* ตอบ 404
 # SSO_SHARED_KEY=<ค่าเดียวกับ shell ≥32 ไบต์>   SSO_SHARED_KEY_PREV=<key ช่วงหมุน>
 # SHELL_ORIGIN=https://app.aaiixz.com   SHELL_ORIGINS=https://app.aaiixz.com
+
+# #error-alert: GitHub issue เมื่อ error รหัสเดียวกัน > 5 ครั้ง/10 นาที (ไม่ใส่ = แจ้งแค่ web push แอดมิน)
+# GITHUB_ALERT_TOKEN=   (production: Secret ใน dashboard · fine-grained token เฉพาะ repo นี้ สิทธิ์ Issues: Read and write)
+# GITHUB_ALERT_REPO=wanchalerml/esport-hub
+# #error-alert-chat-push: key ที่ Arena Super Apps ใช้เรียก POST /chat/api/push/alert (Worker secret ≥ 32 ตัว · ไม่ตั้ง = ปิด)
+# ALERT_PUSH_KEY=
