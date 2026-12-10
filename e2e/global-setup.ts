@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
+import { localSql } from "./local-d1";
 
 const BASE = "https://localhost:8790";
 export const STATE = ".e2e/state";
@@ -171,6 +172,8 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
+  // #e2e-account-cleanup: บัญชีตั้งต้นไม่กินโควตาสมัครของเทสต์ — ล้างตัวนับ (D1 ของ e2e เท่านั้น)
+  localSql("DELETE FROM signup_ips");
   writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }
