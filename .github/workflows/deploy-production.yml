@@ -60,13 +60,22 @@ jobs:
             printf '%s' "$out" | grep -q "\"$k\"" && echo "- $k ✅" || echo "- $k ❌ ไม่มี" 
           done | tee -a "$GITHUB_STEP_SUMMARY"
           printf '%s' "$out" | grep -q '"D1_READONLY"' && echo "- ⚠️ D1_READONLY ค้าง" | tee -a "$GITHUB_STEP_SUMMARY" || echo "- D1_READONLY ไม่ค้าง ✅" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Smoke test
+      - name: ล็อกอินทดสอบต้องปิดบน production (#preview-test-account)
         run: |
           sleep 20
+          : > /tmp/preview-login-off.txt
+          for spec in "GET /chat/preview-login" "GET /chat/api/auth/preview-login" "POST /chat/api/auth/preview-login"; do
+            m=${spec%% *}; p=${spec#* }
+            r=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 -X "$m" -H "Origin: https://arena.aaiixz.com" -H "Content-Type: application/json" $([ "$m" = POST ] && echo --data '{"email":"arena-tester-a@preview.invalid","secret":"x"}') "https://arena.aaiixz.com$p" || echo ERR)
+            [ "$r" = 404 ] && echo "- $spec → 404 ✅" || echo "- $spec → $r ❌ ต้องเป็น 404"
+          done | tee /tmp/preview-login-off.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          ! grep -q "❌" /tmp/preview-login-off.txt
+      - name: Smoke test
+        run: |
           echo "### Smoke test https://arena.aaiixz.com" | tee -a "$GITHUB_STEP_SUMMARY"
           # หน้าที่ต้องล็อกอิน: ไม่ล็อกอิน = 307 ไป /login (404 = หน้าหาย) · /sw.js = 200
           # #68 basePath /chat: ทางเก่า = 308 → /chat/... (แสดงปลายทาง) · ทางจริง /chat/* ตรวจตรง ๆ (ไม่ล็อกอิน = 307 ไป /chat/login · 404/5xx = ⚠️)
-          for p in / /login /privacy /terms /guidelines /waitlist /preview-login /api/zones /api/auth/session /api/auth/preview-login /home /friends /friends/add /settings /sw.js; do
+          for p in / /login /privacy /terms /guidelines /waitlist /api/zones /api/auth/session /home /friends /friends/add /settings /sw.js; do
             r=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 20 "https://arena.aaiixz.com$p" || echo ERR)
             echo "- $p → $r" | tee -a "$GITHUB_STEP_SUMMARY"
           done

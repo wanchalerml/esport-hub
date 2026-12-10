@@ -58,6 +58,7 @@
       "triggers": { "crons": ["17 * * * *"] },
       "vars": {
         "SITE_URL": "https://arena.aaiixz.com",
+        "ARENA_ENV": "production",
         "MIN_AGE": "13",
         "PARENTAL_CONSENT_TH_UNDER20": "1",
         "EMAIL_FROM": "AaiixZ Arena <login@arena.aaiixz.com>",

@@ -26,6 +26,7 @@ import {
   ATTACHMENT_MIME,
   MAX_FALLBACK_BYTES,
   type CallCard,
+  type GeoPoint,
   type CallSignal,
   type ClientMsg,
   type Message,
@@ -100,6 +101,17 @@ interface Row {
   [k: string]: SqlStorageValue;
 }
 
+/** ตรวจ + ปัดพิกัด 5 ตำแหน่ง · ความแม่นเป็นเมตรจำนวนเต็ม (1–100 กม.) */
+export function cleanLocation(l: unknown): GeoPoint {
+  const o = (l ?? {}) as Record<string, unknown>;
+  const lat = Number(o.lat);
+  const lng = Number(o.lng);
+  const acc = Number(o.acc);
+  if (typeof o.lat !== "number" || typeof o.lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) throw new Error("invalid_location");
+  const r5 = (n: number) => Math.round(n * 1e5) / 1e5;
+  return { lat: r5(lat), lng: r5(lng), acc: Math.min(100_000, Math.max(1, Math.round(Number.isFinite(acc) ? acc : 0))) };
+}
+
 export class ChatRoom extends DurableObject<Env> {
   private sql: SqlStorage;
   private rate = new Map<string, number[]>();
@@ -144,6 +156,10 @@ export class ChatRoom extends DurableObject<Env> {
     if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "call")) {
       this.sql.exec("ALTER TABLE messages ADD COLUMN call TEXT");
     }
+    // แชร์ตำแหน่ง (#chat-composer-plus): JSON {lat,lng,acc} · เก็บในข้อความเท่านั้น
+    if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "location")) {
+      this.sql.exec("ALTER TABLE messages ADD COLUMN location TEXT");
+    }
     // heartbeat: ตอบ ping โดยไม่ปลุก DO (ไม่กินโควตา request ของ Free) · เวลาล่าสุดอ่านได้จาก getWebSocketAutoResponseTimestamp
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
   }
@@ -178,6 +194,7 @@ export class ChatRoom extends DurableObject<Env> {
       deleted_at: r.deleted_at,
       created_at: r.created_at,
       ...(r.call ? { call: JSON.parse(String(r.call)) as CallCard } : {}),
+      ...(r.location ? { location: hidden ? null : (JSON.parse(String(r.location)) as GeoPoint) } : {}),
     };
   }
 
@@ -373,7 +390,7 @@ export class ChatRoom extends DurableObject<Env> {
   async sendMessage(
     room: string,
     userId: string,
-    input: { nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null },
+    input: { nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null },
   ): Promise<Message> {
     this.ensureRoom(room);
     const access = await this.authorize(userId);
@@ -402,15 +419,17 @@ export class ChatRoom extends DurableObject<Env> {
       if (!Object.values(ATTACHMENT_MIME).includes(ext)) throw new Error("invalid_attachment");
     }
     if (input.sticker_id && !(await isPublishedSticker(this.env.DB, input.sticker_id))) throw new Error("invalid_sticker");
-    if (!content && attachments.length === 0 && !input.sticker_id) throw new Error("empty_message");
+    const location = input.location == null ? null : cleanLocation(input.location);
+    if (location && (attachments.length || input.sticker_id)) throw new Error("invalid_location");
+    if (!content && attachments.length === 0 && !input.sticker_id && !location) throw new Error("empty_message");
     const safeContent = content ? await this.screen(content, access.profanityFilter !== false) : null;
     if (input.reply_to && !this.row(input.reply_to)) throw new Error("invalid_reply");
 
     const id = crypto.randomUUID();
     const now = Date.now();
     this.sql.exec(
-      `INSERT INTO messages (id, author_id, content, attachments, sticker_id, reply_to, nonce, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO messages (id, author_id, content, attachments, sticker_id, reply_to, nonce, created_at, location)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       userId,
       safeContent,
@@ -419,6 +438,7 @@ export class ChatRoom extends DurableObject<Env> {
       input.reply_to ?? null,
       input.nonce ?? null,
       now,
+      location ? JSON.stringify(location) : null,
     );
     const m = this.toMessage(this.row(id)!);
     this.broadcast({ t: "message", message: m });
@@ -433,7 +453,9 @@ export class ChatRoom extends DurableObject<Env> {
     };
     const preview = safeContent
       ? safeContent.replace(/\s+/g, " ").slice(0, 80)
-      : voiceDur
+      : location
+        ? "📍"
+        : voiceDur
         ? `🎤 ${clock(voiceDur)}`
         : fileName
           ? `📎 ${fileName.slice(0, 60)}`
@@ -459,7 +481,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (!r || r.author_id !== userId) throw new Error("forbidden");
     if (r.deleted_at !== null) throw new Error("message_deleted");
     const c = content?.trim();
-    if (!c && JSON.parse(r.attachments).length === 0 && !r.sticker_id) throw new Error("empty_message");
+    if (!c && JSON.parse(r.attachments).length === 0 && !r.sticker_id && !r.location) throw new Error("empty_message");
     if (c && c.length > MAX_CONTENT) throw new Error("content_too_long");
     this.sql.exec("DELETE FROM translations WHERE message_id = ?", id);
     this.sql.exec("UPDATE messages SET content = ?, edited_at = ? WHERE id = ?", c ? await this.screen(c, access.profanityFilter !== false) : null, Date.now(), id);
@@ -652,7 +674,7 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** ข้อความของผู้ใช้ในห้องนี้ (ส่งออกข้อมูลตาม PDPA · ผู้เรียกตรวจสิทธิ์แล้ว) */
-  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
+  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
     return this.sql
       .exec<Row>("SELECT * FROM messages WHERE author_id = ? ORDER BY seq LIMIT 5000", userId)
       .toArray()
@@ -663,6 +685,7 @@ export class ChatRoom extends DurableObject<Env> {
         // ไฟล์ของเรา (#esport-files): ชื่อ/ขนาด/อายุ + ลิงก์ดาวน์โหลด (ล็อกอินแล้วเปิดได้จนหมดอายุ)
         files: this.fileMetas(JSON.parse(r.attachments) as string[]).map((f) => ({ ...f, download: f.gone ? null : withBase(`/api/files/${f.key}`) })),
         sticker_id: r.sticker_id,
+        location: r.location ? String(r.location) : null,
         created_at: r.created_at,
         edited_at: r.edited_at,
         deleted_at: r.deleted_at,
