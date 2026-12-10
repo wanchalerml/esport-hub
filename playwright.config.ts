@@ -6,6 +6,12 @@ import { defineConfig, devices } from "@playwright/test";
  * HTTPS (ใบรับรองชั่วคราวของ wrangler): cookie `__Host-`/Secure ใช้ได้ทุกเบราว์เซอร์ (WebKit ไม่ยอม Secure บน http://localhost)
  */
 const PORT = 8790;
+/**
+ * #e2e-flaky-fix: เพดานสมัครต่อ IP ของเซิร์ฟเวอร์ e2e (ทุกบัญชีมาจาก 127.0.0.1)
+ * ใช้จริง: global-setup 26 + เทสต์สมัครใหม่ (invite 3 + no-age 3 + บัญชีทดสอบ preview 2) + retry ได้อีก 1 รอบ ≈ 42
+ * เดิม 30 = ชนเพดานกลางทาง → เบราว์เซอร์ที่รันท้าย (Firefox) ได้ signup_ip_limit · ตัวเพดานเองตรวจใน unit test (signup-cap)
+ */
+const SIGNUP_BUDGET = 100;
 export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.e2e.ts",
@@ -24,7 +30,7 @@ export default defineConfig({
     { name: "budget", grep: /@budget/, dependencies: ["chromium", "webkit", "firefox"], use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
-    command: `rm -rf .e2e && mkdir -p .e2e && node scripts/wrangler-local.mjs && npx wrangler d1 migrations apply esport-hub --local --config wrangler.local.jsonc --persist-to .e2e/d1 && npx wrangler dev --config wrangler.local.jsonc --port ${PORT} --persist-to .e2e/d1 --local-protocol https --var DEV_EMAIL_ECHO:1 --var AI_MOCK:1 --var SFU_MOCK:1 --var AI_ADMIN_ENABLED:1 --var AI_SEARCH_ENABLED:1 --var SIGNUP_PER_IP_DAY:40 --var SSO_SHARED_KEY:e2e-dummy-key-not-a-secret-0123456789abcdef --var ROOT_API:0`,
+    command: `rm -rf .e2e && mkdir -p .e2e && node scripts/wrangler-local.mjs && npx wrangler d1 migrations apply esport-hub --local --config wrangler.local.jsonc --persist-to .e2e/d1 && npx wrangler dev --config wrangler.local.jsonc --port ${PORT} --persist-to .e2e/d1 --local-protocol https --var DEV_EMAIL_ECHO:1 --var AI_MOCK:1 --var SFU_MOCK:1 --var AI_ADMIN_ENABLED:1 --var AI_SEARCH_ENABLED:1 --var SIGNUP_PER_IP_DAY:${SIGNUP_BUDGET} --var SSO_SHARED_KEY:e2e-dummy-key-not-a-secret-0123456789abcdef --var PREVIEW_LOGIN_SECRET:e2e-preview-login-dummy-not-a-secret --var ROOT_API:0`,
     url: `https://localhost:${PORT}/chat/login`,
     ignoreHTTPSErrors: true,
     timeout: 180_000,

@@ -109,6 +109,8 @@ export interface Env {
   SUPER_ADMIN_EMAILS?: string;
   /** ล็อกอินทดสอบเฉพาะ preview (workers.dev) — Worker secret · production ปิดเสมอ */
   PREVIEW_LOGIN_SECRET?: string;
+  /** "production" = ปิดของทดสอบทั้งหมด (preview-login) แม้ใส่ secret ผิดที่ · ตั้งใน wrangler env.production */
+  ARENA_ENV?: string;
   /** ชื่อ header ที่ Transform Rule ใส่ source port ของผู้ใช้ (ไม่ตั้ง = ไม่เก็บ port) */
   TRAFFIC_PORT_HEADER?: string;
   /** "1" = รูปแนบใช้ URL สุ่มที่ cache ได้ (ให้ CSAM Scanning Tool สแกน) — ดู docs/gate-b-checklist.md */

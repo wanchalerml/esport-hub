@@ -2,12 +2,13 @@
 import { expect, test } from "@playwright/test";
 
 const STATE = ".e2e/state";
-test.describe.configure({ mode: "serial" }); // ผู้ใช้เดียวกัน (เกมโปรด) → ทีละข้อ
+test.describe.configure({ mode: "serial" }); // ผู้ใช้เดียวกันในเบราว์เซอร์เดียว (เกมโปรด) → ทีละข้อ
+// #e2e-flaky-fix: บัญชีแยกต่อเบราว์เซอร์ (gp-<browser>) — เดิมใช้ nok ร่วมกัน 3 เบราว์เซอร์พร้อมกัน → อีกเบราว์เซอร์ล้าง/เพิ่มชิประหว่าง Chromium โหลดหน้าใหม่
 
 for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", { width: 1366, height: 768 }]] as const) {
   for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
     test(`ตัวเลือกเกม ${size} ${locale}`, async ({ browser, browserName }) => {
-      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport, storageState: `${STATE}/nok.json` });
+      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport, storageState: `${STATE}/gp-${browserName}.json` });
       await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
       const page = await ctx.newPage();
       await page.goto("/settings/games");
@@ -39,8 +40,7 @@ for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", {
       await expect(panel).toHaveCount(0);
       await expect(fav.locator(".gp-chip")).toHaveCount(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      // บันทึกแล้ว (โหลดใหม่ยังอยู่) — ทำเฉพาะ Chromium: ทุกเบราว์เซอร์ใช้ผู้ใช้ทดสอบคนเดียวกันพร้อมกัน
-      if (browserName !== "chromium") return void (await ctx.close());
+      // บันทึกแล้ว (โหลดใหม่ยังอยู่) — ทุกเบราว์เซอร์ (บัญชีของตัวเอง)
       await page.waitForLoadState("networkidle");
       await page.reload();
       await expect(page.locator(".gp").nth(1).locator(".gp-chip")).toHaveCount(2);

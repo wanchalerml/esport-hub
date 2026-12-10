@@ -144,6 +144,11 @@ export default async function setup() {
     await api(pins[i], "/chat/api/servers", { name: `Pin server ${br}`, country_zone: "th", is_discoverable: false });
     await pins[i].context().storageState({ path: `${STATE}/pin-${br}.json` });
   }
+  // #e2e-flaky-fix: ตัวเลือกเกม — บัญชีแยกต่อเบราว์เซอร์ (เกมโปรดเป็นของบัญชี · 3 เบราว์เซอร์รันพร้อมกัน)
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const g = await signup(b, `e2e_gp_${br.slice(0, 2)}`, `GP ${br}`);
+    await g.context().storageState({ path: `${STATE}/gp-${br}.json` });
+  }
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
