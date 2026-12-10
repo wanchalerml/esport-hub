@@ -18,14 +18,14 @@ const VIEWS: [number, number][] = [
   [844, 390], [768, 1024], [1024, 1366], [1280, 800], [1920, 1080],
 ];
 
-/** nav.js v2 ตัวจริง (ไฟล์ ARENA_NAV_JS หรือดึงจาก preview) — ไม่ได้ = ข้ามเทสที่ใช้ */
+/** nav.js v2 ตัวจริง (ไฟล์ ARENA_NAV_JS · global-setup ดึงครั้งเดียวต่อรอบ · #e2e-timing-fix) — ไม่ได้ = ข้ามเทสที่ใช้ */
 let realNav: string | null | undefined;
 async function loadRealNav(): Promise<string | null> {
   if (realNav !== undefined) return realNav;
   try {
     realNav = process.env.ARENA_NAV_JS
       ? readFileSync(process.env.ARENA_NAV_JS, "utf8")
-      : await fetch(process.env.ARENA_NAV_URL ?? "https://arena-superapp-preview.wanchalerml7.workers.dev/_shell/nav.js", { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? r.text() : null));
+      : await fetch(process.env.ARENA_NAV_URL ?? "https://app.aaiixz.com/_shell/nav.js", { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? r.text() : null));
   } catch {
     realNav = null;
   }
