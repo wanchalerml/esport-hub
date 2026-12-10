@@ -7,15 +7,16 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const PORT = 8790;
 /**
- * #e2e-flaky-fix: เพดานสมัครต่อ IP ของเซิร์ฟเวอร์ e2e (ทุกบัญชีมาจาก 127.0.0.1)
- * ใช้จริง: global-setup 26 + เทสต์สมัครใหม่ (invite 3 + no-age 3 + บัญชีทดสอบ preview 2) + retry ได้อีก 1 รอบ ≈ 42
- * เดิม 30 = ชนเพดานกลางทาง → เบราว์เซอร์ที่รันท้าย (Firefox) ได้ signup_ip_limit · ตัวเพดานเองตรวจใน unit test (signup-cap)
+ * #e2e-flaky-fix + #e2e-account-cleanup: เพดานสมัครต่อ IP ของเซิร์ฟเวอร์ e2e (ทุกบัญชีมาจาก 127.0.0.1)
+ * global-setup ล้างตัวนับหลังสร้างบัญชีตั้งต้น → เทสต์เริ่มจาก 0 · ใช้จริงในเทสต์ ≈ 8 (invite 3 + no-age 3 + preview 2) × retry 1 = 16
+ * จึงคงเพดานเท่าของจริงฝั่งผ่อนปรน (30) ได้ · global-teardown ลบบัญชีทดสอบ + ตัวนับทุกรอบ
  */
-const SIGNUP_BUDGET = 100;
+const SIGNUP_BUDGET = 30;
 export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.e2e.ts",
   globalSetup: "./e2e/global-setup.ts",
+  globalTeardown: "./e2e/global-teardown.ts", // #e2e-account-cleanup: ลบบัญชีทดสอบ + ล้างตัวนับสมัคร (D1 ของ e2e เท่านั้น)
   fullyParallel: true,
   workers: process.env.CI ? 4 : 2,
   retries: process.env.CI ? 1 : 0,
