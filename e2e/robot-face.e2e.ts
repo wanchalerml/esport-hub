@@ -90,18 +90,21 @@ for (const [label, w, h, who] of [["384", 384, 830, "ton"], ["desktop", 1280, 90
   });
 }
 
-test("คุยสด 384: หัวใหญ่ขึ้นและติดบนจอ · ตา listen → think → talk ตามสถานะ", async () => {
+// #ai-composer-same: คุยสดอยู่ที่ปุ่มคุยหัวห้อง (หน้าโทร) อย่างเดียว — ช่องพิมพ์ไม่มีโหมดคุยสดแล้ว
+test("คุยสด 384 (ปุ่มหัวห้อง): หัวหุ่นในหน้าโทรเต็มจอ · ตา listen → think → talk ตามสถานะ", async () => {
   const { ctx, page } = await open(384, 830);
-  await page.locator('[data-testid="voice-toggle"]').click();
-  const face = page.locator('[data-testid="support-face"]');
-  await expect(face).toHaveAttribute("data-voice", "true");
+  await page.locator('[data-testid="asst-call"]').click();
+  const face = page.locator('[data-testid="asst-call-screen"]');
   await expect(face.locator('.robot[data-eye="listen"]')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/voice-listen-384.png` });
   await expect(face.locator('.robot[data-eye="think"]')).toBeVisible({ timeout: 10_000 });
   await expect(face.locator('.robot[data-eye="talk"], .robot[data-eye="happy"], .robot[data-eye="heart"]')).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: `${SHOTS}/voice-talk-384.png` });
-  await faceOnScreen(page, 150);
-  await page.locator('[data-testid="voice-toggle"]').click();
+  const box = (await face.locator(".robot-face").boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(830);
+  expect(box.height).toBeGreaterThanOrEqual(150);
+  await page.locator('[data-testid="call-end"]').click();
   await ctx.close();
 });
 

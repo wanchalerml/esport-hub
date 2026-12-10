@@ -27,8 +27,9 @@ import type { ComposerAction } from "@/server/services/composer";
 // ห้องเสียง (WebRTC/SFU) โหลดเมื่อเปิดใช้เท่านั้น (#esport-speed) — DM/แชทปกติไม่ต้องโหลดโค้ดนี้
 const VoiceRoom = dynamic(() => import("./VoiceRoom").then((m) => m.VoiceRoom), { ssr: false });
 import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/Icon";
+import { ComposerBar, useComposerCan, type PlusRow } from "@/components/ComposerBar";
 import { BackLink } from "@/components/BackLink";
-import { ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
+import { ATTACH_ICON, PHONE_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { errorCode, reportClientError } from "@/lib/client-errors";
 
 const PAGE = 50;
@@ -187,20 +188,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const cameraInput = useRef<HTMLInputElement | null>(null);
   const [attachMenu, setAttachMenu] = useState(false);
   // #chat-composer-plus: ปุ่ม + รวมทุกอย่าง (แผ่นล่าง) + 2 ปุ่มใช้บ่อย (ลำดับคงที่ตลอดที่เปิดห้อง)
-  const [plusOpen, setPlusOpen] = useState(false);
-  const plusMenu = useRef<HTMLDivElement | null>(null);
-  // #84-plus-menu: เครื่องไม่มีกล้อง (คอมส่วนใหญ่) / ไม่มี geolocation = ซ่อนแถวนั้น
-  const [can, setCan] = useState<{ camera: boolean; location: boolean }>({ camera: true, location: true });
-  useEffect(() => {
-    const location = typeof navigator !== "undefined" && "geolocation" in navigator;
-    const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
-    setCan({ camera: coarse, location });
-    if (coarse || !navigator.mediaDevices?.enumerateDevices) return;
-    navigator.mediaDevices
-      .enumerateDevices()
-      .then((d) => setCan((c) => ({ ...c, camera: d.some((x) => x.kind === "videoinput") })))
-      .catch(() => {});
-  }, []);
+  const can = useComposerCan();
   const [locOpen, setLocOpen] = useState(false);
   const [quick] = useState<ComposerAction[]>(() => (quickInit?.length ? quickInit.slice(0, 2) : ["camera", "sticker"]));
   const [upload, setUpload] = useState<Upload | null>(null);
@@ -439,7 +427,6 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       if (e.key !== "Escape") return;
       setMenu(false);
       setPicker(false);
-      setPlusOpen(false);
       setSelected(null);
     };
     window.addEventListener("keydown", onKey);
@@ -472,13 +459,6 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   }, [text]);
 
   /** คอม (เมาส์/คีย์บอร์ด): Enter ส่ง · Shift+Enter ขึ้นบรรทัด · จอสัมผัส: Enter ขึ้นบรรทัด กดปุ่มส่ง · ไม่ส่งระหว่างพิมพ์ IME */
-  function onComposerKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-    if (!window.matchMedia("(pointer: fine)").matches) return;
-    e.preventDefault();
-    e.currentTarget.form?.requestSubmit();
-  }
-
   /** ส่งแบบ optimistic (#esport-realtime): ขึ้นทันที → ยืนยันเมื่อ server ตอบ · ไม่ได้คำตอบ 10 วิ/ถูกปฏิเสธ = ส่งไม่สำเร็จ แตะเพื่อส่งใหม่ */
   function sendOptimistic(content: string, nonce = crypto.randomUUID()) {
     const ok = ws.current?.readyState === WebSocket.OPEN && synced.current;
@@ -558,7 +538,6 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
 
   /** #chat-composer-plus: ทำงานของปุ่ม (จากแผ่น + หรือปุ่มใช้บ่อย) + นับว่าใช้ (ต่อบัญชี · ไม่รอผล) */
   function doAction(a: ComposerAction | "library" | "audio") {
-    setPlusOpen(false);
     const counted: ComposerAction = a === "library" ? "camera" : a === "audio" ? "file" : a;
     void fetch("/chat/api/composer/usage", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ action: counted }) }).catch(() => {});
     if (a === "camera") cameraInput.current?.click();
@@ -578,7 +557,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   };
 
   /** #84-plus-menu: แถวเมนู + (เฉพาะที่มีจริง · เครื่องไม่รองรับ = ซ่อน) */
-  const PLUS_ROWS: { key: "file" | "library" | "camera" | "audio" | "location" | "sticker"; icon: IconName; label: string; disabled?: boolean; hidden?: boolean }[] = [
+  const PLUS_ROWS: PlusRow[] = [
     { key: "file", icon: "file-text", label: u.plusRows.file, disabled: !fileOk },
     { key: "library", icon: "image-plus", label: u.plusRows.photos, disabled: busy },
     { key: "camera", icon: ATTACH_ICON, label: u.plusRows.camera, disabled: busy, hidden: !can.camera },
@@ -586,39 +565,6 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     { key: "location", icon: "map-pin", label: u.plusRows.location, hidden: !can.location },
     { key: "sticker", icon: STICKER_ICON, label: u.plusRows.sticker },
   ];
-  const plusRows = PLUS_ROWS.filter((r) => !r.hidden);
-  function closePlus() {
-    setPlusOpen(false);
-    document.querySelector<HTMLButtonElement>(".composer [data-testid=plus-btn]")?.focus();
-  }
-  // เปิดแล้วโฟกัสแถวแรกที่กดได้ · คลิกข้างนอก = ปิด
-  useEffect(() => {
-    if (!plusOpen) return;
-    plusMenu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (plusMenu.current?.contains(t) || (t instanceof Element && t.closest(".composer [data-testid=plus-btn]"))) return;
-      setPlusOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
-  }, [plusOpen]);
-  function plusKeys(e: React.KeyboardEvent<HTMLDivElement>) {
-    const items = Array.from(plusMenu.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
-    const i = items.indexOf(document.activeElement as HTMLButtonElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const n = items.length;
-      if (n) items[(i + (e.key === "ArrowDown" ? 1 : n - 1) + n) % n].focus();
-    } else if (e.key === "Home" || e.key === "End") {
-      e.preventDefault();
-      items[e.key === "Home" ? 0 : items.length - 1]?.focus();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      closePlus();
-    } else if (e.key === "Tab") setPlusOpen(false);
-  }
 
   /** ไฟล์ทั่วไป (#esport-files): ตรวจขนาดก่อน · อัปโหลดมี progress/ยกเลิก · server ตรวจชนิดจริงอีกชั้น */
   async function attachDoc(file: File) {
@@ -1022,28 +968,6 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 </button>
               </div>
             )}
-            {plusOpen && (
-              <div className="plus-menu" role="menu" aria-label={u.plusTitle} data-testid="plus-sheet" ref={plusMenu} onKeyDown={plusKeys}>
-                {plusRows.map((r) => (
-                  <button
-                    key={r.key}
-                    type="button"
-                    role="menuitem"
-                    tabIndex={-1}
-                    className="plus-row"
-                    data-testid={`plus-${r.key}`}
-                    disabled={r.disabled}
-                    title={(r.key === "file" || r.key === "audio") && !info.files.allowed ? u.filesDisabledHere : undefined}
-                    onClick={() => doAction(r.key)}
-                  >
-                    <span className={`plus-ico plus-ico-${r.key}`} aria-hidden="true">
-                      <Icon name={r.icon} size={20} />
-                    </span>
-                    <span className="plus-label">{r.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
             {locOpen && (
               <LocationSheet
                 u={u}
@@ -1055,81 +979,73 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 }}
               />
             )}
-            <form onSubmit={send} className={text.trim() ? "is-typing" : undefined}>
-              <IconButton name="plus" label={u.plusMenu} aria-haspopup="menu" aria-expanded={plusOpen} className="plus-btn" data-testid="plus-btn" onClick={() => (setAttachMenu(false), setPlusOpen((x) => !x))} />
-              {quick.map((a) => {
-                const q = QUICK[a];
-                return (
-                  <IconButton
-                    key={a}
-                    name={q.icon}
-                    label={q.label}
-                    className="quick-btn"
-                    data-testid={q.testid}
-                    data-quick={a}
-                    disabled={q.disabled}
-                    aria-expanded={q.expanded}
-                    aria-haspopup={a === "camera" ? "menu" : undefined}
-                    onClick={q.onClick}
-                  />
-                );
-              })}
-              <input
-                ref={docInput}
-                type="file"
-                accept={FILE_ACCEPT}
-                hidden
-                data-testid="file-input"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void attachDoc(f);
-                }}
-              />
-              <input
-                ref={audioInput}
-                type="file"
-                accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a"
-                hidden
-                data-testid="audio-input"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void attachDoc(f);
-                }}
-              />
-              <input
-                ref={fileInput}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                hidden
-                data-testid="image-input"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void attach(f);
-                }}
-              />
-              <input
-                ref={cameraInput}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                hidden
-                data-testid="camera-input"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void attach(f);
-                }}
-              />
-              <textarea ref={input} rows={1} value={text} onChange={(e) => onType(e.target.value)} onKeyDown={onComposerKey} placeholder={placeholder} maxLength={4000} aria-label={placeholder} enterKeyHint="send" />
-              {text.trim() ? (
-                <IconButton name={SEND_ICON} label={sendText} variant="accent" type="submit" />
-              ) : (
-                <VoiceRecorder u={u} disabled={!!voiceSending} onClip={(c) => void sendVoice(c)} onError={setStatus} />
-              )}
-            </form>
+            <input
+              ref={docInput}
+              type="file"
+              accept={FILE_ACCEPT}
+              hidden
+              data-testid="file-input"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void attachDoc(f);
+              }}
+            />
+            <input
+              ref={audioInput}
+              type="file"
+              accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a"
+              hidden
+              data-testid="audio-input"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void attachDoc(f);
+              }}
+            />
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              hidden
+              data-testid="image-input"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void attach(f);
+              }}
+            />
+            <input
+              ref={cameraInput}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              hidden
+              data-testid="camera-input"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) void attach(f);
+              }}
+            />
+            <ComposerBar
+              plusLabel={u.plusMenu}
+              plusTitle={u.plusTitle}
+              rows={PLUS_ROWS}
+              onRow={doAction}
+              rowTitle={(r) => ((r.key === "file" || r.key === "audio") && !info.files.allowed ? u.filesDisabledHere : undefined)}
+              onPlusToggle={() => setAttachMenu(false)}
+              quick={quick.map((a) => ({ key: a, ...QUICK[a], haspopup: a === "camera" }))}
+              text={text}
+              onText={onType}
+              placeholder={placeholder}
+              maxLength={4000}
+              sendLabel={sendText}
+              canSend={!!text.trim()}
+              inputRef={input}
+              onSubmit={send}
+              mic={<VoiceRecorder u={u} disabled={!!voiceSending} onClip={(c) => void sendVoice(c)} onError={setStatus} />}
+            />
           </>
         )}
       </div>

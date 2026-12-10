@@ -619,6 +619,7 @@ export const u: UI = {
     "humanSent": "Đã chuyển cho admin",
     "admin": "Admin",
     "placeholder": "Nhập câu hỏi…",
+    "plusMenu": "Thêm: tài liệu, ảnh, máy ảnh, tệp âm thanh",
     "noticeTitle": "Trước khi bắt đầu",
     "accept": "Đã hiểu, bắt đầu chat",
     "aiOff": "AI hiện đang tắt — câu hỏi của bạn sẽ được chuyển cho admin",
@@ -654,7 +655,9 @@ export const u: UI = {
         "minor_camera_off": "Tài khoản dưới 18 tuổi: ảnh camera không được gửi cho AI",
         "media_failed": "Không gửi được tệp. Vui lòng thử lại.",
         "camera_denied": "Không dùng được camera — hãy cho phép trong trình duyệt rồi thử lại",
-        "call_daily_limit": "Bạn đã dùng hết thời gian gọi video với trợ lý hôm nay"
+        "call_daily_limit": "Bạn đã dùng hết thời gian gọi video với trợ lý hôm nay",
+        "audio_too_long": "Âm thanh quá dài hoặc quá lớn — gửi cho trợ lý tối đa 30 giây",
+        "voice_empty": "Không nghe thấy lời nói trong âm thanh này. Hãy thử lại"
       }
     },
     "call": {

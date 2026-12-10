@@ -128,6 +128,11 @@ export default async function setup() {
     composer[br] = `channel:${(await api(x, `/chat/api/servers/${srv.id}/channels`, null, "GET"))[0].id}`;
     await x.context().storageState({ path: `${STATE}/cp-${br}.json` });
   }
+  // #ai-composer-same: บัญชีแยก (ห้องผู้ช่วย + ห้องของตัวเองไว้เทียบช่องพิมพ์) — ไม่ชนเพดานเสียง/ไฟล์รายวันกับ ai-voice/ai-media
+  const ac = await signup(b, "e2e_ac", "AC");
+  const acSrv = await api(ac, "/chat/api/servers", { name: "AC", country_zone: "la", is_discoverable: false });
+  const aiComposerRoom = `channel:${(await api(ac, `/chat/api/servers/${acSrv.id}/channels`, null, "GET"))[0].id}`;
+  await ac.context().storageState({ path: `${STATE}/ac.json` });
   // #chat-pin: บัญชีแยกต่อเบราว์เซอร์ (หมุดเป็นของบัญชี — chromium/webkit/firefox รันพร้อมกันไม่ชนกัน) · เป็นเพื่อนกันสามคน + กลุ่ม + เซิร์ฟเวอร์ของตัวเอง
   const pins = [] as Page[];
   for (const br of ["chromium", "webkit", "firefox"]) pins.push(await signup(b, `e2e_pin_${br.slice(0, 2)}`, `Pin ${br}`));
@@ -174,6 +179,6 @@ export default async function setup() {
   await fresh.context().storageState({ path: `${STATE}/new.json` });
   // #e2e-account-cleanup: บัญชีตั้งต้นไม่กินโควตาสมัครของเทสต์ — ล้างตัวนับ (D1 ของ e2e เท่านั้น)
   localSql("DELETE FROM signup_ips");
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }

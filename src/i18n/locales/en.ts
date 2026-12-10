@@ -619,6 +619,7 @@ export const u: UI = {
     "humanSent": "Sent to a human admin",
     "admin": "Admin",
     "placeholder": "Type a question…",
+    "plusMenu": "Add: document, photo, camera, audio file",
     "noticeTitle": "Before you start",
     "accept": "Got it, start chatting",
     "aiOff": "The AI is off right now — your questions go to a human admin",
@@ -654,7 +655,9 @@ export const u: UI = {
         "minor_camera_off": "Under-18 account: camera images are not sent to the AI",
         "media_failed": "Couldn't send the file. Please try again.",
         "camera_denied": "Can't use the camera — allow it in your browser and try again",
-        "call_daily_limit": "You've used today's video-call time with the assistant"
+        "call_daily_limit": "You've used today's video-call time with the assistant",
+        "audio_too_long": "Audio too long or too large — up to 30 seconds for the assistant",
+        "voice_empty": "Couldn't hear any speech in that audio. Try again"
       }
     },
     "call": {
