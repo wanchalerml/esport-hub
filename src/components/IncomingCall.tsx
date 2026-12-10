@@ -12,7 +12,7 @@ import { SpeakerButton } from "./SpeakerButton";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
 import { withBase } from "@/lib/base-path";
 
-type Ring = { room: string; callId: string; name: string | null; video: boolean; group: boolean };
+type Ring = { room: string; callId: string; name: string | null; avatar?: string | null; video: boolean; group: boolean };
 const POLL_MS = 15_000;
 const MAX_RING_MS = 45_000;
 
@@ -47,7 +47,7 @@ export function IncomingCall({ u }: { u: UI }) {
 
   useHub((ev) => {
     if (ev.t !== "call") return;
-    if (ev.action === "ring") show({ room: ev.room, callId: ev.callId, name: ev.name, video: ev.video, group: ev.group });
+    if (ev.action === "ring") show({ room: ev.room, callId: ev.callId, name: ev.name, avatar: ev.avatar ?? null, video: ev.video, group: ev.group });
     else setRing((r) => (r && r.callId === ev.callId ? null : r));
   });
 
@@ -64,8 +64,8 @@ export function IncomingCall({ u }: { u: UI }) {
           const r = await fetch("/chat/api/calls/incoming", { cache: "no-store" });
           if (r.status === 401 || r.status === 403) return;
           if (r.ok) {
-            const c = ((await r.json()) as { calls: { room: string; call_id: string; video: number; name: string | null }[] }).calls[0];
-            if (c) show({ room: c.room, callId: c.call_id, name: c.name, video: !!c.video, group: false });
+            const c = ((await r.json()) as { calls: { room: string; call_id: string; video: number; name: string | null; avatar?: string | null }[] }).calls[0];
+            if (c) show({ room: c.room, callId: c.call_id, name: c.name, avatar: c.avatar ?? null, video: !!c.video, group: false });
           }
         } catch {
           // ออฟไลน์
@@ -109,7 +109,7 @@ export function IncomingCall({ u }: { u: UI }) {
     <div className="ring-screen" role="alertdialog" aria-modal="true" aria-label={u.incomingCall}>
       <div className="ring-center">
         <span className="ring-pulse">
-          <Avatar name={ring.name ?? "?"} size={112} />
+          <Avatar name={ring.name ?? "?"} size={112} src={ring.avatar} />
         </span>
         <h2>{ring.name ?? "?"}</h2>
         <p>{ring.group ? u.incomingGroupCall : ring.video ? u.incomingVideo : u.incomingCall}</p>

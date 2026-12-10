@@ -100,6 +100,20 @@ describe("SSO ผ่าน shell (เส้นทางจริง)", () => {
     expect(sid(again)).toBeUndefined();
   });
 
+  it("#avatar-fix: picture จาก shell (lh3 เท่านั้น) → รูปโปรไฟล์ · บัญชีเดิมที่ไม่มีรูปได้รูปตอนล็อกอินครั้งถัดไป · มีแล้วไม่ทับ", async () => {
+    const pic = (email: string) => env.DB.prepare("SELECT p.avatar_url FROM profiles p JOIN users u ON u.id = p.id WHERE u.email = ?").bind(email).first<string | null>("avatar_url");
+    const sub = `${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+    const email = `${crypto.randomUUID()}@sso.test`;
+    expect(loc(await attempt({ sub, email, picture: "https://evil.example/x.png" }))).toMatch(/^\/chat\/onboarding/);
+    expect(await pic(email)).toBeNull(); // โดเมนอื่น = ไม่รับ
+    expect(loc(await attempt({ sub, email }))).toMatch(/^\/chat\//);
+    expect(await pic(email)).toBeNull(); // ไม่ส่ง picture = เหมือนเดิม (ไม่พัง)
+    await attempt({ sub, email, picture: "https://lh3.googleusercontent.com/a/one" });
+    expect(await pic(email)).toBe("https://lh3.googleusercontent.com/a/one");
+    await attempt({ sub, email, picture: "https://lh3.googleusercontent.com/a/two" });
+    expect(await pic(email)).toBe("https://lh3.googleusercontent.com/a/one"); // มีแล้วไม่ทับ
+  });
+
   it("หมุน key: SSO_SHARED_KEY_PREV ใช้ได้ · key อื่น = ไม่ผ่าน", async () => {
     expect(loc(await attempt({}, K_OLD))).toMatch(/^\/chat\/onboarding/);
     expect(loc(await attempt({}, K_BAD))).toBe("/chat/login?error=sso");

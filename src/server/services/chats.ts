@@ -8,6 +8,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import { invalid } from "../errors";
 import { compareChats } from "@/lib/chat-sort";
+import { avatarSql } from "./avatar-url";
 
 export { compareChats };
 
@@ -22,13 +23,15 @@ export interface ChatRow {
   unread: boolean;
   /** #chat-pin: เวลาที่ปักหมุด (null = ไม่ได้ปัก) · ห้องที่ปักอยู่บนสุด เรียงปักล่าสุดก่อน */
   pinned_at: number | null;
+  /** #avatar-fix: DM = รูปอีกฝ่าย (ตาม avatar_mode) · กลุ่ม/ห้องเซิร์ฟเวอร์ = null (ตัวอักษร · icon_url ยังไม่ตรวจโดเมน จึงไม่แสดง) */
+  avatar_url: string | null;
 }
 
 /** #chat-pin: ปักหมุดได้สูงสุดต่อบัญชี (รวมแชท 1:1 + กลุ่ม + ห้องเซิร์ฟเวอร์) — เกิน = error pin_limit ไม่เด้งตัวเก่าออกเอง */
 export const MAX_PINS = 5;
 
 export async function listChats(ctx: Ctx): Promise<ChatRow[]> {
-  return (await chatRows(ctx)).map((r) => ({ room: r.room, kind: r.kind, title: r.title, subtitle: r.subtitle, preview: r.preview, preview_author: r.preview_author, last_at: r.last_at, unread: r.unread, pinned_at: r.pinned_at }));
+  return (await chatRows(ctx)).map((r) => ({ room: r.room, kind: r.kind, title: r.title, subtitle: r.subtitle, preview: r.preview, preview_author: r.preview_author, last_at: r.last_at, unread: r.unread, pinned_at: r.pinned_at, avatar_url: r.avatar_url }));
 }
 
 type InternalRow = ChatRow & { sort: number; read_at: number };
@@ -37,18 +40,20 @@ async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
   const uid = await requireActive(ctx);
   const me = await first<{ birth_date: string | null }>(ctx.db, "SELECT birth_date FROM profiles WHERE id = ?", uid);
   const adult = ageGroupOf(me?.birth_date ?? null, ctx.now()) === "adult";
-  const dms = await all<{ id: string; is_group: number; name: string | null; last_message_at: number | null; created_at: number; last_preview: string | null; last_author: string | null; author_name: string | null; last_read_at: number | null; others: string | null }>(
+  const dms = await all<{ id: string; is_group: number; name: string | null; last_message_at: number | null; created_at: number; last_preview: string | null; last_author: string | null; author_name: string | null; last_read_at: number | null; others: string | null; peer_avatar: string | null }>(
     ctx.db,
     `SELECT t.id, t.is_group, t.name, t.last_message_at, t.created_at, t.last_preview, t.last_author,
             (SELECT coalesce(display_name, username) FROM profiles WHERE id = t.last_author) AS author_name, r.last_read_at,
             (SELECT group_concat(coalesce(p.display_name, p.username, '?'), ', ') FROM dm_members x JOIN profiles p ON p.id = x.user_id
-              WHERE x.thread_id = t.id AND x.user_id <> ?1) AS others
+              WHERE x.thread_id = t.id AND x.user_id <> ?1) AS others,
+            (SELECT ${avatarSql()} FROM dm_members x JOIN profiles p ON p.id = x.user_id
+              WHERE x.thread_id = t.id AND x.user_id <> ?1 LIMIT 1) AS peer_avatar
      FROM dm_threads t JOIN dm_members me ON me.thread_id = t.id AND me.user_id = ?1
      LEFT JOIN read_states r ON r.user_id = ?1 AND r.room = 'dm:' || t.id
      ORDER BY coalesce(t.last_message_at, t.created_at) DESC LIMIT 200`,
     uid,
   );
-  const chans = await all<{ id: string; name: string; server_name: string; last_message_at: number | null; created_at: number; last_preview: string | null; last_author: string | null; author_name: string | null; last_read_at: number | null }>(
+  const chans = await all<{ id: string; name: string; server_name: string; last_message_at: number | null; created_at: number; last_preview: string | null; last_author: string | null; author_name: string | null; last_read_at: number | null}>(
     ctx.db,
     `SELECT c.id, c.name, s.name AS server_name, c.last_message_at, c.created_at, c.last_preview, c.last_author,
             (SELECT coalesce(display_name, username) FROM profiles WHERE id = c.last_author) AS author_name, r.last_read_at
@@ -73,6 +78,7 @@ async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
       last_at: d.last_message_at,
       unread: !!d.last_message_at && d.last_author !== uid && d.last_message_at > (d.last_read_at ?? 0),
       pinned_at: null as number | null,
+      avatar_url: d.is_group === 1 ? null : d.peer_avatar,
       sort: d.last_message_at ?? d.created_at,
       read_at: d.last_read_at ?? 0,
     })),
@@ -86,6 +92,7 @@ async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
       last_at: c.last_message_at,
       unread: !!c.last_message_at && c.last_author !== uid && c.last_message_at > (c.last_read_at ?? 0),
       pinned_at: null as number | null,
+      avatar_url: null,
       sort: c.last_message_at ?? c.created_at,
       read_at: c.last_read_at ?? 0,
     })),

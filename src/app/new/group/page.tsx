@@ -13,7 +13,7 @@ export default async function NewGroupPage() {
   const friends = await listFriends(ctx);
   return (
     <AppShell title={u.newGroup} back="/new" tab="chats" isAdmin={me.is_app_admin}>
-      <NewGroupForm u={u} friends={friends.map((f) => ({ id: f.id, name: f.display_name ?? f.username ?? "?" }))} />
+      <NewGroupForm u={u} friends={friends.map((f) => ({ id: f.id, name: f.display_name ?? f.username ?? "?", avatar_url: f.avatar_url }))} />
     </AppShell>
   );
 }

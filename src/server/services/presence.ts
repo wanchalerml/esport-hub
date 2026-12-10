@@ -6,6 +6,7 @@
 import { requireUser } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
+import { avatarSql } from "./avatar-url";
 
 export const SEEN_EVERY_MS = 5 * 60_000;
 
@@ -21,9 +22,9 @@ export async function lastSeenOf(db: D1Database, uid: string): Promise<number | 
 
 export async function incomingCalls(ctx: Ctx) {
   const uid = requireUser(ctx);
-  return all<{ room: string; caller_id: string; call_id: string; video: number; name: string | null }>(
+  return all<{ room: string; caller_id: string; call_id: string; video: number; name: string | null; avatar: string | null }>(
     ctx.db,
-    `SELECT ci.room, ci.caller_id, ci.call_id, ci.video, coalesce(p.display_name, p.username) AS name
+    `SELECT ci.room, ci.caller_id, ci.call_id, ci.video, coalesce(p.display_name, p.username) AS name, ${avatarSql()} AS avatar
      FROM call_invites ci JOIN profiles p ON p.id = ci.caller_id
      WHERE ci.callee_id = ? AND ci.expires_at > ?
        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ci.callee_id AND b.blocked_id = ci.caller_id) OR (b.blocker_id = ci.caller_id AND b.blocked_id = ci.callee_id))

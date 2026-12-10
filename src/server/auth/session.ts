@@ -1,6 +1,7 @@
 import { assertSignupAllowed } from "../safety/signup-cap";
 import type { Ctx } from "../ctx";
 import { first, run, uuid } from "../db";
+import { googlePictureUrl } from "../services/avatar-url";
 import { ensureProfile } from "../services/profiles";
 import { randomToken, safeEqual, sha256 } from "./crypto";
 import { touchSession } from "../safety/traffic";
@@ -108,7 +109,10 @@ export async function loginWithIdentity(
       id.provider,
       id.providerAccountId,
     );
-    if (acc) return acc.user_id;
+    if (acc) {
+      await fillMissingAvatar(ctx, acc.user_id, id.avatarUrl);
+      return acc.user_id;
+    }
   }
   let userId: string | null = null;
   if (id.email && id.emailVerified) {
@@ -143,5 +147,12 @@ export async function loginWithIdentity(
     );
   }
   await ensureProfile(ctx, userId, id.name ?? (id.email ? id.email.split("@")[0] : null), id.avatarUrl ?? null);
+  await fillMissingAvatar(ctx, userId, id.avatarUrl);
   return userId;
+}
+
+/** #avatar-fix: บัญชีเดิมที่ยังไม่มีรูป Google (เช่นสมัครผ่าน SSO ก่อนส่ง picture) → เติมตอนล็อกอิน · มีอยู่แล้วไม่ทับ */
+async function fillMissingAvatar(ctx: Ctx, userId: string, url: string | null | undefined) {
+  const pic = googlePictureUrl(url);
+  if (pic) await run(ctx.db, "UPDATE profiles SET avatar_url = ? WHERE id = ? AND avatar_url IS NULL", pic, userId);
 }

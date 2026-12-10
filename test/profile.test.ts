@@ -5,6 +5,10 @@ import * as PS from "../src/server/services/profile-settings";
 import { resetSafetyCache } from "../src/server/safety/filter";
 import { exportMyData } from "../src/server/services/privacy";
 import { listFriends } from "../src/server/services/friends";
+import { listChats } from "../src/server/services/chats";
+import { createGroupDm, startDm } from "../src/server/services/dm";
+import { incomingCalls } from "../src/server/services/presence";
+import { googlePictureUrl } from "../src/server/services/avatar-url";
 import { birthForAge, ctxOf, mkUser } from "./helpers";
 
 const code = (c: string) => expect.objectContaining({ code: c });
@@ -80,20 +84,49 @@ describe("โปรไฟล์", () => {
     await expect(PS.setAvatarMode(ctx, "google")).rejects.toEqual(code("no_google_avatar"));
   });
 
-  it("#chat-buttons-check: รายชื่อเพื่อนคืนรูปตาม avatar_mode (ตัวอักษร = null · Google · อัปโหลด)", async () => {
+  it("#chat-buttons-check + #avatar-fix: รายชื่อเพื่อนคืนรูปตาม avatar_mode (ไม่เคยเลือก = Google · เลือกตัวอักษร = null · อัปโหลด)", async () => {
     const a = await mkUser();
     const b = await mkUser();
     await friends(a, b);
-    await env.DB.prepare("UPDATE profiles SET avatar_url = 'https://lh3.googleusercontent.com/x' WHERE id = ?").bind(b).run();
     const av = async () => (await listFriends(ctxOf(a))).find((p) => p.id === b)!.avatar_url;
-    expect(await av()).toBeNull(); // ค่าเริ่ม letter → ไม่ส่งรูป Google ดิบ
+    expect(await av()).toBeNull(); // ไม่มีรูป Google + ไม่เคยเลือก = ตัวอักษร
+    await env.DB.prepare("UPDATE profiles SET avatar_url = 'https://lh3.googleusercontent.com/x' WHERE id = ?").bind(b).run();
+    expect(await av()).toBe("https://lh3.googleusercontent.com/x"); // #avatar-fix: ค่าเริ่ม (ไม่เคยเลือก) + มีรูป Google = รูป Google
+    expect((await PS.myProfileSettings(ctxOf(b))).avatar_mode).toBe("google");
+    await PS.setAvatarMode(ctxOf(b), "letter");
+    expect(await av()).toBeNull(); // เลือกตัวอักษรเอง = เคารพเสมอ
+    expect((await PS.myProfileSettings(ctxOf(b))).avatar).toBeNull();
     await PS.setAvatarMode(ctxOf(b), "google");
     expect(await av()).toBe("https://lh3.googleusercontent.com/x");
     const up = await PS.uploadAvatar(ctxOf(b), PNG.buffer);
     expect(await av()).toBe(up.avatar);
     expect(up.avatar).toMatch(/^\/chat\/m\/a\/[A-Za-z0-9_-]{32}\?v=2$/);
     await PS.deleteAvatar(ctxOf(b));
-    expect(await av()).toBeNull();
+    expect(await av()).toBe("https://lh3.googleusercontent.com/x"); // ลบรูปอัปโหลด = กลับค่าเริ่ม (ไม่ใช่เลือกตัวอักษร)
+  });
+
+  it("#avatar-fix: รายการแชท DM ส่งรูปอีกฝ่าย · กลุ่ม/ห้อง = null · สายเข้าส่งรูปคนโทร", async () => {
+    const a = await mkUser();
+    const b = await mkUser();
+    const c = await mkUser();
+    await friends(a, b);
+    await friends(a, c);
+    await env.DB.prepare("UPDATE profiles SET avatar_url = 'https://lh3.googleusercontent.com/b' WHERE id = ?").bind(b).run();
+    const dm = await startDm(ctxOf(a), b);
+    const g = await createGroupDm(ctxOf(a), [b, c], "ทีม");
+    const rows = await listChats(ctxOf(a));
+    expect(rows.find((r) => r.room === `dm:${dm}`)!.avatar_url).toBe("https://lh3.googleusercontent.com/b");
+    expect(rows.find((r) => r.room === `dm:${g}`)!.avatar_url).toBeNull();
+    await PS.setAvatarMode(ctxOf(b), "letter");
+    expect((await listChats(ctxOf(a))).find((r) => r.room === `dm:${dm}`)!.avatar_url).toBeNull();
+    await PS.setAvatarMode(ctxOf(b), "google");
+    await env.DB.prepare("INSERT INTO call_invites (callee_id, room, caller_id, call_id, video, expires_at) VALUES (?, ?, ?, 'c1', 0, ?)").bind(a, `dm:${dm}`, b, Date.now() + 60_000).run();
+    expect((await incomingCalls(ctxOf(a)))[0].avatar).toBe("https://lh3.googleusercontent.com/b");
+  });
+
+  it("#avatar-fix: รับรูปเฉพาะ https://lh3.googleusercontent.com", () => {
+    expect(googlePictureUrl("https://lh3.googleusercontent.com/a/x=s96-c")).toBe("https://lh3.googleusercontent.com/a/x=s96-c");
+    for (const bad of ["http://lh3.googleusercontent.com/a", "https://evil.example/a.png", "javascript:alert(1)", "https://lh3.googleusercontent.com.evil.example/a", 42, null, "x".repeat(2000)]) expect(googlePictureUrl(bad)).toBeNull();
   });
 
   it("ผู้เยาว์: โปรไฟล์/ไอดีเกม เห็นเฉพาะเพื่อน/เซิร์ฟเวอร์เดียวกัน เปิดกว้างไม่ได้ · ไม่คืนวันเกิด", async () => {

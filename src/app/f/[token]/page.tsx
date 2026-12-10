@@ -41,7 +41,7 @@ export default async function FriendLinkPage({ params }: { params: Promise<{ tok
         ) : (
           <>
             <div style={{ display: "flex", justifyContent: "center" }}>
-              <Avatar name={name} size={72} />
+              <Avatar name={name} size={72} src={info.person.avatar_url} />
             </div>
             <h1 style={{ margin: 0, fontSize: 20 }}>{name}</h1>
             <p className="help" style={{ margin: 0 }}>

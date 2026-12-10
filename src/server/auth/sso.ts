@@ -16,6 +16,7 @@ import type { Env } from "../env";
 import { invalid } from "../errors";
 import { b64url, safeEqual, sha256 } from "./crypto";
 import { safeNext } from "./email";
+import { googlePictureUrl } from "../services/avatar-url";
 import { loginWithIdentity } from "./session";
 
 export const SSO_PROVIDER = "arena-sso";
@@ -68,7 +69,7 @@ export const ssoEnabled = (env: SsoEnv) =>
 const hmacKey = (raw: Uint8Array<ArrayBuffer>, use: "sign" | "verify") =>
   crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, [use]);
 
-export type SsoPayload = { iss: string; aud: string; sub: string; email: string; email_verified: true; name?: string; state: string; iat: number; exp: number; jti: string };
+export type SsoPayload = { iss: string; aud: string; sub: string; email: string; email_verified: true; name?: string; /** #avatar-fix: รูป Google (ไม่บังคับ · รับเฉพาะ lh3.googleusercontent.com) */ picture?: string; state: string; iat: number; exp: number; jti: string };
 
 /** ฝั่ง shell (ใช้ในเทสต์ · ตามสัญญาข้อ 4 เดียวกับ src/sso.ts ของ shell) */
 export async function signSsoCode(key: string, p: Record<string, unknown>): Promise<string> {
@@ -142,7 +143,7 @@ export async function consumeSsoState(ctx: Ctx, stateParam: string | null, cooki
 /** ข้อ ③–⑦ (หลัง consumeSsoState): ตรวจ code แล้วล็อกอินด้วยกฎผูกบัญชีเดิม · คืน userId */
 export async function finishSso(ctx: Ctx, code: string, state: string): Promise<string> {
   const p = await verifySsoCode(ctx.env, code, state, ctx.now());
-  return loginWithIdentity(ctx, { provider: "google", providerAccountId: p.sub, email: p.email, emailVerified: true });
+  return loginWithIdentity(ctx, { provider: "google", providerAccountId: p.sub, email: p.email, emailVerified: true, avatarUrl: googlePictureUrl(p.picture) });
 }
 
 export const ssoStateCookie = (state: string) => `${SSO_COOKIE}=${state}; Path=/; Max-Age=${SSO_STATE_TTL_MS / 1000}; HttpOnly; Secure; SameSite=Lax`;
