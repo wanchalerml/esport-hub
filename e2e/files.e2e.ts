@@ -97,7 +97,8 @@ for (const width of [384, 1366]) {
   for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
     test(`ปุ่มแนบไฟล์ + การ์ดไม่ล้นจอ ${width}px ${locale}`, async ({ browser, browserName }) => {
       const s = await open(browser, "nok", width, locale);
-      const clip = s.page.locator(".composer .clip-btn");
+      // #chat-composer-plus: ปุ่มแนบไฟล์อยู่ในแผ่น + (ปุ่ม + ต้องมีชื่อ/กดได้)
+      const clip = s.page.locator("[data-testid=plus-btn]");
       await expect(clip).toBeVisible();
       const label = await clip.getAttribute("aria-label");
       expect(label && label.length > 1).toBe(true);

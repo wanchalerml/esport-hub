@@ -29,6 +29,15 @@ export interface Message {
   created_at: number;
   /** การ์ดสายที่ไม่ได้รับ (#esport-call-offline) · ผู้เขียน = คนโทร */
   call?: CallCard;
+  /** แชร์ตำแหน่งครั้งเดียว (#chat-composer-plus) · ไม่ติดตามสด · null เมื่อถูกลบ */
+  location?: GeoPoint | null;
+}
+
+/** พิกัด 5 ตำแหน่ง (≈ 1 m) + ความแม่น ±m · เก็บในข้อความเท่านั้น (ไม่มีที่อื่น) */
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+  acc: number;
 }
 
 export interface CallCard {
@@ -44,7 +53,7 @@ export type ClientMsg =
   | { t: "typing" }
   | { t: "read" }
   | { t: "history"; before?: number | null }
-  | { t: "send"; nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null }
+  | { t: "send"; nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null }
   | { t: "edit"; id: string; content: string }
   | { t: "delete"; id: string }
   // ───── โทร 1:1 (DM) — signaling ผ่าน WebSocket เดิม ─────

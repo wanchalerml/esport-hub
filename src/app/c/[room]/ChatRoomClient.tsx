@@ -22,9 +22,11 @@ import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
 import dynamic from "next/dynamic";
 import { clock, uploadVoice, VoiceBubble, VoiceRecorder, type VoiceClip } from "./Voice";
 import { FILE_ACCEPT, FileCard, uploadFile, UploadBar, type Upload } from "./Files";
+import { LocationCard, LocationSheet } from "./Location";
+import type { ComposerAction } from "@/server/services/composer";
 // ห้องเสียง (WebRTC/SFU) โหลดเมื่อเปิดใช้เท่านั้น (#esport-speed) — DM/แชทปกติไม่ต้องโหลดโค้ดนี้
 const VoiceRoom = dynamic(() => import("./VoiceRoom").then((m) => m.VoiceRoom), { ssr: false });
-import { Icon, IconButton, iconButtonProps } from "@/components/Icon";
+import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/Icon";
 import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
 
@@ -55,6 +57,8 @@ interface Props {
   pinned?: boolean;
   /** ภาษา UI ของผู้อ่าน (ปลายทางของการแปล · #esport-translate) */
   locale?: string;
+  /** #chat-composer-plus: 2 ปุ่มใช้บ่อยข้าง + (คำนวณตอนเปิดห้อง · ไม่สลับระหว่างใช้) */
+  quick?: ComposerAction[];
 }
 
 /** ย่อรูปฝั่ง client (≤ 1280px, ≤ 1 MB) ก่อนอัปโหลด — ประหยัดพื้นที่และไม่ต้องมี R2 ก็ทดสอบได้ */
@@ -127,7 +131,7 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
   );
 }
 
-export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th" }: Props) {
+export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit }: Props) {
   const [autoTr, setAutoTr] = useState(false);
   useEffect(() => setAutoTr(readRoomAuto(info.room)), [info.room]);
   const [muted, setMuted] = useState(!!mutedInit);
@@ -177,9 +181,27 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const stick = useRef(true);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const docInput = useRef<HTMLInputElement | null>(null);
+  const audioInput = useRef<HTMLInputElement | null>(null);
   // #chat-buttons-check ④ (แผนตัดสิน · Kelvin เลือกไอคอนกล้อง 2 ธ.ค.): กดกล้อง → เมนู ถ่ายรูป / เลือกจากคลัง
   const cameraInput = useRef<HTMLInputElement | null>(null);
   const [attachMenu, setAttachMenu] = useState(false);
+  // #chat-composer-plus: ปุ่ม + รวมทุกอย่าง (แผ่นล่าง) + 2 ปุ่มใช้บ่อย (ลำดับคงที่ตลอดที่เปิดห้อง)
+  const [plusOpen, setPlusOpen] = useState(false);
+  const plusMenu = useRef<HTMLDivElement | null>(null);
+  // #84-plus-menu: เครื่องไม่มีกล้อง (คอมส่วนใหญ่) / ไม่มี geolocation = ซ่อนแถวนั้น
+  const [can, setCan] = useState<{ camera: boolean; location: boolean }>({ camera: true, location: true });
+  useEffect(() => {
+    const location = typeof navigator !== "undefined" && "geolocation" in navigator;
+    const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    setCan({ camera: coarse, location });
+    if (coarse || !navigator.mediaDevices?.enumerateDevices) return;
+    navigator.mediaDevices
+      .enumerateDevices()
+      .then((d) => setCan((c) => ({ ...c, camera: d.some((x) => x.kind === "videoinput") })))
+      .catch(() => {});
+  }, []);
+  const [locOpen, setLocOpen] = useState(false);
+  const [quick] = useState<ComposerAction[]>(() => (quickInit?.length ? quickInit.slice(0, 2) : ["camera", "sticker"]));
   const [upload, setUpload] = useState<Upload | null>(null);
   const [dragging, setDragging] = useState(false);
   const hiddenFiles = useMemo(() => new Set(info.filesHiddenFrom), [info.filesHiddenFrom]);
@@ -415,6 +437,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       if (e.key !== "Escape") return;
       setMenu(false);
       setPicker(false);
+      setPlusOpen(false);
       setSelected(null);
     };
     window.addEventListener("keydown", onKey);
@@ -514,6 +537,70 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       setStatus(u.safetyErrors[code] ?? u.voiceFailedRetry);
     }
     setVoiceSending(false);
+  }
+
+  /** #chat-composer-plus: ทำงานของปุ่ม (จากแผ่น + หรือปุ่มใช้บ่อย) + นับว่าใช้ (ต่อบัญชี · ไม่รอผล) */
+  function doAction(a: ComposerAction | "library" | "audio") {
+    setPlusOpen(false);
+    const counted: ComposerAction = a === "library" ? "camera" : a === "audio" ? "file" : a;
+    void fetch("/chat/api/composer/usage", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ action: counted }) }).catch(() => {});
+    if (a === "camera") cameraInput.current?.click();
+    else if (a === "library") fileInput.current?.click();
+    else if (a === "file") docInput.current?.click();
+    else if (a === "audio") audioInput.current?.click();
+    else if (a === "sticker") setPicker((x) => !x);
+    else if (a === "location") setLocOpen(true);
+  }
+  const fileOk = info.files.allowed && !upload;
+  const QUICK: Record<ComposerAction, { icon: IconName; label: string; testid: string; disabled?: boolean; onClick: () => void; expanded?: boolean }> = {
+    // กล้อง = เมนู ถ่ายรูป / เลือกจากคลัง ตาม #79 (นับตอนเลือกในเมนู)
+    camera: { icon: ATTACH_ICON, label: u.attach, testid: "attach-btn", disabled: busy, expanded: attachMenu, onClick: () => setAttachMenu((x) => !x) },
+    file: { icon: "paperclip", label: info.files.allowed ? u.attachFile : u.filesDisabledHere, testid: "quick-file", disabled: !fileOk, onClick: () => doAction("file") },
+    sticker: { icon: STICKER_ICON, label: u.stickers, testid: "quick-sticker", expanded: picker, onClick: () => doAction("sticker") },
+    location: { icon: "map-pin", label: u.shareLocation, testid: "quick-location", onClick: () => doAction("location") },
+  };
+
+  /** #84-plus-menu: แถวเมนู + (เฉพาะที่มีจริง · เครื่องไม่รองรับ = ซ่อน) */
+  const PLUS_ROWS: { key: "file" | "library" | "camera" | "audio" | "location" | "sticker"; icon: IconName; label: string; disabled?: boolean; hidden?: boolean }[] = [
+    { key: "file", icon: "file-text", label: u.plusRows.file, disabled: !fileOk },
+    { key: "library", icon: "image-plus", label: u.plusRows.photos, disabled: busy },
+    { key: "camera", icon: ATTACH_ICON, label: u.plusRows.camera, disabled: busy, hidden: !can.camera },
+    { key: "audio", icon: "file-audio", label: u.plusRows.audio, disabled: !fileOk },
+    { key: "location", icon: "map-pin", label: u.plusRows.location, hidden: !can.location },
+    { key: "sticker", icon: STICKER_ICON, label: u.plusRows.sticker },
+  ];
+  const plusRows = PLUS_ROWS.filter((r) => !r.hidden);
+  function closePlus() {
+    setPlusOpen(false);
+    document.querySelector<HTMLButtonElement>(".composer [data-testid=plus-btn]")?.focus();
+  }
+  // เปิดแล้วโฟกัสแถวแรกที่กดได้ · คลิกข้างนอก = ปิด
+  useEffect(() => {
+    if (!plusOpen) return;
+    plusMenu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (plusMenu.current?.contains(t) || (t instanceof Element && t.closest(".composer [data-testid=plus-btn]"))) return;
+      setPlusOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [plusOpen]);
+  function plusKeys(e: React.KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(plusMenu.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = items.length;
+      if (n) items[(i + (e.key === "ArrowDown" ? 1 : n - 1) + n) % n].focus();
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      items[e.key === "Home" ? 0 : items.length - 1]?.focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closePlus();
+    } else if (e.key === "Tab") setPlusOpen(false);
   }
 
   /** ไฟล์ทั่วไป (#esport-files): ตรวจขนาดก่อน · อัปโหลดมี progress/ยกเลิก · server ตรวจชนิดจริงอีกชั้น */
@@ -792,6 +879,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                         )}
                       </div>
                     )}
+                    {m.location && <LocationCard u={u} p={m.location} />}
                     {m.sticker_id && stickers.get(m.sticker_id) && <StickerImg s={stickers.get(m.sticker_id)!} label={u.stickerReplay} />}
                     {(m.files ?? []).map((f) =>
                       f.voice ? (
@@ -908,23 +996,66 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             )}
             {attachMenu && (
               <div className="attach-menu" role="menu" aria-label={u.attach} data-testid="attach-menu">
-                <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); cameraInput.current?.click(); }}>
+                <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); doAction("camera"); }}>
                   <Icon name="camera-phone" size={20} /> {u.takePhoto}
                 </button>
-                <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); fileInput.current?.click(); }}>
+                <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); doAction("library"); }}>
                   <Icon name="image-plus" size={20} /> {u.chooseFromLibrary}
                 </button>
               </div>
             )}
-            <form onSubmit={send}>
-              <IconButton name={ATTACH_ICON} label={u.attach} aria-haspopup="menu" aria-expanded={attachMenu} disabled={busy} data-testid="attach-btn" onClick={() => setAttachMenu((x) => !x)} />
-              <IconButton
-                name="paperclip"
-                className="clip-btn"
-                label={info.files.allowed ? u.attachFile : u.filesDisabledHere}
-                disabled={!!upload || !info.files.allowed}
-                onClick={() => docInput.current?.click()}
+            {plusOpen && (
+              <div className="plus-menu" role="menu" aria-label={u.plusTitle} data-testid="plus-sheet" ref={plusMenu} onKeyDown={plusKeys}>
+                {plusRows.map((r) => (
+                  <button
+                    key={r.key}
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    className="plus-row"
+                    data-testid={`plus-${r.key}`}
+                    disabled={r.disabled}
+                    title={(r.key === "file" || r.key === "audio") && !info.files.allowed ? u.filesDisabledHere : undefined}
+                    onClick={() => doAction(r.key)}
+                  >
+                    <span className={`plus-ico plus-ico-${r.key}`} aria-hidden="true">
+                      <Icon name={r.icon} size={20} />
+                    </span>
+                    <span className="plus-label">{r.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {locOpen && (
+              <LocationSheet
+                u={u}
+                onClose={() => setLocOpen(false)}
+                onSend={(p) => {
+                  setLocOpen(false);
+                  sendWs({ t: "send", nonce: crypto.randomUUID(), location: p });
+                  stick.current = true;
+                }}
               />
+            )}
+            <form onSubmit={send} className={text.trim() ? "is-typing" : undefined}>
+              <IconButton name="plus" label={u.plusMenu} aria-haspopup="menu" aria-expanded={plusOpen} className="plus-btn" data-testid="plus-btn" onClick={() => (setAttachMenu(false), setPlusOpen((x) => !x))} />
+              {quick.map((a) => {
+                const q = QUICK[a];
+                return (
+                  <IconButton
+                    key={a}
+                    name={q.icon}
+                    label={q.label}
+                    className="quick-btn"
+                    data-testid={q.testid}
+                    data-quick={a}
+                    disabled={q.disabled}
+                    aria-expanded={q.expanded}
+                    aria-haspopup={a === "camera" ? "menu" : undefined}
+                    onClick={q.onClick}
+                  />
+                );
+              })}
               <input
                 ref={docInput}
                 type="file"
@@ -937,7 +1068,18 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                   if (f) void attachDoc(f);
                 }}
               />
-              <IconButton name={STICKER_ICON} label={u.stickers} aria-expanded={picker} onClick={() => setPicker((x) => !x)} />
+              <input
+                ref={audioInput}
+                type="file"
+                accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a"
+                hidden
+                data-testid="audio-input"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void attachDoc(f);
+                }}
+              />
               <input
                 ref={fileInput}
                 type="file"
