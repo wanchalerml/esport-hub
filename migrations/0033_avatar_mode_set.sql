@@ -2,5 +2,6 @@
 -- → เพิ่ม avatar_mode_set: 1 = ผู้ใช้เลือกเองแล้ว · 0 = ค่าเริ่มต้น (มีรูป Google = แสดงรูป Google)
 -- add-only: ไม่แก้ 0013 · ค่าเดิม avatar_mode ไม่เปลี่ยน
 ALTER TABLE profiles ADD COLUMN avatar_mode_set INTEGER NOT NULL DEFAULT 0;
--- เลือก google/upload ได้ทางเดียวคือกดเอง → นับว่าเลือกแล้ว · แถว 'letter' เดิมแยกไม่ได้ = ค่าเริ่มต้น
-UPDATE profiles SET avatar_mode_set = 1 WHERE avatar_mode <> 'letter';
+-- ทางเลือก ข (Kelvin): บัญชีเดิมทุกแถว = คงที่เห็นอยู่ (letter เดิมยังเป็นตัวอักษร + แถบชวนใช้รูป Google กดข้ามได้)
+-- บัญชีใหม่หลังจากนี้ avatar_mode_set = 0 → มีรูป Google = แสดงรูป Google
+UPDATE profiles SET avatar_mode_set = 1;

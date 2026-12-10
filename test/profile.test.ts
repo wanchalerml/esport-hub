@@ -124,6 +124,16 @@ describe("โปรไฟล์", () => {
     expect((await incomingCalls(ctxOf(a)))[0].avatar).toBe("https://lh3.googleusercontent.com/b");
   });
 
+  it("#avatar-fix ข: บัญชีเดิม (avatar_mode_set = 1 จาก 0033) ที่เป็นตัวอักษร = คงเดิม + แถบชวนใช้รูป Google · ใช้แล้ว/ไม่มีรูป = ไม่ชวน", async () => {
+    const a = await mkUser();
+    expect(await PS.avatarNudge(ctxOf(a))).toBeNull(); // ไม่มีรูป Google
+    await env.DB.prepare("UPDATE profiles SET avatar_url = 'https://lh3.googleusercontent.com/old', avatar_mode_set = 1 WHERE id = ?").bind(a).run();
+    expect((await PS.myProfileSettings(ctxOf(a))).avatar).toBeNull(); // คนเดิม = ตัวอักษรเหมือนเดิม
+    expect(await PS.avatarNudge(ctxOf(a))).toBe("https://lh3.googleusercontent.com/old");
+    await PS.setAvatarMode(ctxOf(a), "google");
+    expect(await PS.avatarNudge(ctxOf(a))).toBeNull();
+  });
+
   it("#avatar-fix: รับรูปเฉพาะ https://lh3.googleusercontent.com", () => {
     expect(googlePictureUrl("https://lh3.googleusercontent.com/a/x=s96-c")).toBe("https://lh3.googleusercontent.com/a/x=s96-c");
     for (const bad of ["http://lh3.googleusercontent.com/a", "https://evil.example/a.png", "javascript:alert(1)", "https://lh3.googleusercontent.com.evil.example/a", 42, null, "x".repeat(2000)]) expect(googlePictureUrl(bad)).toBeNull();

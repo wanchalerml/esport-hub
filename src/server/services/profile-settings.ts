@@ -280,6 +280,14 @@ export async function myProfileSettings(ctx: Ctx) {
   };
 }
 
+/** #avatar-fix ข: แถบชวนใช้รูป Google (กดข้ามได้) — คืน URL รูปเมื่อมีรูป Google แต่ตอนนี้แสดงเป็นตัวอักษร */
+export async function avatarNudge(ctx: Ctx): Promise<string | null> {
+  const uid = requireUser(ctx);
+  const p = await first<{ avatar_mode: string; avatar_mode_set: number; avatar_url: string | null }>(ctx.db, "SELECT avatar_mode, avatar_mode_set, avatar_url FROM profiles WHERE id = ?", uid);
+  if (!p?.avatar_url || effectiveAvatarMode(p.avatar_mode, p.avatar_mode_set, p.avatar_url) !== "letter") return null;
+  return p.avatar_url;
+}
+
 function avatarOf(mode: string, google: string | null, token: string | null): string | null {
   if (mode === "upload" && token) return avatarPath(token);
   if (mode === "google" && google) return google;
