@@ -192,7 +192,11 @@ on("GET", "/api/auth/email/verify", async (st, req) => {
   }
 });
 // ล็อกอินทดสอบเฉพาะ preview (ไม่มี OAuth/Resend) — ปิดเสมอบน arena.aaiixz.com
-on("GET", "/api/auth/preview-login", async (st, req) => json({ enabled: previewLoginEnabled(st.ctx.env, new URL(req.url).host) }));
+on("GET", "/api/auth/preview-login", async (st, req) => {
+  // #preview-test-account: production = 404 (ไม่บอกแม้แต่ว่ามี)
+  if (!previewLoginEnabled(st.ctx.env, new URL(req.url).host)) throw notFound();
+  return json({ enabled: true });
+});
 on("POST", "/api/auth/preview-login", async (st, req) => {
   const b = await body<{ email?: string; secret?: string; next?: string }>(req);
   const userId = await previewLogin(st.ctx, req, b);
