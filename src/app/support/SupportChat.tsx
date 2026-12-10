@@ -17,7 +17,7 @@ type Attachment = { id: string; kind: "image" | "frame" | "pdf" | "text"; name: 
 type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number };
 export type MediaState = { notice: boolean; cameraToAi: boolean; left: { image: number; pdf: number; text: number; frame: number }; callSecondsLeft: number };
 type Data = { status: "ai" | "new" | "open" | "closed"; notice: boolean; ai: boolean; messages: Msg[]; unread: number };
-type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
+type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string } | { t: "stopped" };
 
 /** อ่าน SSE จาก /api/support/ask ทีละ event */
 async function* readEvents(res: Response): AsyncGenerator<Ev> {
@@ -133,7 +133,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   }, []);
 
   /** ถาม AI แล้วคืนข้อความคำตอบ (ใช้ทั้งพิมพ์ เสียง และวิดีโอคอล) · att = ไฟล์ที่อัปโหลดแล้ว */
-  async function askText(q: string, att?: Uploaded | null): Promise<string | null> {
+  async function askText(q: string, att?: Uploaded | null, signal?: AbortSignal): Promise<string | null> {
     let answer: string | null = null;
     setBusy(true);
     setState("waiting");
@@ -141,7 +141,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     const mine: Msg = { id: `tmp-${Date.now()}`, role: "user", content: q, emotion: null, source: null, attachment: att ?? null, rating: null, created_at: Date.now() };
     setData((d) => ({ ...d, messages: [...d.messages, mine] }));
     try {
-      const res = await fetch("/chat/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null }) });
+      const res = await fetch("/chat/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null }), signal });
       if (!res.ok || !res.body) throw new Error("http");
       let emotion: Emotion | null = null;
       for await (const ev of readEvents(res)) {
@@ -153,6 +153,10 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
         } else if (ev.t === "delta") {
           setState("streaming");
           setStream((s) => ({ text: (s?.text ?? "") + ev.text, emotion: s?.emotion ?? emotion }));
+        } else if (ev.t === "stopped") {
+          setStream(null);
+          setSearching(false);
+          setState("idle");
         } else if (ev.t === "error") {
           setState("error");
         } else if (ev.t === "done") {
@@ -166,7 +170,8 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
         }
       }
     } catch {
-      setState("error");
+      // กด "หยุดตอบ" (#kool-stop-answer) = ยกเลิกเอง ไม่ใช่ข้อผิดพลาด · คำตอบครึ่งเดียวไม่บันทึก
+      setState(signal?.aborted ? "idle" : "error");
       setSearching(false);
       setStream(null);
       await reload();
@@ -178,7 +183,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   }
 
   const [voiceErr, setVoiceErr] = useState<string | null>(null);
-  const voice = useVoiceChat({ lang: locale, ask: askText, onError: (c) => setVoiceErr(c) });
+  const voice = useVoiceChat({ lang: locale, ask: (q, signal) => askText(q, null, signal), onError: (c) => setVoiceErr(c) });
   useEffect(() => setVoicePhase(voice.phase), [voice.phase]);
 
   async function human() {
@@ -227,6 +232,12 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
         <RobotFace mode={eye} gesture={gesture} height={240} label={u.sup.title} level={voice.phase === "speaking" ? voice.level : undefined} />
         <p className="support-face-line">
           {voice.active && <span className="badge" data-testid="voice-phase" data-phase={voice.phase}>{u.sup.voice[voice.phase as Exclude<typeof voice.phase, "off">]}</span>}
+          {(voice.phase === "thinking" || voice.phase === "speaking") && (
+            <button type="button" className="asst-call-stop asst-call-stop-sm" data-testid="voice-stop-answer" onClick={voice.interrupt}>
+              <span aria-hidden="true" className="asst-call-stop-ico" />
+              {u.sup.voice.stopAnswer}
+            </button>
+          )}
           <span className="badge" data-status={data.status}>{u.sup.status[data.status]}</span>
           <span className="help">{u.sup.mayBeWrong}</span>
         </p>

@@ -676,6 +676,7 @@ export const u: UI = {
       "start": "Talk by voice",
       "stop": "Stop voice chat",
       "listening": "Listening…",
+      "stopAnswer": "Stop answer",
       "transcribing": "Catching what you said…",
       "thinking": "Thinking…",
       "speaking": "Speaking…",

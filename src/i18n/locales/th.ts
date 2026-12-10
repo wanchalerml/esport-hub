@@ -677,6 +677,7 @@ export const u = {
       "start": "คุยด้วยเสียง",
       "stop": "หยุดคุยด้วยเสียง",
       "listening": "กำลังฟัง…",
+      "stopAnswer": "หยุดตอบ",
       "transcribing": "กำลังฟังสิ่งที่พูด…",
       "thinking": "กำลังคิด…",
       "speaking": "กำลังพูด…",

@@ -5,6 +5,8 @@
  * - เสียงตอบ: เซิร์ฟเวอร์คืนไฟล์ (Workers AI MeloTTS · en/zh/ko) หรือ 204 = speechSynthesis ของเบราว์เซอร์ (ไทย/ลาว · โควตาใกล้เต็ม)
  * - ตา talk ขยับตามระดับเสียงที่เล่นจริง (ไฟล์ = AnalyserNode · เบราว์เซอร์พูด = จังหวะคำ onboundary)
  * - ไฟล์เสียงไม่เก็บ: ส่งไปถอดแล้วทิ้ง
+ * - "หยุดตอบ" (#kool-stop-answer): interrupt() ตัดเสียงทันที + ยกเลิกคำตอบที่กำลังสร้าง → กลับไปฟังต่อเลย
+ *   พูดแทรกระหว่าง AI พูด (barge-in) = หยุดเอง · ไมค์เปิด echoCancellation ไว้ จึงไม่ค่อยจับเสียงของ AI เอง
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { csrfToken } from "@/lib/api";
@@ -12,18 +14,22 @@ import { attachOutput, outputState, subscribeOutput } from "@/lib/audio-output";
 
 export type VoicePhase = "off" | "listening" | "transcribing" | "thinking" | "speaking";
 type Hooks = { __voiceAutoStopMs?: number };
+export type VoiceAsk = (q: string, signal: AbortSignal) => Promise<string | null>;
 
 const SPEECH_LANG: Record<string, string> = { th: "th-TH", en: "en-US", "zh-Hans": "zh-CN", ko: "ko-KR", lo: "lo-LA", vi: "vi-VN" };
 const SILENCE_MS = 1100;
 const MAX_MS = 15_000;
 const START_RMS = 0.035;
+// พูดแทรก: ดังกว่าตอนเริ่มฟังมาก + ต่อเนื่อง ≥ 300ms (กันเสียงสะท้อน/เสียงรบกวนสั้น ๆ)
+const BARGE_RMS = 0.1;
+const BARGE_MS = 300;
 
 function pickMime(): string {
   for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]) if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) return m;
   return "";
 }
 
-export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<string | null>; onError: (code: string) => void }) {
+export function useVoiceChat(opts: { lang: string; ask: VoiceAsk; onError: (code: string) => void }) {
   const [phase, setPhase] = useState<VoicePhase>("off");
   const [level, setLevel] = useState(0);
   const [engine, setEngine] = useState<"workers-ai" | "browser" | "none" | null>(null);
@@ -35,6 +41,8 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
   const detachOut = useRef<(() => void) | null>(null);
   const audioEl = useRef<HTMLAudioElement | null>(null);
   const optsRef = useRef(opts);
+  const turn = useRef<AbortController | null>(null);
+  const speakDone = useRef<(() => void) | null>(null);
   // ปุ่มลำโพงเปลี่ยนอุปกรณ์กลางคำพูด → AudioContext ตามด้วย
   useEffect(() => subscribeOutput(() => ctxRef.current && sinkCtx(ctxRef.current)), []);
   useEffect(() => () => detachOut.current?.(), []);
@@ -42,6 +50,8 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
 
   const cleanup = useCallback(() => {
     on.current = false;
+    turn.current?.abort();
+    speakDone.current?.();
     cancelAnimationFrame(raf.current);
     try {
       if (rec.current?.state === "recording") rec.current.stop();
@@ -108,13 +118,16 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
   }, []);
 
   /** พูดตอบ: ไฟล์จากเซิร์ฟเวอร์ หรือเสียงของเบราว์เซอร์ · ตาขยับตามเสียงจริง */
-  const speak = useCallback(async (text: string) => {
+  const speak = useCallback(async (text: string, signal: AbortSignal) => {
     const { lang } = optsRef.current;
     setPhase("speaking");
-    const res = await fetch("/chat/api/support/voice/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text, lang }) }).catch(() => null);
+    const res = await fetch("/chat/api/support/voice/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text, lang }), signal }).catch(() => null);
+    if (signal.aborted) return;
     if (res?.status === 200) {
       setEngine("workers-ai");
-      const url = URL.createObjectURL(await res.blob());
+      const blob = await res.blob().catch(() => null);
+      if (!blob || signal.aborted) return;
+      const url = URL.createObjectURL(blob);
       const a = new Audio(url);
       audioEl.current = a;
       detachOut.current?.();
@@ -146,8 +159,13 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
         };
         a.onplay = () => (raf.current = requestAnimationFrame(tick));
         a.onended = a.onerror = () => resolve();
+        speakDone.current = () => {
+          a.pause();
+          resolve();
+        };
         void a.play().catch(() => resolve());
       });
+      speakDone.current = null;
       URL.revokeObjectURL(url);
       setLevel(0);
       return;
@@ -179,9 +197,55 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
         setLevel(0);
         resolve();
       };
+      speakDone.current = () => {
+        clearInterval(decay);
+        synth.cancel();
+        resolve();
+      };
       synth.speak(u);
     });
+    speakDone.current = null;
   }, []);
+
+  /** กด "หยุดตอบ": เสียงหยุดทันที (pause/cancel ในเครื่อง ไม่รอเน็ต) · ยกเลิกคำขอ AI/เสียง · ป้าย "กำลังฟัง..." ทันที */
+  const interrupt = useCallback(() => {
+    if (!on.current || !turn.current) return;
+    turn.current.abort();
+    speakDone.current?.();
+    speakDone.current = null;
+    audioEl.current?.pause();
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    cancelAnimationFrame(raf.current);
+    setLevel(0);
+    setPhase("listening");
+  }, []);
+
+  /** ฟังไมค์ระหว่าง AI พูด: พูดแทรกดัง ๆ ต่อเนื่อง = หยุดตอบเอง · คืนฟังก์ชันเลิกฟัง */
+  const watchBargeIn = useCallback(() => {
+    const s = stream.current;
+    const ac = ctxRef.current;
+    if (!s || !ac || (window as Hooks).__voiceAutoStopMs) return () => {}; // E2E ไมค์จำลองดังต่อเนื่อง = ไม่ใช้
+    const an = ac.createAnalyser();
+    an.fftSize = 1024;
+    const src = ac.createMediaStreamSource(s);
+    src.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let loud = 0;
+    const iv = setInterval(() => {
+      an.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (const v of buf) sum += v * v;
+      const now = performance.now();
+      if (Math.sqrt(sum / buf.length) > BARGE_RMS) {
+        loud = loud || now;
+        if (now - loud >= BARGE_MS) interrupt();
+      } else loud = 0;
+    }, 50);
+    return () => {
+      clearInterval(iv);
+      src.disconnect();
+    };
+  }, [interrupt]);
 
   const loop = useCallback(async () => {
     while (on.current) {
@@ -200,11 +264,18 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
       if (!on.current) break;
       if (!text.trim()) continue;
       setPhase("thinking");
-      const answer = await optsRef.current.ask(text);
+      const t = new AbortController();
+      turn.current = t;
+      const answer = await optsRef.current.ask(text, t.signal).catch(() => null);
       if (!on.current) break;
-      if (answer) await speak(answer);
+      if (answer && !t.signal.aborted) {
+        const unwatch = watchBargeIn();
+        await speak(answer, t.signal);
+        unwatch();
+      }
+      turn.current = null; // ถูกหยุด = วนกลับไปฟังทันที (ไม่อ่านต่อ)
     }
-  }, [cleanup, listenOnce, speak]);
+  }, [cleanup, listenOnce, speak, watchBargeIn]);
 
   const start = useCallback(async () => {
     if (on.current) return;
@@ -221,7 +292,7 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     void loop();
   }, [loop]);
 
-  return { phase, level, engine, start, stop: cleanup, active: phase !== "off" };
+  return { phase, level, engine, start, stop: cleanup, interrupt, active: phase !== "off" };
 }
 
 /** AudioContext.setSinkId (Chrome/Edge 110+) · เบราว์เซอร์อื่นไม่มี = ออกตามเครื่อง */
