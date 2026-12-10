@@ -948,3 +948,8 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .icon-hint-body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .icon-hint-body p { margin: 4px 0 0; font-size: 14px; }
 .icon-hint > button { flex: none; }
+
+/* #client-error-log: ตารางยอด error รายวัน (หน้าแอดมิน) — เลื่อนแนวนอนในกล่อง ไม่ล้นจอ */
+.client-errors-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.client-errors-table th, .client-errors-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.client-errors-table code { font-size: 12px; }

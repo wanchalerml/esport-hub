@@ -14,6 +14,7 @@ import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { attachOutput, startOutput } from "@/lib/audio-output";
 import { AUDIO_KBPS, AUDIO_SAVER_KBPS, audioConstraints, createLinkMeter, createVideoGuard, dataSaverOn, preferCodecs, tuneOpus, tuneSender, videoCaps, type Quality } from "@/lib/call-quality";
+import { errorCode, reportClientError } from "@/lib/client-errors";
 
 const QUALITY_EVERY_MS = 2000;
 /** E2E เท่านั้น: วัดตัวเลข "ก่อน" (ค่าเดิม) เทียบกับ "หลัง" ในเบราว์เซอร์เดียวกัน */
@@ -255,7 +256,10 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           }, (window as unknown as { __qualityMs?: number }).__qualityMs ?? QUALITY_EVERY_MS);
         }
       }
-      if (p.connectionState === "failed") void cleanup(u.callEnded);
+      if (p.connectionState === "failed") {
+        reportClientError({ area: "call", code: "ice_failed" });
+        void cleanup(u.callEnded);
+      }
     };
     return p;
   };
@@ -310,6 +314,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const h = (e: Event) => {
       const m = (e as CustomEvent<ServerMsg>).detail;
       if (m.t === "error" && callId.current && phase === "outgoing") {
+        reportClientError({ area: "call", code: errorCode(m.code, "call_error") });
         void cleanup(u.callErrors[m.code] ?? m.code);
         return;
       }
@@ -357,6 +362,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         void (async () => {
           setPhase("connecting");
           const p = await makePc().catch(async (e: Error) => {
+            reportClientError({ area: "call", code: errorCode(e, "not_allowed") });
             await cleanup(u.callErrors[e.message] ?? u.callErrors.not_allowed);
             sendWs({ t: "call", action: "hangup", callId: m.callId });
             return null;
@@ -545,6 +551,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       sendWs({ t: "call", action: "accept", callId: callId.current });
     } catch (e) {
       sendWs({ t: "call", action: "decline", callId: callId.current });
+      reportClientError({ area: "call", code: errorCode(e, e instanceof Error && /^[A-Za-z]{1,40}$/.test(e.name) ? `start:${e.name.toLowerCase()}` : "start_failed") });
       await cleanup(u.callErrors[e instanceof Error ? e.message : ""] ?? u.callErrors.permission);
     }
   };

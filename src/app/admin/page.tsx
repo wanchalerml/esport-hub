@@ -10,6 +10,7 @@ import { AdminSafety } from "./AdminSafety";
 import { L } from "@/components/L";
 import * as Safety from "@/server/services/safety-admin";
 import { isSuperAdmin } from "@/server/safety/traffic";
+import { clientErrorDaily } from "@/server/services/client-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function AdminPage() {
         u={u}
         feedback={(await Safety.feedbackQueue(ctx)) as never}
         errors={(await Safety.errorSummary(ctx)) as never}
+        clientErrors={await clientErrorDaily(ctx)}
         lists={await Safety.safetyLists(ctx)}
         codes={(await Safety.listBetaCodes(ctx)) as never}
         waitlist={await Safety.waitlistSummary(ctx)}

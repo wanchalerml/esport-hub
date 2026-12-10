@@ -131,7 +131,7 @@ test.describe("อัด/ส่ง (Chromium + ไมค์จำลอง)", ()
       await inRoom(s.page);
       const before = await bubbles(s.page);
       const res = s.page.waitForResponse((r) => r.url().includes("/api/files?") && r.url().includes("voice=1") && r.request().method() === "POST");
-      await hold(s.page, 1600);
+      await hold(s.page, 3000); // #voice-smoke: อัด 3 วิ
       const r = await res;
       expect(r.status(), await r.text()).toBe(201);
       expect((await r.json()).key).toMatch(mime.startsWith("audio/mp4") ? /\.m4a$/ : /\.webm$/);
@@ -271,13 +271,13 @@ test("WebKit: ไฟล์ที่ MediaRecorder ของ Safari อัด →
     const chunks: Blob[] = [];
     mr.ondataavailable = (e) => chunks.push(e.data);
     mr.start(250);
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, 3000)); // #voice-smoke: อัด 3 วิ
     await new Promise((r) => { mr.onstop = r; mr.stop(); });
     osc.stop();
     const blob = new Blob(chunks);
     if (!blob.size) return { skip: "empty recording" };
     const csrf = document.cookie.match(/(?:^|;\s*)__Host-eh_csrf=([^;]+)/)?.[1] ?? "";
-    const r = await fetch(`/chat/api/files?room=${encodeURIComponent(room)}&voice=1&dur=1500&wave=AQID`, { method: "POST", headers: { "Content-Type": "application/octet-stream", "x-csrf-token": decodeURIComponent(csrf) }, body: blob });
+    const r = await fetch(`/chat/api/files?room=${encodeURIComponent(room)}&voice=1&dur=3000&wave=AQID`, { method: "POST", headers: { "Content-Type": "application/octet-stream", "x-csrf-token": decodeURIComponent(csrf) }, body: blob });
     return { mime, size: blob.size, status: r.status, body: await r.text() };
   }, data().dm);
   test.info().annotations.push({ type: "webkit-recorder", description: JSON.stringify({ ...out, body: undefined }) });
@@ -285,4 +285,14 @@ test("WebKit: ไฟล์ที่ MediaRecorder ของ Safari อัด →
   const o = out as { status: number; body: string };
   expect(o.status, o.body).toBe(201);
   await ctx.close();
+});
+
+// #voice-smoke: ตัวตรวจเดียวกับที่ smoke หลัง deploy production ใช้ (scripts/smoke-voice.sh) — ไฟล์อัดจริง 3 วิ
+test("smoke เสียง: Chrome webm/mp4 · AAC m4a · Ogg Opus ผ่าน · คลิปวิดีโอถูกปัด (415)", async ({ request, browserName }) => {
+  test.skip(browserName !== "chromium", "ไม่ขึ้นกับเบราว์เซอร์ — รันครั้งเดียว");
+  for (const [f, want] of [["chrome-opus.webm", "webm"], ["chrome.m4a", "m4a"], ["aac.m4a", "m4a"], ["opus.ogg", "ogg"], ["video-not-voice.mp4", null]] as const) {
+    const r = await request.post(`${BASE}/chat/api/health/voice`, { headers: { Origin: BASE, "Content-Type": "application/octet-stream" }, data: readFileSync(`e2e/fixtures/voice/${f}`) });
+    expect(r.status(), f).toBe(want ? 200 : 415);
+    if (want) expect((await r.json()).ext, f).toBe(want);
+  }
 });

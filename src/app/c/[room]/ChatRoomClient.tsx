@@ -29,6 +29,7 @@ const VoiceRoom = dynamic(() => import("./VoiceRoom").then((m) => m.VoiceRoom), 
 import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/Icon";
 import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
+import { errorCode, reportClientError } from "@/lib/client-errors";
 
 const PAGE = 50;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
@@ -385,6 +386,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         } else if (m.t === "ack") setPending((p) => p.filter((x) => x.nonce !== m.nonce));
         else if (m.t === "error") {
           if (m.nonce) setPending((p) => p.map((x) => (x.nonce === m.nonce ? { ...x, failed: true, queued: false } : x)));
+          reportClientError({ area: "message", code: errorCode(m.code, "send_error") });
           setStatus(u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
         }
       };
@@ -484,7 +486,17 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     setPending((p) => [...p.filter((x) => x.nonce !== nonce), { nonce, content, failed: false, at: Date.now(), queued: true }]);
     if (ok) {
       ws.current!.send(JSON.stringify({ t: "send", nonce, content }));
-      setTimeout(() => setPending((p) => p.map((x) => (x.nonce === nonce && !x.failed && navigator.onLine ? { ...x, failed: true } : x))), 10_000);
+      setTimeout(
+        () =>
+          setPending((p) =>
+            p.map((x) => {
+              if (x.nonce !== nonce || x.failed || !navigator.onLine) return x;
+              reportClientError({ area: "message", code: "ack_timeout" }); // ซ้ำใน 10 วิ = ส่งครั้งเดียว (กัน StrictMode เรียกซ้ำ)
+              return { ...x, failed: true };
+            }),
+          ),
+        10_000,
+      );
     }
     stick.current = true;
   }
@@ -512,10 +524,14 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         body: blob,
       });
       const r = (await res.json()) as { key?: string; error?: string };
-      if (!res.ok || !r.key) throw new Error(u.safetyErrors[r.error ?? ""] ?? r.error ?? "upload_failed");
+      if (!res.ok || !r.key) {
+        reportClientError({ area: "image", code: r.error ?? "upload_failed", mime: blob.type || file.type, size: blob.size, status: res.status });
+        throw new Error(u.safetyErrors[r.error ?? ""] ?? r.error ?? "upload_failed");
+      }
       sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [r.key] });
       setStatus("");
     } catch (e) {
+      if (!(e instanceof Error && e.message)) reportClientError({ area: "image", code: "upload_network", mime: file.type, size: file.size });
       setStatus(`${u.error}: ${e instanceof Error ? e.message : ""}`);
     }
     setBusy(false);
@@ -534,6 +550,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     } catch (e) {
       setVoiceFailed((x) => [...x, c]);
       const code = e instanceof Error ? e.message : "";
+      reportClientError({ area: "voice", code: errorCode(e, "upload_failed"), mime: c.blob.type, size: c.blob.size, status: (e as { status?: number }).status ?? null });
       setStatus(u.safetyErrors[code] ?? u.voiceFailedRetry);
     }
     setVoiceSending(false);
@@ -622,6 +639,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       stick.current = true;
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
+      if (code !== "aborted") reportClientError({ area: "file", code: errorCode(e, "upload_failed"), mime: file.type || null, size: file.size });
       setStatus(code === "aborted" ? u.fileCancelled : `${u.error}: ${u.safetyErrors[code] ?? code}`);
     }
     setUpload(null);

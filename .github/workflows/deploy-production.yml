@@ -84,3 +84,9 @@ jobs:
             case "$r" in 2*|3*) m="";; *) m=" ⚠️";; esac
             echo "- $p → $r$m" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+      # #voice-smoke: ไฟล์เสียงอัดจริง (Chrome webm/mp4 · AAC · Ogg) ต้องผ่านตัวตรวจข้อความเสียงบน production — ไม่ผ่าน = deploy แดง (GitHub แจ้งทันที)
+      - name: Smoke ข้อความเสียง
+        run: |
+          echo "### Smoke ข้อความเสียง" | tee -a "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          bash scripts/smoke-voice.sh https://arena.aaiixz.com | tee -a "$GITHUB_STEP_SUMMARY"

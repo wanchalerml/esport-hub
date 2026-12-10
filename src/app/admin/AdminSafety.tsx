@@ -3,11 +3,13 @@ import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import type { ClientErrorDay } from "@/server/services/client-errors";
 
 interface Props {
   u: UI;
   feedback: { id: string; kind: string; message: string; page: string | null; author: string | null; created_at: number }[];
   errors: { day: string; key: string; count: number; last_message: string | null }[];
+  clientErrors: ClientErrorDay[];
   lists: { words: { word: string; lang: string }[]; domains: { domain: string; reason: string | null }[] };
   codes: { code: string; max_uses: number; uses: number; expires_at: number | null; note: string | null }[];
   waitlist: { total: number };
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** เครื่องมือแอดมินระบบ (#esport-safety): แจ้งบั๊ก, error, รายการคำ/โดเมน, โค้ดเบต้า, ข้อมูลจราจร */
-export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaMode, isSuper }: Props) {
+export function AdminSafety({ u, feedback, errors, clientErrors, lists, codes, waitlist, betaMode, isSuper }: Props) {
   const reload = () => window.location.reload();
   const [newCode, setNewCode] = useState<string | null>(null);
   const [traffic, setTraffic] = useState<string | null>(null);
@@ -51,6 +53,44 @@ export function AdminSafety({ u, feedback, errors, lists, codes, waitlist, betaM
             </span>
           </div>
         ))}
+      </section>
+
+      {/* #client-error-log: ยอดรายวันตามรหัส (ไม่มีเนื้อหา/ตัวตน) */}
+      <h2 className="section-title">{u.clientErrorsTitle}</h2>
+      <section className="card" data-testid="client-errors" style={{ padding: "8px 12px" }}>
+        <p className="help" style={{ marginTop: 0 }}>{u.clientErrorsHelp}</p>
+        {clientErrors.length === 0 ? (
+          <p className="help">—</p>
+        ) : (
+          <div style={{ overflowX: "auto", maxWidth: "100%" }}>
+            <table className="client-errors-table">
+              <thead>
+                <tr>
+                  <th>{u.clientErrorsCols.day}</th>
+                  <th>{u.clientErrorsCols.area}</th>
+                  <th>{u.clientErrorsCols.code}</th>
+                  <th>{u.clientErrorsCols.count}</th>
+                  <th>{u.clientErrorsCols.users}</th>
+                  <th>{u.clientErrorsCols.browser}</th>
+                  <th>{u.clientErrorsCols.mime}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {clientErrors.map((e) => (
+                  <tr key={`${e.day}:${e.area}:${e.code}`}>
+                    <td>{e.day}</td>
+                    <td>{e.area}</td>
+                    <td><code>{e.code}</code></td>
+                    <td>{e.n}</td>
+                    <td>{e.users}</td>
+                    <td>{e.top_browser ?? "—"}</td>
+                    <td>{e.top_mime ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <h2 className="section-title">{u.safetyListsTitle}</h2>

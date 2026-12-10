@@ -151,14 +151,6 @@ export function deviceGroup(ua: string | null): "android" | "ios" | "desktop" | 
   if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && /Mobile\//i.test(ua))) return "ios";
   return /Windows|Macintosh|Linux|CrOS/i.test(ua) ? "desktop" : "other";
 }
-export async function recordClientError(ctx: Ctx, input: { code?: unknown; ext?: unknown }, ua: string | null): Promise<void> {
-  requireUser(ctx);
-  const code = String(input.code ?? "");
-  const ext = String(input.ext ?? "");
-  if (!(CLIENT_ERROR_CODES as readonly string[]).includes(code)) throw invalid("invalid_input");
-  if (!["", "webm", "ogg", "m4a"].includes(ext)) throw invalid("invalid_input");
-  await recordServerError(ctx.env, `client:voice:${code}:${ext || "-"}:${deviceGroup(ua)}`, "", ctx.now());
-}
 export async function errorSummary(ctx: Ctx) {
   await requireAppAdmin(ctx);
   return all(ctx.db, "SELECT day, key, count, last_message, last_at FROM error_daily WHERE day >= ? ORDER BY day DESC, count DESC LIMIT 100", utcDay(ctx.now() - 13 * 24 * 3600_000));

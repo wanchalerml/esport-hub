@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
+import { reportClientError } from "@/lib/client-errors";
 import type { FileMeta } from "@/realtime/protocol";
 import { Icon, IconButton } from "@/components/Icon";
 
@@ -67,7 +68,7 @@ export function uploadVoice(room: string, blob: Blob, dur: number, wave: string)
         // ไม่ใช่ JSON
       }
       if (xhr.status >= 200 && xhr.status < 300 && r.key) resolve(r.key);
-      else reject(new Error(r.error ?? "upload_failed"));
+      else reject(Object.assign(new Error(r.error ?? "upload_failed"), { status: xhr.status })); // status ไว้ใน log (#client-error-log)
     };
     xhr.onerror = () => reject(new Error("upload_failed"));
     xhr.send(blob);
@@ -117,13 +118,16 @@ export function VoiceRecorder({ u, disabled, onClip, onError }: { u: UI; disable
     }
     const mime = pickMime();
     if (!mime) {
+      reportClientError({ area: "voice", code: "recorder_unsupported" });
       onError(u.voiceUnsupported);
       return false;
     }
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } });
-    } catch {
+    } catch (e) {
+      // NotAllowedError = ผู้ใช้ไม่ให้สิทธิ์ · NotFoundError = ไม่มีไมค์ ฯลฯ (ชื่อชนิดเท่านั้น)
+      reportClientError({ area: "voice", code: `mic:${e instanceof Error && /^[A-Za-z]{1,40}$/.test(e.name) ? e.name.toLowerCase() : "unknown"}`, mime });
       onError(u.voiceMicDenied);
       return false;
     }
@@ -381,7 +385,7 @@ const extOf = (key: string) => key.match(/\.(webm|ogg|m4a)$/)?.[1] ?? "";
 /** ส่งรหัสข้อผิดพลาดเข้า log (ไม่มีเนื้อเสียง/ข้อความ) · ไม่สนผล */
 export function logPlayError(code: PlayErr, ext: string) {
   try {
-    void fetch("/chat/api/client-errors", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ code, ext }), keepalive: true }).catch(() => {});
+    reportClientError({ area: "voice_play", code, mime: ext ? ({ webm: "audio/webm", ogg: "audio/ogg", m4a: "audio/mp4" } as Record<string, string>)[ext] : null });
   } catch {
     // ไม่มี fetch/ออฟไลน์
   }

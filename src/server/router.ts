@@ -59,6 +59,7 @@ import * as Files from "./services/files";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
+import * as ClientErrors from "./services/client-errors";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
@@ -746,8 +747,18 @@ on("POST", "/api/me/delete", async (st, req) => {
   for (const c of clearSessionCookies()) h.append("Set-Cookie", c);
   return new Response('{"ok":true}', { headers: h });
 });
-// #esport-voice-play-bug: รหัสข้อผิดพลาดจากเครื่อง (ชุดรหัสตายตัว → นับรายวัน · สแปมได้แค่ตัวเลขนับ ไม่มีข้อความอิสระ)
-on("POST", "/api/client-errors", async (st, req) => (await Safety.recordClientError(st.ctx, await body(req), req.headers.get("User-Agent")), ok()));
+// #voice-smoke: smoke หลัง deploy ส่งไฟล์เสียงตัวอย่าง (อัดจริงจาก Chrome webm/mp4 · AAC m4a · Ogg Opus) → ตรวจด้วยตัวตรวจเดียวกับข้อความเสียง
+// ไม่ต้องล็อกอิน · ไม่เก็บอะไร · ≤ 64 KB · ตอบแค่ชนิดที่รับ (ไม่ผ่าน = 415 → deploy แดง)
+on("POST", "/api/health/voice", async (_st, req) => {
+  if (Number(req.headers.get("Content-Length") ?? "0") > 65_536) throw new AppError("file_too_large", 413);
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength === 0 || buf.byteLength > 65_536) throw new AppError("file_too_large", 413);
+  const ext = detectVoice(new Uint8Array(buf));
+  return json({ ok: !!ext, ext }, ext ? 200 : 415);
+});
+// #client-error-log (+ รูปแบบเดิม #esport-voice-play-bug): error จากเครื่อง → client_errors (ไม่มีเนื้อหา · เพดาน/ชม. · 30 วัน)
+on("POST", "/api/client-errors", async (st, req) => ok({ ok: true, kept: await ClientErrors.recordClientEvent(st.ctx, await body(req), req.headers.get("User-Agent")) }));
+on("GET", "/api/admin/client-errors", async (st) => json(await ClientErrors.clientErrorDaily(st.ctx)));
 on("POST", "/api/feedback", async (st, req) => json({ id: await Safety.submitFeedback(st.ctx, await body(req), req.headers.get("User-Agent")) }, 201));
 on("POST", "/api/waitlist", async (st, req) => (await Safety.joinWaitlist(st.ctx, await body(req)), ok()));
 on("GET", "/api/admin/safety", async (st) => json(await Safety.safetyLists(st.ctx)));
