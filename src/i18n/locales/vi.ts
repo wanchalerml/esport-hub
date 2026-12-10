@@ -511,6 +511,8 @@ export const u: UI = {
   callBack: "Gọi lại",
   onlineNow: "Trực tuyến",
   lastSeenAgo: "Hoạt động {t}",
+  // #room-header-fit: บรรทัดสถานะหัวห้อง (คำสั้น · ห้ามตัดตัวเลข+หน่วย)
+  roomHead: { min: "{n} phút", hour: "{n} giờ", day: "{n} ngày", seen: "{t} trước", group: "{n} người · {m} trực tuyến", online: "{m} trực tuyến", groupInfo: "Thông tin nhóm" },
   incomingCallFrom: "{name} đang gọi cho bạn",
   openToAnswer: "Trả lời",
   // ───── #esport-d1-apac ─────
@@ -676,6 +678,7 @@ export const u: UI = {
       "start": "Nói bằng giọng",
       "stop": "Dừng chat thoại",
       "listening": "Đang nghe…",
+      "stopAnswer": "Dừng trả lời",
       "transcribing": "Đang nhận lời bạn nói…",
       "thinking": "Đang suy nghĩ…",
       "speaking": "Đang nói…",

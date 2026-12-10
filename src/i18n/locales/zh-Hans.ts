@@ -513,6 +513,8 @@ export const u: UI = {
   callBack: "回拨",
   onlineNow: "在线",
   lastSeenAgo: "最后在线 {t}",
+  // #room-header-fit: บรรทัดสถานะหัวห้อง (คำสั้น · ห้ามตัดตัวเลข+หน่วย)
+  roomHead: { min: "{n}分钟", hour: "{n}小时", day: "{n}天", seen: "{t}前在线", group: "{n}人 · {m}在线", online: "{m}在线", groupInfo: "群信息" },
   incomingCallFrom: "{name} 正在呼叫你",
   openToAnswer: "接听",
   // ───── #esport-d1-apac ─────
@@ -678,6 +680,7 @@ export const u: UI = {
       "start": "语音对话",
       "stop": "停止语音对话",
       "listening": "正在听…",
+      "stopAnswer": "停止回答",
       "transcribing": "正在识别你说的话…",
       "thinking": "正在思考…",
       "speaking": "正在说话…",

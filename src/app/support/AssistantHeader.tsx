@@ -5,6 +5,8 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { VIDEO_ICON } from "@/lib/icon-style";
+import { RoomHead } from "@/components/RoomHead";
+import { RobotHead } from "@/components/RobotAvatar";
 
 export const CALL_EVENT = "arena:assistant-call";
 
@@ -14,12 +16,17 @@ export function AssistantTitle({ u, name: initial }: { u: UI; name: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (edit === null) {
+    // #room-header-fit: หัวแบบเดียวกับห้องคน (รูป + ชื่อ + ออนไลน์) · แตะ = แก้ชื่อผู้ช่วย (โปรไฟล์ของ AI)
     return (
-      <button type="button" className="asst-title" onClick={() => (setErr(null), setEdit(name))} title={u.sup.rename} aria-label={`${name} · ${u.sup.rename}`} data-testid="asst-title">
-        <span className="asst-name">{name}</span>
-        <span className="asst-sub">· {u.sup.title}</span>
-        <Icon name="square-pen" size={14} />
-      </button>
+      <RoomHead
+        bare
+        title={name}
+        avatar={<RobotHead size={36} label={name} />}
+        status={{ kind: "online", text: u.onlineNow }}
+        onOpen={() => (setErr(null), setEdit(name))}
+        openLabel={u.sup.rename}
+        testId="asst-title"
+      />
     );
   }
   async function save(e: React.FormEvent) {
@@ -50,8 +57,10 @@ export function AssistantTitle({ u, name: initial }: { u: UI; name: string }) {
 
 export function AssistantCallButton({ u }: { u: UI }) {
   return (
-    <button type="button" className="ibtn" aria-label={u.sup.call.start} title={u.sup.call.start} data-testid="asst-call" onClick={() => window.dispatchEvent(new Event(CALL_EVENT))}>
-      <Icon name={VIDEO_ICON} />
-    </button>
+    <div className="room-actions">
+      <button type="button" className="ibtn" aria-label={u.sup.call.start} title={u.sup.call.start} data-testid="asst-call" onClick={() => window.dispatchEvent(new Event(CALL_EVENT))}>
+        <Icon name={VIDEO_ICON} />
+      </button>
+    </div>
   );
 }

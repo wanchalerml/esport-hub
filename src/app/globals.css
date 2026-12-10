@@ -667,11 +667,6 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .composer form .voice-btn { flex: none; width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
 
 /* ───────── ผู้ช่วย AI: แตะชื่อ · แนบไฟล์ · วิดีโอคอล (#esport-ai-media) ───────── */
-.asst-title { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.asst-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.asst-title .asst-name { text-decoration: underline dotted; text-underline-offset: 3px; flex-shrink: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
-.asst-title .asst-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.asst-title svg { flex-shrink: 0; }
 .asst-rename { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .asst-rename input { flex: 1; min-width: 0; max-width: 220px; font: inherit; font-size: 15px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--fg); }
 .asst-rename-err { font-size: 12px; font-weight: 400; width: 100%; }
@@ -702,6 +697,11 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .asst-call-bar .ibtn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; border: 0; }
 .asst-call-bar .ibtn[aria-pressed="true"] { background: #fff; color: #0A1020; }
 .asst-call-bar .asst-call-end { background: #e53935; }
+/* หยุดตอบ (#kool-stop-answer): ■ + ข้อความ · แตะได้ ≥ 44px · แยกจากปุ่มวางสาย (สีขาว ไม่ใช่แดง) */
+.asst-call-stoprow { min-height: 48px; display: flex; justify-content: center; align-items: center; }
+.asst-call-stop { min-height: 48px; min-width: 44px; padding: 0 20px; border-radius: 24px; border: 0; background: #fff; color: #0A1020; font: inherit; font-weight: 600; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+.asst-call-stop-ico { width: 14px; height: 14px; border-radius: 2px; background: currentColor; flex: none; }
+.asst-call-stop-sm { min-height: 44px; padding: 0 16px; background: var(--accent); color: var(--accent-fg, #fff); }
 
 /* ═══ โหมด Arena Super Apps (#arena-wa-mode) — เปิดด้วย ?app=superapp เท่านั้น · ธีม RRevX เดียวกับทั้งเว็บ ═══ */
 /* ธีม: ใช้ธีม RRevX เดียวกับทั้งเว็บ (#arena-theme-rrevx-chat · เดิมส้มมืด) */
@@ -954,10 +954,21 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .client-errors-table th, .client-errors-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .client-errors-table code { font-size: 12px; }
 
-/* #avatar-same-everywhere: รูปอีกฝ่ายในหัวห้อง 1:1 · ชื่อตัดด้วย … ไม่ดันปุ่มโทร */
-.app-title .room-peer { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: middle; }
-.app-title .room-peer .avatar, .app-title .room-peer .avatar-pic, .app-title .room-peer .avatar-letter { flex: none; }
-.app-title .room-peer-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* #room-header-fit: หัวห้อง = รูป + ชื่อ (1 บรรทัด …) + สถานะ (ห้ามตัด · ล้น = ข้อความแบบสั้น) · ปุ่มไอคอนโปร่ง 44px สีเน้นที่ไอคอน */
+.app-top.room-top { gap: 4px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+.app-title.room-head { flex: 1 1 auto; min-width: 0; font-size: 16px; }
+.app-title.room-head > .room-head-hit { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 44px; color: inherit; text-decoration: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.app-title.room-head > span.room-head-hit { cursor: default; }
+.room-head-av { flex: none; display: inline-flex; }
+.room-head-av .avatar, .room-head-av .avatar-pic, .room-head-av .avatar-letter { flex: none; }
+.room-head-text { display: flex; flex-direction: column; justify-content: center; min-width: 0; flex: 1 1 auto; }
+.room-head-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.room-head-status { display: flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 400; color: var(--muted); line-height: 1.3; white-space: nowrap; overflow: hidden; }
+.room-head-dot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex: none; }
+.room-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.room-actions > .ibtn, .room-actions > .menu > .ibtn { width: 44px; min-width: 44px; height: 44px; background: transparent; border-color: transparent; color: var(--accent); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.room-actions > .ibtn[aria-pressed="true"] { background: var(--glass); }
+.room-actions .ibtn > .icon { width: 23px; height: 23px; }
 /* #report-problem */
 .report-problem textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); box-sizing: border-box; }
 .report-thumbs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

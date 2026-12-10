@@ -333,7 +333,7 @@ export async function userHash(env: Env, uid: string): Promise<string> {
  * เรื่องทั่วไป = ตอบเอง · เรื่องแอปที่ไม่มีในคลัง = [HANDOFF] · ข้อมูลสด (อากาศ/ข่าว/ราคา/ผลแข่ง/แพตช์) = ค้น 1 ครั้งถ้ามี tool
  */
 type MockBlock = { type: string; text?: string; source?: { type: string; media_type?: string; data?: string; url?: string } };
-async function mockBrain(body: { messages: { role: string; content: string | MockBlock[] }[]; tools?: unknown[] }, onText: (s: string) => void, onSearch?: () => void) {
+async function mockBrain(body: { messages: { role: string; content: string | MockBlock[] }[]; tools?: unknown[] }, onText: (s: string) => void, onSearch?: () => void, signal?: AbortSignal) {
   const lastUser = body.messages.findLast((m) => m.role === "user")?.content ?? "";
   const blocks = Array.isArray(lastUser) ? lastUser : [];
   const q = Array.isArray(lastUser) ? (blocks.find((b) => b.type === "text")?.text ?? "") : lastUser;
@@ -364,6 +364,18 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
     const m = /เรียกผู้ใช้ว่า ([^\n]+)/.exec(mem)?.[1];
     out = m ? `<happy>จำได้สิ ${m}` : "<neutral>ยังไม่รู้เลย บอกหน่อยได้ไหม";
   }
+  else if (/เล่ายาว|long story/i.test(q)) {
+    // คำตอบยาว + ทยอยส่งช้า (E2E/เทสต์ปุ่ม "หยุดตอบ" #kool-stop-answer) · ถูกหยุด = คืนส่วนที่ได้
+    let text = "";
+    for (const part of ("<neutral>" + "เรื่องนี้ยาวมาก ".repeat(40)).match(/.{1,8}/gsu) ?? []) {
+      if (signal?.aborted) break;
+      text += part;
+      onText(part);
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    const usage: Usage = { input_tokens: 180, output_tokens: estimateTokens(text), cache_creation_input_tokens: 0, cache_read_input_tokens: 1100, web_search_requests: 0 };
+    return { text, usage, stop: signal?.aborted ? "aborted" : "end_turn", sources, searchError: null as string | null };
+  }
   else if (/แพ้|เสียใจ|\bsad\b/i.test(q)) out = "<sorry>เสียใจด้วยนะ รอบหน้าเอาใหม่ (จำลอง)";
   else if (/ว้าว|\bwow\b|ดรอปหายาก/i.test(q)) out = "<surprised>ว้าว จริงเหรอ! (จำลอง)";
   else if (/^[\s?？]*$|asdf|งง/i.test(q)) out = "<confused>ขอโทษนะ ยังไม่เข้าใจคำถาม ช่วยพูดใหม่อีกครั้งได้ไหม (จำลอง)";
@@ -385,13 +397,13 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
   return { text: out, usage, stop: "end_turn", sources, searchError: null as string | null };
 }
 
-export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
+export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string } | { t: "stopped" };
 
 /**
  * ถามแอดมิน AI — ส่ง event ทีละชิ้นผ่าน emit (router แปลงเป็น SSE)
  * ลำดับ: ตรวจ → บันทึกคำถาม → ส่งต่อทันที? → สวิตช์/งบ/โควตา → คลัง → AI (สตรีม) → ตัวกัน → บันทึก + ตัวนับ
  */
-export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null }, emit: (e: AskEvent) => void) {
+export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null }, emit: (e: AskEvent) => void, signal?: AbortSignal) {
   const uid = await requireActive(ctx);
   const lang = ["th", "en", "zh-Hans", "ko", "lo", "vi"].includes(String(input.lang)) ? String(input.lang) : "th";
   // ไฟล์แนบ (#esport-ai-media): ของฉัน · ยังไม่ได้ส่ง · อัปโหลดภายใน 1 ชม.
@@ -503,10 +515,15 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     emit({ t: "emotion", emotion: s.emotion });
     if (s.text) emit({ t: "delta", text: s.text });
   };
-  let out: { text: string; usage: Usage; sources: Source[]; searchError: string | null };
+  let out: { text: string; usage: Usage; stop?: string | null; sources: Source[]; searchError: string | null };
   try {
-    out = cfg.mock ? await mockBrain(req.body as never, onText, onSearch) : await streamBrain(ctx.env.ANTHROPIC_API_KEY!, req.body, onText, fetch, onSearch);
+    out = cfg.mock ? await mockBrain(req.body as never, onText, onSearch, signal) : await streamBrain(ctx.env.ANTHROPIC_API_KEY!, req.body, onText, fetch, onSearch, signal);
   } catch {
+    if (signal?.aborted) {
+      await recordUsage(ctx.db, ctx.now(), emptyUsage());
+      await dropFrame();
+      return emit({ t: "stopped" });
+    }
     await recordUsage(ctx.db, ctx.now(), emptyUsage()); // นับครั้ง (ไม่มีค่า token)
     await dropFrame();
     emit({ t: "error", code: "ai_unavailable" });
@@ -516,6 +533,8 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   if (claimed) await recordMediaCost(ctx.db, monthKey(ctx.now()), claimed.row, cost);
   await dropFrame();
   await countSearches(ctx, uid, out.usage.web_search_requests ?? 0);
+  // ผู้ใช้กด "หยุดตอบ" (#kool-stop-answer): คิดค่า token ที่ใช้ไปแล้ว แต่ไม่บันทึกเป็นคำตอบ (ไม่นับเป็นคำตอบเต็ม · ไม่จำ MEMO)
+  if (signal?.aborted || out.stop === "aborted") return emit({ t: "stopped" });
   if (out.searchError) await setSetting(ctx, "search_error", `${new Date(ctx.now()).toISOString()} ${out.searchError}`);
   const { emotion, text: tagged } = splitEmotion(out.text);
   const { text: rawBody, memos } = splitMemos(tagged);

@@ -44,7 +44,7 @@ test("ทั้งสองฝั่งเปิดห้อง: หัวแช
   await inRoom(callee.page);
   const caller = await open("ton", dmPath());
   await inRoom(caller.page);
-  await expect(caller.page.locator(".peer-status")).toHaveText("ออนไลน์");
+  await expect(caller.page.locator("[data-testid=\"room-status\"]")).toHaveText("ออนไลน์");
   await expect(caller.page.locator(".app-top .badge")).toHaveCount(0); // ไม่มี "1 ออนไลน์" ที่นับตัวเอง
   await caller.page.screenshot({ path: `${SHOTS}/header-online-384.png` });
   await callBtn(caller.page).click();
@@ -64,7 +64,7 @@ test("คู่สายอยู่หน้าอื่น (รายการ
   await callee.page.waitForTimeout(1500); // realtime (UserHub) ต่อแล้ว
   const caller = await open("ton", dmPath());
   await inRoom(caller.page);
-  await expect(caller.page.locator(".peer-status")).toContainText("เห็นล่าสุด");
+  await expect(caller.page.locator("[data-testid=\"room-status\"]")).toContainText("เห็น ");
   await callBtn(caller.page).click();
   // อีกฝ่ายเปิดแอปอยู่ (หน้าอื่น) = ไม่ขึ้น "ยังไม่ได้เปิดแอป"
   const ring = callee.page.locator(".ring-screen");
@@ -113,17 +113,17 @@ test("แอปพักหลัง → ไม่นับออนไลน์
   await inRoom(callee.page);
   const caller = await open("ton", dmPath());
   await inRoom(caller.page);
-  await expect(caller.page.locator(".peer-status")).toHaveText("ออนไลน์");
+  await expect(caller.page.locator("[data-testid=\"room-status\"]")).toHaveText("ออนไลน์");
   const setVis = (v: "hidden" | "visible") =>
     callee.page.evaluate((state) => {
       Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
       document.dispatchEvent(new Event("visibilitychange"));
     }, v);
   await setVis("hidden");
-  await expect(caller.page.locator(".peer-status")).toContainText("เห็นล่าสุด", { timeout: 10_000 });
+  await expect(caller.page.locator("[data-testid=\"room-status\"]")).toContainText("เห็น ", { timeout: 10_000 });
   await caller.page.screenshot({ path: `${SHOTS}/header-last-seen-384.png` });
   await setVis("visible");
-  await expect(caller.page.locator(".peer-status")).toHaveText("ออนไลน์", { timeout: 10_000 });
+  await expect(caller.page.locator("[data-testid=\"room-status\"]")).toHaveText("ออนไลน์", { timeout: 10_000 });
   await caller.ctx.close();
   await callee.ctx.close();
 });
@@ -133,7 +133,7 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
     test(`หัวแชทสถานะคู่สนทนาไม่ล้นจอ ${width}px ${locale}`, async () => {
       const s = await open("ton", dmPath(), { width, locale });
       await inRoom(s.page);
-      await expect(s.page.locator(".peer-status")).toBeVisible();
+      await expect(s.page.locator("[data-testid=\"room-status\"]")).toBeVisible();
       expect(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       if (width === 384) await s.page.screenshot({ path: `${SHOTS}/${locale}-384.png` });
       await s.ctx.close();

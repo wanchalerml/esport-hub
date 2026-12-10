@@ -513,6 +513,8 @@ export const u: UI = {
   callBack: "다시 걸기",
   onlineNow: "온라인",
   lastSeenAgo: "마지막 접속 {t}",
+  // #room-header-fit: บรรทัดสถานะหัวห้อง (คำสั้น · ห้ามตัดตัวเลข+หน่วย)
+  roomHead: { min: "{n}분", hour: "{n}시간", day: "{n}일", seen: "{t} 전 접속", group: "{n}명 · 온라인 {m}", online: "온라인 {m}", groupInfo: "그룹 정보" },
   incomingCallFrom: "{name}님이 전화하고 있어요",
   openToAnswer: "받기",
   // ───── #esport-d1-apac ─────
@@ -678,6 +680,7 @@ export const u: UI = {
       "start": "음성으로 대화",
       "stop": "음성 대화 중지",
       "listening": "듣는 중…",
+      "stopAnswer": "답변 중지",
       "transcribing": "말씀을 알아듣는 중…",
       "thinking": "생각 중…",
       "speaking": "말하는 중…",

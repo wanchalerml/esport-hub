@@ -29,7 +29,7 @@ export function AssistantCall(props: {
   name: string;
   cameraToAi: boolean;
   ensureNotice: () => Promise<boolean>;
-  ask: (q: string, att?: Uploaded | null) => Promise<string | null>;
+  ask: (q: string, att?: Uploaded | null, signal?: AbortSignal) => Promise<string | null>;
   onEnd: () => void;
   beforeStart: () => void;
   state: "idle" | "typing" | "waiting" | "streaming" | "error";
@@ -52,7 +52,7 @@ export function AssistantCall(props: {
 
   /** คำถามจากเสียง: กล้องเปิด + ส่งได้ → แนบภาพนิ่ง 1 เฟรมของตอนนี้ */
   const ask = useCallback(
-    async (q: string) => {
+    async (q: string, signal: AbortSignal) => {
       let att: Uploaded | null = null;
       const v = video.current;
       if (camRef.current && cameraToAi && v && v.readyState >= 2) {
@@ -63,7 +63,8 @@ export function AssistantCall(props: {
           setErr(x instanceof Error ? x.message : "media_failed"); // ถึงเพดานภาพ/ผิดพลาด = ถามด้วยเสียงอย่างเดียว
         }
       }
-      return askRef.current(q, att);
+      if (signal.aborted) return null;
+      return askRef.current(q, att, signal);
     },
     [cameraToAi],
   );
@@ -176,6 +177,15 @@ export function AssistantCall(props: {
         {sent > 0 && <span data-testid="frames-sent" data-n={sent} hidden />}
       </p>
       {errText && <p className="err" role="alert" data-testid="call-error">{errText}</p>}
+      {/* หยุดตอบ (#kool-stop-answer): แถวของตัวเอง เหนือแถบปุ่ม → ไม่ทับปุ่มวางสาย · จองที่ไว้ไม่ให้จอกระโดด */}
+      <div className="asst-call-stoprow">
+        {(voice.phase === "thinking" || voice.phase === "speaking") && (
+          <button type="button" className="asst-call-stop" data-testid="call-stop-answer" onClick={voice.interrupt}>
+            <span aria-hidden="true" className="asst-call-stop-ico" />
+            {u.sup.voice.stopAnswer}
+          </button>
+        )}
+      </div>
       <div className="asst-call-bar">
         <SpeakerButton u={u} variant="icon" defaultSpeaker extraHint={u.audioOutHint.tts} />
         <button type="button" className={cam ? "ibtn ibtn-accent" : "ibtn"} aria-pressed={cam} aria-label={cam ? c.cameraOff : c.cameraOn} title={cam ? c.cameraOff : c.cameraOn} data-testid="call-camera" onClick={() => void toggleCam()} disabled={err === "call_daily_limit"}>
