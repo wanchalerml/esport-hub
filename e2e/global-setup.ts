@@ -1,5 +1,6 @@
 /** ข้อมูลสมมติสำหรับ E2E (DB ว่างใน .e2e/) — ผู้ใช้ 3 คน + เพื่อน + DM + กลุ่ม + เซิร์ฟเวอร์ + แอดมิน + คนยังไม่ onboard */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
 
@@ -42,8 +43,33 @@ function api<T = any>(p: Page, path: string, body?: unknown, method = "POST"): P
   );
 }
 
+/**
+ * #e2e-timing-fix: nav.js ตัวจริงของ shell = ดึงครั้งเดียวต่อรอบ แล้วทุกเทสใช้ไฟล์เดียวกัน (ARENA_NAV_JS)
+ * เดิมแต่ละเทสดึงจาก preview ของ superapp เอง — preview ถูก deploy ทับตาม PR ของ superapp → รอบเดียวกันได้คนละรุ่น
+ * = เทสพังคนละตัวทุกรอบโดยโค้ดแชทไม่เปลี่ยน · ค่าเริ่ม = production (เปลี่ยนเมื่อ superapp ปล่อยจริงเท่านั้น)
+ * ARENA_NAV_URL ตั้งเองได้ (เช่นทดสอบรุ่น preview ก่อนปล่อย) · ARENA_NAV_JS ตั้งไว้แล้ว = ใช้ไฟล์นั้น
+ */
+async function pinRealNav() {
+  if (process.env.ARENA_NAV_JS) return;
+  const url = process.env.ARENA_NAV_URL ?? "https://app.aaiixz.com/_shell/nav.js";
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const js = await r.text();
+    const file = `${STATE}/nav.js`;
+    writeFileSync(file, js);
+    process.env.ARENA_NAV_JS = file;
+    console.log(`[real-nav] ${url} sha256=${createHash("sha256").update(js).digest("hex").slice(0, 12)} bytes=${js.length}`);
+  } catch (e) {
+    console.log(`[real-nav] ${url} ดึงไม่ได้ (${(e as Error).message}) → เทสที่ใช้ nav.js ตัวจริงจะข้าม`);
+    process.env.ARENA_NAV_JS = "";
+    process.env.ARENA_NAV_URL = "about:blank";
+  }
+}
+
 export default async function setup() {
   mkdirSync(STATE, { recursive: true });
+  await pinRealNav();
   const b = await chromium.launch();
   const nok = await signup(b, "e2e_nok", "Nok");
   const ton = await signup(b, "e2e_ton", "Ton");
