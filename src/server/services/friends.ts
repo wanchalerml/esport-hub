@@ -268,6 +268,16 @@ export async function unfriend(ctx: Ctx, otherId: string) {
   const uid = await requireActive(ctx);
   const [a, b] = pair(uid, otherId);
   await run(ctx.db, "DELETE FROM friendships WHERE user_a = ? AND user_b = ?", a, b);
+  // #chat-pin: ลบเพื่อน = หมุดแชท 1:1 ระหว่างสองคนหาย (ทั้งสองฝั่ง)
+  await run(
+    ctx.db,
+    `DELETE FROM chat_pins WHERE user_id IN (?1, ?2) AND room IN (
+       SELECT 'dm:' || t.id FROM dm_threads t WHERE t.is_group = 0
+         AND EXISTS (SELECT 1 FROM dm_members m WHERE m.thread_id = t.id AND m.user_id = ?1)
+         AND EXISTS (SELECT 1 FROM dm_members m WHERE m.thread_id = t.id AND m.user_id = ?2))`,
+    uid,
+    otherId,
+  );
 }
 
 export async function setFriendPolicy(ctx: Ctx, policy: string) {

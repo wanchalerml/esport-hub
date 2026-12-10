@@ -51,6 +51,8 @@ interface Props {
   following?: boolean;
   /** ปิดแจ้งเตือนแชทนี้ (#esport-discordlike PR-A) */
   muted?: boolean;
+  /** #chat-pin: ห้องนี้ปักหมุดไว้บนสุดของรายการแชท */
+  pinned?: boolean;
   /** ภาษา UI ของผู้อ่าน (ปลายทางของการแปล · #esport-translate) */
   locale?: string;
 }
@@ -125,10 +127,18 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
   );
 }
 
-export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, locale = "th" }: Props) {
+export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th" }: Props) {
   const [autoTr, setAutoTr] = useState(false);
   useEffect(() => setAutoTr(readRoomAuto(info.room)), [info.room]);
   const [muted, setMuted] = useState(!!mutedInit);
+  // #chat-pin: ปักหมุดห้องไว้บนสุดของรายการแชท (สูงสุด 5 · เกิน = แจ้ง ไม่เด้งตัวเก่าออก)
+  const [chatPinned, setChatPinned] = useState(!!chatPinnedInit);
+  const togglePin = async () => {
+    const next = !chatPinned;
+    const r = await fetch("/chat/api/chats/pins", { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ room: info.room, pinned: next }) });
+    if (r.ok) setChatPinned(next);
+    else alert(((await r.json().catch(() => null)) as { error?: string } | null)?.error === "pin_limit" ? u.pinLimit : u.error);
+  };
   const [peerRead, setPeerRead] = useState(peer?.readAt ?? 0);
   // ถึงแล้ว (ติ๊กสองอันสีเทา) — แสดงเฉพาะโหมด Super Apps (#arena-wa-mode ข้อ 2) · เว็บเดิม = ✓ / ✓✓ อ่านแล้ว เหมือนเดิม
   const [peerDelivered, setPeerDelivered] = useState(peer?.deliveredAt ?? 0);
@@ -618,8 +628,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
               await fetch("/chat/api/follows", { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ room: info.room, follow: next }) });
             }}
           >
-            <Icon name="pin" />
+            <Icon name="bookmark" />
           </button>
+        )}
+        {info.kind === "channel" && (
+          <IconButton name={chatPinned ? "pin-off" : "pin"} label={chatPinned ? u.unpinChat : u.pinChat} aria-pressed={chatPinned} data-testid="room-pin" className="hdr-pin" onClick={togglePin} />
         )}
         {info.kind === "channel" && (
           <IconButton name="volume-2" label={u.voiceRoom} aria-pressed={voiceOpen} onClick={() => setVoiceOpen((x) => !x)} />
@@ -640,13 +653,23 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             {othersOnline} {u.online}
           </span>
         )}
-        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} />}
+        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} pinned={chatPinned} onTogglePin={togglePin} />}
         {oneToOne && peer && (
           <span className="menu">
             <IconButton name="ellipsis" label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)} />
             {menu && (
               <span className="menu-pop" role="menu">
                 <L href={`/u/${peer.id}`} role="menuitem">{u.viewProfile}</L>
+                <button
+                  role="menuitem"
+                  data-testid="room-pin"
+                  onClick={async () => {
+                    setMenu(false);
+                    await togglePin();
+                  }}
+                >
+                  {chatPinned ? u.unpinChat : u.pinChat}
+                </button>
                 <button
                   role="menuitem"
                   className="menu-mute"
