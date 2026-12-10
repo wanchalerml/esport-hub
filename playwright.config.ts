@@ -24,7 +24,7 @@ export default defineConfig({
     { name: "budget", grep: /@budget/, dependencies: ["chromium", "webkit", "firefox"], use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
-    command: `rm -rf .e2e && mkdir -p .e2e && node scripts/wrangler-local.mjs && npx wrangler d1 migrations apply esport-hub --local --config wrangler.local.jsonc --persist-to .e2e/d1 && npx wrangler dev --config wrangler.local.jsonc --port ${PORT} --persist-to .e2e/d1 --local-protocol https --var DEV_EMAIL_ECHO:1 --var AI_MOCK:1 --var SFU_MOCK:1 --var AI_ADMIN_ENABLED:1 --var AI_SEARCH_ENABLED:1 --var SIGNUP_PER_IP_DAY:30 --var SSO_SHARED_KEY:e2e-dummy-key-not-a-secret-0123456789abcdef --var ROOT_API:0`,
+    command: `rm -rf .e2e && mkdir -p .e2e && node scripts/wrangler-local.mjs && npx wrangler d1 migrations apply esport-hub --local --config wrangler.local.jsonc --persist-to .e2e/d1 && npx wrangler dev --config wrangler.local.jsonc --port ${PORT} --persist-to .e2e/d1 --local-protocol https --var DEV_EMAIL_ECHO:1 --var AI_MOCK:1 --var SFU_MOCK:1 --var AI_ADMIN_ENABLED:1 --var AI_SEARCH_ENABLED:1 --var SIGNUP_PER_IP_DAY:40 --var SSO_SHARED_KEY:e2e-dummy-key-not-a-secret-0123456789abcdef --var ROOT_API:0`,
     url: `https://localhost:${PORT}/chat/login`,
     ignoreHTTPSErrors: true,
     timeout: 180_000,

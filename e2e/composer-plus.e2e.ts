@@ -10,8 +10,8 @@ const STATE = ".e2e/state";
 const SHOTS = "docs/review/composer-plus";
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { composer: Record<string, string> };
 const VIENTIANE = { latitude: 17.9757123, longitude: 102.6331987, accuracy: 12 };
-// tile จำลอง PNG 1×1
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==", "base64");
+// tile จำลอง PNG 1×1 (CRC ถูกต้อง — Firefox ไม่ยอมถอดรูปที่ CRC ผิด → onError ซ่อน tile)
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGO4/+zlfwAJBAOuyVwlwQAAAABJRU5ErkJggg==", "base64");
 
 async function open(browser: Browser, browserName: string, w: number, h: number, opts: { geo?: boolean; denied?: boolean } = {}) {
   const ctx = await browser.newContext({
