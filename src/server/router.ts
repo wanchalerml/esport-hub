@@ -460,8 +460,8 @@ on("DELETE", "/api/assistant/memory/:id", async (st, _req, p) => json(await Assi
 // คุยด้วยเสียง (#esport-ai-voice): ถอดเสียง (ไม่เก็บไฟล์) · เสียงตอบ Workers AI (en/zh/ko) หรือ 204 = เบราว์เซอร์พูดเอง
 on("GET", "/api/support/voice", async (st, req) => json(await SupportVoice.voiceStatus(st.ctx, new URL(req.url).searchParams.get("lang") ?? "th")));
 on("POST", "/api/support/voice/transcribe", async (st, req) => {
-  const dur = Number(new URL(req.url).searchParams.get("dur") ?? 0);
-  return json(await SupportVoice.transcribeSupport(st.ctx, await req.arrayBuffer(), dur));
+  const q = new URL(req.url).searchParams;
+  return json(await SupportVoice.transcribeSupport(st.ctx, await req.arrayBuffer(), Number(q.get("dur") ?? 0), q.get("lang")));
 });
 on("POST", "/api/support/voice/tts", async (st, req) => {
   const r = await SupportVoice.ttsSupport(st.ctx, await body(req));
