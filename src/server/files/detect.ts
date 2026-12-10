@@ -118,8 +118,42 @@ export function detectVoice(bytes: Uint8Array): VoiceExt | null {
   }
   if (ascii(b, 0, 4) === "OggS") return head.includes("OpusHead") ? "ogg" : null;
   if (ascii(b, 4, 4) === "ftyp" && /^(M4A |M4B |mp42|isom|iso2|iso5|iso6|mp41|dash)$/.test(ascii(b, 8, 4))) {
-    // ไม่รับคลิปที่มีวิดีโอ (avc1/hvc1)
-    return /avc1|hvc1|hev1|vp09|av01/.test(head) ? null : "m4a";
+    // #voice-msg-fail: ดู track จริงใน moov (hdlr = soun/vide) ไม่ดูรายชื่อ brand ใน ftyp —
+    // Chrome (Android อัด AAC) ใส่ "vp09" ใน compatible brands เสมอแม้เป็นเสียงล้วน → ของเดิมปัดตกทุกไฟล์
+    const t = mp4Tracks(b);
+    return t.audio && !t.video ? "m4a" : null;
   }
   return null;
+}
+
+/** เดินกล่องชั้นบนของ MP4 หา moov แล้วอ่าน handler_type ของทุก track (hdlr: size·type·ver/flags·pre_defined·handler) */
+function mp4Tracks(b: Uint8Array): { audio: boolean; video: boolean } {
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  let off = 0;
+  while (off + 8 <= b.length) {
+    let size = dv.getUint32(off);
+    const type = ascii(b, off + 4, 4);
+    let hdr = 8;
+    if (size === 1) {
+      if (off + 16 > b.length) break;
+      const big = dv.getBigUint64(off + 8);
+      if (big > BigInt(b.length)) break;
+      size = Number(big);
+      hdr = 16;
+    } else if (size === 0) size = b.length - off;
+    if (size < hdr) break;
+    if (type === "moov") {
+      const end = Math.min(b.length, off + size);
+      let audio = false, video = false;
+      for (let i = off + hdr; i + 16 <= end; i++) {
+        if (b[i] !== 0x68 || ascii(b, i, 4) !== "hdlr") continue; // 'h'
+        const h = ascii(b, i + 12, 4);
+        if (h === "soun") audio = true;
+        else if (h === "vide") video = true;
+      }
+      return { audio, video };
+    }
+    off += size;
+  }
+  return { audio: false, video: false };
 }

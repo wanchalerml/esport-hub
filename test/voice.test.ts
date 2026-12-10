@@ -16,8 +16,15 @@ const pad = (b: Uint8Array) => cat(b, new Uint8Array(64));
 const WEBM = pad(cat([0x1a, 0x45, 0xdf, 0xa3], enc("..webm..A_OPUS..")));
 const WEBM_VIDEO = pad(cat([0x1a, 0x45, 0xdf, 0xa3], enc("..webm..A_OPUS..V_VP8..")));
 const OGG = pad(cat(enc("OggS"), new Uint8Array(24), enc("OpusHead")));
-const MP4 = pad(cat([0, 0, 0, 0x20], enc("ftypM4A "), enc("....mp4a")));
-const MP4_VIDEO = pad(cat([0, 0, 0, 0x20], enc("ftypisom"), enc("....avc1")));
+// MP4: ftyp + moov ที่มี hdlr (handler_type ที่ไบต์ +12 จากคำว่า hdlr)
+const box = (type: string, body: Uint8Array) => cat([0, 0, (body.length + 8) >> 8, (body.length + 8) & 255], enc(type), body);
+const hdlr = (h: string) => box("hdlr", cat(new Uint8Array(8), enc(h), new Uint8Array(12)));
+const mp4 = (brand: string, compat: string, ...handlers: string[]) =>
+  pad(cat(box("ftyp", cat(enc(brand), [0, 0, 2, 0], enc(compat))), box("moov", cat(...handlers.map((h) => box("trak", hdlr(h)))))));
+const MP4 = mp4("M4A ", "M4A isom", "soun");
+const MP4_VIDEO = mp4("isom", "isomavc1", "vide", "soun");
+// #voice-msg-fail: หัวไฟล์จริงจาก MediaRecorder ของ Chrome (ftyp มี "vp09" ใน compatible brands ทั้งที่เป็นเสียงล้วน)
+const CHROME_MP4 = Uint8Array.from(atob("AAAAJGZ0eXBpc29tAAACAGlzb21pc282aXNvMnZwMDltcDQxAAACXW1vb3YAAAB4bXZoZAEAAAAAAAAA5z/yPwAAAADnP/I/AAAD6AAAAAAAAAAAAAEAAAEAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAG1dHJhawAAAGh0a2hkAQAAAwAAAADnP/I/AAAAAOc/8j8AAAABAAAAAAAAAAAAAAFBAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABRW1kaWEAAAAsbWRoZAEAAAAAAAAA5z/yPwAAAADnP/I/AAC7gAAAAAAAAAFBVcQAAAAAAC1oZGxyAAAAAAAAAABzb3VuAAAAAAAAAAAAAAAAU291bmRIYW5kbGVyAAAAAORtaW5mAAAAEHNtaGQAAAAAAAAAAAAAACVkaW5mAAAAHWRyZWYAAAAAAAAAAQAAAA11cmwgAAAAAQAAAACnc3RibAAAABBzdHNjAAAAAAAAAAAAAAAQc3R0cwAAAAAAAAAAAAAAFHN0c3oAAAAAAAAAAAAAAAAAAAAQc3RjbwAAAAAAAAAAAAAAW3N0c2QAAAAAAAAAAQAAAEtPcHVzAAAAAAAAAAEAAAAAAAAAAAABABAAAAAAu4AAAAAAABRidHJ0AAAAAAAAAAAAAAAAAAAAE2RPcHMAAQ8AAAC7gAAAAAAAAChtdmV4AAAAIHRyZXgAAAAAAAAAAQAAAAEAAAAAAAAAAAAAAAAAAACMbW9vZgAAABBtZmhkAAAAAAAAAAEAAAB0dHJhZgAAABR0ZmhkAAIAIAAAAAECAAAAAAAAFHRmZHQBAAAA"), (c) => c.charCodeAt(0));
 
 async function headers(uid: string) {
   const s = await createSession(ctxOf(uid), uid);
@@ -43,6 +50,12 @@ describe("ตรวจชนิดเสียง", () => {
     expect(detectVoice(MP4)).toBe("m4a");
     expect(detectVoice(WEBM_VIDEO)).toBeNull();
     expect(detectVoice(MP4_VIDEO)).toBeNull();
+    // #voice-msg-fail: Chrome/Android อัด MP4 → ต้องผ่าน (เดิมโดนปัดเพราะ brand vp09) · brand อย่างเดียวไม่ใช่วิดีโอ · ไม่มี track เสียง = ไม่ผ่าน
+    expect(String.fromCharCode(...CHROME_MP4.subarray(8, 36))).toContain("vp09");
+    expect(detectVoice(CHROME_MP4)).toBe("m4a");
+    expect(detectVoice(mp4("isom", "isomiso6iso2vp09mp41", "soun"))).toBe("m4a");
+    expect(detectVoice(mp4("isom", "isomiso6iso2vp09mp41", "vide"))).toBeNull();
+    expect(detectVoice(mp4("isom", "isom"))).toBeNull();
     expect(detectVoice(pad(cat([0x4d, 0x5a], enc("exe"))))).toBeNull();
     expect(detectVoice(pad(enc("%PDF-1.7")))).toBeNull();
   });
@@ -66,6 +79,7 @@ describe("ส่ง/เล่น/ถอดเสียง", () => {
     expect((await up(a, room, WEBM, 500)).status).toBe(422); // < 1 วิ
     expect((await up(a, room, WEBM, 400_000)).status).toBe(422); // > 5 นาที
     expect((await up(a, room, WEBM_VIDEO)).status).toBe(415);
+    expect((await up(a, room, CHROME_MP4)).status).toBe(201); // #voice-msg-fail: ไฟล์ MP4 จาก Chrome/Android
     expect((await up(a, room, WEBM, 5000, "bad wave!")).status).toBe(422);
   });
 
