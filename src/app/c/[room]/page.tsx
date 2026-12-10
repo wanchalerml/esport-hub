@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listMyBlocks } from "@/server/services/blocks";
-import { isFollowing, peerTicks } from "@/server/services/chats";
+import { isFollowing, isPinned, peerTicks } from "@/server/services/chats";
 import { roomInfo } from "@/server/services/directory";
 import { relationWith } from "@/server/services/friends";
 import { listStickerPacks } from "@/server/services/stickers";
@@ -21,12 +21,13 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
   const { u, t, locale } = await getDict();
   const { ctx, me } = await requirePage(`/c/${raw}`);
   // คำขอ D1 ที่ไม่พึ่งกันยิงพร้อมกัน (#esport-speed) — สิทธิ์ห้องยังตรวจใน roomInfo ก่อนใช้ผลอื่น
-  const [info, packs, muted, following, quick] = await Promise.all([
+  const [info, packs, muted, following, quick, pinned] = await Promise.all([
     roomInfo(ctx, room).catch(() => null),
     listStickerPacks(ctx),
     isMuted(ctx, room).catch(() => false),
     room.startsWith("channel:") ? isFollowing(ctx, room).catch(() => false) : Promise.resolve(false),
     quickActions(ctx).catch(() => undefined),
+    isPinned(ctx, room).catch(() => false),
   ]);
   if (!info) notFound();
   // DM 1:1: คู่สนทนา + สถานะเพื่อน + เวลาอ่านล่าสุด (ติ๊กอ่านแล้ว)
@@ -56,6 +57,7 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
         following={following}
         muted={muted}
         quick={quick}
+        pinned={pinned}
         locale={locale}
       />
     </div>

@@ -86,7 +86,7 @@ export async function leaveGroupDm(ctx: Ctx, threadId: string) {
   const uid = requireUser(ctx);
   const t = await first<{ is_group: number }>(ctx.db, "SELECT is_group FROM dm_threads WHERE id = ?", threadId);
   if (!t || t.is_group !== 1) throw invalid("not_a_group");
-  await ctx.db.batch([rememberDmRoom(ctx, threadId, uid), ctx.db.prepare("DELETE FROM dm_members WHERE thread_id = ? AND user_id = ?").bind(threadId, uid)]);
+  await ctx.db.batch([rememberDmRoom(ctx, threadId, uid), ctx.db.prepare("DELETE FROM dm_members WHERE thread_id = ? AND user_id = ?").bind(threadId, uid), ctx.db.prepare("DELETE FROM chat_pins WHERE user_id = ? AND room = ?").bind(uid, `dm:${threadId}`)]);
   await disconnectFromRooms(ctx, [`dm:${threadId}`], uid);
 }
 
@@ -162,7 +162,7 @@ export async function removeGroupMember(ctx: Ctx, threadId: string, userId: stri
   if (!t || !(await isDmMember(ctx.db, threadId, uid))) throw notFound();
   if (t.is_group !== 1) throw invalid("not_a_group");
   if (t.created_by !== uid || userId === uid) throw forbidden("group_creator_only");
-  await ctx.db.batch([rememberDmRoom(ctx, threadId, userId), ctx.db.prepare("DELETE FROM dm_members WHERE thread_id = ? AND user_id = ?").bind(threadId, userId)]);
+  await ctx.db.batch([rememberDmRoom(ctx, threadId, userId), ctx.db.prepare("DELETE FROM dm_members WHERE thread_id = ? AND user_id = ?").bind(threadId, userId), ctx.db.prepare("DELETE FROM chat_pins WHERE user_id = ? AND room = ?").bind(userId, `dm:${threadId}`)]);
   await disconnectFromRooms(ctx, [`dm:${threadId}`], userId);
   await notifyUsers(ctx.env, [userId], { t: "rooms" }).catch(() => 0);
 }

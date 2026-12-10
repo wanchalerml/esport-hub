@@ -427,6 +427,8 @@ textarea { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px;
 .menu-pop .menu-mute { display: none; }
 @media (max-width: 419px) {
   .hdr-mute { display: none !important; }
+  /* #chat-pin: หัวห้องช่องจอแคบไม่มีที่ → ปักหมุดจากรายการแชท (กดค้าง/⋯) แทน */
+  .hdr-pin { display: none !important; }
   .menu-pop .menu-mute { display: block; }
 }
 /* ───── #esport-lumivara-logo: เกมในเครือ Lumivara (โลโก้ static ใน repo) ───── */
@@ -901,3 +903,25 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .loc-open { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .loc-sheet .minimap { width: 100% !important; }
 .loc-open { max-width: 100%; }
+
+/* #chat-pin: แถวแชทมีปุ่ม ⋯ (คอม: โผล่ตอนชี้/โฟกัส · มือถือ: กดค้าง) + ไอคอนหมุด · แผ่นเมนูใช้ .sheet-panel/.sheet-actions */
+.chatrow-wrap { position: relative; }
+.chatrow-wrap > .chatrow { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.chatrow .row-pin { color: var(--muted); flex: none; margin: 0; }
+.chatrow-more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--card); color: inherit; display: none; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+@media (hover: hover) and (pointer: fine) {
+  .chatrow-wrap:hover > .chatrow-more, .chatrow-wrap:focus-within > .chatrow-more { display: inline-flex; }
+}
+.chatrow-more:focus-visible { display: inline-flex; outline: 2px solid var(--accent); }
+html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
+.pin-sheet-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pin-sheet-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-actions > .btn .icon, .sheet-actions > .btn svg { vertical-align: -4px; }
+
+/* #icon-refresh-hint-chat: แถบครั้งเดียวในแอปที่ติดตั้งไว้ก่อนไอคอน v3 */
+.icon-hint { position: fixed; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); z-index: 75; display: flex; align-items: flex-start; gap: 10px;
+  max-width: 560px; margin: 0 auto; padding: 12px; border-radius: 14px; background: var(--card); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(10, 16, 32, .18); }
+.icon-hint-img { flex: none; border-radius: 10px; }
+.icon-hint-body { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.icon-hint-body p { margin: 4px 0 0; font-size: 14px; }
+.icon-hint > button { flex: none; }

@@ -573,6 +573,8 @@ export const u: UI = {
     "float": "Open in browser",
     "googleNote": "Google sign-in doesn't work inside chat apps' browsers — open in your browser, or use the email link below"
   },
+  // ───── #icon-refresh-hint-chat ─────
+  iconHint: { title: "New app icon — reinstall to update", android: "Android: long-press the AaiixZ Arena icon on your home screen → Uninstall/Remove, then open arena.aaiixz.com in Chrome → ⋮ → Install app (your chats stay in your account).", ios: "iPhone: long-press the AaiixZ Arena icon → Remove App, then open arena.aaiixz.com in Safari → Share ↑ → Add to Home Screen (your chats stay in your account).", close: "Close" },
   // ───── #esport-instant ─────
   newVersion: "A new version is available",
   reloadNow: "Update now",
@@ -782,6 +784,11 @@ export const u: UI = {
   pushWhat: "You'll get: direct & group chats · @mentions in server rooms · friend requests · incoming calls · no images",
   muteChat: "Mute this chat",
   unmuteChat: "Unmute this chat",
+  pinChat: "Pin chat",
+  unpinChat: "Unpin chat",
+  pinLimit: "You can pin up to 5 chats",
+  chatOptions: "Chat options",
+  pinnedLabel: "Pinned",
   pushTest: "Send a test notification",
   takePhoto: "Take photo",
   chooseFromLibrary: "Choose from library",

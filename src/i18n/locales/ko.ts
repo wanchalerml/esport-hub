@@ -575,6 +575,8 @@ export const u: UI = {
     "float": "브라우저에서 열기",
     "googleNote": "채팅 앱 브라우저에서는 Google 로그인이 안 돼요 — 브라우저에서 열거나 아래 이메일 링크를 사용하세요"
   },
+  // ───── #icon-refresh-hint-chat ─────
+  iconHint: { title: "새 아이콘이 있어요 — 다시 설치하면 바뀌어요", android: "Android: 홈 화면의 AaiixZ Arena 아이콘을 길게 눌러 → 제거한 뒤, Chrome에서 arena.aaiixz.com 열기 → ⋮ → 앱 설치 (채팅은 계정에 남아 있어요).", ios: "iPhone: AaiixZ Arena 아이콘을 길게 눌러 → 앱 제거한 뒤, Safari에서 arena.aaiixz.com 열기 → 공유 ↑ → 홈 화면에 추가 (채팅은 계정에 남아 있어요).", close: "닫기" },
   // ───── #esport-instant ─────
   newVersion: "새 버전이 있어요",
   reloadNow: "지금 업데이트",
@@ -784,6 +786,11 @@ export const u: UI = {
   pushWhat: "알림 대상: 개인/그룹 채팅 · 서버 방 @멘션 · 친구 요청 · 수신 전화 · 이미지 없음",
   muteChat: "이 채팅 알림 끄기",
   unmuteChat: "이 채팅 알림 켜기",
+  pinChat: "채팅 고정",
+  unpinChat: "고정 해제",
+  pinLimit: "최대 5개까지 고정할 수 있어요",
+  chatOptions: "채팅 옵션",
+  pinnedLabel: "고정됨",
   pushTest: "테스트 알림 보내기",
   takePhoto: "사진 찍기",
   chooseFromLibrary: "앨범에서 선택",

@@ -1,10 +1,12 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import type { ChatRow } from "@/server/services/chats";
+import { compareChats } from "@/lib/chat-sort";
+import { csrfToken } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { RobotHead } from "@/components/RobotAvatar";
 import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
@@ -38,6 +40,47 @@ function when(ts: number | null): string {
   return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString([], { day: "numeric", month: "short" });
 }
 
+/** #chat-pin: แผ่นเมนูของแถว (กดค้าง/คลิกขวา/⋯) — ปักหมุด/เลิกปักหมุด · เกิน 5 = บอก ไม่เด้งตัวเก่า */
+function PinSheet({ u, row, onClose, onDone }: { u: UI; row: ChatRow; onClose: () => void; onDone: (pinnedAt: number | null) => void }) {
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  const pinned = row.pinned_at !== null;
+  const go = async () => {
+    setBusy(true);
+    const r = await fetch("/chat/api/chats/pins", { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ room: row.room, pinned: !pinned }) }).catch(() => null);
+    setBusy(false);
+    if (r?.ok) return onDone(pinned ? null : Date.now());
+    setErr(((await r?.json().catch(() => null)) as { error?: string } | null)?.error === "pin_limit" ? u.pinLimit : u.error);
+  };
+  return (
+    <div className="install-sheet" role="dialog" aria-modal="true" aria-label={u.chatOptions} onClick={onClose} data-testid="pin-sheet">
+      <div className="card stack sheet-panel" onClick={(e) => e.stopPropagation()}>
+        <strong className="pin-sheet-title">
+          <Avatar name={row.title} size={32} /> <span>{row.title}</span>
+        </strong>
+        {err && (
+          <p className="error" role="alert" data-testid="pin-error">
+            {err}
+          </p>
+        )}
+        <div className="sheet-actions">
+          <button type="button" className="btn" onClick={onClose}>
+            {u.cancel}
+          </button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={go} data-testid="pin-toggle">
+            <Icon name={pinned ? "pin-off" : "pin"} size={20} /> {pinned ? u.unpinChat : u.pinChat}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; chats: ChatRow[]; active?: string; refresh?: () => void; fab?: boolean }) {
   const [q, setQ] = useState("");
   const router = useRouter();
@@ -45,6 +88,33 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
   const [list, setList] = useState(chats);
   const [supportNew, setSupportNew] = useState(false);
   useEffect(() => setList(chats), [chats]);
+  // #chat-pin: กดค้าง (มือถือ) / คลิกขวา / ปุ่ม ⋯ (คอม) → แผ่นเมนูปักหมุด
+  const [sheet, setSheet] = useState<ChatRow | null>(null);
+  const press = useRef<{ t: number; x: number; y: number; fired: boolean } | null>(null);
+  const startPress = (c: ChatRow, e: React.PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    const st = { t: 0, x: e.clientX, y: e.clientY, fired: false };
+    st.t = window.setTimeout(() => {
+      st.fired = true;
+      navigator.vibrate?.(15);
+      setSheet(c);
+    }, 500);
+    press.current = st;
+  };
+  const movePress = (e: React.PointerEvent) => {
+    const st = press.current;
+    if (st && !st.fired && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) {
+      clearTimeout(st.t);
+      press.current = null;
+    }
+  };
+  const endPress = () => {
+    const st = press.current;
+    if (st && !st.fired) {
+      clearTimeout(st.t);
+      press.current = null;
+    }
+  };
   const reload = () => (refresh ? refresh() : router.refresh());
   usePreloadTop(list.map((c) => c.room), (href) => router.prefetch(href, { kind: PrefetchKind.FULL }));
   useHub((ev) => {
@@ -57,7 +127,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
           return cur;
         }
         const next = { ...row, last_at: ev.at, preview: ev.preview, preview_author: ev.authorName, unread: !ev.mine && ev.room !== active };
-        return [next, ...cur.filter((c) => c.room !== ev.room)];
+        return [next, ...cur.filter((c) => c.room !== ev.room)].sort(compareChats); // หมุดอยู่บนสุดเสมอ
       });
     }
     if (ev.t === "support" && ev.from === "admin") setSupportNew(true);
@@ -106,7 +176,30 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
           </L>
           {rows.length === 0 && <p className="help">{u.noMatches}</p>}
           {rows.map((c) => (
-            <L key={c.room} href={`/c/${encodeURIComponent(c.room)}`} className={c.room === active ? "chatrow on" : "chatrow"} data-kind={c.kind} aria-current={c.room === active ? "page" : undefined}>
+            <div key={c.room} className={c.pinned_at !== null ? "chatrow-wrap is-pinned" : "chatrow-wrap"} data-kind={c.kind}>
+            <L
+              href={`/c/${encodeURIComponent(c.room)}`}
+              className={c.room === active ? "chatrow on" : "chatrow"}
+              data-kind={c.kind}
+              data-pinned={c.pinned_at !== null ? "1" : undefined}
+              aria-current={c.room === active ? "page" : undefined}
+              onPointerDown={(e: React.PointerEvent) => startPress(c, e)}
+              onPointerMove={movePress}
+              onPointerUp={endPress}
+              onPointerCancel={endPress}
+              onClickCapture={(e: React.MouseEvent) => {
+                if (press.current?.fired) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  press.current = null;
+                }
+              }}
+              onContextMenu={(e: React.MouseEvent) => {
+                e.preventDefault();
+                endPress();
+                setSheet(c);
+              }}
+            >
               <Avatar name={c.title} />
               <span className="grow">
                 <span className="line1">
@@ -114,6 +207,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
                     {c.kind === "channel" ? <Icon name="house" size={16} className="icon-inline" /> : c.kind === "group" ? <Icon name="users" size={16} className="icon-inline" /> : null}
                     {c.title}
                   </strong>
+                  {c.pinned_at !== null && <Icon name="pin" size={14} className="icon-inline row-pin" />}
                   <span className={c.unread ? "time unread" : "time"}>{when(c.last_at)}</span>
                 </span>
                 <span className="line2">
@@ -132,8 +226,23 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
                 </span>
               </span>
             </L>
+            <button type="button" className="chatrow-more" aria-label={`${u.chatOptions}: ${c.title}`} title={u.chatOptions} onClick={() => setSheet(c)} data-testid="chatrow-more">
+              <Icon name="ellipsis" size={20} />
+            </button>
+            </div>
           ))}
         </section>
+      )}
+      {sheet && (
+        <PinSheet
+          u={u}
+          row={sheet}
+          onClose={() => setSheet(null)}
+          onDone={(pinnedAt) => {
+            setSheet(null);
+            setList((cur) => cur.map((x) => (x.room === sheet.room ? { ...x, pinned_at: pinnedAt } : x)).sort(compareChats));
+          }}
+        />
       )}
       {fab && (
         <L href="/new" className="fab" aria-label={u.newChat} title={u.newChat}>

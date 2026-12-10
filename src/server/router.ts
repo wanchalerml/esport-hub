@@ -36,7 +36,7 @@ import {
 } from "./http";
 import { blockUser, listMyBlocks, unblockUser } from "./services/blocks";
 import * as F from "./services/friends";
-import { listChats, setFollow, shellUnread } from "./services/chats";
+import { listChats, setFollow, setPin, shellUnread } from "./services/chats";
 import { invitePreview, listContacts, usageReport } from "./services/directory";
 import * as Calls from "./services/calls";
 import * as Presence from "./services/presence";
@@ -338,6 +338,11 @@ on("GET", "/api/shell/unread", async (st, _req, _p, env) => {
   const uid = st.ctx.userId;
   const r = await shellUnread(st.ctx, (room, since) => stub(env, room).unreadCount(room, uid, since));
   return json(r);
+});
+// #chat-pin: ปัก/เลิกปักห้องในรายการแชท (สูงสุด 5 · เกิน = 422 pin_limit)
+on("PUT", "/api/chats/pins", async (st, req) => {
+  const b = await body<{ room: string; pinned: boolean }>(req);
+  return json(await setPin(st.ctx, String(b.room ?? ""), b.pinned !== false));
 });
 on("PUT", "/api/follows", async (st, req) => {
   const b = await body<{ room: string; follow: boolean }>(req);

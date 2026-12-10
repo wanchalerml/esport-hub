@@ -575,6 +575,8 @@ export const u: UI = {
     "float": "在浏览器中打开",
     "googleNote": "聊天应用的内置浏览器无法使用 Google 登录 — 请在浏览器中打开，或使用下方的邮件链接"
   },
+  // ───── #icon-refresh-hint-chat ─────
+  iconHint: { title: "有新图标，重新安装即可更新", android: "Android：长按主屏幕上的 AaiixZ Arena 图标 → 卸载/移除，然后在 Chrome 打开 arena.aaiixz.com → ⋮ → 安装应用（聊天记录保存在账户中，不会丢失）。", ios: "iPhone：长按 AaiixZ Arena 图标 → 移除 App，然后在 Safari 打开 arena.aaiixz.com → 分享 ↑ → 添加到主屏幕（聊天记录保存在账户中，不会丢失）。", close: "关闭" },
   // ───── #esport-instant ─────
   newVersion: "有新版本",
   reloadNow: "立即更新",
@@ -784,6 +786,11 @@ export const u: UI = {
   pushWhat: "通知内容：私聊/群聊 · 服务器房间中被 @ · 好友请求 · 来电 · 不显示图片",
   muteChat: "将此聊天静音",
   unmuteChat: "取消静音",
+  pinChat: "置顶聊天",
+  unpinChat: "取消置顶",
+  pinLimit: "最多可置顶 5 个聊天",
+  chatOptions: "聊天选项",
+  pinnedLabel: "已置顶",
   pushTest: "发送测试通知",
   takePhoto: "拍照",
   chooseFromLibrary: "从相册选择",

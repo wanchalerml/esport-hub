@@ -7,6 +7,9 @@ import { ageGroupOf, requireActive, requireRoom } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import { invalid } from "../errors";
+import { compareChats } from "@/lib/chat-sort";
+
+export { compareChats };
 
 export interface ChatRow {
   room: string;
@@ -17,10 +20,15 @@ export interface ChatRow {
   preview_author: string | null;
   last_at: number | null;
   unread: boolean;
+  /** #chat-pin: เวลาที่ปักหมุด (null = ไม่ได้ปัก) · ห้องที่ปักอยู่บนสุด เรียงปักล่าสุดก่อน */
+  pinned_at: number | null;
 }
 
+/** #chat-pin: ปักหมุดได้สูงสุดต่อบัญชี (รวมแชท 1:1 + กลุ่ม + ห้องเซิร์ฟเวอร์) — เกิน = error pin_limit ไม่เด้งตัวเก่าออกเอง */
+export const MAX_PINS = 5;
+
 export async function listChats(ctx: Ctx): Promise<ChatRow[]> {
-  return (await chatRows(ctx)).map((r) => ({ room: r.room, kind: r.kind, title: r.title, subtitle: r.subtitle, preview: r.preview, preview_author: r.preview_author, last_at: r.last_at, unread: r.unread }));
+  return (await chatRows(ctx)).map((r) => ({ room: r.room, kind: r.kind, title: r.title, subtitle: r.subtitle, preview: r.preview, preview_author: r.preview_author, last_at: r.last_at, unread: r.unread, pinned_at: r.pinned_at }));
 }
 
 type InternalRow = ChatRow & { sort: number; read_at: number };
@@ -48,6 +56,7 @@ async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
      LEFT JOIN read_states r ON r.user_id = ?1 AND r.room = 'channel:' || c.id
      WHERE (?2 = 1 OR c.nsfw = 0)
        AND (EXISTS (SELECT 1 FROM room_follows f WHERE f.user_id = ?1 AND f.room = 'channel:' || c.id)
+            OR EXISTS (SELECT 1 FROM chat_pins pn WHERE pn.user_id = ?1 AND pn.room = 'channel:' || c.id)
             OR c.position = (SELECT min(position) FROM channels c2 WHERE c2.server_id = c.server_id))
      ORDER BY coalesce(c.last_message_at, c.created_at) DESC LIMIT 200`,
     uid,
@@ -63,6 +72,7 @@ async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
       preview_author: d.last_author === uid ? null : d.author_name,
       last_at: d.last_message_at,
       unread: !!d.last_message_at && d.last_author !== uid && d.last_message_at > (d.last_read_at ?? 0),
+      pinned_at: null as number | null,
       sort: d.last_message_at ?? d.created_at,
       read_at: d.last_read_at ?? 0,
     })),
@@ -75,12 +85,45 @@ async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
       preview_author: c.last_author === uid ? null : c.author_name,
       last_at: c.last_message_at,
       unread: !!c.last_message_at && c.last_author !== uid && c.last_message_at > (c.last_read_at ?? 0),
+      pinned_at: null as number | null,
       sort: c.last_message_at ?? c.created_at,
       read_at: c.last_read_at ?? 0,
     })),
   ];
-  rows.sort((a, b) => b.sort - a.sort);
+  // #chat-pin: หมุดของห้องที่ไม่อยู่ในรายการแล้ว (ออกกลุ่ม/ถูกเตะ/ห้อง 18+) = ล้างทิ้ง → ไม่กินโควตา 5
+  const pins = await all<{ room: string; pinned_at: number }>(ctx.db, "SELECT room, pinned_at FROM chat_pins WHERE user_id = ?", uid);
+  const byRoom = new Map(rows.map((r) => [r.room, r]));
+  const stale = pins.filter((p) => !byRoom.has(p.room)).map((p) => p.room);
+  for (const p of pins) {
+    const r = byRoom.get(p.room);
+    if (r) r.pinned_at = p.pinned_at;
+  }
+  if (stale.length) await run(ctx.db, `DELETE FROM chat_pins WHERE user_id = ? AND room IN (${stale.map(() => "?").join(",")})`, uid, ...stale);
+  rows.sort(compareChats);
   return rows;
+}
+
+/** #chat-pin: ปัก/เลิกปักห้องในรายการแชท · ต้องเป็นสมาชิกห้อง (roomAccess) · เพดาน MAX_PINS นับเฉพาะหมุดที่ยังใช้ได้ */
+export async function setPin(ctx: Ctx, room: string, pinned: boolean): Promise<{ pinned: boolean; count: number }> {
+  const uid = await requireActive(ctx);
+  if (!/^(dm|channel):/.test(room)) throw invalid("invalid_room");
+  if (!pinned) {
+    await run(ctx.db, "DELETE FROM chat_pins WHERE user_id = ? AND room = ?", uid, room);
+  } else {
+    await requireRoom(ctx, room);
+    if (!(await first(ctx.db, "SELECT 1 AS x FROM chat_pins WHERE user_id = ? AND room = ?", uid, room))) {
+      const valid = new Set((await chatRows(ctx)).filter((r) => r.pinned_at !== null).map((r) => r.room)); // ล้างหมุดเสียก่อนนับ
+      if (valid.size >= MAX_PINS) throw invalid("pin_limit");
+      await run(ctx.db, "INSERT INTO chat_pins (user_id, room, pinned_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", uid, room, ctx.now());
+    }
+  }
+  const n = await first<{ n: number }>(ctx.db, "SELECT count(*) AS n FROM chat_pins WHERE user_id = ?", uid);
+  return { pinned, count: n?.n ?? 0 };
+}
+
+export async function isPinned(ctx: Ctx, room: string): Promise<boolean> {
+  if (!ctx.userId) return false;
+  return !!(await first(ctx.db, "SELECT 1 AS x FROM chat_pins WHERE user_id = ? AND room = ?", ctx.userId, room));
 }
 
 /** #arena-unread-api: ห้องที่นับจำนวนจริงจาก DO ได้สูงสุดต่อคำขอ (ที่เหลือนับห้องละ 1 + exact=false) · เพดานต่อห้อง */
@@ -101,7 +144,7 @@ export interface ShellUnread {
  * ห้องชุดเดียวกับรายการแชท (DM + กลุ่ม + ห้องเซิร์ฟเวอร์ที่ติดตาม · ผู้เยาว์ไม่เห็น 18+) · นับจาก DO ด้วย count(room, since)
  */
 export async function shellUnread(ctx: Ctx, count: (room: string, since: number) => Promise<number>): Promise<ShellUnread> {
-  const rows = await chatRows(ctx);
+  const rows = (await chatRows(ctx)).sort((a, b) => b.sort - a.sort); // shell: ล่าสุดก่อน (ไม่สนหมุด)
   const now = ctx.now();
   const muted = new Set(
     (await all<{ room: string }>(ctx.db, "SELECT room FROM chat_mutes WHERE user_id = ? AND (until IS NULL OR until > ?)", ctx.userId, now)).map((m) => m.room),

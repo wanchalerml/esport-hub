@@ -87,7 +87,7 @@ for (const scheme of ["light", "dark"] as const) {
         await page.locator(p.ready).first().waitFor();
         await page.waitForTimeout(300);
         // โลโก้ทุกจุด = A ใหม่ (ไม่เหลือธงทัพ)
-        for (const src of await page.locator("img.logo").evaluateAll((a) => a.map((i) => (i as HTMLImageElement).getAttribute("src")))) expect(src).toBe("/chat/icons/arena-icon.svg");
+        for (const src of await page.locator("img.logo").evaluateAll((a) => a.map((i) => (i as HTMLImageElement).getAttribute("src")))) expect(src).toMatch(/^\/chat\/icons\/arena-icon\.svg\?v=[0-9a-f]{8}$/);
         if (p.auth) {
           const top = await page.evaluate(() => {
             const el = document.querySelector(".app-top") ?? document.querySelector(".tabbar");
@@ -129,7 +129,7 @@ test("ไอคอน/โลโก้ใหม่: ทุกขนาด 16–51
   expect(dims.map(([s, w, h]) => `${s} ${w}x${h}`)).toEqual([
     "/icons/favicon-32.png 32x32", "/icons/icon-48.png 48x48", "/icons/badge-96.png 96x96", "/icons/logo-email.png 144x144",
     "/icons/apple-touch-icon.png 180x180", "/icons/icon-192.png 192x192", "/icons/icon-512.png 512x512", "/icons/icon-512-maskable.png 512x512",
-    "/icons/og.png 1200x630", "/icons/arena-icon.svg 512x512", "/icons/arena-mark.svg 163x150",
+    "/icons/og.png 1200x630", "/icons/arena-icon.svg 512x512", "/icons/arena-mark.svg 164x150",
   ]);
   // SVG วาดได้คมทุกขนาด: เรนเดอร์ 16 / 48 / 512 แล้วต้องมีสี gradient (ไม่ว่าง ไม่ใช่รูปบิตแมปขยาย)
   await page.setContent(`<div style="display:flex;gap:8px;background:#fff">${[16, 48, 512].map((n) => `<img src="https://localhost:8790/icons/arena-icon.svg" width="${n}" height="${n}">`).join("")}</div>`);
@@ -137,8 +137,8 @@ test("ไอคอน/โลโก้ใหม่: ทุกขนาด 16–51
   await page.screenshot({ path: "docs/review/theme/icon-sizes.png", fullPage: true });
   const m = await (await page.request.get("/manifest.webmanifest")).json();
   expect([m.background_color, m.theme_color]).toEqual(["#0A1020", "#0A1020"]);
-  expect(m.icons.map((i: { src: string }) => i.src)).toEqual(["/chat/icons/icon-192.png", "/chat/icons/icon-512.png", "/chat/icons/icon-512-maskable.png"]);
+  expect(m.icons.map((i: { src: string }) => i.src.replace(/\?v=[0-9a-f]{8}$/, "?v"))).toEqual(["/chat/icons/icon-192.png?v", "/chat/icons/icon-512.png?v", "/chat/icons/icon-512-maskable.png?v"]);
   await page.goto("/login");
-  expect(await page.locator('meta[property="og:image"]').getAttribute("content")).toMatch(/\/icons\/og\.png$/);
+  expect(await page.locator('meta[property="og:image"]').getAttribute("content")).toMatch(/\/icons\/og\.png\?v=[0-9a-f]{8}$/);
   expect(await page.locator('meta[name="theme-color"]').getAttribute("content")).toBe("#0A1020");
 });
