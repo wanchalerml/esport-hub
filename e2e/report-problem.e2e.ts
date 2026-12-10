@@ -24,7 +24,7 @@ test("ผู้ใช้แจ้งปัญหา + รูปหน้าจ�
   await p.locator('a[href$="/settings/report"]:visible').first().click();
   const form = p.getByTestId("report-problem");
   await expect(form).toBeVisible();
-  await expect(form.locator(".report-auto")).toContainText("1");
+  await expect(form.locator(".report-auto")).toContainText(/[1-5] /); // มี error ล่าสุดอย่างน้อย 1 (≤ 5) · โหลดเสร็จแล้ว
   await form.locator("textarea").fill(msg);
   const shot1 = await p.screenshot({ type: "jpeg", quality: 60 });
   const shot2 = await p.screenshot({ type: "png" });
