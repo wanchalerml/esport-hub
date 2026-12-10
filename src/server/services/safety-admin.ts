@@ -118,7 +118,8 @@ export async function feedbackQueue(ctx: Ctx) {
   await requireAppAdmin(ctx);
   return all(
     ctx.db,
-    `SELECT f.id, f.kind, f.message, f.page, f.user_agent, f.status, f.created_at, coalesce(p.display_name, p.username) AS author
+    `SELECT f.id, f.kind, f.message, f.page, f.user_agent, f.status, f.created_at, coalesce(p.display_name, p.username) AS author,
+       f.app_version, f.browser, f.os, f.recent_errors, (SELECT count(*) FROM feedback_images i WHERE i.feedback_id = f.id) AS images
      FROM feedback f LEFT JOIN profiles p ON p.id = f.user_id WHERE f.status = 'open' ORDER BY f.created_at DESC LIMIT 100`,
   );
 }

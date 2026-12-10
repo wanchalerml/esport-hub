@@ -7,7 +7,7 @@ export function csrfToken(): string {
 
 export async function api<T = unknown>(path: string, init: RequestInit = {}, retried = false): Promise<T> {
   const headers = new Headers(init.headers);
-  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (init.method && init.method !== "GET") headers.set("x-csrf-token", csrfToken());
   const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
