@@ -35,7 +35,7 @@ export default async function UserPage({ params, searchParams }: { params: Promi
       <section className="card stack" style={{ textAlign: "center", overflow: "hidden" }}>
         <div className={`banner-preview banner-${p.banner}`} aria-hidden />
         <div style={{ marginTop: -44 }}>
-          {p.avatar ? <img className="avatar-img" src={p.avatar} alt="" width={80} height={80} /> : <Avatar name={nameOf(p)} size={72} />}
+          {p.avatar ? <img className="avatar-img" src={p.avatar} alt="" width={80} height={80} /> : <Avatar name={nameOf(p)} size={72} seed={p.id} />}
         </div>
         <h2 style={{ margin: 0 }}>{nameOf(p)}</h2>
         <p className="help" style={{ margin: 0 }}>@{p.username} · {p.country_zone?.toUpperCase()}</p>

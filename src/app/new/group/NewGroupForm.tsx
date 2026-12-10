@@ -53,7 +53,7 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
       <section className="chatlist">
         {friends.map((f) => (
           <label key={f.id} className="chatrow" style={{ cursor: "pointer", fontWeight: 400 }}>
-            <Avatar name={f.name} src={f.avatar_url} />
+            <Avatar name={f.name} src={f.avatar_url} seed={f.id} />
             <span className="grow">{f.name}</span>
             <input
               type="checkbox"

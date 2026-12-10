@@ -95,6 +95,30 @@ test("รูปโปรไฟล์ขึ้น: รายชื่อเพื
   await call.ctx.close();
 });
 
+test("#avatar-fix: รายการแชท (DM = รูปอีกฝ่าย · กลุ่ม = ตัวอักษร) · แชทใหม่ · สร้างกลุ่ม · ภาพ 360/1280", async () => {
+  const dmRow = (page: Page) => page.locator(`a.chatrow[href$="/c/${encodeURIComponent(data().avatarDm)}"]`);
+  for (const width of [360, 1280]) {
+    const home = await open("ba", `${BASE}/chat/home`, width);
+    await expectPic(home.page, `a.chatrow[href$="/c/${encodeURIComponent(data().avatarDm)}"]`);
+    await expect(dmRow(home.page).locator(".avatar-letter")).toHaveCount(0);
+    const grp = home.page.locator(`a.chatrow[href$="/c/${encodeURIComponent(data().avatarGroup)}"]`);
+    await expect(grp.locator(".avatar-letter")).toBeVisible(); // กลุ่ม = ตัวอักษร (ไม่ใช่รูปสมาชิกคนใดคนหนึ่ง)
+    // สีโทน RRevX ฟ้า #22D3EE → เขียว #A3E635 (G 211–230) · ตัวอักษรสีกรมท่า #0A1020
+    const [bg, fg] = await grp.locator(".avatar-letter").evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
+    const [r, g, b] = bg.match(/\d+/g)!.map(Number);
+    expect(r >= 0x22 && r <= 0xa3 && g >= 0xd3 && g <= 0xe6 && b >= 0x35 && b <= 0xee, bg).toBe(true);
+    expect(fg).toBe("rgb(10, 16, 32)");
+    await home.page.screenshot({ path: `test-results/avatar-fix/chat-list-${width}.png` });
+    await home.ctx.close();
+  }
+  const nw = await open("ba", `${BASE}/chat/new`);
+  await expectPic(nw.page, ".chatlist");
+  await nw.ctx.close();
+  const ng = await open("ba", `${BASE}/chat/new/group`);
+  await expectPic(ng.page, ".chatlist");
+  await ng.ctx.close();
+});
+
 test("ช่องพิมพ์: ปุ่มกล้อง → เมนู ถ่ายรูป (capture) / เลือกจากคลัง · คลิป = ไฟล์", async () => {
   const { ctx, page } = await open("ba", room(data().avatarDm));
   await page.waitForSelector(".composer textarea");

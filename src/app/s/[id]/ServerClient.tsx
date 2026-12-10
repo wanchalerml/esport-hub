@@ -256,7 +256,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
           const canKick = m.user_id !== me && ((role === "owner" && m.role !== "owner") || (role === "admin" && m.role === "member"));
           return (
             <div key={m.user_id} className="row">
-              <Avatar name={m.nickname ?? nameOf(m)} src={m.avatar_url} />
+              <Avatar name={m.nickname ?? nameOf(m)} src={m.avatar_url} seed={m.user_id} />
               <L href={`/u/${m.user_id}`} className="grow" style={{ color: "inherit", textDecoration: "none" }}>
                 {m.nickname ?? nameOf(m)} {m.user_id === me && <span className="help">({u.you})</span>}
               </L>

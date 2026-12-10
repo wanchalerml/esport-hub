@@ -114,7 +114,7 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
         <div className={`banner-preview banner-${s.banner}`} aria-hidden />
         <div className="profile-head">
           <button type="button" className="avatar-btn" onClick={() => file.current?.click()} aria-label={`${u.avatarLabel} · ${u.tapToChange}`} title={u.tapToChange} disabled={busy}>
-            {s.avatar ? <img className="avatar-img" src={s.avatar} alt="" width={96} height={96} /> : <Avatar name={s.display_name ?? s.username} size={96} />}
+            {s.avatar ? <img className="avatar-img" src={s.avatar} alt="" width={96} height={96} /> : <Avatar name={s.display_name ?? s.username} size={96} seed={s.id} />}
             <span className="avatar-edit" aria-hidden><Icon name="camera-phone" size={18} /></span>
           </button>
           <div className="grow">

@@ -46,7 +46,7 @@ export default async function NewChatPage() {
         {friends.length === 0 && <p className="help">{u.noFriends}</p>}
         {friends.map((f) => (
           <OpenDm key={f.id} userId={f.id} label={f.display_name ?? f.username ?? "?"}>
-            <Avatar name={f.display_name ?? f.username} src={f.avatar_url} />
+            <Avatar name={f.display_name ?? f.username} src={f.avatar_url} seed={f.id} />
           </OpenDm>
         ))}
       </section>

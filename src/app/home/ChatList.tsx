@@ -61,7 +61,7 @@ function PinSheet({ u, row, onClose, onDone }: { u: UI; row: ChatRow; onClose: (
     <div className="install-sheet" role="dialog" aria-modal="true" aria-label={u.chatOptions} onClick={onClose} data-testid="pin-sheet">
       <div className="card stack sheet-panel" onClick={(e) => e.stopPropagation()}>
         <strong className="pin-sheet-title">
-          <Avatar name={row.title} size={32} src={row.avatar_url} /> <span>{row.title}</span>
+          <Avatar name={row.title} size={32} src={row.avatar_url} seed={row.seed} /> <span>{row.title}</span>
         </strong>
         {err && (
           <p className="error" role="alert" data-testid="pin-error">
@@ -200,7 +200,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
                 setSheet(c);
               }}
             >
-              <Avatar name={c.title} src={c.avatar_url} />
+              <Avatar name={c.title} src={c.avatar_url} seed={c.seed} />
               <span className="grow">
                 <span className="line1">
                   <strong className="title">
