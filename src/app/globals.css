@@ -884,6 +884,29 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
   .composer form { gap: 4px; }
   .composer form.is-typing .quick-btn { display: none; }
 }
+/* #84-plus-menu: + = เมนูแถว (ไอคอนสี + ชื่อ) · คอม ≥ 600 = กล่องลอยเหนือปุ่ม · มือถือ = แผ่นล่าง · + หมุนเป็น × ตอนเปิด */
+.composer { position: relative; }
+.composer form .plus-btn svg { transition: transform .18s ease; }
+.composer form .plus-btn[aria-expanded="true"] svg { transform: rotate(45deg); }
+.plus-menu { position: absolute; z-index: 40; left: 8px; bottom: calc(100% - 4px); min-width: 240px; max-width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 420px); overflow: auto; display: grid; gap: 2px; padding: 6px; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 10px 30px rgba(10, 16, 32, .18); animation: plus-pop .14s ease-out; }
+@keyframes plus-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+.plus-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 10px; border-radius: 10px; cursor: pointer; font-size: 15px; }
+.plus-row:hover:not(:disabled), .plus-row:focus-visible { background: var(--glass); outline: 2px solid transparent; }
+.plus-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.plus-row:disabled { opacity: .45; cursor: not-allowed; }
+.plus-label { min-width: 0; overflow-wrap: anywhere; }
+.plus-ico { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #0A1020; }
+.plus-ico-file { background: #22D3EE; }
+.plus-ico-library { background: #7DF0C0; }
+.plus-ico-camera { background: #A3E635; }
+.plus-ico-audio { background: #FFC53D; }
+.plus-ico-location { background: #5FD6E8; }
+.plus-ico-sticker { background: #C4F1A8; }
+@media (max-width: 599px) {
+  .plus-menu { position: fixed; left: 0; right: 0; bottom: 0; max-width: none; min-width: 0; max-height: 75vh; border-radius: 18px 18px 0 0; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(10, 16, 32, .22); animation-name: plus-sheet; }
+  @keyframes plus-sheet { from { transform: translateY(24px); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .plus-menu { animation: none; } .composer form .plus-btn svg { transition: none; } }
 .plus-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .plus-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; min-width: 48px; padding: 10px 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--glass, transparent); color: inherit; font: inherit; font-size: 14px; text-align: center; cursor: pointer; overflow-wrap: anywhere; }
 .plus-item:hover:not(:disabled), .plus-item:focus-visible { border-color: var(--accent); }

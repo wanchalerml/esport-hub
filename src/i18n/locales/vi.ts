@@ -783,6 +783,7 @@ export const u: UI = {
   chooseFromLibrary: "Chọn từ thư viện",
   plusMenu: "Thêm: ảnh, tệp, nhãn dán, vị trí",
   plusTitle: "Gửi gì đây",
+  plusRows: { file: "Tài liệu / tệp", photos: "Ảnh", camera: "Máy ảnh", audio: "Tệp âm thanh", location: "Vị trí", sticker: "Nhãn dán" },
   shareLocation: "Vị trí hiện tại",
   locationTitle: "Gửi vị trí hiện tại",
   locationFinding: "Đang tìm vị trí…",

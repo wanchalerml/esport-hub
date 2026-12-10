@@ -794,6 +794,7 @@ export const u: UI = {
   chooseFromLibrary: "Choose from library",
   plusMenu: "Add: photo, file, sticker, location",
   plusTitle: "Send something",
+  plusRows: { file: "Document / file", photos: "Photos", camera: "Camera", audio: "Audio file", location: "Location", sticker: "Sticker" },
   shareLocation: "Current location",
   locationTitle: "Send current location",
   locationFinding: "Finding your location…",

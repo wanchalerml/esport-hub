@@ -796,6 +796,7 @@ export const u: UI = {
   chooseFromLibrary: "从相册选择",
   plusMenu: "添加：照片、文件、贴纸、位置",
   plusTitle: "发送内容",
+  plusRows: { file: "文档/文件", photos: "照片", camera: "相机", audio: "音频文件", location: "位置", sticker: "贴纸" },
   shareLocation: "当前位置",
   locationTitle: "发送当前位置",
   locationFinding: "正在获取位置…",

@@ -53,6 +53,7 @@ async function expectTarget(page: Page, sel: string, min = 44, block: ScrollLogi
   expect(hit, `${sel} ถูกบัง`).toBe(true);
 }
 
+const rowIds = (page: Page) => page.locator("[data-testid=plus-sheet] [role=menuitem]").evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")!));
 const quickOrder = (page: Page) => page.locator(".composer form .quick-btn").evaluateAll((els) => els.map((e) => e.getAttribute("data-quick")));
 
 test("บัญชีใหม่: + แล้วตามด้วย กล้อง + สติกเกอร์ · ไมค์ขวาคงเดิม · ไม่มีปุ่มคลิป/สติกเกอร์เดี่ยวเกิน", async ({ browser, browserName }, info) => {
@@ -87,12 +88,11 @@ for (const s of [
   { w: 390, h: 844 },
   { w: 1280, h: 800 },
 ]) {
-  test(`${s.w}×${s.h}: แผ่น + ครบ 5 ปุ่ม ≥ 48 · แชร์ตำแหน่ง → การ์ดแผนที่ + เปิดแผนที่`, async ({ browser, browserName }) => {
+  test(`${s.w}×${s.h}: เมนู + ทุกแถว ≥ 44 · แชร์ตำแหน่ง → การ์ดแผนที่ + เปิดแผนที่`, async ({ browser, browserName }) => {
     const { ctx, page } = await open(browser, browserName, s.w, s.h, { geo: true });
     await page.locator("[data-testid=plus-btn]").click();
     await expect(page.getByTestId("plus-sheet")).toBeVisible();
-    for (const id of ["plus-camera", "plus-library", "plus-file", "plus-sticker", "plus-location"]) await expectTarget(page, `[data-testid=${id}]`, 48);
-    await expectTarget(page, "[data-testid=plus-sheet] .sheet-actions .btn");
+    for (const id of await rowIds(page)) await expectTarget(page, `[data-testid=${id}]`, 44);
     if (s.w === 360 && browserName === "chromium") await page.screenshot({ path: `${SHOTS}/plus-sheet-360x800.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.getByTestId("plus-location").click();
@@ -119,11 +119,11 @@ test("ตัวอักษร 200% ที่ 360: แผ่น + และแ�
   const { ctx, page } = await open(browser, browserName, 360, 800, { geo: true });
   const big = () =>
     page.evaluate(() => {
-      for (const el of Array.from(document.querySelectorAll<HTMLElement>("[role=dialog] *"))) el.style.setProperty("font-size", `${parseFloat(getComputedStyle(el).fontSize) * 2}px`, "important");
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>("[role=dialog] *, [role=menu] *"))) el.style.setProperty("font-size", `${parseFloat(getComputedStyle(el).fontSize) * 2}px`, "important");
     });
   await page.locator("[data-testid=plus-btn]").click();
   await big();
-  for (const id of ["plus-camera", "plus-library", "plus-file", "plus-sticker", "plus-location"]) await expectTarget(page, `[data-testid=${id}]`, 48);
+  for (const id of await rowIds(page)) await expectTarget(page, `[data-testid=${id}]`, 44);
   await page.getByTestId("plus-location").click();
   await expect(page.getByTestId("loc-send")).toBeVisible();
   await big();

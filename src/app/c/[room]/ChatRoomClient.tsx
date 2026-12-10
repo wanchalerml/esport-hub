@@ -181,11 +181,25 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const stick = useRef(true);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const docInput = useRef<HTMLInputElement | null>(null);
+  const audioInput = useRef<HTMLInputElement | null>(null);
   // #chat-buttons-check ④ (แผนตัดสิน · Kelvin เลือกไอคอนกล้อง 2 ธ.ค.): กดกล้อง → เมนู ถ่ายรูป / เลือกจากคลัง
   const cameraInput = useRef<HTMLInputElement | null>(null);
   const [attachMenu, setAttachMenu] = useState(false);
   // #chat-composer-plus: ปุ่ม + รวมทุกอย่าง (แผ่นล่าง) + 2 ปุ่มใช้บ่อย (ลำดับคงที่ตลอดที่เปิดห้อง)
   const [plusOpen, setPlusOpen] = useState(false);
+  const plusMenu = useRef<HTMLDivElement | null>(null);
+  // #84-plus-menu: เครื่องไม่มีกล้อง (คอมส่วนใหญ่) / ไม่มี geolocation = ซ่อนแถวนั้น
+  const [can, setCan] = useState<{ camera: boolean; location: boolean }>({ camera: true, location: true });
+  useEffect(() => {
+    const location = typeof navigator !== "undefined" && "geolocation" in navigator;
+    const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    setCan({ camera: coarse, location });
+    if (coarse || !navigator.mediaDevices?.enumerateDevices) return;
+    navigator.mediaDevices
+      .enumerateDevices()
+      .then((d) => setCan((c) => ({ ...c, camera: d.some((x) => x.kind === "videoinput") })))
+      .catch(() => {});
+  }, []);
   const [locOpen, setLocOpen] = useState(false);
   const [quick] = useState<ComposerAction[]>(() => (quickInit?.length ? quickInit.slice(0, 2) : ["camera", "sticker"]));
   const [upload, setUpload] = useState<Upload | null>(null);
@@ -526,13 +540,14 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   }
 
   /** #chat-composer-plus: ทำงานของปุ่ม (จากแผ่น + หรือปุ่มใช้บ่อย) + นับว่าใช้ (ต่อบัญชี · ไม่รอผล) */
-  function doAction(a: ComposerAction | "library") {
+  function doAction(a: ComposerAction | "library" | "audio") {
     setPlusOpen(false);
-    const counted: ComposerAction = a === "library" ? "camera" : a;
+    const counted: ComposerAction = a === "library" ? "camera" : a === "audio" ? "file" : a;
     void fetch("/chat/api/composer/usage", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ action: counted }) }).catch(() => {});
     if (a === "camera") cameraInput.current?.click();
     else if (a === "library") fileInput.current?.click();
     else if (a === "file") docInput.current?.click();
+    else if (a === "audio") audioInput.current?.click();
     else if (a === "sticker") setPicker((x) => !x);
     else if (a === "location") setLocOpen(true);
   }
@@ -544,6 +559,49 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     sticker: { icon: STICKER_ICON, label: u.stickers, testid: "quick-sticker", expanded: picker, onClick: () => doAction("sticker") },
     location: { icon: "map-pin", label: u.shareLocation, testid: "quick-location", onClick: () => doAction("location") },
   };
+
+  /** #84-plus-menu: แถวเมนู + (เฉพาะที่มีจริง · เครื่องไม่รองรับ = ซ่อน) */
+  const PLUS_ROWS: { key: "file" | "library" | "camera" | "audio" | "location" | "sticker"; icon: IconName; label: string; disabled?: boolean; hidden?: boolean }[] = [
+    { key: "file", icon: "file-text", label: u.plusRows.file, disabled: !fileOk },
+    { key: "library", icon: "image-plus", label: u.plusRows.photos, disabled: busy },
+    { key: "camera", icon: "camera-phone", label: u.plusRows.camera, disabled: busy, hidden: !can.camera },
+    { key: "audio", icon: "file-audio", label: u.plusRows.audio, disabled: !fileOk },
+    { key: "location", icon: "map-pin", label: u.plusRows.location, hidden: !can.location },
+    { key: "sticker", icon: STICKER_ICON, label: u.plusRows.sticker },
+  ];
+  const plusRows = PLUS_ROWS.filter((r) => !r.hidden);
+  function closePlus() {
+    setPlusOpen(false);
+    document.querySelector<HTMLButtonElement>(".composer [data-testid=plus-btn]")?.focus();
+  }
+  // เปิดแล้วโฟกัสแถวแรกที่กดได้ · คลิกข้างนอก = ปิด
+  useEffect(() => {
+    if (!plusOpen) return;
+    plusMenu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (plusMenu.current?.contains(t) || (t instanceof Element && t.closest(".composer [data-testid=plus-btn]"))) return;
+      setPlusOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [plusOpen]);
+  function plusKeys(e: React.KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(plusMenu.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = items.length;
+      if (n) items[(i + (e.key === "ArrowDown" ? 1 : n - 1) + n) % n].focus();
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      items[e.key === "Home" ? 0 : items.length - 1]?.focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closePlus();
+    } else if (e.key === "Tab") setPlusOpen(false);
+  }
 
   /** ไฟล์ทั่วไป (#esport-files): ตรวจขนาดก่อน · อัปโหลดมี progress/ยกเลิก · server ตรวจชนิดจริงอีกชั้น */
   async function attachDoc(file: File) {
@@ -947,32 +1005,25 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
               </div>
             )}
             {plusOpen && (
-              <div className="install-sheet" role="dialog" aria-modal="true" aria-label={u.plusTitle} onClick={() => setPlusOpen(false)} data-testid="plus-sheet">
-                <div className="card stack sheet-panel" onClick={(e) => e.stopPropagation()}>
-                  <strong>{u.plusTitle}</strong>
-                  <div className="plus-grid">
-                    <button type="button" className="plus-item" data-testid="plus-camera" disabled={busy} onClick={() => doAction("camera")}>
-                      <Icon name={ATTACH_ICON} size={26} /> <span>{u.takePhoto}</span>
-                    </button>
-                    <button type="button" className="plus-item" data-testid="plus-library" disabled={busy} onClick={() => doAction("library")}>
-                      <Icon name="image-plus" size={26} /> <span>{u.chooseFromLibrary}</span>
-                    </button>
-                    <button type="button" className="plus-item" data-testid="plus-file" disabled={!fileOk} title={info.files.allowed ? undefined : u.filesDisabledHere} onClick={() => doAction("file")}>
-                      <Icon name="paperclip" size={26} /> <span>{u.attachFile}</span>
-                    </button>
-                    <button type="button" className="plus-item" data-testid="plus-sticker" onClick={() => doAction("sticker")}>
-                      <Icon name={STICKER_ICON} size={26} /> <span>{u.stickers}</span>
-                    </button>
-                    <button type="button" className="plus-item" data-testid="plus-location" onClick={() => doAction("location")}>
-                      <Icon name="map-pin" size={26} /> <span>{u.shareLocation}</span>
-                    </button>
-                  </div>
-                  <div className="sheet-actions">
-                    <button type="button" className="btn" onClick={() => setPlusOpen(false)}>
-                      {u.cancel}
-                    </button>
-                  </div>
-                </div>
+              <div className="plus-menu" role="menu" aria-label={u.plusTitle} data-testid="plus-sheet" ref={plusMenu} onKeyDown={plusKeys}>
+                {plusRows.map((r) => (
+                  <button
+                    key={r.key}
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    className="plus-row"
+                    data-testid={`plus-${r.key}`}
+                    disabled={r.disabled}
+                    title={(r.key === "file" || r.key === "audio") && !info.files.allowed ? u.filesDisabledHere : undefined}
+                    onClick={() => doAction(r.key)}
+                  >
+                    <span className={`plus-ico plus-ico-${r.key}`} aria-hidden="true">
+                      <Icon name={r.icon} size={20} />
+                    </span>
+                    <span className="plus-label">{r.label}</span>
+                  </button>
+                ))}
               </div>
             )}
             {locOpen && (
@@ -987,7 +1038,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
               />
             )}
             <form onSubmit={send} className={text.trim() ? "is-typing" : undefined}>
-              <IconButton name="plus" label={u.plusMenu} aria-haspopup="dialog" aria-expanded={plusOpen} className="plus-btn" data-testid="plus-btn" onClick={() => (setAttachMenu(false), setPlusOpen((x) => !x))} />
+              <IconButton name="plus" label={u.plusMenu} aria-haspopup="menu" aria-expanded={plusOpen} className="plus-btn" data-testid="plus-btn" onClick={() => (setAttachMenu(false), setPlusOpen((x) => !x))} />
               {quick.map((a) => {
                 const q = QUICK[a];
                 return (
@@ -1011,6 +1062,18 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 accept={FILE_ACCEPT}
                 hidden
                 data-testid="file-input"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void attachDoc(f);
+                }}
+              />
+              <input
+                ref={audioInput}
+                type="file"
+                accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a"
+                hidden
+                data-testid="audio-input"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   e.target.value = "";

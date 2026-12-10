@@ -115,8 +115,9 @@ test("ช่องพิมพ์: ปุ่มกล้อง → เมนู 
   await expect(page.locator(".bubble img").last()).toBeVisible({ timeout: 15_000 });
   // #chat-composer-plus: คลิป (ไฟล์) ย้ายเข้าแผ่น + แล้ว
   await page.locator("[data-testid=plus-btn]").click();
-  await expect(page.locator("[data-testid=plus-file] [data-icon]")).toHaveAttribute("data-icon", "paperclip");
-  await page.locator("[data-testid=plus-sheet] .sheet-actions .btn").click();
+  await expect(page.locator("[data-testid=plus-file] [data-icon]")).toHaveAttribute("data-icon", "file-text");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("plus-sheet")).toHaveCount(0);
   await ctx.close();
 });
 

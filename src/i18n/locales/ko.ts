@@ -796,6 +796,7 @@ export const u: UI = {
   chooseFromLibrary: "앨범에서 선택",
   plusMenu: "추가: 사진, 파일, 스티커, 위치",
   plusTitle: "보낼 항목",
+  plusRows: { file: "문서/파일", photos: "사진", camera: "카메라", audio: "오디오 파일", location: "위치", sticker: "스티커" },
   shareLocation: "현재 위치",
   locationTitle: "현재 위치 보내기",
   locationFinding: "위치를 찾는 중…",

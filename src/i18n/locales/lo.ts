@@ -796,6 +796,7 @@ export const u: UI = {
   chooseFromLibrary: "ເລືອກຈາກຄັງຮູບ",
   plusMenu: "ເພີ່ມ: ຮູບ ໄຟລ໌ ສະຕິກເກີ ທີ່ຕັ້ງ",
   plusTitle: "ສົ່ງຫຍັງດີ",
+  plusRows: { file: "ເອກະສານ/ໄຟລ໌", photos: "ຮູບພາບ", camera: "ກ້ອງ", audio: "ໄຟລ໌ສຽງ", location: "ຕຳແໜ່ງ", sticker: "ສະຕິກເກີ" },
   shareLocation: "ທີ່ຕັ້ງປັດຈຸບັນ",
   locationTitle: "ສົ່ງທີ່ຕັ້ງປັດຈຸບັນ",
   locationFinding: "ກຳລັງຊອກຫາທີ່ຕັ້ງ…",

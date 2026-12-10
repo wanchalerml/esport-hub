@@ -795,6 +795,7 @@ export const u = {
   chooseFromLibrary: "เลือกจากคลังรูป",
   plusMenu: "เพิ่ม: รูป ไฟล์ สติกเกอร์ ตำแหน่ง",
   plusTitle: "ส่งอะไรดี",
+  plusRows: { file: "เอกสาร/ไฟล์", photos: "รูปภาพ", camera: "กล้อง", audio: "ไฟล์เสียง", location: "ตำแหน่ง", sticker: "สติกเกอร์" },
   shareLocation: "ตำแหน่งปัจจุบัน",
   locationTitle: "ส่งตำแหน่งปัจจุบัน",
   locationFinding: "กำลังหาตำแหน่ง…",
