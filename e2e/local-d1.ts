@@ -1,0 +1,17 @@
+/**
+ * #e2e-account-cleanup: SQL กับ D1 ของเซิร์ฟเวอร์ e2e ในเครื่อง/CI เท่านั้น (.e2e/d1 · wrangler --local)
+ * ไม่มีทางแตะ D1 จริง: บังคับ --local + --persist-to .e2e/d1 + config wrangler.local.jsonc · เจอ --remote = โยน error
+ */
+import { execFileSync } from "node:child_process";
+
+const ARGS = ["wrangler", "d1", "execute", "esport-hub", "--local", "--config", "wrangler.local.jsonc", "--persist-to", ".e2e/d1", "--json"];
+
+export function localSql<T = Record<string, unknown>>(sql: string): T[][] {
+  const args = [...ARGS, "--command", sql];
+  if (args.includes("--remote") || !args.includes("--local")) throw new Error("e2e local-d1: ห้ามแตะ D1 remote");
+  const out = execFileSync("npx", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  return (JSON.parse(out) as { results: T[] }[]).map((r) => r.results);
+}
+
+/** บัญชีทดสอบของ e2e: อีเมล @example.com (สมัครผ่านลิงก์อีเมล) + บัญชีทดสอบ preview (@preview.invalid) */
+export const E2E_USERS = "SELECT id FROM users WHERE email LIKE '%@example.com' OR email LIKE '%@preview.invalid'";

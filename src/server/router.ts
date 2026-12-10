@@ -61,6 +61,8 @@ import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
 import * as ClientErrors from "./services/client-errors";
 import * as SupportMedia from "./services/support-media";
+import * as Composer from "./services/composer";
+import * as MapTiles from "./services/map-tiles";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 import { BASE_PATH, withBase } from "@/lib/base-path";
 
@@ -193,7 +195,11 @@ on("GET", "/api/auth/email/verify", async (st, req) => {
   }
 });
 // ล็อกอินทดสอบเฉพาะ preview (ไม่มี OAuth/Resend) — ปิดเสมอบน arena.aaiixz.com
-on("GET", "/api/auth/preview-login", async (st, req) => json({ enabled: previewLoginEnabled(st.ctx.env, new URL(req.url).host) }));
+on("GET", "/api/auth/preview-login", async (st, req) => {
+  // #preview-test-account: production = 404 (ไม่บอกแม้แต่ว่ามี)
+  if (!previewLoginEnabled(st.ctx.env, new URL(req.url).host)) throw notFound();
+  return json({ enabled: true });
+});
 on("POST", "/api/auth/preview-login", async (st, req) => {
   const b = await body<{ email?: string; secret?: string; next?: string }>(req);
   const userId = await previewLogin(st.ctx, req, b);
@@ -537,6 +543,16 @@ on("POST", "/api/rooms/:room/messages", async (st, req, p, env) => {
 
 // ───────── สติกเกอร์ / รายงาน / คิวรีวิว ─────────
 on("GET", "/api/stickers", async (st) => json(await listStickerPacks(st.ctx)));
+// #chat-composer-plus: นับปุ่มที่ใช้บ่อย (ต่อบัญชี) · แผนที่เล็กของการ์ดตำแหน่ง (tile OSM ผ่านเรา · ล็อกอินเท่านั้น ไม่เป็น proxy เปิด)
+on("POST", "/api/composer/usage", async (st, req) => {
+  const b = await body<{ action: string }>(req);
+  await Composer.recordComposerUse(st.ctx, String(b.action ?? ""));
+  return ok();
+});
+on("GET", "/api/map/tile/:z/:x/:y", async (st, _req, p) => {
+  await requireActive(st.ctx);
+  return MapTiles.fetchTile(MapTiles.tilePath(p.z, p.x, p.y));
+});
 on("POST", "/api/reports", async (st, req) => json({ id: await submitReport(st.ctx, await body(req)) }, 201));
 on("GET", "/api/reports/mine", async (st) => json(await listMyReports(st.ctx)));
 on("GET", "/api/admin/reports", async (st, req) =>

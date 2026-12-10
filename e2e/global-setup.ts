@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
+import { localSql } from "./local-d1";
 
 const BASE = "https://localhost:8790";
 export const STATE = ".e2e/state";
@@ -119,6 +120,14 @@ export default async function setup() {
   for (const r of (await api(n1, "/chat/api/friends", null, "GET")).requests.incoming) await api(n1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const freshDm = `dm:${(await api(n1, "/chat/api/dms", { user_id: (await api(n2, "/chat/api/me", null, "GET")).id })).id}`;
   await n1.context().storageState({ path: `${STATE}/n1.json` });
+  // #chat-composer-plus: บัญชีแยกต่อเบราว์เซอร์ (นับปุ่มใช้บ่อยต่อบัญชี) + เซิร์ฟเวอร์ของตัวเอง (ห้องให้ส่งตำแหน่ง)
+  const composer: Record<string, string> = {};
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const x = await signup(b, `e2e_cp_${br.slice(0, 2)}`, `CP ${br}`);
+    const srv = await api(x, "/chat/api/servers", { name: `CP ${br}`, country_zone: "la", is_discoverable: false });
+    composer[br] = `channel:${(await api(x, `/chat/api/servers/${srv.id}/channels`, null, "GET"))[0].id}`;
+    await x.context().storageState({ path: `${STATE}/cp-${br}.json` });
+  }
   // #chat-pin: บัญชีแยกต่อเบราว์เซอร์ (หมุดเป็นของบัญชี — chromium/webkit/firefox รันพร้อมกันไม่ชนกัน) · เป็นเพื่อนกันสามคน + กลุ่ม + เซิร์ฟเวอร์ของตัวเอง
   const pins = [] as Page[];
   for (const br of ["chromium", "webkit", "firefox"]) pins.push(await signup(b, `e2e_pin_${br.slice(0, 2)}`, `Pin ${br}`));
@@ -135,6 +144,11 @@ export default async function setup() {
     await api(pins[i], "/chat/api/dms/group", { user_ids: others, name: `Pin group ${br}` });
     await api(pins[i], "/chat/api/servers", { name: `Pin server ${br}`, country_zone: "th", is_discoverable: false });
     await pins[i].context().storageState({ path: `${STATE}/pin-${br}.json` });
+  }
+  // #e2e-flaky-fix: ตัวเลือกเกม — บัญชีแยกต่อเบราว์เซอร์ (เกมโปรดเป็นของบัญชี · 3 เบราว์เซอร์รันพร้อมกัน)
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const g = await signup(b, `e2e_gp_${br.slice(0, 2)}`, `GP ${br}`);
+    await g.context().storageState({ path: `${STATE}/gp-${br}.json` });
   }
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
@@ -158,6 +172,8 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  // #e2e-account-cleanup: บัญชีตั้งต้นไม่กินโควตาสมัครของเทสต์ — ล้างตัวนับ (D1 ของ e2e เท่านั้น)
+  localSql("DELETE FROM signup_ips");
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }
