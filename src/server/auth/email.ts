@@ -1,3 +1,4 @@
+import { iconUrl } from "@/lib/icon-version";
 import { isLocale, type Locale } from "@/i18n/dict";
 import { loadLocale } from "@/i18n/load";
 import type { Ctx } from "../ctx";
@@ -75,7 +76,7 @@ const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
  * ใช้ PNG (logo-email.png จากโลโก้ระดับกลาง) เพราะโปรแกรมอีเมลส่วนใหญ่ไม่แสดง SVG · ไม่มีรูป/ฟอนต์/ตัวติดตามจากโดเมนอื่น
  */
 export function loginEmailHtml(link: string, origin: string, [a, b]: [Mail, Mail] = [TH, EN]): string {
-  const logo = `${origin}/chat/icons/logo-email.png`;
+  const logo = `${origin}${iconUrl("/chat/icons/logo-email.png")}`;
   return `<!doctype html><html><body style="margin:0;padding:24px;background:#F5F6F1;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#14213D">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #DEE2D9;border-radius:16px">
 <tr><td style="padding:24px;text-align:center;background:#0A1020;border-radius:16px 16px 0 0"><img src="${esc(logo)}" alt="AaiixZ Arena" width="72" height="72" style="border-radius:16px;display:inline-block"></td></tr>

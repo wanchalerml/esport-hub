@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { iconUrl } from "@/lib/icon-version";
 import { NavTracker } from "@/components/BackLink";
 import { RegisterSW } from "@/components/RegisterSW";
 import { InAppBanner } from "@/components/InAppBanner";
+import { IconRefreshHint } from "@/components/IconRefreshHint";
 import { ArenaLangBridge } from "@/components/ArenaLangBridge";
 import { AgeGate } from "@/components/AgeGate";
 import { OPEN_EXTERNAL_SCRIPT } from "@/lib/in-app";
@@ -29,15 +31,15 @@ const metadata: Metadata = {
   appleWebApp: { capable: true, title: "AaiixZ Arena", statusBarStyle: "black-translucent" },
   icons: {
     icon: [
-      { url: "/chat/favicon.ico", sizes: "16x16 32x32 48x48" },
-      { url: "/chat/icons/arena-icon.svg", type: "image/svg+xml" },
-      { url: "/chat/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: iconUrl("/chat/favicon.ico"), sizes: "16x16 32x32 48x48" },
+      { url: iconUrl("/chat/icons/arena-icon.svg"), type: "image/svg+xml" },
+      { url: iconUrl("/chat/icons/icon-192.png"), sizes: "192x192", type: "image/png" },
     ],
-    apple: { url: "/chat/icons/apple-touch-icon.png", sizes: "180x180" },
+    apple: { url: iconUrl("/chat/icons/apple-touch-icon.png"), sizes: "180x180" },
   },
-  // รูปตอนแชร์ลิงก์ (#esport-logo-rrevx): โลโก้ใหม่บนพื้น navy 1200×630
-  openGraph: { title: "AaiixZ Arena", siteName: "AaiixZ Arena", images: [{ url: "/chat/icons/og.png", width: 1200, height: 630, alt: "AaiixZ Arena" }] },
-  twitter: { card: "summary_large_image", images: ["/chat/icons/og.png"] },
+  // รูปตอนแชร์ลิงก์ (#arena-logo-v3-chat): โลโก้ v3 บนพื้น navy 1200×630 · ทุกไอคอนต่อ ?v= (เปลี่ยนโลโก้ = URL ใหม่)
+  openGraph: { title: "AaiixZ Arena", siteName: "AaiixZ Arena", images: [{ url: iconUrl("/chat/icons/og.png"), width: 1200, height: 630, alt: "AaiixZ Arena" }] },
+  twitter: { card: "summary_large_image", images: [iconUrl("/chat/icons/og.png")] },
   // ยังเป็นช่วงทดสอบ: ไม่ให้ search engine เก็บ
   robots: { index: false, follow: false },
 };
@@ -75,6 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <RegisterSW newVersion={u.newVersion} reloadNow={u.reloadNow} />
         <NavTracker />
         <InAppBanner l={u.inApp} />
+        <IconRefreshHint l={u.iconHint} />
         <ArenaLangBridge />
         <AgeGate
           l={{ title: u.ageAskTitle, body: u.ageAskBody, label: t.birthDate, save: u.ageAskSave, cancel: u.ageAskCancel, errors: t.errors as Record<string, string>, generic: t.errors.generic }}

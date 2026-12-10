@@ -575,6 +575,8 @@ export const u: UI = {
     "float": "ເປີດໃນບຣາວເຊີ",
     "googleNote": "ລັອກອິນ Google ໃຊ້ບໍ່ໄດ້ໃນບຣາວເຊີຂອງແອັບແຊັດ — ເປີດໃນບຣາວເຊີ ຫຼື ໃຊ້ລິ້ງອີເມວດ້ານລຸ່ມ"
   },
+  // ───── #icon-refresh-hint-chat ─────
+  iconHint: { title: "ມີໄອຄອນໃໝ່ ຕິດຕັ້ງໃໝ່ເພື່ອອັບເດດ", android: "Android: ກົດຄ້າງທີ່ໄອຄອນ AaiixZ Arena ໃນໜ້າຈໍຫຼັກ → ຖອນການຕິດຕັ້ງ/ລຶບ ແລ້ວເປີດ arena.aaiixz.com ໃນ Chrome → ⋮ → ຕິດຕັ້ງແອັບ (ຂໍ້ມູນແຊັດຢູ່ໃນບັນຊີ ບໍ່ເສຍ)", ios: "iPhone: ກົດຄ້າງທີ່ໄອຄອນ AaiixZ Arena → ລຶບແອັບ ແລ້ວເປີດ arena.aaiixz.com ໃນ Safari → ແບ່ງປັນ ↑ → ເພີ່ມໃສ່ໜ້າຈໍໂຮມ (ຂໍ້ມູນແຊັດຢູ່ໃນບັນຊີ ບໍ່ເສຍ)", close: "ປິດ" },
   // ───── #esport-instant ─────
   newVersion: "ມີເວີຊັນໃໝ່",
   reloadNow: "ອັບເດດເລີຍ",

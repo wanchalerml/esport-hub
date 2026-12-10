@@ -334,6 +334,8 @@ test("เว็บปกติ (ไม่มี ?app) เหมือนเด�
   let navJs = 0;
   page.on("request", (r) => { if (r.url().includes("nav.js") || r.url().includes("arena-nav-stub")) navJs++; });
   await page.goto("/home");
+  // streaming: โครง home/loading.tsx (มีแถบของตัวเอง) อยู่คู่หน้าจริงชั่วครู่ → รอจนเหลือแถบเดียวก่อนตรวจ
+  await expect(page.locator(".tabbar")).toHaveCount(1, { timeout: 15_000 });
   await expect(page.locator(".tabbar")).toBeVisible();
   await expect(page.locator(".tabbar .tab")).toHaveCount(5);
   await expect(page.getByTestId("wa-toptabs")).toBeHidden();

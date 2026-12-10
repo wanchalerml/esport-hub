@@ -1,4 +1,5 @@
 "use client";
+import { iconUrl } from "@/lib/icon-version";
 import { useWaMode } from "@/lib/use-wa-mode";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
 import { TWO_PANE } from "@/lib/layout";
@@ -115,7 +116,7 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
       )}
       {!hide && card && (
         <a className="link-card" href={`/out?url=${encodeURIComponent(card.href)}`} rel="noopener noreferrer nofollow" data-testid="link-card">
-          <img src="/icons/icon-48.png" alt="" width={36} height={36} />
+          <img src={iconUrl("/chat/icons/icon-48.png")} alt="" width={36} height={36} />
           <span className="link-card-body">
             <strong>{card.site}</strong>
             <span className="help">{card.label}</span>

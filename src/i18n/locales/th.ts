@@ -574,6 +574,8 @@ export const u = {
     "float": "เปิดในเบราว์เซอร์",
     "googleNote": "ล็อกอิน Google ใช้ไม่ได้ในเบราว์เซอร์ของแอปแชท — เปิดในเบราว์เซอร์ หรือใช้ลิงก์อีเมลด้านล่าง"
   },
+  // ───── #icon-refresh-hint-chat ─────
+  iconHint: { title: "มีไอคอนใหม่ ติดตั้งใหม่เพื่ออัปเดต", android: "Android: กดค้างที่ไอคอน AaiixZ Arena บนหน้าจอหลัก → ถอนการติดตั้ง/ลบ แล้วเปิด arena.aaiixz.com ใน Chrome → ⋮ → ติดตั้งแอป (ข้อมูลแชทอยู่ในบัญชี ไม่หาย)", ios: "iPhone: กดค้างที่ไอคอน AaiixZ Arena → ลบแอป แล้วเปิด arena.aaiixz.com ใน Safari → แชร์ ↑ → เพิ่มไปยังหน้าจอโฮม (ข้อมูลแชทอยู่ในบัญชี ไม่หาย)", close: "ปิด" },
   // ───── #esport-instant ─────
   newVersion: "มีเวอร์ชันใหม่",
   reloadNow: "อัปเดตเลย",

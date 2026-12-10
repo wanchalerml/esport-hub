@@ -1,24 +1,26 @@
-/** #esport-logo / #esport-logo-rrevx: โลโก้ arena-icon.svg ในหน้าสำคัญ + alt + อีเมลล็อกอินโหลดรูปจากโดเมนแอปเท่านั้น */
+/** #esport-logo / #esport-logo-rrevx / #arena-logo-v3-chat: โลโก้ arena-icon.svg ในหน้าสำคัญ + alt + อีเมลล็อกอินโหลดรูปจากโดเมนแอปเท่านั้น */
 import { describe, expect, it } from "vitest";
 import { loginEmailHtml } from "../src/server/auth/email";
 import { LOGO_ALT, LOGO_SRC, logoSrc } from "../src/lib/logo";
+import { ICON_V, iconUrl } from "../src/lib/icon-version";
 
 const src = import.meta.glob(["../src/app/**/*.tsx", "../src/components/**/*.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const code = import.meta.glob(["../src/**/*.ts", "../src/app/globals.css", "../public/sw.js", "../scripts/*.{py,mjs}"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const svgs = import.meta.glob("../public/icons/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 describe("โลโก้ AaiixZ Arena", () => {
-  it("โลโก้ A ธีม RRevX ชุดกลาง (#esport-logo-rrevx): ไฟล์ตรงกับ arena-superapp aa02bd4 ทุกไบต์ + alt AaiixZ Arena", async () => {
-    expect(LOGO_SRC).toBe("/chat/icons/arena-icon.svg");
+  it("โลโก้ v3 ชุดกลาง (#arena-logo-v3-chat): ไฟล์ตรงกับ arena-superapp e2ff3ea ทุกไบต์ + ?v= + alt AaiixZ Arena", async () => {
+    expect(ICON_V).toMatch(/^[0-9a-f]{8}$/);
+    expect(LOGO_SRC).toBe(`/chat/icons/arena-icon.svg?v=${ICON_V}`);
     expect(logoSrc()).toBe(LOGO_SRC); // เวกเตอร์ไฟล์เดียว คมทุกขนาด
     expect(LOGO_ALT).toBe("AaiixZ Arena");
     const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
-    // = public/_shell/icon.svg และ arena-mark.svg ของ wanchalerml/arena-superapp (claude/superapp-theme-rrevx aa02bd4) · ห้ามวาดใหม่/แก้เอง
-    expect(await sha(svgs["../public/icons/arena-icon.svg"])).toBe("d7e6ecb77d6ca0a9c6ae90aca06d2af8f172fb261c937699d7f6fd842ba29491");
-    expect(await sha(svgs["../public/icons/arena-mark.svg"])).toBe("83d1f00c4a5a4ea0c994271a611c7a30825f519c749fc275909b9bc4e423ac4f");
+    // = public/_shell/icon.svg และ arena-mark.svg ของ wanchalerml/arena-superapp (PR #29 claude/arena-logo-v3-dev e2ff3ea) · ห้ามวาดใหม่/แก้เอง
+    expect(await sha(svgs["../public/icons/arena-icon.svg"])).toBe("16d459a4bd46077ce299cd822acfc5748d7682a185927eebd6ffa346b29149b0");
+    expect(await sha(svgs["../public/icons/arena-mark.svg"])).toBe("de6a32de9e9e48dc6e89c1ea12eb5af649ff8d925309fc14950040d89584de11");
     for (const [f, s] of Object.entries(svgs)) {
       expect(s, f).not.toMatch(/<image|https?:\/\/(?!www\.w3\.org)/); // ไม่มีภาพ/ลิงก์ภายนอก
-      expect(s, f).toMatch(/#22D3EE[\s\S]*#7DF0C0[\s\S]*#A3E635/); // gradient แบรนด์
+      expect(s, f).toMatch(/#1E4DD4[\s\S]*#119BCC[\s\S]*#6ED78B/); // gradient โลโก้ v3
     }
   });
 
@@ -30,7 +32,8 @@ describe("โลโก้ AaiixZ Arena", () => {
     }
     expect(code["../src/app/manifest.webmanifest/route.ts"]).toMatch(/background_color: "#0A1020",\s*theme_color: "#0A1020"/);
     expect(src["../src/app/layout.tsx"]).toContain('themeColor: "#0A1020"');
-    expect(code["../public/sw.js"]).toContain('badge: B + "/icons/badge-96.png"');
+    expect(code["../public/sw.js"]).toContain('badge: B + "/icons/badge-96.png?v=" + ICON_V');
+    expect(code["../public/sw.js"]).toContain(`const ICON_V = "${ICON_V}";`); // make-icons.py เขียนค่าเดียวกัน
     expect(code["../public/sw.js"]).toContain('const STATIC = "static-v2"');
   });
 
@@ -46,9 +49,21 @@ describe("โลโก้ AaiixZ Arena", () => {
   it("อีเมลล็อกอิน: รูปโลโก้จาก origin ของแอปเท่านั้น · มี alt · escape ลิงก์", () => {
     const html = loginEmailHtml("https://arena.aaiixz.com/api/auth/email/verify?token=a&b=\"x\"", "https://arena.aaiixz.com");
     const imgs = [...html.matchAll(/<img[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-    expect(imgs).toEqual(["https://arena.aaiixz.com/chat/icons/logo-email.png"]);
+    expect(imgs).toEqual([`https://arena.aaiixz.com/chat/icons/logo-email.png?v=${ICON_V}`]);
     expect(html).toContain('alt="AaiixZ Arena"');
     expect(html).not.toMatch(/https?:\/\/(?!arena\.aaiixz\.com)[a-z]/i);
     expect(html).toContain("token=a&amp;b=&quot;x&quot;");
+  });
+
+  it("ทุกลิงก์ไอคอนต่อ ?v= (โลโก้ใหม่ = URL ใหม่ · ไม่ค้างแคช favicon/หน้าจอหลัก)", () => {
+    expect(iconUrl("/chat/icons/icon-192.png")).toBe(`/chat/icons/icon-192.png?v=${ICON_V}`);
+    for (const [f, s] of Object.entries({ ...src, ...code })) {
+      if (f.endsWith(".py") || f.endsWith("icon-version.ts")) continue;
+      // "/icons/xxx.png" ตรง ๆ ที่ไม่ผ่าน iconUrl() / ICON_V = ลืม bust
+      for (const m of s.matchAll(/(?<!iconUrl\()["'`][^"'`]*\/icons\/[\w.-]+\.(png|svg|ico)(["'`?])/g)) {
+        expect(m[2], `${f}: ${m[0]}`).toBe("?");
+      }
+      expect(s, f).not.toMatch(/["'`]\/chat\/favicon\.ico["'`]\s*[,}]/);
+    }
   });
 });
