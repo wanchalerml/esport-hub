@@ -12,12 +12,36 @@ export const STT_SHARE = 0.4;
 export const STT_USER_SECONDS = 10 * 60;
 export const sttNeurons = (seconds: number) => Math.ceil((seconds / 60) * STT_NEURONS_PER_MIN * 100) / 100;
 
-export async function runWhisper(env: Env, audio: ArrayBuffer): Promise<string> {
+/** โมเดลแม่นกว่า (ไทยดีขึ้นมาก) + บอกภาษาได้ · ใช้กับคุยเสียงกับผู้ช่วย AI (#kool-smarter) · ~$0.000513/นาที ≈ 47 neurons/นาที (ยังอยู่ในโควตาฟรีเดิม) */
+export const STT_MODEL_TURBO = "@cf/openai/whisper-large-v3-turbo";
+export const STT_TURBO_NEURONS_PER_MIN = 47;
+export const sttTurboNeurons = (seconds: number) => Math.ceil((seconds / 60) * STT_TURBO_NEURONS_PER_MIN * 100) / 100;
+/** ภาษาแอป → รหัส whisper (ใช้เป็นภาษาของเสียงตรง ๆ) */
+export const WHISPER_LANG: Record<string, string> = { th: "th", en: "en", "zh-Hans": "zh", zh: "zh", ko: "ko", lo: "lo", vi: "vi" };
+
+function b64(u: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+export async function runWhisper(env: Env, audio: ArrayBuffer, opts: { lang?: string } = {}): Promise<string> {
   if (env.AI_MOCK === "1" || !env.AI) {
     if (env.AI_MOCK !== "1") throw new Error("ai_not_configured");
     return `[stt] ${audio.byteLength} bytes`;
   }
-  const r = (await env.AI.run(STT_MODEL as Parameters<NonNullable<Env["AI"]>["run"]>[0], { audio: [...new Uint8Array(audio)] } as never)) as { text?: string };
+  const run = env.AI.run.bind(env.AI) as (m: string, i: unknown) => Promise<unknown>;
+  const lang = opts.lang ? WHISPER_LANG[opts.lang] : undefined;
+  if (lang) {
+    // ภาษาของแอปใช้เป็นภาษาเสียง (กันไทยถูกถอดเป็นเวียดนาม เช่น "สบายดีไหม" → "Bà bà đi") · ล้ม = ตกไปตัวเดิม
+    try {
+      const r = (await run(STT_MODEL_TURBO, { audio: b64(new Uint8Array(audio)), task: "transcribe", language: lang, vad_filter: true })) as { text?: string };
+      if (typeof r?.text === "string") return r.text;
+    } catch {
+      /* ตกไปตัวเดิม */
+    }
+  }
+  const r = (await run(STT_MODEL, { audio: [...new Uint8Array(audio)] })) as { text?: string };
   if (typeof r?.text !== "string") throw new Error("ai_failed");
   return r.text;
 }

@@ -300,12 +300,13 @@ export async function recordUsage(db: D1Database, now: number, u: Usage) {
 }
 
 /** ค้นออนไลน์ได้ไหมรอบนี้: สวิตช์ · เพดานย่อยเดือน · ครั้ง/คน/วัน */
-async function searchAllowed(ctx: Ctx, uid: string): Promise<boolean> {
+/** ค้นได้อีกกี่ครั้งสำหรับคำถามนี้ (0 = ค้นไม่ได้) · ไม่เกินโควตาคน/วัน และไม่เกินเพดานย่อย $/เดือน */
+async function searchLeft(ctx: Ctx, uid: string): Promise<number> {
   const cfg = aiConfig(ctx.env);
-  if (!cfg.searchOn || cfg.searchDaily <= 0) return false;
-  if ((await monthSpend(ctx.db, ctx.now())).search_micro + SEARCH_MICRO_USD > cfg.searchMonthlyUsd * 1_000_000) return false;
+  if (!cfg.searchOn || cfg.searchDaily <= 0) return 0;
+  const budgetLeft = Math.floor((cfg.searchMonthlyUsd * 1_000_000 - (await monthSpend(ctx.db, ctx.now())).search_micro) / SEARCH_MICRO_USD);
   const r = await ctx.db.prepare("SELECT searches FROM ai_admin_user_daily WHERE day = ? AND user_id = ?").bind(dayKey(ctx.now()), uid).first<{ searches: number }>();
-  return (r?.searches ?? 0) < cfg.searchDaily;
+  return Math.max(0, Math.min(budgetLeft, cfg.searchDaily - (r?.searches ?? 0)));
 }
 async function countSearches(ctx: Ctx, uid: string, n: number) {
   if (n > 0) await ctx.db.prepare("UPDATE ai_admin_user_daily SET searches = searches + ? WHERE day = ? AND user_id = ?").bind(n, dayKey(ctx.now()), uid).run();
@@ -458,7 +459,8 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
       return { role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : note + m.content };
     });
   const teen = (await ctx.db.prepare("SELECT age_group FROM profiles WHERE id = ?").bind(uid).first<{ age_group: string }>())?.age_group !== "adult";
-  const canSearch = await searchAllowed(ctx, uid);
+  const searchN = await searchLeft(ctx, uid);
+  const canSearch = searchN > 0;
   const me = await assistantContext(ctx, uid);
   const persona = { ...(await getPersona(ctx.db)), name: me.name };
   const claimed = media ? await claimMedia(ctx, uid, media.id) : null;
@@ -468,7 +470,7 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
         tokens: claimed.row.kind === "pdf" ? (claimed.row.pages ?? 1) * PDF_PAGE_TOKENS : claimed.row.kind === "text" ? estimateTokens(new TextDecoder().decode(claimed.data)) : IMAGE_TOKENS,
       }
     : undefined;
-  const req = buildRequest({ persona, lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen }, memory: { on: me.memoryOn, notes: me.notes }, guide: await appGuide(lang), attachment });
+  const req = buildRequest({ persona, lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen, left: searchN }, memory: { on: me.memoryOn, notes: me.notes }, guide: await appGuide(lang), attachment });
   // เฟรมกล้อง: ลบภาพทันทีหลังตอบ (ไม่บันทึกวิดีโอ/ภาพจากคอล)
   const dropFrame = async () => {
     if (claimed?.row.kind === "frame") await ctx.db.prepare("DELETE FROM ai_media_chunks WHERE media_id = ?").bind(claimed.row.id).run();

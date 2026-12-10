@@ -75,7 +75,8 @@ export const BASE_HEADERS: Record<string, string> = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Frame-Options": "DENY",
   // โทร (#esport-p2): อนุญาตกล้อง/ไมค์/แชร์จอเฉพาะเว็บเราเอง
-  "Permissions-Policy": "camera=(self), microphone=(self), display-capture=(self), geolocation=()",
+  // แชร์ตำแหน่ง (#chat-composer-plus): ขอสิทธิ์ตอนกดปุ่มเท่านั้น · เฉพาะเว็บเราเอง
+  "Permissions-Policy": "camera=(self), microphone=(self), display-capture=(self), geolocation=(self)",
   "Cross-Origin-Opener-Policy": "same-origin",
 };
 

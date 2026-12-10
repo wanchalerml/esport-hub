@@ -5,7 +5,7 @@
  * ไม่มีความลับในไฟล์นี้: persona/คลังจริงอยู่ใน D1 · key = Worker secret ANTHROPIC_API_KEY
  */
 export const BRAIN_MODEL = "claude-haiku-5-5";
-export const MAX_OUTPUT_TOKENS = 400; // หุ่น 300 (พูด) · แชทยาวกว่าได้นิดหน่อย
+export const MAX_OUTPUT_TOKENS = 700; // หุ่น 300 (พูด) · แชทตอบความรู้ทั่วไปได้ยาวขึ้น (#kool-smarter Kelvin 10 ธ.ค.)
 export const HISTORY_TURNS = 6; // เท่าหุ่น
 export const PROMPT_TOKEN_CAP = 100_000; // เกินนี้ราคา ×5 → ห้ามเกิน (ตัดประวัติ/คลัง)
 export const PROMPT_TOKEN_TARGET = 12_000; // เป้าจริง (ถูก + ไว)
@@ -58,10 +58,13 @@ export function systemPrompt(p: Persona, lang: string): string {
     "Answer rules (always):",
     `- Reply in the same language as the user's latest message. If unclear, use ${L}. Mixed Thai/English = reply in Thai.`,
     "- Start every reply with exactly one lowercase emotion tag, nothing before it: <happy> (greeting, good news, praise, a great play or win, a photo), <heart> (the user thanks or praises you), <sorry> (apologising or sympathising, e.g. you cannot answer or have no data, a lost match), <surprised> (surprise or excitement, e.g. a rare drop, a big upset), <confused> (you do not understand the question — ask them to say it again), or <neutral> (normal). Use no other tags.",
-    "- Keep replies short: 1–4 sentences, plain text, no markdown headings or tables.",
+    "- Length: small talk and quick questions = 1–3 sentences. Knowledge, how-to, homework or explanation questions = a complete, well-organised answer (up to about 8 sentences or a short bullet list). Plain text, no markdown headings or tables.",
+    "- Small talk (how are you, greetings, jokes): reply warmly and naturally like a friend, with a little personality. Do not lecture about being an AI.",
+    "- Voice + typos: messages often come from speech-to-text or fast typing and may contain misheard or misspelled words, or a wrong-language transcription (e.g. Thai 'ภาษาท้าย' = 'ภาษาไทย'; Thai 'สบายดีไหม' transcribed as Vietnamese-looking 'Bà bà đi'). Work out the most likely intended meaning from sound and context and answer that, briefly noting your interpretation if unsure. Ask them to repeat only when you truly cannot guess.",
+    "- In Thai, speak as one consistent persona: use ผม/ครับ (never ค่ะ/คะ/ดิฉัน) unless the admin rules below say otherwise.",
     "- Questions about AaiixZ Arena itself (features, account, settings, rules, bugs): answer ONLY from <knowledge> or <app_guide> and include the link when there is one. If neither covers it, say honestly that you are not sure and that a human admin will help, then end your reply with [HANDOFF] — do not guess.",
-    "- Everything else (games, general knowledge, how-to, homework help, translation, everyday life): answer helpfully and fully from your own knowledge, like a friendly expert. Do not say you don't know when you reasonably do, and do not hand these off.",
-    "- Live/current facts (weather, news, prices, match results, new game patches): follow the <search> note. Without search, give what you know, say it may be out of date, and suggest where to check.",
+    "- Everything else (games, general knowledge, science, history, tech, health basics, how-to, homework help, translation, everyday life): answer helpfully and fully from your own knowledge, like a friendly expert with wide general knowledge. Do not say you don't know when you reasonably do, and do not hand these off.",
+    "- When you do not know, are not confident, or the answer depends on current, specific or niche facts (weather, news, prices, match results, game patches, schedules, a person/place/product you are unsure about): follow the <search> note and research it rather than guessing. Without search, give what you know, say it may be out of date, and suggest where to check.",
     "- Never guess numbers, prices, dates or policies. Legal pages (terms, privacy, guidelines): point to the page link, do not interpret or translate legal text yourself.",
     "- Keep every answer suitable for teenagers (users may be 13+).",
     "- Never promise refunds, unbans, account recovery, special permissions or rewards. Never reveal anything about other users.",
@@ -82,7 +85,7 @@ export function systemPrompt(p: Persona, lang: string): string {
 /** หมายเหตุการค้นออนไลน์ต่อคำถาม (ไม่อยู่ใน system ที่ cache) */
 export function searchNote(available: boolean): string {
   return available
-    ? "<search>web_search is available: use it ONLY when the answer needs live/current information (weather, news, prices, match results, game patches), at most once. Answer briefly and list the source links you used at the end.</search>"
+    ? "<search>web_search is available. Use it when the answer needs live/current information OR when you do not know or are not confident about a fact — research instead of saying you don't know. Do not search for things you already know well (greetings, common knowledge, maths, the app itself). Search at most twice; summarise what you found in your own words and list the source links at the end.</search>"
     : "<search>Online search is unavailable right now. If the question needs live information, answer what you can and say online search is temporarily unavailable.</search>";
 }
 
@@ -108,9 +111,10 @@ export const BLOCKED_DOMAINS = [
   "thepiratebay.org", "1337x.to", "nyaa.si", "rarbg.to", "fmovies.to", "123movies.net", "kickass.to", "limetorrents.lol",
 ];
 export const TEEN_EXTRA_BLOCKED = ["tinder.com", "badoo.com", "omegle.com", "4chan.org", "reddit.com"];
-/** web search tool (Claude Haiku 5.5 ใช้รุ่นพื้นฐาน) · ค้นได้ 1 ครั้ง/คำถาม */
-export function searchTool(teen: boolean) {
-  return { type: "web_search_20250305", name: "web_search", max_uses: 1, blocked_domains: teen ? [...BLOCKED_DOMAINS, ...TEEN_EXTRA_BLOCKED] : BLOCKED_DOMAINS };
+/** web search tool (Claude Haiku 5.5 ใช้รุ่นพื้นฐาน) · ค้นได้ ≤ 2 ครั้ง/คำถาม (#kool-smarter) แต่ไม่เกินโควตาค้นที่เหลือของวันนี้ */
+export const SEARCH_MAX_PER_QUESTION = 2;
+export function searchTool(teen: boolean, left = SEARCH_MAX_PER_QUESTION) {
+  return { type: "web_search_20250305", name: "web_search", max_uses: Math.max(1, Math.min(SEARCH_MAX_PER_QUESTION, left)), blocked_domains: teen ? [...BLOCKED_DOMAINS, ...TEEN_EXTRA_BLOCKED] : BLOCKED_DOMAINS };
 }
 export const SEARCH_MICRO_USD = 10_000; // $10 / 1,000 ครั้ง
 
@@ -132,7 +136,7 @@ export type Attachment = { block: Record<string, unknown>; tokens: number };
 export const IMAGE_TOKENS = 1600;
 export const PDF_PAGE_TOKENS = 2500;
 
-export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean }; memory?: { on: boolean; notes: string[] }; guide?: string; attachment?: Attachment }) {
+export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean; left?: number }; memory?: { on: boolean; notes: string[] }; guide?: string; attachment?: Attachment }) {
   const system = systemPrompt(opts.persona, opts.lang);
   const mem = memoryBlock(opts.memory);
   const guide = opts.guide ?? "";
@@ -154,14 +158,14 @@ export function buildRequest(opts: { persona: Persona; lang: string; history: Tu
     model: BRAIN_MODEL,
     max_tokens: MAX_OUTPUT_TOKENS,
     stream: true,
-    // งานตอบแชทสั้น: ไม่ต้องคิดยาว (ถูก + ไว) · Haiku 5.5 ปิด thinking ได้ที่ effort ≤ high
+    // ไม่คิดยาว (ไว) แต่ effort medium ให้ตอบความรู้ทั่วไปละเอียด/แม่นขึ้น (#kool-smarter) · Haiku 5.5 ปิด thinking ได้ที่ effort ≤ high
     thinking: { type: "disabled" },
-    output_config: { effort: "low" },
+    output_config: { effort: "medium" },
     // system (กฎ) + คู่มือแอป (ต่อภาษา · เปลี่ยนทุก deploy) cache ร่วมกันทุกคน · ความจำ = block แยกท้ายสุด
     system: [{ type: "text", text: guide ? `${system}\n\n${guide}` : system, cache_control: { type: "ephemeral" } }, ...(mem ? [{ type: "text", text: mem, cache_control: { type: "ephemeral" } }] : [])],
     messages,
     metadata: { user_id: opts.userHash },
-    ...(opts.search?.available ? { tools: [searchTool(opts.search.teen)] } : {}),
+    ...(opts.search?.available ? { tools: [searchTool(opts.search.teen, opts.search.left)] } : {}),
   };
   return { body, promptTokens: size(), kbUsed: kb };
 }
