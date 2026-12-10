@@ -127,7 +127,7 @@ export async function setAvatarMode(ctx: Ctx, mode: string) {
   const uid = requireUser(ctx);
   if (mode !== "letter" && mode !== "google" && mode !== "upload") throw invalid("invalid_avatar_mode");
   const me = await getMyProfile(ctx);
-  if (mode === "google" && !me.avatar_url) throw invalid("no_google_avatar");
+  if (mode === "google" && !me.google_avatar_url) throw invalid("no_google_avatar");
   if (mode === "upload" && !(await first(ctx.db, "SELECT 1 AS x FROM avatars WHERE user_id = ?", uid))) throw invalid("no_upload");
   await run(ctx.db, "UPDATE profiles SET avatar_mode = ?, avatar_mode_set = 1, updated_at = ? WHERE id = ?", mode, ctx.now(), uid);
   return myProfileSettings(ctx);
@@ -263,10 +263,10 @@ export async function myProfileSettings(ctx: Ctx) {
     username: me.username,
     display_name: me.display_name,
     minor,
-    google_avatar: me.avatar_url,
+    google_avatar: me.google_avatar_url,
     upload_avatar: avatar ? avatarPath(avatar.token) : null,
-    avatar: avatarOf(effectiveAvatarMode(p!.avatar_mode, p!.avatar_mode_set, me.avatar_url), me.avatar_url, avatar?.token ?? null),
-    avatar_mode: effectiveAvatarMode(p!.avatar_mode, p!.avatar_mode_set, me.avatar_url),
+    avatar: avatarOf(effectiveAvatarMode(p!.avatar_mode, p!.avatar_mode_set, me.google_avatar_url), me.google_avatar_url, avatar?.token ?? null),
+    avatar_mode: effectiveAvatarMode(p!.avatar_mode, p!.avatar_mode_set, me.google_avatar_url),
     bio: p!.bio,
     status: liveStatus(p!, ctx.now()),
     status_expires_at: p!.status_expires_at,

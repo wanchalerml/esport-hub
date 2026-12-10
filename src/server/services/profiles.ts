@@ -6,12 +6,16 @@ import { invalid, notFound } from "../errors";
 import { consentRequired, startConsent } from "./consent";
 import { isSuperAdmin } from "../safety/traffic";
 import { LEGAL_VERSION } from "@/legal/docs";
+import { avatarSql } from "./avatar-url";
 
 export interface MyProfile {
   id: string;
   username: string | null;
   display_name: string | null;
+  /** #avatar-same-everywhere: รูปที่แสดงจริง (avatarSql เดียวกับทุกจอ · เลือกตัวอักษร = null) */
   avatar_url: string | null;
+  /** รูป Google ดิบจาก SSO (ใช้ภายในหน้าตั้งค่า/แถบชวนเท่านั้น) */
+  google_avatar_url: string | null;
   country_zone: string | null;
   birth_date: string | null;
   age_group: string;
@@ -57,7 +61,7 @@ export async function getMyProfile(ctx: Ctx): Promise<MyProfile> {
   const uid = requireUser(ctx);
   const p = await first<Omit<MyProfile, "allow_stranger_dm" | "is_app_admin" | "account_status"> & { allow_stranger_dm: number; is_app_admin: number }>(
     ctx.db,
-    `SELECT p.id, p.username, p.display_name, p.avatar_url, p.country_zone, p.birth_date, p.allow_stranger_dm,
+    `SELECT p.id, p.username, p.display_name, ${avatarSql()} AS avatar_url, p.avatar_url AS google_avatar_url, p.country_zone, p.birth_date, p.allow_stranger_dm,
             p.parental_consent, p.onboarded_at, p.suspended_at, coalesce(p.ui_locale, p.locale) AS locale,
             EXISTS (SELECT 1 FROM app_admins a WHERE a.user_id = p.id) AS is_app_admin
      FROM profiles p WHERE p.id = ?`,
@@ -78,8 +82,9 @@ export async function getPublicProfile(ctx: Ctx, id: string): Promise<PublicProf
   // บัญชีรอผู้ปกครองยินยอม / ถูกระงับ ไม่มีโปรไฟล์สาธารณะ
   const p = await first<PublicProfile>(
     ctx.db,
-    `SELECT ${PUBLIC_PROFILE_COLUMNS} FROM profiles
-     WHERE id = ? AND onboarded_at IS NOT NULL AND parental_consent <> 'required' AND suspended_at IS NULL`,
+    // #avatar-same-everywhere: รูปผ่าน avatarSql ตัวเดียวกับทุกจอ (เดิมคืน avatar_url ดิบ = รูป Google แม้เลือกตัวอักษร)
+    `SELECT p.id, p.username, p.display_name, ${avatarSql()} AS avatar_url, p.country_zone, p.created_at FROM profiles p
+     WHERE p.id = ? AND p.onboarded_at IS NOT NULL AND p.parental_consent <> 'required' AND p.suspended_at IS NULL`,
     id,
   );
   if (!p) throw notFound();
@@ -216,7 +221,7 @@ export async function updateMyProfile(ctx: Ctx, patch: ProfilePatch): Promise<My
     `UPDATE profiles SET display_name = ?, avatar_url = ?, country_zone = ?, allow_stranger_dm = ?, updated_at = ?
      WHERE id = ?`,
     patch.display_name?.trim() ?? me.display_name,
-    patch.avatar_url === undefined ? me.avatar_url : patch.avatar_url,
+    patch.avatar_url === undefined ? me.google_avatar_url : patch.avatar_url,
     patch.country_zone ?? me.country_zone,
     allow && me.age_group === "adult" ? 1 : 0,
     ctx.now(),

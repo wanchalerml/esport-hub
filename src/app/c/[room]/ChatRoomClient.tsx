@@ -711,7 +711,15 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         <BackLink href={back} label={u.back} />
         <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
         <h1 className="app-title">
-          {oneToOne && peer ? <L href={`/u/${peer.id}`} style={{ color: "inherit", textDecoration: "none" }}>{info.title}</L> : info.title}
+          {/* #avatar-same-everywhere: หัวห้อง 1:1 = รูปอีกฝ่ายจากแหล่งเดียวกับรายการแชท/เพื่อน (avatarSql) */}
+          {oneToOne && peer ? (
+            <L href={`/u/${peer.id}`} className="room-peer" style={{ color: "inherit", textDecoration: "none" }}>
+              <Avatar name={info.title} size={32} src={people.get(peer.id)?.avatar_url} seed={peer.id} />
+              <span className="room-peer-name">{info.title}</span>
+            </L>
+          ) : (
+            info.title
+          )}
           {info.serverName && <span className="help"> · {info.serverName}</span>}
           {oneToOne && peer && peerStatus && <span className="peer-status">{peerStatus}</span>}
         </h1>
