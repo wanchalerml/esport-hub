@@ -829,6 +829,12 @@ async function routeApi(req: Request, env: Env): Promise<Response> {
     const rt = url.pathname.match(/^\/api\/rt\/([^/]+)$/);
     if (rt && req.method === "GET") return await realtime(st, req, decodeURIComponent(rt[1]), env);
     if (url.pathname === "/api/hub" && req.method === "GET") return await hubSocket(st, req, env);
+    // #error-alert-chat-push: เซิร์ฟเวอร์ต่อเซิร์ฟเวอร์ (ไม่มี cookie/Origin) · Bearer ALERT_PUSH_KEY แทน CSRF
+    if (url.pathname === "/api/push/alert" && req.method === "POST") {
+      if (!(await Push.alertKeyOk(env, req.headers.get("Authorization")))) return json({ error: "unauthorized" }, 401);
+      const input = Push.parseAlert(await req.json().catch(() => null));
+      return json(await Push.sendAlert(env, input));
+    }
     const csrf = checkCsrf(env, req, st);
     if (csrf) throw csrf;
     const allowedWhileLimited =
