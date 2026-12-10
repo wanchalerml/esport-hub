@@ -1,27 +1,19 @@
 /**
- * เพดานสร้างบัญชีใหม่ต่อ IP ต่อวัน (#esport-signup-cap · Kelvin 1 ธ.ค. 2569) — ฟรี ไม่ใช้บริการภายนอก
- * - นับเฉพาะการ "สร้างบัญชีใหม่" ทุกช่องทาง (Google OAuth, ลิงก์อีเมล) · ล็อกอินบัญชีเดิมไม่นับ/ไม่ถูกกั้น
- * - เก็บ sha256 ของ IP + เวลาเท่านั้น (ไม่ผูกบัญชี) · ลบเองหลัง 2 วัน
- * - ค่าเริ่มต้น 10/วัน (`SIGNUP_PER_IP_DAY`) — เผื่อ CGNAT ที่หลายคนใช้ IP เดียวกัน · ไม่รู้ IP (งานเบื้องหลัง/test) = ไม่นับ
+ * สถิติสมัครต่อ IP (#esport-signup-cap 1 ธ.ค. → #remove-signup-cap Kelvin 23:54 10 ธ.ค. 2569: ถอดเพดาน)
+ * - ไม่บล็อกแล้ว: ผู้ใช้จริงเน็ตมือถือลาว (CGNAT) หลายคนใช้ IP เดียวกัน
+ * - เก็บไว้ดูอย่างเดียว: sha256 ของ IP + เวลา (ไม่ผูกบัญชี) · ลบเองหลัง 2 วัน · ไม่รู้ IP (งานเบื้องหลัง/test) = ไม่นับ
+ * - กันสแปมอื่นคงเดิม: ยืนยัน Google/อีเมล · rate limit ส่งข้อความ
  */
 import { sha256 } from "../auth/crypto";
 import type { Ctx } from "../ctx";
-import type { Env } from "../env";
-import { first, run } from "../db";
-import { AppError } from "../errors";
+import { run } from "../db";
 
 const DAY = 24 * 3600_000;
 
-export function signupLimit(env: Pick<Env, "SIGNUP_PER_IP_DAY">): number {
-  const n = Number(env.SIGNUP_PER_IP_DAY ?? "10");
-  return Number.isInteger(n) && n > 0 ? n : 10;
-}
-
-export async function assertSignupAllowed(ctx: Ctx): Promise<void> {
+/** บันทึกการสมัครบัญชีใหม่ (สถิติ) — ไม่ throw ไม่กั้น */
+export async function recordSignup(ctx: Ctx): Promise<void> {
   if (!ctx.ip) return;
   const hash = await sha256(`signup:${ctx.ip}`);
-  const n = await first<{ n: number }>(ctx.db, "SELECT count(*) AS n FROM signup_ips WHERE ip_hash = ? AND created_at > ?", hash, ctx.now() - DAY);
-  if ((n?.n ?? 0) >= signupLimit(ctx.env)) throw new AppError("signup_ip_limit", 429);
   await run(ctx.db, "INSERT INTO signup_ips (ip_hash, created_at) VALUES (?, ?)", hash, ctx.now());
 }
 

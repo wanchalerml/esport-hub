@@ -1,5 +1,6 @@
 /** ข้อมูลสมมติสำหรับ E2E (DB ว่างใน .e2e/) — ผู้ใช้ 3 คน + เพื่อน + DM + กลุ่ม + เซิร์ฟเวอร์ + แอดมิน + คนยังไม่ onboard */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
 
@@ -42,8 +43,33 @@ function api<T = any>(p: Page, path: string, body?: unknown, method = "POST"): P
   );
 }
 
+/**
+ * #e2e-timing-fix: nav.js ตัวจริงของ shell = ดึงครั้งเดียวต่อรอบ แล้วทุกเทสใช้ไฟล์เดียวกัน (ARENA_NAV_JS)
+ * เดิมแต่ละเทสดึงจาก preview ของ superapp เอง — preview ถูก deploy ทับตาม PR ของ superapp → รอบเดียวกันได้คนละรุ่น
+ * = เทสพังคนละตัวทุกรอบโดยโค้ดแชทไม่เปลี่ยน · ค่าเริ่ม = production (เปลี่ยนเมื่อ superapp ปล่อยจริงเท่านั้น)
+ * ARENA_NAV_URL ตั้งเองได้ (เช่นทดสอบรุ่น preview ก่อนปล่อย) · ARENA_NAV_JS ตั้งไว้แล้ว = ใช้ไฟล์นั้น
+ */
+async function pinRealNav() {
+  if (process.env.ARENA_NAV_JS) return;
+  const url = process.env.ARENA_NAV_URL ?? "https://app.aaiixz.com/_shell/nav.js";
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const js = await r.text();
+    const file = `${STATE}/nav.js`;
+    writeFileSync(file, js);
+    process.env.ARENA_NAV_JS = file;
+    console.log(`[real-nav] ${url} sha256=${createHash("sha256").update(js).digest("hex").slice(0, 12)} bytes=${js.length}`);
+  } catch (e) {
+    console.log(`[real-nav] ${url} ดึงไม่ได้ (${(e as Error).message}) → เทสที่ใช้ nav.js ตัวจริงจะข้าม`);
+    process.env.ARENA_NAV_JS = "";
+    process.env.ARENA_NAV_URL = "about:blank";
+  }
+}
+
 export default async function setup() {
   mkdirSync(STATE, { recursive: true });
+  await pinRealNav();
   const b = await chromium.launch();
   const nok = await signup(b, "e2e_nok", "Nok");
   const ton = await signup(b, "e2e_ton", "Ton");
@@ -119,6 +145,14 @@ export default async function setup() {
   for (const r of (await api(n1, "/chat/api/friends", null, "GET")).requests.incoming) await api(n1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const freshDm = `dm:${(await api(n1, "/chat/api/dms", { user_id: (await api(n2, "/chat/api/me", null, "GET")).id })).id}`;
   await n1.context().storageState({ path: `${STATE}/n1.json` });
+  // #chat-composer-plus: บัญชีแยกต่อเบราว์เซอร์ (นับปุ่มใช้บ่อยต่อบัญชี) + เซิร์ฟเวอร์ของตัวเอง (ห้องให้ส่งตำแหน่ง)
+  const composer: Record<string, string> = {};
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const x = await signup(b, `e2e_cp_${br.slice(0, 2)}`, `CP ${br}`);
+    const srv = await api(x, "/chat/api/servers", { name: `CP ${br}`, country_zone: "la", is_discoverable: false });
+    composer[br] = `channel:${(await api(x, `/chat/api/servers/${srv.id}/channels`, null, "GET"))[0].id}`;
+    await x.context().storageState({ path: `${STATE}/cp-${br}.json` });
+  }
   // #chat-pin: บัญชีแยกต่อเบราว์เซอร์ (หมุดเป็นของบัญชี — chromium/webkit/firefox รันพร้อมกันไม่ชนกัน) · เป็นเพื่อนกันสามคน + กลุ่ม + เซิร์ฟเวอร์ของตัวเอง
   const pins = [] as Page[];
   for (const br of ["chromium", "webkit", "firefox"]) pins.push(await signup(b, `e2e_pin_${br.slice(0, 2)}`, `Pin ${br}`));
@@ -135,6 +169,11 @@ export default async function setup() {
     await api(pins[i], "/chat/api/dms/group", { user_ids: others, name: `Pin group ${br}` });
     await api(pins[i], "/chat/api/servers", { name: `Pin server ${br}`, country_zone: "th", is_discoverable: false });
     await pins[i].context().storageState({ path: `${STATE}/pin-${br}.json` });
+  }
+  // #e2e-flaky-fix: ตัวเลือกเกม — บัญชีแยกต่อเบราว์เซอร์ (เกมโปรดเป็นของบัญชี · 3 เบราว์เซอร์รันพร้อมกัน)
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const g = await signup(b, `e2e_gp_${br.slice(0, 2)}`, `GP ${br}`);
+    await g.context().storageState({ path: `${STATE}/gp-${br}.json` });
   }
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
@@ -158,6 +197,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }

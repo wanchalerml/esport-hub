@@ -31,7 +31,9 @@ describe("ไอคอน UI", () => {
     expect(icon).toContain('aria-hidden="true"');
     expect(src["../src/components/MainNav.tsx"]).toContain("<Icon name={x.icon}");
     const chat = src["../src/app/c/[room]/ChatRoomClient.tsx"];
-    for (const n of ["PHONE_ICON", "VIDEO_ICON", "ATTACH_ICON", "STICKER_ICON", "SEND_ICON"]) expect(chat).toContain(`name={${n}}`);
+    for (const n of ["PHONE_ICON", "VIDEO_ICON", "SEND_ICON"]) expect(chat).toContain(`name={${n}}`);
+    // #84-plus-menu: กล้อง/สติกเกอร์อยู่ในตารางปุ่ม (icon: X_ICON) แล้ววาดผ่าน <Icon name={...}>
+    for (const n of ["ATTACH_ICON", "STICKER_ICON"]) expect(chat).toMatch(new RegExp(`name=\\{${n}\\}|icon: ${n}\\b`));
     expect(chat).toContain('name="ellipsis"');
     // ไม่มี aria-label ภาษาอังกฤษ hardcode
     for (const [f, s] of Object.entries(src)) expect(s, f).not.toMatch(/aria-label="back"/);

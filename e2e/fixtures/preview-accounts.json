@@ -1,0 +1,7 @@
+{
+  "_note": "#preview-test-account: บัญชีทดสอบเฉพาะ preview (production ปิดตายในโค้ด) · ล็อกอินที่ <preview>/chat/preview-login ด้วยอีเมลด้านล่าง + PREVIEW_LOGIN_SECRET (Worker secret ของ preview เท่านั้น · ไม่อยู่ใน repo เพราะ repo สาธารณะ) · ไม่ใช่แอดมิน · เป็นเพื่อนกันอัตโนมัติ",
+  "accounts": [
+    { "key": "a", "email": "arena-tester-a@preview.invalid", "username": "preview_tester_a", "name": "Preview Tester A" },
+    { "key": "b", "email": "arena-tester-b@preview.invalid", "username": "preview_tester_b", "name": "Preview Tester B" }
+  ]
+}
