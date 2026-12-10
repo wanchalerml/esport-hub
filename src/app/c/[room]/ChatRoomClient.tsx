@@ -711,7 +711,15 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         <BackLink href={back} label={u.back} />
         <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
         <h1 className="app-title">
-          {oneToOne && peer ? <L href={`/u/${peer.id}`} style={{ color: "inherit", textDecoration: "none" }}>{info.title}</L> : info.title}
+          {/* #avatar-same-everywhere: หัวห้อง 1:1 = รูปอีกฝ่ายจากแหล่งเดียวกับรายการแชท/เพื่อน (avatarSql) */}
+          {oneToOne && peer ? (
+            <L href={`/u/${peer.id}`} className="room-peer" style={{ color: "inherit", textDecoration: "none" }}>
+              <Avatar name={info.title} size={32} src={people.get(peer.id)?.avatar_url} seed={peer.id} />
+              <span className="room-peer-name">{info.title}</span>
+            </L>
+          ) : (
+            info.title
+          )}
           {info.serverName && <span className="help"> · {info.serverName}</span>}
           {oneToOne && peer && peerStatus && <span className="peer-status">{peerStatus}</span>}
         </h1>
@@ -815,7 +823,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         )}
       </header>
       {info.kind === "dm" && !info.isGroup && (
-        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} />
+        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} peerId={peer?.id} sendWs={sendWs} bus={bus} />
       )}
       {hasVoice && !voiceOpen && voiceCount > 0 && (
         <button type="button" className="voice-live-bar" onClick={startGroupCall}>
@@ -858,7 +866,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 setSelected(m.id);
               }}
             >
-              {!mine && !oneToOne && <Avatar name={who(m.author_id)} src={people.get(m.author_id)?.avatar_url} />}
+              {!mine && !oneToOne && <Avatar name={who(m.author_id)} src={people.get(m.author_id)?.avatar_url} seed={m.author_id} />}
               <div className="body">
                 {!mine && !oneToOne && (
                   <div className="meta">
@@ -1138,7 +1146,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       <aside className="room-details" aria-label={u.members}>
         <div className="stack">
           <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
-            <Avatar name={info.title} src={oneToOne && peer ? people.get(peer.id)?.avatar_url : null} />
+            <Avatar name={info.title} src={oneToOne && peer ? people.get(peer.id)?.avatar_url : null} seed={oneToOne && peer ? peer.id : info.room} />
             <strong style={{ minWidth: 0, overflowWrap: "anywhere" }}>{info.title}</strong>
           </div>
           {info.serverName && <p className="help" style={{ margin: 0 }}>{info.serverName}</p>}
@@ -1153,7 +1161,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           <ul className="member-list">
             {info.people.slice(0, 100).map((p) => (
               <li key={p.id} className={online.includes(p.id) ? "on" : undefined}>
-                <Avatar name={nameOf(p, p.id.slice(0, 6))} src={p.avatar_url} />
+                <Avatar name={nameOf(p, p.id.slice(0, 6))} src={p.avatar_url} seed={p.id} />
                 <span className="grow">{p.id === me ? u.you : nameOf(p, p.id.slice(0, 6))}</span>
               </li>
             ))}

@@ -78,7 +78,7 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin }: { u: UI; thr
                 <strong>{u.groupMembers} ({members.members.length}/10)</strong>
                 {members.members.map((m) => (
                   <div key={m.id} className="person">
-                    <Avatar name={nm(m)} src={m.avatar_url} />
+                    <Avatar name={nm(m)} src={m.avatar_url} seed={m.id} />
                     <L href={`/u/${m.id}`} className="grow" style={{ color: "inherit" }}>
                       {nm(m)} {m.id === me && `(${u.you})`} {m.is_creator && <span className="help">· {u.groupCreator}</span>}
                     </L>
@@ -111,7 +111,7 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin }: { u: UI; thr
                   .filter((f) => !members.members.some((m) => m.id === f.id))
                   .map((f) => (
                     <label key={f.id} className="person" style={{ fontWeight: 400 }}>
-                      <Avatar name={nm(f)} src={f.avatar_url} />
+                      <Avatar name={nm(f)} src={f.avatar_url} seed={f.id} />
                       <span className="grow">{nm(f)}</span>
                       <input
                         type="checkbox"

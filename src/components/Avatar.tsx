@@ -1,14 +1,13 @@
 import { AvatarImg } from "./AvatarImg";
+import { LETTER_FG, letterColor } from "@/lib/avatar-color";
 
 /**
  * รูปโปรไฟล์: มี src (ตาม avatar_mode จาก API) → <img> · ไม่มี/โหลดพลาด → วงกลมตัวอักษรแรก (#chat-buttons-check)
  * src มาจาก API ของเราเท่านั้น (/chat/m/a/… หรือรูป Google ที่ CSP อนุญาต)
  * ไฟล์นี้ต้องไม่เป็น "use client" (หน้า server เรียก nameOf ได้) — ส่วนที่มี state อยู่ใน AvatarImg
  */
-export function Avatar({ name, size = 32, src }: { name: string | null | undefined; size?: number; src?: string | null }) {
+export function Avatar({ name, size = 32, src, seed }: { name: string | null | undefined; size?: number; src?: string | null; seed?: string | null }) {
   const s = (name ?? "?").trim() || "?";
-  let h = 0;
-  for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 360;
   const letter = (
     <span
       aria-hidden
@@ -17,8 +16,8 @@ export function Avatar({ name, size = 32, src }: { name: string | null | undefin
         width: size,
         height: size,
         borderRadius: "50%",
-        background: `hsl(${h} 55% 30%)`, // ตัวขาวบนทุกเฉด ≥ 4.7:1 (AA · #arena-theme-rrevx-chat)
-        color: "#fff",
+        background: letterColor(seed || s),
+        color: LETTER_FG,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",

@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { shareCard, type ShareParsed } from "@/lib/share";
 import type { ChatRow } from "@/server/services/chats";
 
-type Chat = Pick<ChatRow, "room" | "kind" | "title" | "subtitle">;
+type Chat = Pick<ChatRow, "room" | "kind" | "title" | "subtitle" | "avatar_url" | "seed">;
 
 /** #arena-share-target: การ์ดตัวอย่าง + ข้อความ + เลือกเพื่อน/ห้อง 1 ที่ → ส่ง → เปิดห้องนั้น */
 export function ShareClient({ u, share, chats }: { u: UI; share: ShareParsed; chats: Chat[] }) {
@@ -71,7 +71,7 @@ export function ShareClient({ u, share, chats }: { u: UI; share: ShareParsed; ch
             {list.map((c) => (
               <label key={c.room} className="row share-row" data-room={c.room}>
                 <input type="radio" name="share-room" value={c.room} checked={room === c.room} onChange={() => setRoom(c.room)} />
-                <Avatar name={c.title} size={36} />
+                <Avatar name={c.title} size={36} src={c.avatar_url} seed={c.seed} />
                 <span className="grow">
                   {c.title}
                   {c.subtitle && <span className="help"> · {c.subtitle}</span>}

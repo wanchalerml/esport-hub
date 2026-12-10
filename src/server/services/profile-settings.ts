@@ -12,7 +12,7 @@ import { AppError, invalid, notFound } from "../errors";
 import { blockedHost, loadSafetyLists, maskProfanity } from "../safety/filter";
 import { sha256 } from "../auth/crypto";
 import { getMyProfile, getPublicProfile } from "./profiles";
-import { AVATAR_URL_VERSION, avatarPath } from "./avatar-url";
+import { AVATAR_URL_VERSION, avatarPath, effectiveAvatarMode } from "./avatar-url";
 export { AVATAR_URL_VERSION };
 
 export const BIO_MAX = 160;
@@ -127,9 +127,9 @@ export async function setAvatarMode(ctx: Ctx, mode: string) {
   const uid = requireUser(ctx);
   if (mode !== "letter" && mode !== "google" && mode !== "upload") throw invalid("invalid_avatar_mode");
   const me = await getMyProfile(ctx);
-  if (mode === "google" && !me.avatar_url) throw invalid("no_google_avatar");
+  if (mode === "google" && !me.google_avatar_url) throw invalid("no_google_avatar");
   if (mode === "upload" && !(await first(ctx.db, "SELECT 1 AS x FROM avatars WHERE user_id = ?", uid))) throw invalid("no_upload");
-  await run(ctx.db, "UPDATE profiles SET avatar_mode = ?, updated_at = ? WHERE id = ?", mode, ctx.now(), uid);
+  await run(ctx.db, "UPDATE profiles SET avatar_mode = ?, avatar_mode_set = 1, updated_at = ? WHERE id = ?", mode, ctx.now(), uid);
   return myProfileSettings(ctx);
 }
 
@@ -157,7 +157,7 @@ export async function uploadAvatar(ctx: Ctx, body: ArrayBuffer) {
          ON CONFLICT (user_id) DO UPDATE SET token = excluded.token, mime = excluded.mime, data = excluded.data, bytes = excluded.bytes, updated_at = excluded.updated_at`,
       )
       .bind(uid, token, mime, bytes, bytes.length, ctx.now()),
-    ctx.db.prepare("UPDATE profiles SET avatar_mode = 'upload', updated_at = ? WHERE id = ?").bind(ctx.now(), uid),
+    ctx.db.prepare("UPDATE profiles SET avatar_mode = 'upload', avatar_mode_set = 1, updated_at = ? WHERE id = ?").bind(ctx.now(), uid),
   ]);
   return myProfileSettings(ctx);
 }
@@ -177,7 +177,7 @@ export async function deleteAvatar(ctx: Ctx) {
   const uid = requireUser(ctx);
   await ctx.db.batch([
     ctx.db.prepare("DELETE FROM avatars WHERE user_id = ?").bind(uid),
-    ctx.db.prepare("UPDATE profiles SET avatar_mode = 'letter', updated_at = ? WHERE id = ? AND avatar_mode = 'upload'").bind(ctx.now(), uid),
+    ctx.db.prepare("UPDATE profiles SET avatar_mode = 'letter', avatar_mode_set = 0, updated_at = ? WHERE id = ? AND avatar_mode = 'upload'").bind(ctx.now(), uid),
   ]);
   return myProfileSettings(ctx);
 }
@@ -245,9 +245,9 @@ export async function myProfileSettings(ctx: Ctx) {
   const uid = requireUser(ctx);
   const me = await getMyProfile(ctx);
   const [p, handles, avatar] = await Promise.all([
-    first<{ bio: string | null; status_emoji: string | null; status_text: string | null; status_expires_at: number | null; banner: string; avatar_mode: string; username_changed_at: number | null; profile_visibility: string; show_online: number; show_playing: number; read_receipts: number }>(
+    first<{ bio: string | null; status_emoji: string | null; status_text: string | null; status_expires_at: number | null; banner: string; avatar_mode: string; avatar_mode_set: number; username_changed_at: number | null; profile_visibility: string; show_online: number; show_playing: number; read_receipts: number }>(
       ctx.db,
-      "SELECT bio, status_emoji, status_text, status_expires_at, banner, avatar_mode, username_changed_at, profile_visibility, show_online, show_playing, read_receipts FROM profiles WHERE id = ?",
+      "SELECT bio, status_emoji, status_text, status_expires_at, banner, avatar_mode, avatar_mode_set, username_changed_at, profile_visibility, show_online, show_playing, read_receipts FROM profiles WHERE id = ?",
       uid,
     ),
     all<{ game_id: string; name: string; handle: string; visibility: Vis }>(
@@ -263,10 +263,10 @@ export async function myProfileSettings(ctx: Ctx) {
     username: me.username,
     display_name: me.display_name,
     minor,
-    google_avatar: me.avatar_url,
+    google_avatar: me.google_avatar_url,
     upload_avatar: avatar ? avatarPath(avatar.token) : null,
-    avatar: avatarOf(p!.avatar_mode, me.avatar_url, avatar?.token ?? null),
-    avatar_mode: p!.avatar_mode,
+    avatar: avatarOf(effectiveAvatarMode(p!.avatar_mode, p!.avatar_mode_set, me.google_avatar_url), me.google_avatar_url, avatar?.token ?? null),
+    avatar_mode: effectiveAvatarMode(p!.avatar_mode, p!.avatar_mode_set, me.google_avatar_url),
     bio: p!.bio,
     status: liveStatus(p!, ctx.now()),
     status_expires_at: p!.status_expires_at,
@@ -278,6 +278,14 @@ export async function myProfileSettings(ctx: Ctx) {
     read_receipts: p!.read_receipts === 1,
     handles,
   };
+}
+
+/** #avatar-fix ข: แถบชวนใช้รูป Google (กดข้ามได้) — คืน URL รูปเมื่อมีรูป Google แต่ตอนนี้แสดงเป็นตัวอักษร */
+export async function avatarNudge(ctx: Ctx): Promise<string | null> {
+  const uid = requireUser(ctx);
+  const p = await first<{ avatar_mode: string; avatar_mode_set: number; avatar_url: string | null }>(ctx.db, "SELECT avatar_mode, avatar_mode_set, avatar_url FROM profiles WHERE id = ?", uid);
+  if (!p?.avatar_url || effectiveAvatarMode(p.avatar_mode, p.avatar_mode_set, p.avatar_url) !== "letter") return null;
+  return p.avatar_url;
 }
 
 function avatarOf(mode: string, google: string | null, token: string | null): string | null {
@@ -318,9 +326,9 @@ async function getAgeGroup(ctx: Ctx, id: string) {
 export async function profileView(ctx: Ctx, targetId: string, opts: { asStranger?: boolean } = {}) {
   const base = await getPublicProfile(ctx, targetId);
   const access = await canViewProfile(ctx, targetId, opts);
-  const p = (await first<{ bio: string | null; status_emoji: string | null; status_text: string | null; status_expires_at: number | null; banner: string; avatar_mode: string; avatar_url: string | null; show_playing: number }>(
+  const p = (await first<{ bio: string | null; status_emoji: string | null; status_text: string | null; status_expires_at: number | null; banner: string; avatar_mode: string; avatar_mode_set: number; avatar_url: string | null; show_playing: number }>(
     ctx.db,
-    "SELECT bio, status_emoji, status_text, status_expires_at, banner, avatar_mode, avatar_url, show_playing FROM profiles WHERE id = ?",
+    "SELECT bio, status_emoji, status_text, status_expires_at, banner, avatar_mode, avatar_mode_set, avatar_url, show_playing FROM profiles WHERE id = ?",
     targetId,
   ))!;
   const tok = await first<{ token: string }>(ctx.db, "SELECT token FROM avatars WHERE user_id = ?", targetId);
@@ -339,7 +347,7 @@ export async function profileView(ctx: Ctx, targetId: string, opts: { asStranger
     display_name: base.display_name,
     country_zone: base.country_zone,
     banner: p.banner,
-    avatar: avatarOf(p.avatar_mode, p.avatar_url, tok?.token ?? null),
+    avatar: avatarOf(effectiveAvatarMode(p.avatar_mode, p.avatar_mode_set, p.avatar_url), p.avatar_url, tok?.token ?? null),
     full: access.full,
     bio: access.full ? p.bio : null,
     status: access.full ? liveStatus(p, ctx.now()) : null,

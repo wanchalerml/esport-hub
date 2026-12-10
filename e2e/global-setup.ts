@@ -1,5 +1,6 @@
 /** ข้อมูลสมมติสำหรับ E2E (DB ว่างใน .e2e/) — ผู้ใช้ 3 คน + เพื่อน + DM + กลุ่ม + เซิร์ฟเวอร์ + แอดมิน + คนยังไม่ onboard */
 import { execFileSync } from "node:child_process";
+import { localSql } from "./local-d1";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
@@ -138,6 +139,18 @@ export default async function setup() {
   const avatarDm = `dm:${(await api(ba, "/chat/api/dms", { user_id: bbId })).id}`;
   const avatarGroup = `dm:${(await api(ba, "/chat/api/dms/group", { user_ids: [bbId, bcId], name: "Faces" })).id}`;
   for (const [x, n] of [[ba, "ba"], [bb, "bb"], [bc, "bc"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #avatar-same-everywhere: เพื่อนของ ba ที่มีรูป Google — gp ไม่เคยเลือกรูปแบบ (avatar_mode_set = 0) · gl กดเลือกตัวอักษรเอง
+  // รูป Google มาจาก SSO (ทดสอบใน test/sso.test.ts) → ที่นี่ใส่ avatar_url ตรงใน D1 ของ e2e แทน (เครื่อง/CI เท่านั้น)
+  const gp = await signup(b, "e2e_avg", "Gpic");
+  const gl = await signup(b, "e2e_avl", "Lchose");
+  for (const x of [gp, gl]) await api(x, "/chat/api/friends/requests", { token: baToken });
+  for (const r of (await api(ba, "/chat/api/friends", null, "GET")).requests.incoming) await api(ba, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const gpId = (await api(gp, "/chat/api/me", null, "GET")).id as string;
+  const glId = (await api(gl, "/chat/api/me", null, "GET")).id as string;
+  for (const [id, n] of [[gpId, "gp"], [glId, "gl"]]) localSql(`UPDATE profiles SET avatar_url = 'https://lh3.googleusercontent.com/a/e2e-${n}=s96-c', avatar_mode_set = 0 WHERE id = '${id.replace(/[^A-Za-z0-9-]/g, "")}'`);
+  await api(gl, "/chat/api/me/avatar-mode", { mode: "letter" }, "PUT");
+  const avatarGpDm = `dm:${(await api(ba, "/chat/api/dms", { user_id: gpId })).id}`;
+  const avatarGlDm = `dm:${(await api(ba, "/chat/api/dms", { user_id: glId })).id}`;
   // #no-24h-limit: คู่บัญชีที่เพิ่งสมัคร (ไม่ย้อนอายุ) — ส่งรูป/ไฟล์/เสียงได้ทันที
   const n1 = await signup(b, "e2e_n1", "N1");
   const n2 = await signup(b, "e2e_n2", "N2");
@@ -197,6 +210,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, avatarGpDm, avatarGlDm, freshDm, composer, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }

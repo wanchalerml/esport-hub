@@ -954,6 +954,10 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .client-errors-table th, .client-errors-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .client-errors-table code { font-size: 12px; }
 
+/* #avatar-same-everywhere: รูปอีกฝ่ายในหัวห้อง 1:1 · ชื่อตัดด้วย … ไม่ดันปุ่มโทร */
+.app-title .room-peer { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: middle; }
+.app-title .room-peer .avatar, .app-title .room-peer .avatar-pic, .app-title .room-peer .avatar-letter { flex: none; }
+.app-title .room-peer-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* #report-problem */
 .report-problem textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); box-sizing: border-box; }
 .report-thumbs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

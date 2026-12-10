@@ -33,6 +33,7 @@ interface Props {
   peerName: string;
   /** รูปโปรไฟล์คู่สาย (#chat-buttons-check) · ไม่มี = ตัวอักษร */
   peerAvatar?: string | null;
+  peerId?: string;
   sendWs: (m: unknown) => void;
   bus: EventTarget;
 }
@@ -62,7 +63,7 @@ export async function readStats(pc: RTCPeerConnection): Promise<{ received: numb
 /** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
 export const RING_MS = 30_000;
 
-export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus }, ref) {
+export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, peerId, sendWs, bus }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [video, setVideo] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -580,7 +581,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       />
       {!showRemote && (
         <div className="call-center">
-          <Avatar name={peerName} src={peerAvatar} size={96} />
+          <Avatar name={peerName} src={peerAvatar} size={96} seed={peerId} />
           <h2>{peerName}</h2>
         </div>
       )}

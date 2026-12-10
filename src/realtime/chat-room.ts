@@ -35,6 +35,7 @@ import {
   type VoiceTrack,
 } from "./protocol";
 import { withBase } from "@/lib/base-path";
+import { avatarSql } from "@/server/services/avatar-url";
 
 interface ActiveCall {
   id: string;
@@ -1012,8 +1013,8 @@ export class ChatRoom extends DurableObject<Env> {
         // ช่วงย้าย D1 (อ่านอย่างเดียว) เขียนไม่ได้ = ข้ามแถบสายเข้าหน้าอื่น แต่สาย/push ยังทำงาน
       }
       // สายเข้าวิ่งตรงถึงทุกหน้า/ทุกแท็บของคนรับผ่าน UserHub (#esport-realtime) — คืนจำนวนแท็บที่ "เห็นอยู่"
-      const caller = await this.env.DB.prepare("SELECT coalesce(display_name, username) AS name FROM profiles WHERE id = ?").bind(userId).first<{ name: string | null }>();
-      const hubs = await notifyUsers(this.env, [peer], { t: "call", action: "ring", room: this.room!, callId: msg.callId, from: userId, name: caller?.name ?? null, video, group: false });
+      const caller = await this.env.DB.prepare(`SELECT coalesce(p.display_name, p.username) AS name, ${avatarSql()} AS avatar FROM profiles p WHERE p.id = ?`).bind(userId).first<{ name: string | null; avatar: string | null }>();
+      const hubs = await notifyUsers(this.env, [peer], { t: "call", action: "ring", room: this.room!, callId: msg.callId, from: userId, name: caller?.name ?? null, avatar: caller?.avatar ?? null, video, group: false });
       // ไม่มีหน้าไหนของคนรับแสดงอยู่ (จอดับ/ปิดแอป/อยู่แอปอื่น) → push สายเข้า
       if (!here && hubs === 0) {
         push = !!pushKeys(this.env) && (await hasPushDevice(this.env.DB, peer));
