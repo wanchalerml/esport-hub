@@ -15,6 +15,8 @@ export interface Env {
   USER_HUB: DurableObjectNamespace<UserHub>;
   /** R2 (ไม่บังคับ: ถ้ายังไม่เปิด R2 ฟีเจอร์รูป/สติกเกอร์จะปิด) */
   MEDIA?: R2Bucket;
+  /** #91-r2: R2 private เฉพาะรูปแจ้งปัญหา (aaiixz-arena-reports / esport-hub-reports) · ไม่มี = เก็บใน D1 ≤ 50 MB */
+  REPORTS?: R2Bucket;
   ASSETS?: Fetcher;
   // vars
   SITE_URL?: string;

@@ -31,7 +31,7 @@ export async function runScheduled(env: Env): Promise<{ purged: number; games: I
   await cleanupSupport(ctx); // แชทแอดมิน AI เกินระยะเก็บ (#esport-ai-admin)
   await cleanupClientErrors(ctx); // #client-error-log: เกิน 30 วัน
   await cleanupAlerts(ctx); // #error-alert
-  await cleanupReportImages(ctx); // #report-problem: รูปหน้าจอเกิน 90 วัน
+  await cleanupReportImages(ctx); // #report-problem: รูปหน้าจอเกิน 30 วัน
   // มิเตอร์ข้อมูลโทร: ดึงยอดจริงจาก Cloudflare (ถ้ามี token) แล้วตรวจเพดาน 80%/100%
   await refreshCloudflareMedia(env);
   await checkMediaAlerts(ctx);

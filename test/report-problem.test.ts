@@ -1,11 +1,11 @@
-/** #report-problem: แจ้งปัญหา + รูปหน้าจอ ≤ 3 (ตรวจเนื้อไฟล์) + แนบเวอร์ชัน/เบราว์เซอร์/OS/error ล่าสุด 5 ตัว · รูปแอดมินเท่านั้น · ลบ 90 วัน */
+/** #report-problem: แจ้งปัญหา + รูปหน้าจอ ≤ 3 (ตรวจเนื้อไฟล์) + แนบเวอร์ชัน/เบราว์เซอร์/OS/error ล่าสุด 5 ตัว · รูปแอดมินเท่านั้น · R2 private REPORTS (#91-r2) · ลบ 30 วัน · เพดานรูปต่อคนต่อวัน */
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createSession } from "../src/server/auth/session";
 import type { Ctx } from "../src/server/ctx";
 import type { Env } from "../src/server/env";
 import { userHash } from "../src/server/services/client-errors";
-import { cleanupReportImages, REPORT_KEEP_DAYS, reportImage, sniffImage, submitReport } from "../src/server/services/report-problem";
+import { cleanupReportImages, REPORT_DAILY_BYTES, REPORT_DAILY_IMAGES, REPORT_KEEP_DAYS, reportImage, sniffImage, submitReport } from "../src/server/services/report-problem";
 import { ctxOf, mkUser } from "./helpers";
 
 const ORIGIN = "https://example.com";
@@ -97,10 +97,10 @@ describe("POST /api/report-problem", () => {
   });
 });
 
-describe("R2 + ลบ 90 วัน", () => {
+describe("R2 (REPORTS) + ลบ 30 วัน + เพดานต่อวัน", () => {
   it("ไม่มี R2 (production ตอนนี้) = เก็บรูปใน D1 แทน · แอดมินเปิดได้เหมือนเดิม", async () => {
     const uid = await mkUser();
-    const noR2 = { ...env, MEDIA: undefined } as Env;
+    const noR2 = { ...env, REPORTS: undefined } as Env;
     const ctx: Ctx = { env: noR2, db: env.DB, userId: uid, now: () => Date.now(), ip: null };
     const { id } = await submitReport(ctx, { message: "ไม่มี R2", images: [PNG] }, ANDROID);
     const r = await env.DB.prepare("SELECT r2_key, size FROM feedback_images WHERE feedback_id = ?").bind(id).first();
@@ -112,19 +112,22 @@ describe("R2 + ลบ 90 วัน", () => {
     await expect(reportImage(ctx, id, 1)).rejects.toThrow();
   });
 
-  it("มี MEDIA = เก็บรูปใน R2 (key report/<id>/<n>) ไม่เก็บใน D1 · cron ลบทั้ง R2 และแถวเมื่อเกิน 90 วัน", async () => {
+  it("มี REPORTS = เก็บรูปใน R2 (key report/<id>/<n>) ไม่เก็บใน D1 · ไม่ใช้ bucket MEDIA ของแชท · cron ลบทั้ง R2 และแถวเมื่อเกิน 30 วัน", async () => {
     const store = new Map<string, Uint8Array>();
     const deleted: string[] = [];
-    const MEDIA = {
+    const chatMedia: string[] = [];
+    const MEDIA = { put: async (k: string) => void chatMedia.push(k) } as unknown as R2Bucket;
+    const REPORTS = {
       put: async (k: string, v: Uint8Array) => void store.set(k, v),
       get: async () => null,
       delete: async (k: string | string[]) => void deleted.push(...(Array.isArray(k) ? k : [k])),
     } as unknown as R2Bucket;
     const uid = await mkUser();
     let now = Date.now();
-    const ctx: Ctx = { env: { ...env, MEDIA } as Env, db: env.DB, userId: uid, now: () => now, ip: null };
+    const ctx: Ctx = { env: { ...env, MEDIA, REPORTS } as Env, db: env.DB, userId: uid, now: () => now, ip: null };
     const { id } = await submitReport(ctx, { message: "รูปหน้าจอ R2", images: [JPEG] }, ANDROID);
     expect([...store.keys()]).toEqual([`report/${id}/1`]);
+    expect(chatMedia).toEqual([]);
     const r = await env.DB.prepare("SELECT r2_key, data FROM feedback_images WHERE feedback_id = ?").bind(id).first();
     expect(r).toEqual({ r2_key: `report/${id}/1`, data: null });
 
@@ -137,5 +140,25 @@ describe("R2 + ลบ 90 วัน", () => {
     expect(await env.DB.prepare("SELECT 1 FROM feedback_images WHERE feedback_id = ?").bind(id).first()).toBeNull();
     // ตัวรายงานยังอยู่ (ลบแค่รูป)
     expect(await env.DB.prepare("SELECT 1 AS x FROM feedback WHERE id = ?").bind(id).first()).toEqual({ x: 1 });
+  });
+
+  it("เพดานต่อคนต่อวัน: รูปเกินจำนวน/ขนาดรวม = 429 image_daily_limit · ไม่มีรูปยังส่งได้ · คนอื่นไม่โดนนับรวม", async () => {
+    const uid = await mkUser();
+    const other = await mkUser();
+    const ctx: Ctx = { env, db: env.DB, userId: uid, now: () => Date.now(), ip: null };
+    expect(REPORT_DAILY_IMAGES).toBe(6);
+    expect(REPORT_DAILY_BYTES).toBe(1_500_000);
+    await submitReport(ctx, { message: "รอบ 1", images: [PNG, PNG, PNG] }, ANDROID);
+    await submitReport(ctx, { message: "รอบ 2", images: [PNG, PNG, PNG] }, ANDROID);
+    await expect(submitReport(ctx, { message: "รอบ 3", images: [PNG] }, ANDROID)).rejects.toMatchObject({ code: "image_daily_limit", status: 429 });
+    await expect(submitReport(ctx, { message: "ไม่มีรูป", images: [] }, ANDROID)).resolves.toMatchObject({ images: 0 });
+    await expect(submitReport({ ...ctx, userId: other }, { message: "อีกคน", images: [PNG] }, ANDROID)).resolves.toMatchObject({ images: 1 });
+    // ขนาดรวม: 4 × 399 KB > 1.5 MB
+    const big = new Uint8Array(399_000);
+    big.set(PNG);
+    const u3 = await mkUser();
+    const c3 = { ...ctx, userId: u3 };
+    await submitReport(c3, { message: "ใหญ่ 1", images: [big, big, big] }, ANDROID);
+    await expect(submitReport(c3, { message: "ใหญ่ 2", images: [big] }, ANDROID)).rejects.toMatchObject({ code: "image_daily_limit" });
   });
 });

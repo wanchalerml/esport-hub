@@ -2,7 +2,9 @@
  * #report-problem (Kelvin 13:26): ปุ่ม "แจ้งปัญหา" ในตั้งค่า
  * - ข้อความ (3–2000 ตัว) + รูปหน้าจอที่ผู้ใช้เลือกเอง ≤ 3 รูป (PNG/JPEG/WebP ตรวจจากเนื้อไฟล์ · ≤ 400 KB/รูป หลังย่อในเครื่อง)
  * - แนบอัตโนมัติ: เวอร์ชันแอป · เบราว์เซอร์/OS (ตระกูล+รุ่นหลัก ไม่เก็บ UA เต็ม) · error ล่าสุด 5 ตัวของผู้แจ้ง (จาก client_errors · ไม่มีเนื้อหา)
- * - รูป: R2 (MEDIA) ถ้ามี · ไม่มี R2 = เก็บใน D1 (รวมไม่เกิน 50 MB) · แอดมินเท่านั้นที่เปิดดู · cron ลบหลัง 90 วัน
+ * - รูป: R2 private `REPORTS` (bucket แยกเฉพาะรูปแจ้งปัญหา · #91-r2 Kelvin 15:42) ถ้ามี · ไม่มี binding = เก็บใน D1 (รวมไม่เกิน 50 MB)
+ *   ไม่เปิด public bucket · เสิร์ฟผ่าน Worker เฉพาะแอดมิน · ลบ 30 วัน (lifecycle ของ bucket + cron สำรอง)
+ * - เพดานต่อคนต่อวัน: รูป ≤ 6 รูป และ ≤ 1.5 MB (นอกจากเพดานแจ้ง 10 ครั้ง/วัน)
  * - ใช้เพดานแจ้งต่อวันเดิมของ feedback (10/วัน/คน)
  */
 import { requireAppAdmin, requireUser } from "../authz";
@@ -15,7 +17,9 @@ import { browserOf, osOf, sanitizePage, userHash } from "./client-errors";
 export const REPORT_MAX_IMAGES = 3;
 export const REPORT_MAX_IMAGE_BYTES = 400_000;
 export const REPORT_D1_QUOTA_BYTES = 50 * 1024 * 1024;
-export const REPORT_KEEP_DAYS = 90;
+export const REPORT_KEEP_DAYS = 30;
+export const REPORT_DAILY_IMAGES = 6;
+export const REPORT_DAILY_BYTES = 1_500_000;
 const DAY = 24 * 3600_000;
 
 /** ชนิดรูปจากเนื้อไฟล์ (ไม่เชื่อชื่อ/MIME ที่ส่งมา) */
@@ -55,7 +59,18 @@ export async function submitReport(ctx: Ctx, input: ReportInput, ua: string | nu
     if (!mime) throw new AppError("unsupported_type", 415);
     return { b, mime };
   });
-  const useR2 = !!ctx.env.MEDIA;
+  const bucket = ctx.env.REPORTS;
+  const useR2 = !!bucket;
+  if (imgs.length) {
+    const today = await first<{ c: number; b: number }>(
+      ctx.db,
+      "SELECT count(*) AS c, coalesce(sum(i.size), 0) AS b FROM feedback_images i JOIN feedback f ON f.id = i.feedback_id WHERE f.user_id = ? AND i.created_at > ?",
+      uid,
+      ctx.now() - DAY,
+    );
+    const add = imgs.reduce((s, x) => s + x.b.byteLength, 0);
+    if ((today?.c ?? 0) + imgs.length > REPORT_DAILY_IMAGES || (today?.b ?? 0) + add > REPORT_DAILY_BYTES) throw new AppError("image_daily_limit", 429);
+  }
   if (!useR2 && imgs.length) {
     const used = await first<{ n: number }>(ctx.db, "SELECT coalesce(sum(size), 0) AS n FROM feedback_images WHERE data IS NOT NULL");
     if ((used?.n ?? 0) + imgs.reduce((s, x) => s + x.b.byteLength, 0) > REPORT_D1_QUOTA_BYTES) throw new AppError("storage_full", 507);
@@ -82,7 +97,7 @@ export async function submitReport(ctx: Ctx, input: ReportInput, ua: string | nu
   for (const { b, mime } of imgs) {
     n++;
     const key = `report/${id}/${n}`;
-    if (useR2) await ctx.env.MEDIA!.put(key, b, { httpMetadata: { contentType: mime } });
+    if (bucket) await bucket.put(key, b, { httpMetadata: { contentType: mime } });
     await run(ctx.db, "INSERT INTO feedback_images (feedback_id, n, mime, size, r2_key, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", id, n, mime, b.byteLength, useR2 ? key : null, useR2 ? null : b, now);
   }
   return { id, images: n };
@@ -94,7 +109,7 @@ export async function reportImage(ctx: Ctx, feedbackId: string, n: number): Prom
   const r = await first<{ mime: string; r2_key: string | null; data: ArrayBuffer | number[] | null }>(ctx.db, "SELECT mime, r2_key, data FROM feedback_images WHERE feedback_id = ? AND n = ?", feedbackId, n);
   if (!r) throw notFound();
   if (r.r2_key) {
-    const o = await ctx.env.MEDIA?.get(r.r2_key);
+    const o = await ctx.env.REPORTS?.get(r.r2_key);
     if (!o) throw notFound();
     return { mime: r.mime, body: o.body };
   }
@@ -104,12 +119,12 @@ export async function reportImage(ctx: Ctx, feedbackId: string, n: number): Prom
   return { mime: r.mime, body: bytes.buffer as ArrayBuffer };
 }
 
-/** cron: ลบรูปเกิน 90 วัน (R2 + D1) */
+/** cron: ลบรูปเกิน 30 วัน (R2 + D1) · สำรองให้ lifecycle ของ bucket */
 export async function cleanupReportImages(ctx: Ctx): Promise<number> {
   const cut = ctx.now() - REPORT_KEEP_DAYS * DAY;
   const old = await all<{ r2_key: string | null }>(ctx.db, "SELECT r2_key FROM feedback_images WHERE created_at < ? LIMIT 300", cut);
   const keys = old.map((o) => o.r2_key).filter((k): k is string => !!k);
-  if (keys.length && ctx.env.MEDIA) await ctx.env.MEDIA.delete(keys);
+  if (keys.length && ctx.env.REPORTS) await ctx.env.REPORTS.delete(keys);
   await run(ctx.db, "DELETE FROM feedback_images WHERE created_at < ?", cut);
   return old.length;
 }
