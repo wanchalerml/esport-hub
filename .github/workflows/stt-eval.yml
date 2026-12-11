@@ -55,6 +55,9 @@ jobs:
           pip install -q edge-tts==7.4.2
           python3 -I eval/stt/prepare.py "$RUNNER_TEMP/audio" eval/stt/commands.json
       - name: วัดผล
+        env:
+          # token สำหรับ Workers AI: CF_AI_TOKEN (สิทธิ์ Workers AI อย่างเดียว · Kelvin ใส่เอง) · ไม่มี = ใช้ token เดิม
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_AI_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -o pipefail
           node --experimental-strip-types --no-warnings eval/stt/run.mjs "$RUNNER_TEMP/audio" out | tee -a "$GITHUB_STEP_SUMMARY"

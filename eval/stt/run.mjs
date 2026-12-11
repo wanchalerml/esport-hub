@@ -57,7 +57,7 @@ try {
   await transcribe(run, new Uint8Array(readFileSync(join(AUDIO, probe.file))), probe.durMs / 1000, { lang: "th", variant: "turbo" });
   spent += sttTurboNeurons(probe.durMs / 1000);
 } catch (e) {
-  console.log(`::error::เรียก Workers AI ไม่ได้ (${String(e.message).slice(0, 160)}) — token อาจไม่มีสิทธิ์ Workers AI`);
+  console.log(`::error::เรียก Workers AI ไม่ได้ (${String(e.message).slice(0, 160)}) — token ไม่มีสิทธิ์ Workers AI (ใส่ secret CF_AI_TOKEN)`);
   process.exit(2);
 }
 
