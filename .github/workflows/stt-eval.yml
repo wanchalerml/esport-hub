@@ -1,0 +1,66 @@
+# วัดผลถอดเสียง (#stt-accuracy · superapp-65) — ไม่อยู่ใน CI ทุก PR
+# - รันเมื่อกดเอง หรือ push branch claude/voice-stt-* ที่ข้อความ commit มี [stt-eval]
+# - เรียก Workers AI ตรงผ่าน REST ด้วยโมดูลกลางตัวจริง (src/server/translate/stt.ts) · ไม่แตะ Worker/ฐานข้อมูลใด ๆ
+# - กินโควตาฟรี Workers AI ของบัญชี (ใช้ร่วมกับ production 10,000 neurons/วัน) → เพดานรอบละ MAX_NEURONS
+#   และอ่าน (อย่างเดียว) ตัวนับวันนี้ของ production ก่อน: ใช้ไปแล้วเกิน 5,000 = ไม่รัน
+# - เสียง: FLEURS (CC-BY-4.0) + เสียงสังเคราะห์ edge-tts + เสียงรบกวน ffmpeg · ไม่มีเสียง/ข้อความผู้ใช้จริง
+name: STT eval
+on:
+  workflow_dispatch:
+    inputs:
+      max_neurons:
+        description: "เพดาน neurons รอบนี้"
+        default: "4000"
+      variants:
+        description: "legacy,turbo,free,refine"
+        default: "legacy,turbo,free,refine"
+  push:
+    branches: ["claude/voice-stt-*"]
+    paths: ["eval/stt/**", "src/server/translate/stt.ts", ".github/workflows/stt-eval.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: stt-eval
+  cancel-in-progress: false
+jobs:
+  eval:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[stt-eval]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      MAX_NEURONS: ${{ inputs.max_neurons || '4000' }}
+      VARIANTS: ${{ inputs.variants || 'legacy,turbo,free,refine' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: โควตา Workers AI วันนี้ (production · อ่านอย่างเดียว)
+        run: |
+          # อ่านอย่างเดียว · ไม่ใช้ ci-wrangler-config (สคริปต์นั้นสร้าง D1/R2 ได้) · เลือก D1 ตามสถานะย้าย APAC แบบเดียวกัน
+          q() { npx wrangler d1 execute "$1" --remote --json --command "$2" 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const r=JSON.parse(s)[0].results[0];console.log(Object.values(r)[0]??'')}catch{console.log('')}})"; }
+          db=aaiixz-arena
+          [ "$(q aaiixz-arena "SELECT state FROM _d1_cutover ORDER BY at DESC LIMIT 1")" = "done" ] && db=aaiixz-arena-apac
+          used=$(q "$db" "SELECT coalesce(sum(neurons),0) FROM ai_usage_daily WHERE day = date('now')")
+          [ -n "$used" ] || { echo "::error::อ่านตัวนับ production ไม่ได้ — ไม่รัน"; exit 1; }
+          used=${used%.*}
+          echo "production ใช้ไปวันนี้ ≈ $used neurons" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$used" -gt 5000 ]; then echo "::error::production ใช้โควตาวันนี้ไปมากแล้ว ($used) — ไม่รัน เพื่อไม่ให้ผู้ใช้จริงโดนตัด"; exit 1; fi
+      - name: เตรียมเสียง
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q edge-tts==7.4.2
+          python3 -I eval/stt/prepare.py "$RUNNER_TEMP/audio" eval/stt/commands.json
+      - name: วัดผล
+        run: |
+          set -o pipefail
+          node --experimental-strip-types --no-warnings eval/stt/run.mjs "$RUNNER_TEMP/audio" out | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stt-eval-results
+          path: out/
+          retention-days: 30
