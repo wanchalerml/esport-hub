@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useHub } from "@/lib/use-hub";
 import { Avatar } from "@/components/Avatar";
+import { isOnline } from "@/lib/presence";
+import { useNow } from "@/lib/use-now";
 import { L } from "@/components/L";
 import { QrCode } from "@/components/QrCode";
 import type { UI } from "@/i18n/ui";
@@ -11,7 +13,7 @@ import { withBase } from "@/lib/base-path";
 
 type Person = { id: string; username: string | null; display_name: string | null; avatar_url: string | null };
 type Req = Person & { request_id: string; created_at: number };
-type Initial = { friends: Person[]; requests: { incoming: Req[]; outgoing: Req[] }; link: { token: string; enabled: boolean } };
+type Initial = { friends: (Person & { seen_at?: number | null })[]; requests: { incoming: Req[]; outgoing: Req[] }; link: { token: string; enabled: boolean } };
 type Found = Person & { relation: string };
 
 const name = (p: Person) => p.display_name ?? p.username ?? "?";
@@ -23,6 +25,7 @@ const chatUrl = (thread: string) => `/c/${encodeURIComponent(`dm:${thread}`)}`;
  */
 export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: UI; origin: string; initial: Initial; teen: boolean; mode?: "list" | "add" }) {
   const [data, setData] = useState(initial);
+  const now = useNow(); // #presence-status: จุดเขียวหายเองเมื่อเกิน 2 นาที
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Found[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -241,7 +244,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
         )}
         {data.friends.map((p) => (
           <div key={p.id} className="person">
-            <Avatar name={name(p)} src={p.avatar_url} seed={p.id} />
+            <Avatar name={name(p)} src={p.avatar_url} seed={p.id} online={isOnline(p.seen_at, now)} onlineLabel={u.presenceDot.replace("{name}", name(p))} />
             <L href={`/u/${p.id}`} className="grow" style={{ color: "inherit" }}>{name(p)}</L>
             <button
               className="btn-sm primary"

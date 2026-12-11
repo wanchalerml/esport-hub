@@ -13,6 +13,7 @@ import { blockedHost, loadSafetyLists, maskProfanity } from "../safety/filter";
 import { sha256 } from "../auth/crypto";
 import { getMyProfile, getPublicProfile } from "./profiles";
 import { AVATAR_URL_VERSION, avatarPath, effectiveAvatarMode } from "./avatar-url";
+import { showsOnline } from "./presence";
 export { AVATAR_URL_VERSION };
 
 export const BIO_MAX = 160;
@@ -229,9 +230,11 @@ export async function setPrivacy(ctx: Ctx, p: PrivacyPatch) {
   if (me.age_group !== "adult") vis = "friends"; // teen-by-default
   await run(
     ctx.db,
-    "UPDATE profiles SET profile_visibility = ?, show_online = ?, show_playing = ?, read_receipts = ?, updated_at = ? WHERE id = ?",
+    // #presence-status: เลือกเองครั้งแรก = show_online_set (ผู้เยาว์ค่าเริ่มซ่อนจนกว่าจะเปิดเอง)
+    "UPDATE profiles SET profile_visibility = ?, show_online = ?, show_online_set = CASE WHEN ? THEN 1 ELSE show_online_set END, show_playing = ?, read_receipts = ?, updated_at = ? WHERE id = ?",
     vis,
     (p.show_online ?? cur.show_online === 1) ? 1 : 0,
+    p.show_online !== undefined ? 1 : 0,
     (p.show_playing ?? cur.show_playing === 1) ? 1 : 0,
     (p.read_receipts ?? cur.read_receipts === 1) ? 1 : 0,
     ctx.now(),
@@ -245,9 +248,9 @@ export async function myProfileSettings(ctx: Ctx) {
   const uid = requireUser(ctx);
   const me = await getMyProfile(ctx);
   const [p, handles, avatar] = await Promise.all([
-    first<{ bio: string | null; status_emoji: string | null; status_text: string | null; status_expires_at: number | null; banner: string; avatar_mode: string; avatar_mode_set: number; username_changed_at: number | null; profile_visibility: string; show_online: number; show_playing: number; read_receipts: number }>(
+    first<{ bio: string | null; status_emoji: string | null; status_text: string | null; status_expires_at: number | null; banner: string; avatar_mode: string; avatar_mode_set: number; username_changed_at: number | null; profile_visibility: string; show_online: number; show_online_set: number; show_playing: number; read_receipts: number }>(
       ctx.db,
-      "SELECT bio, status_emoji, status_text, status_expires_at, banner, avatar_mode, avatar_mode_set, username_changed_at, profile_visibility, show_online, show_playing, read_receipts FROM profiles WHERE id = ?",
+      "SELECT bio, status_emoji, status_text, status_expires_at, banner, avatar_mode, avatar_mode_set, username_changed_at, profile_visibility, show_online, show_online_set, show_playing, read_receipts FROM profiles WHERE id = ?",
       uid,
     ),
     all<{ game_id: string; name: string; handle: string; visibility: Vis }>(
@@ -273,7 +276,7 @@ export async function myProfileSettings(ctx: Ctx) {
     banner: p!.banner,
     username_next_change_at: p!.username_changed_at ? p!.username_changed_at + USERNAME_COOLDOWN_MS : null,
     profile_visibility: minor ? "friends" : p!.profile_visibility,
-    show_online: p!.show_online === 1,
+    show_online: p!.show_online === 1 && (p!.show_online_set === 1 || !minor), // #presence-status: ผู้เยาว์ค่าเริ่มซ่อน
     show_playing: p!.show_playing === 1,
     read_receipts: p!.read_receipts === 1,
     handles,
@@ -366,8 +369,7 @@ export async function myAccount(ctx: Ctx) {
   return { email: user?.email ?? null, providers };
 }
 
-/** ปิด "แสดงสถานะออนไลน์" = ไม่อยู่ในรายชื่อออนไลน์ของห้อง (DO ยังรู้เพื่อส่งสายได้) */
-export async function hidesOnline(db: D1Database, uid: string): Promise<boolean> {
-  const r = await first<{ show_online: number }>(db, "SELECT show_online FROM profiles WHERE id = ?", uid);
-  return r?.show_online === 0;
+/** ปิด "แสดงสถานะออนไลน์" (หรือผู้เยาว์ที่ยังไม่เปิดเอง) = ไม่อยู่ในรายชื่อออนไลน์ของห้อง (DO ยังรู้เพื่อส่งสายได้) */
+export async function hidesOnline(db: D1Database, uid: string, now = Date.now()): Promise<boolean> {
+  return !(await showsOnline(db, uid, now));
 }

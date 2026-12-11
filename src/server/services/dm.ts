@@ -7,6 +7,7 @@ import { disconnectFromRooms } from "./rooms";
 import { rememberDmRoom } from "./room-history";
 import { assertDailyLimit } from "../safety/limits";
 import { avatarSql } from "./avatar-url";
+import { presenceOf } from "./presence";
 
 export const GROUP_DM_MAX = 10;
 
@@ -118,6 +119,8 @@ export interface GroupMember {
   display_name: string | null;
   avatar_url: string | null;
   is_creator: boolean;
+  /** #presence-status: เห็นล่าสุด (เฉพาะคนที่เห็นได้) */
+  seen_at: number | null;
 }
 
 /** สมาชิกกลุ่ม (เห็นได้เฉพาะสมาชิก) */
@@ -126,13 +129,14 @@ export async function groupMembers(ctx: Ctx, threadId: string): Promise<{ name: 
   const t = await first<{ is_group: number; name: string | null; created_by: string }>(ctx.db, "SELECT is_group, name, created_by FROM dm_threads WHERE id = ?", threadId);
   if (!t || !(await isDmMember(ctx.db, threadId, uid))) throw notFound();
   if (t.is_group !== 1) throw invalid("not_a_group");
-  const rows = await all<Omit<GroupMember, "is_creator">>(
+  const rows = await all<Omit<GroupMember, "is_creator" | "seen_at">>(
     ctx.db,
     `SELECT p.id, p.username, p.display_name, ${avatarSql()} AS avatar_url FROM dm_members m JOIN profiles p ON p.id = m.user_id
      WHERE m.thread_id = ? ORDER BY m.joined_at`,
     threadId,
   );
-  return { name: t.name, creator: t.created_by, members: rows.map((r) => ({ ...r, is_creator: r.id === t.created_by })) };
+  const seen = await presenceOf(ctx, rows.map((r) => r.id));
+  return { name: t.name, creator: t.created_by, members: rows.map((r) => ({ ...r, is_creator: r.id === t.created_by, seen_at: seen.get(r.id) ?? null })) };
 }
 
 /** เพิ่มคนเข้ากลุ่ม: สมาชิกคนไหนก็เพิ่มได้ · ต้อง DM ถึงคนที่เพิ่มได้ · รวม ≤ 10 · กฎผู้เยาว์ */

@@ -808,9 +808,11 @@ async function hubSocket(st: RequestState, req: Request, env: Env): Promise<Resp
   if (!sameOrigin(env, req)) return json({ error: "csrf_origin" }, 403);
   if (!st.ctx.userId) return json({ error: "not_authenticated" }, 401);
   if (!(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "forbidden" }, 403);
-  // เปิดแอป = ข้อความที่รออยู่ "ถึงแล้ว" (ติ๊กสองอันสีเทา · #arena-wa-mode ข้อ 2) — ใช้เห็นล่าสุดตัวเดิม ≤ 1 ครั้ง/5 นาที
-  await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {});
-  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-away": new URL(req.url).searchParams.get("away") === "1" ? "1" : "0" });
+  // เปิดแอป = ข้อความที่รออยู่ "ถึงแล้ว" (ติ๊กสองอันสีเทา · #arena-wa-mode ข้อ 2) — ใช้เห็นล่าสุดตัวเดิม
+  // #presence-status: เขียนเฉพาะตอนหน้าอยู่บนจอ (away = เปิดเบื้องหลัง ไม่นับว่าออนไลน์) ≤ 1 ครั้ง/60 วิ
+  const away = new URL(req.url).searchParams.get("away") === "1";
+  if (!away) await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {});
+  const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-away": away ? "1" : "0" });
   return hubOf(env, st.ctx.userId).fetch(new Request("https://do/hub", { headers }));
 }
 
@@ -821,9 +823,9 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
   if (!st.ctx.userId) return json({ error: "not_authenticated" }, 401);
   const a = await roomAccess(st.ctx.db, st.ctx.userId, room).catch(() => null);
   if (!a || !(await isActive(st.ctx.db, st.ctx.userId))) return json({ error: "room_forbidden" }, 403);
-  const hidden = await PS.hidesOnline(st.ctx.db, st.ctx.userId);
-  await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {}); // เห็นล่าสุด (≤ 1 ครั้ง/5 นาที · ช่วงย้าย D1 ข้าม)
+  const hidden = await PS.hidesOnline(st.ctx.db, st.ctx.userId, st.ctx.now());
   const away = new URL(req.url).searchParams.get("away") === "1" ? "1" : "0"; // เปิด socket ตอนหน้าซ่อน (#arena-call-push)
+  if (away === "0") await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {}); // เห็นล่าสุด (≤ 1 ครั้ง/60 วิ · เฉพาะหน้าอยู่บนจอ)
   const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0", "x-eh-hidden": hidden ? "1" : "0", "x-eh-away": away });
   return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
 }

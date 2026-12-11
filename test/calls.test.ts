@@ -203,11 +203,13 @@ describe("โทร 1:1 (DM) — signaling ผ่าน WebSocket เดิม",
     const ca = await connect(a, room);
     ca.send({ t: "ping" });
     await ca.waitFor("pong");
-    const { lastSeenOf } = await import("../src/server/services/presence");
-    expect(await lastSeenOf(env.DB, a)).toBeGreaterThan(Date.now() - 60_000);
-    expect(await lastSeenOf(env.DB, b)).toBeNull(); // ยังไม่เคยเปิดแชท
+    const { showsOnline } = await import("../src/server/services/presence");
+    const seen = async (id: string) => (await env.DB.prepare("SELECT last_seen_at FROM profiles WHERE id = ?").bind(id).first<{ last_seen_at: number | null }>())!.last_seen_at;
+    expect(await seen(a)).toBeGreaterThan(Date.now() - 60_000);
+    expect(await seen(b)).toBeNull(); // ยังไม่เคยเปิดแชท
+    expect(await showsOnline(env.DB, a)).toBe(true);
     await env.DB.prepare("UPDATE profiles SET show_online = 0 WHERE id = ?").bind(a).run();
-    expect(await lastSeenOf(env.DB, a)).toBeNull();
+    expect(await showsOnline(env.DB, a)).toBe(false); // ไม่แสดงให้ใคร (presenceOf ตัดออก · test/presence-status.test.ts)
     ca.ws.close();
   });
 

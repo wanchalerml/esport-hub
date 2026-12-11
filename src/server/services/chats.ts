@@ -9,6 +9,7 @@ import { all, first, run } from "../db";
 import { invalid } from "../errors";
 import { compareChats } from "@/lib/chat-sort";
 import { avatarSql } from "./avatar-url";
+import { presenceOf } from "./presence";
 
 export { compareChats };
 
@@ -27,16 +28,20 @@ export interface ChatRow {
   avatar_url: string | null;
   /** #avatar-fix: สีวงกลมตัวอักษร (DM = id อีกฝ่าย ให้สีตรงกับที่อื่น · กลุ่ม/ห้อง = room) */
   seed: string;
+  /** #presence-status: DM 1:1 = เห็นล่าสุดของอีกฝ่าย (เฉพาะที่เห็นได้: เพื่อน · ไม่บล็อก · ทั้งสองฝั่งแสดงสถานะ) · อื่น ๆ = null */
+  seen_at: number | null;
 }
 
 /** #chat-pin: ปักหมุดได้สูงสุดต่อบัญชี (รวมแชท 1:1 + กลุ่ม + ห้องเซิร์ฟเวอร์) — เกิน = error pin_limit ไม่เด้งตัวเก่าออกเอง */
 export const MAX_PINS = 5;
 
 export async function listChats(ctx: Ctx): Promise<ChatRow[]> {
-  return (await chatRows(ctx)).map((r) => ({ room: r.room, kind: r.kind, title: r.title, subtitle: r.subtitle, preview: r.preview, preview_author: r.preview_author, last_at: r.last_at, unread: r.unread, pinned_at: r.pinned_at, avatar_url: r.avatar_url, seed: r.seed }));
+  const rows = await chatRows(ctx);
+  const seen = await presenceOf(ctx, rows.filter((r) => r.peer_id).map((r) => r.peer_id!));
+  return rows.map((r) => ({ room: r.room, kind: r.kind, title: r.title, subtitle: r.subtitle, preview: r.preview, preview_author: r.preview_author, last_at: r.last_at, unread: r.unread, pinned_at: r.pinned_at, avatar_url: r.avatar_url, seed: r.seed, seen_at: r.peer_id ? (seen.get(r.peer_id) ?? null) : null }));
 }
 
-type InternalRow = ChatRow & { sort: number; read_at: number };
+type InternalRow = Omit<ChatRow, "seen_at"> & { sort: number; read_at: number; peer_id: string | null };
 
 async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
   const uid = await requireActive(ctx);
@@ -83,6 +88,7 @@ async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
       pinned_at: null as number | null,
       avatar_url: d.is_group === 1 ? null : d.peer_avatar,
       seed: d.is_group === 1 || !d.peer_id ? `dm:${d.id}` : d.peer_id,
+      peer_id: d.is_group === 1 ? null : d.peer_id,
       sort: d.last_message_at ?? d.created_at,
       read_at: d.last_read_at ?? 0,
     })),
@@ -98,6 +104,7 @@ async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
       pinned_at: null as number | null,
       avatar_url: null,
       seed: `channel:${c.id}`,
+      peer_id: null,
       sort: c.last_message_at ?? c.created_at,
       read_at: c.last_read_at ?? 0,
     })),

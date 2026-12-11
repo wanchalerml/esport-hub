@@ -970,3 +970,8 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .feedback-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .feedback-images { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .feedback-images img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
+/* #presence-status: จุดเขียวออนไลน์มุม Avatar · ขอบสีพื้นตัดกับรูป */
+.avatar-wrap { position: relative; display: inline-flex; flex: none; }
+.presence-dot { position: absolute; right: -1px; bottom: -1px; box-sizing: border-box; border-radius: 50%; background: #A3E635; border: 2px solid var(--dot-ring, var(--bg, #fff)); }
+.app-top .presence-dot, .tabbar .presence-dot { --dot-ring: var(--navy); } /* ขอบ = สีพื้นที่จุดวางอยู่ */

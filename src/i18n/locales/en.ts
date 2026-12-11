@@ -130,6 +130,7 @@ export const u: UI = {
   unblock: "Unblock",
   blocked: "Blocked people",
   sendDm: "Send message",
+  presenceDot: "{name} is online",
   dmNotAllowed: "You can't message this person (share a server first, or they don't accept strangers)",
   newDm: "New chat",
   newGroup: "New group (up to 10)",

@@ -8,8 +8,9 @@ import { api } from "@/lib/api";
 import { IconButton } from "@/components/Icon";
 import { useEscape } from "@/lib/use-escape";
 import { withBase } from "@/lib/base-path";
+import { isOnline } from "@/lib/presence";
 
-type Member = { id: string; username: string | null; display_name: string | null; avatar_url?: string | null; is_creator: boolean };
+type Member = { id: string; username: string | null; display_name: string | null; avatar_url?: string | null; is_creator: boolean; seen_at?: number | null };
 type Friend = { id: string; username: string | null; display_name: string | null; avatar_url?: string | null };
 const nm = (p: { display_name: string | null; username: string | null }) => p.display_name ?? p.username ?? "?";
 
@@ -78,7 +79,7 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin }: { u: UI; thr
                 <strong>{u.groupMembers} ({members.members.length}/10)</strong>
                 {members.members.map((m) => (
                   <div key={m.id} className="person">
-                    <Avatar name={nm(m)} src={m.avatar_url} seed={m.id} />
+                    <Avatar name={nm(m)} src={m.avatar_url} seed={m.id} online={isOnline(m.seen_at)} onlineLabel={u.presenceDot.replace("{name}", nm(m))} />
                     <L href={`/u/${m.id}`} className="grow" style={{ color: "inherit" }}>
                       {nm(m)} {m.id === me && `(${u.you})`} {m.is_creator && <span className="help">· {u.groupCreator}</span>}
                     </L>

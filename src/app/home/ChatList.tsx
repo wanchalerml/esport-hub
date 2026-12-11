@@ -2,6 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
+import { isOnline } from "@/lib/presence";
+import { useNow } from "@/lib/use-now";
 import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import type { ChatRow } from "@/server/services/chats";
@@ -88,6 +90,8 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
   const [list, setList] = useState(chats);
   const [supportNew, setSupportNew] = useState(false);
   useEffect(() => setList(chats), [chats]);
+  // #presence-status: จุดเขียวหายเองเมื่อเกิน 2 นาที · กลับมาที่แอป = โหลดรายการใหม่ (สถานะเพื่อนล่าสุด) — ไม่ถามซ้ำเป็นระยะ (ประหยัดคำขอ)
+  const now = useNow();
   // #chat-pin: กดค้าง (มือถือ) / คลิกขวา / ปุ่ม ⋯ (คอม) → แผ่นเมนูปักหมุด
   const [sheet, setSheet] = useState<ChatRow | null>(null);
   const press = useRef<{ t: number; x: number; y: number; fired: boolean } | null>(null);
@@ -135,16 +139,17 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
   });
   // สำรอง: realtime หลุด = ถามทุก 60 วิ + ตอนกลับมาที่แอป
   const live = useHubConnected();
+  useEffect(() => {
+    const back = () => document.visibilityState === "visible" && reload();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const badge = useBadge();
   useEffect(() => {
     if (live) return;
     const tick = () => document.visibilityState === "visible" && reload();
-    const t = setInterval(tick, 60_000);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      clearInterval(t);
-      document.removeEventListener("visibilitychange", tick);
-    };
+    const t = setInterval(tick, 60_000); // กลับมาที่แอป = effect ด้านบนโหลดให้แล้ว
+    return () => clearInterval(t);
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   const term = q.trim().toLowerCase();
   const rows = term ? list.filter((c) => `${c.title} ${c.subtitle ?? ""} ${c.preview ?? ""}`.toLowerCase().includes(term)) : list;
@@ -200,7 +205,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
                 setSheet(c);
               }}
             >
-              <Avatar name={c.title} src={c.avatar_url} seed={c.seed} />
+              <Avatar name={c.title} src={c.avatar_url} seed={c.seed} online={isOnline(c.seen_at, now)} onlineLabel={u.presenceDot.replace("{name}", c.title)} />
               <span className="grow">
                 <span className="line1">
                   <strong className="title">

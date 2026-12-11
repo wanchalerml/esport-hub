@@ -7,6 +7,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "@/server/env";
+import { touchSeen } from "@/server/services/presence";
 
 export type HubEvent =
   /** มีข้อความใหม่ในห้อง (อัปเดตรายการแชท: ลำดับ/ตัวอย่าง/ยังไม่อ่าน) */
@@ -71,7 +72,7 @@ export class UserHub extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ away: request.headers.get("x-eh-away") === "1", at: Date.now() });
+    server.serializeAttachment({ away: request.headers.get("x-eh-away") === "1", at: Date.now(), uid: userId });
     server.send(JSON.stringify({ t: "hello", seq: this.seq(), badge: this.badge() } satisfies HubServerMsg));
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -84,8 +85,12 @@ export class UserHub extends DurableObject<Env> {
       return;
     }
     // #arena-call-push: หน้าแอปซ่อน (จอดับ/สลับแอป) = ไม่นับว่า "เห็นอยู่" → สาย/ข้อความไป push แทน
-    if (m.t === "vis") {
-      ws.serializeAttachment({ away: !!m.hidden, at: Date.now() });
+    if (m.t === "vis" || m.t === "here") {
+      const prev = (ws.deserializeAttachment() ?? {}) as { uid?: string };
+      const away = m.t === "vis" ? !!m.hidden : false;
+      ws.serializeAttachment({ away, at: Date.now(), uid: prev.uid });
+      // #presence-status: แท็บที่เห็นอยู่ส่ง "here" ทุก 60 วิ → เห็นล่าสุดใน D1 (WHERE กันเขียนซ้ำ ≤ 1 ครั้ง/60 วิ/คน) · ซ่อน = ไม่เขียน
+      if (!away && prev.uid) await touchSeen(this.env.DB, prev.uid).catch(() => {});
       return;
     }
     if (m.t === "sync") {

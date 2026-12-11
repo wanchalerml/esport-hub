@@ -8,7 +8,7 @@ import { relationWith } from "@/server/services/friends";
 import { listStickerPacks } from "@/server/services/stickers";
 import { isMuted } from "@/server/services/push";
 import { quickActions } from "@/server/services/composer";
-import { lastSeenOf } from "@/server/services/presence";
+import { lastSeenOf, presenceOf } from "@/server/services/presence";
 import { MainNav } from "@/components/MainNav";
 import { ChatPane } from "./ChatPane";
 import { ChatRoomClient } from "./ChatRoomClient";
@@ -31,12 +31,14 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
   ]);
   if (!info) notFound();
   // DM 1:1: คู่สนทนา + สถานะเพื่อน + เวลาอ่านล่าสุด (ติ๊กอ่านแล้ว)
-  let peer: { id: string; isFriend: boolean; readAt: number | null; deliveredAt: number | null; iBlocked: boolean; lastSeen: number | null } | null = null;
+  let peer: { id: string; isFriend: boolean; readAt: number | null; deliveredAt: number | null; iBlocked: boolean; lastSeen: number | null; presence: boolean } | null = null;
   const other = info.kind === "dm" && !info.isGroup ? info.people.find((p) => p.id !== me.id) : undefined;
   if (other) {
-    const [rel, ticks, blocks, lastSeen] = await Promise.all([relationWith(ctx, other.id).catch(() => null), peerTicks(ctx, room), listMyBlocks(ctx), lastSeenOf(ctx.db, other.id)]);
-    peer = { id: other.id, isFriend: rel?.relation === "friends", readAt: ticks.readAt, deliveredAt: ticks.deliveredAt, iBlocked: blocks.some((b) => b.blocked_id === other.id), lastSeen };
+    const [rel, ticks, blocks, lastSeen] = await Promise.all([relationWith(ctx, other.id).catch(() => null), peerTicks(ctx, room), listMyBlocks(ctx), lastSeenOf(ctx, other.id)]);
+    peer = { id: other.id, isFriend: rel?.relation === "friends", readAt: ticks.readAt, deliveredAt: ticks.deliveredAt, iBlocked: blocks.some((b) => b.blocked_id === other.id), lastSeen: lastSeen ?? null, presence: lastSeen !== undefined };
   }
+  // #presence-status: สมาชิกที่เห็นสถานะได้ (เพื่อน · ไม่บล็อก · ทั้งสองฝั่งแสดง) → จุดเขียวที่แผงสมาชิก
+  const seen = Object.fromEntries(await presenceOf(ctx, info.people.slice(0, 100).map((p) => p.id)).catch(() => new Map<string, number | null>()));
   // แท็บเล็ต ≥768: รายการแชท + ห้อง · คอม ≥1024: + แถบเมนูซ้าย · ≥1440: + แผงรายละเอียด (ใน ChatRoomClient)
   return (
     <div className="room-shell">
@@ -54,6 +56,7 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
         back={info.kind === "channel" ? `/s/${info.serverId}` : "/home"}
         packs={packs}
         peer={peer}
+        seen={seen}
         following={following}
         muted={muted}
         quick={quick}

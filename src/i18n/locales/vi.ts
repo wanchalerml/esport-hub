@@ -130,6 +130,7 @@ export const u: UI = {
   unblock: "Bỏ chặn",
   blocked: "Người đã chặn",
   sendDm: "Nhắn tin",
+  presenceDot: "{name} đang trực tuyến",
   dmNotAllowed: "Bạn không thể nhắn tin cho người này (cần chung máy chủ trước, hoặc họ không nhận tin từ người lạ)",
   newDm: "Chat mới",
   newGroup: "Nhóm mới (tối đa 10)",
