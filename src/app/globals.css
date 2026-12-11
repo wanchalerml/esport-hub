@@ -624,15 +624,15 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
   .app:has(.support-room) .support-room { flex: 1; height: auto; }
 }
 .support-room .msgs { gap: 2px; flex: 1; min-height: 0; }
-/* หัวหุ่นติดบนสุดของห้องแชทผู้ช่วย (นอกส่วนที่เลื่อน) · แชทพิมพ์ ~22% จอ · คุยสด ~32% จอ */
+/* หัวหุ่นติดบนสุดของห้องแชทผู้ช่วย (นอกส่วนที่เลื่อน) · ~22% จอ (คุยสดอยู่หน้าโทร) */
 .support-face { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 16px 6px; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); background: radial-gradient(ellipse at 50% 40%, rgba(31,91,255,.10), transparent 70%); }
 .support-face .robot-face { height: clamp(120px, 22vh, 190px); width: auto; transition: height .25s ease; }
-.support-face[data-voice] .robot-face { height: clamp(150px, 32vh, 280px); }
 .support-face-line { margin: 0; display: flex; gap: 6px; align-items: center; justify-content: center; max-width: 100%; white-space: nowrap; overflow: hidden; font-size: 12px; }
 .support-face-line .help { margin: 0; overflow: hidden; text-overflow: ellipsis; }
 .support-hello { text-align: center; padding: 8px 0; }
 @media (prefers-reduced-motion: reduce) { .support-face .robot-face { transition: none; } }
-.support-room .composer textarea { flex: 1; resize: none; min-height: 40px; }
+/* #ai-composer-same: ช่องพิมพ์ห้องผู้ช่วยใช้สไตล์ .composer ชุดเดียวกับแชทปกติ (ไม่มีกฎเฉพาะห้องนี้) */
+.asst-media-left { margin: 4px 12px 2px; font-size: 12px; }
 .eye-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
 .eye-grid figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .support-msg .bubble { display: inline-block; padding: 8px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
@@ -662,9 +662,6 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .inapp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .inapp-float { position: fixed; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 70; border-radius: 999px; padding: 8px 14px;
   background: var(--accent); color: var(--accent-fg, #fff); border: 0; font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
-/* #esport-ai-voice: ปุ่มไมค์คุยด้วยเสียง (กำลังคุย = กระพริบ) */
-.voice-live { animation: rb-pulse 1.4s ease-in-out infinite; }
-.composer form .voice-btn { flex: none; width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
 
 /* ───────── ผู้ช่วย AI: แตะชื่อ · แนบไฟล์ · วิดีโอคอล (#esport-ai-media) ───────── */
 .asst-title { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -680,10 +677,6 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .attach-menu { display: grid; gap: 4px; padding: 8px; margin: 0 8px 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .attach-menu button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 0 12px; min-height: 44px; border-radius: 8px; }
 .attach-menu button:hover, .attach-menu button:focus-visible { background: var(--glass, rgba(0,0,0,.05)); }
-.asst-attach-menu { display: grid; gap: 4px; padding: 8px; margin-bottom: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
-.asst-attach-menu button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 8px; min-height: 24px; }
-.asst-attach-menu button:hover, .asst-attach-menu button:focus-visible { background: var(--glass, rgba(0,0,0,.05)); }
-.asst-attach-menu .help { margin: 4px 0 0; font-size: 12px; }
 .asst-att-img { display: block; max-width: min(220px, 60vw); max-height: 220px; border-radius: 12px; margin-bottom: 4px; object-fit: cover; border: 1px solid var(--line); }
 .asst-pending .asst-att-img { max-width: 72px; max-height: 72px; margin: 0; }
 .asst-att-file { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; margin-bottom: 4px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; background: var(--card); overflow-wrap: anywhere; }
@@ -905,6 +898,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 @media (max-width: 599px) {
   .plus-menu { position: fixed; left: 0; right: 0; bottom: 0; max-width: none; min-width: 0; max-height: 75vh; border-radius: 18px 18px 0 0; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(10, 16, 32, .22); animation-name: plus-sheet; }
   @keyframes plus-sheet { from { transform: translateY(24px); opacity: 0; } }
+  /* #ai-composer-same: ห้องผู้ช่วยมีแถบล่างของแอป — เปิดแผ่น + = ซ่อนแถบชั่วคราว (แผ่นไม่ถูกบัง) */
+  .app:has(.composer .plus-menu) .tabbar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .plus-menu { animation: none; } .composer form .plus-btn svg { transition: none; } }
 .plus-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }

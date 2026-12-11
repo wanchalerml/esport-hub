@@ -100,6 +100,18 @@ test.describe("Super Apps (สัญญา nav.js v3)", () => {
   });
 });
 
+test("ห้อง (มือถือ) โหลดตรง: class ซ่อนแถบ+หัว shell มีอยู่ก่อน nav.js ทำงาน (ไม่รอ hydrate ของหน้าห้อง · #97 webkit)", async ({ browser }) => {
+  // nav.js จำลอง: จดว่าตอนสคริปต์รัน <html> มี class ซ่อนแล้วหรือยัง (จังหวะจริงที่ nav.js ตัวจริงใช้ตัดสินว่าจะจองหัว 56px)
+  const probe = `window.__navSaw={nav:document.documentElement.classList.contains("arena-nav-hide"),top:document.documentElement.classList.contains("arena-top-hide"),room:document.documentElement.hasAttribute("data-arena-room")};`;
+  for (const path of [room(data().dm), "/support"]) {
+    const { ctx, page } = await open(browser, 390, 844, "nok", probe);
+    await page.goto("/home?app=superapp");
+    await page.goto(path);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __navSaw?: unknown }).__navSaw ?? null), { timeout: 10_000 }).toEqual({ nav: true, top: true, room: true });
+    await ctx.close();
+  }
+});
+
 test("nav.js v3 ตัวจริง: rail 96 ชั้นเดียว (ไม่เว้นซ้อน) · สองช่องหลัง rail · มือถือในห้องซ่อนแถบ", async ({ browser, browserName }) => {
   const nav = await loadRealNav();
   test.skip(!nav, "ไม่มี nav.js v3 ตัวจริง (ตั้ง ARENA_NAV_JS หรือเน็ตถึง preview ของ shell)");

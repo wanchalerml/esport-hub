@@ -621,6 +621,7 @@ export const u: UI = {
     "humanSent": "已转给人工管理员",
     "admin": "管理员",
     "placeholder": "输入问题…",
+    "plusMenu": "添加：文档、图片、相机、音频文件",
     "noticeTitle": "开始之前",
     "accept": "知道了，开始聊天",
     "aiOff": "AI 暂未开启 — 问题会转给人工管理员",
@@ -656,7 +657,9 @@ export const u: UI = {
         "minor_camera_off": "未成年账号：摄像头画面不会发送给 AI",
         "media_failed": "发送失败，请重试",
         "camera_denied": "无法使用摄像头 — 请在浏览器中允许后重试",
-        "call_daily_limit": "今天和助手视频通话的时间已用完"
+        "call_daily_limit": "今天和助手视频通话的时间已用完",
+        "audio_too_long": "音频太长或太大 — 发给助手最多 30 秒",
+        "voice_empty": "这段音频里没有听到说话，请再试一次"
       }
     },
     "call": {

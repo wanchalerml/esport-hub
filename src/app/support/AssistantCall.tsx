@@ -31,7 +31,7 @@ export function AssistantCall(props: {
   ensureNotice: () => Promise<boolean>;
   ask: (q: string, att?: Uploaded | null) => Promise<string | null>;
   onEnd: () => void;
-  beforeStart: () => void;
+  beforeStart?: () => void;
   state: "idle" | "typing" | "waiting" | "streaming" | "error";
   emotion: Emotion | null;
 }) {
@@ -94,7 +94,7 @@ export function AssistantCall(props: {
   // เริ่มสาย: ตรวจนาทีที่เหลือ → เริ่มฟังทันที (ผู้ใช้เพิ่งกดปุ่มวิดีโอคอล)
   useEffect(() => {
     let dead = false;
-    beforeStart();
+    beforeStart?.();
     void startOutput(true); // วิดีโอคอลกับผู้ช่วย = ลำโพงเป็นค่าเริ่มต้น (#esport-call-speaker)
     void (async () => {
       const r = await post<{ secondsLeft: number }>("/chat/api/support/call/start");

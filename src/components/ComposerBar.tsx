@@ -1,0 +1,175 @@
+"use client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Icon, IconButton, type IconName } from "@/components/Icon";
+import { SEND_ICON } from "@/lib/icon-style";
+
+/** แถวในแผ่น + (#84-plus-menu) · ห้องไหนมีแถวไหนให้ผู้เรียกเลือกเอง (ห้อง AI = เอกสาร/รูป/กล้อง/ไฟล์เสียง) */
+export type PlusKey = "file" | "library" | "camera" | "audio" | "location" | "sticker";
+export type PlusRow = { key: PlusKey; icon: IconName; label: string; disabled?: boolean; hidden?: boolean; title?: string };
+export type QuickButton = { key: string; icon: IconName; label: string; testid: string; disabled?: boolean; expanded?: boolean; haspopup?: boolean; onClick: () => void };
+
+/** Enter = ส่ง เฉพาะเครื่องที่มีเมาส์/คีย์บอร์ด (มือถือ Enter = ขึ้นบรรทัด) · Shift+Enter / กำลังพิมพ์ IME = ไม่ส่ง */
+export function enterToSend(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+  if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+  if (!window.matchMedia("(pointer: fine)").matches) return;
+  e.preventDefault();
+  e.currentTarget.form?.requestSubmit();
+}
+
+/** #84-plus-menu: เครื่องไม่มีกล้อง (คอมส่วนใหญ่) / ไม่มี geolocation = ซ่อนแถวนั้น */
+export function useComposerCan(): { camera: boolean; location: boolean } {
+  const [can, setCan] = useState<{ camera: boolean; location: boolean }>({ camera: true, location: true });
+  useEffect(() => {
+    const location = typeof navigator !== "undefined" && "geolocation" in navigator;
+    const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+    setCan({ camera: coarse, location });
+    if (coarse || !navigator.mediaDevices?.enumerateDevices) return;
+    navigator.mediaDevices
+      .enumerateDevices()
+      .then((d) => setCan((c) => ({ ...c, camera: d.some((x) => x.kind === "videoinput") })))
+      .catch(() => {});
+  }, []);
+  return can;
+}
+
+/**
+ * #ai-composer-same: ช่องพิมพ์ชุดเดียวของทั้งแอป — แชทปกติ + ห้องผู้ช่วย AI ใช้ตัวนี้
+ * (ปุ่ม + แผ่นเมนู · ปุ่มใช้บ่อย · ช่องพิมพ์ · ไมค์ (ไม่มีข้อความ) / ส่ง (มีข้อความ))
+ * แผ่น + : เปิดแล้วโฟกัสแถวแรก · ลูกศร/Home/End เลื่อน · Esc ปิดแล้วคืนโฟกัสปุ่ม + · คลิกข้างนอก = ปิด
+ */
+export function ComposerBar({
+  plusLabel,
+  plusTitle,
+  rows,
+  onRow,
+  quick = [],
+  onPlusToggle,
+  text,
+  onText,
+  onKeyDown,
+  placeholder,
+  maxLength,
+  sendLabel,
+  canSend,
+  sendDisabled,
+  mic,
+  onSubmit,
+  inputRef,
+  rowTitle,
+  menuFooter,
+}: {
+  plusLabel: string;
+  plusTitle: string;
+  rows: PlusRow[];
+  onRow: (key: PlusKey) => void;
+  quick?: QuickButton[];
+  onPlusToggle?: (open: boolean) => void;
+  text: string;
+  onText: (v: string) => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  placeholder: string;
+  maxLength: number;
+  sendLabel: string;
+  /** มีอะไรให้ส่ง (ข้อความ หรือไฟล์ที่แนบรอไว้) = แสดงปุ่มส่งแทนไมค์ */
+  canSend: boolean;
+  sendDisabled?: boolean;
+  mic: ReactNode;
+  onSubmit: (e: React.FormEvent) => void;
+  inputRef?: React.Ref<HTMLTextAreaElement>;
+  rowTitle?: (r: PlusRow) => string | undefined;
+  /** บรรทัดท้ายแผ่น + (เช่น โควตาวันนี้ของห้องผู้ช่วย) */
+  menuFooter?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement | null>(null);
+  const form = useRef<HTMLFormElement | null>(null);
+  const visible = rows.filter((r) => !r.hidden);
+
+  function toggle(next: boolean) {
+    setOpen(next);
+    onPlusToggle?.(next);
+  }
+  function close(refocus: boolean) {
+    setOpen(false);
+    if (refocus) form.current?.querySelector<HTMLButtonElement>("[data-testid=plus-btn]")?.focus();
+  }
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (menu.current?.contains(t) || (t instanceof Element && form.current?.contains(t) && t.closest("[data-testid=plus-btn]"))) return;
+      setOpen(false);
+    };
+    const onEsc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, [open]);
+  function keys(e: React.KeyboardEvent<HTMLDivElement>) {
+    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = items.length;
+      if (n) items[(i + (e.key === "ArrowDown" ? 1 : n - 1) + n) % n].focus();
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      items[e.key === "Home" ? 0 : items.length - 1]?.focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
+    } else if (e.key === "Tab") setOpen(false);
+  }
+
+  return (
+    <>
+      {open && (
+        <div className="plus-menu" role="menu" aria-label={plusTitle} data-testid="plus-sheet" ref={menu} onKeyDown={keys}>
+          {visible.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className="plus-row"
+              data-testid={`plus-${r.key}`}
+              disabled={r.disabled}
+              title={rowTitle?.(r) ?? r.title}
+              onClick={() => (setOpen(false), onRow(r.key))}
+            >
+              <span className={`plus-ico plus-ico-${r.key}`} aria-hidden="true">
+                <Icon name={r.icon} size={20} />
+              </span>
+              <span className="plus-label">{r.label}</span>
+            </button>
+          ))}
+          {menuFooter}
+        </div>
+      )}
+      <form ref={form} onSubmit={onSubmit} className={text.trim() ? "is-typing" : undefined}>
+        <IconButton name="plus" label={plusLabel} aria-haspopup="menu" aria-expanded={open} className="plus-btn" data-testid="plus-btn" onClick={() => toggle(!open)} />
+        {quick.map((q) => (
+          <IconButton
+            key={q.key}
+            name={q.icon}
+            label={q.label}
+            className="quick-btn"
+            data-testid={q.testid}
+            data-quick={q.key}
+            disabled={q.disabled}
+            aria-expanded={q.expanded}
+            aria-haspopup={q.haspopup ? "menu" : undefined}
+            onClick={q.onClick}
+          />
+        ))}
+        <textarea ref={inputRef} rows={1} value={text} onChange={(e) => onText(e.target.value)} onKeyDown={onKeyDown ?? enterToSend} placeholder={placeholder} maxLength={maxLength} aria-label={placeholder} enterKeyHint="send" />
+        {canSend ? <IconButton name={SEND_ICON} label={sendLabel} variant="accent" type="submit" disabled={sendDisabled} data-testid="send-btn" /> : mic}
+      </form>
+    </>
+  );
+}

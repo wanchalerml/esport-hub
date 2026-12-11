@@ -57,3 +57,32 @@ describe("เสียงตอบ (ฟรีเท่านั้น)", () => {
     expect(V.speakable("ไปที่ /settings/profile ได้เลย 👍\n🔗 TMD — https://tmd.go.th/")).toBe("ไปที่ ได้เลย");
   });
 });
+
+describe("#ai-composer-same: ไฟล์เสียงจากแผ่น + ของห้องผู้ช่วย", () => {
+  const mp3 = (id3: boolean) => {
+    const b = new Uint8Array(400);
+    let o = 0;
+    if (id3) {
+      b.set([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 20]);
+      o = 30;
+    }
+    b.set([0xff, 0xfb, 0x90, 0x64], o); // MPEG-1 layer III 128 kbps 44.1 kHz
+    return b;
+  };
+  it("รับ mp3 (มี/ไม่มี ID3) + ชนิดเดิมของไมค์ · ไม่ใช่เสียง = null", () => {
+    expect(V.speechFile(mp3(false))).toBe("mp3");
+    expect(V.speechFile(mp3(true))).toBe("mp3");
+    expect(V.speechFile(new Uint8Array(webm()))).toBe("webm");
+    const junk = new Uint8Array(400).fill(0x41);
+    expect(V.speechFile(junk)).toBeNull();
+    const badRate = mp3(false);
+    badRate[2] = 0xf0; // bitrate สงวน
+    expect(V.speechFile(badRate)).toBeNull();
+  });
+  it("ถอด mp3 ได้ผ่าน transcribeSupport", async () => {
+    const id = await mkUser();
+    await S.ackNotice(makeCtx(mEnv, id));
+    const r = await V.transcribeSupport(makeCtx(mEnv, id), mp3(true).buffer, 4000, "th");
+    expect(r).toEqual({ text: "สวัสดีครับ", seconds: 4 });
+  });
+});
