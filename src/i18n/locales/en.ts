@@ -130,6 +130,7 @@ export const u: UI = {
   unblock: "Unblock",
   blocked: "Blocked people",
   sendDm: "Send message",
+  nameTap: { openDm: "Private chat with {name}", draftHint: "No messages yet — send the first one to start chatting with {name}", menu: "Options for {name}", profile: "View profile", call: "Call", mention: "@Mention" },
   dmNotAllowed: "You can't message this person (share a server first, or they don't accept strangers)",
   newDm: "New chat",
   newGroup: "New group (up to 10)",

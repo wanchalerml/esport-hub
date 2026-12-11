@@ -130,6 +130,7 @@ export const u: UI = {
   unblock: "Bỏ chặn",
   blocked: "Người đã chặn",
   sendDm: "Nhắn tin",
+  nameTap: { openDm: "Trò chuyện riêng với {name}", draftHint: "Chưa có tin nhắn — gửi tin đầu tiên để bắt đầu trò chuyện với {name}", menu: "Tùy chọn cho {name}", profile: "Xem hồ sơ", call: "Gọi", mention: "@Nhắc tên" },
   dmNotAllowed: "Bạn không thể nhắn tin cho người này (cần chung máy chủ trước, hoặc họ không nhận tin từ người lạ)",
   newDm: "Chat mới",
   newGroup: "Nhóm mới (tối đa 10)",

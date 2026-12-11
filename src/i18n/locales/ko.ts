@@ -132,6 +132,7 @@ export const u: UI = {
   unblock: "차단 해제",
   blocked: "차단한 사용자",
   sendDm: "메시지 보내기",
+  nameTap: { openDm: "{name}님과 1:1 채팅", draftHint: "아직 메시지가 없어요 — 첫 메시지를 보내 {name}님과 채팅을 시작하세요", menu: "{name}님 옵션", profile: "프로필 보기", call: "통화", mention: "@멘션" },
   dmNotAllowed: "이 사람에게 메시지를 보낼 수 없어요 (먼저 같은 서버에 있어야 하거나, 상대가 모르는 사람의 메시지를 받지 않아요)",
   newDm: "새 채팅",
   newGroup: "새 그룹 (최대 10명)",

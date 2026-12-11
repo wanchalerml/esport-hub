@@ -132,6 +132,7 @@ export const u: UI = {
   unblock: "取消屏蔽",
   blocked: "已屏蔽的人",
   sendDm: "发私信",
+  nameTap: { openDm: "与 {name} 私聊", draftHint: "还没有消息 — 发送第一条消息开始与 {name} 聊天", menu: "{name} 的选项", profile: "查看资料", call: "通话", mention: "@提及" },
   dmNotAllowed: "你无法私信此人（需先加入同一服务器，或对方不接受陌生人私信）",
   newDm: "新聊天",
   newGroup: "新群聊（最多 10 人）",
