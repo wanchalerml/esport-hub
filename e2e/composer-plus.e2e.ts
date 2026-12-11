@@ -102,10 +102,25 @@ for (const s of [
     await expect(page.locator("[data-testid=loc-sheet] .minimap img").first()).toBeVisible();
     await expectTarget(page, "[data-testid=loc-send]");
     if (s.w === 360 && browserName === "chromium") await page.screenshot({ path: `${SHOTS}/location-confirm-360x800.png` });
+    // ข้อความใหม่ต้องเลื่อนลงท้ายก่อนวาดจอ: วัดระยะจากท้ายแชท ณ จังหวะที่การ์ดถูกใส่ลง DOM (MutationObserver = หลัง commit ก่อน paint)
+    // เดิม useEffect → การ์ดโผล่ที่ตำแหน่งเก่า 1 เฟรมแล้วกระโดด = ต้นเหตุปุ่มเปิดแผนที่ "ถูกบัง" เป็นครั้งคราว
+    await page.evaluate(() => {
+      const list = document.querySelector(".msgs")!;
+      const old = new Set(list.querySelectorAll("[data-testid=loc-card]")); // ประวัติแสดงจำนวนจำกัด → ดูการ์ดใบใหม่ ไม่นับจำนวน
+      const w = window as unknown as { __gapAtInsert?: number };
+      const mo = new MutationObserver(() => {
+        if ([...list.querySelectorAll("[data-testid=loc-card]")].some((c) => !old.has(c))) {
+          w.__gapAtInsert = list.scrollHeight - list.scrollTop - list.clientHeight;
+          mo.disconnect();
+        }
+      });
+      mo.observe(list, { childList: true, subtree: true });
+    });
     await page.getByTestId("loc-send").click();
     await expect(page.getByTestId("loc-sheet")).toHaveCount(0);
     const card = page.getByTestId("loc-card").last();
     await expect(card).toBeVisible({ timeout: 10_000 });
+    expect(await page.evaluate(() => (window as unknown as { __gapAtInsert?: number }).__gapAtInsert)).toBeLessThanOrEqual(1);
     await expect(card.getByTestId("loc-open")).toHaveAttribute("href", /query=17\.97571,102\.6332$/);
     await expectTarget(page, "[data-testid=loc-card] >> nth=-1 >> [data-testid=loc-open]", 44, "center"); // ในแชท: กลางจอ (ไม่ชนหัวห้อง/ช่องพิมพ์)
     const cb = (await card.boundingBox())!;
