@@ -15,6 +15,7 @@ import { assertDailyLimit } from "../safety/limits";
 import { startDm } from "./dm";
 import { deliver } from "./push";
 import { avatarSql } from "./avatar-url";
+import { presenceOf } from "./presence";
 
 export const DECLINE_COOLDOWN_MS = 30 * 24 * 3600_000;
 export type FriendPolicy = "everyone" | "same_server" | "nobody";
@@ -252,15 +253,18 @@ export async function listFriendRequests(ctx: Ctx) {
   return { incoming: await q("to_id", "from_id"), outgoing: await q("from_id", "to_id") };
 }
 
-export async function listFriends(ctx: Ctx): Promise<Person[]> {
+export async function listFriends(ctx: Ctx): Promise<(Person & { seen_at: number | null })[]> {
   const uid = await requireActive(ctx);
-  return all<Person>(
+  const rows = await all<Person>(
     ctx.db,
     `SELECT ${PERSON} FROM friendships f JOIN profiles p ON p.id = CASE WHEN f.user_a = ?1 THEN f.user_b ELSE f.user_a END
      WHERE (f.user_a = ?1 OR f.user_b = ?1) AND p.suspended_at IS NULL
      ORDER BY coalesce(p.display_name, p.username) LIMIT 500`,
     uid,
   );
+  // #presence-status: เห็นล่าสุดของเพื่อนที่เห็นได้ (เพื่อนที่ซ่อน/ผู้เยาว์ค่าเริ่ม/ผู้ดูซ่อนเอง = null)
+  const seen = await presenceOf(ctx, rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, seen_at: seen.get(r.id) ?? null }));
 }
 
 /** เลิกเป็นเพื่อน (ห้อง DM เดิมยังอ่านได้ · ส่งต่อได้ตามสิทธิ์ DM เดิม เช่น เซิร์ฟเวอร์เดียวกัน) */

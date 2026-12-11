@@ -206,10 +206,31 @@ export default async function setup() {
   await nok.context().storageState({ path: `${STATE}/nok.json` });
   await ton.context().storageState({ path: `${STATE}/ton.json` });
   await mint.context().storageState({ path: `${STATE}/mint.json` });
+  // #presence-status: ต่อเบราว์เซอร์ (สถานะ/การซ่อนเป็นของบัญชี) — A↔B เพื่อนผู้ใหญ่ + DM · C = วัยรุ่น (ค่าเริ่มซ่อน) เพื่อนของ A · กลุ่ม A+B+C
+  const presence: Record<string, { dm: string; group: string; a: string; b: string; c: string }> = {};
+  const teenIds: string[] = [];
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const x = br.slice(0, 2);
+    const pa = await signup(b, `e2e_pra_${x}`, `Pres A ${br}`);
+    const pb = await signup(b, `e2e_prb_${x}`, `Pres B ${br}`);
+    const pc = await signup(b, `e2e_prc_${x}`, `Pres Teen ${br}`);
+    const aTok = (await api(pa, "/chat/api/friends", null, "GET")).link.token;
+    for (const y of [pb, pc]) await api(y, "/chat/api/friends/requests", { token: aTok });
+    for (const r of (await api(pa, "/chat/api/friends", null, "GET")).requests.incoming) await api(pa, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+    const [aId, bId, cId] = [await api(pa, "/chat/api/me", null, "GET"), await api(pb, "/chat/api/me", null, "GET"), await api(pc, "/chat/api/me", null, "GET")].map((m) => m.id as string);
+    const dmRoom = `dm:${(await api(pa, "/chat/api/dms", { user_id: bId })).id}`;
+    const groupRoom = `dm:${(await api(pa, "/chat/api/dms/group", { user_ids: [bId, cId], name: `Presence ${br}` })).id}`;
+    for (const [y, n] of [[pa, "a"], [pb, "b"], [pc, "c"]] as const) await y.context().storageState({ path: `${STATE}/pr${n}-${br}.json` });
+    presence[br] = { dm: dmRoom, group: groupRoom, a: aId, b: bId, c: cId };
+    teenIds.push(cId);
+  }
+  // วัยรุ่น 15 ปี โซนลาว (ไม่ต้องรอผู้ปกครอง) — ตั้งหลังเป็นเพื่อน/เข้ากลุ่มแล้ว
+  const teenBirth = new Date(Date.now() - 15.5 * 365.25 * 864e5).toISOString().slice(0, 10);
+  execFileSync("npx", ["wrangler", "d1", "execute", "esport-hub", "--local", "--config", "wrangler.local.jsonc", "--persist-to", ".e2e/d1", "--command", `UPDATE profiles SET birth_date = '${teenBirth}', age_group = 'teen', country_zone = 'la' WHERE id IN (${teenIds.map((x) => `'${x}'`).join(",")})`], { stdio: "ignore" });
   // ยังไม่ onboard
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, avatarGpDm, avatarGlDm, freshDm, composer, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, avatarGpDm, avatarGlDm, freshDm, composer, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, presence }));
   await b.close();
 }

@@ -8,6 +8,7 @@
 import type { Badge, HubEvent, HubServerMsg } from "@/realtime/user-hub";
 import { messageBlip } from "./ring";
 import { withBase } from "@/lib/base-path";
+import { SEEN_WRITE_MS } from "@/lib/presence";
 
 /** ข้อความเข้าห้องอื่นตอนเปิดแอปอยู่ = เสียงสั้น (#arena-call-push) · ห้องที่เปิดอยู่/ข้อความตัวเอง/ห้องปิดเสียง (count=false) ไม่ดัง */
 function blip(ev: HubEvent) {
@@ -31,6 +32,7 @@ let seq = 0;
 let delay = 1000;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let pinger: ReturnType<typeof setInterval> | undefined;
+let herer: ReturnType<typeof setInterval> | undefined;
 let sleepTimer: ReturnType<typeof setTimeout> | undefined;
 let started = false;
 let stopped = false;
@@ -61,6 +63,9 @@ function open() {
     delay = 1000;
     clearInterval(pinger);
     pinger = setInterval(() => s.readyState === WebSocket.OPEN && s.send('{"t":"ping"}'), 25_000);
+    // #presence-status: แอปอยู่บนจอ = บอก server ทุก 60 วิ (ปลุก DO · เขียน D1 ≤ 1 ครั้ง/60 วิ) · หน้าซ่อน = ไม่ส่ง
+    clearInterval(herer);
+    herer = setInterval(() => s.readyState === WebSocket.OPEN && document.visibilityState === "visible" && s.send('{"t":"here"}'), SEEN_WRITE_MS);
   };
   s.onmessage = (e) => {
     let m: HubServerMsg;
@@ -95,6 +100,7 @@ function open() {
   s.onclose = (e) => {
     if (ws === s) ws = null;
     clearInterval(pinger);
+    clearInterval(herer);
     setConnected(false);
     if (e.code === 4003 || stopped) return;
     if (document.visibilityState === "hidden") return; // ต่อเมื่อกลับมาที่แอป

@@ -29,6 +29,7 @@ const VoiceRoom = dynamic(() => import("./VoiceRoom").then((m) => m.VoiceRoom), 
 import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/Icon";
 import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, SEND_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
+import { isOnline } from "@/lib/presence";
 import { errorCode, reportClientError } from "@/lib/client-errors";
 
 const PAGE = 50;
@@ -49,7 +50,9 @@ interface Props {
   back: string;
   packs: StickerPack[];
   /** DM 1:1 (#esport-friends): คู่สนทนา + เป็นเพื่อนไหม + เวลาที่อีกฝ่ายอ่านล่าสุด (ติ๊กอ่านแล้ว) */
-  peer?: { id: string; isFriend: boolean; readAt: number | null; deliveredAt?: number | null; iBlocked: boolean; lastSeen?: number | null } | null;
+  peer?: { id: string; isFriend: boolean; readAt: number | null; deliveredAt?: number | null; iBlocked: boolean; lastSeen?: number | null; presence?: boolean } | null;
+  /** #presence-status: เห็นล่าสุดของสมาชิกที่เห็นสถานะได้ (ไม่มี key = เห็นไม่ได้) */
+  seen?: Record<string, number | null>;
   /** ห้องเซิร์ฟเวอร์ที่ปักไว้ในรายการแชท */
   following?: boolean;
   /** ปิดแจ้งเตือนแชทนี้ (#esport-discordlike PR-A) */
@@ -132,7 +135,7 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
   );
 }
 
-export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit }: Props) {
+export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, seen, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit }: Props) {
   const [autoTr, setAutoTr] = useState(false);
   useEffect(() => setAutoTr(readRoomAuto(info.room)), [info.room]);
   const [muted, setMuted] = useState(!!mutedInit);
@@ -256,19 +259,23 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
 
   // สถานะคู่สนทนา (#esport-call-offline): "ออนไลน์" / "เห็นล่าสุด 10 นาทีที่แล้ว" (คนที่ปิดแสดงออนไลน์ = ไม่แสดง) · ไม่นับตัวเอง
   const othersOnline = online.filter((x) => x !== me).length;
-  const peerOn = !!peer && online.includes(peer.id);
+  // #presence-status: แหล่งเดียวกับจุดเขียว — เห็นไม่ได้ (ไม่ใช่เพื่อน/บล็อก/ซ่อน) = ไม่แสดงอะไร · ออนไลน์ = บนจอ ≤ 2 นาที
+  const peerAllowed = !!peer?.presence;
+  const peerOn = peerAllowed && online.includes(peer!.id);
   const [peerSeen, setPeerSeen] = useState<number | null>(peer?.lastSeen ?? null);
   const wasOn = useRef(false);
-  const [, setClock] = useState(0);
+  const [nowTick, setNowTick] = useState(() => Date.now());
   useEffect(() => {
-    if (wasOn.current && !peerOn) setPeerSeen(Date.now());
+    if (peerOn || wasOn.current) setPeerSeen(Date.now()); // อยู่ในห้องนี้ = เห็นอยู่ตอนนี้ · เพิ่งออก = เห็นล่าสุดตอนนี้
     wasOn.current = peerOn;
   }, [peerOn]);
   useEffect(() => {
-    const t = setInterval(() => setClock((x) => x + 1), 60_000);
+    const t = setInterval(() => setNowTick(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
-  const peerStatus = peerOn ? u.onlineNow : peerSeen ? u.lastSeenAgo.replace("{t}", relTime(peerSeen, locale)) : null;
+  const peerOnline = peerAllowed && (peerOn || isOnline(peerSeen, nowTick));
+  const peerStatus = !peerAllowed ? null : peerOnline ? u.onlineNow : peerSeen ? u.lastSeenAgo.replace("{t}", relTime(peerSeen, locale)) : null;
+  const memberOnline = (id: string) => !!seen && id in seen && (online.includes(id) || isOnline(seen[id], nowTick));
 
   const people = useMemo(() => new Map(info.people.map((p) => [p.id, p])), [info.people]);
   const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s] as const))), [packs]);
@@ -714,7 +721,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           {/* #avatar-same-everywhere: หัวห้อง 1:1 = รูปอีกฝ่ายจากแหล่งเดียวกับรายการแชท/เพื่อน (avatarSql) */}
           {oneToOne && peer ? (
             <L href={`/u/${peer.id}`} className="room-peer" style={{ color: "inherit", textDecoration: "none" }}>
-              <Avatar name={info.title} size={32} src={people.get(peer.id)?.avatar_url} seed={peer.id} />
+              <Avatar name={info.title} size={32} src={people.get(peer.id)?.avatar_url} seed={peer.id} online={peerOnline} onlineLabel={u.presenceDot.replace("{name}", info.title)} />
               <span className="room-peer-name">{info.title}</span>
             </L>
           ) : (
@@ -1161,7 +1168,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           <ul className="member-list">
             {info.people.slice(0, 100).map((p) => (
               <li key={p.id} className={online.includes(p.id) ? "on" : undefined}>
-                <Avatar name={nameOf(p, p.id.slice(0, 6))} src={p.avatar_url} seed={p.id} />
+                <Avatar name={nameOf(p, p.id.slice(0, 6))} src={p.avatar_url} seed={p.id} online={memberOnline(p.id)} onlineLabel={u.presenceDot.replace("{name}", nameOf(p, p.id.slice(0, 6)))} />
                 <span className="grow">{p.id === me ? u.you : nameOf(p, p.id.slice(0, 6))}</span>
               </li>
             ))}
