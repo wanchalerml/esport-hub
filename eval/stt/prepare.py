@@ -6,7 +6,7 @@
 ทุกคลิปเป็น Ogg/Opus mono 48 kHz 32 kbps แบบที่เบราว์เซอร์ส่ง · ไม่มีเสียง/ข้อความผู้ใช้จริง
 ใช้: python3 -I eval/stt/prepare.py <out_dir> <commands.json>  → <out_dir>/manifest.json
 """
-import csv, json, os, subprocess, sys, tarfile, urllib.request
+import csv, json, os, subprocess, sys, tarfile, time, urllib.request
 
 OUT, COMMANDS = sys.argv[1], sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
@@ -38,8 +38,9 @@ for code, lang in FLEURS:
         tsv = urllib.request.urlopen(f"{HF}/{code}/test.tsv", timeout=60).read().decode("utf-8")
         rows = sorted(csv.reader(tsv.splitlines(), delimiter="\t"), key=lambda r: (int(r[0]), r[1]))
         seen, pick = set(), []
-        for r in rows:  # 1 คลิป/ประโยค · ≤ MAX_SEC
-            if r[0] in seen or int(r[5]) / 16000 > MAX_SEC:
+        for r in rows:  # 1 คลิป/ประโยค · ≤ MAX_SEC · คอลัมน์จำนวน sample = ช่องตัวเลขล้วนช่องแรกหลังข้อความ (vi มีช่องเพิ่ม)
+            samples = next((int(x) for x in r[3:] if x.isdigit()), None)
+            if r[0] in seen or samples is None or samples / 16000 > MAX_SEC:
                 continue
             seen.add(r[0])
             pick.append(r)
@@ -71,7 +72,13 @@ for lang in ("th", "lo", "vi"):
         voice = c["voices"][i % len(c["voices"])]
         raw = os.path.join(OUT, f"{cid}.mp3")
         try:
-            subprocess.run(["edge-tts", "--voice", voice, "--text", line, "--write-media", raw], check=True, capture_output=True, timeout=60)
+            for attempt in range(4):  # บริการเสียงสังเคราะห์ปฏิเสธเป็นช่วง ๆ → ลองใหม่ เว้นระยะ
+                p = subprocess.run(["edge-tts", "--voice", voice, "--text", line, "--write-media", raw], capture_output=True, timeout=60)
+                if p.returncode == 0 and os.path.exists(raw) and os.path.getsize(raw) > 0:
+                    break
+                time.sleep(2 + 3 * attempt)
+            else:
+                raise RuntimeError((p.stderr or b"").decode(errors="replace")[-200:])
             dst = os.path.join(OUT, f"{cid}.ogg")
             # หัวเงียบ 0.3 วิ + ท้าย 0.4 วิ + เสียงห้อง (pink noise เบา) แบบอัดจากมือถือ
             to_opus(raw, dst, pre=("-f", "lavfi", "-i", "anoisesrc=r=24000:c=pink:a=0.006"), filt="[1:a]adelay=delays=300:all=1,apad=pad_dur=0.4[s];[s][0:a]amix=inputs=2:duration=first:normalize=0")
