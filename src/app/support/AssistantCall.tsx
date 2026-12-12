@@ -11,7 +11,7 @@ import { csrfToken } from "@/lib/api";
 import { emotionEye, emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
 import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
-import { useVoiceChat } from "./useVoiceChat";
+import { HEARD_MS, useVoiceChat } from "./useVoiceChat";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { startOutput } from "@/lib/audio-output";
 import { grabFrame, uploadMedia, type Uploaded } from "./media";
@@ -155,7 +155,7 @@ export function AssistantCall(props: {
   });
 
   const eye =
-    voice.phase === "listening" ? "listen" : voice.phase === "transcribing" || (voice.phase === "thinking" && state !== "streaming") ? "think" : voice.phase === "speaking" ? (emotionEye(emotion) ?? "talk") : eyeFor(state === "typing" ? "idle" : state, emotion);
+    voice.phase === "listening" || voice.phase === "heard" ? "listen" : voice.phase === "transcribing" || (voice.phase === "thinking" && state !== "streaming") ? "think" : voice.phase === "speaking" ? (emotionEye(emotion) ?? "talk") : eyeFor(state === "typing" ? "idle" : state, emotion);
   const gesture: Gesture = voice.phase === "thinking" ? "tilt" : voice.phase === "speaking" ? emotionGesture(emotion) : "breathe";
   const mins = left === null ? null : Math.ceil(left / 60);
   const errText = err ? (u.sup.media.errors[err as keyof typeof u.sup.media.errors] ?? u.sup.voice.errors[err as keyof typeof u.sup.voice.errors] ?? u.sup.media.errors.media_failed) : null;
@@ -170,6 +170,26 @@ export function AssistantCall(props: {
       <div className="asst-call-robot">
         <RobotFace mode={eye} gesture={gesture} height={300} label={name} level={voice.phase === "speaking" ? voice.level : undefined} />
       </div>
+      {/* #voice-ai-transcript-preview: คำที่ถอดได้ (สั้น ๆ ก่อนส่ง AI) · พูดใหม่ = ทิ้ง ไม่ส่ง · แตะคำ = ส่งเลย · ค้างไว้ระหว่าง AI คิด/ตอบ */}
+      {voice.heard && (
+        <div className="asst-heard" data-testid="call-heard" data-phase={voice.phase} aria-live="polite">
+          {voice.phase === "heard" ? (
+            <button type="button" className="asst-heard-text" onClick={voice.sendNow} title={u.sup.voice.tapToSend} aria-label={`${u.sup.voice.sendNow}: ${voice.heard}`} data-testid="call-heard-send">
+              “{voice.heard}”
+            </button>
+          ) : (
+            <span className="asst-heard-text">“{voice.heard}”</span>
+          )}
+          {voice.phase === "heard" && (
+            <>
+              <span className="asst-heard-bar" style={{ animationDuration: `${(window as unknown as { __voiceHeardMs?: number }).__voiceHeardMs ?? HEARD_MS}ms` }} aria-hidden="true" />
+              <button type="button" className="btn btn-sm" onClick={voice.retry} data-testid="call-retry">
+                <Icon name="mic" size={18} /> {u.sup.voice.retry}
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <video ref={video} className="asst-call-self" playsInline muted hidden={!cam} aria-label={c.self} data-testid="call-self" style={{ transform: facing === "user" ? "scaleX(-1)" : undefined }} />
       <p className="asst-call-note" data-testid="call-note">
         {cameraToAi ? c.sendNote : c.minorNote}
