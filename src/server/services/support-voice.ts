@@ -42,7 +42,7 @@ export async function transcribeSupport(ctx: Ctx, audio: ArrayBuffer, durMs: num
   const notice = await ctx.db.prepare("SELECT notice_at FROM support_threads WHERE user_id = ?").bind(uid).first<{ notice_at: number | null }>();
   if (!notice?.notice_at) throw new AppError("notice_required", 409);
   if (audio.byteLength === 0 || audio.byteLength > VOICE_MAX_BYTES) throw new AppError("file_too_large", 413);
-  if (!detectVoice(new Uint8Array(audio))) throw new AppError("unsupported_file", 415);
+  if (!speechFile(new Uint8Array(audio))) throw new AppError("unsupported_file", 415);
   const seconds = Math.max(1, Math.min(VOICE_MAX_SECONDS, Math.ceil((Number(durMs) || 0) / 1000)));
   const usage = await aiUsageToday(ctx.db, ctx.now());
   const stt = (await ctx.db.prepare("SELECT stt_neurons AS n FROM ai_usage_daily WHERE day = ?").bind(usage.day).first<{ n: number }>())?.n ?? 0;
@@ -57,6 +57,25 @@ export async function transcribeSupport(ctx: Ctx, audio: ArrayBuffer, durMs: num
   ]);
   const text = maskProfanity(raw.trim().slice(0, 1000), (await loadSafetyLists(ctx.db, ctx.now())).words).text;
   return { text, seconds };
+}
+
+/**
+ * #ai-composer-same: เสียงที่ส่งให้ผู้ช่วย = ไมค์ (webm/ogg/m4a) หรือไฟล์เสียงจากแผ่น + (เพิ่ม mp3)
+ * ข้อความเสียงในห้องแชทยังใช้ detectVoice ตัวเดิม (ไม่รับ mp3) · ไฟล์นี้ถอดแล้วทิ้ง ไม่เก็บ
+ */
+export function speechFile(b: Uint8Array): "webm" | "ogg" | "m4a" | "mp3" | null {
+  const v = detectVoice(b);
+  if (v) return v;
+  if (b.length < 32) return null;
+  let off = 0;
+  // ID3v2: "ID3" + เวอร์ชัน 2 ไบต์ + flags + ขนาด synchsafe 4 ไบต์
+  if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) off = 10 + ((b[6] & 0x7f) << 21 | (b[7] & 0x7f) << 14 | (b[8] & 0x7f) << 7 | (b[9] & 0x7f));
+  if (off + 4 > b.length) return null;
+  // MPEG audio frame sync 11 บิต · layer III · bitrate/samplerate ไม่ใช่ค่าสงวน
+  const [h0, h1, h2] = [b[off], b[off + 1], b[off + 2]];
+  if (h0 !== 0xff || (h1 & 0xe0) !== 0xe0 || (h1 & 0x06) !== 0x02) return null;
+  if ((h2 & 0xf0) === 0xf0 || (h2 & 0xf0) === 0 || (h2 & 0x0c) === 0x0c) return null;
+  return "mp3";
 }
 
 /** ข้อความสำหรับพูด: ตัดลิงก์/แหล่งที่มา/อีโมจิ */

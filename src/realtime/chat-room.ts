@@ -15,7 +15,7 @@ import { utcDay } from "@/server/usage";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
 import { deliver, messageRecipients, PUSH_BUDGET, pushKeys } from "@/server/services/push";
-import { STT_SHARE, STT_USER_SECONDS, runWhisper, sttNeurons } from "@/server/translate/stt";
+import { STT_SHARE, STT_USER_SECONDS, WHISPER_LANG, runWhisper, sttTurboNeurons } from "@/server/translate/stt";
 import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
 import { hasPushDevice } from "@/server/services/presence";
 import { receiptsOn } from "@/server/services/chats";
@@ -751,11 +751,13 @@ export class ChatRoom extends DurableObject<Env> {
     const db = this.env.DB;
     const usage = await aiUsageToday(db);
     const stt = (await db.prepare("SELECT stt_neurons AS n FROM ai_usage_daily WHERE day = ?").bind(usage.day).first<{ n: number }>())?.n ?? 0;
-    const cost = sttNeurons(seconds);
+    const cost = sttTurboNeurons(seconds); // #room-stt-turbo: คิดตามตัวแพงกว่าเสมอ (ตกไปตัวเดิมก็ไม่เกิน)
     if (usage.neurons + cost > usage.limit || stt + cost > usage.limit * STT_SHARE) throw new Error("transcribe_quota");
     const mine = (await db.prepare("SELECT seconds FROM stt_user_daily WHERE day = ? AND user_id = ?").bind(usage.day, userId).first<{ seconds: number }>())?.seconds ?? 0;
     if (mine + seconds > STT_USER_SECONDS) throw new Error("transcribe_user_limit");
-    const raw = await runWhisper(this.env, f.data);
+    // ภาษาของคนอัดเสียง (profiles.ui_locale) = ภาษาเสียงให้ whisper-large-v3-turbo · ไม่มี/ไม่รู้จัก = ให้โมเดลเดาเอง
+    const loc = (await db.prepare("SELECT coalesce(ui_locale, locale) AS l FROM profiles WHERE id = ?").bind(f.author).first<{ l: string | null }>().catch(() => null))?.l;
+    const raw = await runWhisper(this.env, f.data, { lang: loc && WHISPER_LANG[loc] ? loc : undefined });
     const text = raw.trim() ? await this.screen(raw.trim().slice(0, 4000), true).catch(() => raw.replace(/https?:\/\/\S+/g, "***")) : "";
     this.sql.exec("INSERT OR REPLACE INTO transcripts (key, text, created_at) VALUES (?, ?, ?)", key, text, Date.now());
     await db.batch([

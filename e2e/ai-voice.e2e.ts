@@ -1,5 +1,6 @@
 /**
  * #esport-ai-voice — คุยกับแอดมิน AI ด้วยเสียง (Chromium · ไมค์จำลอง · mock ถอดเสียง/AI/TTS)
+ * #ai-composer-same: คุยสดย้ายไปปุ่มคุยที่หัวห้องอย่างเดียว (หน้าโทร) · ไมค์ในช่องพิมพ์ = อัดคลิปแบบแชทปกติ
  * - ขอสิทธิ์ไมค์หลังกดเท่านั้น · ฟัง → ถอด → AI → พูด → ฟังต่อ · ตา listen/think/talk · หยุดได้
  * - ไทย = เสียงของเบราว์เซอร์ (speechSynthesis) · อังกฤษ = Workers AI (ไฟล์เสียงจากเซิร์ฟเวอร์)
  */
@@ -50,17 +51,18 @@ async function open(locale: string) {
   await page.goto(`${BASE}/support`);
   const accept = page.locator('[data-testid="support-notice"] button.btn-primary');
   if (await accept.count()) await accept.click();
-  await page.waitForSelector('[data-testid="voice-toggle"]');
+  await page.waitForSelector('[data-testid="asst-call"]');
   return { ctx, page };
 }
-const phase = (p: Page) => p.locator('[data-testid="voice-phase"]');
+const phase = (p: Page) => p.locator('[data-testid="call-phase"]');
+const screenOf = (p: Page) => p.locator('[data-testid="asst-call-screen"]');
 
 test("ไมค์ขอสิทธิ์หลังกดเท่านั้น · ฟัง → ถอด → AI → พูด (ไทย = เสียงเบราว์เซอร์) → ฟังต่อ · ตาตามสถานะ · หยุดได้", async () => {
   const { ctx, page } = await open("th");
   expect(await page.evaluate(() => (window as unknown as { __gum: number }).__gum)).toBe(0);
-  await page.locator('[data-testid="voice-toggle"]').click();
+  await page.locator('[data-testid="asst-call"]').click();
   await expect(phase(page)).toHaveAttribute("data-phase", "listening");
-  await expect(page.locator('.support-face .robot[data-eye="listen"]')).toBeVisible();
+  await expect(screenOf(page).locator('.robot[data-eye="listen"]')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __gum: number }).__gum)).toBe(1);
   await page.screenshot({ path: `${SHOTS}/listening-384.png` });
   await expect(page.locator('.support-msg[data-role="user"]').last()).toContainText("สวัสดีครับ", { timeout: 10_000 });
@@ -70,27 +72,28 @@ test("ไมค์ขอสิทธิ์หลังกดเท่านั�
   expect(spoken.text).toContain("สวัสดี");
   await expect(phase(page)).toHaveAttribute("data-phase", "listening", { timeout: 10_000 }); // ฟังต่อ
   await page.screenshot({ path: `${SHOTS}/answered-384.png` });
-  await page.locator('[data-testid="voice-toggle"]').click();
-  await expect(phase(page)).toHaveCount(0);
+  await page.locator('[data-testid="call-end"]').click();
+  await expect(screenOf(page)).toHaveCount(0);
   await ctx.close();
 });
 
 test("อังกฤษ = เสียงจาก Workers AI (ไฟล์จากเซิร์ฟเวอร์) · ตา talk ขยับตามเสียงที่เล่น", async () => {
   const { ctx, page } = await open("en");
   const tts = page.waitForResponse((r) => r.url().includes("/chat/api/support/voice/tts"));
-  await page.locator('[data-testid="voice-toggle"]').click();
+  await page.locator('[data-testid="asst-call"]').click();
   const res = await tts;
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("audio/");
   await expect(phase(page)).toHaveAttribute("data-phase", /speaking|listening/);
-  await page.locator('[data-testid="voice-toggle"]').click();
+  await page.locator('[data-testid="call-end"]').click();
   await ctx.close();
 });
 
-for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
-  test(`ปุ่มคุยด้วยเสียง 384px ${locale}`, async () => {
+for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
+  test(`ปุ่มคุยด้วยเสียง (หัวห้อง) + ไมค์ช่องพิมพ์ 384px ${locale}`, async () => {
     const { ctx, page } = await open(locale);
-    await expect(page.locator('[data-testid="voice-toggle"]')).toBeVisible();
+    await expect(page.locator('[data-testid="asst-call"]')).toBeVisible();
+    await expect(page.locator(".composer .mic-btn")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/composer-${locale}-384.png` });
     await ctx.close();

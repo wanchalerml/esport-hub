@@ -1,0 +1,28 @@
+# #ai-eval: รันชุดทดสอบ KOOL (eval/cases.ts 34 ข้อ) กับ Claude จริงสัปดาห์ละครั้ง จับคำตอบแย่ลง
+# ใช้ secret ANTHROPIC_API_KEY (ตัวเดียวกับที่ตั้งไว้ให้ Worker — ต้องมีใน GitHub Secrets ด้วย) · ไม่มีคีย์ = ข้ามไม่ล้ม
+# ปิดค้นเว็บในรอบทดสอบ · ค่าใช้จ่ายต่อรอบ ≈ $0.01 (เพดานในสคริปต์ $0.25) · ไม่ deploy/ไม่แตะข้อมูลจริง
+name: AI eval
+on:
+  schedule:
+    - cron: "17 2 * * 1" # จันทร์ 09:17 เวลาไทย
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ai-eval
+  cancel-in-progress: false
+jobs:
+  eval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: รันชุดทดสอบ
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node --experimental-strip-types scripts/ai-eval.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: ai-eval-report, path: eval/out, retention-days: 30, if-no-files-found: ignore }

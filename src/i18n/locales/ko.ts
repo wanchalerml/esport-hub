@@ -622,6 +622,7 @@ export const u: UI = {
     "humanSent": "실제 관리자에게 전달했어요",
     "admin": "관리자",
     "placeholder": "질문을 입력하세요…",
+    "plusMenu": "추가: 문서, 사진, 카메라, 오디오 파일",
     "noticeTitle": "시작하기 전에",
     "accept": "확인, 대화 시작",
     "aiOff": "지금은 AI가 꺼져 있어요 — 질문은 실제 관리자에게 가요",
@@ -657,7 +658,9 @@ export const u: UI = {
         "minor_camera_off": "미성년 계정: 카메라 화면은 AI에 보내지 않아요",
         "media_failed": "파일을 보내지 못했어요. 다시 시도해 주세요.",
         "camera_denied": "카메라를 쓸 수 없어요 — 브라우저에서 허용한 뒤 다시 시도해 주세요",
-        "call_daily_limit": "오늘 도우미와 영상 통화 시간을 다 썼어요"
+        "call_daily_limit": "오늘 도우미와 영상 통화 시간을 다 썼어요",
+        "audio_too_long": "오디오가 너무 길거나 커요 — 도우미에게는 30초까지 보낼 수 있어요",
+        "voice_empty": "이 오디오에서 말소리를 듣지 못했어요. 다시 시도해 주세요"
       }
     },
     "call": {
@@ -715,6 +718,8 @@ export const u: UI = {
       "delete": "삭제",
       "edit": "수정",
       "unanswered": "AI가 답하지 못한 질문",
+      "downvoted": "사용자가 👎를 누른 답변 (맞지 않음)",
+      "dismiss": "닫기",
       "spend": "이번 달 사용액",
       "cap": "한도 (90%에서 중단)",
       "perReq": "질문당",

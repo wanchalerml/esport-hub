@@ -14,10 +14,14 @@ describe("responsive", () => {
   });
 
   it("ช่องพิมพ์: textarea + Enter ส่งเฉพาะ pointer:fine · ไม่ส่งระหว่าง IME", () => {
+    // #ai-composer-same: ช่องพิมพ์ชุดเดียว (ComposerBar) ใช้ทั้งแชทปกติและห้องผู้ช่วย AI
     const chat = src["../src/app/c/[room]/ChatRoomClient.tsx"];
-    expect(chat).toContain("<textarea");
-    expect(chat).toContain('matchMedia("(pointer: fine)")');
-    expect(chat).toContain("isComposing");
+    const bar = src["../src/components/ComposerBar.tsx"];
+    expect(bar).toContain("<textarea");
+    expect(bar).toContain('matchMedia("(pointer: fine)")');
+    expect(bar).toContain("isComposing");
+    expect(chat).toContain("<ComposerBar");
+    expect(src["../src/app/support/SupportChat.tsx"]).toContain("<ComposerBar");
     expect(chat).toContain("visualViewport");
   });
 

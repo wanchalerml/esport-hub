@@ -48,6 +48,9 @@ describe("#arena-nav-chat", () => {
     // #nav-early-css: <link> nav-early.css ใน head ทันทีที่เข้าโหมด (ก่อนวาดหน้า)
     expect(on).toContain('lk.href="https://app.aaiixz.com/_shell/nav-early.css"');
     expect(on.indexOf("nav-early.css")).toBeLessThan(on.indexOf('location.replace("/chat/home")'));
+    // #97 webkit: ห้อง (มือถือ) ซ่อนแถบ/หัว shell ตั้งแต่ <head> — ก่อนโหลด nav.js (ไม่รอ useEffect ของหน้าห้อง)
+    expect(on).toContain('h.classList.add("arena-nav-hide","arena-top-hide")');
+    expect(on.indexOf('h.classList.add("arena-nav-hide","arena-top-hide")')).toBeLessThan(on.indexOf("function load(src)"));
     // ใช้ได้เป็น JS จริง (ไม่พังทั้งหน้า)
     expect(() => new Function(on)).not.toThrow();
   });

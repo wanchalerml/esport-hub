@@ -15,6 +15,9 @@
  * - ของจริงยังเป็น v1 (มีแค่แถบล่าง) → stub ของเราวาดเฉพาะส่วนที่ขาด (หัวบน) · ของจริง v2 (window.arenaNav.version 2) = ไม่โหลด stub แม้วาดช้า (รอ DOMContentLoaded)
  * - #nav-early-css (superapp-dev-25 · สัญญา §3d): <link> <shell>/_shell/nav-early.css ใน <head> ทันทีที่เข้าโหมด (blocking=render) = ตัวแปร --arena-top-h/--arena-nav-h/--arena-rail-w ก่อนเฟรมแรก
  *   ไฟล์ไม่มา/ช้า = globals.css ของเราจองหัว 56px อยู่แล้ว (ไม่พึ่งไฟล์นี้)
+ * - ห้องแชท/ห้อง AI (มือถือ): ใส่ arena-nav-hide + arena-top-hide ตั้งแต่สคริปต์ <head> (ก่อน nav.js โหลด · ก่อนเฟรมแรก)
+ *   เดิมใส่ใน useEffect ของหน้าห้อง → layout hydrate ก่อน (สตรีม) = nav.js เริ่มก่อน → จองหัว 56px ค้าง (webkit ช้ากว่า = ช่องพิมพ์ล้นจอ 55px)
+ *   React (hideArenaNav) ยังนับ/ถอด class ตอนออกจากห้องเหมือนเดิม
  * - (เส้นทางทั้งหมดอยู่ใต้ /chat · #arena-chat-same-origin) · เปิดบน origin ของ shell (app.aaiixz.com/chat) = โหมด Super Apps เสมอ
  * - ยังไม่ล็อกอิน: / → /home · /login → SSO ของ shell เอง (ไม่โชว์หน้า Get started) · มี ?error= = หน้าล็อกอินปกติ (กันวน)
  */
@@ -40,7 +43,7 @@ h.classList.add("${WA_CLASS}");var lk=d.createElement("link");lk.rel="stylesheet
 var p=location.pathname,lg=q.get("lang");
 if(lg&&${j(LOCALES)}.indexOf(lg)>=0){d.cookie="lang="+lg+";path="+(location.origin===${j(c.shell)}?"/chat":"/")+";max-age=31536000;samesite=lax;secure";q.delete("lang");var qs=q.toString();location.replace(p+(qs?"?"+qs:"")+location.hash);return}
 if(p==="/chat"||p==="/chat/"){location.replace("/chat/home");return}
-var rm=p.indexOf("/chat/c/")===0;if(rm&&!matchMedia(${j(TWO_PANE)}).matches||p==="/chat/support"||p.indexOf("/chat/support/")===0)h.setAttribute("data-arena-room","");
+var rm=p.indexOf("/chat/c/")===0;if(rm&&!matchMedia(${j(TWO_PANE)}).matches||p==="/chat/support"||p.indexOf("/chat/support/")===0){h.setAttribute("data-arena-room","");h.classList.add("${NAV_HIDE_CLASS}","${TOP_HIDE_CLASS}")}
 if(p==="/chat/login"&&${c.sso ? "true" : "false"}&&!q.get("error")){location.replace("/chat/api/auth/sso/start?next="+encodeURIComponent(q.get("next")||"/chat/home"));return}
 var stub=false;function load(src){var e=d.createElement("script");e.src=src;e.async=true;e.setAttribute("data-tab","chat");e.setAttribute("data-chat-base",location.origin+"/chat");e.setAttribute("data-shell",${j(c.shell)});
 e.onerror=fb;e.onload=function(){if(window.arenaNav&&window.arenaNav.version>=2)return;setTimeout(function(){if(window.arenaNav&&window.arenaNav.version>=2)return;if(!h.classList.contains("has-arena-nav")&&!window.__arenaNav||!h.classList.contains("has-arena-top"))fb()},800)};d.head.appendChild(e)}

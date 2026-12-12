@@ -43,7 +43,7 @@ async function open(locale = "th") {
   await page.goto(`${BASE}/support`);
   const accept = page.locator('[data-testid="support-notice"] button.btn-primary');
   if (await accept.count()) await accept.click();
-  await page.waitForSelector('[data-testid="attach-toggle"]');
+  await page.waitForSelector('.composer [data-testid="plus-btn"]');
   return { ctx, page };
 }
 const aiMsgs = (p: Page) => p.locator('.support-msg[data-role="ai"]:not(.streaming)');
@@ -53,6 +53,13 @@ async function send(p: Page, q: string) {
   await p.locator('.composer button[type="submit"]').click();
   await expect(aiMsgs(p)).toHaveCount(n + 1, { timeout: 15_000 });
   return aiMsgs(p).last();
+}
+/** #ai-composer-same: เลือกไฟล์ผ่านแถวในแผ่น + เหมือนผู้ใช้ (แตะแถว = ปิดแผ่น + เปิดตัวเลือกไฟล์) */
+async function choose(p: Page, row: string, file: Parameters<import("@playwright/test").FileChooser["setFiles"]>[0]) {
+  if (!(await p.getByTestId("plus-sheet").isVisible())) await p.locator('.composer [data-testid="plus-btn"]').click();
+  const fc = p.waitForEvent("filechooser");
+  await p.getByTestId(row).click();
+  await (await fc).setFiles(file);
 }
 const gum = (p: Page) => p.evaluate(() => (window as unknown as { __gum: { audio: number; video: number } }).__gum);
 
@@ -74,11 +81,11 @@ test("แตะชื่อที่หัวแชท = เปลี่ยน�
 
 test("แนบรูป: แจ้งส่งไป Anthropic ครั้งแรก → ย่อในเครื่อง → AI ตอบเรื่องรูป · รูปในแชทผ่าน URL สุ่ม", async () => {
   const { ctx, page } = await open();
-  await page.locator('[data-testid="attach-toggle"]').click();
-  await expect(page.locator('[data-testid="attach-menu"]')).toBeVisible();
+  await page.locator('.composer [data-testid="plus-btn"]').click();
+  await expect(page.locator('[data-testid="plus-sheet"]')).toBeVisible();
   await expect(page.locator('[data-testid="media-left"]')).toContainText("รูป 10");
   await page.screenshot({ path: `${SHOTS}/attach-menu-384.png` });
-  await page.locator('[data-testid="pick-photo"]').setInputFiles({ name: "screen.png", mimeType: "image/png", buffer: readFileSync("public/icons/icon-512.png") });
+  await choose(page, "plus-library", { name: "screen.png", mimeType: "image/png", buffer: readFileSync("public/icons/icon-512.png") });
   await expect(page.locator('[data-testid="media-notice"]')).toContainText("Anthropic");
   await page.screenshot({ path: `${SHOTS}/notice-384.png` });
   const up = page.waitForResponse((r) => r.url().includes("/chat/api/support/media?kind=image"));
@@ -100,15 +107,13 @@ test("แนบรูป: แจ้งส่งไป Anthropic ครั้ง�
 test("แนบ PDF → ชื่อ + จำนวนหน้า → AI อ่าน · ไฟล์ชนิดอื่น = บอกว่ายังอ่านไม่ได้ (ไม่อัปโหลด)", async () => {
   const { ctx, page } = await open();
   const pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 2 >>\nendobj\n3 0 obj\n<< /Type /Page >>\nendobj\n4 0 obj\n<< /Type /Page >>\nendobj\n%%EOF");
-  await page.locator('[data-testid="attach-toggle"]').click();
-  await page.locator('[data-testid="pick-file"]').setInputFiles({ name: "ตารางแข่ง.pdf", mimeType: "application/pdf", buffer: pdf });
+  await choose(page, "plus-file", { name: "ตารางแข่ง.pdf", mimeType: "application/pdf", buffer: pdf });
   await expect(page.locator('[data-testid="media-pending"] [data-testid="att-pdf"]')).toContainText("2 หน้า");
   await expect(await send(page, "สรุปให้หน่อย")).toContainText("PDF");
   await expect(page.locator('.support-msg[data-role="user"] [data-testid="att-pdf"]').last()).toContainText("ตารางแข่ง.pdf");
   let uploads = 0;
   page.on("request", (r) => r.url().includes("/chat/api/support/media?") && uploads++);
-  await page.locator('[data-testid="attach-toggle"]').click();
-  await page.locator('[data-testid="pick-file"]').setInputFiles({ name: "game.zip", mimeType: "application/zip", buffer: Buffer.from("PK\u0003\u0004") });
+  await choose(page, "plus-file", { name: "game.zip", mimeType: "application/zip", buffer: Buffer.from("PK\u0003\u0004") });
   await expect(page.locator('[data-testid="media-error"]')).toContainText("ยังอ่านไฟล์ชนิดนี้ไม่ได้");
   expect(uploads).toBe(0);
   await page.screenshot({ path: `${SHOTS}/pdf-and-unsupported-384.png` });

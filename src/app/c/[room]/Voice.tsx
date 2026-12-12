@@ -15,7 +15,7 @@ import { Icon, IconButton } from "@/components/Icon";
 export const VOICE_MAX_MS = 5 * 60_000;
 const MIN_MS = 1000;
 /** เพดานความยาว (E2E ย่นได้ด้วย window.__voiceMaxMs) */
-const maxMs = () => (globalThis as { __voiceMaxMs?: number }).__voiceMaxMs ?? VOICE_MAX_MS;
+const maxMsDefault = () => (globalThis as { __voiceMaxMs?: number }).__voiceMaxMs ?? VOICE_MAX_MS;
 const WAVE_N = 48;
 
 // ───────── ตัวช่วย ─────────
@@ -83,7 +83,9 @@ export interface VoiceClip {
   wave: string;
 }
 
-export function VoiceRecorder({ u, disabled, onClip, onError }: { u: UI; disabled?: boolean; onClip: (c: VoiceClip) => void; onError: (msg: string) => void }) {
+/** maxMs: เพดานความยาวของห้องนั้น (ห้องผู้ช่วย AI = 30 วิ ตามเพดานถอดเสียง) · ไม่ใส่ = 5 นาทีแบบข้อความเสียงปกติ */
+export function VoiceRecorder({ u, disabled, onClip, onError, maxMs: cap }: { u: UI; disabled?: boolean; onClip: (c: VoiceClip) => void; onError: (msg: string) => void; maxMs?: number }) {
+  const maxMs = () => Math.min(cap ?? Infinity, maxMsDefault());
   const [mode, setMode] = useState<"idle" | "hold" | "locked" | "review">("idle");
   const [ms, setMs] = useState(0);
   const [bars, setBars] = useState<number[]>([]);
