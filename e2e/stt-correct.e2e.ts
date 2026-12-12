@@ -1,0 +1,149 @@
+/**
+ * #stt-correct (superapp-94) — เจ้าของข้อความเสียงแก้คำถอดเสียงได้ · ถามยินยอมเก็บคู่ (เสียง + คำถอดเดิม + คำที่แก้) แยกต่างหาก
+ * ค่าเริ่ม = ไม่เก็บ · ยินยอมแล้วเก็บใน R2 ส่วนตัว (เทส = R2 จำลองในเครื่อง) · แอดมินตรวจ → ชุดทดสอบ/คำศัพท์ · ถอน = ลบทั้งหมด
+ * ภาพ 360/1280 → docs/review/stt-correct
+ */
+import { readFileSync } from "node:fs";
+import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+
+const STATE = ".e2e/state";
+const BASE = "https://localhost:8790";
+const SHOTS = "docs/review/stt-correct";
+const LAO = "ສະບາຍດີ ທຸກຄົນ ມື້ນີ້ຫຼິ້ນເກມບໍ່";
+test.describe.configure({ mode: "serial" });
+const room = () => (JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { sttRoom: string }).sttRoom;
+
+let fakeMic: Browser | null = null;
+test.afterAll(async () => fakeMic?.close());
+
+async function open(b: Browser, who: string, path: string, width: number, locale: string) {
+  const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width, height: 800 }, storageState: `${STATE}/${who}.json`, permissions: ["microphone"] });
+  await ctx.addCookies([{ name: "lang", value: locale, url: BASE }]);
+  await ctx.addInitScript(() => {
+    try {
+      localStorage.setItem("mic-explained", "1");
+    } catch {
+      // ไม่มี storage
+    }
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}${path}`);
+  return { ctx, page };
+}
+async function inRoom(p: Page) {
+  await p.waitForSelector(".composer textarea");
+  await p.waitForFunction(() => !document.querySelector(".composer p.help")?.textContent?.startsWith("…"));
+}
+async function hold(p: Page, ms: number) {
+  const box = (await p.locator(".mic-btn").boundingBox())!;
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await p.mouse.down();
+  await p.waitForTimeout(ms);
+  await p.mouse.up();
+}
+const noHScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+
+test.beforeAll(async ({ browserName }) => {
+  test.skip(browserName !== "chromium", "ไมค์จำลอง + state ร่วม — Chromium");
+  fakeMic = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+});
+
+test("เจ้าของแก้คำถอด (ลาว) → ถามยินยอม → ยินยอม = เก็บคู่ · ตั้งค่าเห็นจำนวน", async () => {
+  for (const width of [360, 1280]) {
+    const s = await open(fakeMic!, "stc", `/c/${encodeURIComponent(room())}`, width, "lo");
+    await inRoom(s.page);
+    const before = await s.page.locator(".msg.mine .voice-bubble").count();
+    await hold(s.page, 1600);
+    await expect.poll(() => s.page.locator(".msg.mine .voice-bubble").count(), { timeout: 8000 }).toBe(before + 1);
+    const b = s.page.locator(".msg.mine .voice-bubble").last();
+    await b.locator(".voice-text button.tr-link").click(); // แสดงข้อความ
+    await expect(b.getByTestId("voice-transcript")).toContainText("[stt]");
+    await expect(b.getByTestId("voice-fixed-tag")).toHaveCount(0);
+    await b.getByTestId("voice-fix").click();
+    await b.getByTestId("voice-fix-input").fill(LAO);
+    await s.page.screenshot({ path: `${SHOTS}/edit-${width}.png` });
+    await b.getByTestId("voice-fix-save").click();
+    await expect(b.getByTestId("voice-transcript")).toContainText(LAO);
+    await expect(b.getByTestId("voice-fixed-tag")).toBeVisible();
+    // ยังไม่ยินยอม → ถาม (ข้อความกฎหมาย th/en เท่านั้น · ลาวเห็นอังกฤษ)
+    const ask = b.getByTestId("stt-pair-ask");
+    if (width === 360) {
+      await expect(ask).toBeVisible();
+      await expect(ask).toContainText("ຮ່າງ"); // ป้ายร่าง (รอทนาย)
+      expect(await noHScroll(s.page)).toBe(true);
+      await s.page.screenshot({ path: `${SHOTS}/ask-${width}.png` });
+      await ask.getByTestId("stt-pair-agree").click();
+      await expect(ask).toHaveCount(0);
+    } else {
+      // ยินยอมแล้ว (รอบ 360) → ไม่ถามอีก เก็บทันที
+      await expect(ask).toHaveCount(0);
+    }
+    await expect(b.locator(".voice-text")).toContainText("ເກັບຄູ່ນີ້ແລ້ວ");
+    // reload: คำที่แก้ค้างอยู่ (DO เก็บ) + ป้ายแก้แล้ว
+    await s.page.reload();
+    await inRoom(s.page);
+    const b2 = s.page.locator(".msg.mine .voice-bubble").last();
+    await b2.locator(".voice-text button.tr-link").click();
+    await expect(b2.getByTestId("voice-transcript")).toContainText(LAO);
+    await expect(b2.getByTestId("voice-fixed-tag")).toBeVisible();
+    await s.page.screenshot({ path: `${SHOTS}/fixed-${width}.png` });
+    await s.ctx.close();
+  }
+  const st = await open(fakeMic!, "stc", "/settings/privacy", 360, "th");
+  const card = st.page.getByTestId("stt-pair-settings");
+  await expect(card.getByTestId("stt-pair-state")).toContainText("2");
+  await card.scrollIntoViewIfNeeded();
+  await st.page.screenshot({ path: `${SHOTS}/settings-360.png`, fullPage: true });
+  await st.ctx.close();
+});
+
+test("แอดมินตรวจคู่: ฟัง/เทียบ → ใช้ได้ · ไม่แสดงตัวตนผู้อัด", async () => {
+  for (const width of [360, 1280]) {
+    const a = await open(fakeMic!, "nok", "/admin/stt-pairs", width, "th");
+    const list = a.page.getByTestId("admin-stt-pairs");
+    await expect(list).toBeVisible();
+    if (width === 360) {
+      await expect(list.getByTestId("stt-pair")).toHaveCount(2);
+      await expect(list.getByTestId("stt-pair-fixed").first()).toContainText(LAO);
+      await expect(list).not.toContainText("STC"); // ไม่มีชื่อ/ไอดีผู้อัด
+      expect(await noHScroll(a.page)).toBe(true);
+      await a.page.screenshot({ path: `${SHOTS}/admin-${width}.png`, fullPage: true });
+      await list.getByTestId("stt-pair-approve").first().click();
+      await expect(list.getByTestId("stt-pair")).toHaveCount(1);
+      // เสียงเปิดได้เฉพาะแอดมิน (private · no-store)
+      const id = ((await (await a.page.request.get(`${BASE}/chat/api/admin/stt-pairs?review=approved`)).json()) as { pairs: { id: string }[] }).pairs[0].id;
+      const r = await a.page.request.get(`${BASE}/chat/api/admin/stt-pairs/${id}/audio`);
+      expect(r.status()).toBe(200);
+      expect(r.headers()["cache-control"]).toContain("no-store");
+      const exp = await (await a.page.request.get(`${BASE}/chat/api/admin/stt-pairs/export?lang=`)).json();
+      expect(JSON.stringify(exp)).toContain(LAO);
+    } else {
+      await a.page.screenshot({ path: `${SHOTS}/admin-${width}.png`, fullPage: true });
+    }
+    await a.ctx.close();
+  }
+  // คนที่ไม่ใช่แอดมิน = ไม่พบหน้า/ห้าม API
+  const s = await open(fakeMic!, "stc", "/admin/stt-pairs", 360, "th");
+  await expect(s.page.getByTestId("admin-stt-pairs")).toHaveCount(0);
+  expect((await s.page.request.get(`${BASE}/chat/api/admin/stt-pairs`)).status()).toBe(403);
+  await s.ctx.close();
+});
+
+test("ถอนความยินยอม = ลบคู่ทั้งหมด (R2 + D1) · แก้คำต่อได้แต่ไม่เก็บ", async () => {
+  const st = await open(fakeMic!, "stc", "/settings/privacy", 1280, "th");
+  const card = st.page.getByTestId("stt-pair-settings");
+  await card.getByTestId("stt-pair-withdraw").click();
+  await expect(card).toContainText("2");
+  await expect(card.getByTestId("stt-pair-agree")).toBeVisible();
+  await st.page.screenshot({ path: `${SHOTS}/withdrawn-1280.png`, fullPage: true });
+  await st.ctx.close();
+  const a = await open(fakeMic!, "nok", "/admin/stt-pairs", 1280, "th");
+  // นับเฉพาะคู่จากแชท — คู่จากหน้าอัดลาว (source lab · lao-record-verify.e2e รันขนานกัน) เป็นของผู้ใช้อื่น
+  let left = 0;
+  for (const review of ["pending", "approved"]) {
+    const list = ((await (await a.page.request.get(`${BASE}/chat/api/admin/stt-pairs?review=${review}`)).json()) as { pairs: { source?: string }[] }).pairs;
+    left += list.filter((p) => p.source !== "lab").length;
+  }
+  expect(left).toBe(0);
+  await a.ctx.close();
+});

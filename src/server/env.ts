@@ -17,6 +17,14 @@ export interface Env {
   MEDIA?: R2Bucket;
   /** #91-r2: R2 private เฉพาะรูปแจ้งปัญหา (aaiixz-arena-reports / aaiixz-arena-reports-preview) · ไม่มี = เก็บใน D1 ≤ 50 MB */
   REPORTS?: R2Bucket;
+  /** #arena-voice-r2 / #stt-correct: R2 private สำหรับไฟล์เสียงที่ผู้ใช้ยินยอมให้เก็บ (bucket aaiixz-arena-voice · ไม่มี = ไม่เก็บ) */
+  VOICE_REC?: R2Bucket;
+  /** #stt-correct: "1" = เก็บคู่ เสียง+คำถอด+คำแก้ ของผู้ที่ยินยอม · ปิด (ไม่ตั้ง) บน prod จน Kelvin อนุมัติข้อความยินยอม */
+  STT_PAIRS_ENABLED?: string;
+  /** เพดานรวมไฟล์เสียงของคู่คำ GB (ค่าเริ่ม 1 · สูงสุด 2) */
+  STT_PAIRS_MAX_GB?: string;
+  /** #lao-record-verify: สัดส่วนคู่จากหน้าอัดที่สุ่มให้แอดมินตรวจ (ค่าเริ่ม 0.1) */
+  STT_LAB_SPOT_RATE?: string;
   ASSETS?: Fetcher;
   // vars
   SITE_URL?: string;

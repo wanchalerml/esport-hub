@@ -7,5 +7,5 @@
   "d1_databases": [{ "binding": "DB", "database_name": "esport-hub-test", "database_id": "test", "migrations_dir": "../migrations" }],
   "durable_objects": { "bindings": [{ "name": "CHAT_ROOM", "class_name": "ChatRoom" }, { "name": "USER_HUB", "class_name": "UserHub" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatRoom"] }, { "tag": "v2", "new_sqlite_classes": ["UserHub"] }],
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "esport-hub-media-test" }, { "binding": "REPORTS", "bucket_name": "esport-hub-reports-test" }]
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "esport-hub-media-test" }, { "binding": "REPORTS", "bucket_name": "esport-hub-reports-test" }, { "binding": "VOICE_REC", "bucket_name": "esport-hub-voice-test" }]
 }
