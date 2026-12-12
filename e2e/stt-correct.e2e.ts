@@ -142,3 +142,23 @@ test("ถอนความยินยอม = ลบคู่ทั้งห�
   expect((n.pending ?? 0) + (n.approved ?? 0)).toBe(0);
   await a.ctx.close();
 });
+
+// #stt-correct-rate (superapp-95): ตัวเลขยังอยู่หลังถอนคู่ (ไม่ผูกกับการเก็บคู่) · ไม่มีเนื้อความ · ภาพ 360/1280
+test("หน้าอัตราแก้: 8 สัปดาห์ · % ถูกแก้ + CER · ไม่มีเนื้อความ", async () => {
+  for (const width of [360, 1280]) {
+    const a = await open(fakeMic!, "nok", "/admin/stt-rate", width, "th");
+    const page = a.page.getByTestId("stt-rate");
+    await expect(page.getByTestId("stt-rate-chart")).toBeVisible();
+    await expect(page.getByTestId("stt-rate-chart").locator("text")).toHaveCount(3 + 8); // แกน y 3 ขีด + 8 สัปดาห์ (จอแคบซ่อนทีละอัน)
+    const fs = await page.getByTestId("stt-rate-chart").locator("text").first().evaluate((t) => (t as SVGTextElement).getBoundingClientRect().height);
+    expect(fs).toBeGreaterThanOrEqual(9); // อ่านได้ทั้ง 360/1280
+    await expect(page.getByTestId("stt-rate-baseline")).toContainText("99.8%");
+    const r = page.getByTestId("stt-rate-table").locator('tbody tr[data-lang="th"]').first(); // ภาษา UI ของผู้อัด (e2e_stc) = th
+    await expect(r.locator("td").nth(4)).not.toHaveText("0"); // ถูกแก้ ≥ 1 แม้ถอนคู่แล้ว
+    await expect(r.locator("td").nth(5)).toContainText("%");
+    await expect(page).not.toContainText(LAO);
+    expect(await noHScroll(a.page)).toBe(true); // ตารางเลื่อนในกล่อง ไม่ทำหน้าเลื่อนข้าง
+    await a.page.screenshot({ path: `docs/review/stt-correct-rate/rate-${width}.png`, fullPage: true });
+    await a.ctx.close();
+  }
+});

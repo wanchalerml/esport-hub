@@ -64,6 +64,7 @@ import * as Report from "./services/report-problem";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
+import * as SttStats from "./services/stt-stats";
 import * as SttPairs from "./services/stt-pairs";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 import { BASE_PATH, withBase } from "@/lib/base-path";
@@ -377,7 +378,9 @@ on("POST", "/api/rooms/:room/transcribe", async (st, req, p, env) => {
   const [head, kind, id, author] = key.split("/");
   if (head !== "file" || `${kind}:${id}` !== a.room || !author || key.includes("..")) throw notFound();
   if (!(await Files.mayReceiveFile(st.ctx, uid, author))) throw forbidden("file_hidden");
-  return json(await viaDo(stub(env, a.room).transcribeFile(a.room, uid, key)));
+  const r = await viaDo(stub(env, a.room).transcribeFile(a.room, uid, key));
+  if (!r.cached) await SttStats.countTranscribed(st.ctx.db, r.lang ?? null, r.text); // #stt-correct-rate
+  return json({ text: r.text, cached: r.cached, edited: r.edited });
 });
 // #stt-correct: เจ้าของข้อความเสียงแก้คำถอด (ปุ่มแก้คำเปิดได้เลย) · เก็บคู่ เสียง+คำเดิม+คำแก้ เฉพาะผู้ที่ยินยอมแยก + ผู้ใหญ่ + สวิตช์เปิด
 on("POST", "/api/rooms/:room/transcribe/correct", async (st, req, p, env) => {
@@ -388,6 +391,7 @@ on("POST", "/api/rooms/:room/transcribe/correct", async (st, req, p, env) => {
   const [head, kind, id, author] = key.split("/");
   if (head !== "file" || `${kind}:${id}` !== a.room || author !== uid || key.includes("..")) throw forbidden("not_voice_owner");
   const r = await viaDo(stub(env, a.room).correctTranscript(a.room, uid, key, String(b.text ?? "")));
+  if (r.changed) await SttStats.countCorrection(st.ctx.db, r.lang, r.orig, r.prev, r.text, r.edited); // #stt-correct-rate (นับแม้สวิตช์เก็บคู่ปิด)
   let stored = false;
   // ยินยอมหลังแก้ → ส่งคำเดิมซ้ำได้ (changed = false แต่ยังเป็นคำแก้) → เก็บคู่ตอนนั้น
   if (r.edited)
@@ -402,6 +406,7 @@ on("GET", "/api/admin/stt-pairs", async (st, req) => json(await SttPairs.listPai
 on("GET", "/api/admin/stt-pairs/export", async (st, req) => json(await SttPairs.exportApproved(st.ctx, new URL(req.url).searchParams.get("lang"))));
 on("GET", "/api/admin/stt-pairs/:id/audio", async (st, _req, p) => SttPairs.readPairAudio(st.ctx, p.id));
 on("POST", "/api/admin/stt-pairs/:id/review", async (st, req, p) => json(await SttPairs.reviewPair(st.ctx, p.id, String((await body<{ verdict?: string }>(req)).verdict ?? ""))));
+on("GET", "/api/admin/stt-rate", async (st) => json(await SttStats.sttRate(st.ctx)));
 on("DELETE", "/api/admin/stt-pairs/:id", async (st, _req, p) => json(await SttPairs.deletePair(st.ctx, p.id)));
 on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
   const uid = requireUser(st.ctx);
@@ -653,6 +658,7 @@ on("POST", "/api/files", async (st, req, _p, env) => {
   if (!(await Files.reserveDaily(st.ctx, uid, buf.byteLength))) throw new AppError("file_daily_limit", 429);
   const key = `file/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${vet.ext}`;
   const meta = await viaDo(stub(env, a.room).putFile(a.room, key, { author: uid, name: vet.name, ext: vet.ext, ttlMs: lim.ttlMs, voice: voiceMeta }, buf));
+  if (voice) await SttStats.countVoice(st.ctx.db, uid); // #stt-correct-rate
   return json(meta, 201);
 });
 // ดาวน์โหลด: เฉพาะสมาชิกห้อง · ผู้เยาว์รับเฉพาะจากคนรู้จัก · attachment + nosniff + CSP sandbox (ไม่ render ในหน้าเว็บ)

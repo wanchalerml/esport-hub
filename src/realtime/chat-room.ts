@@ -747,7 +747,7 @@ export class ChatRoom extends DurableObject<Env> {
    * โควตา: ถอดเสียง ≤ 40% ของ Workers AI ฟรีต่อวัน (เก็บที่เหลือให้แปลภาษา) + ≤ 10 นาทีเสียง/คน/วัน · ผ่านตัวกรองคำเดิม
    * ผู้เรียก (Worker) ตรวจสิทธิ์ห้อง + สิทธิ์รับไฟล์ (ผู้เยาว์/คนแปลกหน้า) แล้ว
    */
-  async transcribeFile(room: string, userId: string, key: string): Promise<{ text: string; cached: boolean; edited: boolean }> {
+  async transcribeFile(room: string, userId: string, key: string): Promise<{ text: string; cached: boolean; edited: boolean; lang?: string | null }> {
     this.ensureRoom(room);
     const hit = this.sql.exec<{ text: string; edited_at: number | null }>("SELECT text, edited_at FROM transcripts WHERE key = ?", key).toArray()[0];
     if (hit) return { text: hit.text, cached: true, edited: !!hit.edited_at };
@@ -773,14 +773,14 @@ export class ChatRoom extends DurableObject<Env> {
       db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests, stt_neurons) VALUES (?1, ?2, 1, ?2) ON CONFLICT (day) DO UPDATE SET neurons = neurons + ?2, requests = requests + 1, stt_neurons = stt_neurons + ?2").bind(usage.day, cost),
       db.prepare("INSERT INTO stt_user_daily (day, user_id, seconds) VALUES (?, ?, ?) ON CONFLICT (day, user_id) DO UPDATE SET seconds = seconds + excluded.seconds").bind(usage.day, userId, seconds),
     ]);
-    return { text, cached: false, edited: false };
+    return { text, cached: false, edited: false, lang: lang ?? null };
   }
 
   /**
    * #stt-correct: เจ้าของข้อความเสียงแก้คำถอด (ต้องถอดก่อน · คนอื่นแก้ไม่ได้) · ผ่านตัวกรองคำเดิม
    * คืนคำถอดเดิมของเครื่อง (orig) + ภาษา ให้ Worker ใช้เก็บคู่ (เฉพาะผู้ที่ยินยอม)
    */
-  async correctTranscript(room: string, userId: string, key: string, text: string): Promise<{ text: string; orig: string; lang: string | null; durMs: number; changed: boolean; edited: boolean }> {
+  async correctTranscript(room: string, userId: string, key: string, text: string): Promise<{ text: string; orig: string; prev: string | null; lang: string | null; durMs: number; changed: boolean; edited: boolean }> {
     this.ensureRoom(room);
     const f = this.sql.exec<{ author: string; gone: number; dur: number | null }>("SELECT author, gone, dur FROM files WHERE key = ?", key).toArray()[0];
     if (!f || f.gone || f.dur == null) throw new Error("file_expired");
@@ -794,7 +794,8 @@ export class ChatRoom extends DurableObject<Env> {
     const edited = fixed !== orig; // ต่างจากที่เครื่องถอด = เป็นคู่ที่มีประโยชน์ · แก้กลับเท่าเดิม = ไม่ใช่คำแก้
     const changed = fixed !== t.text;
     if (changed) this.sql.exec("UPDATE transcripts SET text = ?, orig = ?, edited_at = ? WHERE key = ?", fixed, edited ? orig : null, edited ? Date.now() : null, key);
-    return { text: fixed, orig, lang: t.lang, durMs: f.dur, changed, edited };
+    // prev = คำที่แก้ไว้ก่อนรอบนี้ (null = ยังไม่เคยแก้) · ใช้ปรับตัวนับอัตราแก้ (#stt-correct-rate)
+    return { text: fixed, orig, prev: t.orig != null ? t.text : null, lang: t.lang, durMs: f.dur, changed, edited };
   }
 
   /** #stt-correct: ไฟล์เสียงของเจ้าของ (Worker เรียกเฉพาะเมื่อผู้ใช้ยินยอมเก็บคู่แล้ว) */
