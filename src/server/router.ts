@@ -61,6 +61,8 @@ import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
 import * as ClientErrors from "./services/client-errors";
 import * as Report from "./services/report-problem";
+import * as AdminReports from "./services/admin-reports";
+import * as ReportReply from "./services/report-reply";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
@@ -150,7 +152,7 @@ on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
     const next = await consumeSsoState(st.ctx, q.get("state"), cookieValue(req, SSO_COOKIE));
     if (q.get("error")) return redirect("/login", [clearSsoCookie()]);
     if (!q.get("code")) throw invalid("sso_invalid");
-    const userId = await finishSso(st.ctx, q.get("code")!, q.get("state")!);
+    const userId = await finishSso(st.ctx, q.get("code")!, q.get("state")!, next);
     await cleanupExpired(st.ctx);
     const res = await afterLogin(st.ctx, userId, next, req);
     res.headers.append("Set-Cookie", clearSsoCookie());
@@ -769,7 +771,24 @@ on("POST", "/api/report-problem", async (st, req) => {
   const files = f.getAll("images").filter((x): x is File => typeof x !== "string");
   const images = await Promise.all(files.map(async (x) => new Uint8Array(await x.arrayBuffer())));
   const r = await Report.submitReport(st.ctx, { message: String(f.get("message") ?? ""), page: String(f.get("page") ?? ""), app_version: String(f.get("app_version") ?? ""), images }, req.headers.get("User-Agent"));
-  return json(r, 201);
+  // #report-reply: เรื่องเดิมที่ปิดอัตโนมัติแล้วคนเดิมแจ้งซ้ำ (หน้าเดิม ≤ 14 วัน) = เปิดเรื่องเดิมกลับ
+  const reopened = await ReportReply.reopenOnRepeat(st.ctx, r.id);
+  return json({ ...r, reopened }, 201);
+});
+// #report-reply: แอดมินตอบผู้แจ้ง · ผู้แจ้งกด ใช้ได้แล้ว / ยังไม่ได้ (+ ข้อความ + รูปหน้าจอใหม่ ≤ 3 · multipart)
+on("POST", "/api/admin/reports/:id/reply", async (st, req, p) => json(await ReportReply.replyToReport(st.ctx, p.id, await body(req))));
+on("POST", "/api/report-problem/:id/confirm", async (st, _req, p) => json(await ReportReply.confirmFixed(st.ctx, p.id)));
+on("POST", "/api/report-problem/:id/not-fixed", async (st, req, p) => {
+  if (Number(req.headers.get("Content-Length") ?? "0") > 1_400_000) throw new AppError("file_too_large", 413);
+  const f = await req.formData().catch(() => null);
+  if (!f) throw invalid("invalid_input");
+  const files = f.getAll("images").filter((x): x is File => typeof x !== "string");
+  const images = await Promise.all(files.map(async (x) => new Uint8Array(await x.arrayBuffer())));
+  return json(await ReportReply.reportNotFixed(st.ctx, p.id, { note: String(f.get("note") ?? ""), images }));
+});
+on("GET", "/api/admin/report-followups/:id/images/:n", async (st, _req, p) => {
+  const img = await ReportReply.followupImage(st.ctx, p.id, Number(p.n));
+  return new Response(img.body, { headers: { "Content-Type": img.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" } });
 });
 on("GET", "/api/report-problem/recent-errors", async (st) => json(await Report.recentErrorsOf(st.ctx, requireUser(st.ctx))));
 // แอดมินเท่านั้น · ไม่ cache · nosniff · ไม่ฝังในหน้าอื่น
@@ -796,6 +815,7 @@ on("GET", "/api/admin/beta-codes", async (st) => json(await Safety.listBetaCodes
 on("POST", "/api/admin/beta-codes", async (st, req) => json({ code: await Safety.createBetaCode(st.ctx, await body(req)) }, 201));
 on("GET", "/api/admin/waitlist", async (st) => json(await Safety.waitlistSummary(st.ctx)));
 on("GET", "/api/admin/feedback", async (st) => json(await Safety.feedbackQueue(st.ctx)));
+on("POST", "/api/admin/reports/:id/state", async (st, req, p) => json(await AdminReports.setReportState(st.ctx, p.id, (await body<{ state: string }>(req)).state)));
 on("POST", "/api/admin/feedback/:id/done", async (st, _r, p) => (await Safety.closeFeedback(st.ctx, p.id), ok()));
 on("GET", "/api/admin/errors", async (st) => json(await Safety.errorSummary(st.ctx)));
 on("GET", "/api/admin/traffic", async (st, req) => {
