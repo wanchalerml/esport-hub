@@ -40,6 +40,8 @@ export interface Env {
   SSO_SHARED_KEY_PREV?: string;
   /** origin ของ shell ที่ start ส่งไป (var · https เท่านั้น · ค่าเริ่ม https://app.aaiixz.com) */
   SHELL_ORIGIN?: string;
+  /** #invite-to-superapp: โดเมนของลิงก์/QR เพิ่มเพื่อน (https origin · production = https://app.aaiixz.com) · ไม่ตั้ง = SITE_URL/โฮสต์เดิม · ตั้งแล้วลิงก์เก่าโดเมนอื่น → 302 มาที่นี่ */
+  FRIEND_LINK_ORIGIN?: string;
   /** iss ที่ยอมรับ คั่นด้วย comma (var · ไม่ตั้ง = SHELL_ORIGIN) · ใส่ origin preview เฉพาะเมื่อตั้งใจ */
   SHELL_ORIGINS?: string;
   /** #arena-nav-chat: ไฟล์แถบล่าง shell (https) ระหว่างรอของจริง เช่น nav.js จาก preview ของ shell · ไม่ตั้ง = SHELL_ORIGIN/_shell/nav.js */
