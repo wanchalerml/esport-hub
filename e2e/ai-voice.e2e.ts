@@ -106,6 +106,29 @@ test("#voice-ai-transcript-preview: โชว์คำที่ได้ยิ�
   await ctx.close();
 });
 
+test("#ai-retry-speak: AI ไม่เข้าใจ (<confused>) → ปุ่มพูดใหม่ใต้คำตอบล่าสุด → เปิดคุยด้วยเสียง (ฟังทันที) · คำตอบปกติไม่มีปุ่ม", async () => {
+  const { ctx, page } = await open("th");
+  await page.fill(".composer textarea", "งง");
+  await page.locator(".composer textarea").press("Enter");
+  const ai = page.locator('.support-msg[data-role="ai"]').last();
+  await expect(ai).toContainText("ยังไม่เข้าใจ", { timeout: 10_000 });
+  const retry = page.getByTestId("ai-retry-speak");
+  await expect(retry).toHaveCount(1);
+  await expect(ai.getByTestId("ai-retry-speak")).toBeVisible();
+  expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.screenshot({ path: `${SHOTS}/retry-speak-384.png` });
+  await retry.click();
+  await expect(phase(page)).toHaveAttribute("data-phase", "listening");
+  await page.locator('[data-testid="call-end"]').click();
+  await expect(screenOf(page)).toHaveCount(0);
+  // คำตอบปกติ = ไม่มีปุ่ม
+  await page.fill(".composer textarea", "สวัสดี");
+  await page.locator(".composer textarea").press("Enter");
+  await expect(page.locator('.support-msg[data-role="ai"]').last()).toContainText("สวัสดี", { timeout: 10_000 });
+  await expect(retry).toHaveCount(0);
+  await ctx.close();
+});
+
 test("อังกฤษ = เสียงจาก Workers AI (ไฟล์จากเซิร์ฟเวอร์) · ตา talk ขยับตามเสียงที่เล่น", async () => {
   const { ctx, page } = await open("en");
   const tts = page.waitForResponse((r) => r.url().includes("/chat/api/support/voice/tts"));

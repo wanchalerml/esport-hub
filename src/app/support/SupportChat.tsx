@@ -320,7 +320,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
             {!data.ai && <p className="help" style={{ margin: 0 }}>{u.sup.aiOff}</p>}
           </div>
         )}
-        {data.messages.map((m) => (
+        {data.messages.map((m, i) => (
           <div key={m.id} className={`support-msg ${m.role === "user" ? "mine" : m.role}`} data-role={m.role} data-source={m.source ?? undefined}>
             <div>
               {m.attachment && <AttachmentView a={m.attachment} u={u} />}
@@ -333,6 +333,12 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
                     <button type="button" aria-pressed={m.rating === -1} onClick={() => void rate(m.id, -1)}>👎 {u.sup.down}</button>
                     <button type="button" className="talk-human" onClick={() => void human()}>{u.sup.human}</button>
                   </div>
+                  {/* #ai-retry-speak (Kelvin 22:55 10 ธ.ค.): AI ไม่เข้าใจ (แท็ก <confused> · เช่นถอดเสียงผิดภาษา) → พูดใหม่ = เปิดคุยด้วยเสียง (ผ่านหน้าแจ้งเดิม) · เฉพาะคำตอบล่าสุด */}
+                  {m.emotion === "confused" && i === data.messages.length - 1 && !stream && (
+                    <button type="button" className="btn btn-sm ai-retry-speak" data-testid="ai-retry-speak" onClick={() => window.dispatchEvent(new Event(CALL_EVENT))}>
+                      <Icon name="mic" size={18} /> {u.sup.voice.retry}
+                    </button>
+                  )}
                 </>
               )}
               {m.role === "admin" && <span className="ai-label">{u.sup.admin}</span>}
