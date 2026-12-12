@@ -125,7 +125,8 @@ export async function feedbackQueue(ctx: Ctx) {
 }
 export async function closeFeedback(ctx: Ctx, id: string) {
   await requireAppAdmin(ctx);
-  await run(ctx.db, "UPDATE feedback SET status = 'done' WHERE id = ?", id);
+  // #admin-reports: ปิดจากคิวเก่า = แก้แล้วในหน้าเรื่องแจ้งปัญหาด้วย
+  await run(ctx.db, "UPDATE feedback SET status = 'done', state = 'fixed', state_at = ? WHERE id = ?", ctx.now(), id);
 }
 
 // ───────── สรุป error ฝั่ง server (Workers Logs ฟรีเก็บ 3 วัน → เก็บสรุปใน D1 เอง) ─────────
