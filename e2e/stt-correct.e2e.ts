@@ -138,7 +138,12 @@ test("ถอนความยินยอม = ลบคู่ทั้งห�
   await st.page.screenshot({ path: `${SHOTS}/withdrawn-1280.png`, fullPage: true });
   await st.ctx.close();
   const a = await open(fakeMic!, "nok", "/admin/stt-pairs", 1280, "th");
-  const n = ((await (await a.page.request.get(`${BASE}/chat/api/admin/stt-pairs`)).json()) as { counts: Record<string, number> }).counts;
-  expect((n.pending ?? 0) + (n.approved ?? 0)).toBe(0);
+  // นับเฉพาะคู่จากแชท — คู่จากหน้าอัดลาว (source lab · lao-record-verify.e2e รันขนานกัน) เป็นของผู้ใช้อื่น
+  let left = 0;
+  for (const review of ["pending", "approved"]) {
+    const list = ((await (await a.page.request.get(`${BASE}/chat/api/admin/stt-pairs?review=${review}`)).json()) as { pairs: { source?: string }[] }).pairs;
+    left += list.filter((p) => p.source !== "lab").length;
+  }
+  expect(left).toBe(0);
   await a.ctx.close();
 });
