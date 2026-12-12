@@ -40,10 +40,10 @@ describe("#admin-reports", () => {
     await setReportState(ctxOf(admin), id, "reviewing");
     expect((await listReports(ctxOf(admin), { state: "reviewing" })).rows.map((x) => x.id)).toContain(id);
     await setReportState(ctxOf(admin), id, "fixed");
-    expect((await feedbackQueue(ctxOf(admin))).map((f: { id: string }) => f.id)).not.toContain(id);
+    expect(((await feedbackQueue(ctxOf(admin))) as { id: string }[]).map((f) => f.id)).not.toContain(id);
     expect(await env.DB.prepare("SELECT status, state, state_by FROM feedback WHERE id = ?").bind(id).first()).toEqual({ status: "done", state: "fixed", state_by: admin });
     await setReportState(ctxOf(admin), id, "new");
-    expect((await feedbackQueue(ctxOf(admin))).map((f: { id: string }) => f.id)).toContain(id);
+    expect(((await feedbackQueue(ctxOf(admin))) as { id: string }[]).map((f) => f.id)).toContain(id);
     await expect(setReportState(ctxOf(admin), id, "closed")).rejects.toEqual(code("bad_state"));
     await expect(setReportState(ctxOf(admin), "nope", "fixed")).rejects.toEqual(code("not_found"));
     await closeFeedback(ctxOf(admin), id);
