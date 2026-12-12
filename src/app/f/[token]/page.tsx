@@ -7,8 +7,34 @@ import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { friendLinkInfo } from "@/server/services/friends";
 import { AddFriendButton, ShareOwnLink } from "./AddFriendButton";
+import { InviteOpenOutside } from "./InviteOpenOutside";
+import { friendLinkOrigin, friendLinkUrl } from "@/lib/friend-link";
+import { iconUrl } from "@/lib/icon-version";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * #invite-to-superapp: ตัวอย่างลิงก์ตอนแชร์ (OG) = Arena · URL ของลิงก์ = โดเมน Super Apps (FRIEND_LINK_ORIGIN)
+ * ชื่อคนชวนแสดงแบบเดียวกับที่หน้านี้แสดงทุกคนที่มีลิงก์อยู่แล้ว (ไม่มีข้อมูลอายุ/วันเกิด)
+ */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const { u } = await getDict();
+  const ctx = await pageCtx();
+  const info = await friendLinkInfo(ctx, token).catch(() => null);
+  const h = await headers();
+  const origin = friendLinkOrigin(ctx.env, ctx.env.SITE_URL ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`);
+  const name = info ? (info.person.display_name ?? info.person.username ?? "") : "";
+  const title = name ? u.inviteOg.title.replace("{name}", name) : "Arena";
+  const image = new URL(iconUrl("/chat/icons/og.png"), origin).href;
+  return {
+    title,
+    description: u.inviteOg.desc,
+    openGraph: { type: "website", siteName: "Arena", title, description: u.inviteOg.desc, url: friendLinkUrl(origin, token), images: [{ url: image, width: 1200, height: 630, alt: "Arena" }] },
+    twitter: { card: "summary_large_image", title, description: u.inviteOg.desc, images: [image] },
+  };
+}
 
 /**
  * เปิดลิงก์/QR เพื่อน (#esport-friends · #arena-invite-autofriend · #invite-to-chat Kelvin 9 ธ.ค.):
@@ -33,6 +59,7 @@ export default async function FriendLinkPage({ params }: { params: Promise<{ tok
     <main className="wrap">
       <Header />
       <section className="card stack" style={{ textAlign: "center" }}>
+        {info && info.relation !== "self" && <InviteOpenOutside l={u.openOutside} />}
         {!info ? (
           <>
             <p className="err" data-testid="invite-invalid">{u.friendErrors.friend_link_invalid}</p>
@@ -49,7 +76,7 @@ export default async function FriendLinkPage({ params }: { params: Promise<{ tok
             </p>
             {info.relation === "self" && (
               <>
-                <ShareOwnLink u={u} url={`${origin}/f/${token}`} />
+                <ShareOwnLink u={u} url={friendLinkUrl(friendLinkOrigin(ctx.env, origin), token)} />
                 {goChats}
               </>
             )}

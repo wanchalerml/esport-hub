@@ -10,6 +10,10 @@ const STATIC_MAX = 400;
 const PAGES = "arena-pages"; // เนื้อหาของผู้ใช้ที่ล็อกอินอยู่ (มี tag ผู้ใช้ใน meta)
 const PAGES_MAX = 40;
 const META = "arena-meta";
+// #android-share-fallback: ภาพที่แชร์เข้าแอป (เมนูแชร์ของ Android) รอหน้า /share หยิบไปส่ง · เก็บแค่ชุดล่าสุด ไม่ส่งออกไปไหนเอง
+const SHARE = "arena-share-inbox";
+const SHARE_MAX_FILES = 4;
+const SHARE_MAX_BYTES = 25 * 1024 * 1024;
 // #arena-chat-same-origin: แชททั้งแอปอยู่ใต้ /chat (arena.aaiixz.com/chat/* · app.aaiixz.com/chat/*)
 const B = "/chat";
 // hash ไอคอน (scripts/make-icons.py เขียนให้) → ลิงก์ไอคอนแจ้งเตือนใหม่ทุกครั้งที่เปลี่ยนโลโก้
@@ -43,6 +47,7 @@ async function metaSet(key, val) {
 /** ล้างเนื้อหาของผู้ใช้ทั้งหมด (ไม่แตะไฟล์ static/เลขบนไอคอน) */
 async function wipeUser() {
   await caches.delete(PAGES);
+  await caches.delete(SHARE);
   await metaSet("user", null);
 }
 
@@ -92,13 +97,42 @@ self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => ![STATIC, PAGES, META].includes(k)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => ![STATIC, PAGES, META, SHARE].includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 
+/** share_target (POST multipart): เก็บภาพไว้ในเครื่อง → ไปหน้า /share?inbox= (หน้านั้นย่อรูปแล้วส่งเข้าห้อง) */
+async function shareIn(req) {
+  const q = new URLSearchParams();
+  try {
+    const fd = await req.formData();
+    for (const k of ["title", "text", "url"]) {
+      const v = fd.get(k);
+      if (typeof v === "string" && v) q.set(k, v.slice(0, 2000));
+    }
+    const c = await caches.open(SHARE);
+    for (const k of await c.keys()) await c.delete(k);
+    const id = Math.random().toString(36).slice(2, 10);
+    let n = 0;
+    for (const f of fd.getAll("media")) {
+      if (n >= SHARE_MAX_FILES || typeof f === "string" || !/^image\//.test(f.type) || f.size > SHARE_MAX_BYTES) continue;
+      const at = String(f.lastModified || Date.now());
+      await c.put(B + "/__share/" + id + "/" + n++, new Response(f, { headers: { "Content-Type": f.type, "X-At": at } }));
+    }
+    if (n) q.set("inbox", id);
+  } catch (_) {
+    q.set("shareErr", "1");
+  }
+  return Response.redirect(self.location.origin + B + "/share" + (q.size ? "?" + q : ""), 303);
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
+  if (req.method === "POST" && new URL(req.url).pathname === B + "/share-in") {
+    e.respondWith(shareIn(req));
+    return;
+  }
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;

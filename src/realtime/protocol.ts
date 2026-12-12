@@ -50,7 +50,8 @@ export type ClientMsg =
   | { t: "ping" }
   /** หน้าซ่อน/แสดง (#arena-call-push): ซ่อน = ไม่นับว่าเปิดห้องอยู่ → สาย/ข้อความไป push */
   | { t: "vis"; hidden: boolean }
-  | { t: "typing" }
+  /** #typing-status: kind "voice" = กำลังอัดเสียง */
+  | { t: "typing"; kind?: "voice" }
   | { t: "read" }
   | { t: "history"; before?: number | null }
   | { t: "send"; nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null }
@@ -94,7 +95,7 @@ export type ServerMsg =
   | { t: "history"; messages: Message[] }
   | { t: "message"; message: Message }
   | { t: "update"; message: Message }
-  | { t: "typing"; user_id: string }
+  | { t: "typing"; user_id: string; kind?: "voice" }
   | { t: "read"; user_id: string; at: number }
   | { t: "delivered"; user_id: string; at: number }
   | { t: "presence"; online: string[] }
