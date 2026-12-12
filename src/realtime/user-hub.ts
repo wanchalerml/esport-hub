@@ -23,6 +23,9 @@ export type HubEvent =
   /** แชทแอดมิน AI (#esport-ai-admin): admin = แอดมินตอบ (ผู้ใช้) · user = มีเคสใหม่/ข้อความใหม่ (แอดมิน) */
   | { t: "support"; at: number; from: "admin" | "user" };
 
+/** event ชั่วคราว (#typing-status): ส่งเฉพาะแท็บที่ต่ออยู่ ไม่เก็บ/ไม่มี seq/ไม่ sync ย้อนหลัง */
+export type HubPulse = { t: "typing"; room: string; user: string; name: string | null; kind?: "voice" };
+
 /** ตัวเลขยังไม่อ่าน (#esport-app-badge): รวม + ต่อห้อง */
 export interface Badge {
   total: number;
@@ -32,6 +35,7 @@ export type HubServerMsg =
   | { t: "hello"; seq: number; badge: Badge }
   | { t: "ev"; seq: number; ev: HubEvent; badge: Badge }
   | { t: "sync"; seq: number; events: { seq: number; ev: HubEvent }[]; full: boolean; badge: Badge }
+  | { t: "pulse"; ev: HubPulse }
   | { t: "pong" };
 
 const KEEP = 200;
@@ -128,6 +132,19 @@ export class UserHub extends DurableObject<Env> {
       }
     }
     return this.visible();
+  }
+
+  /** event ชั่วคราว (#typing-status) — ไม่เขียน storage · แท็บที่ซ่อนอยู่ไม่ต้องได้ */
+  async pulse(ev: HubPulse): Promise<void> {
+    const data = JSON.stringify({ t: "pulse", ev } satisfies HubServerMsg);
+    for (const ws of this.ctx.getWebSockets()) {
+      if ((ws.deserializeAttachment() as { away?: boolean } | null)?.away) continue;
+      try {
+        ws.send(data);
+      } catch {
+        // socket ปิดแล้ว
+      }
+    }
   }
 
   /** จำนวนแท็บที่หน้าแสดงอยู่จริง (ไม่ซ่อน · ping ล่าสุดไม่เกิน 75 วิ) — 0 = ต้องส่ง push */
