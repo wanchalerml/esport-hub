@@ -7,6 +7,7 @@ import { requirePage } from "@/lib/page-ctx";
 import { listReports, REPORT_STATES } from "@/server/services/admin-reports";
 import { ReportState } from "./ReportState";
 import { ReportReply } from "./ReportReply";
+import { ReportGroup } from "./ReportGroup";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,8 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
               <div className="admin-report-head">
                 <time className="help">{when(r.created_at)}</time>
                 <code className="help admin-report-ref" title={rr.refHint} data-testid="report-ref">#{r.id.slice(0, 8)}</code>
+                {r.group.people > 1 && <span className="badge report-people" data-testid="report-people">{t.people.replace("{n}", String(r.group.people))}</span>}
+                {r.group.devQueue && <span className="badge report-devq" title={t.devQueueHint} data-testid="report-devq">{t.devQueue}</span>}
                 <span className={`badge state-${r.state}`}>{t.states[r.state]}</span>
               </div>
               <p className="admin-report-msg">{r.message}</p>
@@ -109,8 +112,9 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
                   ))}
                 </div>
               )}
+              <ReportGroup t={t} id={r.id} members={r.group.members.map((m) => ({ ...m, when: when(m.created_at) }))} />
               <ReportState t={t} id={r.id} state={r.state} />
-              <ReportReply t={rr} id={r.id} disabled={!r.reporter} />
+              <ReportReply t={rr} id={r.id} disabled={!r.reporter && r.group.people <= 1} />
             </li>
           ))}
         </ul>

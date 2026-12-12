@@ -63,6 +63,7 @@ import * as ClientErrors from "./services/client-errors";
 import * as Report from "./services/report-problem";
 import * as AdminReports from "./services/admin-reports";
 import * as ReportReply from "./services/report-reply";
+import * as ReportDedupe from "./services/report-dedupe";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
@@ -773,9 +774,14 @@ on("POST", "/api/report-problem", async (st, req) => {
   const r = await Report.submitReport(st.ctx, { message: String(f.get("message") ?? ""), page: String(f.get("page") ?? ""), app_version: String(f.get("app_version") ?? ""), images }, req.headers.get("User-Agent"));
   // #report-reply: เรื่องเดิมที่ปิดอัตโนมัติแล้วคนเดิมแจ้งซ้ำ (หน้าเดิม ≤ 14 วัน) = เปิดเรื่องเดิมกลับ
   const reopened = await ReportReply.reopenOnRepeat(st.ctx, r.id);
+  // #report-dedupe: เข้ากลุ่มเรื่องคล้ายกัน (หน้า + error + คำสำคัญ) — ไม่คืนรหัสกลุ่มให้ผู้ใช้
+  await ReportDedupe.assignGroup(st.ctx, r.id, reopened);
   return json({ ...r, reopened }, 201);
 });
 // #report-reply: แอดมินตอบผู้แจ้ง · ผู้แจ้งกด ใช้ได้แล้ว / ยังไม่ได้ (+ ข้อความ + รูปหน้าจอใหม่ ≤ 3 · multipart)
+// #report-dedupe: แอดมินรวม/แยกกลุ่มเอง
+on("POST", "/api/admin/reports/:id/merge", async (st, req, p) => json(await ReportDedupe.mergeReports(st.ctx, p.id, ((await body(req)) as { into?: unknown }).into)));
+on("POST", "/api/admin/reports/:id/split", async (st, _req, p) => json(await ReportDedupe.splitReport(st.ctx, p.id)));
 on("POST", "/api/admin/reports/:id/reply", async (st, req, p) => json(await ReportReply.replyToReport(st.ctx, p.id, await body(req))));
 on("POST", "/api/report-problem/:id/confirm", async (st, _req, p) => json(await ReportReply.confirmFixed(st.ctx, p.id)));
 on("POST", "/api/report-problem/:id/not-fixed", async (st, req, p) => {
