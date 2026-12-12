@@ -324,6 +324,7 @@ export const u: UI = {
   clientErrorsHelp: "按代码每日统计 · 仅存代码/页面/版本/浏览器/文件类型，无内容 · 30 天后自动删除",
   clientErrorsCols: { day: "日期", area: "类别", code: "代码", count: "次数", users: "人数", browser: "浏览器", mime: "文件类型" },
   adminUsers: { title: "用户账号", open: "用户账号列表", total: "全部", today: "今日新增", week: "7 天", activeToday: "今日活跃", search: "搜索名称或 @用户名", from: "从", to: "到", apply: "搜索", clear: "清除", firstJoin: "首次使用", lastActive: "最近使用", never: "从未", method: { google: "Google / SSO Super Apps", email: "邮箱" }, lang: "应用语言", teen: "未成年账号", ageUnknown: "年龄未知", empty: "未找到账号", matched: "共 {n} 个账号", page: "第 {p}/{n} 页", prev: "上一页", next: "下一页", timeNote: "泰国时间 (UTC+7)", source: "来源", sources: { invite: "邀请链接", sso: "Super Apps", google: "Google", email: "邮箱", other: "其他", unknown: "未知" }, chartTitle: "每日新注册（30 天）", chartTotal: "{n} 人", cameFrom: "来源", invitedBy: "邀请人 {name}", sourceCounts: "7 天 {a} · 30 天 {b}", allSources: "全部来源", ipFilter: "按网络筛选 {ip}", alertTitle: "同一网络频繁注册", alertBody: "网络 {ip} 在 1 小时内注册了 {n} 个账号（仅提醒，未拦截）— 点击查看" },
+  adminReports: { title: "问题反馈", open: "问题反馈", all: "全部", states: { new: "新", reviewing: "处理中", fixed: "已修复" }, reporter: "反馈人", firstSeen: "首次使用", cameFrom: "来源", deleted: "账号已删除", device: "设备", errors: "最近错误", page: "页面", images: "截图", setState: "更改状态", empty: "暂无问题反馈", pager: "第 {p}/{n} 页", prev: "上一页", next: "下一页", timeNote: "泰国时间 (UTC+7) · 图片仅管理员可见", failed: "保存失败，请重试" },
   feedbackTitle: "问题报告 / 反馈",
   markDone: "完成",
   safetyListsTitle: "脏话列表 / 屏蔽域名",

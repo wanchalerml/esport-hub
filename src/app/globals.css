@@ -1007,3 +1007,18 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .feedback-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .feedback-images { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .feedback-images img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
+/* #admin-reports */
+.report-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.report-tabs .chip, .report-state .chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); display: inline-flex; align-items: center; text-decoration: none; font: inherit; cursor: pointer; }
+.report-tabs .chip.on, .report-state .chip.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.admin-report-list { list-style: none; margin: 0; padding: 0 16px; }
+.admin-report { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.admin-report:last-child { border-bottom: 0; }
+.admin-report-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.admin-report-msg { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-report .badge.state-new { background: var(--badge-red); color: #fff; }
+.admin-report .badge.state-reviewing { background: #B45309; color: #fff; }
+.admin-report .badge.state-fixed { background: #15803D; color: #fff; }
+.admin-report-who dd { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.report-state { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
