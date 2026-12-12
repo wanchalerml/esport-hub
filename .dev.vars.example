@@ -38,3 +38,5 @@ DEV_EMAIL_ECHO=1
 # GITHUB_ALERT_REPO=wanchalerml/esport-hub
 # #error-alert-chat-push: key ที่ Arena Super Apps ใช้เรียก POST /chat/api/push/alert (Worker secret ≥ 32 ตัว · ไม่ตั้ง = ปิด)
 # ALERT_PUSH_KEY=
+# แจ้งแอดมินเมื่อ IP เดียวสมัครเกินกี่บัญชี/ชม. (ค่าเริ่มต้น 20 · ไม่ใช่ secret)
+# SIGNUP_ALERT_PER_HOUR=20

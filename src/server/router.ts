@@ -61,6 +61,7 @@ import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
 import * as ClientErrors from "./services/client-errors";
 import * as Report from "./services/report-problem";
+import * as AdminReports from "./services/admin-reports";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
@@ -150,7 +151,7 @@ on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
     const next = await consumeSsoState(st.ctx, q.get("state"), cookieValue(req, SSO_COOKIE));
     if (q.get("error")) return redirect("/login", [clearSsoCookie()]);
     if (!q.get("code")) throw invalid("sso_invalid");
-    const userId = await finishSso(st.ctx, q.get("code")!, q.get("state")!);
+    const userId = await finishSso(st.ctx, q.get("code")!, q.get("state")!, next);
     await cleanupExpired(st.ctx);
     const res = await afterLogin(st.ctx, userId, next, req);
     res.headers.append("Set-Cookie", clearSsoCookie());
@@ -796,6 +797,7 @@ on("GET", "/api/admin/beta-codes", async (st) => json(await Safety.listBetaCodes
 on("POST", "/api/admin/beta-codes", async (st, req) => json({ code: await Safety.createBetaCode(st.ctx, await body(req)) }, 201));
 on("GET", "/api/admin/waitlist", async (st) => json(await Safety.waitlistSummary(st.ctx)));
 on("GET", "/api/admin/feedback", async (st) => json(await Safety.feedbackQueue(st.ctx)));
+on("POST", "/api/admin/reports/:id/state", async (st, req, p) => json(await AdminReports.setReportState(st.ctx, p.id, (await body<{ state: string }>(req)).state)));
 on("POST", "/api/admin/feedback/:id/done", async (st, _r, p) => (await Safety.closeFeedback(st.ctx, p.id), ok()));
 on("GET", "/api/admin/errors", async (st) => json(await Safety.errorSummary(st.ctx)));
 on("GET", "/api/admin/traffic", async (st, req) => {
