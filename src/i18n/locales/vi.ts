@@ -719,6 +719,8 @@ export const u: UI = {
       "delete": "Xóa",
       "edit": "Sửa",
       "unanswered": "Câu hỏi AI chưa trả lời được",
+      "downvoted": "Câu trả lời bị bấm 👎 (không đúng)",
+      "dismiss": "Đóng",
       "spend": "Chi tiêu tháng này",
       "cap": "Hạn mức (ngắt ở 90%)",
       "perReq": "mỗi câu hỏi",

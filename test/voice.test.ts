@@ -5,7 +5,7 @@ import { createSession } from "../src/server/auth/session";
 import { detectVoice } from "../src/server/files/detect";
 import { startDm } from "../src/server/services/dm";
 import { fileLimits } from "../src/server/services/files";
-import { STT_SHARE } from "../src/server/translate/stt";
+import { STT_SHARE, sttTurboNeurons } from "../src/server/translate/stt";
 import { utcDay } from "../src/server/usage";
 import { ctxOf, mkUser } from "./helpers";
 
@@ -96,6 +96,21 @@ describe("ส่ง/เล่น/ถอดเสียง", () => {
     const { a, room } = await pair();
     await env.DB.prepare("INSERT INTO file_usage_daily (day, user_id, bytes, files) VALUES (?, ?, ?, 1)").bind(utcDay(), a, fileLimits(env).dailyBytes).run();
     expect((await up(a, room, WEBM)).status).toBe(429);
+  });
+
+  it("#room-stt-turbo: ใช้ภาษาของคนอัดเสียง (ui_locale) · นับโควตาแบบ turbo · ไม่มีภาษา = ไม่ส่ง lang", async () => {
+    const { a, b, room } = await pair();
+    await env.DB.prepare("DELETE FROM ai_usage_daily WHERE day = ?").bind(utcDay()).run();
+    const tr = async (uid: string, key: string) =>
+      (await (await SELF.fetch(`${ORIGIN}/api/rooms/${encodeURIComponent(room)}/transcribe`, { method: "POST", headers: { ...(await headers(uid)), "Content-Type": "application/json" }, body: JSON.stringify({ key }) })).json()) as { text: string };
+    await env.DB.prepare("UPDATE profiles SET ui_locale = 'vi' WHERE id = ?").bind(a).run();
+    const m1 = (await (await up(a, room, OGG, 30_000)).json()) as { key: string };
+    expect((await tr(b, m1.key)).text).toContain("lang=vi"); // ผู้ฟัง (b) กดถอด แต่ใช้ภาษาของ a ผู้อัด
+    const u = await env.DB.prepare("SELECT stt_neurons FROM ai_usage_daily WHERE day = ?").bind(utcDay()).first<{ stt_neurons: number }>();
+    expect(u!.stt_neurons).toBe(sttTurboNeurons(30));
+    await env.DB.prepare("UPDATE profiles SET ui_locale = NULL, locale = NULL WHERE id = ?").bind(a).run();
+    const m2 = (await (await up(a, room, OGG, 30_000)).json()) as { key: string };
+    expect((await tr(b, m2.key)).text).not.toContain("lang=");
   });
 
   it("ถอดเสียง: กดครั้งแรกเรียก AI ครั้งเดียว ครั้งต่อไป cache · คนนอกห้องถอดไม่ได้ · เพดาน 40% ของโควตา/วัน", async () => {
