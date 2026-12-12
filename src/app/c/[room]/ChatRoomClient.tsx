@@ -4,7 +4,7 @@ import { useWaMode } from "@/lib/use-wa-mode";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
 import { TWO_PANE } from "@/lib/layout";
 import { Logo } from "@/components/Logo";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
 import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
@@ -417,7 +417,9 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     };
   }, [info.room, markRead, bus]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
+  // ข้อความใหม่ + อยู่ท้ายแชท = เลื่อนลงก่อนวาดจอ (useLayoutEffect) — เดิม useEffect วาดข้อความใหม่ที่ตำแหน่งเก่า 1 เฟรมแล้วค่อยกระโดด
+  // (ผู้ใช้เห็นกระตุก · ถ้าเลื่อนขึ้นในเฟรมนั้นจะโดนดึงกลับลงล่าง — ต้นเหตุ composer-plus flaky: ปุ่มเปิดแผนที่ "ถูกบัง")
+  useLayoutEffect(() => {
     if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [msgs]);
 
