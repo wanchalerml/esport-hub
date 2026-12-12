@@ -9,8 +9,10 @@ import { cleanupTraffic } from "./safety/traffic";
 import { cleanupNonces } from "./services/guild";
 import { cleanupSignupIps } from "./safety/signup-cap";
 import { cleanupSupport } from "./services/support";
+import { purgeExpiredPairs } from "./services/stt-pairs";
 import { cleanupClientErrors } from "./services/client-errors";
 import { cleanupAlerts } from "./services/client-error-alert";
+import { checkSttAlerts, cleanupSttAlerts } from "./services/stt-alert";
 import { cleanupReportImages } from "./services/report-problem";
 
 /**
@@ -29,8 +31,11 @@ export async function runScheduled(env: Env): Promise<{ purged: number; games: I
   await cleanupNonces(ctx);
   await cleanupSignupIps(ctx);
   await cleanupSupport(ctx); // แชทแอดมิน AI เกินระยะเก็บ (#esport-ai-admin)
+  await purgeExpiredPairs(ctx); // คู่เสียง/คำถอดครบอายุเก็บ (#stt-correct · R2 binding ไม่ใช่ subrequest ภายนอก)
   await cleanupClientErrors(ctx); // #client-error-log: เกิน 30 วัน
   await cleanupAlerts(ctx); // #error-alert
+  await checkSttAlerts(ctx).catch((e) => console.warn("stt-alert", e)); // #stt-correct-alert: สัปดาห์ที่จบแล้ว > 30%
+  await cleanupSttAlerts(ctx);
   await cleanupReportImages(ctx); // #report-problem: รูปหน้าจอเกิน 30 วัน
   // มิเตอร์ข้อมูลโทร: ดึงยอดจริงจาก Cloudflare (ถ้ามี token) แล้วตรวจเพดาน 80%/100%
   await refreshCloudflareMedia(env);

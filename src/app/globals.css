@@ -546,6 +546,14 @@ input[type=range] { padding: 0; min-height: 32px; }
 .voice-unheard { position: absolute; top: 2px; right: -6px; }
 .voice-text { font-size: 13px; }
 .voice-transcript { margin: 4px 0 0; overflow-wrap: anywhere; }
+/* #stt-correct: แก้คำถอดเสียง + ถามยินยอมเก็บคู่ */
+.voice-fix { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.voice-fix textarea { width: 100%; min-height: 56px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; resize: vertical; }
+.stt-consent { margin-top: 6px; font-size: 13px; }
+.stt-consent-body { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.stt-pair-cmp { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.stt-pair-cmp p { margin: 2px 0 0; overflow-wrap: anywhere; }
+@media (min-width: 720px) { .stt-pair-cmp { grid-template-columns: 1fr 1fr; } }
 .voice-retry { display: flex; align-items: center; gap: 6px; margin: 0 auto 6px; max-width: 860px; border: 1px dashed var(--danger); border-radius: 10px; background: transparent; color: var(--danger); padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
 
 /* ───── #esport-app-badge ───── */
@@ -972,6 +980,23 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .feedback-images { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .feedback-images img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
 
+/* #stt-correct-rate: กราฟ % ถูกแก้ (ลำดับสีหมวดคงที่ต่อภาษา · ผ่านตัวตรวจสี dataviz) */
+.stt-rate { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; }
+@media (prefers-color-scheme: dark) { .stt-rate { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; } }
+.stt-rate-chart { width: 100%; height: auto; display: block; }
+.stt-rate-chart text { fill: var(--muted); font-size: 12px; }
+/* จอแคบ: viewBox 640 ถูกย่อ ~0.45 เท่า → ขยายตัวอักษรให้อ่านได้ (~10px) + เว้นป้ายสัปดาห์ทีละอัน */
+@media (max-width: 600px) { .stt-rate-chart text { font-size: 22px; } .stt-rate-chart text.odd { display: none; } }
+.stt-rate-chart .grid { stroke: var(--line); stroke-width: 1; }
+.stt-rate-chart .pt:hover circle:last-of-type { r: 6; }
+.stt-rate-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.stt-rate-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.stt-rate-table { border-collapse: collapse; font-size: 13px; min-width: 560px; }
+.stt-rate-table th, .stt-rate-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.stt-rate-table th:nth-child(-n+2), .stt-rate-table td:nth-child(-n+2) { text-align: left; }
+/* #stt-correct-alert */
+.stt-alerts { border-left: 4px solid var(--danger); }
+.stt-alerts table { margin: 0; }
 /* #typing-status: "กำลังพิมพ์…/กำลังอัดเสียง…" สีเขียวชั่วคราว (หัวห้อง = บน navy · รายการแชท = บนพื้นการ์ด) */
 :root { --typing: #15803D; }
 @media (prefers-color-scheme: dark) { :root { --typing: #4ADE80; } }
