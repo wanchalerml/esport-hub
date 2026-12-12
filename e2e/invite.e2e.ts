@@ -6,6 +6,7 @@
  * - ลิงก์ของตัวเอง = แชร์ลิงก์ + ไปหน้าแชท · ลิงก์ใช้ไม่ได้ = ข้อความ + ไปหน้าแชท · โหมด Super Apps ก็ได้
  */
 import { expect, test, type Browser } from "@playwright/test";
+import { UA } from "./fixtures/ua";
 
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
@@ -108,5 +109,69 @@ test("โหมด Super Apps: ลิงก์เชิญยังไม่ล�
   const q = await start;
   expect(new URL(q.url()).searchParams.get("next")).toBe(`/f/${token}`);
   expect((await ctx.cookies(BASE)).find((c) => c.name === "__Host-eh_invite")?.value).toBe(token);
+  await ctx.close();
+});
+
+// #invite-to-superapp (Kelvin 16:30 12 ธ.ค. "เวลากดลิงก์เพิ่มเพื่อนให้เรียก chrome ในการเปิด")
+// เบราว์เซอร์ในแอป: ไม่พาไปล็อกอินเอง (Google ใช้ไม่ได้ในนั้น) · การ์ดเปิดนอกแอป · iPhone = Safari + Chrome + ภาพสอน · Android = Chrome (intent)
+async function inApp(browser: Browser, ua: string, token: string) {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 390, height: 844 }, userAgent: ua });
+  await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  await ctx.addInitScript(() => {
+    (window as unknown as { __arenaExtNav: (u: string) => void; __navTo: string[] }).__navTo = [];
+    (window as unknown as { __arenaExtNav: (u: string) => void }).__arenaExtNav = (u) => void (window as unknown as { __navTo: string[] }).__navTo.push(u);
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/chat/f/${token}`);
+  return { ctx, page };
+}
+
+test("ลิงก์เชิญในเบราว์เซอร์ของ LINE/Messenger iPhone → การ์ดเปิดใน Safari/Chrome + ภาพสอน · ไม่พาไปล็อกอินเอง · ไม่มีแถบซ้ำ", async ({ browser, browserName }) => {
+  const token = await ownerToken(browser);
+  for (const [name, ua] of [["line-ios", UA.lineIOS], ["messenger-ios", UA.messengerIOS]] as const) {
+    const { ctx, page } = await inApp(browser, ua, token);
+    const card = page.getByTestId("invite-open-outside");
+    await expect(card).toBeVisible();
+    await expect(page.getByTestId("invite-open-safari")).toHaveAttribute("href", `x-safari-${BASE}/chat/f/${token}`);
+    await expect(page.getByTestId("invite-open-chrome")).toHaveAttribute("href", `googlechromes://localhost:8790/chat/f/${token}`);
+    await expect(page.getByTestId("invite-guide")).toBeVisible();
+    await expect(page.getByTestId("invite-accept")).toBeVisible(); // ทางสำรอง (ลิงก์อีเมล)
+    expect(new URL(page.url()).pathname).toBe(`/chat/f/${token}`); // อยู่หน้าลิงก์เชิญ ไม่ถูกพาไปล็อกอิน
+    for (const id of ["invite-open-safari", "invite-open-chrome"]) {
+      const b = (await page.getByTestId(id).boundingBox())!;
+      expect(b.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.waitForTimeout(1700); // แถบของทั้งเว็บขึ้นที่ ~1.5 วิ (InAppBanner) — หน้านี้ต้องไม่ขึ้นซ้ำ
+    await expect(page.locator('[data-testid="inapp-banner"], [data-testid="inapp-float"]')).toHaveCount(0);
+    await page_ok(page);
+    if (browserName === "chromium") await page.screenshot({ path: `docs/review/invite-superapp/${name}-390.png` });
+    await ctx.close();
+  }
+});
+
+test("ลิงก์เชิญในเบราว์เซอร์ของ Messenger/TikTok Android → ปุ่มเปิดใน Chrome (intent + fallback)", async ({ browser, browserName }) => {
+  const token = await ownerToken(browser);
+  for (const [name, ua] of [["messenger-android", UA.messengerAndroid], ["tiktok-android", UA.tiktokAndroid]] as const) {
+    const { ctx, page } = await inApp(browser, ua, token);
+    const href = `${BASE}/chat/f/${token}`;
+    await expect(page.getByTestId("invite-open-chrome")).toHaveAttribute("href", `intent://localhost:8790/chat/f/${token}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(href)};end`);
+    await expect(page.getByTestId("invite-open-safari")).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe(`/chat/f/${token}`);
+    if (browserName === "chromium") await page.screenshot({ path: `docs/review/invite-superapp/${name}-390.png` });
+    await ctx.close();
+  }
+});
+
+test("ตัวอย่างลิงก์ตอนแชร์ (OG) = Arena + ชื่อคนชวน · บอตพรีวิวไม่ถูกพาออก", async ({ browser }) => {
+  const token = await ownerToken(browser);
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, userAgent: UA.fbBot });
+  await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  const html = await (await ctx.request.get(`${BASE}/chat/f/${token}`, { headers: { "user-agent": UA.fbBot } })).text();
+  const meta = (p: string) => new RegExp(`<meta property="${p}" content="([^"]*)"`).exec(html)?.[1];
+  expect(meta("og:site_name")).toBe("Arena");
+  expect(meta("og:title")).toMatch(/Arena$/);
+  expect(meta("og:title")).not.toBe("Arena"); // มีชื่อคนชวน
+  expect(meta("og:url")).toMatch(new RegExp(`/chat/f/${token}$`));
+  expect(meta("og:image")).toMatch(/^https?:\/\/.+\/chat\/icons\/og\.png/) // e2e SITE_URL = http://localhost · prod = FRIEND_LINK_ORIGIN (https);
   await ctx.close();
 });

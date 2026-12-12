@@ -6,6 +6,7 @@ import { useHub } from "@/lib/use-hub";
 import { emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
 import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
+import { canGrabScreen, grabScreen } from "@/lib/screen-grab";
 import { ComposerBar, enterToSend, useComposerCan, type PlusKey, type PlusRow } from "@/components/ComposerBar";
 import { VoiceRecorder, type VoiceClip } from "@/app/c/[room]/Voice";
 import { ackMediaNotice, kindOf, shrinkImage, uploadMedia, type Uploaded } from "./media";
@@ -233,8 +234,28 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     if (ms === null) return setMediaErr("file_unreadable");
     await askVoice(f, ms);
   }
+  /** #ai-ask-screenshot: คอม = เลือกจอแล้วจับ 1 เฟรม · มือถือ = เลือกภาพหน้าจอจากคลังรูป → แนบด้วยระบบรูปเดิม + ใส่คำถามตั้งต้น */
+  const [shotHint, setShotHint] = useState(false);
+  async function askScreenshot() {
+    setMediaErr(null);
+    if (!text.trim()) setText(u.sup.shot.ask);
+    if (!canGrabScreen()) {
+      setShotHint(true);
+      pick.current.photo?.click();
+      return;
+    }
+    let f: File;
+    try {
+      f = await grabScreen();
+    } catch {
+      return; // ผู้ใช้ยกเลิกหน้าต่างเลือกจอ = ไม่ทำอะไร
+    }
+    await attach(f);
+  }
   function onRow(key: PlusKey) {
-    if (key === "camera") pick.current.camera?.click();
+    if (key !== "screenshot") setShotHint(false);
+    if (key === "screenshot") void askScreenshot();
+    else if (key === "camera") pick.current.camera?.click();
     else if (key === "library") pick.current.photo?.click();
     else if (key === "file") pick.current.file?.click();
     else if (key === "audio") pick.current.audio?.click();
@@ -244,6 +265,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     { key: "library", icon: "image-plus", label: u.plusRows.photos, disabled: mediaBusy },
     { key: "camera", icon: ATTACH_ICON, label: u.plusRows.camera, disabled: mediaBusy, hidden: !can.camera },
     { key: "audio", icon: "file-audio", label: u.plusRows.audio, disabled: mediaBusy || busy },
+    { key: "screenshot", icon: "monitor-up", label: u.sup.shot.row, disabled: mediaBusy },
   ];
 
   async function human() {
@@ -334,6 +356,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
           </p>
         )}
         {recErr && <p className="err" data-testid="voice-error" role="alert">{recErr}</p>}
+        {shotHint && !pending && <p className="help" data-testid="shot-hint">{u.sup.shot.pickHint}</p>}
       </div>
       <div className="composer">
         {(pending || mediaBusy) && (
