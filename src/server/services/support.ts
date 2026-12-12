@@ -539,6 +539,14 @@ export async function requestHuman(ctx: Ctx, lang = "th") {
   return { ok: true, message: publicMsg(m) };
 }
 
+/** ตัดข้อมูลส่วนตัวก่อนเข้าคิวรีวิว (PDPA): อีเมล · ลิงก์ · เลขยาว (โทร/บัตร/บัญชี) */
+export function scrubPii(t: string): string {
+  return t
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]")
+    .replace(/https?:\/\/\S+/gi, "[link]")
+    .replace(/\+?\d(?:[\s-]?\d){6,}/g, "[num]");
+}
+
 export async function rateMessage(ctx: Ctx, id: string, rating: number) {
   const uid = await requireActive(ctx);
   if (rating !== 1 && rating !== -1) throw new AppError("bad_rating");
@@ -547,6 +555,26 @@ export async function rateMessage(ctx: Ctx, id: string, rating: number) {
     .bind(rating, id, uid)
     .run();
   if (!r.meta.changes) throw notFound();
+  if (rating === 1) {
+    await ctx.db.prepare("DELETE FROM support_downvotes WHERE message_id = ?").bind(id).run();
+    return { ok: true };
+  }
+  // 👎 → เข้าคิวแอดมิน (คำถามที่ผู้ใช้ถามก่อนคำตอบนี้ + คำตอบ · ตัดข้อมูลส่วนตัว)
+  const m = await ctx.db
+    .prepare(
+      `SELECT a.content AS answer, a.created_at,
+         (SELECT q.content FROM support_messages q WHERE q.thread_id = a.thread_id AND q.role = 'user' AND q.created_at <= a.created_at ORDER BY q.created_at DESC LIMIT 1) AS question
+       FROM support_messages a WHERE a.id = ?`,
+    )
+    .bind(id)
+    .first<{ answer: string; question: string | null }>();
+  if (m?.question) {
+    const lang = (await ctx.db.prepare("SELECT coalesce(ui_locale, locale) AS l FROM profiles WHERE id = ?").bind(uid).first<{ l: string | null }>().catch(() => null))?.l ?? null;
+    await ctx.db
+      .prepare("INSERT OR IGNORE INTO support_downvotes (id, message_id, question, answer, lang, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), id, scrubPii(m.question).slice(0, 300), scrubPii(m.answer).slice(0, 1000), lang, ctx.now())
+      .run();
+  }
   return { ok: true };
 }
 
@@ -567,6 +595,7 @@ export async function adminSupportOverview(ctx: Ctx) {
   ).results;
   const kb = await allKb(ctx.db);
   const unanswered = (await ctx.db.prepare("SELECT id, question, lang, count, last_at FROM support_unanswered ORDER BY count DESC, last_at DESC LIMIT 50").all()).results;
+  const downvoted = (await ctx.db.prepare("SELECT id, question, answer, lang, created_at FROM support_downvotes ORDER BY created_at DESC LIMIT 50").all()).results;
   const ratings = await ctx.db.prepare("SELECT SUM(rating = 1) AS up, SUM(rating = -1) AS down FROM support_messages WHERE role = 'ai'").first<{ up: number | null; down: number | null }>();
   return {
     config: { switchOn: cfg.switchOn, hasKey: !!ctx.env.ANTHROPIC_API_KEY, monthlyUsd: cfg.monthlyUsd, cutUsd: cfg.monthlyUsd * CUT_RATIO, userDaily: cfg.userDaily, retentionDays: cfg.retentionDays, searchOn: cfg.searchOn, searchMonthlyUsd: cfg.searchMonthlyUsd, searchDaily: cfg.searchDaily },
@@ -584,6 +613,7 @@ export async function adminSupportOverview(ctx: Ctx) {
     threads,
     kb,
     unanswered,
+    downvoted,
     ratings: { up: ratings?.up ?? 0, down: ratings?.down ?? 0 },
     persona: await getPersona(ctx.db),
   };
@@ -619,7 +649,7 @@ export async function adminSetStatus(ctx: Ctx, threadId: string, status: string)
 }
 
 /** "ให้ AI จำคำตอบนี้" + เพิ่ม/แก้ข้อในคลัง (แอดมินเท่านั้น) */
-export async function adminSaveKb(ctx: Ctx, input: { id?: string; lang?: string; question?: string; answer?: string; link?: string | null; unanswered_id?: string }) {
+export async function adminSaveKb(ctx: Ctx, input: { id?: string; lang?: string; question?: string; answer?: string; link?: string | null; unanswered_id?: string; downvote_id?: string }) {
   const admin = await requireAppAdmin(ctx);
   const q = String(input.question ?? "").trim().slice(0, 500);
   const a = String(input.answer ?? "").trim().slice(0, 2000);
@@ -636,7 +666,14 @@ export async function adminSaveKb(ctx: Ctx, input: { id?: string; lang?: string;
   const id = crypto.randomUUID();
   await ctx.db.prepare("INSERT INTO support_kb (id, lang, question, answer, link, created_by, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(id, lang, q, a, link, admin, now, now).run();
   if (input.unanswered_id) await ctx.db.prepare("DELETE FROM support_unanswered WHERE id = ?").bind(input.unanswered_id).run();
+  if (input.downvote_id) await ctx.db.prepare("DELETE FROM support_downvotes WHERE id = ?").bind(input.downvote_id).run();
   return { ok: true, id };
+}
+/** #ai-feedback-queue: "ปิด" = เอารายการ 👎 ออกจากคิว (ลบทิ้ง ไม่เก็บต่อ) */
+export async function adminDismissDownvote(ctx: Ctx, id: string) {
+  await requireAppAdmin(ctx);
+  await ctx.db.prepare("DELETE FROM support_downvotes WHERE id = ?").bind(id).run();
+  return { ok: true };
 }
 export async function adminDeleteKb(ctx: Ctx, id: string) {
   await requireAppAdmin(ctx);
@@ -665,6 +702,7 @@ export async function cleanupSupport(ctx: Ctx) {
     ctx.db.prepare("DELETE FROM support_threads WHERE last_at < ? AND NOT EXISTS (SELECT 1 FROM support_messages m WHERE m.thread_id = support_threads.id)").bind(cutoff),
     ctx.db.prepare("DELETE FROM ai_admin_user_daily WHERE day < ?").bind(dayKey(ctx.now() - 7 * 86_400_000)),
     ctx.db.prepare("DELETE FROM support_unanswered WHERE last_at < ?").bind(cutoff),
+    ctx.db.prepare("DELETE FROM support_downvotes WHERE created_at < ?").bind(cutoff),
   ]);
   await cleanupMedia(ctx.db, cutoff);
 }

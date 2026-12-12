@@ -721,6 +721,8 @@ export const u: UI = {
       "delete": "삭제",
       "edit": "수정",
       "unanswered": "AI가 답하지 못한 질문",
+      "downvoted": "사용자가 👎를 누른 답변 (맞지 않음)",
+      "dismiss": "닫기",
       "spend": "이번 달 사용액",
       "cap": "한도 (90%에서 중단)",
       "perReq": "질문당",
