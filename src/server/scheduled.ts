@@ -10,6 +10,7 @@ import { cleanupNonces } from "./services/guild";
 import { cleanupSignupIps } from "./safety/signup-cap";
 import { cleanupSupport } from "./services/support";
 import { purgeExpiredPairs } from "./services/stt-pairs";
+import { purgeLabDrafts } from "./services/stt-lab";
 import { cleanupClientErrors } from "./services/client-errors";
 import { cleanupAlerts } from "./services/client-error-alert";
 import { cleanupReportImages } from "./services/report-problem";
@@ -30,6 +31,7 @@ export async function runScheduled(env: Env): Promise<{ purged: number; games: I
   await cleanupNonces(ctx);
   await cleanupSignupIps(ctx);
   await cleanupSupport(ctx); // แชทแอดมิน AI เกินระยะเก็บ (#esport-ai-admin)
+  await purgeLabDrafts(ctx); // ร่างหน้าอัดลาวที่ไม่ยืนยันใน 1 วัน (#lao-record-verify)
   await purgeExpiredPairs(ctx); // คู่เสียง/คำถอดครบอายุเก็บ (#stt-correct · R2 binding ไม่ใช่ subrequest ภายนอก)
   await cleanupClientErrors(ctx); // #client-error-log: เกิน 30 วัน
   await cleanupAlerts(ctx); // #error-alert

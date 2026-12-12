@@ -185,6 +185,9 @@ export default async function setup() {
   const stcSrv = await api(stc, "/chat/api/servers", { name: "STC", country_zone: "la", is_discoverable: false });
   const sttRoom = `channel:${(await api(stc, `/chat/api/servers/${stcSrv.id}/channels`, null, "GET"))[0].id}`;
   await stc.context().storageState({ path: `${STATE}/stc.json` });
+  // #lao-record-verify: ผู้อ่านสคริปต์ลาว (ผู้ใหญ่) แยกบัญชี ไม่ชนการยินยอม/ถอนของ stc
+  const lab = await signup(b, "e2e_lab", "LAB");
+  await lab.context().storageState({ path: `${STATE}/lab.json` });
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;

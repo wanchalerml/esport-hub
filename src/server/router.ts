@@ -64,6 +64,7 @@ import * as Report from "./services/report-problem";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
+import * as SttLab from "./services/stt-lab";
 import * as SttPairs from "./services/stt-pairs";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 import { BASE_PATH, withBase } from "@/lib/base-path";
@@ -402,6 +403,18 @@ on("GET", "/api/admin/stt-pairs", async (st, req) => json(await SttPairs.listPai
 on("GET", "/api/admin/stt-pairs/export", async (st, req) => json(await SttPairs.exportApproved(st.ctx, new URL(req.url).searchParams.get("lang"))));
 on("GET", "/api/admin/stt-pairs/:id/audio", async (st, _req, p) => SttPairs.readPairAudio(st.ctx, p.id));
 on("POST", "/api/admin/stt-pairs/:id/review", async (st, req, p) => json(await SttPairs.reviewPair(st.ctx, p.id, String((await body<{ verdict?: string }>(req)).verdict ?? ""))));
+// #lao-record-verify: หน้าอัดเสียงลาว (ลิงก์เชิญ · ผู้ใหญ่ที่ยินยอม · สวิตช์เดียวกับเก็บคู่)
+on("GET", "/api/voice-lab/:token", async (st, _req, p) => json(await SttLab.labStatus(st.ctx, p.token)));
+on("POST", "/api/voice-lab/:token/take", async (st, req, p) => {
+  const q = new URL(req.url).searchParams;
+  if (Number(req.headers.get("Content-Length") ?? "0") > 10 * 1024 * 1024) throw new AppError("file_too_large", 413);
+  return json(await SttLab.labTake(st.ctx, p.token, { scriptId: q.get("script") ?? "", durMs: Number(q.get("dur")), mime: req.headers.get("Content-Type") ?? "", audio: await req.arrayBuffer() }));
+});
+on("POST", "/api/voice-lab/:token/confirm", async (st, req, p) => json(await SttLab.labConfirm(st.ctx, p.token, await body(req))));
+on("DELETE", "/api/voice-lab/:token/draft/:id", async (st, _req, p) => json(await SttLab.labDiscard(st.ctx, p.token, p.id)));
+on("GET", "/api/admin/voice-lab/invites", async (st) => json(await SttLab.listInvites(st.ctx)));
+on("POST", "/api/admin/voice-lab/invites", async (st, req) => json(await SttLab.createInvite(st.ctx, await body(req))));
+on("DELETE", "/api/admin/voice-lab/invites/:id", async (st, _req, p) => json(await SttLab.revokeInvite(st.ctx, p.id)));
 on("DELETE", "/api/admin/stt-pairs/:id", async (st, _req, p) => json(await SttPairs.deletePair(st.ctx, p.id)));
 on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
   const uid = requireUser(st.ctx);

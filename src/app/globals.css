@@ -969,3 +969,12 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .feedback-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .feedback-images { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .feedback-images img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
+/* #lao-record-verify: หน้าอัดเสียงลาว */
+.lab-progress { position: relative; height: 22px; border-radius: 11px; background: var(--card-2); border: 1px solid var(--line); overflow: hidden; }
+.lab-progress i { position: absolute; inset: 0 auto 0 0; background: var(--accent, #2bb673); opacity: .35; }
+.lab-progress span { position: relative; display: block; text-align: center; font-size: 12px; line-height: 20px; }
+.lab-ref { font-size: 22px; line-height: 1.5; margin: 0; overflow-wrap: anywhere; }
+.lab-heard { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
+.lab-rec { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lab textarea { width: 100%; font-size: 18px; }

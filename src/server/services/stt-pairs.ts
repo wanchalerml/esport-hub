@@ -49,6 +49,7 @@ export async function setPairConsent(ctx: Ctx, input: { on?: boolean; consent_ve
   const uid = await requireActive(ctx);
   if (input.on !== true) {
     const deleted = await deleteWhere(ctx, "user_id = ?", uid);
+    if (ctx.env.VOICE_REC) await deleteDrafts(ctx, "user_id = ?", uid); // #lao-record-verify: ร่างที่ยังไม่ยืนยันด้วย
     await run(ctx.db, "DELETE FROM stt_pair_consent WHERE user_id = ?", uid);
     await audit(ctx, "stt_pair_withdraw", { deleted });
     return { ok: true, deleted };
@@ -120,18 +121,20 @@ export async function storePair(
   return { stored: true };
 }
 
-type PairRow = { id: string; lang: string | null; mime: string; bytes: number; dur_ms: number; orig: string; fixed: string; review: string; created_at: number; updated_at: number };
+type PairRow = { id: string; lang: string | null; mime: string; bytes: number; dur_ms: number; orig: string; fixed: string; review: string; source: string; script_id: string | null; created_at: number; updated_at: number };
+/** #lao-record-verify: คู่จากหน้าอัดที่ถูกสุ่มให้แอดมินตรวจ (เข้าชุดทดสอบแล้ว · ตรวจแล้วไม่ใช้ = rejected ออกจากชุด) */
+const SPOT_WHERE = "source = 'lab' AND spot = 1 AND reviewed_at IS NULL AND review = 'approved'";
 
-/** แอดมิน: รายการคู่ (ไม่แสดงตัวตนผู้อัด) */
+/** แอดมิน: รายการคู่ (ไม่แสดงตัวตนผู้อัด) · review = pending/approved/rejected/spot */
 export async function listPairs(ctx: Ctx, review: string | null) {
   await requireAppAdmin(ctx);
-  const r = review && ["pending", "approved", "rejected"].includes(review) ? review : "pending";
+  const r = review && ["pending", "approved", "rejected", "spot"].includes(review) ? review : "pending";
   const rows = await all<PairRow>(
     ctx.db,
-    "SELECT id, lang, mime, bytes, dur_ms, orig, fixed, review, created_at, updated_at FROM stt_pairs WHERE review = ? ORDER BY updated_at DESC LIMIT 200",
-    r,
+    `SELECT id, lang, mime, bytes, dur_ms, orig, fixed, review, source, script_id, created_at, updated_at FROM stt_pairs WHERE ${r === "spot" ? SPOT_WHERE : "review = ?"} ORDER BY updated_at DESC LIMIT 200`,
+    ...(r === "spot" ? [] : [r]),
   );
-  const counts = await all<{ review: string; n: number }>(ctx.db, "SELECT review, count(*) AS n FROM stt_pairs GROUP BY review");
+  const counts = await all<{ review: string; n: number }>(ctx.db, `SELECT review, count(*) AS n FROM stt_pairs GROUP BY review UNION ALL SELECT 'spot', count(*) FROM stt_pairs WHERE ${SPOT_WHERE}`);
   return { review: r, pairs: rows, counts: Object.fromEntries(counts.map((c) => [c.review, c.n])) as Record<string, number> };
 }
 
@@ -187,9 +190,9 @@ export async function vocabFor(db: D1Database, lang: string | null): Promise<str
 /** แอดมิน: ส่งออกคู่ที่ตรวจแล้วเป็นชุดทดสอบ (eval/stt) · เสียงดึงผ่าน audio_path (ต้องล็อกอินแอดมิน) */
 export async function exportApproved(ctx: Ctx, lang: string | null) {
   await requireAppAdmin(ctx);
-  const rows = await all<{ id: string; lang: string | null; mime: string; dur_ms: number; orig: string; fixed: string }>(
+  const rows = await all<{ id: string; lang: string | null; mime: string; dur_ms: number; orig: string; fixed: string; source: string; script_id: string | null }>(
     ctx.db,
-    `SELECT id, lang, mime, dur_ms, orig, fixed FROM stt_pairs WHERE review = 'approved' ${lang ? "AND lang = ?" : ""} ORDER BY created_at LIMIT 2000`,
+    `SELECT id, lang, mime, dur_ms, orig, fixed, source, script_id FROM stt_pairs WHERE review = 'approved' ${lang ? "AND lang = ?" : ""} ORDER BY created_at LIMIT 2000`,
     ...(lang ? [lang] : []),
   );
   await audit(ctx, "stt_pair_export", { lang, rows: rows.length });
@@ -232,9 +235,21 @@ async function deleteWhere(ctx: Ctx, where: string, ...params: unknown[]): Promi
   return total;
 }
 
-/** ลบบัญชี: ลบไฟล์ใน R2 ก่อน (แถวหายตาม ON DELETE CASCADE แต่ไฟล์ไม่หายเอง) */
+/** #lao-record-verify: ลบร่างหน้าอัด (R2 ก่อน D1) */
+export async function deleteDrafts(ctx: Ctx, where: string, ...params: unknown[]): Promise<number> {
+  const rows = await all<{ id: string; r2_key: string }>(ctx.db, `SELECT id, r2_key FROM stt_lab_drafts WHERE ${where} LIMIT 500`, ...params);
+  if (!rows.length) return 0;
+  const b = ctx.env.VOICE_REC;
+  if (!b) throw new AppError("voice_rec_unavailable", 503);
+  await b.delete(rows.map((r) => r.r2_key));
+  await ctx.db.batch(rows.map((r) => ctx.db.prepare("DELETE FROM stt_lab_drafts WHERE id = ?").bind(r.id)));
+  return rows.length;
+}
+
+/** ลบบัญชี: ลบไฟล์ใน R2 ก่อน (แถวหายตาม ON DELETE CASCADE แต่ไฟล์ไม่หายเอง) · รวมร่างหน้าอัด */
 export async function deleteUserPairs(ctx: Ctx, userId: string): Promise<number> {
   if (!ctx.env.VOICE_REC) return 0;
+  await deleteDrafts(ctx, "user_id = ?", userId);
   return deleteWhere(ctx, "user_id = ?", userId);
 }
 
