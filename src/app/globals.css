@@ -979,6 +979,15 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .feedback-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .feedback-images { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .feedback-images img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+/* #call-ui-polish: แถบสถานะโทร 1 บรรทัด (แตะ = เต็ม) · ปุ่มไมค์/กล้องบอกสถานะด้วยไอคอน + สี */
+.call-status-line { all: unset; display: block; max-width: calc(100vw - 32px); margin-inline: auto; min-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.call-status-line:disabled { cursor: default; }
+.call-status-line:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
+.call-status.full .call-status-line { white-space: normal; }
+.call-status .call-quality { margin-left: 6px; vertical-align: middle; }
+.call-btn.live { background: rgba(34, 211, 238, .28); box-shadow: inset 0 0 0 2px rgba(34, 211, 238, .8); }
+.ibtn.call-off { background: #fff; color: #0b0d12; }
+.ibtn.call-live { box-shadow: inset 0 0 0 2px rgba(34, 211, 238, .8); }
 
 /* #typing-status: "กำลังพิมพ์…/กำลังอัดเสียง…" สีเขียวชั่วคราว (หัวห้อง = บน navy · รายการแชท = บนพื้นการ์ด) */
 :root { --typing: #15803D; }

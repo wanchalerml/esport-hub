@@ -347,14 +347,15 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
             <SpeakerButton u={u} variant="icon" />
             <IconButton
               name={muted ? "mic-off" : "mic"}
-              label={muted ? u.unmute : u.mute}
+              label={muted ? u.micState.off : u.micState.on}
+              className={muted ? "call-off" : undefined}
               aria-pressed={muted}
               onClick={() => {
                 for (const v of localTracks.current.values()) if (v.kind === "audio") v.track.enabled = muted;
                 setMuted(!muted);
               }}
             />
-            <IconButton name={cam ? VIDEO_ICON : "video-off"} label={cam ? u.camOff : u.camOn} aria-pressed={cam} data-testid="call-cam" onClick={() => void toggleCam()} />
+            <IconButton name={cam ? VIDEO_ICON : "video-off"} label={cam ? u.camState.on : u.camState.off} className={cam ? "call-live" : undefined} aria-pressed={cam} data-testid="call-cam" onClick={() => void toggleCam()} />
             {cam && multiCam && <IconButton name="camera" label={u.camFlip} data-testid="call-flip" onClick={() => void flipCam()} />}
             {/* มือถือที่แชร์จอไม่ได้: ปุ่มยังอยู่ กดแล้วบอกชัด (ไม่ซ่อนเงียบ) */}
             <IconButton
