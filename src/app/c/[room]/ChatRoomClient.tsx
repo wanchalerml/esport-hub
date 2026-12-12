@@ -1054,7 +1054,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
               plusLabel={u.plusMenu}
               plusTitle={u.plusTitle}
               rows={PLUS_ROWS}
-              onRow={doAction}
+              onRow={(k) => k !== "screenshot" && doAction(k)}
               rowTitle={(r) => ((r.key === "file" || r.key === "audio") && !info.files.allowed ? u.filesDisabledHere : undefined)}
               onPlusToggle={() => setAttachMenu(false)}
               quick={quick.map((a) => ({ key: a, ...QUICK[a], haspopup: a === "camera" }))}

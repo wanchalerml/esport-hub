@@ -614,6 +614,7 @@ export const u: UI = {
     }
   },
   sup: {
+    shot: { row: "Ask about a screenshot", ask: "Please look at this screenshot: explain what it shows, and if there is a problem or error, tell me how to fix it step by step.", pickHint: "Pick a screenshot from your photos · none yet? Press power + volume down to take one first" },
     "title": "AI assistant",
     "sub": "Ask about the app or anything else · instant replies · reach a human admin any time",
     "pinned": "Ask your AI assistant anything, 24/7",
