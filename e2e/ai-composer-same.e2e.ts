@@ -57,7 +57,7 @@ test("ห้อง AI: แผ่น + = เอกสาร/รูป/กล้�
   await expect(page.locator(".composer .mic-btn")).toHaveCount(0);
   await ta.fill("");
   await page.getByTestId("plus-btn").click();
-  expect(await rows(page)).toEqual(["plus-file", "plus-library", "plus-camera", "plus-audio"]);
+  expect(await rows(page)).toEqual(["plus-file", "plus-library", "plus-camera", "plus-audio", "plus-screenshot"]);
   await expect(page.getByTestId("media-left")).toContainText("รูป");
   // แผ่นไม่ถูกแถบล่างของแอปบัง: ทุกแถวกดได้จริง (จุดกลางแถวคือแถวนั้นเอง)
   for (const id of await rows(page)) {
