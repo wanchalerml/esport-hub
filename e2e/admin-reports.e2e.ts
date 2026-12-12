@@ -17,6 +17,7 @@ test("แจ้งปัญหา → แอดมินเห็น + เปล
   const p = await c.newPage();
   await p.goto(`${BASE}/chat/settings/report`);
   const form = p.getByTestId("report-problem");
+  await expect(form.locator(".report-auto span").nth(2)).toHaveText(/\d/); // โหลด error ล่าสุดแล้ว = hydrate เสร็จ (กรอกก่อนนี้ค่าหาย)
   await form.locator("textarea").fill(msg);
   await form.getByTestId("report-images").setInputFiles([{ name: "a.png", mimeType: "image/png", buffer: await p.screenshot({ type: "png" }) }]);
   await expect(form.locator(".report-thumb")).toHaveCount(1);
