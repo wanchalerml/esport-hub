@@ -610,6 +610,7 @@ export const u: UI = {
     }
   },
   sup: {
+    shot: { row: "Hỏi từ ảnh chụp màn hình", ask: "Hãy xem ảnh chụp màn hình này: giải thích nội dung, và nếu có lỗi hoặc sự cố, hướng dẫn tôi cách khắc phục từng bước.", pickHint: "Chọn ảnh chụp màn hình từ thư viện ảnh · chưa có? Nhấn nút nguồn + giảm âm lượng để chụp trước" },
     "title": "Trợ lý AI",
     "sub": "Hỏi về app hay bất cứ điều gì · trả lời ngay · liên hệ admin bất cứ lúc nào",
     "pinned": "Hỏi trợ lý AI bất cứ điều gì, 24/7",
