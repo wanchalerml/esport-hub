@@ -404,6 +404,9 @@ export const u: UI = {
   isFriend: "You're friends",
   pendingIn: "Sent you a request",
   linkInviteTitle: "invited you to be friends on AaiixZ Arena",
+  // #invite-to-superapp: ตัวอย่างลิงก์ตอนแชร์ (OG) + ปุ่มเปิดนอกเบราว์เซอร์ในแอป (หน้าลิงก์เชิญ)
+  inviteOg: { title: "{name} invited you to be friends on Arena", desc: "Tap the link to add a friend and chat on Arena" },
+  openOutside: { title: "Open in your browser to add this friend", body: "This app opens links in its own browser, which can't sign in — open in Safari or Chrome", safari: "Open in Safari", chrome: "Open in Chrome", step1: "If the button doesn't work: tap ⋯ or ↗ in the corner", step2: "then choose \"Open in Safari\" / \"Open in browser\"", guide: "How to open in your browser" },
   loginToAdd: "Log in to add friend",
   acceptInvite: "Accept",
   acceptInviteHint: "Tap Accept, then log in or sign up — you become friends right away",
