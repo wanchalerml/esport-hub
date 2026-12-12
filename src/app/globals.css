@@ -961,3 +961,9 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .feedback-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .feedback-images { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .feedback-images img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
+/* #typing-status: "กำลังพิมพ์…/กำลังอัดเสียง…" สีเขียวชั่วคราว (หัวห้อง = บน navy · รายการแชท = บนพื้นการ์ด) */
+:root { --typing: #15803D; }
+@media (prefers-color-scheme: dark) { :root { --typing: #4ADE80; } }
+.preview.typing-now { color: var(--typing); font-weight: 600; }
+.app-top .peer-status.typing-now { color: #4ADE80; font-weight: 600; }

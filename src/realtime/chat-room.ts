@@ -20,7 +20,7 @@ import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang,
 import { hasPushDevice } from "@/server/services/presence";
 import { receiptsOn } from "@/server/services/chats";
 import { timeDb } from "@/server/timing";
-import { notifyUsers, notifyUsersEach, visibleTabs } from "@/server/hub";
+import { MAX_FANOUT, notifyUsers, notifyUsersEach, pulseUsers, visibleTabs } from "@/server/hub";
 import { blockedHost, loadSafetyLists, maskProfanity } from "@/server/safety/filter";
 import {
   ATTACHMENT_MIME,
@@ -61,6 +61,8 @@ const RATE_BPS = { audio: 40_000, video: 600_000, screen: 1_400_000 } as const;
 const STATS_OVERHEAD = 1.25;
 const STATS_GRACE_MS = 60_000; // รายงานรอบสุดท้ายหลังวางสาย/ออกห้องได้ภายใน 60 วิ
 
+/** #typing-status: ส่งสถานะพิมพ์ไปรายการแชท (UserHub) ไม่เกิน 1 ครั้ง/คน/ช่วงนี้ — client ส่งทุก 3 วิ รายการแชทแสดง 5 วิ */
+const TYPING_HUB_MS = 4000;
 const MAX_CONTENT = 4000;
 const MAX_ATTACHMENTS = 10;
 const HISTORY_PAGE = 50;
@@ -246,8 +248,13 @@ export class ChatRoom extends DurableObject<Env> {
         case "vis":
           ws.serializeAttachment({ ...st, away: !!msg.hidden, at: Date.now() });
           return;
-        case "typing":
-          return this.broadcast({ t: "typing", user_id: st.userId }, ws);
+        case "typing": {
+          // #typing-status: ปิด "แสดงสถานะออนไลน์" = ไม่บอกใครว่ากำลังพิมพ์/อัดเสียง · ไม่บันทึกลง D1
+          if (st.hidden) return;
+          const kind = msg.kind === "voice" ? "voice" : undefined;
+          this.broadcast({ t: "typing", user_id: st.userId, ...(kind ? { kind } : {}) }, ws);
+          return this.typingToHubs(st.userId, kind);
+        }
         case "history":
           return this.send(ws, { t: "history", messages: this.history(msg.before ?? null) });
         case "read": {
@@ -938,6 +945,38 @@ export class ChatRoom extends DurableObject<Env> {
     this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('hub_seen', ?)", JSON.stringify(next));
     // DM 1:1: อีกฝ่ายเปิดแอปอยู่ = "ถึงแล้ว" ทันที (ติ๊กสองอันสีเทา · #arena-wa-mode ข้อ 2)
     if (kind === "dm" && ids.length === 1 && (seen.get(ids[0]) ?? 0) > 0) this.broadcast({ t: "delivered", user_id: ids[0], at });
+  }
+
+  /**
+   * #typing-status: บอกรายการแชทของสมาชิก DM/กลุ่ม (ผ่าน UserHub แบบไม่เก็บ event) ว่ามีคนกำลังพิมพ์/อัดเสียง
+   * - เฉพาะห้อง dm: (ห้องเซิร์ฟเวอร์ไม่ส่ง = ประหยัดโควตา DO) · ต่อคนไม่เกิน 1 ครั้ง/TYPING_HUB_MS
+   * - ผู้รับ = สมาชิกที่ไม่บล็อกกับผู้พิมพ์ (จำไว้ในหน่วยความจำ 60 วิ) · คนที่เปิดห้องนี้อยู่ได้ทาง WebSocket ห้องแล้ว ข้าม
+   */
+  private typingSent = new Map<string, number>();
+  private typingPeers = new Map<string, { ids: string[]; name: string | null; until: number }>();
+  private async typingToHubs(userId: string, kind?: "voice") {
+    const room = this.room;
+    if (!room?.startsWith("dm:") || !this.env.USER_HUB) return;
+    const now = Date.now();
+    const key = `${userId}:${kind ?? "text"}`;
+    if (now - (this.typingSent.get(key) ?? 0) < TYPING_HUB_MS) return;
+    this.typingSent.set(key, now);
+    let peers = this.typingPeers.get(userId);
+    if (!peers || peers.until < now) {
+      const rows = await this.env.DB.prepare(
+        `SELECT d.user_id AS id FROM dm_members d WHERE d.thread_id = ?1 AND d.user_id <> ?2
+           AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = d.user_id AND b.blocked_id = ?2) OR (b.blocker_id = ?2 AND b.blocked_id = d.user_id))
+         LIMIT ${MAX_FANOUT}`,
+      )
+        .bind(room.slice(3), userId)
+        .all<{ id: string }>();
+      const a = await this.env.DB.prepare("SELECT coalesce(display_name, username) AS name FROM profiles WHERE id = ?").bind(userId).first<{ name: string | null }>();
+      peers = { ids: rows.results.map((r) => r.id), name: a?.name ?? null, until: now + 60_000 };
+      this.typingPeers.set(userId, peers);
+    }
+    const here = new Set(this.ctx.getWebSockets().map((w) => (w.deserializeAttachment() as SocketState | null)?.userId));
+    const ids = peers.ids.filter((id) => !here.has(id));
+    if (ids.length) await pulseUsers(this.env, ids, { t: "typing", room, user: userId, name: peers.name, ...(kind ? { kind } : {}) });
   }
 
   /** คู่สนทนาของ DM 1:1 (null = ไม่ใช่ DM 1:1) */

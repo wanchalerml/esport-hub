@@ -171,6 +171,7 @@ export const u: UI = {
   last14: "History",
   online: "online",
   typing: "typing…",
+  recordingVoice: "recording audio…",
   you: "You",
   error: "Something went wrong",
   callAudio: "Voice call",

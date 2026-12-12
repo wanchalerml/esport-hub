@@ -173,6 +173,7 @@ export const u: UI = {
   last14: "기록",
   online: "온라인",
   typing: "입력 중…",
+  recordingVoice: "음성 녹음 중…",
   you: "나",
   error: "문제가 발생했어요",
   callAudio: "음성 통화",

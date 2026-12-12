@@ -171,6 +171,7 @@ export const u: UI = {
   last14: "Lịch sử",
   online: "trực tuyến",
   typing: "đang nhập…",
+  recordingVoice: "đang ghi âm…",
   you: "Bạn",
   error: "Đã xảy ra lỗi",
   callAudio: "Gọi thoại",
