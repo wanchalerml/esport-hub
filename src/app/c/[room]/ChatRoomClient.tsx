@@ -10,6 +10,7 @@ import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
+import { shrinkImage } from "@/lib/image-shrink";
 import { shareCard } from "@/lib/share";
 import { loadQueue, loadRoom, saveQueue, saveRoom } from "@/lib/local-store";
 import type { Message, ServerMsg } from "@/realtime/protocol";
@@ -38,7 +39,6 @@ const READ_EVERY_MS = 5000;
 const PING_EVERY_MS = 25_000;
 /** แอปพักหลังเกินนี้ = ปิด socket (server ตัดเองหลัง 75 วิ ถ้า JS ถูกแช่แข็ง) */
 const BACKGROUND_CLOSE_MS = 60_000;
-const MAX_IMAGE_BYTES = 1024 * 1024; // ใช้ได้ทั้ง R2 และที่เก็บสำรอง
 
 interface Props {
   u: UI;
@@ -61,30 +61,6 @@ interface Props {
   locale?: string;
   /** #chat-composer-plus: 2 ปุ่มใช้บ่อยข้าง + (คำนวณตอนเปิดห้อง · ไม่สลับระหว่างใช้) */
   quick?: ComposerAction[];
-}
-
-/** ย่อรูปฝั่ง client (≤ 1280px, ≤ 1 MB) ก่อนอัปโหลด — ประหยัดพื้นที่และไม่ต้องมี R2 ก็ทดสอบได้ */
-async function shrinkImage(file: File): Promise<Blob> {
-  if (file.type === "image/gif") return file;
-  let bmp: ImageBitmap;
-  try {
-    bmp = await createImageBitmap(file);
-  } catch {
-    // ถอดรหัสไม่ได้ (เช่นรูปแปลก) → ส่งไฟล์เดิมถ้าไม่ใหญ่เกิน
-    if (file.size <= MAX_IMAGE_BYTES) return file;
-    throw new Error("file_too_large");
-  }
-  const scale = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * scale);
-  canvas.height = Math.round(bmp.height * scale);
-  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  for (const q of [0.85, 0.7, 0.55, 0.4]) {
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", q));
-    const out = blob && blob.type === "image/webp" ? blob : await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
-    if (out && out.size <= MAX_IMAGE_BYTES) return out;
-  }
-  throw new Error("file_too_large");
 }
 
 /** "10 นาทีที่แล้ว" ตามภาษา UI (Intl ไม่ต้อง hardcode ข้อความ) */
@@ -197,6 +173,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   /** ส่งต่อข้อความ WebSocket ของการโทร/ห้องเสียงให้ component โทร (ใช้ socket เดียวกัน ไม่เปิดเพิ่ม) */
   const bus = useMemo(() => new EventTarget(), []);
   const call = useRef<DirectCallHandle | null>(null);
+  const callOpen = useRef(false);
+  const shotSrc = useCallback((key: string) => mediaSrc(key, info.capabilityMedia), [info.capabilityMedia]);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const canCall = info.kind === "dm" && !info.isGroup && info.canPost;
   // โทรกลุ่มในแชทกลุ่ม (#esport-ring-groupcall) ผ่านห้องเสียง SFU เดียวกับห้องเซิร์ฟเวอร์
@@ -337,6 +315,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       s.onmessage = (e) => {
         const m = JSON.parse(e.data) as ServerMsg;
         if (m.t === "pong") return;
+        // #android-share-fallback: ภาพจากคู่สายระหว่างโทร → DirectCall ขึ้นเต็มพื้นที่วิดีโอ (ข้อความยังเข้าแชทตามปกติ)
+        if (m.t === "message" && callOpen.current) bus.dispatchEvent(new CustomEvent("msg", { detail: m }));
         if (m.t === "call" || m.t === "voice" || (m.t === "error" && /^(call_|peer_|no_call)/.test(m.code))) {
           bus.dispatchEvent(new CustomEvent("msg", { detail: m }));
           if (m.t !== "error") return;
@@ -761,7 +741,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         )}
       </header>
       {info.kind === "dm" && !info.isGroup && (
-        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} />
+        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} />
       )}
       {hasVoice && !voiceOpen && voiceCount > 0 && (
         <button type="button" className="voice-live-bar" onClick={startGroupCall}>
