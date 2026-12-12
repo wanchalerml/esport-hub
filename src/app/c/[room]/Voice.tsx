@@ -11,6 +11,7 @@ import { csrfToken } from "@/lib/api";
 import { reportClientError } from "@/lib/client-errors";
 import type { FileMeta } from "@/realtime/protocol";
 import { Icon, IconButton } from "@/components/Icon";
+import { askedRecently, SttPairAsk } from "@/components/SttPairConsent";
 
 export const VOICE_MAX_MS = 5 * 60_000;
 const MIN_MS = 1000;
@@ -714,6 +715,10 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
   const [text, setText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // #stt-correct: เจ้าของเสียงแก้คำถอด · ครั้งแรกถามยินยอมเก็บคู่ (ไม่บังคับ · ค่าเริ่ม = ไม่เก็บ)
+  const [edited, setEdited] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [ask, setAsk] = useState(false);
   useEffect(() => {
     try {
       setHeard(mine || localStorage.getItem(heardKey) === "1");
@@ -732,9 +737,33 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
         headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
         body: JSON.stringify({ key: f.key }),
       });
-      const j = (await r.json()) as { text?: string; error?: string };
-      if (typeof j.text === "string") setText(j.text || u.voiceNoSpeech);
+      const j = (await r.json()) as { text?: string; error?: string; edited?: boolean };
+      if (typeof j.text === "string") {
+        setText(j.text || u.voiceNoSpeech);
+        setEdited(!!j.edited);
+      }
       else setNote(j.error === "transcribe_quota" ? u.voiceTranscribeQuota : j.error === "transcribe_user_limit" ? u.voiceTranscribeUserLimit : u.error);
+    } catch {
+      setNote(u.error);
+    }
+    setBusy(false);
+  };
+  const saveFix = async (value: string) => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await fetch(`/chat/api/rooms/${encodeURIComponent(room)}/transcribe/correct`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
+        body: JSON.stringify({ key: f.key, text: value }),
+      });
+      const j = (await r.json()) as { text?: string; edited?: boolean; stored?: boolean; ask_consent?: boolean };
+      if (!r.ok || typeof j.text !== "string") throw new Error();
+      setText(j.text);
+      setEdited(!!j.edited);
+      setDraft(null);
+      if (j.stored) setNote(u.sttPairSaved);
+      setAsk(!!j.ask_consent && !askedRecently());
     } catch {
       setNote(u.error);
     }
@@ -761,9 +790,35 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
       />
       {!heard && <span className="dot voice-unheard" aria-label={u.voiceUnheard} title={u.voiceUnheard} />}
       <div className="voice-text">
-        {text !== null ? (
-          <p className="voice-transcript">
+        {draft !== null ? (
+          <form
+            className="voice-fix"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (draft.trim()) void saveFix(draft);
+            }}
+          >
+            <textarea aria-label={u.voiceFixLabel} value={draft} maxLength={4000} rows={2} autoFocus data-testid="voice-fix-input" onChange={(e) => setDraft(e.target.value)} />
+            <div className="row" style={{ gap: 8 }}>
+              <button className="btn-sm btn-primary" disabled={busy || !draft.trim()} data-testid="voice-fix-save">
+                {u.voiceFixSave}
+              </button>
+              <button type="button" className="btn-sm" onClick={() => setDraft(null)}>
+                {u.voiceFixCancel}
+              </button>
+            </div>
+          </form>
+        ) : text !== null ? (
+          <p className="voice-transcript" data-testid="voice-transcript">
             <span className="tr-tag">{u.voiceTranscriptTag}</span> {text}
+            {edited && <span className="help" data-testid="voice-fixed-tag"> · {u.voiceFixedTag}</span>}
+            {mine && (
+              <button type="button" className="tr-link" data-testid="voice-fix" onClick={(e) => (e.stopPropagation(), setDraft(text === u.voiceNoSpeech ? "" : text))}>
+                {" "}
+                {u.voiceFixText}
+              </button>
+            )}
           </p>
         ) : (
           <button type="button" className="tr-link" disabled={busy} onClick={(e) => (e.stopPropagation(), void transcribe())}>
@@ -771,6 +826,7 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
           </button>
         )}
         {note && <span className="help"> · {note}</span>}
+        {ask && text !== null && <SttPairAsk u={u} onAgree={() => saveFix(text).then(() => setAsk(false))} onClose={() => setAsk(false)} />}
       </div>
     </div>
   );

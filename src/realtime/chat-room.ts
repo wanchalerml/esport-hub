@@ -16,6 +16,7 @@ import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
 import { deliver, messageRecipients, PUSH_BUDGET, pushKeys } from "@/server/services/push";
 import { STT_SHARE, STT_USER_SECONDS, WHISPER_LANG, runWhisper, sttTurboNeurons } from "@/server/translate/stt";
+import { vocabFor } from "@/server/services/stt-pairs";
 import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
 import { hasPushDevice } from "@/server/services/presence";
 import { receiptsOn } from "@/server/services/chats";
@@ -152,6 +153,11 @@ export class ChatRoom extends DurableObject<Env> {
     if (!fcols.includes("dur")) this.sql.exec("ALTER TABLE files ADD COLUMN dur INTEGER");
     if (!fcols.includes("wave")) this.sql.exec("ALTER TABLE files ADD COLUMN wave TEXT");
     this.sql.exec("CREATE TABLE IF NOT EXISTS transcripts (key TEXT PRIMARY KEY, text TEXT NOT NULL, created_at INTEGER NOT NULL)");
+    // #stt-correct: เจ้าของเสียงแก้คำถอด → text = คำที่แก้ · orig = คำที่เครื่องถอดครั้งแรก (เก็บไว้ไม่ทับ) · lang = ภาษาที่ใช้ถอด
+    const tcols = this.sql.exec<{ name: string }>("PRAGMA table_info(transcripts)").toArray().map((c) => c.name);
+    if (!tcols.includes("orig")) this.sql.exec("ALTER TABLE transcripts ADD COLUMN orig TEXT");
+    if (!tcols.includes("edited_at")) this.sql.exec("ALTER TABLE transcripts ADD COLUMN edited_at INTEGER");
+    if (!tcols.includes("lang")) this.sql.exec("ALTER TABLE transcripts ADD COLUMN lang TEXT");
     // การ์ดสายที่ไม่ได้รับ (#esport-call-offline)
     if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "call")) {
       this.sql.exec("ALTER TABLE messages ADD COLUMN call TEXT");
@@ -741,10 +747,10 @@ export class ChatRoom extends DurableObject<Env> {
    * โควตา: ถอดเสียง ≤ 40% ของ Workers AI ฟรีต่อวัน (เก็บที่เหลือให้แปลภาษา) + ≤ 10 นาทีเสียง/คน/วัน · ผ่านตัวกรองคำเดิม
    * ผู้เรียก (Worker) ตรวจสิทธิ์ห้อง + สิทธิ์รับไฟล์ (ผู้เยาว์/คนแปลกหน้า) แล้ว
    */
-  async transcribeFile(room: string, userId: string, key: string): Promise<{ text: string; cached: boolean }> {
+  async transcribeFile(room: string, userId: string, key: string): Promise<{ text: string; cached: boolean; edited: boolean }> {
     this.ensureRoom(room);
-    const hit = this.sql.exec<{ text: string }>("SELECT text FROM transcripts WHERE key = ?", key).toArray()[0];
-    if (hit) return { text: hit.text, cached: true };
+    const hit = this.sql.exec<{ text: string; edited_at: number | null }>("SELECT text, edited_at FROM transcripts WHERE key = ?", key).toArray()[0];
+    if (hit) return { text: hit.text, cached: true, edited: !!hit.edited_at };
     const f = await this.getFile(key);
     if (!f || !f.meta.voice) throw new Error("file_expired");
     const seconds = Math.ceil(f.meta.voice.dur / 1000);
@@ -757,14 +763,48 @@ export class ChatRoom extends DurableObject<Env> {
     if (mine + seconds > STT_USER_SECONDS) throw new Error("transcribe_user_limit");
     // ภาษาของคนอัดเสียง (profiles.ui_locale) = ภาษาเสียงให้ whisper-large-v3-turbo · ไม่มี/ไม่รู้จัก = ให้โมเดลเดาเอง
     const loc = (await db.prepare("SELECT coalesce(ui_locale, locale) AS l FROM profiles WHERE id = ?").bind(f.author).first<{ l: string | null }>().catch(() => null))?.l;
-    const raw = await runWhisper(this.env, f.data, { lang: loc && WHISPER_LANG[loc] ? loc : undefined });
+    const lang = loc && WHISPER_LANG[loc] ? loc : undefined;
+    // #stt-correct: คำที่ถูกแก้บ่อยของภาษานี้ (จากคู่ที่แอดมินตรวจแล้ว) ช่วยโมเดลสะกดชื่อ/ศัพท์เฉพาะ
+    const vocab = lang ? await vocabFor(db, lang) : [];
+    const raw = await runWhisper(this.env, f.data, { lang, prompt: vocab.join(", ") || undefined });
     const text = raw.trim() ? await this.screen(raw.trim().slice(0, 4000), true).catch(() => raw.replace(/https?:\/\/\S+/g, "***")) : "";
-    this.sql.exec("INSERT OR REPLACE INTO transcripts (key, text, created_at) VALUES (?, ?, ?)", key, text, Date.now());
+    this.sql.exec("INSERT OR REPLACE INTO transcripts (key, text, created_at, orig, edited_at, lang) VALUES (?, ?, ?, NULL, NULL, ?)", key, text, Date.now(), lang ?? null);
     await db.batch([
       db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests, stt_neurons) VALUES (?1, ?2, 1, ?2) ON CONFLICT (day) DO UPDATE SET neurons = neurons + ?2, requests = requests + 1, stt_neurons = stt_neurons + ?2").bind(usage.day, cost),
       db.prepare("INSERT INTO stt_user_daily (day, user_id, seconds) VALUES (?, ?, ?) ON CONFLICT (day, user_id) DO UPDATE SET seconds = seconds + excluded.seconds").bind(usage.day, userId, seconds),
     ]);
-    return { text, cached: false };
+    return { text, cached: false, edited: false };
+  }
+
+  /**
+   * #stt-correct: เจ้าของข้อความเสียงแก้คำถอด (ต้องถอดก่อน · คนอื่นแก้ไม่ได้) · ผ่านตัวกรองคำเดิม
+   * คืนคำถอดเดิมของเครื่อง (orig) + ภาษา ให้ Worker ใช้เก็บคู่ (เฉพาะผู้ที่ยินยอม)
+   */
+  async correctTranscript(room: string, userId: string, key: string, text: string): Promise<{ text: string; orig: string; lang: string | null; durMs: number; changed: boolean; edited: boolean }> {
+    this.ensureRoom(room);
+    const f = this.sql.exec<{ author: string; gone: number; dur: number | null }>("SELECT author, gone, dur FROM files WHERE key = ?", key).toArray()[0];
+    if (!f || f.gone || f.dur == null) throw new Error("file_expired");
+    if (f.author !== userId) throw new Error("not_voice_owner");
+    const t = this.sql.exec<{ text: string; orig: string | null; lang: string | null }>("SELECT text, orig, lang FROM transcripts WHERE key = ?", key).toArray()[0];
+    if (!t) throw new Error("transcript_missing");
+    const clean = text.replace(/\s+/g, " ").trim().slice(0, 4000);
+    if (!clean) throw new Error("invalid_text");
+    const fixed = await this.screen(clean, true);
+    const orig = t.orig ?? t.text;
+    const edited = fixed !== orig; // ต่างจากที่เครื่องถอด = เป็นคู่ที่มีประโยชน์ · แก้กลับเท่าเดิม = ไม่ใช่คำแก้
+    const changed = fixed !== t.text;
+    if (changed) this.sql.exec("UPDATE transcripts SET text = ?, orig = ?, edited_at = ? WHERE key = ?", fixed, edited ? orig : null, edited ? Date.now() : null, key);
+    return { text: fixed, orig, lang: t.lang, durMs: f.dur, changed, edited };
+  }
+
+  /** #stt-correct: ไฟล์เสียงของเจ้าของ (Worker เรียกเฉพาะเมื่อผู้ใช้ยินยอมเก็บคู่แล้ว) */
+  async voiceAudio(room: string, userId: string, key: string): Promise<{ data: ArrayBuffer; mime: string } | null> {
+    this.ensureRoom(room);
+    const f = await this.getFile(key);
+    if (!f || !f.meta.voice || f.author !== userId) return null;
+    const ext = f.meta.ext.toLowerCase();
+    const mime = ext === "webm" ? "audio/webm" : ext === "ogg" ? "audio/ogg" : ext === "mp3" ? "audio/mpeg" : ext === "wav" ? "audio/wav" : ext === "aac" ? "audio/aac" : "audio/mp4";
+    return { data: f.data, mime };
   }
 
   async purgeAuthor(userId: string): Promise<number> {

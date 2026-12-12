@@ -23,6 +23,7 @@ export default async function AdminPage() {
   return (
     <AppShell title={u.navAdmin} tab="settings" isAdmin>
       <L href="/admin/support" className="btn" style={{ marginBottom: 12 }}>{u.sup.adminUi.title}</L>
+      <L href="/admin/stt-pairs" className="btn" style={{ marginBottom: 12, marginLeft: 8 }}>{u.sttAdminTitle}</L>
       <AdminSafety
         u={u}
         feedback={(await Safety.feedbackQueue(ctx)) as never}

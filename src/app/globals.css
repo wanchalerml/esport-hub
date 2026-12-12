@@ -539,6 +539,14 @@ input[type=range] { padding: 0; min-height: 32px; }
 .voice-unheard { position: absolute; top: 2px; right: -6px; }
 .voice-text { font-size: 13px; }
 .voice-transcript { margin: 4px 0 0; overflow-wrap: anywhere; }
+/* #stt-correct: แก้คำถอดเสียง + ถามยินยอมเก็บคู่ */
+.voice-fix { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.voice-fix textarea { width: 100%; min-height: 56px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; resize: vertical; }
+.stt-consent { margin-top: 6px; font-size: 13px; }
+.stt-consent-body { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.stt-pair-cmp { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.stt-pair-cmp p { margin: 2px 0 0; overflow-wrap: anywhere; }
+@media (min-width: 720px) { .stt-pair-cmp { grid-template-columns: 1fr 1fr; } }
 .voice-retry { display: flex; align-items: center; gap: 6px; margin: 0 auto 6px; max-width: 860px; border: 1px dashed var(--danger); border-radius: 10px; background: transparent; color: var(--danger); padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
 
 /* ───── #esport-app-badge ───── */
