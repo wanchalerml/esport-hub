@@ -173,6 +173,7 @@ export const u: UI = {
   last14: "历史记录",
   online: "在线",
   typing: "正在输入…",
+  recordingVoice: "正在录音…",
   you: "你",
   error: "出错了",
   callAudio: "语音通话",

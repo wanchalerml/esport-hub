@@ -173,6 +173,7 @@ export const u: UI = {
   last14: "ປະຫວັດ",
   online: "ອອນລາຍ",
   typing: "ກຳລັງພິມ…",
+  recordingVoice: "ກຳລັງອັດສຽງ…",
   you: "ເຈົ້າ",
   error: "ມີບາງຢ່າງຜິດພາດ",
   callAudio: "ໂທສຽງ",

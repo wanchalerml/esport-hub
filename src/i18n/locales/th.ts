@@ -172,6 +172,7 @@ export const u = {
   last14: "ย้อนหลัง",
   online: "ออนไลน์",
   typing: "กำลังพิมพ์…",
+  recordingVoice: "กำลังอัดเสียง…",
   you: "คุณ",
   error: "เกิดข้อผิดพลาด",
   callAudio: "โทรเสียง",

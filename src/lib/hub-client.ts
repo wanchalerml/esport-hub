@@ -5,7 +5,7 @@
  * - ping ทุก 25 วิ (server ตอบเองไม่ปลุก DO) · ซ่อนแอป > 60 วิ = ปิด (ประหยัด) · กลับมาเปิดใหม่
  * - ไม่ได้ล็อกอิน (401/403) = เลิกต่อ · พลาดเยอะเกิน = event "resync" ให้หน้าโหลดข้อมูลใหม่
  */
-import type { Badge, HubEvent, HubServerMsg } from "@/realtime/user-hub";
+import type { Badge, HubEvent, HubPulse, HubServerMsg } from "@/realtime/user-hub";
 import { messageBlip } from "./ring";
 import { withBase } from "@/lib/base-path";
 
@@ -16,7 +16,7 @@ function blip(ev: HubEvent) {
   messageBlip();
 }
 
-type Listener = (ev: HubEvent | { t: "resync" } | { t: "status"; connected: boolean } | { t: "badge"; badge: Badge }) => void;
+type Listener = (ev: HubEvent | HubPulse | { t: "resync" } | { t: "status"; connected: boolean } | { t: "badge"; badge: Badge }) => void;
 let badge: Badge = { total: 0, rooms: {} };
 function setBadge(b: Badge | undefined) {
   if (!b) return;
@@ -80,6 +80,8 @@ function open() {
       if (m.seq <= seq) return;
       seq = m.seq;
       blip(m.ev);
+      emit(m.ev);
+    } else if (m.t === "pulse") {
       emit(m.ev);
     } else if (m.t === "sync") {
       setBadge(m.badge);
