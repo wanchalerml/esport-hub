@@ -6,6 +6,7 @@ import { useHub } from "@/lib/use-hub";
 import { emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
 import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
+import { ReportOutcome, type ReportLink } from "./ReportOutcome";
 import { canGrabScreen, grabScreen } from "@/lib/screen-grab";
 import { ComposerBar, enterToSend, useComposerCan, type PlusKey, type PlusRow } from "@/components/ComposerBar";
 import { VoiceRecorder, type VoiceClip } from "@/app/c/[room]/Voice";
@@ -36,7 +37,7 @@ function audioDurationMs(f: File): Promise<number | null> {
 }
 
 type Attachment = { id: string; kind: "image" | "frame" | "pdf" | "text"; name: string; pages: number | null; url: string | null };
-type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number };
+type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number; report?: ReportLink };
 export type MediaState = { notice: boolean; cameraToAi: boolean; left: { image: number; pdf: number; text: number; frame: number }; callSecondsLeft: number };
 type Data = { status: "ai" | "new" | "open" | "closed"; notice: boolean; ai: boolean; messages: Msg[]; unread: number };
 type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
@@ -335,7 +336,8 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
                   </div>
                 </>
               )}
-              {m.role === "admin" && <span className="ai-label">{u.sup.admin}</span>}
+              {m.role === "admin" && <span className="ai-label">{m.report ? u.reportReply.team : u.sup.admin}</span>}
+              {m.report && <ReportOutcome u={u} r={m.report} onDone={() => void reload()} />}
             </div>
           </div>
         ))}
