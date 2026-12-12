@@ -90,3 +90,28 @@ jobs:
           echo "### Smoke ข้อความเสียง" | tee -a "$GITHUB_STEP_SUMMARY"
           set -o pipefail
           bash scripts/smoke-voice.sh https://arena.aaiixz.com | tee -a "$GITHUB_STEP_SUMMARY"
+      # #report-auto-close (superapp-81): ทุกขั้นก่อนหน้า (deploy + smoke) ผ่านแล้วเท่านั้นถึงมาถึงตรงนี้ · deploy/smoke แดง = ไม่ปิดเรื่อง
+      # หา "Fixes report #<รหัส>" ใน PR + commit ของ push นี้ → Worker ปิดเรื่อง + แจ้งผู้แจ้งในแชทผู้ช่วย
+      # ต้องมี secret REPORT_DEPLOY_KEY ทั้ง GitHub และ Worker (ค่าเดียวกัน ≥ 32 ตัว) · ไม่มี = ข้าม · ขั้นนี้ล้มไม่ทำให้ deploy แดง
+      - name: ปิดเรื่องแจ้งปัญหาที่แก้แล้ว (Fixes report #id)
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          REPORT_DEPLOY_KEY: ${{ secrets.REPORT_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          echo "### ปิดเรื่องแจ้งปัญหา (Fixes report #id)" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$REPORT_DEPLOY_KEY" ]; then echo "- ข้าม: ยังไม่มี secret REPORT_DEPLOY_KEY" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          : > /tmp/fixes.txt
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER" --jq '.commits[-30:][] | .sha, .commit.message' >> /tmp/fixes.txt || true
+          fi
+          for sha in $(grep -E '^[0-9a-f]{40}$' /tmp/fixes.txt; echo "$AFTER"); do
+            gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" --jq '.[] | select(.merged_at != null) | .title, (.body // "")' >> /tmp/fixes.txt || true
+          done
+          if ! grep -qiE 'fix(e[sd])? +report +#[0-9a-f]{8}' /tmp/fixes.txt; then echo "- ไม่มี Fixes report ในรอบนี้" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          jq -Rs --arg ref "${AFTER:0:7}" '{text: ., ref: $ref}' /tmp/fixes.txt > /tmp/fixes.json
+          r=$(curl -sS --max-time 30 -X POST -H "Authorization: Bearer $REPORT_DEPLOY_KEY" -H "Content-Type: application/json" --data @/tmp/fixes.json "https://arena.aaiixz.com/chat/api/internal/reports/deployed")
+          echo "$r" | jq -r '"- ปิดแล้ว \(.closed|length) · แจ้งไปแล้วก่อนหน้า \(.skipped|length) · ไม่พบรหัส \(.missing|length)"' | tee -a "$GITHUB_STEP_SUMMARY"

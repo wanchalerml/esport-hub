@@ -38,6 +38,7 @@ test("แจ้งปัญหา → แอดมินเห็น + เปล
     const row = ap.getByTestId("admin-report").filter({ hasText: msg });
     await expect(row).toBeVisible();
     await expect(row.locator(".admin-report-head time")).toHaveText(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+    await expect(row.getByTestId("report-ref")).toHaveText(/^#[0-9a-f]{8}$/); // #report-auto-close: รหัสสำหรับ "Fixes report #…" ใน PR
     await expect(row.locator(".admin-report-who")).toContainText("ผู้แจ้ง");
     await expect(row).toContainText("เข้าใช้ครั้งแรก");
     await expect(row).toContainText("มาจากไหน");

@@ -29,6 +29,8 @@ export interface AdminReportRow {
   state: ReportState;
   state_at: number | null;
   replied_at: number | null;
+  /** #report-auto-close: ปิดจาก deploy ไหน (null = แอดมินปิด) */
+  fixed_deploy: string | null;
   outcome: "confirmed" | "auto_closed" | "not_fixed" | null;
   reopened_at: number | null;
   followups: { id: string; note: string | null; created_at: number; images: number }[];
@@ -54,10 +56,10 @@ export async function listReports(ctx: Ctx, opts: { state?: string; page?: numbe
   const page = Math.min(Math.max(1, Math.floor(opts.page ?? 1)), pages);
   const raw = await all<{
     id: string; created_at: number; message: string; page: string | null; app_version: string | null; browser: string | null; os: string | null; recent_errors: string | null;
-    images: number; state: ReportState; state_at: number | null; replied_at: number | null; outcome: AdminReportRow["outcome"]; reopened_at: number | null; uid: string | null; display_name: string | null; username: string | null; avatar_url: string | null; first_seen: number | null; signup_source: string | null;
+    images: number; state: ReportState; state_at: number | null; replied_at: number | null; fixed_deploy: string | null; outcome: AdminReportRow["outcome"]; reopened_at: number | null; uid: string | null; display_name: string | null; username: string | null; avatar_url: string | null; first_seen: number | null; signup_source: string | null;
   }>(
     ctx.db,
-    `SELECT f.id, f.created_at, f.message, f.page, f.app_version, f.browser, f.os, f.recent_errors, f.state, f.state_at, f.replied_at, f.outcome, f.reopened_at,
+    `SELECT f.id, f.created_at, f.message, f.page, f.app_version, f.browser, f.os, f.recent_errors, f.state, f.state_at, f.replied_at, f.fixed_deploy, f.outcome, f.reopened_at,
             (SELECT count(*) FROM feedback_images i WHERE i.feedback_id = f.id) AS images,
             u.id AS uid, p.display_name, p.username, ${avatarSql("p")} AS avatar_url, u.created_at AS first_seen, u.signup_source
        FROM feedback f LEFT JOIN users u ON u.id = f.user_id LEFT JOIN profiles p ON p.id = f.user_id
@@ -82,6 +84,7 @@ export async function listReports(ctx: Ctx, opts: { state?: string; page?: numbe
     state: r.state,
     state_at: r.state_at,
     replied_at: r.replied_at,
+    fixed_deploy: r.fixed_deploy,
     outcome: r.outcome,
     reopened_at: r.reopened_at,
     followups: fu.get(r.id) ?? [],

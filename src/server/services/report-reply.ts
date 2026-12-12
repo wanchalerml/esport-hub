@@ -7,6 +7,7 @@
  *   · ไม่กดใน 3 วัน = auto_closed (cron) — เก็บแยกจาก confirmed ให้สถิติตรง
  *   · ปิดอัตโนมัติแล้วคนเดิมแจ้งหน้าเดิมซ้ำใน 14 วัน = เปิดเรื่องเดิมกลับ (not_fixed)
  */
+import { safeEqual, sha256 } from "../auth/crypto";
 import { requireAppAdmin, requireUser } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run, uuid } from "../db";
@@ -170,4 +171,68 @@ export async function cleanupFollowupImages(ctx: Ctx, keepDays = 30): Promise<nu
   if (keys.length && ctx.env.REPORTS) await ctx.env.REPORTS.delete(keys);
   await run(ctx.db, "DELETE FROM feedback_followup_images WHERE created_at < ?", cut);
   return old.length;
+}
+
+/**
+ * #report-auto-close (superapp-81): deploy production ผ่าน smoke แล้ว → GitHub Actions ส่งข้อความ PR/commit ที่ขึ้นรอบนั้นมา
+ * - หา "Fixes report #<รหัส>" (รหัสเต็มหรือ 8 ตัวแรกขึ้นไป · ตรงเรื่องเดียวเท่านั้น)
+ * - เรื่องนั้น → แก้แล้ว (fixed_deploy = ref) + ข้อความ "แก้แล้ว" พร้อมปุ่มยืนยันในแชทผู้แจ้ง (ภาษาของผู้แจ้ง)
+ * - ซ้ำได้ไม่แจ้งซ้ำ: แจ้งแล้ว (fixed_notice_at) และยังไม่ถูกเปิดกลับ = ข้าม · deploy/smoke ไม่ผ่าน = workflow ไม่เรียก = ไม่ปิด
+ * - Bearer REPORT_DEPLOY_KEY (Worker secret + GitHub secret ชื่อเดียวกัน · ≥ 32 ตัว · ไม่ตั้ง = ปิดใช้)
+ */
+export const FIXES_MAX = 20;
+const FIXES_RE = /\bfix(?:e[sd])?\s+report\s+#([0-9a-f]{8}(?:[0-9a-f-]{0,28}))\b/gi;
+
+export function parseFixesRefs(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.slice(0, 50_000).matchAll(FIXES_RE)) {
+    out.add(m[1].toLowerCase());
+    if (out.size >= FIXES_MAX) break;
+  }
+  return [...out];
+}
+
+export async function deployKeyOk(env: Ctx["env"], header: string | null): Promise<boolean> {
+  const key = env.REPORT_DEPLOY_KEY;
+  const m = header?.match(/^Bearer (.+)$/);
+  if (!key || key.length < 32 || !m) return false;
+  return safeEqual(await sha256(m[1]), await sha256(key));
+}
+
+export async function closeByDeploy(ctx: Ctx, input: { text?: unknown; ref?: unknown }) {
+  const text = typeof input.text === "string" ? input.text : "";
+  const ref = typeof input.ref === "string" && /^[A-Za-z0-9#@._:/-]{1,80}$/.test(input.ref) ? input.ref : null;
+  if (!ref) throw invalid("invalid_ref");
+  const closed: string[] = [];
+  const skipped: string[] = [];
+  const missing: string[] = [];
+  for (const r of parseFixesRefs(text)) {
+    const hits = await all<FbRow>(ctx.db, "SELECT id, user_id, state, outcome, fixed_notice_at FROM feedback WHERE kind = 'bug' AND id LIKE ? LIMIT 2", `${r.replace(/[%_]/g, "")}%`);
+    if (hits.length !== 1) {
+      missing.push(r);
+      continue;
+    }
+    const fb = hits[0];
+    if (fb.fixed_notice_at && fb.state === "fixed") {
+      skipped.push(fb.id);
+      continue;
+    }
+    const now = ctx.now();
+    const alive = fb.user_id ? await first(ctx.db, "SELECT 1 AS x FROM users WHERE id = ?", fb.user_id) : null;
+    if (alive && fb.user_id) {
+      const { u } = await loadLocale(await reporterLocale(ctx, fb.user_id));
+      await postTeamMessage(ctx, fb.user_id, u.reportReply.templates.fixed, { id: fb.id, kind: "fixed" }, null);
+    }
+    await run(
+      ctx.db,
+      "UPDATE feedback SET state = 'fixed', status = 'done', state_at = ?, state_by = NULL, fixed_deploy = ?, fixed_notice_at = ?, replied_at = coalesce(?, replied_at), outcome = NULL, outcome_at = NULL WHERE id = ?",
+      now,
+      ref,
+      alive ? now : null,
+      alive ? now : null,
+      fb.id,
+    );
+    closed.push(fb.id);
+  }
+  return { closed, skipped, missing };
 }

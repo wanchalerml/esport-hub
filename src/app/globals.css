@@ -1016,6 +1016,7 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .admin-report { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
 .admin-report:last-child { border-bottom: 0; }
 .admin-report-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.admin-report-ref { margin-right: auto; font-size: 12px; user-select: all; }
 .admin-report-msg { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .admin-report .badge.state-new { background: var(--badge-red); color: #fff; }
 .admin-report .badge.state-reviewing { background: #B45309; color: #fff; }
