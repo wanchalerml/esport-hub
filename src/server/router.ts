@@ -64,6 +64,7 @@ import * as Report from "./services/report-problem";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
+import * as SttPairs from "./services/stt-pairs";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 import { BASE_PATH, withBase } from "@/lib/base-path";
 
@@ -99,6 +100,7 @@ const DO_ERRORS: Record<string, number> = {
   timed_out: 403, blocked_link: 422,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
   too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
+  not_voice_owner: 403, transcript_missing: 409, invalid_text: 422,
 };
 async function viaDo<T>(p: Promise<T>): Promise<T> {
   try {
@@ -377,6 +379,32 @@ on("POST", "/api/rooms/:room/transcribe", async (st, req, p, env) => {
   if (!(await Files.mayReceiveFile(st.ctx, uid, author))) throw forbidden("file_hidden");
   return json(await viaDo(stub(env, a.room).transcribeFile(a.room, uid, key)));
 });
+// #stt-correct: เจ้าของข้อความเสียงแก้คำถอด (ปุ่มแก้คำเปิดได้เลย) · เก็บคู่ เสียง+คำเดิม+คำแก้ เฉพาะผู้ที่ยินยอมแยก + ผู้ใหญ่ + สวิตช์เปิด
+on("POST", "/api/rooms/:room/transcribe/correct", async (st, req, p, env) => {
+  const uid = await requireActive(st.ctx);
+  const a = await requireRoom(st.ctx, decodeURIComponent(p.room));
+  const b = await body<{ key?: string; text?: string }>(req);
+  const key = String(b.key ?? "");
+  const [head, kind, id, author] = key.split("/");
+  if (head !== "file" || `${kind}:${id}` !== a.room || author !== uid || key.includes("..")) throw forbidden("not_voice_owner");
+  const r = await viaDo(stub(env, a.room).correctTranscript(a.room, uid, key, String(b.text ?? "")));
+  let stored = false;
+  // ยินยอมหลังแก้ → ส่งคำเดิมซ้ำได้ (changed = false แต่ยังเป็นคำแก้) → เก็บคู่ตอนนั้น
+  if (r.edited)
+    stored = (
+      await SttPairs.storePair(st.ctx, uid, { srcKey: key, lang: r.lang, orig: r.orig, fixed: r.text, durMs: r.durMs, audio: () => viaDo(stub(env, a.room).voiceAudio(a.room, uid, key)) })
+    ).stored;
+  return json({ text: r.text, edited: r.edited, stored, ask_consent: r.edited && !stored && (await SttPairs.shouldAsk(st.ctx, uid)) });
+});
+on("GET", "/api/stt-pairs/consent", async (st) => json(await SttPairs.myPairStatus(st.ctx)));
+// สาธารณะ (ไม่ต้องล็อกอิน · ไม่มีข้อมูลผู้ใช้): smoke หลัง deploy ตรวจว่าสวิตช์เก็บคู่ + หน้า voice-lab ปิดบน prod
+on("GET", "/api/stt-pairs/enabled", async (st) => json({ enabled: SttPairs.pairsEnabled(st.ctx) }));
+on("PUT", "/api/stt-pairs/consent", async (st, req) => json(await SttPairs.setPairConsent(st.ctx, await body(req))));
+on("GET", "/api/admin/stt-pairs", async (st, req) => json(await SttPairs.listPairs(st.ctx, new URL(req.url).searchParams.get("review"))));
+on("GET", "/api/admin/stt-pairs/export", async (st, req) => json(await SttPairs.exportApproved(st.ctx, new URL(req.url).searchParams.get("lang"))));
+on("GET", "/api/admin/stt-pairs/:id/audio", async (st, _req, p) => SttPairs.readPairAudio(st.ctx, p.id));
+on("POST", "/api/admin/stt-pairs/:id/review", async (st, req, p) => json(await SttPairs.reviewPair(st.ctx, p.id, String((await body<{ verdict?: string }>(req)).verdict ?? ""))));
+on("DELETE", "/api/admin/stt-pairs/:id", async (st, _req, p) => json(await SttPairs.deletePair(st.ctx, p.id)));
 on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
   const uid = requireUser(st.ctx);
   const room = decodeURIComponent(p.room);

@@ -90,3 +90,8 @@ jobs:
           echo "### Smoke ข้อความเสียง" | tee -a "$GITHUB_STEP_SUMMARY"
           set -o pipefail
           bash scripts/smoke-voice.sh https://arena.aaiixz.com | tee -a "$GITHUB_STEP_SUMMARY"
+      # #merge-go-stt-1212: เก็บคู่เสียง (#stt-correct) + หน้า voice-lab ต้องปิดบน prod จนข้อความยินยอมผ่านทนาย/Kelvin
+      - name: Smoke สวิตช์เก็บคู่เสียงปิด
+        run: |
+          r=$(curl -s --max-time 20 https://arena.aaiixz.com/chat/api/stt-pairs/enabled || echo ERR)
+          if [ "$r" = '{"enabled":false}' ]; then echo "- STT_PAIRS (เก็บคู่ + voice-lab) ปิด ✅" | tee -a "$GITHUB_STEP_SUMMARY"; else echo "- STT_PAIRS → $r ❌ ต้องปิด" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
