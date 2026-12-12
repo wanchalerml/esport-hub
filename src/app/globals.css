@@ -961,3 +961,16 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .feedback-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .feedback-images { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .feedback-images img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+
+/* #name-tap-dm: แตะชื่อ/รูปผู้ส่ง = แชทส่วนตัว · พื้นที่แตะ ≥44px โดยไม่ดันเลย์เอาต์ (ขอบลบ) · กดค้าง = เมนูเล็ก */
+.msg .meta:has(.msg-author) { position: relative; padding-block: 4px; }
+.msg-author { all: unset; cursor: pointer; position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; margin-block: -14px; padding-inline: 2px; color: inherit; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.msg-author strong { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 2px; }
+.msg-author:hover strong, .msg-author:focus-visible strong { text-decoration-color: currentColor; }
+.msg-author:focus-visible, .msg-avatar-btn:focus-visible { outline: 2px solid var(--accent, #6c5ce7); outline-offset: -2px; border-radius: 6px; }
+.msg-avatar-btn { all: unset; cursor: pointer; flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.name-menu { position: absolute; z-index: 20; top: 100%; inset-inline-start: 0; display: grid; gap: 2px; min-width: 180px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text, inherit); font-size: 15px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.name-menu button { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 8px; }
+.name-menu button:hover, .name-menu button:focus-visible { background: var(--glass, rgba(0,0,0,.05)); }
+.dm-draft-hint { text-align: center; margin: auto 16px; }
+.dm-draft-send { flex: none; }

@@ -16,7 +16,7 @@ async function login(b: Browser, who: string) {
   await p.goto((await p.locator('a[href*="/chat/api/auth/email/verify"]').getAttribute("href"))!);
   return p;
 }
-async function signup(b: Browser, who: string, name: string) {
+async function signup(b: Browser, who: string, name: string, birth = "1998-04-10", zone = "th") {
   const p = await login(b, who);
   // #arena-no-age-step-ก: ฟอร์มไม่มีวันเกิด/ช่องติ๊กแล้ว (บรรทัดยืนยันอายุใต้ปุ่ม)
   await p.fill("input[name=username]", who);
@@ -25,7 +25,7 @@ async function signup(b: Browser, who: string, name: string) {
   await p.click("form button.btn-primary");
   await p.waitForURL("**/home");
   // บัญชีทดสอบส่วนใหญ่เป็นผู้ใหญ่ (เทสต์ DM/ค้นหา/โทร P2P) → ใส่วันเกิดผ่าน API เดิม (ตั้งได้ครั้งเดียว)
-  await api(p, "/chat/api/me/onboarding", { birth_date: "1998-04-10", country_zone: "th", username: who });
+  await api(p, "/chat/api/me/onboarding", { birth_date: birth, country_zone: zone, username: who });
   return p;
 }
 function api<T = any>(p: Page, path: string, body?: unknown, method = "POST"): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -198,10 +198,38 @@ export default async function setup() {
   await nok.context().storageState({ path: `${STATE}/nok.json` });
   await ton.context().storageState({ path: `${STATE}/ton.json` });
   await mint.context().storageState({ path: `${STATE}/mint.json` });
+  // #name-tap-dm: ต่อเบราว์เซอร์ (ห้อง DM ที่สร้างตอนส่งข้อความแรกไม่ชนกัน) — เจ้าของเซิร์ฟเวอร์ (ta) + ผู้ใหญ่เปิดรับ DM (tb) + กลุ่ม DM
+  // + บัญชีร่วม: ผู้ใหญ่ปิดรับ DM (tc) · วัยรุ่น 15 ปี โซนลาว (tt) — เทสเปิดโปรไฟล์แทน (อ่านอย่างเดียว ไม่สร้างห้อง)
+  const tc = await signup(b, "e2e_tc", "Closed DM");
+  const teenBirth = new Date(Date.now() - 15.5 * 365.25 * 864e5).toISOString().slice(0, 10);
+  const tt = await signup(b, "e2e_tt", "Teen", teenBirth, "la");
+  const tcId = (await api(tc, "/chat/api/me", null, "GET")).id;
+  const ttId = (await api(tt, "/chat/api/me", null, "GET")).id;
+  const nameTap: Record<string, { channel: string; group: string; ta: string; tb: string; tc: string; tt: string }> = {};
+  const openDmIds: string[] = [];
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const ta = await signup(b, `e2e_ta_${br.slice(0, 2)}`, `Tap A ${br}`);
+    const tb = await signup(b, `e2e_tb_${br.slice(0, 2)}`, `Tap B ${br}`);
+    const taId = (await api(ta, "/chat/api/me", null, "GET")).id;
+    const tbId = (await api(tb, "/chat/api/me", null, "GET")).id;
+    openDmIds.push(tbId);
+    const srv = await api(ta, "/chat/api/servers", { name: `Tap ${br}`, country_zone: "la", is_discoverable: true });
+    for (const x of [tb, tc, tt]) await api(x, `/chat/api/servers/${srv.id}/join`, {});
+    const channel = `channel:${(await api(ta, `/chat/api/servers/${srv.id}/channels`, null, "GET"))[0].id}`;
+    const group = `dm:${(await api(ta, "/chat/api/dms/group", { user_ids: [tbId, tcId], name: `Tap group ${br}` })).id}`;
+    // ข้อความจากแต่ละคน (ชื่อผู้ส่งให้แตะ) — หลายข้อความไว้ทดสอบกลับตำแหน่งเดิม
+    for (const [x, who] of [[tb, "B"], [tc, "C"], [tt, "T"]] as const) {
+      for (let i = 0; i < 6; i++) await api(x, `/chat/api/rooms/${encodeURIComponent(channel)}/messages`, { content: `${who} msg ${i} ` + "ข้อความ ".repeat(8), nonce: crypto.randomUUID() });
+    }
+    for (const [x, who] of [[tb, "B"], [tc, "C"]] as const) await api(x, `/chat/api/rooms/${encodeURIComponent(group)}/messages`, { content: `${who} in group`, nonce: crypto.randomUUID() });
+    await ta.context().storageState({ path: `${STATE}/ta-${br}.json` });
+    nameTap[br] = { channel, group, ta: taId, tb: tbId, tc: tcId, tt: ttId };
+  }
+  execFileSync("npx", ["wrangler", "d1", "execute", "esport-hub", "--local", "--config", "wrangler.local.jsonc", "--persist-to", ".e2e/d1", "--command", `UPDATE profiles SET allow_stranger_dm = 1 WHERE id IN (${openDmIds.map((x) => `'${x}'`).join(",")})`], { stdio: "ignore" });
   // ยังไม่ onboard
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }

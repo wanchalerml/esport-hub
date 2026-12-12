@@ -31,6 +31,8 @@ import { ComposerBar, useComposerCan, type PlusRow } from "@/components/Composer
 import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { errorCode, reportClientError } from "@/lib/client-errors";
+import { useRouter } from "next/navigation";
+import { anchorKey } from "@/lib/room-from";
 
 const PAGE = 50;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
@@ -237,6 +239,22 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     setAutoJoin(true);
     setVoiceOpen(true);
   }, [hasVoice]);
+  // #name-tap-dm: เมนูชื่อ → โทร = เปิด DM พร้อม ?call=voice → เริ่มโทรเมื่อเชื่อมต่อแล้ว
+  const autoCall = useRef<"voice" | "video" | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const c = q.get("call");
+    if (c !== "voice" && c !== "video") return;
+    q.delete("call");
+    history.replaceState(history.state, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
+    if (canCall) autoCall.current = c;
+  }, [canCall]);
+  useEffect(() => {
+    if (!live || !autoCall.current) return;
+    const video = autoCall.current === "video";
+    autoCall.current = null;
+    call.current?.start(video);
+  }, [live]);
   const startGroupCall = () => {
     setAutoJoin(true);
     setVoiceOpen(true);
@@ -420,6 +438,22 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   useEffect(() => {
     if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [msgs]);
+  // #name-tap-dm: กลับจาก DM → เลื่อนไปตำแหน่งเดิม (ข้อความที่แตะชื่อ อยู่ระยะเดิมจากขอบบน) · ไม่เจอในที่โหลดมา = ล่างสุดตามปกติ
+  useEffect(() => {
+    if (!msgs.length || !list.current) return;
+    let saved: { id: string; top: number } | null = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem(anchorKey(info.room)) ?? "null");
+    } catch {}
+    if (!saved) return;
+    const el = list.current.querySelector<HTMLElement>(`[data-mid="${CSS.escape(saved.id)}"]`);
+    if (!el) return;
+    stick.current = false;
+    list.current.scrollTop = el.offsetTop - saved.top;
+    try {
+      sessionStorage.removeItem(anchorKey(info.room));
+    } catch {}
+  }, [msgs, info.room]);
 
   // Esc ปิดเมนู/ตัวเลือกสติกเกอร์/เมนูข้อความ (#esport-responsive)
   useEffect(() => {
@@ -428,6 +462,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       setMenu(false);
       setPicker(false);
       setSelected(null);
+      setNameMenu(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -451,6 +486,69 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   }, []);
 
   const input = useRef<HTMLTextAreaElement | null>(null);
+
+  // #name-tap-dm: แตะชื่อ/รูปผู้ส่ง (ห้องกลุ่ม/ช่อง) = แชทส่วนตัวกับคนนั้น · กดค้าง/คลิกขวา = เมนู ดูโปรไฟล์/โทร/@กล่าวถึง
+  const router = useRouter();
+  const [nameMenu, setNameMenu] = useState<{ user: string; msg: string } | null>(null);
+  const press = useRef<{ timer: ReturnType<typeof setTimeout> | null; long: boolean }>({ timer: null, long: false });
+  const keepPlace = (msgId: string) => {
+    const el = list.current?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(msgId)}"]`);
+    if (!el || !list.current) return;
+    try {
+      sessionStorage.setItem(anchorKey(info.room), JSON.stringify({ id: msgId, top: el.offsetTop - list.current.scrollTop }));
+    } catch {}
+  };
+  const goPeer = (userId: string, msgId: string, extra = "") => {
+    keepPlace(msgId);
+    setNameMenu(null);
+    router.push(`/dm/${userId}?from=${encodeURIComponent(info.room)}${extra}`);
+  };
+  const nameTapProps = (userId: string, msgId: string) => ({
+    type: "button" as const,
+    "data-testid": "msg-author",
+    "aria-haspopup": "menu" as const,
+    "aria-label": u.nameTap.openDm.replace("{name}", who(userId)),
+    onClick: (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (press.current.long) {
+        press.current.long = false;
+        return;
+      }
+      goPeer(userId, msgId);
+    },
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      press.current.long = false;
+      press.current.timer = setTimeout(() => {
+        press.current.long = true;
+        setNameMenu({ user: userId, msg: msgId });
+      }, 500);
+    },
+    onPointerUp: () => press.current.timer && clearTimeout(press.current.timer),
+    onPointerLeave: () => press.current.timer && clearTimeout(press.current.timer),
+    onPointerCancel: () => press.current.timer && clearTimeout(press.current.timer),
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setNameMenu({ user: userId, msg: msgId });
+    },
+  });
+  useEffect(() => {
+    if (!nameMenu) return;
+    const close = () => setNameMenu(null);
+    const t = setTimeout(() => document.addEventListener("click", close), 0);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("click", close);
+    };
+  }, [nameMenu]);
+  const mention = (userId: string) => {
+    const name = people.get(userId)?.username;
+    setNameMenu(null);
+    if (!name) return;
+    setText((t) => `${t}${t && !/\s$/.test(t) ? " " : ""}@${name} `);
+    requestAnimationFrame(() => input.current?.focus());
+  };
   useEffect(() => {
     const el = input.current;
     if (!el) return;
@@ -788,6 +886,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           return (
             <div
               key={m.id}
+              data-mid={m.id}
               className={mine ? "msg mine" : "msg"}
               style={{ opacity: m.deleted_at ? 0.55 : 1 }}
               tabIndex={0}
@@ -804,11 +903,32 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                 setSelected(m.id);
               }}
             >
-              {!mine && !oneToOne && <Avatar name={who(m.author_id)} src={people.get(m.author_id)?.avatar_url} />}
+              {!mine && !oneToOne && (
+                <button {...nameTapProps(m.author_id, m.id)} data-testid="msg-avatar" className="msg-avatar-btn">
+                  <Avatar name={who(m.author_id)} src={people.get(m.author_id)?.avatar_url} />
+                </button>
+              )}
               <div className="body">
                 {!mine && !oneToOne && (
                   <div className="meta">
-                    <L href={`/u/${m.author_id}`} style={{ color: "inherit" }}><strong>{who(m.author_id)}</strong></L>
+                    <button {...nameTapProps(m.author_id, m.id)} className="msg-author">
+                      <strong>{who(m.author_id)}</strong>
+                    </button>
+                    {nameMenu?.msg === m.id && (
+                      <div className="name-menu" role="menu" aria-label={u.nameTap.menu.replace("{name}", who(m.author_id))} data-testid="name-menu" onClick={(e) => e.stopPropagation()}>
+                        <button type="button" role="menuitem" onClick={() => (keepPlace(m.id), setNameMenu(null), router.push(`/u/${m.author_id}?from=${encodeURIComponent(info.room)}`))}>
+                          {u.nameTap.profile}
+                        </button>
+                        <button type="button" role="menuitem" onClick={() => goPeer(m.author_id, m.id, "&call=voice")}>
+                          <Icon name={PHONE_ICON} size={18} /> {u.nameTap.call}
+                        </button>
+                        {info.canPost && people.get(m.author_id)?.username && (
+                          <button type="button" role="menuitem" onClick={() => mention(m.author_id)}>
+                            {u.nameTap.mention}
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
                 <div className="bubble">
