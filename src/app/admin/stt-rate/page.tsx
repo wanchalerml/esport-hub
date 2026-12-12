@@ -4,6 +4,7 @@ import { LOCALE_NAMES } from "@/i18n/dict";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { sttRate } from "@/server/services/stt-stats";
+import { SttAlerts } from "./SttAlerts";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export default async function SttRatePage() {
     <AppShell title={u.sttRateTitle} back="/admin" tab="settings" isAdmin wide>
       <div className="stack stt-rate" data-testid="stt-rate">
         <p className="help" style={{ margin: 0 }}>{u.sttRateHelp}</p>
+        <SttAlerts u={u} alerts={d.alerts} names={Object.fromEntries([...d.langs, ...d.alerts.map((a) => a.lang)].map((l) => [l, name(l)]))} />
         <p className="help" style={{ margin: 0 }} data-testid="stt-rate-baseline">{u.sttRateBaseline.replace("{date}", d.baseline.date).replace("{list}", base)}</p>
         {d.langs.length === 0 ? (
           <p className="help" data-testid="stt-rate-empty">{u.sttRateEmpty}</p>

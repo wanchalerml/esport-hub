@@ -64,6 +64,7 @@ import * as Report from "./services/report-problem";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
+import * as SttAlert from "./services/stt-alert";
 import * as SttStats from "./services/stt-stats";
 import * as SttPairs from "./services/stt-pairs";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
@@ -407,6 +408,10 @@ on("GET", "/api/admin/stt-pairs/export", async (st, req) => json(await SttPairs.
 on("GET", "/api/admin/stt-pairs/:id/audio", async (st, _req, p) => SttPairs.readPairAudio(st.ctx, p.id));
 on("POST", "/api/admin/stt-pairs/:id/review", async (st, req, p) => json(await SttPairs.reviewPair(st.ctx, p.id, String((await body<{ verdict?: string }>(req)).verdict ?? ""))));
 on("GET", "/api/admin/stt-rate", async (st) => json(await SttStats.sttRate(st.ctx)));
+on("POST", "/api/admin/stt-alerts/eval", async (st, req) => {
+  const b = await body<{ week?: string; lang?: string }>(req);
+  return json(await SttAlert.evalFreeModels(st.ctx, String(b.week ?? ""), String(b.lang ?? "")));
+});
 on("DELETE", "/api/admin/stt-pairs/:id", async (st, _req, p) => json(await SttPairs.deletePair(st.ctx, p.id)));
 on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
   const uid = requireUser(st.ctx);

@@ -61,7 +61,7 @@ function issueBody(day: string, area: string, code: string, s: Summary): string 
   ].join("\n");
 }
 
-async function gh(env: Env, f: Fetch, path: string, body: unknown): Promise<{ number?: number } | null> {
+export async function gh(env: Env, f: Fetch, path: string, body: unknown): Promise<{ number?: number } | null> {
   if (!env.GITHUB_ALERT_TOKEN) return null;
   const repo = env.GITHUB_ALERT_REPO || "wanchalerml/esport-hub";
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) return null;
@@ -71,7 +71,7 @@ async function gh(env: Env, f: Fetch, path: string, body: unknown): Promise<{ nu
       Authorization: `Bearer ${env.GITHUB_ALERT_TOKEN}`,
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "aaiixz-arena-error-alert",
+      "User-Agent": "aaiixz-arena-alert",
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),

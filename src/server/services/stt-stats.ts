@@ -5,6 +5,7 @@
 import { requireAppAdmin } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
+import { listSttAlerts } from "./stt-alert";
 
 const LANGS = ["th", "en", "zh-Hans", "ko", "lo", "vi"] as const;
 export const STT_RATE_WEEKS = 8;
@@ -105,5 +106,5 @@ export async function sttRate(ctx: Ctx, now = Date.now()) {
   const weeks = Array.from({ length: STT_RATE_WEEKS }, (_, i) => weekOf(now - (STT_RATE_WEEKS - 1 - i) * 7 * 86_400_000));
   const rows = await all<Row>(ctx.db, "SELECT * FROM stt_weekly WHERE week >= ? ORDER BY week, lang", weeks[0]);
   const langs = [...LANGS, "auto"].filter((l) => rows.some((r) => r.lang === l));
-  return { weeks, langs, cells: rows.map(toCell), baseline: STT_EVAL_BASELINE, min_sample: 50 };
+  return { weeks, langs, cells: rows.map(toCell), baseline: STT_EVAL_BASELINE, min_sample: 50, alerts: await listSttAlerts(ctx.db, now) };
 }

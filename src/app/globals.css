@@ -984,3 +984,6 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .stt-rate-table { border-collapse: collapse; font-size: 13px; min-width: 560px; }
 .stt-rate-table th, .stt-rate-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 .stt-rate-table th:nth-child(-n+2), .stt-rate-table td:nth-child(-n+2) { text-align: left; }
+/* #stt-correct-alert */
+.stt-alerts { border-left: 4px solid var(--danger); }
+.stt-alerts table { margin: 0; }
