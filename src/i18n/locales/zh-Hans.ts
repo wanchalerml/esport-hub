@@ -717,6 +717,8 @@ export const u: UI = {
       "delete": "删除",
       "edit": "编辑",
       "unanswered": "AI 无法回答的问题",
+      "downvoted": "被用户点 👎 的回答（不对）",
+      "dismiss": "关闭",
       "spend": "本月已用",
       "cap": "上限（90% 截止）",
       "perReq": "每个问题",

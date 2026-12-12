@@ -474,6 +474,7 @@ on("GET", "/api/admin/support/threads/:id", async (st, _req, p) => json(await Su
 on("POST", "/api/admin/support/threads/:id/reply", async (st, req, p) => json(await Support.adminReply(st.ctx, p.id, (await body<{ text: string }>(req)).text)));
 on("PUT", "/api/admin/support/threads/:id/status", async (st, req, p) => json(await Support.adminSetStatus(st.ctx, p.id, (await body<{ status: string }>(req)).status)));
 on("POST", "/api/admin/support/kb", async (st, req) => json(await Support.adminSaveKb(st.ctx, await body(req))));
+on("DELETE", "/api/admin/support/downvotes/:id", async (st, _req, p) => json(await Support.adminDismissDownvote(st.ctx, p.id)));
 on("DELETE", "/api/admin/support/kb/:id", async (st, _req, p) => json(await Support.adminDeleteKb(st.ctx, p.id)));
 on("PUT", "/api/admin/support/persona", async (st, req) => json(await Support.adminSetPersona(st.ctx, await body(req))));
 
