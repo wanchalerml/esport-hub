@@ -1022,3 +1022,14 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .admin-report .badge.state-fixed { background: #15803D; color: #fff; }
 .admin-report-who dd { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .report-state { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* #report-reply */
+.report-reply summary { list-style: none; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
+.report-reply summary::-webkit-details-marker { display: none; }
+.report-reply .stack { margin-top: 8px; }
+.report-reply select, .report-reply textarea, .report-notyet textarea { width: 100%; min-height: 44px; }
+.report-reply-preview { margin: 0; padding: 8px; border-left: 3px solid var(--accent); background: var(--card-2); }
+.admin-report-followups { border-left: 3px solid var(--badge-red); padding-left: 8px; display: grid; gap: 6px; }
+.report-outcome { margin-top: 6px; }
+.report-outcome .support-actions button, .report-notyet .btn { min-height: 44px; }
+.report-shot { align-self: flex-start; }

@@ -9,6 +9,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import { AppError, notFound } from "../errors";
 import { avatarSql } from "./avatar-url";
+import { followupsOf } from "./report-reply";
 
 export const REPORT_STATES = ["new", "reviewing", "fixed"] as const;
 export type ReportState = (typeof REPORT_STATES)[number];
@@ -27,6 +28,10 @@ export interface AdminReportRow {
   images: number;
   state: ReportState;
   state_at: number | null;
+  replied_at: number | null;
+  outcome: "confirmed" | "auto_closed" | "not_fixed" | null;
+  reopened_at: number | null;
+  followups: { id: string; note: string | null; created_at: number; images: number }[];
   reporter: { id: string; display_name: string | null; username: string | null; avatar_url: string | null; first_seen: number | null; source: string } | null;
 }
 
@@ -49,20 +54,21 @@ export async function listReports(ctx: Ctx, opts: { state?: string; page?: numbe
   const page = Math.min(Math.max(1, Math.floor(opts.page ?? 1)), pages);
   const raw = await all<{
     id: string; created_at: number; message: string; page: string | null; app_version: string | null; browser: string | null; os: string | null; recent_errors: string | null;
-    images: number; state: ReportState; state_at: number | null; uid: string | null; display_name: string | null; username: string | null; avatar_url: string | null; first_seen: number | null; signup_source: string | null;
+    images: number; state: ReportState; state_at: number | null; replied_at: number | null; outcome: AdminReportRow["outcome"]; reopened_at: number | null; uid: string | null; display_name: string | null; username: string | null; avatar_url: string | null; first_seen: number | null; signup_source: string | null;
   }>(
     ctx.db,
-    `SELECT f.id, f.created_at, f.message, f.page, f.app_version, f.browser, f.os, f.recent_errors, f.state, f.state_at,
+    `SELECT f.id, f.created_at, f.message, f.page, f.app_version, f.browser, f.os, f.recent_errors, f.state, f.state_at, f.replied_at, f.outcome, f.reopened_at,
             (SELECT count(*) FROM feedback_images i WHERE i.feedback_id = f.id) AS images,
             u.id AS uid, p.display_name, p.username, ${avatarSql("p")} AS avatar_url, u.created_at AS first_seen, u.signup_source
        FROM feedback f LEFT JOIN users u ON u.id = f.user_id LEFT JOIN profiles p ON p.id = f.user_id
       WHERE f.kind = 'bug' ${state ? "AND f.state = ?" : ""}
-      ORDER BY CASE f.state WHEN 'new' THEN 0 WHEN 'reviewing' THEN 1 ELSE 2 END, f.created_at DESC
+      ORDER BY CASE f.state WHEN 'new' THEN 0 WHEN 'reviewing' THEN 1 ELSE 2 END, max(f.created_at, coalesce(f.reopened_at, 0)) DESC
       LIMIT ? OFFSET ?`,
     ...(state ? [state] : []),
     ADMIN_REPORTS_PAGE,
     (page - 1) * ADMIN_REPORTS_PAGE,
   );
+  const fu = await followupsOf(ctx, raw.map((r) => r.id));
   const rows: AdminReportRow[] = raw.map((r) => ({
     id: r.id,
     created_at: r.created_at,
@@ -75,6 +81,10 @@ export async function listReports(ctx: Ctx, opts: { state?: string; page?: numbe
     images: r.images,
     state: r.state,
     state_at: r.state_at,
+    replied_at: r.replied_at,
+    outcome: r.outcome,
+    reopened_at: r.reopened_at,
+    followups: fu.get(r.id) ?? [],
     reporter: r.uid ? { id: r.uid, display_name: r.display_name, username: r.username, avatar_url: r.avatar_url, first_seen: r.first_seen, source: r.signup_source ?? "unknown" } : null,
   }));
   return { counts, rows, page, pages, state };

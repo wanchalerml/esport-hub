@@ -17,6 +17,7 @@ test("แจ้งปัญหา → แอดมินเห็น + เปล
   const p = await c.newPage();
   await p.goto(`${BASE}/chat/settings/report`);
   const form = p.getByTestId("report-problem");
+  await expect(form.locator(".report-auto span").nth(2)).toHaveText(/\d/); // โหลด error ล่าสุดแล้ว = hydrate เสร็จ (กรอกก่อนนี้ค่าหาย)
   await form.locator("textarea").fill(msg);
   await form.getByTestId("report-images").setInputFiles([{ name: "a.png", mimeType: "image/png", buffer: await p.screenshot({ type: "png" }) }]);
   await expect(form.locator(".report-thumb")).toHaveCount(1);
@@ -64,4 +65,66 @@ test("แจ้งปัญหา → แอดมินเห็น + เปล
     }
     await a.close();
   }
+});
+
+test("#report-reply: แอดมินตอบ 'แก้แล้ว' → ผู้แจ้งเห็นในแชทผู้ช่วย + กด ยังไม่ได้ แนบรูปใหม่ → แอดมินเห็นอาการล่าสุด เรื่องเปิดกลับ", async ({ browser, browserName }) => {
+  test.skip(browserName !== "chromium", "state ร่วม — Chromium");
+  mkdirSync(SHOTS, { recursive: true });
+  const msg = `report-reply e2e ${Date.now()}`;
+  const c = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/ton.json` });
+  await c.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  const p = await c.newPage();
+  await p.goto(`${BASE}/chat/settings/report`);
+  const form = p.getByTestId("report-problem");
+  await expect(form.locator(".report-auto span").nth(2)).toHaveText(/\d/); // โหลด error ล่าสุดแล้ว = hydrate เสร็จ (กรอกก่อนนี้ค่าหาย)
+  await form.locator("textarea").fill(msg);
+  const res = p.waitForResponse((r) => r.url().includes("/api/report-problem") && r.request().method() === "POST");
+  await form.locator("button.primary").click();
+  expect((await res).status()).toBe(201);
+
+  const a = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 1280, height: 900 }, storageState: `${STATE}/nok.json` });
+  await a.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  const ap = await a.newPage();
+  await ap.goto(`${BASE}/chat/admin/reports?s=new`);
+  const row = ap.getByTestId("admin-report").filter({ hasText: msg });
+  await row.getByTestId("report-reply").locator("summary").click();
+  await row.getByTestId("reply-template").selectOption("fixed");
+  await expect(row.locator(".report-reply-preview")).toContainText("แก้ปัญหาที่คุณแจ้งแล้ว");
+  await ap.screenshot({ path: `${SHOTS}/reply-1280.png` });
+  const sent = ap.waitForResponse((r) => r.url().includes("/reply") && r.request().method() === "POST");
+  await row.getByTestId("reply-send").click();
+  expect((await sent).status()).toBe(200);
+
+  // ผู้แจ้ง: แชทผู้ช่วย (ปักหมุด) มีข้อความจากทีม Arena + ปุ่ม
+  await p.goto(`${BASE}/chat/support`);
+  const accept = p.locator('[data-testid="support-notice"] button.btn-primary');
+  if (await accept.count()) await accept.click();
+  const team = p.locator('.support-msg[data-role="admin"]').filter({ hasText: "แก้ปัญหาที่คุณแจ้งแล้ว" }).last();
+  await expect(team).toContainText("ทีม Arena");
+  await expect(team.getByTestId("report-works")).toBeVisible();
+  for (const b of await team.locator(".report-outcome button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await p.screenshot({ path: `${SHOTS}/user-fixed-384.png` });
+  await team.getByTestId("report-not-yet").click();
+  await team.locator("textarea").fill("ยังกดไม่ได้เหมือนเดิม");
+  await team.getByTestId("report-notyet-images").setInputFiles([{ name: "now.png", mimeType: "image/png", buffer: await p.screenshot({ type: "png" }) }]);
+  await expect(team.getByTestId("report-notyet-count")).toHaveText("1 / 3");
+  const nf = p.waitForResponse((r) => r.url().includes("/not-fixed"));
+  await team.getByTestId("report-notyet-send").click();
+  expect((await nf).status()).toBe(200);
+  await expect(p.locator('.support-msg[data-role="system"]').last()).toContainText("ส่งอาการล่าสุดให้ทีม Arena แล้ว");
+  await expect(team.getByTestId("report-works")).toHaveCount(0);
+  await p.screenshot({ path: `${SHOTS}/user-notyet-384.png` });
+  await c.close();
+
+  // แอดมิน: เรื่องกลับมาแท็บใหม่ บนสุด + อาการล่าสุด + รูป
+  await ap.goto(`${BASE}/chat/admin/reports?s=new`);
+  const first = ap.getByTestId("admin-report").first();
+  await expect(first).toContainText(msg);
+  await expect(first.getByTestId("report-flow")).toContainText("ผู้ใช้บอกว่ายังไม่ได้");
+  const fu = first.getByTestId("report-followups");
+  await expect(fu).toContainText("ยังกดไม่ได้เหมือนเดิม");
+  await fu.scrollIntoViewIfNeeded();
+  await expect.poll(() => fu.locator("img").first().evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true);
+  await ap.screenshot({ path: `${SHOTS}/reopened-1280.png` });
+  await a.close();
 });
