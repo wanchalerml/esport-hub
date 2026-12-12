@@ -28,7 +28,7 @@ function b64(u: Uint8Array): string {
 export async function runWhisper(env: Env, audio: ArrayBuffer, opts: { lang?: string } = {}): Promise<string> {
   if (env.AI_MOCK === "1" || !env.AI) {
     if (env.AI_MOCK !== "1") throw new Error("ai_not_configured");
-    return `[stt] ${audio.byteLength} bytes`;
+    return `[stt] ${audio.byteLength} bytes${opts.lang && WHISPER_LANG[opts.lang] ? ` lang=${WHISPER_LANG[opts.lang]}` : ""}`;
   }
   const run = env.AI.run.bind(env.AI) as (m: string, i: unknown) => Promise<unknown>;
   const lang = opts.lang ? WHISPER_LANG[opts.lang] : undefined;
