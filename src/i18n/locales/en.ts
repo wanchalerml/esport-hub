@@ -715,6 +715,8 @@ export const u: UI = {
       "delete": "Delete",
       "edit": "Edit",
       "unanswered": "Questions the AI couldn't answer",
+      "downvoted": "Answers marked 👎 (off-target)",
+      "dismiss": "Dismiss",
       "spend": "Spent this month",
       "cap": "Cap (cuts at 90%)",
       "perReq": "per question",

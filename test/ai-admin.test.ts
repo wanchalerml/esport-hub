@@ -282,3 +282,44 @@ describe("streamBrain: อ่าน SSE จริง (ค้นเว็บ + us
     expect(costMicroUsd(r.usage)).toBe(Math.ceil(900 * 0.1 + 60 * 0.5 + 1200 * 0.01) + 10_000);
   });
 });
+
+describe("#ai-feedback-queue: กด 👎 → คิวแอดมิน", () => {
+  it("👎 เก็บคำถาม+คำตอบ (ตัดอีเมล/เลขยาว) · กดซ้ำไม่เพิ่ม · 👍 เอาออก · เติมคลัง/ปิดแล้วหาย · cron ลบตามอายุ", async () => {
+    const admin = await mkUser({ admin: true });
+    const e = mockEnv();
+    const uid = await user();
+    const r = await ask(e, uid, "วิธีเปลี่ยนรูปโปรไฟล์ ติดต่อ me@example.com โทร 081-234-5678");
+    const id = r.done.message!.id as string;
+    await S.rateMessage(makeCtx(e, uid), id, -1);
+    await S.rateMessage(makeCtx(e, uid), id, -1);
+    const ov = (await S.adminSupportOverview(makeCtx(e, admin))) as unknown as { downvoted: { id: string; question: string; answer: string }[] };
+    const mine = ov.downvoted.filter((d) => d.question.includes("วิธีเปลี่ยนรูปโปรไฟล์"));
+    expect(mine).toHaveLength(1);
+    expect(mine[0].question).not.toMatch(/me@example\.com|081-234-5678/);
+    expect(mine[0].question).toContain("[email]");
+    // ไม่ผูกผู้ใช้
+    const cols = (await env.DB.prepare("PRAGMA table_info(support_downvotes)").all<{ name: string }>()).results.map((c) => c.name);
+    expect(cols).not.toContain("user_id");
+    // 👍 = เอาออกจากคิว
+    await S.rateMessage(makeCtx(e, uid), id, 1);
+    expect(await env.DB.prepare("SELECT 1 FROM support_downvotes WHERE message_id = ?").bind(id).first()).toBeNull();
+    // เติมคลัง = ออกจากคิว
+    await S.rateMessage(makeCtx(e, uid), id, -1);
+    const row = (await env.DB.prepare("SELECT id FROM support_downvotes WHERE message_id = ?").bind(id).first<{ id: string }>())!;
+    await S.adminSaveKb(makeCtx(e, admin), { question: "เปลี่ยนรูปโปรไฟล์", answer: "ตั้งค่า > โปรไฟล์", downvote_id: row.id });
+    expect(await env.DB.prepare("SELECT 1 FROM support_downvotes WHERE id = ?").bind(row.id).first()).toBeNull();
+    // ปิด = ลบ · ผู้ใช้ทั่วไปปิดไม่ได้
+    await S.rateMessage(makeCtx(e, uid), id, -1);
+    const row2 = (await env.DB.prepare("SELECT id FROM support_downvotes WHERE message_id = ?").bind(id).first<{ id: string }>())!;
+    await expect(S.adminDismissDownvote(makeCtx(e, uid), row2.id)).rejects.toThrow();
+    await S.adminDismissDownvote(makeCtx(e, admin), row2.id);
+    expect(await env.DB.prepare("SELECT 1 FROM support_downvotes WHERE id = ?").bind(row2.id).first()).toBeNull();
+    // ลบตามระยะเก็บ
+    await env.DB.prepare("INSERT INTO support_downvotes (id, message_id, question, answer, created_at) VALUES ('old', 'old-m', 'q', 'a', 1)").run();
+    await S.cleanupSupport(makeCtx(e, admin));
+    expect(await env.DB.prepare("SELECT 1 FROM support_downvotes WHERE id = 'old'").first()).toBeNull();
+  });
+  it("scrubPii: อีเมล · ลิงก์ · เลขยาว", () => {
+    expect(S.scrubPii("a@b.co https://x.com/p?q=1 0812345678 เลข 123")).toBe("[email] [link] [num] เลข 123");
+  });
+});

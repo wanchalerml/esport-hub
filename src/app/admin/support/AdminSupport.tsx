@@ -14,6 +14,7 @@ type Overview = {
   threads: { id: string; status: string; handoff: string | null; last_at: number; username: string | null; display_name: string | null; preview: string | null }[];
   kb: Kb[];
   unanswered: { id: string; question: string; lang: string | null; count: number }[];
+  downvoted: { id: string; question: string; answer: string; lang: string | null }[];
   ratings: { up: number; down: number };
   persona: { name: string; role: string; tone: string; rules: string[]; facts: string[] };
 };
@@ -25,7 +26,7 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
   const [ov, setOv] = useState(initial);
   const [open, setOpen] = useState<{ id: string; name: string; status: string; messages: Msg[] } | null>(null);
   const [reply, setReply] = useState("");
-  const [kbForm, setKbForm] = useState<Partial<Kb> & { unanswered_id?: string }>({ lang: "th" });
+  const [kbForm, setKbForm] = useState<Partial<Kb> & { unanswered_id?: string; downvote_id?: string }>({ lang: "th" });
   const [persona, setPersona] = useState({ ...initial.persona, rulesText: initial.persona.rules.join("\n"), factsText: initial.persona.facts.join("\n") });
   const [err, setErr] = useState<string | null>(null);
   const refresh = async () => setOv(await api<Overview>("/chat/api/admin/support"));
@@ -179,6 +180,20 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
           <div key={q.id} className="row" style={{ gap: 8, alignItems: "center" }}>
             <span className="grow">{q.question} <span className="pill">×{q.count}</span></span>
             <button className="btn-sm" onClick={() => setKbForm({ lang: q.lang ?? "th", question: q.question, answer: "", unanswered_id: q.id })}>{a.kbAdd}</button>
+          </div>
+        ))}
+      </section>
+
+      <section className="card stack" data-testid="admin-downvoted">
+        <strong>{a.downvoted}</strong>
+        {ov.downvoted.map((d) => (
+          <div key={d.id} className="card" style={{ padding: 8 }}>
+            <strong>{d.question}</strong>
+            <div className="help" style={{ whiteSpace: "pre-wrap" }}>{d.answer}</div>
+            <div className="support-actions">
+              <button type="button" onClick={() => setKbForm({ lang: d.lang ?? "th", question: d.question, answer: "", downvote_id: d.id })}>{a.kbAdd}</button>
+              <button type="button" onClick={() => void run(() => api(`/chat/api/admin/support/downvotes/${d.id}`, { method: "DELETE" }))}>{a.dismiss}</button>
+            </div>
           </div>
         ))}
       </section>
