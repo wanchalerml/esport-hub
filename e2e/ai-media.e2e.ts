@@ -104,6 +104,74 @@ test("แนบรูป: แจ้งส่งไป Anthropic ครั้ง�
   await ctx.close();
 });
 
+test("#ai-ask-screenshot คอม: + → ถามจากรูปหน้าจอ → เลือกจอ (จำลอง) จับ 1 เฟรม → แนบด้วยระบบรูปเดิม + คำถามตั้งต้น → AI ตอบเรื่องรูป", async () => {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 1280, height: 800 }, storageState: `${STATE}/qc.json` });
+  await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  await ctx.addInitScript(() => {
+    // หน้าต่างเลือกจอของเบราว์เซอร์จำลอง: คืนสตรีมจาก canvas (จอสีม่วง + ข้อความ error)
+    const w = window as unknown as { __shots: number; __shotStopped: boolean };
+    w.__shots = 0;
+    w.__shotStopped = false;
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      w.__shots++;
+      const c = Object.assign(document.createElement("canvas"), { width: 640, height: 360 });
+      const g = c.getContext("2d")!;
+      const paint = () => {
+        g.fillStyle = "#5b21b6";
+        g.fillRect(0, 0, 640, 360);
+        g.fillStyle = "#fff";
+        g.font = "32px sans-serif";
+        g.fillText("Error 500", 40, 180);
+      };
+      paint();
+      const s = c.captureStream(10);
+      const t = setInterval(paint, 50);
+      s.getVideoTracks()[0].addEventListener("ended", () => clearInterval(t));
+      const stop = s.getVideoTracks()[0].stop.bind(s.getVideoTracks()[0]);
+      s.getVideoTracks()[0].stop = () => ((w.__shotStopped = true), clearInterval(t), stop());
+      return s;
+    };
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/support`);
+  await page.waitForSelector('.composer [data-testid="plus-btn"]');
+  await page.locator('.composer [data-testid="plus-btn"]').click();
+  await expect(page.getByTestId("plus-screenshot")).toHaveText(/ถามจากรูปหน้าจอ/);
+  await page.screenshot({ path: `${SHOTS}/screenshot-menu-1280.png` });
+  const up = page.waitForResponse((r) => r.url().includes("/chat/api/support/media?kind=image"));
+  await page.getByTestId("plus-screenshot").click();
+  const notice = page.locator('[data-testid="media-notice"] .btn-primary');
+  await Promise.race([notice.waitFor().then(() => notice.click()), up]);
+  expect((await up).status()).toBe(201);
+  await expect(page.locator('[data-testid="media-pending"] img')).toBeVisible();
+  await expect(page.locator(".composer textarea")).toHaveValue(/ภาพหน้าจอนี้/);
+  expect(await page.evaluate(() => { const w = window as unknown as { __shots: number; __shotStopped: boolean }; return { shots: w.__shots, stopped: w.__shotStopped }; })).toEqual({ shots: 1, stopped: true }); // หยุดแชร์จอทันที
+  await page.screenshot({ path: `${SHOTS}/screenshot-pending-1280.png` });
+  const r = await send(page, "");
+  await expect(r).toContainText("ในรูปนี้");
+  await ctx.close();
+});
+
+test("#ai-ask-screenshot มือถือ: ไม่มีจับจอ → เปิดคลังรูป + คำแนะนำถ่ายหน้าจอ + คำถามตั้งต้น", async () => {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, hasTouch: true, isMobile: true, storageState: `${STATE}/qc.json` });
+  await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/support`);
+  await page.waitForSelector('.composer [data-testid="plus-btn"]');
+  await page.locator('.composer [data-testid="plus-btn"]').click();
+  const fc = page.waitForEvent("filechooser");
+  await page.getByTestId("plus-screenshot").click();
+  const chooser = await fc;
+  expect(await chooser.element().getAttribute("data-testid")).toBe("pick-photo");
+  await expect(page.getByTestId("shot-hint")).toContainText("คลังรูป");
+  await expect(page.locator(".composer textarea")).toHaveValue(/ภาพหน้าจอนี้/);
+  await page.screenshot({ path: `${SHOTS}/screenshot-mobile-384.png` });
+  await chooser.setFiles({ name: "Screenshot.png", mimeType: "image/png", buffer: readFileSync("public/icons/icon-512.png") });
+  await expect(page.locator('[data-testid="media-pending"] img')).toBeVisible();
+  await expect(page.getByTestId("shot-hint")).toBeHidden();
+  await ctx.close();
+});
+
 test("แนบ PDF → ชื่อ + จำนวนหน้า → AI อ่าน · ไฟล์ชนิดอื่น = บอกว่ายังอ่านไม่ได้ (ไม่อัปโหลด)", async () => {
   const { ctx, page } = await open();
   const pdf = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Count 2 >>\nendobj\n3 0 obj\n<< /Type /Page >>\nendobj\n4 0 obj\n<< /Type /Page >>\nendobj\n%%EOF");
@@ -156,7 +224,7 @@ test("วิดีโอคอลกับผู้ช่วย: จอเต็
   await expect(screen).toHaveCount(0);
   // ภาพกล้องไม่แสดงซ้ำในแชท (ลบภาพหลังตอบ) — มีแค่ป้าย "ภาพจากกล้อง"
   await expect(page.locator('.support-msg[data-role="user"] [data-testid="att-frame"]').first()).toContainText("ภาพจากกล้อง");
-  expect(await page.locator('.support-msg [data-testid="att-image"][src*="/chat/m/s/"]').count()).toBe(1); // รูปที่แนบเอง (ข้อก่อน) เท่านั้น
+  expect(await page.locator('.support-msg [data-testid="att-image"][src*="/chat/m/s/"]').count()).toBe(2); // รูปที่แนบเอง (ข้อแนบรูป + ข้อถามจากรูปหน้าจอ) เท่านั้น
   await page.screenshot({ path: `${SHOTS}/call-ended-384.png` });
   await ctx.close();
 });

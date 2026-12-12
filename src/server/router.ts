@@ -398,6 +398,8 @@ on("POST", "/api/rooms/:room/transcribe/correct", async (st, req, p, env) => {
   return json({ text: r.text, edited: r.edited, stored, ask_consent: r.edited && !stored && (await SttPairs.shouldAsk(st.ctx, uid)) });
 });
 on("GET", "/api/stt-pairs/consent", async (st) => json(await SttPairs.myPairStatus(st.ctx)));
+// สาธารณะ (ไม่ต้องล็อกอิน · ไม่มีข้อมูลผู้ใช้): smoke หลัง deploy ตรวจว่าสวิตช์เก็บคู่ + หน้า voice-lab ปิดบน prod
+on("GET", "/api/stt-pairs/enabled", async (st) => json({ enabled: SttPairs.pairsEnabled(st.ctx) }));
 on("PUT", "/api/stt-pairs/consent", async (st, req) => json(await SttPairs.setPairConsent(st.ctx, await body(req))));
 on("GET", "/api/admin/stt-pairs", async (st, req) => json(await SttPairs.listPairs(st.ctx, new URL(req.url).searchParams.get("review"))));
 on("GET", "/api/admin/stt-pairs/export", async (st, req) => json(await SttPairs.exportApproved(st.ctx, new URL(req.url).searchParams.get("lang"))));
