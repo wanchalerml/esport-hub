@@ -48,10 +48,16 @@ jobs:
           echo "- cron: ปิด (เลือก off)" >> "$GITHUB_STEP_SUMMARY"
       - name: D1 migrations
         run: npx wrangler d1 migrations apply DB --remote --env production
+      - name: version ก่อน deploy
+        run: |
+          v=$(npx wrangler deployments status --env production 2>/dev/null | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)
+          echo "- version ก่อน deploy (ใช้ rollback): \`${v:-ไม่ทราบ}\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Deploy
         run: |
           npx wrangler deploy --env production 2>&1 | tee deploy.log
           echo "- Production: https://arena.aaiixz.com" >> "$GITHUB_STEP_SUMMARY"
+          v=$(grep -oE 'Current Version ID: [0-9a-f-]{36}' deploy.log | awk '{print $4}' || true)
+          echo "- version หลัง deploy: \`${v:-ไม่ทราบ}\`" >> "$GITHUB_STEP_SUMMARY"
       - name: ตรวจ secrets ครบ (ชื่อเท่านั้น ไม่แสดงค่า)
         run: |
           echo "### Secrets บน Worker aaiixz-arena" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -60,33 +66,8 @@ jobs:
             printf '%s' "$out" | grep -q "\"$k\"" && echo "- $k ✅" || echo "- $k ❌ ไม่มี" 
           done | tee -a "$GITHUB_STEP_SUMMARY"
           printf '%s' "$out" | grep -q '"D1_READONLY"' && echo "- ⚠️ D1_READONLY ค้าง" | tee -a "$GITHUB_STEP_SUMMARY" || echo "- D1_READONLY ไม่ค้าง ✅" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: ล็อกอินทดสอบต้องปิดบน production (#preview-test-account)
+      # #rollback-workflow: version ก่อน/หลัง (ใช้กับ workflow "Rollback production") · smoke ย้ายไป scripts/smoke-production.sh (ใช้ร่วมกับ rollback)
+      - name: Smoke (ล็อกอินทดสอบปิด · หน้า · ข้อความเสียง)
         run: |
           sleep 20
-          : > /tmp/preview-login-off.txt
-          for spec in "GET /chat/preview-login" "GET /chat/api/auth/preview-login" "POST /chat/api/auth/preview-login"; do
-            m=${spec%% *}; p=${spec#* }
-            r=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 -X "$m" -H "Origin: https://arena.aaiixz.com" -H "Content-Type: application/json" $([ "$m" = POST ] && echo --data '{"email":"arena-tester-a@preview.invalid","secret":"x"}') "https://arena.aaiixz.com$p" || echo ERR)
-            [ "$r" = 404 ] && echo "- $spec → 404 ✅" || echo "- $spec → $r ❌ ต้องเป็น 404"
-          done | tee /tmp/preview-login-off.txt | tee -a "$GITHUB_STEP_SUMMARY"
-          ! grep -q "❌" /tmp/preview-login-off.txt
-      - name: Smoke test
-        run: |
-          echo "### Smoke test https://arena.aaiixz.com" | tee -a "$GITHUB_STEP_SUMMARY"
-          # หน้าที่ต้องล็อกอิน: ไม่ล็อกอิน = 307 ไป /login (404 = หน้าหาย) · /sw.js = 200
-          # #68 basePath /chat: ทางเก่า = 308 → /chat/... (แสดงปลายทาง) · ทางจริง /chat/* ตรวจตรง ๆ (ไม่ล็อกอิน = 307 ไป /chat/login · 404/5xx = ⚠️)
-          for p in / /login /privacy /terms /guidelines /waitlist /api/zones /api/auth/session /home /friends /friends/add /settings /sw.js; do
-            r=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" --max-time 20 "https://arena.aaiixz.com$p" || echo ERR)
-            echo "- $p → $r" | tee -a "$GITHUB_STEP_SUMMARY"
-          done
-          for p in /chat/login /chat/privacy /chat/terms /chat/guidelines /chat/home /chat/friends /chat/friends/add /chat/settings /chat/share /chat/sw.js /chat/manifest.webmanifest /chat/api/zones /chat/api/auth/session /chat/api/push/key; do
-            r=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "https://arena.aaiixz.com$p" || echo ERR)
-            case "$r" in 2*|3*) m="";; *) m=" ⚠️";; esac
-            echo "- $p → $r$m" | tee -a "$GITHUB_STEP_SUMMARY"
-          done
-      # #voice-smoke: ไฟล์เสียงอัดจริง (Chrome webm/mp4 · AAC · Ogg) ต้องผ่านตัวตรวจข้อความเสียงบน production — ไม่ผ่าน = deploy แดง (GitHub แจ้งทันที)
-      - name: Smoke ข้อความเสียง
-        run: |
-          echo "### Smoke ข้อความเสียง" | tee -a "$GITHUB_STEP_SUMMARY"
-          set -o pipefail
-          bash scripts/smoke-voice.sh https://arena.aaiixz.com | tee -a "$GITHUB_STEP_SUMMARY"
+          bash scripts/smoke-production.sh https://arena.aaiixz.com
