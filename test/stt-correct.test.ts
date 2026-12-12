@@ -117,6 +117,11 @@ describe("แก้คำถอดเสียง", () => {
     const a = await mkUser();
     const ctx = makeCtx(off, a);
     expect(await P.myPairStatus(ctx)).toMatchObject({ enabled: false, available: false });
+    expect(P.pairsEnabled(ctx)).toBe(false);
+    // จุดตรวจสาธารณะของ smoke หลัง deploy (ไม่ต้องล็อกอิน · ไม่มีข้อมูลผู้ใช้) · เทส = เปิด
+    const pub = await SELF.fetch(`${ORIGIN}/api/stt-pairs/enabled`);
+    expect(pub.status).toBe(200);
+    expect(await pub.json()).toEqual({ enabled: true });
     await expect(P.setPairConsent(ctx, { on: true, consent_version: STT_PAIR_CONSENT_VERSION })).rejects.toThrow("stt_pairs_disabled");
     await P.setPairConsent(makeCtx(env as Env, a), { on: true, consent_version: STT_PAIR_CONSENT_VERSION });
     expect(await P.shouldAsk(ctx, a)).toBe(false);
