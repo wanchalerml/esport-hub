@@ -4,7 +4,7 @@ import { useWaMode } from "@/lib/use-wa-mode";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
 import { TWO_PANE } from "@/lib/layout";
 import { Logo } from "@/components/Logo";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
 import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
@@ -169,7 +169,9 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const [live, setLive] = useState(false);
   const synced = useRef(false);
   const [online, setOnline] = useState<string[]>([]);
-  const [typing, setTyping] = useState<string | null>(null);
+  const [typing, setTyping] = useState<{ user: string; kind?: "voice" } | null>(null);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const recordingTimer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const [text, setText] = useState("");
   const [status, setStatus] = useState("…");
   const [more, setMore] = useState(true);
@@ -261,6 +263,10 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const people = useMemo(() => new Map(info.people.map((p) => [p.id, p])), [info.people]);
   const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s] as const))), [packs]);
   const who = (id: string) => (id === me ? u.you : nameOf(people.get(id), id.slice(0, 6)));
+  // #typing-status: หัวห้อง — 1:1 = "กำลังพิมพ์…" · กลุ่ม/ห้อง = "<ชื่อ> กำลังพิมพ์…"
+  const typingWord = typing?.kind === "voice" ? u.recordingVoice : u.typing;
+  const typingLine = typing ? (oneToOne ? typingWord : `${who(typing.user)} ${typingWord}`) : null;
+  useEffect(() => () => clearInterval(recordingTimer.current), []);
 
   useEffect(() => {
     synced.current = false;
@@ -357,6 +363,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           markRead();
         } else if (m.t === "message") {
           setMsgs((x) => (x.some((y) => y.id === m.message.id) ? x : [...x, m.message]));
+          setTyping((t) => (t?.user === m.message.author_id ? null : t)); // ส่งแล้ว = เลิกแสดงกำลังพิมพ์
           markRead();
         } else if (m.t === "update") setMsgs((x) => x.map((y) => (y.id === m.message.id ? m.message : y)));
         else if (m.t === "history") {
@@ -369,8 +376,10 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           if (m.user_id !== me) setPeerDelivered((x) => Math.max(x, m.at));
         }
         else if (m.t === "typing") {
-          setTyping(m.user_id);
-          setTimeout(() => setTyping((t) => (t === m.user_id ? null : t)), 4000);
+          if (m.user_id === me) return;
+          setTyping({ user: m.user_id, kind: m.kind });
+          clearTimeout(typingTimer.current);
+          typingTimer.current = setTimeout(() => setTyping((t) => (t?.user === m.user_id ? null : t)), 4000);
         } else if (m.t === "ack") setPending((p) => p.filter((x) => x.nonce !== m.nonce));
         else if (m.t === "error") {
           if (m.nonce) setPending((p) => p.map((x) => (x.nonce === m.nonce ? { ...x, failed: true, queued: false } : x)));
@@ -417,7 +426,9 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     };
   }, [info.room, markRead, bus]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
+  // ข้อความใหม่ + อยู่ท้ายแชท = เลื่อนลงก่อนวาดจอ (useLayoutEffect) — เดิม useEffect วาดข้อความใหม่ที่ตำแหน่งเก่า 1 เฟรมแล้วค่อยกระโดด
+  // (ผู้ใช้เห็นกระตุก · ถ้าเลื่อนขึ้นในเฟรมนั้นจะโดนดึงกลับลงล่าง — ต้นเหตุ composer-plus flaky: ปุ่มเปิดแผนที่ "ถูกบัง")
+  useLayoutEffect(() => {
     if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [msgs]);
 
@@ -492,6 +503,13 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       lastTyping.current = Date.now();
       sendWs({ t: "typing" });
     }
+  }
+  /** #typing-status: อัดเสียงอยู่ = ส่ง "กำลังอัดเสียง" ทุก 3 วิ จนปล่อย */
+  function onRecording(on: boolean) {
+    clearInterval(recordingTimer.current);
+    if (!on) return;
+    sendWs({ t: "typing", kind: "voice" });
+    recordingTimer.current = setInterval(() => sendWs({ t: "typing", kind: "voice" }), TYPING_EVERY_MS);
   }
   async function attach(file: File) {
     setBusy(true);
@@ -659,7 +677,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         <h1 className="app-title">
           {oneToOne && peer ? <L href={`/u/${peer.id}`} style={{ color: "inherit", textDecoration: "none" }}>{info.title}</L> : info.title}
           {info.serverName && <span className="help"> · {info.serverName}</span>}
-          {oneToOne && peer && peerStatus && <span className="peer-status">{peerStatus}</span>}
+          {typingLine ? (
+            <span className="peer-status typing-now" data-testid="room-typing">{typingLine}</span>
+          ) : (
+            oneToOne && peer && peerStatus && <span className="peer-status">{peerStatus}</span>
+          )}
         </h1>
         {canGroupCall && <IconButton name={PHONE_ICON} label={u.groupCall} variant="accent" onClick={startGroupCall} />}
         {canCall && (
@@ -923,7 +945,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       <div className="composer">
         <div className="composer-top">
           <p className="help" style={{ margin: 0, minHeight: 16 }}>
-            {typing && typing !== me ? `${who(typing)} ${u.typing}` : fromCache && status ? u.offlineSaved : status}
+            {fromCache && status ? u.offlineSaved : status}
           </p>
           <label className="tr-auto">
             <input
@@ -1032,7 +1054,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
               plusLabel={u.plusMenu}
               plusTitle={u.plusTitle}
               rows={PLUS_ROWS}
-              onRow={doAction}
+              onRow={(k) => k !== "screenshot" && doAction(k)}
               rowTitle={(r) => ((r.key === "file" || r.key === "audio") && !info.files.allowed ? u.filesDisabledHere : undefined)}
               onPlusToggle={() => setAttachMenu(false)}
               quick={quick.map((a) => ({ key: a, ...QUICK[a], haspopup: a === "camera" }))}
@@ -1044,7 +1066,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
               canSend={!!text.trim()}
               inputRef={input}
               onSubmit={send}
-              mic={<VoiceRecorder u={u} disabled={!!voiceSending} onClip={(c) => void sendVoice(c)} onError={setStatus} />}
+              mic={<VoiceRecorder u={u} disabled={!!voiceSending} onClip={(c) => void sendVoice(c)} onError={setStatus} onRecording={onRecording} />}
             />
           </>
         )}

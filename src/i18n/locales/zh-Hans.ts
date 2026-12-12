@@ -173,6 +173,7 @@ export const u: UI = {
   last14: "历史记录",
   online: "在线",
   typing: "正在输入…",
+  recordingVoice: "正在录音…",
   you: "你",
   error: "出错了",
   callAudio: "语音通话",
@@ -408,6 +409,9 @@ export const u: UI = {
   isFriend: "你们已是好友",
   pendingIn: "向你发送了请求",
   linkInviteTitle: "邀请你在 AaiixZ Arena 成为好友",
+  // #invite-to-superapp: ตัวอย่างลิงก์ตอนแชร์ (OG) + ปุ่มเปิดนอกเบราว์เซอร์ในแอป (หน้าลิงก์เชิญ)
+  inviteOg: { title: "{name} 邀请你在 Arena 成为好友", desc: "点击链接添加好友，在 Arena 聊天" },
+  openOutside: { title: "在浏览器中打开以添加好友", body: "此应用用内置浏览器打开链接，无法登录 — 请在 Safari 或 Chrome 中打开", safari: "在 Safari 中打开", chrome: "在 Chrome 中打开", step1: "如果按钮无效：点击角落的 ⋯ 或 ↗", step2: "然后选择\"在 Safari 中打开\"/\"在浏览器中打开\"", guide: "如何在浏览器中打开" },
   loginToAdd: "登录后添加好友",
   acceptInvite: "接受",
   acceptInviteHint: "点击接受后登录或注册——立即成为好友",
@@ -614,6 +618,7 @@ export const u: UI = {
     }
   },
   sup: {
+    shot: { row: "用截图提问", ask: "请看看这张截图：说明显示的是什么，如果有问题或错误，请一步步告诉我怎么解决。", pickHint: "从相册选择截图 · 还没有截图？先同时按电源键和音量减键截屏" },
     "title": "AI 助手",
     "sub": "可以问应用相关或其他问题 · 即时回复 · 随时转人工管理员",
     "pinned": "随时向 AI 助手提问",

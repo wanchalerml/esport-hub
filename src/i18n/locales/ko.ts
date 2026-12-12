@@ -173,6 +173,7 @@ export const u: UI = {
   last14: "기록",
   online: "온라인",
   typing: "입력 중…",
+  recordingVoice: "음성 녹음 중…",
   you: "나",
   error: "문제가 발생했어요",
   callAudio: "음성 통화",
@@ -408,6 +409,9 @@ export const u: UI = {
   isFriend: "이미 친구예요",
   pendingIn: "나에게 요청을 보냈어요",
   linkInviteTitle: "님이 AaiixZ Arena에서 친구가 되자고 초대했어요",
+  // #invite-to-superapp: ตัวอย่างลิงก์ตอนแชร์ (OG) + ปุ่มเปิดนอกเบราว์เซอร์ในแอป (หน้าลิงก์เชิญ)
+  inviteOg: { title: "{name}님이 Arena에서 친구가 되자고 초대했어요", desc: "링크를 눌러 친구를 추가하고 Arena에서 채팅하세요" },
+  openOutside: { title: "친구를 추가하려면 브라우저에서 여세요", body: "이 앱은 자체 브라우저로 링크를 열어 로그인할 수 없어요 — Safari 또는 Chrome에서 여세요", safari: "Safari에서 열기", chrome: "Chrome에서 열기", step1: "버튼이 안 되면: 모서리의 ⋯ 또는 ↗를 누르고", step2: "\"Safari에서 열기\" / \"브라우저에서 열기\"를 선택하세요", guide: "브라우저에서 여는 방법" },
   loginToAdd: "로그인하고 친구 추가",
   acceptInvite: "수락",
   acceptInviteHint: "수락을 누르고 로그인 또는 가입하면 바로 친구가 됩니다",
@@ -614,6 +618,7 @@ export const u: UI = {
     }
   },
   sup: {
+    shot: { row: "스크린샷으로 질문", ask: "이 스크린샷을 봐 주세요: 무엇인지 설명하고, 문제나 오류가 있으면 해결 방법을 단계별로 알려 주세요.", pickHint: "사진첩에서 스크린샷을 선택하세요 · 아직 없나요? 전원 + 볼륨 낮추기 버튼으로 먼저 캡처하세요" },
     "title": "AI 도우미",
     "sub": "앱이나 그 밖의 질문 모두 가능 · 즉시 답변 · 언제든 실제 관리자 연결",
     "pinned": "AI 도우미에게 언제든 질문하세요",

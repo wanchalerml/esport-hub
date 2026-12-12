@@ -970,3 +970,9 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .call-btn.live { background: rgba(34, 211, 238, .28); box-shadow: inset 0 0 0 2px rgba(34, 211, 238, .8); }
 .ibtn.call-off { background: #fff; color: #0b0d12; }
 .ibtn.call-live { box-shadow: inset 0 0 0 2px rgba(34, 211, 238, .8); }
+
+/* #typing-status: "กำลังพิมพ์…/กำลังอัดเสียง…" สีเขียวชั่วคราว (หัวห้อง = บน navy · รายการแชท = บนพื้นการ์ด) */
+:root { --typing: #15803D; }
+@media (prefers-color-scheme: dark) { :root { --typing: #4ADE80; } }
+.preview.typing-now { color: var(--typing); font-weight: 600; }
+.app-top .peer-status.typing-now { color: #4ADE80; font-weight: 600; }
