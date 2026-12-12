@@ -404,6 +404,9 @@ export const u: UI = {
   isFriend: "Đã là bạn bè",
   pendingIn: "Đã gửi lời mời cho bạn",
   linkInviteTitle: "đã mời bạn kết bạn trên AaiixZ Arena",
+  // #invite-to-superapp: ตัวอย่างลิงก์ตอนแชร์ (OG) + ปุ่มเปิดนอกเบราว์เซอร์ในแอป (หน้าลิงก์เชิญ)
+  inviteOg: { title: "{name} mời bạn kết bạn trên Arena", desc: "Nhấn vào liên kết để kết bạn và trò chuyện trên Arena" },
+  openOutside: { title: "Mở trong trình duyệt để kết bạn", body: "Ứng dụng này mở liên kết trong trình duyệt riêng, không đăng nhập được — hãy mở trong Safari hoặc Chrome", safari: "Mở trong Safari", chrome: "Mở trong Chrome", step1: "Nếu nút không hoạt động: chạm ⋯ hoặc ↗ ở góc màn hình", step2: "rồi chọn \"Mở trong Safari\" / \"Mở trong trình duyệt\"", guide: "Cách mở trong trình duyệt" },
   loginToAdd: "Đăng nhập để kết bạn",
   acceptInvite: "Chấp nhận",
   acceptInviteHint: "Bấm Chấp nhận rồi đăng nhập hoặc đăng ký — hai bạn thành bạn bè ngay",
