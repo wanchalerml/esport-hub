@@ -325,6 +325,7 @@ export const u = {
   clientErrorsTitle: "error จากเครื่องผู้ใช้ (14 วัน)",
   clientErrorsHelp: "นับรายวันตามรหัส · เก็บแค่รหัส/หน้า/เวอร์ชัน/เบราว์เซอร์/ชนิดไฟล์ ไม่มีเนื้อหา · ลบเองหลัง 30 วัน",
   clientErrorsCols: { day: "วัน", area: "กลุ่ม", code: "รหัส", count: "ครั้ง", users: "คน", browser: "เบราว์เซอร์", mime: "ชนิดไฟล์" },
+  adminUsers: { title: "บัญชีผู้ใช้", open: "รายการบัญชีผู้ใช้", total: "ทั้งหมด", today: "ใหม่วันนี้", week: "7 วัน", activeToday: "ใช้งานวันนี้", search: "ค้นชื่อหรือ @username", from: "ตั้งแต่", to: "ถึง", apply: "ค้นหา", clear: "ล้าง", firstJoin: "เข้าใช้ครั้งแรก", lastActive: "ใช้งานล่าสุด", never: "ยังไม่เคย", method: { google: "Google / SSO Super Apps", email: "อีเมล" }, lang: "ภาษาแอป", teen: "บัญชีเด็ก", ageUnknown: "ไม่ทราบอายุ", empty: "ไม่พบบัญชี", matched: "พบ {n} บัญชี", page: "หน้า {p}/{n}", prev: "ก่อนหน้า", next: "ถัดไป", timeNote: "เวลาไทย (UTC+7)", source: "ช่องทาง", sources: { invite: "ลิงก์เชิญ", sso: "Super Apps", google: "Google", email: "อีเมล", other: "อื่น", unknown: "ไม่ทราบ" }, chartTitle: "สมัครใหม่รายวัน 30 วัน", chartTotal: "{n} คน", cameFrom: "มาจากไหน", invitedBy: "เชิญโดย {name}", sourceCounts: "7 วัน {a} · 30 วัน {b}", allSources: "ทุกช่องทาง", ipFilter: "กรองตามเครือข่าย {ip}", alertTitle: "สมัครถี่จากเครือข่ายเดียว", alertBody: "เครือข่าย {ip} สมัคร {n} บัญชีใน 1 ชม. (แจ้งอย่างเดียว ไม่บล็อก) — แตะเพื่อดูรายการ" },
   feedbackTitle: "แจ้งบั๊ก/ความเห็น",
   markDone: "เสร็จแล้ว",
   safetyListsTitle: "รายการคำหยาบ / โดเมนดำ",

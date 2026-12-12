@@ -326,6 +326,7 @@ export const u: UI = {
   clientErrorsTitle: "ຂໍ້ຜິດພາດຈາກເຄື່ອງຜູ້ໃຊ້ (14 ມື້)",
   clientErrorsHelp: "ນັບລາຍວັນຕາມລະຫັດ · ເກັບແຕ່ລະຫັດ/ໜ້າ/ເວີຊັນ/ບຣາວເຊີ/ຊະນິດໄຟລ໌ ບໍ່ມີເນື້ອຫາ · ລຶບເອງຫຼັງ 30 ມື້",
   clientErrorsCols: { day: "ມື້", area: "ກຸ່ມ", code: "ລະຫັດ", count: "ຄັ້ງ", users: "ຄົນ", browser: "ບຣາວເຊີ", mime: "ຊະນິດໄຟລ໌" },
+  adminUsers: { title: "ບັນຊີຜູ້ໃຊ້", open: "ລາຍການບັນຊີຜູ້ໃຊ້", total: "ທັງໝົດ", today: "ໃໝ່ມື້ນີ້", week: "7 ມື້", activeToday: "ໃຊ້ງານມື້ນີ້", search: "ຄົ້ນຫາຊື່ ຫຼື @username", from: "ຕັ້ງແຕ່", to: "ເຖິງ", apply: "ຄົ້ນຫາ", clear: "ລ້າງ", firstJoin: "ເຂົ້າໃຊ້ຄັ້ງທຳອິດ", lastActive: "ໃຊ້ງານລ່າສຸດ", never: "ຍັງບໍ່ເຄີຍ", method: { google: "Google / SSO Super Apps", email: "ອີເມວ" }, lang: "ພາສາແອັບ", teen: "ບັນຊີເດັກ", ageUnknown: "ບໍ່ຮູ້ອາຍຸ", empty: "ບໍ່ພົບບັນຊີ", matched: "ພົບ {n} ບັນຊີ", page: "ໜ້າ {p}/{n}", prev: "ກ່ອນໜ້າ", next: "ຖັດໄປ", timeNote: "ເວລາໄທ (UTC+7)", source: "ຊ່ອງທາງ", sources: { invite: "ລິ້ງເຊີນ", sso: "Super Apps", google: "Google", email: "ອີເມວ", other: "ອື່ນ", unknown: "ບໍ່ຮູ້" }, chartTitle: "ສະໝັກໃໝ່ລາຍວັນ 30 ມື້", chartTotal: "{n} ຄົນ", cameFrom: "ມາຈາກໃສ", invitedBy: "ເຊີນໂດຍ {name}", sourceCounts: "7 ມື້ {a} · 30 ມື້ {b}", allSources: "ທຸກຊ່ອງທາງ", ipFilter: "ກັ່ນຕອງຕາມເຄືອຂ່າຍ {ip}", alertTitle: "ສະໝັກຖີ່ຈາກເຄືອຂ່າຍດຽວ", alertBody: "ເຄືອຂ່າຍ {ip} ສະໝັກ {n} ບັນຊີໃນ 1 ຊມ. (ແຈ້ງເຕືອນເທົ່ານັ້ນ ບໍ່ບລັອກ) — ແຕະເພື່ອເບິ່ງ" },
   feedbackTitle: "ລາຍງານບັກ / ຄຳຕິຊົມ",
   markDone: "ສຳເລັດແລ້ວ",
   safetyListsTitle: "ລາຍການຄຳຫຍາບ / ໂດເມນທີ່ຖືກບລັອກ",
