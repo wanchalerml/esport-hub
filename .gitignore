@@ -15,3 +15,6 @@ next-env.d.ts
 test-results/
 playwright-report/
 wrangler.local.jsonc
+
+# #ai-eval
+eval/out/
