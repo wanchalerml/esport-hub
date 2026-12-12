@@ -110,6 +110,13 @@ export default async function setup() {
   const speakerDm = `dm:${(await api(sa, "/chat/api/dms", { user_id: sbId })).id}`;
   const speakerGroup = `dm:${(await api(sa, "/chat/api/dms/group", { user_ids: [sbId, scId], name: "Speakers" })).id}`;
   for (const [x, n] of [[sa, "sa"], [sb, "sb"], [sc, "sc"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // คู่แยกสำหรับภาพหน้าจอในสาย (#android-share-fallback) — โทรพร้อมกับ call-speaker ได้ ไม่ชนสาย sa↔sb
+  const ha = await signup(b, "e2e_ha", "HA");
+  const hb = await signup(b, "e2e_hb", "HB");
+  await api(hb, "/chat/api/friends/requests", { token: (await api(ha, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(ha, "/chat/api/friends", null, "GET")).requests.incoming) await api(ha, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const shotDm = `dm:${(await api(ha, "/chat/api/dms", { user_id: (await api(hb, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, n] of [[ha, "ha"], [hb, "hb"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // คู่แยกสำหรับเสียงข้อความในแอป (#arena-call-push)
   const pa = await signup(b, "e2e_pa", "PA");
   const pb = await signup(b, "e2e_pb", "PB");
@@ -202,6 +209,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, shotDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }
