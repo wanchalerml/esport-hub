@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "check:colors": "node scripts/check-colors.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "test:db": "bash test/db/run.sh",
     "test": "vitest run",

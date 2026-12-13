@@ -13,7 +13,8 @@ const httpsOrigin = (v: string | undefined): string | null => {
 
 type NavEnv = { SHELL_ORIGIN?: string; SHELL_NAV_URL?: string; SSO_SHARED_KEY?: string };
 /** earlyCss = <โฟลเดอร์ nav.js>/nav-early.css (สัญญา §3d · #nav-early-css) ตัวแปรหัว/แถบ/rail ก่อน nav.js วาด → กัน CLS */
-export type NavConfig = { shell: string; navSrc: string; earlyCss: string; sso: boolean };
+/** tokensCss = <โฟลเดอร์ nav.js>/tokens.css (#tokens-css) สีกลางของ Arena (--arena-*) · CORS * · CSP style-src อนุญาต origin นี้อยู่แล้ว */
+export type NavConfig = { shell: string; navSrc: string; earlyCss: string; tokensCss: string; sso: boolean };
 
 /** shell + ไฟล์ nav.js (SHELL_NAV_URL = ใช้ไฟล์จาก preview ของ shell ระหว่างรอของจริง) + มี SSO ไหม */
 export function navConfig(env: NavEnv): NavConfig {
@@ -25,7 +26,7 @@ export function navConfig(env: NavEnv): NavConfig {
   } catch {
     /* ใช้ค่าเริ่ม */
   }
-  return { shell, navSrc, earlyCss: new URL("nav-early.css", navSrc).href, sso: new TextEncoder().encode(String(env.SSO_SHARED_KEY ?? "")).length >= 32 };
+  return { shell, navSrc, earlyCss: new URL("nav-early.css", navSrc).href, tokensCss: new URL("tokens.css", navSrc).href, sso: new TextEncoder().encode(String(env.SSO_SHARED_KEY ?? "")).length >= 32 };
 }
 
 /** origin ที่ CSP script-src + style-src ต้องอนุญาต (nav.js + nav-early.css ของ shell · โฟลเดอร์เดียวกัน) */

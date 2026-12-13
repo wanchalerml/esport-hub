@@ -54,7 +54,7 @@ export function ReportGroup({ t, id, members }: { t: UI["adminReports"]; id: str
       >
         <label>
           <span className="help">{t.mergeInto}</span>
-          <input value={into} onChange={(e) => setInto(e.target.value)} placeholder="#abcd1234" maxLength={37} autoComplete="off" spellCheck={false} data-testid="report-merge-into" />
+          <input value={into} onChange={(e) => setInto(e.target.value)} placeholder={t.mergePlaceholder} maxLength={37} autoComplete="off" spellCheck={false} data-testid="report-merge-into" />
         </label>
         <button type="submit" className="btn btn-ghost" disabled={busy || !into.trim()} data-testid="report-merge">
           {t.merge}
