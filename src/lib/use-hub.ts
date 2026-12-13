@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { currentBadge, hubConnected, onHub } from "./hub-client";
-import type { Badge, HubEvent } from "@/realtime/user-hub";
+import type { Badge, HubEvent, HubPulse } from "@/realtime/user-hub";
 
 /** ฟัง event realtime ใน component (handler ล่าสุดเสมอ ไม่ต้องใส่ deps) */
-export function useHub(handler: (ev: HubEvent | { t: "resync" }) => void) {
+export function useHub(handler: (ev: HubEvent | HubPulse | { t: "resync" }) => void) {
   const ref = useRef(handler);
   ref.current = handler;
   useEffect(

@@ -1,4 +1,5 @@
 "use client";
+import { friendLinkUrl } from "@/lib/friend-link";
 import { useEffect, useRef, useState } from "react";
 import { useHub } from "@/lib/use-hub";
 import { Avatar } from "@/components/Avatar";
@@ -30,7 +31,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
   const [scanNote, setScanNote] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
-  const url = `${origin}/chat/f/${data.link.token}`;
+  const url = friendLinkUrl(origin, data.link.token); // #invite-to-superapp: origin = FRIEND_LINK_ORIGIN (Super Apps)
   const errText = (e: unknown) => {
     const c = e instanceof Error ? e.message : "";
     return u.friendErrors[c] ?? u.error;

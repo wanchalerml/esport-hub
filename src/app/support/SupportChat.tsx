@@ -6,6 +6,8 @@ import { useHub } from "@/lib/use-hub";
 import { emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
 import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
+import { ReportOutcome, type ReportLink } from "./ReportOutcome";
+import { canGrabScreen, grabScreen } from "@/lib/screen-grab";
 import { ComposerBar, enterToSend, useComposerCan, type PlusKey, type PlusRow } from "@/components/ComposerBar";
 import { VoiceRecorder, type VoiceClip } from "@/app/c/[room]/Voice";
 import { ackMediaNotice, kindOf, shrinkImage, uploadMedia, type Uploaded } from "./media";
@@ -35,7 +37,7 @@ function audioDurationMs(f: File): Promise<number | null> {
 }
 
 type Attachment = { id: string; kind: "image" | "frame" | "pdf" | "text"; name: string; pages: number | null; url: string | null };
-type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number };
+type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number; report?: ReportLink };
 export type MediaState = { notice: boolean; cameraToAi: boolean; left: { image: number; pdf: number; text: number; frame: number }; callSecondsLeft: number };
 type Data = { status: "ai" | "new" | "open" | "closed"; notice: boolean; ai: boolean; messages: Msg[]; unread: number };
 type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
@@ -233,8 +235,28 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     if (ms === null) return setMediaErr("file_unreadable");
     await askVoice(f, ms);
   }
+  /** #ai-ask-screenshot: คอม = เลือกจอแล้วจับ 1 เฟรม · มือถือ = เลือกภาพหน้าจอจากคลังรูป → แนบด้วยระบบรูปเดิม + ใส่คำถามตั้งต้น */
+  const [shotHint, setShotHint] = useState(false);
+  async function askScreenshot() {
+    setMediaErr(null);
+    if (!text.trim()) setText(u.sup.shot.ask);
+    if (!canGrabScreen()) {
+      setShotHint(true);
+      pick.current.photo?.click();
+      return;
+    }
+    let f: File;
+    try {
+      f = await grabScreen();
+    } catch {
+      return; // ผู้ใช้ยกเลิกหน้าต่างเลือกจอ = ไม่ทำอะไร
+    }
+    await attach(f);
+  }
   function onRow(key: PlusKey) {
-    if (key === "camera") pick.current.camera?.click();
+    if (key !== "screenshot") setShotHint(false);
+    if (key === "screenshot") void askScreenshot();
+    else if (key === "camera") pick.current.camera?.click();
     else if (key === "library") pick.current.photo?.click();
     else if (key === "file") pick.current.file?.click();
     else if (key === "audio") pick.current.audio?.click();
@@ -244,6 +266,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     { key: "library", icon: "image-plus", label: u.plusRows.photos, disabled: mediaBusy },
     { key: "camera", icon: ATTACH_ICON, label: u.plusRows.camera, disabled: mediaBusy, hidden: !can.camera },
     { key: "audio", icon: "file-audio", label: u.plusRows.audio, disabled: mediaBusy || busy },
+    { key: "screenshot", icon: "monitor-up", label: u.sup.shot.row, disabled: mediaBusy },
   ];
 
   async function human() {
@@ -298,7 +321,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
             {!data.ai && <p className="help" style={{ margin: 0 }}>{u.sup.aiOff}</p>}
           </div>
         )}
-        {data.messages.map((m) => (
+        {data.messages.map((m, i) => (
           <div key={m.id} className={`support-msg ${m.role === "user" ? "mine" : m.role}`} data-role={m.role} data-source={m.source ?? undefined}>
             <div>
               {m.attachment && <AttachmentView a={m.attachment} u={u} />}
@@ -311,9 +334,16 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
                     <button type="button" aria-pressed={m.rating === -1} onClick={() => void rate(m.id, -1)}>👎 {u.sup.down}</button>
                     <button type="button" className="talk-human" onClick={() => void human()}>{u.sup.human}</button>
                   </div>
+                  {/* #ai-retry-speak (Kelvin 22:55 10 ธ.ค.): AI ไม่เข้าใจ (แท็ก <confused> · เช่นถอดเสียงผิดภาษา) → พูดใหม่ = เปิดคุยด้วยเสียง (ผ่านหน้าแจ้งเดิม) · เฉพาะคำตอบล่าสุด */}
+                  {m.emotion === "confused" && i === data.messages.length - 1 && !stream && (
+                    <button type="button" className="btn btn-sm ai-retry-speak" data-testid="ai-retry-speak" onClick={() => window.dispatchEvent(new Event(CALL_EVENT))}>
+                      <Icon name="mic" size={18} /> {u.sup.voice.retry}
+                    </button>
+                  )}
                 </>
               )}
-              {m.role === "admin" && <span className="ai-label">{u.sup.admin}</span>}
+              {m.role === "admin" && <span className="ai-label">{m.report ? u.reportReply.team : u.sup.admin}</span>}
+              {m.report && <ReportOutcome u={u} r={m.report} onDone={() => void reload()} />}
             </div>
           </div>
         ))}
@@ -334,6 +364,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
           </p>
         )}
         {recErr && <p className="err" data-testid="voice-error" role="alert">{recErr}</p>}
+        {shotHint && !pending && <p className="help" data-testid="shot-hint">{u.sup.shot.pickHint}</p>}
       </div>
       <div className="composer">
         {(pending || mediaBusy) && (

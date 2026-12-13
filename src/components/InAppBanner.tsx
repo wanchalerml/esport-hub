@@ -16,9 +16,13 @@ export function InAppBanner({ l }: { l: Labels }) {
   useEffect(() => {
     const a = detectInApp(navigator.userAgent);
     if (!a || matchMedia("(display-mode: standalone)").matches) return;
-    setUa(navigator.userAgent);
-    setApp(a);
-    const t = setTimeout(() => setShow(true), isIOS(navigator.userAgent) ? 1500 : 800);
+    const t = setTimeout(() => {
+      // #invite-to-superapp: หน้าลิงก์เชิญมีการ์ดเปิดนอกแอปของตัวเองแล้ว (ปุ่ม + ภาพสอน) → ไม่ขึ้นแถบซ้ำ
+      if (document.querySelector("[data-testid=invite-open-outside]")) return;
+      setUa(navigator.userAgent);
+      setApp(a);
+      setShow(true);
+    }, isIOS(navigator.userAgent) ? 1500 : 800);
     return () => clearTimeout(t);
   }, []);
   if (!app) return null;

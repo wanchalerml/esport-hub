@@ -59,6 +59,8 @@
       "triggers": { "crons": ["17 * * * *"] },
       "vars": {
         "SITE_URL": "https://arena.aaiixz.com",
+        // #invite-to-superapp (Kelvin 16:30 12 ธ.ค.): ลิงก์/QR เพิ่มเพื่อนชี้ Super Apps · ลิงก์เก่า arena.aaiixz.com/chat/f/… → 302 มาที่นี่
+        "FRIEND_LINK_ORIGIN": "https://app.aaiixz.com",
         "ARENA_ENV": "production",
         "MIN_AGE": "13",
         "PARENTAL_CONSENT_TH_UNDER20": "1",

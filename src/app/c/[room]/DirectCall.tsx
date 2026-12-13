@@ -4,6 +4,7 @@
  * ICE = STUN ของ Cloudflare + TURN (credential อายุสั้น) — ICE เลือก relay เฉพาะเมื่อต่อตรงไม่ได้
  */
 import { canShareScreen } from "@/lib/install";
+import { markCall } from "@/lib/call-presence";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { startRingback, startRinging, stopRinging } from "@/lib/ring";
 import { Avatar } from "@/components/Avatar";
@@ -35,6 +36,44 @@ interface Props {
   peerAvatar?: string | null;
   sendWs: (m: unknown) => void;
   bus: EventTarget;
+  /** #android-share-fallback: ภาพจากคู่สาย (author = peerId) ระหว่างโทร → ขึ้นเต็มพื้นที่วิดีโอ · shotSrc = URL ภาพจาก key */
+  peerId?: string;
+  shotSrc?: (key: string) => string;
+  onLive?: (live: boolean) => void;
+}
+
+const SHOT_EXT = /\.(png|jpe?g|webp|gif|avif)$/i;
+
+/** "5 วินาทีที่แล้ว" ตามภาษาหน้า (Intl · ไม่ hardcode) */
+function agoText(at: number): string {
+  const lang = typeof document !== "undefined" ? document.documentElement.lang || "th" : "th";
+  const sec = Math.max(0, Math.round((Date.now() - at) / 1000));
+  const f = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+  return sec < 60 ? f.format(-sec, "second") : f.format(-Math.round(sec / 60), "minute");
+}
+
+/** ภาพหน้าจอล่าสุดที่คู่สายแชร์เข้ามา (เมนูแชร์ของ Android → /share) */
+function useShot(bus: EventTarget, active: boolean, peerId?: string, shotSrc?: (key: string) => string) {
+  const [shot, setShot] = useState<{ src: string; at: number } | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!active || !peerId || !shotSrc) return setShot(null);
+    const h = (e: Event) => {
+      const m = (e as CustomEvent<ServerMsg>).detail;
+      if (m.t !== "message" || m.message.author_id !== peerId || m.message.deleted_at) return;
+      const files = new Set((m.message.files ?? []).map((f) => f.key));
+      const key = m.message.attachments.filter((k) => !files.has(k) && SHOT_EXT.test(k)).pop();
+      if (key) setShot({ src: shotSrc(key), at: m.message.created_at });
+    };
+    bus.addEventListener("msg", h);
+    return () => bus.removeEventListener("msg", h);
+  }, [bus, active, peerId, shotSrc]);
+  useEffect(() => {
+    if (!shot) return;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [shot]);
+  return [shot, () => setShot(null)] as const;
 }
 
 /** ไบต์ที่รับ + ต่อผ่าน TURN หรือไม่ (จาก candidate pair ที่ใช้อยู่) */
@@ -62,10 +101,21 @@ export async function readStats(pc: RTCPeerConnection): Promise<{ received: numb
 /** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
 export const RING_MS = 30_000;
 
-export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus }, ref) {
+export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
+  const [shot, closeShot] = useShot(bus, phase === "active", peerId, shotSrc);
+  // หน้าแชร์ถามได้ว่ากำลังโทรห้องไหน (ภาพหน้าจอจากเมนูแชร์ → ห้องนี้ทันที)
+  useEffect(() => {
+    const on = phase === "active";
+    onLive?.(on);
+    markCall(on ? room : null);
+    return () => {
+      if (on) markCall(null);
+    };
+  }, [phase, room, onLive]);
   const [video, setVideo] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [statusFull, setStatusFull] = useState(false);
   // กล้อง (#esport-call-cam-share): เปิด/ปิดได้ตลอดสาย · โทรเสียงแล้วเปิดกล้อง = กลายเป็นวิดีโอทันที (renegotiate) ไม่ต้องวางสาย
   const [camOn, setCamOn] = useState(false);
   const [facing, setFacing] = useState<"user" | "environment">("user");
@@ -530,7 +580,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   };
 
   const tapShare = () => {
-    if (!canShareScreen()) return setHint(u.shareUnsupported); // มือถือส่วนใหญ่: ปุ่มไม่ซ่อน บอกชัดว่าแชร์จากที่ไหนได้
+    if (!canShareScreen()) return setHint(shotHint(u)); // มือถือส่วนใหญ่: ปุ่มไม่ซ่อน บอกวิธีที่ทำได้จริง (ภาพหน้าจอ → แชร์เข้า Arena)
     if (phase !== "active") return setHint(u.shareAfterConnect);
     setHint(null);
     void (sharing ? stopShare() : startShare());
@@ -584,6 +634,17 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           <h2>{peerName}</h2>
         </div>
       )}
+      {shot && (
+        <div className="call-shot" data-testid="call-shot">
+          <img src={shot.src} alt={u.callShotFrom.replace("{name}", peerName).replace("{ago}", "")} onClick={(e) => void e.currentTarget.requestFullscreen?.().catch(() => {})} />
+          <span className="call-shot-label" data-testid="call-shot-label">
+            {u.callShotFrom.replace("{name}", peerName).replace("{ago}", agoText(shot.at))}
+          </span>
+          <button type="button" className="call-shot-close" aria-label={u.callShotClose} title={u.callShotClose} onClick={closeShot}>
+            <Icon name="x" />
+          </button>
+        </div>
+      )}
       {video && (
         <div className="call-local" data-testid="call-local" data-off={camOn ? undefined : "1"}>
           {camOn ? (
@@ -617,18 +678,21 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         </button>
       )}
       <div className="call-bottom">
-      <p className="call-status">
-        {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
-        {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${u.dataUsed} ${usedMb} MB`}
-        {sharing && ` · ${u.sharingScreen}`}
-        {phase === "active" && quality && (
-          <span className={`call-quality q-${quality}`} data-quality={quality} title={u.callQualityTitle}>
-            <span className="bars" aria-hidden><i /><i /><i /></span>
-            {u.callQuality[quality]}
-          </span>
-        )}
+      {/* #call-ui-polish: 1 บรรทัดที่ 360–412px (คำสั้น · ขีดสัญญาณไม่มีคำ) · แตะ = ดูเต็ม */}
+      <p className={`call-status${statusFull ? " full" : ""}`} data-testid="call-status">
+        <button type="button" className="call-status-line" aria-expanded={phase === "active" ? statusFull : undefined} disabled={phase !== "active"} title={u.callStatusMore} onClick={() => setStatusFull((v) => !v)}>
+          {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
+          {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${statusFull ? `${u.dataUsed} ` : ""}${usedMb} MB`}
+          {sharing && ` · ${u.sharingScreen}`}
+          {phase === "active" && quality && (
+            <span className={`call-quality q-${quality}`} data-quality={quality} title={u.callQuality[quality]}>
+              <span className="bars" aria-hidden><i /><i /><i /></span>
+              <span className={statusFull ? undefined : "sr-only"}>{u.callQuality[quality]}</span>
+            </span>
+          )}
+          {phase === "active" && saver.current && <span className="help"> · {statusFull ? u.dataSaverOnNote : u.dataSaverShort}</span>}
+        </button>
         {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
-        {phase === "active" && saver.current && <span className="help"> · {u.dataSaverOnNote}</span>}
         {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
       </p>
       {hint && (
@@ -655,9 +719,11 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         ) : (
           <>
             <SpeakerButton u={u} defaultSpeaker={video} />
+            {/* #call-ui-polish: ป้าย = สถานะตอนนี้ (ไม่กำกวม) · ไมค์ปิด = ขีดคร่อม พื้นสว่าง · title = สิ่งที่จะเกิดเมื่อกด */}
             <button
-              className="call-btn"
+              className={`call-btn${muted ? " on" : ""}`}
               aria-pressed={muted}
+              title={muted ? u.unmute : u.mute}
               data-testid="call-mute"
               onClick={() => {
                 const a = local.current?.getAudioTracks()[0];
@@ -666,17 +732,18 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
               }}
             >
               <Icon name={muted ? "mic-off" : "mic"} />
-              {muted ? u.unmute : u.mute}
+              {muted ? u.micState.off : u.micState.on}
             </button>
             <button
-              className="call-btn"
+              className={`call-btn${camOn ? " live" : ""}`}
               aria-pressed={camOn}
+              title={camOn ? u.camOff : u.camOn}
               data-testid="call-cam"
               disabled={sharing}
               onClick={() => void (camOn ? cameraOff() : cameraOn())}
             >
               <Icon name={camOn ? VIDEO_ICON : "video-off"} />
-              {camOn ? u.camOff : u.camOn}
+              {camOn ? u.camState.on : u.camState.off}
             </button>
             <button
               className="call-btn"
@@ -705,3 +772,20 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     </div>
   );
 });
+
+/**
+ * คำแนะนำเมื่อเบราว์เซอร์แชร์จอสดไม่ได้ (feature detection เท่านั้น · ไม่ดู user-agent):
+ * แชร์ไฟล์ภาพได้ (Web Share Level 2 = Android Chrome ส่วนใหญ่) → บอกวิธีถ่ายภาพหน้าจอแล้วแชร์เข้า Arena · ยังไม่ได้ติดตั้งแอป = ชวนติดตั้งก่อน
+ */
+export function shotHint(u: UI): string {
+  if (typeof navigator === "undefined" || typeof File === "undefined") return u.shareUnsupported;
+  let files = false;
+  try {
+    files = !!navigator.canShare?.({ files: [new File([""], "a.png", { type: "image/png" })] });
+  } catch {
+    files = false;
+  }
+  if (!files) return u.shareUnsupported;
+  const installed = typeof matchMedia !== "undefined" && matchMedia("(display-mode: standalone)").matches;
+  return installed ? u.shareShotHint : `${u.shareShotHint} · ${u.shareShotInstall}`;
+}

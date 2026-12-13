@@ -140,9 +140,9 @@ export async function consumeSsoState(ctx: Ctx, stateParam: string | null, cooki
 }
 
 /** ข้อ ③–⑦ (หลัง consumeSsoState): ตรวจ code แล้วล็อกอินด้วยกฎผูกบัญชีเดิม · คืน userId */
-export async function finishSso(ctx: Ctx, code: string, state: string): Promise<string> {
+export async function finishSso(ctx: Ctx, code: string, state: string, next?: string | null): Promise<string> {
   const p = await verifySsoCode(ctx.env, code, state, ctx.now());
-  return loginWithIdentity(ctx, { provider: "google", providerAccountId: p.sub, email: p.email, emailVerified: true });
+  return loginWithIdentity(ctx, { provider: "google", providerAccountId: p.sub, email: p.email, emailVerified: true }, { via: "sso", next });
 }
 
 export const ssoStateCookie = (state: string) => `${SSO_COOKIE}=${state}; Path=/; Max-Age=${SSO_STATE_TTL_MS / 1000}; HttpOnly; Secure; SameSite=Lax`;

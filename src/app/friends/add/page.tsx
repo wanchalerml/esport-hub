@@ -1,3 +1,4 @@
+import { friendLinkOrigin } from "@/lib/friend-link";
 import { headers } from "next/headers";
 import { AppShell } from "@/components/AppShell";
 import { getDict } from "@/i18n/server";
@@ -16,7 +17,7 @@ export default async function AddFriendPage() {
   const origin = ctx.env.SITE_URL ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   return (
     <AppShell title={u.addFriend} back="/friends" tab="friends" isAdmin={me.is_app_admin}>
-      <FriendsClient u={u} origin={origin} initial={{ friends, requests, link }} teen={me.age_group === "teen"} mode="add" />
+      <FriendsClient u={u} origin={friendLinkOrigin(ctx.env, origin)} initial={{ friends, requests, link }} teen={me.age_group === "teen"} mode="add" />
     </AppShell>
   );
 }

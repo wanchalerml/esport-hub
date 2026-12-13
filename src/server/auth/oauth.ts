@@ -92,7 +92,7 @@ export async function finishOAuth(ctx: Ctx, p: Provider, origin: string, code: s
     emailVerified: !!u.email_verified,
     name: u.name,
     avatarUrl: u.picture,
-  });
+  }, { via: "google", next: st.next_path });
   return { userId, next: st.next_path };
 }
 

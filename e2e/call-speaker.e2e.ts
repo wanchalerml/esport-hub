@@ -98,11 +98,12 @@ const sinks = (p: Page) => p.evaluate(() => (window as unknown as { __sinks: str
 async function barFits(p: Page, sel = ".call-actions") {
   const boxes = await p.locator(`${sel} button`).evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right, h: r.height, w: r.width })));
   expect(boxes.length).toBeGreaterThan(0);
+  const vw = await p.evaluate(() => innerWidth);
   for (const b of boxes) {
     expect(b.h).toBeGreaterThanOrEqual(44);
     expect(b.w).toBeGreaterThanOrEqual(44);
     expect(b.l).toBeGreaterThanOrEqual(0);
-    expect(b.r).toBeLessThanOrEqual(384);
+    expect(b.r).toBeLessThanOrEqual(vw);
   }
   expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 }
@@ -272,6 +273,47 @@ test("วิดีโอคอล 1:1: เริ่มที่ลำโพง �
   await callee.ctx.close();
 });
 
+for (const w of [360, 412]) {
+  test(`#call-ui-polish ${w}px: แถบสถานะ 1 บรรทัด (แตะ = เต็ม) · ไมค์/กล้อง บอกสถานะด้วยไอคอน+สี+ป้าย`, async () => {
+    const callee = await open("sb", roomPath(data().speakerDm), "phone", "th", w);
+    await inRoom(callee.page);
+    const caller = await open("sa", roomPath(data().speakerDm), "phone", "th", w);
+    await inRoom(caller.page);
+    await caller.page.locator(".app-top button.ibtn-accent").first().click(); // โทรเสียง
+    const inc = callee.page.locator(".call-overlay");
+    await expect(inc.getByRole("button", { name: "รับสาย" })).toBeVisible({ timeout: 10_000 });
+    await inc.getByRole("button", { name: "รับสาย" }).click();
+    const line = caller.page.locator(".call-overlay .call-status-line");
+    await expect(line).toContainText("เชื่อมต่อแล้ว", { timeout: 15_000 });
+    await expect(line).toContainText("MB", { timeout: 15_000 });
+    await expect(line).not.toContainText("ข้อมูล"); // คำสั้น
+    const lh = async () => line.evaluate((e) => e.getBoundingClientRect().height);
+    expect(await lh()).toBeLessThanOrEqual(30); // 1 บรรทัด
+    await line.click();
+    await expect(line).toHaveAttribute("aria-expanded", "true");
+    await expect(line).toContainText("ข้อมูล");
+    await line.click();
+    await expect(line).toHaveAttribute("aria-expanded", "false");
+    // ไมค์: เปิด = ไอคอนไมค์ พื้นใส · ปิด = ขีดคร่อม พื้นสว่าง + aria-pressed
+    const mic = caller.page.locator("[data-testid=call-mute]");
+    await expect(mic).toHaveText("ไมค์เปิด");
+    await expect(mic).toHaveAttribute("aria-pressed", "false");
+    await expect(mic.locator("svg")).toHaveAttribute("data-icon", "mic");
+    await mic.click();
+    await expect(mic).toHaveText("ไมค์ปิด");
+    await expect(mic).toHaveAttribute("aria-pressed", "true");
+    await expect(mic.locator("svg")).toHaveAttribute("data-icon", "mic-off");
+    expect(await mic.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(255, 255, 255)");
+    await expect(caller.page.locator("[data-testid=call-cam]")).toHaveText("กล้องปิด");
+    await expect(caller.page.locator("[data-testid=call-cam] svg")).toHaveAttribute("data-icon", "video-off");
+    await barFits(caller.page);
+    await caller.page.screenshot({ path: `docs/review/call-ui-polish/active-voice-muted-${w}.png` });
+    await caller.page.locator(".call-btn.end").click();
+    await caller.ctx.close();
+    await callee.ctx.close();
+  });
+}
+
 test("iPhone Safari (สลับจากเว็บไม่ได้): ปุ่มลำโพงไม่หาย · แตะ = คำแนะนำศูนย์ควบคุม/AirPlay", async () => {
   const caller = await open("sa", roomPath(data().speakerDm), "ios");
   await inRoom(caller.page);
@@ -322,7 +364,7 @@ test("ห้องเสียง/โทรกลุ่ม: ลำโพง · �
   await expect(sp).toBeVisible({ timeout: 10_000 });
   await expect(sp).toHaveAttribute("aria-pressed", "false");
   const ids = await s.page.locator(".voice .inline button").evaluateAll((bs) => bs.map((b) => b.getAttribute("data-testid") ?? b.getAttribute("aria-label")));
-  expect(ids).toEqual(["call-speaker", "ปิดไมค์", "call-cam", "call-share", "ออกจากห้องเสียง"]);
+  expect(ids).toEqual(["call-speaker", "ไมค์เปิด", "call-cam", "call-share", "ออกจากห้องเสียง"]); // #call-ui-polish: ป้าย = สถานะ
   await s.page.locator(".voice [data-testid=call-share]").click(); // มือถือ: บอกชัด
   await expect(s.page.locator(".voice .err")).toHaveText("แชร์จอได้จากคอมพิวเตอร์ หรือแอปที่ติดตั้ง (เร็ว ๆ นี้)");
   await sp.click();

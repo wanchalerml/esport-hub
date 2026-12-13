@@ -3,7 +3,7 @@
  * ผู้เรียกต้องกรองสิทธิ์แล้ว (เป็นสมาชิกห้อง · ไม่บล็อกกัน · ผู้เยาว์/คนแปลกหน้า) · ล้มเหลว = ข้าม (หน้าเว็บมี fallback ถามเป็นระยะ)
  * โควตา Free: 1 คน = 1 DO request ต่อ event → จำกัดผู้รับต่อ event (MAX_FANOUT) · คนที่เปิดห้องนั้นอยู่ไม่ต้องส่งซ้ำ
  */
-import type { HubEvent } from "@/realtime/user-hub";
+import type { HubEvent, HubPulse } from "@/realtime/user-hub";
 import type { Env } from "./env";
 
 export const MAX_FANOUT = 50;
@@ -21,6 +21,13 @@ export async function notifyUsersEach(env: Env, userIds: Iterable<string>, ev: H
     out.set(u, r.status === "fulfilled" ? r.value : 0);
   });
   return out;
+}
+
+/** event ชั่วคราว (#typing-status) — ไม่เก็บใน hub · ล้มเหลว = ข้าม */
+export async function pulseUsers(env: Env, userIds: Iterable<string>, ev: HubPulse): Promise<void> {
+  if (!env.USER_HUB) return;
+  const ids = [...new Set(userIds)].slice(0, MAX_FANOUT);
+  await Promise.allSettled(ids.map((u) => hubOf(env, u).pulse(ev)));
 }
 
 /** แท็บที่ผู้ใช้เปิดแอปเห็นอยู่ (0 = จอดับ/ปิดแอป) */

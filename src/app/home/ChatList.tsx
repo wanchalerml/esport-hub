@@ -81,6 +81,9 @@ function PinSheet({ u, row, onClose, onDone }: { u: UI; row: ChatRow; onClose: (
   );
 }
 
+/** #typing-status: แสดง "กำลังพิมพ์…" ในรายการแชทนานเท่านี้หลังสัญญาณล่าสุด (ห้องส่งทุก ~4 วิ) */
+const TYPING_SHOW_MS = 5000;
+
 export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; chats: ChatRow[]; active?: string; refresh?: () => void; fab?: boolean }) {
   const [q, setQ] = useState("");
   const router = useRouter();
@@ -117,8 +120,22 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
   };
   const reload = () => (refresh ? refresh() : router.refresh());
   usePreloadTop(list.map((c) => c.room), (href) => router.prefetch(href, { kind: PrefetchKind.FULL }));
+  // #typing-status: คนกำลังพิมพ์/อัดเสียงต่อห้อง (ชั่วคราว 5 วิ · ข้อความเข้า = ล้าง)
+  const [typingIn, setTypingIn] = useState<Record<string, { user: string; name: string | null; kind?: "voice"; until: number }>>({});
+  useEffect(() => {
+    const live = Object.values(typingIn);
+    if (!live.length) return;
+    const next = Math.min(...live.map((x) => x.until)) - Date.now();
+    const t = setTimeout(() => setTypingIn((cur) => Object.fromEntries(Object.entries(cur).filter(([, x]) => x.until > Date.now()))), Math.max(next, 50));
+    return () => clearTimeout(t);
+  }, [typingIn]);
   useHub((ev) => {
     if (ev.t === "rooms" || ev.t === "resync") return reload();
+    if (ev.t === "typing") {
+      setTypingIn((cur) => ({ ...cur, [ev.room]: { user: ev.user, name: ev.name, kind: ev.kind, until: Date.now() + TYPING_SHOW_MS } }));
+      return;
+    }
+    if (ev.t === "chat") setTypingIn((cur) => (cur[ev.room]?.user === ev.author ? Object.fromEntries(Object.entries(cur).filter(([r]) => r !== ev.room)) : cur));
     if (ev.t === "chat") {
       setList((cur) => {
         const row = cur.find((c) => c.room === ev.room);
@@ -211,11 +228,18 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
                   <span className={c.unread ? "time unread" : "time"}>{when(c.last_at)}</span>
                 </span>
                 <span className="line2">
-                  <span className="preview">
-                    {c.subtitle && <>{c.subtitle} · </>}
-                    {c.preview !== null && c.preview_author && c.kind !== "dm" ? `${c.preview_author}: ` : ""}
-                    {c.preview ?? ""}
-                  </span>
+                  {typingIn[c.room] ? (
+                    <span className="preview typing-now" data-testid="row-typing">
+                      {c.kind !== "dm" && typingIn[c.room].name ? `${typingIn[c.room].name} ` : ""}
+                      {typingIn[c.room].kind === "voice" ? u.recordingVoice : u.typing}
+                    </span>
+                  ) : (
+                    <span className="preview">
+                      {c.subtitle && <>{c.subtitle} · </>}
+                      {c.preview !== null && c.preview_author && c.kind !== "dm" ? `${c.preview_author}: ` : ""}
+                      {c.preview ?? ""}
+                    </span>
+                  )}
                   {badge.rooms[c.room] ? (
                     <span className="unread-count" aria-label={`${badge.rooms[c.room]} ${u.unreadMessages}`}>
                       {badge.rooms[c.room] > 99 ? "99+" : badge.rooms[c.room]}

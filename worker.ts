@@ -14,6 +14,7 @@ import type { Env } from "./src/server/env";
 import { langFromQuery } from "./src/i18n/dict";
 import { langCookie } from "./src/server/http";
 import { shellOrigin } from "./src/server/auth/sso";
+import { inviteRedirect } from "./src/lib/friend-link";
 import { serverTiming, takeCold, timeDb, type ReqStats } from "./src/server/timing";
 import { BASE_PATH, stripBase } from "./src/lib/base-path";
 
@@ -64,6 +65,11 @@ export default {
     const url0 = new URL(request.url);
     const p0 = url0.pathname;
     const underBase = p0 === BASE_PATH || p0.startsWith(`${BASE_PATH}/`);
+    // #invite-to-superapp: ลิงก์เพิ่มเพื่อนเก่า (arena.aaiixz.com/chat/f/… · /f/…) → Super Apps (FRIEND_LINK_ORIGIN) · พา query เดิมไปด้วย
+    if (request.method === "GET" || request.method === "HEAD") {
+      const inv = inviteRedirect(url0, env);
+      if (inv) return new Response(null, { status: 302, headers: { Location: inv, "Cache-Control": "no-store" } });
+    }
     if (!underBase) {
       // รากเดิม (arena.aaiixz.com เท่านั้น — app.aaiixz.com ส่งมาเฉพาะ /chat*)
       if (p0.startsWith("/api/") || p0.startsWith("/m/")) {

@@ -19,7 +19,13 @@ export async function GET() {
     background_color: "#0A1020",
     theme_color: "#0A1020",
     // #arena-share-target: แชร์ลิงก์จากแอปอื่นเข้า Arena (Android/Chrome ที่ติดตั้ง PWA) → /share ตรวจ allowlist เอง
-    share_target: { action: "/share", method: "GET", params: { title: "title", text: "text", url: "url" } },
+    // #android-share-fallback: รับภาพหน้าจอด้วย (POST multipart → service worker เก็บไว้ในเครื่อง → /share?inbox=) · คลิปวิดีโอรอแผนตัดสิน
+    share_target: {
+      action: "/chat/share-in",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: { title: "title", text: "text", url: "url", files: [{ name: "media", accept: ["image/*"] }] },
+    },
     icons: [
       { src: iconUrl("/chat/icons/icon-192.png"), sizes: "192x192", type: "image/png" },
       { src: iconUrl("/chat/icons/icon-512.png"), sizes: "512x512", type: "image/png" },

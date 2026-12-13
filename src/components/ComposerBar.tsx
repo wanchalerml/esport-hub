@@ -4,7 +4,7 @@ import { Icon, IconButton, type IconName } from "@/components/Icon";
 import { SEND_ICON } from "@/lib/icon-style";
 
 /** แถวในแผ่น + (#84-plus-menu) · ห้องไหนมีแถวไหนให้ผู้เรียกเลือกเอง (ห้อง AI = เอกสาร/รูป/กล้อง/ไฟล์เสียง) */
-export type PlusKey = "file" | "library" | "camera" | "audio" | "location" | "sticker";
+export type PlusKey = "file" | "library" | "camera" | "audio" | "location" | "sticker" | "screenshot";
 export type PlusRow = { key: PlusKey; icon: IconName; label: string; disabled?: boolean; hidden?: boolean; title?: string };
 export type QuickButton = { key: string; icon: IconName; label: string; testid: string; disabled?: boolean; expanded?: boolean; haspopup?: boolean; onClick: () => void };
 

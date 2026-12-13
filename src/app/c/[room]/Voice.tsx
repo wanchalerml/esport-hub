@@ -84,7 +84,7 @@ export interface VoiceClip {
 }
 
 /** maxMs: เพดานความยาวของห้องนั้น (ห้องผู้ช่วย AI = 30 วิ ตามเพดานถอดเสียง) · ไม่ใส่ = 5 นาทีแบบข้อความเสียงปกติ */
-export function VoiceRecorder({ u, disabled, onClip, onError, maxMs: cap }: { u: UI; disabled?: boolean; onClip: (c: VoiceClip) => void; onError: (msg: string) => void; maxMs?: number }) {
+export function VoiceRecorder({ u, disabled, onClip, onError, onRecording, maxMs: cap }: { u: UI; disabled?: boolean; onClip: (c: VoiceClip) => void; onError: (msg: string) => void; onRecording?: (on: boolean) => void; maxMs?: number }) {
   const maxMs = () => Math.min(cap ?? Infinity, maxMsDefault());
   const [mode, setMode] = useState<"idle" | "hold" | "locked" | "review">("idle");
   const [ms, setMs] = useState(0);
@@ -96,6 +96,13 @@ export function VoiceRecorder({ u, disabled, onClip, onError, maxMs: cap }: { u:
   const start = useRef<{ x: number; y: number } | null>(null);
   const modeRef = useRef(mode);
   modeRef.current = mode;
+  // #typing-status: บอกห้องว่ากำลังอัดเสียง (กดค้าง/ล็อกอัด)
+  const recRef = useRef(onRecording);
+  recRef.current = onRecording;
+  const recording = mode === "hold" || mode === "locked";
+  useEffect(() => {
+    recRef.current?.(recording);
+  }, [recording]);
 
   useEffect(() => () => void stopTracks(), []);
 

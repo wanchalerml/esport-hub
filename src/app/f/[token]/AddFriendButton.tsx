@@ -4,6 +4,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { withBase } from "@/lib/base-path";
+import { detectInApp } from "@/lib/in-app";
 
 /** กำลังพาไปล็อกอินจากลิงก์เชิญ (#arena-invite-autofriend) — คุกกี้ของเราเอง (host-only · ตั้งจากหน้านี้เท่านั้น) อยู่ 1 วัน ข้าม login/Google/SSO/onboarding */
 export const INVITE_COOKIE = "__Host-eh_invite";
@@ -43,6 +44,9 @@ export function AddFriendButton({ u, token, relation }: { u: UI; token: string; 
   useEffect(() => {
     if (ran.current) return;
     ran.current = true;
+    // #invite-to-superapp: เบราว์เซอร์ในแอป (LINE/FB/Messenger/TikTok…) + ยังไม่ล็อกอิน → ไม่พาไปล็อกอินเอง (Google ล็อกอินในนั้นไม่ได้)
+    // ให้การ์ด "เปิดใน Chrome/Safari" (InviteOpenOutside) ทำงานก่อน · ปุ่มยังกดได้ (ลิงก์อีเมลล็อกอินได้)
+    if (relation === "login" && detectInApp(navigator.userAgent) && !matchMedia("(display-mode: standalone)").matches) return void setBusy(false);
     void go();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);

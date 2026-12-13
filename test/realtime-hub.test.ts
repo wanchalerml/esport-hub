@@ -94,6 +94,44 @@ describe("UserHub", () => {
     for (const s of [hb, hc, ra]) s.ws.close();
   });
 
+  it("#typing-status: กลุ่ม — คนพิมพ์/อัดเสียง → รายการแชทของสมาชิกได้ pulse ชั่วคราว (ไม่เก็บ/ไม่มี seq) · คนบล็อกไม่ได้ · ปิดแสดงสถานะ = ไม่ส่งเลย", async () => {
+    const [a, b, c, d] = [await mkUser({ name: "Typer" }), await mkUser(), await mkUser(), await mkUser()];
+    for (const [x, y] of [[a, b], [a, c], [b, c], [a, d], [b, d]]) await befriend(x, y);
+    const g = `dm:${await createGroupDm(ctxOf(a), [b, c, d], "Squad")}`;
+    await blockUser(ctxOf(c), a);
+    const hb = await hub(b);
+    const hc = await hub(c);
+    const rd = await room(d, g); // d เปิดห้องอยู่ = ได้ทาง WebSocket ห้อง ไม่ต้องส่งเข้า hub
+    const hd = await hub(d);
+    const ra = await room(a, g);
+    ra.send({ t: "typing" });
+    const p = (await hb.wait((m) => m.t === "pulse")) as Extract<HubServerMsg, { t: "pulse" }>;
+    expect(p.ev).toEqual({ t: "typing", room: g, user: a, name: "Typer" });
+    expect((await rd.wait((m) => m.t === "typing")) as Extract<ServerMsg, { t: "typing" }>).toMatchObject({ user_id: a });
+    // อัดเสียง = kind voice (คนละช่องกับพิมพ์ ไม่ติด throttle)
+    ra.send({ t: "typing", kind: "voice" });
+    expect(((await hb.wait((m) => m.t === "pulse" && m.ev.kind === "voice")) as Extract<HubServerMsg, { t: "pulse" }>).ev.user).toBe(a);
+    expect((await rd.wait((m) => m.t === "typing" && m.kind === "voice")).t).toBe("typing");
+    // ไม่เก็บใน hub: ต่อใหม่ sync แล้วไม่มี typing
+    hb.send({ t: "sync", after: 0 });
+    const s = (await hb.wait((m) => m.t === "sync")) as Extract<HubServerMsg, { t: "sync" }>;
+    expect(s.events.map((e) => (e.ev as { t: string }).t)).not.toContain("typing");
+    await new Promise((x) => setTimeout(x, 150));
+    expect(hc.msgs.some((m) => m.t === "pulse")).toBe(false); // บล็อกกัน
+    expect(hd.msgs.some((m) => m.t === "pulse")).toBe(false); // อยู่ในห้องแล้ว
+    // b ปิด "แสดงสถานะออนไลน์" → พิมพ์แล้วไม่มีใครรู้ (ทั้งในห้องและรายการแชท)
+    await env.DB.prepare("UPDATE profiles SET show_online = 0 WHERE id = ?").bind(b).run();
+    const ha = await hub(a);
+    ra.ws.close();
+    const rb = await room(b, g);
+    rb.send({ t: "typing" });
+    rb.send({ t: "typing", kind: "voice" });
+    await new Promise((x) => setTimeout(x, 200));
+    expect(rd.msgs.some((m) => m.t === "typing" && m.user_id === b)).toBe(false);
+    expect(ha.msgs.some((m) => m.t === "pulse")).toBe(false);
+    for (const x of [hb, hc, hd, rd, rb, ha]) x.ws.close();
+  });
+
   it("คำขอเพื่อน → อีกฝ่ายได้ event friends · หลุดแล้วขอ sync ได้ event ที่พลาด", async () => {
     const a = await mkUser();
     const b = await mkUser();

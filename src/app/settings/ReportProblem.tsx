@@ -8,7 +8,7 @@ const MAX = 3;
 const MAX_BYTES = 400_000;
 
 /** ย่อรูปในเครื่องก่อนส่ง (ด้านยาว ≤ 1600 px · WebP/JPEG ≤ 400 KB) — ไม่ได้ = คืน null */
-async function shrink(file: File): Promise<Blob | null> {
+export async function shrink(file: File): Promise<Blob | null> {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return null;
   if (file.size <= MAX_BYTES && file.size > 0) return file;
   try {

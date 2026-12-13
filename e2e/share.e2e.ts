@@ -64,7 +64,8 @@ test("แชร์ลิงก์ RRevX → เลือกห้อง → ส�
   await ctx.close();
 });
 
-test("manifest มี share_target → /share (GET)", async ({ request }) => {
+test("manifest มี share_target → /chat/share-in (POST · รับลิงก์ + ภาพ · e2e/share-screenshot)", async ({ request }) => {
   const m = await (await request.get("/manifest.webmanifest")).json();
-  expect(m.share_target).toEqual({ action: "/share", method: "GET", params: { title: "title", text: "text", url: "url" } });
+  expect(m.share_target.action).toBe("/chat/share-in");
+  expect(m.share_target.params).toMatchObject({ title: "title", text: "text", url: "url" });
 });
