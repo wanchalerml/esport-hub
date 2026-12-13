@@ -193,7 +193,7 @@ async function setSetting(ctx: Ctx, key: string, value: string) {
 
 // ───────── thread ─────────
 type ThreadRow = { id: string; user_id: string; status: "ai" | "new" | "open" | "closed"; handoff: string | null; assigned_to: string | null; notice_at: number | null; last_at: number; user_read_at: number; created_at: number };
-type MsgRow = { id: string; thread_id: string; role: "user" | "ai" | "admin" | "system"; author_id: string | null; content: string; emotion: Emotion | null; source: string | null; kb_id: string | null; attachment: string | null; rating: number | null; created_at: number };
+type MsgRow = { id: string; thread_id: string; role: "user" | "ai" | "admin" | "system"; author_id: string | null; content: string; emotion: Emotion | null; source: string | null; kb_id: string | null; attachment: string | null; rating: number | null; created_at: number; report_id?: string | null; report_kind?: string | null };
 export type AttachmentView = { id: string; kind: MediaKind; name: string; pages: number | null; url: string | null };
 function parseAttachment(a: string | null): AttachmentView | null {
   if (!a) return null;
@@ -229,6 +229,43 @@ async function addMsg(ctx: Ctx, threadId: string, m: { role: MsgRow["role"]; aut
 }
 
 const publicMsg = (m: MsgRow) => ({ id: m.id, role: m.role, content: m.content, emotion: m.emotion, source: m.source, attachment: parseAttachment(m.attachment), rating: m.rating, created_at: m.created_at });
+
+/** #report-reply: ข้อความตอบเรื่องแจ้งปัญหา + ผลที่ผู้แจ้งกดไว้ (ปุ่ม ใช้ได้แล้ว/ยังไม่ได้ ใต้ข้อความ "แก้แล้ว") */
+export type ReportLink = { id: string; kind: string | null; outcome: "confirmed" | "auto_closed" | "not_fixed" | null; latest: boolean };
+async function withReports(db: D1Database, list: MsgRow[]) {
+  const ids = [...new Set(list.map((m) => m.report_id).filter((x): x is string => !!x))];
+  const out = new Map<string, { outcome: ReportLink["outcome"]; fixed_notice_at: number | null }>();
+  if (ids.length) {
+    const rows = await db.prepare(`SELECT id, outcome, fixed_notice_at FROM feedback WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all<{ id: string; outcome: ReportLink["outcome"]; fixed_notice_at: number | null }>();
+    for (const r of rows.results) out.set(r.id, r);
+  }
+  // ปุ่มอยู่เฉพาะข้อความ "แก้แล้ว" ล่าสุดของเรื่องนั้น
+  const lastFixed = new Map<string, string>();
+  for (const m of list) if (m.report_id && m.report_kind === "fixed") lastFixed.set(m.report_id, m.id);
+  return list.map((m) => {
+    const base = publicMsg(m);
+    if (!m.report_id) return base;
+    const f = out.get(m.report_id);
+    return { ...base, report: { id: m.report_id, kind: m.report_kind ?? null, outcome: f?.outcome ?? null, latest: lastFixed.get(m.report_id) === m.id } satisfies ReportLink };
+  });
+}
+
+/** #report-reply: ข้อความจากทีม Arena เข้าแชทผู้ช่วยของผู้ใช้ (role admin) · ผูกกับเรื่องแจ้งปัญหา · แจ้ง realtime */
+export async function postTeamMessage(ctx: Ctx, uid: string, content: string, report: { id: string; kind: string | null }, adminId: string | null) {
+  const t = await threadOf(ctx, uid, true);
+  if (!t) throw notFound();
+  const m = await addMsg(ctx, t.id, { role: "admin", author_id: adminId, content });
+  await ctx.db.prepare("UPDATE support_messages SET report_id = ?, report_kind = ? WHERE id = ?").bind(report.id, report.kind, m.id).run();
+  await notifyUsers(ctx.env, [uid], { t: "support", at: ctx.now(), from: "admin" }).catch(() => 0);
+  return m.id;
+}
+
+/** #report-reply: ข้อความระบบในแชทผู้ใช้ (เช่น "ส่งอาการล่าสุดให้ทีมแล้ว") */
+export async function postSystemMessage(ctx: Ctx, uid: string, content: string) {
+  const t = await threadOf(ctx, uid, true);
+  if (!t) throw notFound();
+  await addMsg(ctx, t.id, { role: "system", content });
+}
 /** คำถามตั้งต้นเมื่อแนบไฟล์โดยไม่พิมพ์อะไร */
 const LOOK: Record<string, string> = { th: "ช่วยดูไฟล์นี้หน่อย", en: "Please take a look at this.", "zh-Hans": "请帮我看看这个。", ko: "이것 좀 봐 줘.", lo: "ຊ່ວຍເບິ່ງໄຟລ໌ນີ້ແດ່", vi: "Bạn xem giúp mình cái này nhé." };
 
@@ -242,7 +279,7 @@ export async function mySupport(ctx: Ctx) {
     status: t?.status ?? "ai",
     notice: !!t?.notice_at,
     ai: cfg.switchOn && cfg.hasKey,
-    messages: list.map(publicMsg),
+    messages: await withReports(ctx.db, list),
     unread: t ? list.filter((m) => m.role === "admin" && m.created_at > t.user_read_at).length : 0,
   };
 }
@@ -623,7 +660,7 @@ export async function adminThread(ctx: Ctx, threadId: string) {
   await requireAppAdmin(ctx);
   const t = await ctx.db.prepare("SELECT t.*, u.username, u.display_name FROM support_threads t JOIN profiles u ON u.id = t.user_id WHERE t.id = ?").bind(threadId).first<ThreadRow & { username: string; display_name: string | null }>();
   if (!t) throw notFound();
-  return { thread: { id: t.id, status: t.status, handoff: t.handoff, username: t.username, display_name: t.display_name, assigned_to: t.assigned_to }, messages: (await messages(ctx.db, t.id, 200)).map(publicMsg) };
+  return { thread: { id: t.id, status: t.status, handoff: t.handoff, username: t.username, display_name: t.display_name, assigned_to: t.assigned_to }, messages: await withReports(ctx.db, await messages(ctx.db, t.id, 200)) };
 }
 
 export async function adminReply(ctx: Ctx, threadId: string, text: string) {

@@ -6,6 +6,7 @@ import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listReports, REPORT_STATES } from "@/server/services/admin-reports";
 import { ReportState } from "./ReportState";
+import { ReportReply } from "./ReportReply";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const list = await listReports(ctx, { state: one(sp.s), page: Number(one(sp.p)) || 1 });
   const t = u.adminReports;
+  const rr = u.reportReply;
   const srcName = (k: string) => (u.adminUsers.sources as Record<string, string>)[k] ?? k;
   const href = (p: number) => `/admin/reports?${new URLSearchParams({ ...(list.state && { s: list.state }), p: String(p) })}`;
   const total = list.counts.new + list.counts.reviewing + list.counts.fixed;
@@ -81,7 +83,33 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
                 {r.page && <div><dt>{t.page}</dt><dd>{r.page}</dd></div>}
                 {r.recent_errors.length > 0 && <div><dt>{t.errors}</dt><dd>{r.recent_errors.map((e) => `${e.area}:${e.code}`).join(" · ")}</dd></div>}
               </dl>
+              {(r.replied_at || r.outcome || r.reopened_at) && (
+                <p className="help admin-report-flow" data-testid="report-flow">
+                  {[r.replied_at && rr.repliedAt.replace("{t}", when(r.replied_at)), r.outcome && rr.outcomes[r.outcome], r.reopened_at && rr.reopened.replace("{t}", when(r.reopened_at))].filter(Boolean).join(" · ")}
+                </p>
+              )}
+              {r.followups.length > 0 && (
+                <div className="admin-report-followups" data-testid="report-followups">
+                  <strong className="help">{rr.followups}</strong>
+                  {r.followups.map((f) => (
+                    <div key={f.id} className="admin-report-followup">
+                      <time className="help">{when(f.created_at)}</time>
+                      {f.note && <p className="admin-report-msg">{f.note}</p>}
+                      {f.images > 0 && (
+                        <div className="feedback-images">
+                          {Array.from({ length: f.images }, (_, i) => (
+                            <a key={i} href={`/chat/api/admin/report-followups/${f.id}/images/${i + 1}`} target="_blank" rel="noopener noreferrer">
+                              <img src={`/chat/api/admin/report-followups/${f.id}/images/${i + 1}`} alt={`${t.images} ${i + 1}`} loading="lazy" />
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
               <ReportState t={t} id={r.id} state={r.state} />
+              <ReportReply t={rr} id={r.id} disabled={!r.reporter} />
             </li>
           ))}
         </ul>
