@@ -1037,6 +1037,20 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .ibtn.call-off { background: #fff; color: #0b0d12; }
 .ibtn.call-live { box-shadow: inset 0 0 0 2px rgba(34, 211, 238, .8); }
 
+/* #admin-reports */
+.report-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.report-tabs .chip, .report-state .chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); display: inline-flex; align-items: center; text-decoration: none; font: inherit; cursor: pointer; }
+.report-tabs .chip.on, .report-state .chip.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.admin-report-list { list-style: none; margin: 0; padding: 0 16px; }
+.admin-report { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.admin-report:last-child { border-bottom: 0; }
+.admin-report-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.admin-report-msg { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-report .badge.state-new { background: var(--badge-red); color: #fff; }
+.admin-report .badge.state-reviewing { background: #B45309; color: #fff; }
+.admin-report .badge.state-fixed { background: #15803D; color: #fff; }
+.admin-report-who dd { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.report-state { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 /* #typing-status: "กำลังพิมพ์…/กำลังอัดเสียง…" สีเขียวชั่วคราว (หัวห้อง = บน navy · รายการแชท = บนพื้นการ์ด) */
 :root { --typing: #15803D; }
 @media (prefers-color-scheme: dark) { :root { --typing: #4ADE80; } }

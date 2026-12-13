@@ -24,6 +24,7 @@ export default async function AdminPage() {
     <AppShell title={u.navAdmin} tab="settings" isAdmin>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <L href="/admin/users" className="btn">{u.adminUsers.open}</L>
+        <L href="/admin/reports" className="btn" data-testid="admin-reports-link">{u.adminReports.open}</L>
         <L href="/admin/support" className="btn">{u.sup.adminUi.title}</L>
       </div>
       <AdminSafety
