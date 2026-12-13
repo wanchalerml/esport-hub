@@ -406,6 +406,9 @@ on("POST", "/api/push/subscriptions", async (st, req, _p, env) =>
   json(await Push.subscribe(st.ctx, await body<{ endpoint: string; keys: { p256dh: string; auth: string } }>(req), Push.pushOrigin(env, req.headers.get("Origin"), allowedOrigin(env, req)))),
 );
 on("DELETE", "/api/push/subscriptions", async (st, req) => json(await Push.unsubscribe(st.ctx, String((await body<{ endpoint: string }>(req)).endpoint ?? ""))));
+// #call-push-fcm: token FCM ของแอป Android (Capacitor · com.aaiixz.arena) · ล็อกอิน + CSRF ตาม mutation ทั่วไป · ≤ 10 เครื่อง/ผู้ใช้
+on("POST", "/api/push/fcm", async (st, req) => json(await Push.registerFcm(st.ctx, await body<{ token?: unknown; app?: unknown; ver?: unknown }>(req))));
+on("DELETE", "/api/push/fcm", async (st, req) => json(await Push.unregisterFcm(st.ctx, (await body<{ token?: unknown }>(req)).token)));
 on("PUT", "/api/push/prefs", async (st, req) => json(await Push.setPrefs(st.ctx, await body<{ hide_content?: boolean; calls?: boolean; msgs?: boolean }>(req))));
 // ───────── แชทแอดมิน AI (#esport-ai-admin) ─────────
 on("GET", "/api/support", async (st) => json(await Support.mySupport(st.ctx)));

@@ -15,6 +15,7 @@ import { all, first, run } from "../db";
 import type { Env } from "../env";
 import { AppError, invalid } from "../errors";
 import { allowedEndpoint, sendPush } from "../push/webpush";
+import { fcmAccessToken, sendFcm, serviceAccount } from "../push/fcm";
 import { safeEqual, sha256 } from "../auth/crypto";
 import type { UI } from "@/i18n/ui";
 import { withBase } from "@/lib/base-path";
@@ -28,6 +29,11 @@ export function pushKeys(env: Env) {
   const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey, VAPID_SUBJECT: subject } = env;
   return publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
 }
+
+/** #call-push-fcm: service account ของ FCM (secret FCM_SERVICE_ACCOUNT) · ไม่มี/ผิดรูป = null (ข้าม FCM เงียบ ๆ) */
+export const fcmAccount = (env: Env) => serviceAccount(env.FCM_SERVICE_ACCOUNT);
+/** มีช่องทางส่งแจ้งเตือนอย่างน้อย 1 ทาง (web push หรือ FCM) */
+export const pushOn = (env: Env) => !!pushKeys(env) || !!fcmAccount(env);
 
 export async function pushStatus(ctx: Ctx) {
   const uid = requireUser(ctx);
@@ -198,6 +204,14 @@ export interface PushJob {
   mid?: string;
   /** จำนวนข้อความยังไม่อ่านของห้องนี้ของผู้รับ (DO นับจาก SQLite) · ไม่ส่ง = ห้องนี้นับ 1 */
   roomUnread?: (uid: string, since: number) => number;
+  /** #call-push-fcm (สาย): คนโทร · ชนิดสาย · หมดเวลาดัง (ms) — ใช้ใน data ของ FCM */
+  from?: { id: string; name: string; avatar?: string | null };
+  callKind?: "audio" | "video";
+  exp?: number;
+  /** call_end: เหตุผล (answered · declined · ended · timeout) */
+  reason?: string;
+  /** สายเข้ารอบส่งซ้ำ (~5 วิ) — FCM ส่งครั้งเดียว (แอปดังเองจนถึง exp · collapse call-<id>) */
+  repeat?: boolean;
 }
 
 /** ห้องส่วนตัว (DM/กลุ่ม): แจ้งเตือนแสดงแค่ข้อความสั้น */
@@ -286,10 +300,21 @@ export async function sendTestPush(ctx: Ctx, endpoint: string, f: typeof fetch =
   return { sent: st >= 200 && st < 300 };
 }
 
-/** ส่งจริง: ใช้ ≤ budget การส่ง · คืนจำนวนที่ใช้ไป · 404/410 = ลบ subscription */
+/**
+ * ส่งจริง: ใช้ ≤ budget การส่ง · คืนจำนวนที่ใช้ไป
+ * web push (VAPID) ก่อน แล้ว FCM (#call-push-fcm · แอป Android) ด้วยงบที่เหลือ · ช่องทางไหนไม่ได้ตั้งค่า = ข้าม
+ */
 export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: typeof fetch = fetch, now = Date.now()): Promise<number> {
+  if (!job.users.length || budget <= 0) return 0;
   const keys = pushKeys(env);
-  if (!keys || !job.users.length || budget <= 0) return 0;
+  let used = keys ? await deliverWeb(env, keys, job, budget, f, now) : 0;
+  const sa = fcmAccount(env);
+  if (sa && budget - used > 1) used += await deliverFcm(env, sa, job, budget - used, f, now);
+  return used;
+}
+
+/** web push: 404/410 = ลบ subscription */
+async function deliverWeb(env: Env, keys: NonNullable<ReturnType<typeof pushKeys>>, job: PushJob, budget: number, f: typeof fetch, now: number): Promise<number> {
   const users = job.users.slice(0, 100);
   // เปิด/ปิดแยก: สาย (call/call_end) · ข้อความ (อื่น ๆ)
   const prefCol = job.kind ? "calls" : "msgs";
@@ -344,6 +369,131 @@ export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: t
   if (ok.length) stmts.push(env.DB.prepare(`UPDATE push_subscriptions SET last_ok_at = ? WHERE id IN (${ok.map(() => "?").join(",")})`).bind(now, ...ok));
   if (stmts.length) await env.DB.batch(stmts);
   return subs.length;
+}
+
+// ═════════════════════ #call-push-fcm: แอป Android (Capacitor · com.aaiixz.arena) ═════════════════════
+
+export const MAX_FCM_PER_USER = 10;
+/** วินาทีที่สายเข้าดังได้ (ตรง RING_TIMEOUT_MS ของ ChatRoom และ MAX_RING_MS ของหน้าแชท · #73 call-ring-max) */
+export const FCM_CALL_TTL_S = 45;
+
+/** POST /api/push/fcm {token, app, ver} · token เดิมของผู้ใช้อื่น (เครื่องเดียวกันเปลี่ยนบัญชี) = ย้ายมาเป็นของผู้ใช้นี้ · เกิน 10 เครื่อง = ลบอันเก่าสุด */
+export async function registerFcm(ctx: Ctx, input: { token?: unknown; app?: unknown; ver?: unknown }) {
+  const uid = requireUser(ctx);
+  const token = typeof input.token === "string" ? input.token : "";
+  const app = typeof input.app === "string" ? input.app : "";
+  const ver = input.ver == null || input.ver === "" ? null : typeof input.ver === "string" ? input.ver : "\0";
+  if (!/^[A-Za-z0-9_:.-]{20,4096}$/.test(token)) throw invalid("invalid_token");
+  if (app.length > 100 || !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/.test(app)) throw invalid("invalid_app");
+  if (ver !== null && !/^[A-Za-z0-9._+-]{1,40}$/.test(ver)) throw invalid("invalid_ver");
+  const now = ctx.now();
+  await ctx.db.batch([
+    ctx.db
+      .prepare(
+        `INSERT INTO fcm_tokens (id, user_id, token, app, ver, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, app = excluded.app, ver = excluded.ver, updated_at = excluded.updated_at`,
+      )
+      .bind(crypto.randomUUID(), uid, token, app, ver, now, now),
+    ctx.db
+      .prepare(
+        `DELETE FROM fcm_tokens WHERE user_id = ?1 AND id NOT IN
+         (SELECT id FROM fcm_tokens WHERE user_id = ?1 ORDER BY updated_at DESC, created_at DESC LIMIT ${MAX_FCM_PER_USER})`,
+      )
+      .bind(uid),
+  ]);
+  return { ok: true, enabled: !!fcmAccount(ctx.env) };
+}
+
+/** DELETE /api/push/fcm {token} (ออกจากระบบ/ปิดแจ้งเตือนในแอป) · ลบได้เฉพาะ token ของตัวเอง */
+export async function unregisterFcm(ctx: Ctx, token: unknown) {
+  const uid = requireUser(ctx);
+  await run(ctx.db, "DELETE FROM fcm_tokens WHERE user_id = ? AND token = ?", uid, typeof token === "string" ? token : "");
+  return { ok: true };
+}
+
+/**
+ * ส่ง FCM ตามกติกาเดียวกับ web push: เปิด/ปิด สาย·ข้อความ (push_prefs) · ปิดเสียงห้อง · ซ่อนข้อความบนจอล็อก · ภาษาผู้รับ · ไม่ส่งรูป (ยกเว้นรูปโปรไฟล์คนโทรเมื่อไม่ซ่อน)
+ * data-only (ทุกค่าเป็น string) · สาย = HIGH TTL 45 วิ collapse call-<id> · ข้อความ = TTL/ด่วนตามงาน collapse ห้อง
+ * ใช้ ≤ budget: 1 (ขอ access token · cache แล้วไม่ยิง) + 1 ต่อเครื่อง · token ตาย = ลบ
+ */
+async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount>>, job: PushJob, budget: number, f: typeof fetch, now: number): Promise<number> {
+  if (job.repeat) return 0;
+  const users = job.users.slice(0, 100);
+  const prefCol = job.kind ? "calls" : "msgs";
+  const rows = await all<{ id: string; user_id: string; token: string; hide: number | null; locale: string | null }>(
+    env.DB,
+    `SELECT t.id, t.user_id, t.token, pp.hide_content AS hide, coalesce(p.ui_locale, p.locale) AS locale
+     FROM fcm_tokens t LEFT JOIN push_prefs pp ON pp.user_id = t.user_id LEFT JOIN profiles p ON p.id = t.user_id
+     WHERE t.user_id IN (${users.map(() => "?").join(",")})
+       AND coalesce(pp.${prefCol}, 1) = 1
+       AND NOT EXISTS (SELECT 1 FROM chat_mutes m WHERE m.user_id = t.user_id AND m.room = ? AND (m.until IS NULL OR m.until > ?))
+     LIMIT ?`,
+    ...users,
+    job.room ?? "",
+    now,
+    budget - 1,
+  );
+  if (!rows.length) return 0;
+  const access = await fcmAccessToken(sa, f, now).catch(() => null);
+  if (!access) return 1;
+  const badges = job.kind ? new Map<string, number>() : await unreadBadges(env.DB, [...new Set(rows.map((r) => r.user_id))], job.room ?? "", now, job.roomUnread);
+  // แอป Android เปิดหน้าแชทใต้ shell (app.aaiixz.com/chat/...) เหมือน subscription ที่สมัครจากแอป
+  const shell = navConfig(env).shell;
+  const url = pushUrl(env, shell, job.url, job.site);
+  const avatar = job.from?.avatar ? (/^https:\/\//.test(job.from.avatar) ? job.from.avatar : job.from.avatar.startsWith("/") ? shell + job.from.avatar : null) : null;
+  const gone: string[] = [];
+  const ok: string[] = [];
+  for (const r of rows) {
+    const L = job.text ? job.text(await textFor(r.locale)) : {};
+    const title = L.title ?? job.title;
+    const body = snippet(job.room, L.body ?? job.body);
+    const hide = !!r.hide;
+    const data: Record<string, string> = {
+      t: job.kind ?? "message",
+      title: hide ? "AaiixZ Arena" : title,
+      body: hide ? (job.kind === "call" ? (L.title ?? "") : "") : body,
+      url,
+      tag: job.tag ?? job.room ?? job.url,
+      hidden: hide ? "1" : "0",
+    };
+    if (job.kind === "call" && job.call) {
+      Object.assign(data, {
+        callId: job.call.id,
+        room: job.call.room,
+        // ชื่อคนโทรเห็นบนจอล็อกเท่ากับ web push (หัวข้อ "สายเข้าจาก ...") · รูปโปรไฟล์ส่งเฉพาะคนที่ไม่ได้ซ่อนข้อความ
+        from: JSON.stringify({ id: job.from?.id ?? "", name: job.from?.name ?? "", avatar: hide ? null : avatar }),
+        kind: job.callKind ?? "audio",
+        exp: String(job.exp ?? now + FCM_CALL_TTL_S * 1000),
+        answer: L.answer ?? "✅",
+        decline: L.decline ?? "❌",
+      });
+    } else if (job.kind === "call_end") {
+      Object.assign(data, { callId: job.call?.id ?? job.tag?.replace(/^call-/, "") ?? "", reason: job.reason ?? job.ended ?? "ended", ended: job.ended ?? "missed" });
+    } else {
+      if (job.room) data.room = job.room;
+      if (job.mid) data.mid = job.mid;
+      const b = badges.get(r.user_id);
+      if (b !== undefined) data.badge = String(b);
+    }
+    const isCall = job.kind === "call" || job.kind === "call_end";
+    try {
+      const res = await sendFcm(f, sa, access, r.token, {
+        data,
+        ttl: job.kind === "call" ? FCM_CALL_TTL_S : (job.ttl ?? 86400),
+        collapseKey: isCall ? job.tag : job.room?.replace(/[^A-Za-z0-9:_-]/g, ""),
+        high: isCall || !!job.urgent,
+      });
+      if (res === "gone") gone.push(r.id);
+      else if (res === "ok") ok.push(r.id);
+    } catch {
+      // FCM ล่ม = ข้าม
+    }
+  }
+  const stmts: D1PreparedStatement[] = [];
+  if (gone.length) stmts.push(env.DB.prepare(`DELETE FROM fcm_tokens WHERE id IN (${gone.map(() => "?").join(",")})`).bind(...gone));
+  if (ok.length) stmts.push(env.DB.prepare(`UPDATE fcm_tokens SET last_ok_at = ? WHERE id IN (${ok.map(() => "?").join(",")})`).bind(now, ...ok));
+  if (stmts.length) await env.DB.batch(stmts);
+  return 1 + rows.length;
 }
 
 /**

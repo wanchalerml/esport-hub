@@ -1,10 +1,11 @@
-/** #arena-call-push: push สายเข้า (ส่งซ้ำทุก ~5 วิ ≤30 วิ · หยุดเมื่อรับ/วาง · แทนด้วยสายที่ไม่ได้รับ) · ไม่ push เมื่อเปิดห้องอยู่ · ตั้งค่าแยก · หลาย origin · ห้องส่วนตัวตัดข้อความ */
+/** #arena-call-push + #call-push-fcm (FCM HTTP v1 จำลอง · ไม่ยิง Google จริง): push สายเข้า (ส่งซ้ำทุก ~5 วิ ≤30 วิ · หยุดเมื่อรับ/วาง · แทนด้วยสายที่ไม่ได้รับ) · ไม่ push เมื่อเปิดห้องอยู่ · ตั้งค่าแยก · หลาย origin · ห้องส่วนตัวตัดข้อความ */
 import { env, runDurableObjectAlarm, runInDurableObject, SELF } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSession } from "../src/server/auth/session";
 import type { Env } from "../src/server/env";
 import { b64u } from "../src/server/push/webpush";
 import * as Push from "../src/server/services/push";
+import { resetFcmCache } from "../src/server/push/fcm";
 import { startDm } from "../src/server/services/dm";
 import * as S from "../src/server/services/servers";
 import type { ServerMsg } from "../src/realtime/protocol";
@@ -60,15 +61,48 @@ async function device() {
 }
 type Dev = Awaited<ReturnType<typeof device>>;
 
+/** #call-push-fcm: service account จำลอง (RSA 2048 สร้างในเทสต์) · token_uri ใน JSON ชี้ที่อื่น = ต้องไม่ถูกใช้ */
+async function serviceAccount() {
+  const k = (await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+  const der = new Uint8Array((await crypto.subtle.exportKey("pkcs8", k.privateKey)) as ArrayBuffer);
+  let bin = "";
+  for (const x of der) bin += String.fromCharCode(x);
+  const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(bin).match(/.{1,64}/g)!.join("\n")}\n-----END PRIVATE KEY-----\n`;
+  const json = JSON.stringify({ type: "service_account", project_id: "arena-test", client_email: "fcm@arena-test.iam.gserviceaccount.com", private_key: pem, token_uri: "https://evil.example/token" });
+  return { pub: k.publicKey, json };
+}
+let SA: Awaited<ReturnType<typeof serviceAccount>>;
+type FcmSent = { url: string; auth: string | null; message: { token: string; data: Record<string, string>; android: { priority: string; ttl: string; collapse_key?: string } } };
+let fcmSent: FcmSent[] = [];
+let oauth: { url: string; body: string }[] = [];
+/** คำตอบของ FCM ต่อ token (ไม่ตั้ง = 200) */
+let fcmReply = new Map<string, () => Response>();
+const APP = { app: "com.aaiixz.arena", ver: "1.4.0" };
+const fcmToken = (tag: string) => `${tag}:APA91b${"x".repeat(140)}`;
+
 /** push ที่ส่งออก (ดักที่ fetch) → ถอดตามอุปกรณ์ */
 let sent: { url: string; body: Uint8Array; headers: Headers }[] = [];
 let gone = new Set<string>();
 beforeEach(async () => {
   VK ??= await vapid();
+  SA ??= await serviceAccount();
   sent = [];
   gone = new Set();
+  fcmSent = [];
+  oauth = [];
+  fcmReply = new Map();
+  resetFcmCache();
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
+    if (url.startsWith("https://oauth2.googleapis.com/") || url.startsWith("https://evil.example/")) {
+      oauth.push({ url, body: String(init!.body) });
+      return Response.json({ access_token: "ya29.test-access", expires_in: 3600, token_type: "Bearer" });
+    }
+    if (url.startsWith("https://fcm.googleapis.com/v1/")) {
+      const m = JSON.parse(String(init!.body)).message as FcmSent["message"];
+      fcmSent.push({ url, auth: new Headers(init!.headers).get("authorization"), message: m });
+      return fcmReply.get(m.token)?.() ?? Response.json({ name: "projects/arena-test/messages/1" });
+    }
     if (url.startsWith("https://fcm.googleapis.com/")) {
       sent.push({ url, body: new Uint8Array(init!.body as ArrayBuffer), headers: new Headers(init!.headers) });
       return new Response(null, { status: gone.has(url) ? 410 : 201 });
@@ -110,21 +144,24 @@ async function connect(uid: string, room: string, away = false) {
   return c;
 }
 
-/** a โทรหา b ใน DM · b มีอุปกรณ์ลงทะเบียน · DO ของห้องมีคีย์ VAPID */
-async function setup() {
-  const a = await mkUser();
+/** a โทรหา b ใน DM · b มีอุปกรณ์ลงทะเบียน · DO ของห้องมีคีย์ VAPID (web) และ/หรือ FCM_SERVICE_ACCOUNT + token แอป Android ของ b (fcm) */
+async function setup(o: { web?: boolean; fcm?: boolean } = {}) {
+  const web = o.web ?? true;
+  const a = await mkUser({ name: "Nok" });
   const b = await mkUser();
   const server = await S.createServer(ctxOf(a), { name: "Push srv", country_zone: "th", is_discoverable: true });
   await S.joinDiscoverableServer(ctxOf(b), server);
   const room = `dm:${await startDm(ctxOf(a), b)}`;
   const dev = await device();
-  await Push.subscribe(ctxOf(b), dev);
+  if (web) await Push.subscribe(ctxOf(b), dev);
+  const token = fcmToken(b.slice(0, 8));
+  if (o.fcm) await Push.registerFcm(ctxOf(b), { token, ...APP });
   const stub = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(room));
   await runInDurableObject(stub, (inst) => {
-    const o = inst as unknown as { env: Env };
-    o.env = { ...o.env, ...VK };
+    const x = inst as unknown as { env: Env };
+    x.env = { ...x.env, ...(web ? VK : {}), ...(o.fcm ? { FCM_SERVICE_ACCOUNT: SA.json } : {}) };
   });
-  return { a, b, room, dev, stub };
+  return { a, b, room, dev, stub, token };
 }
 type Job = { id: number; kind: string; content: string | null; created_at: number };
 const outbox = (stub: DurableObjectStub) =>
@@ -324,5 +361,175 @@ describe("#arena-call-push: ข้อความ", () => {
     expect(String(p.body).length).toBeLessThanOrEqual(Push.PRIVATE_SNIPPET + 1);
     ca.ws.close();
     cb.ws.close();
+  });
+});
+
+// ═════════════════════ #call-push-fcm: แอป Android (FCM HTTP v1 จำลอง) ═════════════════════
+
+const fcmOf = (token: string) => fcmSent.filter((s) => s.message.token === token);
+const fcmFor = async (stub: DurableObjectStub, token: string, n: number) => {
+  await runDurableObjectAlarm(stub);
+  await until(async () => (await runDurableObjectAlarm(stub), fcmOf(token).length >= n));
+};
+const fcmRows = (uid: string) => env.DB.prepare("SELECT token, app, ver FROM fcm_tokens WHERE user_id = ? ORDER BY updated_at").bind(uid).all<{ token: string; app: string; ver: string | null }>().then((r) => r.results);
+const b64json = (s: string) => JSON.parse(atob(s.replace(/-/g, "+").replace(/_/g, "/"))) as Record<string, unknown>;
+
+describe("#call-push-fcm: token ของแอป", () => {
+  it("POST/DELETE /api/push/fcm: ต้องล็อกอิน · ตรวจ token/app/ver · ≤ 10 เครื่อง (ลบเก่าสุด) · เครื่องเดิมเปลี่ยนบัญชี = ย้าย · ลบได้เฉพาะของตัวเอง", async () => {
+    const u = await mkUser();
+    const v = await mkUser();
+    const post = async (uid: string | null, body: unknown, method = "POST") =>
+      SELF.fetch(`${ORIGIN}/api/push/fcm`, { method, headers: { ...(uid ? await headers(uid) : { Origin: ORIGIN }), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    expect((await post(null, { token: fcmToken("anon"), ...APP })).status).toBe(401);
+    const r = await post(u, { token: fcmToken("t0"), ...APP });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true, enabled: false }); // ยังไม่ใส่ secret = รับ token ไว้ แต่ยังไม่ส่ง
+    expect((await post(u, { token: "short", ...APP })).status).toBe(422);
+    expect((await post(u, { token: `${fcmToken("x")} <script>`, ...APP })).status).toBe(422);
+    expect((await post(u, { token: fcmToken("t1"), app: "arena" })).status).toBe(422);
+    expect((await post(u, { token: fcmToken("t1"), app: "com.aaiixz.arena", ver: "1".repeat(41) })).status).toBe(422);
+    expect((await post(u, { token: fcmToken("t1"), app: "com.aaiixz.arena" })).status).toBe(200); // ver ไม่บังคับ
+    for (let i = 2; i < 12; i++) await Push.registerFcm({ ...ctxOf(u), now: () => Date.now() + i * 1000 }, { token: fcmToken(`t${i}`), ...APP });
+    const rows = await fcmRows(u);
+    expect(rows).toHaveLength(Push.MAX_FCM_PER_USER);
+    expect(rows.map((x) => x.token)).not.toContain(fcmToken("t0"));
+    expect(rows.map((x) => x.token)).not.toContain(fcmToken("t1"));
+    // v ล็อกอินบนเครื่องเดียวกัน (token เดิม) → token ย้ายไปเป็นของ v
+    await Push.registerFcm({ ...ctxOf(v), now: () => Date.now() + 20_000 }, { token: fcmToken("t11"), app: "com.aaiixz.arena", ver: "1.5.0" });
+    expect(await fcmRows(v)).toEqual([{ token: fcmToken("t11"), app: "com.aaiixz.arena", ver: "1.5.0" }]);
+    expect(await fcmRows(u)).toHaveLength(Push.MAX_FCM_PER_USER - 1);
+    // u ลบ token ของ v ไม่ได้ · v ลบของตัวเองได้
+    expect((await post(u, { token: fcmToken("t11") }, "DELETE")).status).toBe(200);
+    expect(await fcmRows(v)).toHaveLength(1);
+    expect((await post(v, { token: fcmToken("t11") }, "DELETE")).status).toBe(200);
+    expect(await fcmRows(v)).toHaveLength(0);
+  });
+});
+
+describe("#call-push-fcm: สายเข้า", () => {
+  it("แอป Android อย่างเดียว (ไม่มี VAPID): สายเข้า = FCM data ครบ · HIGH TTL 45s collapse call-<id> · JWT RS256 ถูกต้อง · ส่งรอบเดียว · ปฏิเสธ = call_end declined", async () => {
+    const { a, b, room, stub, token } = await setup({ web: false, fcm: true });
+    await env.DB.prepare("UPDATE profiles SET avatar_url = '/api/avatars/nok.png' WHERE id = ?").bind(a).run();
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "f1", video: true });
+    const ringing = await ca.waitFor("call", (m) => m.action === "ringing");
+    expect(ringing).toMatchObject({ push: true }); // ผู้โทรเห็น "ส่งแจ้งเตือนแล้ว" แม้มีแต่ FCM
+    await fcmFor(stub, token, 1);
+    const [m] = fcmOf(token);
+    expect(m.url).toBe("https://fcm.googleapis.com/v1/projects/arena-test/messages:send");
+    expect(m.auth).toBe("Bearer ya29.test-access");
+    expect(m.message.android).toEqual({ priority: "HIGH", ttl: "45s", collapse_key: "call-f1" });
+    const d = m.message.data;
+    expect(Object.values(d).every((x) => typeof x === "string")).toBe(true);
+    expect(d).toMatchObject({ t: "call", callId: "f1", room, kind: "video", url: `https://app.aaiixz.com/chat/c/${encodeURIComponent(room)}?answer=f1`, tag: "call-f1", hidden: "0" });
+    expect(JSON.parse(d.from)).toEqual({ id: a, name: "Nok", avatar: "https://app.aaiixz.com/api/avatars/nok.png" });
+    expect(d.title).toMatch(/^วิดีโอคอลเข้าจาก Nok/);
+    const exp = Number(d.exp);
+    expect(exp - Date.now()).toBeGreaterThan(40_000);
+    expect(exp - Date.now()).toBeLessThanOrEqual(45_000);
+    // access token: JWT RS256 จาก service account → oauth2.googleapis.com (ไม่ใช้ token_uri ใน JSON)
+    expect(oauth).toHaveLength(1);
+    expect(oauth[0].url).toBe("https://oauth2.googleapis.com/token");
+    const form = new URLSearchParams(oauth[0].body);
+    expect(form.get("grant_type")).toBe("urn:ietf:params:oauth:grant-type:jwt-bearer");
+    const [h, c, sig] = form.get("assertion")!.split(".");
+    expect(b64json(h)).toEqual({ alg: "RS256", typ: "JWT" });
+    expect(b64json(c)).toMatchObject({ iss: "fcm@arena-test.iam.gserviceaccount.com", scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token" });
+    const raw = Uint8Array.from(atob(sig.replace(/-/g, "+").replace(/_/g, "/")), (x) => x.charCodeAt(0));
+    expect(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", SA.pub, raw, new TextEncoder().encode(`${h}.${c}`))).toBe(true);
+    // รอบส่งซ้ำ 5 วิ (web push) = FCM ไม่ส่งซ้ำ (แอปดังเองจนถึง exp)
+    await fastForward(stub, 5000);
+    await runDurableObjectAlarm(stub);
+    await until(async () => (await runDurableObjectAlarm(stub), (await outbox(stub)).every((j) => j.created_at > Date.now())));
+    expect(fcmOf(token)).toHaveLength(1);
+    // b กดปฏิเสธจากจอสายเข้าของแอป → call_end declined ไปทุกเครื่องของ b (collapse เดิม)
+    const res = await SELF.fetch(`${ORIGIN}/api/calls/decline`, { method: "POST", headers: { ...(await headers(b)), "Content-Type": "application/json" }, body: JSON.stringify({ room, callId: "f1" }) });
+    expect(await res.json()).toEqual({ ok: true });
+    await ca.waitFor("call", (x) => x.action === "decline");
+    await fcmFor(stub, token, 2);
+    const end = fcmOf(token)[1].message;
+    expect(end.data).toMatchObject({ t: "call_end", callId: "f1", reason: "declined", ended: "missed", tag: "call-f1" });
+    expect(end.android).toMatchObject({ priority: "HIGH", collapse_key: "call-f1" });
+    expect(oauth).toHaveLength(1); // access token cache
+    ca.ws.close();
+  });
+
+  it("web push + FCM พร้อมกัน: รับสาย = call_end answered ทั้งสองทาง · ผู้โทรวาง = ended", async () => {
+    const { a, b, room, dev, stub, token } = await setup({ fcm: true });
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "f2", video: false });
+    await until(async () => (await outbox(stub)).some((j) => j.kind === "call"));
+    await alarmFor(stub, dev, 1);
+    await fcmFor(stub, token, 1);
+    expect((await got(dev))[0]).toMatchObject({ kind: "call", tag: "call-f2" });
+    expect(fcmOf(token)[0].message.data).toMatchObject({ t: "call", kind: "audio", callId: "f2" });
+    const cb = await connect(b, room);
+    cb.send({ t: "call", action: "accept", callId: "f2" });
+    await ca.waitFor("call", (m) => m.action === "accept");
+    await alarmFor(stub, dev, 2);
+    await fcmFor(stub, token, 2);
+    expect((await got(dev)).at(-1)).toMatchObject({ kind: "call_end", ended: "answered" });
+    expect(fcmOf(token)[1].message.data).toMatchObject({ t: "call_end", callId: "f2", reason: "answered" });
+    cb.ws.close();
+    // สายใหม่: ผู้โทรวางก่อนรับ → reason ended
+    ca.send({ t: "call", action: "hangup", callId: "f2" });
+    await until(async () => !(await runInDurableObject(stub, (_i, st) => st.storage.sql.exec("SELECT 1 FROM meta WHERE key = 'call'").toArray().length)));
+    ca.send({ t: "call", action: "invite", callId: "f3", video: false });
+    await fcmFor(stub, token, 3);
+    ca.send({ t: "call", action: "hangup", callId: "f3" });
+    await fcmFor(stub, token, 4);
+    expect(fcmOf(token)[3].message.data).toMatchObject({ t: "call_end", callId: "f3", reason: "ended", ended: "missed" });
+    ca.ws.close();
+  });
+
+  it("ไม่มี secret / secret ผิดรูป = ข้าม FCM เงียบ ๆ (web push เหมือนเดิม · ไม่ยิง Google)", async () => {
+    const { b, room, dev, token } = await setup();
+    await Push.registerFcm(ctxOf(b), { token, ...APP });
+    expect(await Push.deliver({ ...env, ...VK } as Env, { users: [b], room, title: "Nok", body: "hi", url: "/c/x" })).toBe(1);
+    expect(await Push.deliver({ ...env, ...VK, FCM_SERVICE_ACCOUNT: "{not json" } as Env, { users: [b], room, title: "Nok", body: "hi", url: "/c/x" })).toBe(1);
+    expect(await Push.deliver({ ...env, ...VK, FCM_SERVICE_ACCOUNT: JSON.stringify({ project_id: "p" }) } as Env, { users: [b], room, title: "Nok", body: "hi", url: "/c/x" })).toBe(1);
+    expect(await got(dev)).toHaveLength(3);
+    expect(fcmSent).toHaveLength(0);
+    expect(oauth).toHaveLength(0);
+  });
+});
+
+describe("#call-push-fcm: ข้อความ + token ตาย", () => {
+  it("ข้อความ = ตาม notify-contract-v2 (room · mid · badge · ซ่อนข้อความ/ปิดแจ้งเตือน/ปิดเสียงห้องเท่า web push) · UNREGISTERED/token ผิด = ลบ · error อื่น = เก็บไว้", async () => {
+    const { b, room, token } = await setup({ web: false, fcm: true });
+    const E = { ...env, FCM_SERVICE_ACCOUNT: SA.json } as Env;
+    const msg = (extra: Partial<Push.PushJob> = {}) => Push.deliver(E, { users: [b], room, title: "Nok", body: "x".repeat(200), url: `/c/${encodeURIComponent(room)}`, urgent: true, ttl: 86400, mid: "m-1", ...extra });
+    expect(await msg()).toBe(2); // ขอ access token 1 + ส่ง 1
+    const [m] = fcmOf(token);
+    expect(m.message.android).toEqual({ priority: "HIGH", ttl: "86400s", collapse_key: room });
+    expect(m.message.data).toMatchObject({ t: "message", room, mid: "m-1", badge: "1", hidden: "0", tag: room, url: `https://app.aaiixz.com/chat/c/${encodeURIComponent(room)}` });
+    expect(m.message.data.body.length).toBeLessThanOrEqual(Push.PRIVATE_SNIPPET + 1); // DM ตัดสั้นเท่า web push
+    await Push.setPrefs(ctxOf(b), { hide_content: true });
+    await msg();
+    expect(fcmOf(token)[1].message.data).toMatchObject({ title: "AaiixZ Arena", body: "", hidden: "1" });
+    await Push.setPrefs(ctxOf(b), { hide_content: false, msgs: false });
+    expect(await msg()).toBe(0);
+    await Push.setPrefs(ctxOf(b), { msgs: true });
+    await Push.setMute(ctxOf(b), room, null);
+    expect(await msg()).toBe(0);
+    await Push.setMute(ctxOf(b), room, false);
+    expect(fcmOf(token)).toHaveLength(2);
+    // error อื่น (เช่น 500 / INVALID_ARGUMENT ที่ไม่ใช่ token) = ไม่ลบ
+    fcmReply.set(token, () => Response.json({ error: { status: "INVALID_ARGUMENT", message: "Invalid value at 'message.data[0].value'" } }, { status: 400 }));
+    await msg();
+    fcmReply.set(token, () => new Response("busy", { status: 503 }));
+    await msg();
+    expect(await fcmRows(b)).toHaveLength(1);
+    // UNREGISTERED (404) = ลบ
+    fcmReply.set(token, () => Response.json({ error: { code: 404, status: "NOT_FOUND", message: "Requested entity was not found.", details: [{ "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError", errorCode: "UNREGISTERED" }] } }, { status: 404 }));
+    await msg();
+    expect(await fcmRows(b)).toHaveLength(0);
+    // INVALID_ARGUMENT ที่บอกว่า registration token ผิด = ลบ
+    const t2 = fcmToken("dead2");
+    await Push.registerFcm(ctxOf(b), { token: t2, ...APP });
+    fcmReply.set(t2, () => Response.json({ error: { code: 400, status: "INVALID_ARGUMENT", message: "The registration token is not a valid FCM registration token" } }, { status: 400 }));
+    await msg();
+    expect(await fcmRows(b)).toHaveLength(0);
+    expect(oauth).toHaveLength(1); // access token cache ข้ามหลายรอบ
   });
 });
