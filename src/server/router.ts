@@ -873,6 +873,11 @@ async function routeApi(req: Request, env: Env): Promise<Response> {
       const input = Push.parseAlert(await req.json().catch(() => null));
       return json(await Push.sendAlert(env, input));
     }
+    // #report-auto-close: GitHub Actions หลัง deploy production + smoke ผ่าน · Bearer REPORT_DEPLOY_KEY แทน CSRF
+    if (url.pathname === "/api/internal/reports/deployed" && req.method === "POST") {
+      if (!(await ReportReply.deployKeyOk(env, req.headers.get("Authorization")))) return json({ error: "unauthorized" }, 401);
+      return json(await ReportReply.closeByDeploy(st.ctx, ((await req.json().catch(() => null)) ?? {}) as { text?: unknown; ref?: unknown }));
+    }
     const csrf = checkCsrf(env, req, st);
     if (csrf) throw csrf;
     const allowedWhileLimited =

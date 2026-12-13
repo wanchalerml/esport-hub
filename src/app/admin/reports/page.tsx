@@ -45,6 +45,7 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
             <li key={r.id} className={`admin-report state-${r.state}`} data-testid="admin-report" data-id={r.id}>
               <div className="admin-report-head">
                 <time className="help">{when(r.created_at)}</time>
+                <code className="help admin-report-ref" title={rr.refHint} data-testid="report-ref">#{r.id.slice(0, 8)}</code>
                 <span className={`badge state-${r.state}`}>{t.states[r.state]}</span>
               </div>
               <p className="admin-report-msg">{r.message}</p>
@@ -83,9 +84,9 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
                 {r.page && <div><dt>{t.page}</dt><dd>{r.page}</dd></div>}
                 {r.recent_errors.length > 0 && <div><dt>{t.errors}</dt><dd>{r.recent_errors.map((e) => `${e.area}:${e.code}`).join(" · ")}</dd></div>}
               </dl>
-              {(r.replied_at || r.outcome || r.reopened_at) && (
+              {(r.replied_at || r.fixed_deploy || r.outcome || r.reopened_at) && (
                 <p className="help admin-report-flow" data-testid="report-flow">
-                  {[r.replied_at && rr.repliedAt.replace("{t}", when(r.replied_at)), r.outcome && rr.outcomes[r.outcome], r.reopened_at && rr.reopened.replace("{t}", when(r.reopened_at))].filter(Boolean).join(" · ")}
+                  {[r.replied_at && rr.repliedAt.replace("{t}", when(r.replied_at)), r.fixed_deploy && rr.deployFixed.replace("{ref}", r.fixed_deploy), r.outcome && rr.outcomes[r.outcome], r.reopened_at && rr.reopened.replace("{t}", when(r.reopened_at))].filter(Boolean).join(" · ")}
                 </p>
               )}
               {r.followups.length > 0 && (
