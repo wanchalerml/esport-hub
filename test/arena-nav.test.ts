@@ -7,7 +7,7 @@ import { pageCsp, withSecurity } from "../src/server/security";
 
 describe("#arena-nav-chat", () => {
   it("ค่าเริ่ม = app.aaiixz.com/_shell/nav.js · SHELL_NAV_URL https เท่านั้น · SSO เมื่อ key ≥ 32 ไบต์", () => {
-    expect(navConfig({})).toEqual({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", earlyCss: "https://app.aaiixz.com/_shell/nav-early.css", sso: false });
+    expect(navConfig({})).toEqual({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", earlyCss: "https://app.aaiixz.com/_shell/nav-early.css", tokensCss: "https://app.aaiixz.com/_shell/tokens.css", sso: false });
     expect(navConfig({ SHELL_NAV_URL: "http://evil.example/nav.js" }).navSrc).toBe("https://app.aaiixz.com/_shell/nav.js");
     expect(navConfig({ SHELL_NAV_URL: "https://superapp-preview.example.workers.dev/_shell/nav.js" }).navSrc).toBe(
       "https://superapp-preview.example.workers.dev/_shell/nav.js",
@@ -16,6 +16,9 @@ describe("#arena-nav-chat", () => {
     expect(navConfig({ SSO_SHARED_KEY: "x".repeat(31) }).sso).toBe(false);
     expect(navConfig({ SSO_SHARED_KEY: "x".repeat(32) }).sso).toBe(true);
     expect(navScriptOrigin({})).toBe("https://app.aaiixz.com");
+    // #tokens-css: tokens.css โฟลเดอร์เดียวกับ nav.js → origin เดียวกับที่ CSP style-src อนุญาต
+    expect(navConfig({ SHELL_NAV_URL: "https://superapp-preview.example.workers.dev/_shell/nav.js" }).tokensCss).toBe("https://superapp-preview.example.workers.dev/_shell/tokens.css");
+    expect(new URL(navConfig({}).tokensCss).origin).toBe(navScriptOrigin({}));
     // #nav-early-css: โฟลเดอร์เดียวกับ nav.js (preview ของ shell ก็ตามไป)
     expect(navConfig({ SHELL_NAV_URL: "https://superapp-preview.example.workers.dev/_shell/nav.js" }).earlyCss).toBe(
       "https://superapp-preview.example.workers.dev/_shell/nav-early.css",
@@ -34,13 +37,13 @@ describe("#arena-nav-chat", () => {
   });
 
   it("สคริปต์โหมด: โหลด nav.js + stub สำรอง · SSO เฉพาะเมื่อเปิด · มี ?error= ไม่วน", () => {
-    const on = appModeScript({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", earlyCss: "https://app.aaiixz.com/_shell/nav-early.css", sso: true });
+    const on = appModeScript({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", earlyCss: "https://app.aaiixz.com/_shell/nav-early.css", tokensCss: "https://app.aaiixz.com/_shell/tokens.css", sso: true });
     expect(on).toContain('"https://app.aaiixz.com/_shell/nav.js"');
     expect(on).toContain('"/chat/arena-nav-stub.js"');
     expect(on).toContain("/chat/api/auth/sso/start?next=");
     expect(on).toContain('!q.get("error")');
     expect(on).toContain('p==="/chat/login"&&true');
-    expect(appModeScript({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", earlyCss: "https://app.aaiixz.com/_shell/nav-early.css", sso: false })).toContain('p==="/chat/login"&&false');
+    expect(appModeScript({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", earlyCss: "https://app.aaiixz.com/_shell/nav-early.css", tokensCss: "https://app.aaiixz.com/_shell/tokens.css", sso: false })).toContain('p==="/chat/login"&&false');
     // #arena-top-chat: v2 — บอก nav.js ว่าหน้าเว้นที่เอง · ของจริงยังไม่วาดหัวบน → stub เติม · ?lang= จาก shell
     expect(on).toContain('h.setAttribute("data-arena-nav-aware","")');
     expect(on).toContain('!h.classList.contains("has-arena-top")');

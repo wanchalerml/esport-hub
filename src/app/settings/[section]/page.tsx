@@ -22,6 +22,7 @@ import { AutoTranslateDefault } from "../AutoTranslateDefault";
 import { ProfileForm } from "../ProfileForm";
 import { SafetySettings } from "../SafetySettings";
 import { ReportProblem } from "../ReportProblem";
+import { SttPairSettings } from "@/components/SttPairConsent";
 import { SettingsClient } from "../SettingsClient";
 import { SettingsNav } from "../SettingsNav";
 import { isSection, SETTINGS_SECTIONS } from "../sections";
@@ -55,6 +56,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
           <FriendPolicy u={u} initial={policy} />
         </section>
         <SettingsClient u={u} t={t} me={meLite} zones={[]} blocks={blocks} reports={[]} show={["blocks"]} />
+        <SttPairSettings u={u} locale={locale} />
       </>
     );
   } else if (section === "notifications") {

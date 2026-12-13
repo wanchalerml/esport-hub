@@ -11,7 +11,7 @@ export default defineConfig(async () => {
         main: "./src/realtime/api-entry.ts",
         wrangler: { configPath: "./test/wrangler.test.jsonc" },
         miniflare: {
-          bindings: { TEST_MIGRATIONS: migrations, DEV_EMAIL_ECHO: "1", AI_MOCK: "1", MIN_AGE: "13", PARENTAL_CONSENT_TH_UNDER20: "1", PREVIEW_LOGIN_SECRET: "test-preview-secret-0123456789abcdef", SSO_SHARED_KEY: "test-vector-key-not-a-secret-0123456789abcdef", SSO_SHARED_KEY_PREV: "test-old-key-not-a-secret-0123456789abcdef" },
+          bindings: { TEST_MIGRATIONS: migrations, DEV_EMAIL_ECHO: "1", AI_MOCK: "1", STT_PAIRS_ENABLED: "1", MIN_AGE: "13", PARENTAL_CONSENT_TH_UNDER20: "1", PREVIEW_LOGIN_SECRET: "test-preview-secret-0123456789abcdef", SSO_SHARED_KEY: "test-vector-key-not-a-secret-0123456789abcdef", SSO_SHARED_KEY_PREV: "test-old-key-not-a-secret-0123456789abcdef" },
         },
       }),
     ],

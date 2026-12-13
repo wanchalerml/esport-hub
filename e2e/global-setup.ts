@@ -117,6 +117,13 @@ export default async function setup() {
   for (const r of (await api(ha, "/chat/api/friends", null, "GET")).requests.incoming) await api(ha, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const shotDm = `dm:${(await api(ha, "/chat/api/dms", { user_id: (await api(hb, "/chat/api/me", null, "GET")).id })).id}`;
   for (const [x, n] of [[ha, "ha"], [hb, "hb"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #chat-buttons-not-clipped: คู่แยก (สายจำลองระหว่างบัญชีทดสอบ) ไม่ชนสาย ton↔mint / ha↔hb ที่รันพร้อมกัน
+  const ka = await signup(b, "e2e_ka", "KA");
+  const kb = await signup(b, "e2e_kb", "KB");
+  await api(kb, "/chat/api/friends/requests", { token: (await api(ka, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(ka, "/chat/api/friends", null, "GET")).requests.incoming) await api(ka, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const btnDm = `dm:${(await api(ka, "/chat/api/dms", { user_id: (await api(kb, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, n] of [[ka, "ka"], [kb, "kb"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // คู่แยกสำหรับเสียงข้อความในแอป (#arena-call-push)
   const pa = await signup(b, "e2e_pa", "PA");
   const pb = await signup(b, "e2e_pb", "PB");
@@ -187,6 +194,14 @@ export default async function setup() {
     const g = await signup(b, `e2e_gp_${br.slice(0, 2)}`, `GP ${br}`);
     await g.context().storageState({ path: `${STATE}/gp-${br}.json` });
   }
+  // #stt-correct: บัญชีแยก (ห้องของตัวเอง) — แก้คำถอดเสียง/ยินยอมเก็บคู่ ไม่ชนห้องเสียงของ nok/ton
+  const stc = await signup(b, "e2e_stc", "STC");
+  const stcSrv = await api(stc, "/chat/api/servers", { name: "STC", country_zone: "la", is_discoverable: false });
+  const sttRoom = `channel:${(await api(stc, `/chat/api/servers/${stcSrv.id}/channels`, null, "GET"))[0].id}`;
+  await stc.context().storageState({ path: `${STATE}/stc.json` });
+  // #lao-record-verify: ผู้อ่านสคริปต์ลาว (ผู้ใหญ่) แยกบัญชี ไม่ชนการยินยอม/ถอนของ stc
+  const lab = await signup(b, "e2e_lab", "LAB");
+  await lab.context().storageState({ path: `${STATE}/lab.json` });
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
@@ -209,6 +224,6 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, shotDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, sttRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id }));
   await b.close();
 }

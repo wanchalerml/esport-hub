@@ -63,6 +63,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
+        {/* #tokens-css: สีกลางของ Arena (--arena-*) จาก shell · globals.css ใช้ var(--arena-x, ค่าเดิม) → ไฟล์โหลดไม่ขึ้น = หน้าตาเท่าเดิม */}
+        <link rel="stylesheet" href={navConfig(env as unknown as Record<string, string>).tokensCss} />
         {/* #esport-open-external: เปิดจากแอปแชท (Messenger/LINE/FB ฯลฯ) → พาออกไปเบราว์เซอร์หลักก่อนหน้าโหลด */}
         <script dangerouslySetInnerHTML={{ __html: OPEN_EXTERNAL_SCRIPT }} />
         {/* #arena-wa-mode: ?app=superapp → html.wa-mode (ธีม Arena + แชทแบบ WhatsApp) */}
