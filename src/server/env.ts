@@ -23,6 +23,8 @@ export interface Env {
   STT_PAIRS_ENABLED?: string;
   /** เพดานรวมไฟล์เสียงของคู่คำ GB (ค่าเริ่ม 1 · สูงสุด 2) */
   STT_PAIRS_MAX_GB?: string;
+  /** #lao-record-verify: สัดส่วนคู่จากหน้าอัดที่สุ่มให้แอดมินตรวจ (ค่าเริ่ม 0.1) */
+  STT_LAB_SPOT_RATE?: string;
   ASSETS?: Fetcher;
   // vars
   SITE_URL?: string;

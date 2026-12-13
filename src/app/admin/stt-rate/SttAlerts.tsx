@@ -37,7 +37,7 @@ export function SttAlerts({ u, alerts, names }: { u: UI; alerts: Alert[]; names:
             a.eval.clips === 0 ? (
               <p className="help" style={{ margin: 0 }}>{u.sttAlertNoPairs}</p>
             ) : (
-              <table className="stt-rate-table" data-testid="stt-alert-eval">
+              <table className="stt-rate-table" style={{ minWidth: 0 }} data-testid="stt-alert-eval">
                 <caption className="help">{u.sttAlertClips.replace("{n}", String(a.eval.clips))}</caption>
                 <thead>
                   <tr>
