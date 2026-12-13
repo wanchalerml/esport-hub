@@ -26,6 +26,8 @@ export default async function AdminPage() {
         <L href="/admin/users" className="btn">{u.adminUsers.open}</L>
         <L href="/admin/reports" className="btn" data-testid="admin-reports-link">{u.adminReports.open}</L>
         <L href="/admin/support" className="btn">{u.sup.adminUi.title}</L>
+        <L href="/admin/stt-pairs" className="btn">{u.sttAdminTitle}</L>
+        <L href="/admin/stt-rate" className="btn">{u.sttRateTitle}</L>
       </div>
       <AdminSafety
         u={u}

@@ -93,12 +93,24 @@ for (const [label, w, h, who] of [["384", 384, 830, "ton"], ["desktop", 1280, 90
 // #ai-composer-same: คุยสดอยู่ที่ปุ่มคุยหัวห้อง (หน้าโทร) อย่างเดียว — ช่องพิมพ์ไม่มีโหมดคุยสดแล้ว
 test("คุยสด 384 (ปุ่มหัวห้อง): หัวหุ่นในหน้าโทรเต็มจอ · ตา listen → think → talk ตามสถานะ", async () => {
   const { ctx, page } = await open(384, 830);
+  // #robot-face-think-race: AI จำลองตอบเร็ว → ตา think อยู่แค่ ~20–60 ms ต่อรอบ · toBeVisible วนเช็คห่างสุด 1 วิ เลยพลาดบางรอบ
+  // → จดทุกครั้งที่ตาเปลี่ยน (MutationObserver = สัญญาณจริงจาก DOM) แล้วตรวจลำดับ listen → think → talk จากประวัติ
+  await page.evaluate(() => {
+    const w = window as unknown as { __eyes: string[] };
+    w.__eyes = [];
+    new MutationObserver(() => {
+      const e = document.querySelector('[data-testid="asst-call-screen"] .robot')?.getAttribute("data-eye");
+      if (e && w.__eyes.at(-1) !== e) w.__eyes.push(e);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-eye"] });
+  });
+  const eyes = () => page.evaluate(() => (window as unknown as { __eyes: string[] }).__eyes.join(" "));
   await page.locator('[data-testid="asst-call"]').click();
   const face = page.locator('[data-testid="asst-call-screen"]');
   await expect(face.locator('.robot[data-eye="listen"]')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/voice-listen-384.png` });
-  await expect(face.locator('.robot[data-eye="think"]')).toBeVisible({ timeout: 10_000 });
-  await expect(face.locator('.robot[data-eye="talk"], .robot[data-eye="happy"], .robot[data-eye="heart"]')).toBeVisible({ timeout: 15_000 });
+  await expect.poll(eyes, { timeout: 15_000 }).toMatch(/\blisten\b.*\bthink\b.*\b(talk|happy|heart)\b/);
+  // ภาพตอนพูด: ตา talk อยู่ ~1 วิ ต่อรอบ → รอทุกเฟรม (raf) ไม่ใช่วนเช็คทุก 1 วิ
+  await page.waitForFunction(() => document.querySelector('[data-testid="asst-call-screen"] .robot:is([data-eye="talk"], [data-eye="happy"], [data-eye="heart"])'), null, { polling: "raf", timeout: 15_000 });
   await page.screenshot({ path: `${SHOTS}/voice-talk-384.png` });
   const box = (await face.locator(".robot-face").boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
