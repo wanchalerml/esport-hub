@@ -556,7 +556,9 @@ describe("#call-push-fcm: ทดสอบสายเข้า", () => {
     expect(s1).toMatchObject({ state: "waiting", devices: 0, sent: 0, registered: 2, remaining: 2 });
     expect(s1.ring_at - Date.now()).toBeGreaterThan(8_000);
     expect(s1.end_at - s1.ring_at).toBe(45_000);
-    expect(sent).toHaveLength(0);
+    // ดูเฉพาะเครื่องของ b ในเทสต์นี้ (alarm ของ DO จากเทสต์ก่อนหน้าอาจส่ง push เข้า `sent` รวมหลัง beforeEach ได้ ตอนเครื่อง CI ช้า)
+    expect(await got(dev)).toHaveLength(0);
+    expect(fcmOf(token)).toHaveLength(0);
     // ② ถึงเวลา → ดังทุกเครื่อง (payload เหมือนสายจริง + test)
     await due(s1.id, 0);
     await runDurableObjectAlarm(hub);
