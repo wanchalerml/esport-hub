@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { sttPairConsent, sttPairConsentFor } from "@/consent/stt-pairs";
 
 /** ข้อความยินยอม (#stt-correct) — ร่าง th/en เท่านั้น (ภาษาอื่นแสดง en + บอกว่ามีแค่ th/en) */
-function ConsentText({ u, locale }: { u: UI; locale: string }) {
+export function ConsentText({ u, locale }: { u: UI; locale: string }) {
   const c = sttPairConsentFor(locale);
   return (
     <>
