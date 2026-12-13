@@ -16,11 +16,13 @@ import { cleanupAlerts } from "./services/client-error-alert";
 import { checkSttAlerts, cleanupSttAlerts } from "./services/stt-alert";
 import { cleanupReportImages } from "./services/report-problem";
 import { cleanupTestCallResults } from "./services/test-call-results";
+import { CALL_HEALTH_BUDGET, runCallHealth } from "./services/call-health";
 import { autoCloseReports, cleanupFollowupImages } from "./services/report-reply";
 
 /**
  * cron รายชั่วโมง (wrangler triggers.crons — ตัวเดียว ไม่เพิ่ม trigger)
  * งบ subrequest ภายนอกต่อรอบ (Workers Free ≤ 50): มิเตอร์ Cloudflare 1 + อีเมลเตือนแอดมิน ≤ 6 + ข้อมูลเกม ≤ 33 = ≤ 40
+ * (#call-health ใช้ ≤ 7 ในรอบที่ทำงาน → หักจากข้อมูลเกม ยอดรวมไม่เปลี่ยน)
  */
 export const GAMES_FETCH_BUDGET = 33;
 
@@ -47,8 +49,10 @@ export async function runScheduled(env: Env): Promise<{ purged: number; games: I
   // มิเตอร์ข้อมูลโทร: ดึงยอดจริงจาก Cloudflare (ถ้ามี token) แล้วตรวจเพดาน 80%/100%
   await refreshCloudflareMedia(env);
   await checkMediaAlerts(ctx);
+  // #call-health: ตรวจผลทดสอบสายเข้ารายวัน/รายสัปดาห์ (หลัง 08:00 เวลาไทย · ≤ CALL_HEALTH_BUDGET) → หักจากงบข้อมูลเกม รวมยังไม่เกิน 40
+  const health = await runCallHealth(ctx).catch((e) => (console.warn(`call-health: ${e instanceof Error ? e.message : e}`), { used: CALL_HEALTH_BUDGET }));
   // ข้อมูลเกมภายนอก (Twitch/IGDB/Steam) — ไม่มี key ก็ทำงานต่อได้
-  const games = await runGamesIngest(env, { budget: GAMES_FETCH_BUDGET });
+  const games = await runGamesIngest(env, { budget: GAMES_FETCH_BUDGET - Math.min(CALL_HEALTH_BUDGET, health.used) });
   console.log(`scheduled: purged ${purged} · games fetches ${games.fetches} twitch=${games.twitch} igdb=${games.igdb} steam=${games.steam}`);
   return { purged, games };
 }
