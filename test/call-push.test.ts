@@ -7,6 +7,7 @@ import { b64u } from "../src/server/push/webpush";
 import * as Push from "../src/server/services/push";
 import { resetFcmCache } from "../src/server/push/fcm";
 import * as TestCall from "../src/server/services/test-call";
+import * as TestCallResults from "../src/server/services/test-call-results";
 import { makeCtx } from "../src/server/ctx";
 import { startDm } from "../src/server/services/dm";
 import * as S from "../src/server/services/servers";
@@ -611,5 +612,54 @@ describe("#call-push-fcm: ทดสอบสายเข้า", () => {
     await expect(TestCall.startTestCall(ctxOf(u))).rejects.toEqual(code("push_disabled"));
     expect((await SELF.fetch(`${ORIGIN}/api/push/test-call`, { method: "POST", headers: { Origin: ORIGIN } })).status).toBe(401);
     expect((await SELF.fetch(`${ORIGIN}/api/push/test-call`, { method: "POST", headers: await headers(u) })).status).toBe(422);
+  });
+});
+
+// ═════════════════════ #call-push-fcm เพิ่ม 2: บันทึกผลทดสอบ + สรุปแอดมิน ═════════════════════
+
+describe("#call-push-fcm: ผลทดสอบสายเข้า", () => {
+  it("POST test-call/result: เฉพาะสายทดสอบของตัวเอง · ตรวจฟิลด์ · ส่งซ้ำ = อัปเดต · ไม่เก็บฟิลด์อื่น · แอดมินสรุปตามรุ่น/Android · เกิน 90 วันลบ", async () => {
+    const { a, b } = await setup({ fcm: true });
+    const E = { ...env, ...VK, FCM_SERVICE_ACCOUNT: SA.json } as Env;
+    const call = await TestCall.startTestCall(makeCtx(E, b));
+    const anon = (body: unknown) => SELF.fetch(`${ORIGIN}/api/push/test-call/result`, { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const post = async (uid: string, body: unknown) =>
+      SELF.fetch(`${ORIGIN}/api/push/test-call/result`, { method: "POST", headers: { ...(await headers(uid)), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    expect((await anon({ callId: call.id })).status).toBe(401);
+    // ① ถึงเครื่อง (ยังไม่ตอบว่าดังไหม) + ฟิลด์ที่ไม่ได้ขอ (เบอร์/IMEI/ตำแหน่ง) ไม่ถูกเก็บ
+    const first = { callId: call.id, model: "Samsung SM-A546E", android: "14", appVer: "1.4.0", perms: { notify: true, fullscreen: false, battery: false, ringtone: true }, delivered: call.ring_at + 1800, firstRun: true, phone: "0812345678", imei: "35-209900-176148-1", lat: 13.7 };
+    const r1 = await post(b, first);
+    expect(r1.status).toBe(200);
+    expect(await r1.json()).toEqual({ ok: true });
+    // ② ส่งซ้ำ: ผู้ใช้ตอบว่าดัง
+    expect((await post(b, { callId: call.id, rang: true })).status).toBe(200);
+    const row = await env.DB.prepare("SELECT * FROM test_call_results WHERE call_id = ?").bind(call.id).first<Record<string, unknown>>();
+    expect(row).toMatchObject({ user_id: b, model: "Samsung SM-A546E", android: "14", app_ver: "1.4.0", perm_notify: 1, perm_fullscreen: 0, perm_battery: 0, perm_ringtone: 1, latency_ms: 1800, rang: 1, first_run: 1 });
+    expect(JSON.stringify(row)).not.toMatch(/0812345678|35-209900|13\.7/);
+    expect(Object.keys(row!)).not.toEqual(expect.arrayContaining(["phone"]));
+    // ③ คนอื่นส่งผลให้สายทดสอบของ b ไม่ได้ · callId ผิดรูป · ฟิลด์ผิด
+    expect((await post(a, { callId: call.id, rang: false })).status).toBe(404);
+    expect((await post(b, { callId: "c-123" })).status).toBe(422);
+    expect((await post(b, { callId: call.id, rang: "yes" })).status).toBe(422);
+    expect((await post(b, { callId: call.id, model: "x".repeat(81) })).status).toBe(422);
+    expect((await post(b, { callId: call.id, delivered: call.ring_at + 2 * 3600_000 })).status).toBe(422);
+    // ④ อีกเครื่อง/อีกรุ่น: ไม่ดัง แบตเตอรี่ไม่ผ่าน
+    const call2 = await TestCall.startTestCall(makeCtx(E, b));
+    await post(b, { callId: call2.id, model: "Samsung SM-A546E", android: "14", perms: { notify: true, fullscreen: true, battery: false, ringtone: true }, delivered: call2.ring_at + 4200, rang: false });
+    const call3 = await TestCall.startTestCall(makeCtx(E, b));
+    await post(b, { callId: call3.id, model: "Xiaomi 2201117TG", android: "13", perms: { notify: false }, firstRun: false });
+    // ⑤ แอดมินเท่านั้น · สรุป
+    await expect(TestCallResults.testCallSummary(ctxOf(b))).rejects.toBeTruthy();
+    const admin = await mkUser({ admin: true });
+    const sum = await TestCallResults.testCallSummary(ctxOf(admin));
+    const all = sum.find((x) => x.model === "*")!;
+    expect(all.tests).toBeGreaterThanOrEqual(3);
+    const sam = sum.find((x) => x.model === "Samsung SM-A546E" && x.android === "14")!;
+    expect(sam).toMatchObject({ tests: 2, answered: 2, rangPct: 50, topFail: { perm: "battery", n: 2 }, avgLatencyMs: 3000 });
+    expect(sum.find((x) => x.model === "Xiaomi 2201117TG")).toMatchObject({ tests: 1, rangPct: null, topFail: { perm: "notify", n: 1 }, avgLatencyMs: null });
+    // ⑥ cron: เกิน 90 วัน = ลบ
+    await env.DB.prepare("UPDATE test_call_results SET created_at = ? WHERE call_id = ?").bind(Date.now() - 91 * 86_400_000, call3.id).run();
+    await TestCallResults.cleanupTestCallResults(ctxOf(null));
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM test_call_results WHERE call_id = ?").bind(call3.id).first<{ n: number }>()).toEqual({ n: 0 });
   });
 });

@@ -38,6 +38,9 @@ export default async function AdminPage() {
         betaMode={ctx.env.BETA_MODE === "1"}
         isSuper={await isSuperAdmin(ctx)}
       />
+      <p style={{ margin: "12px 0" }}>
+        <L href="/admin/test-calls" className="btn" data-testid="admin-test-calls-link">{u.adminTestCalls.open}</L>
+      </p>
       <AdminClient u={u} reports={[...reviewing, ...open]} usage={usage} media={media} />
     </AppShell>
   );

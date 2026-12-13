@@ -63,3 +63,17 @@
 - payload เหมือนสายจริง + `test: "true"` (FCM) / `test: true` (web push) · `room = "push-test"` · `from = {"id":"test","name":"ทดสอบสายเข้า" (ตามภาษา),"avatar":null}`
 - `url` = `https://app.aaiixz.com/chat/settings/notifications?testcall=<id>` → กดรับ = หน้าผลทดสอบ (ไม่เปิด WebRTC)
 - ครบ 45 วิไม่รับ = `call_end` reason `timeout` · error: 422 `no_devices` / `calls_off` / `push_disabled`
+
+## ผลทดสอบสายเข้าจากแอป (Kelvin 15:49)
+
+`POST /chat/api/push/test-call/result` (ต้องล็อกอิน · ส่งซ้ำได้ = อัปเดตเฉพาะช่องที่ส่งมา เช่น ส่ง `delivered` ตอนสายถึง แล้วค่อยส่ง `rang` หลังผู้ใช้ตอบ)
+```json
+{ "callId": "test-…", "model": "Samsung SM-A546E", "android": "14", "appVer": "1.4.0",
+  "perms": { "notify": true, "fullscreen": false, "battery": false, "ringtone": true },
+  "delivered": 1765612345678, "rang": true, "firstRun": true }
+```
+- `callId` ต้องเป็นสายทดสอบของผู้ใช้คนนี้ (ไม่ใช่ = 404 · ผิดรูป = 422) · ทุกฟิลด์อื่นไม่บังคับ
+- `perms.*` / `rang` / `firstRun` = boolean · `delivered` = เวลาถึงเครื่อง (ms epoch) ห่างจากเวลาส่งไม่เกิน −5 นาที…+1 ชม. · `model` ≤ 80 · `android` ≤ 20 · `appVer` ≤ 40
+- perms: `battery` = true เมื่อแอปได้รับยกเว้นการประหยัดแบต · `fullscreen` = USE_FULL_SCREEN_INTENT · `ringtone` = ช่องแจ้งเตือนสายเข้ามีเสียง
+- เก็บตาราง `test_call_results` 90 วัน · ฟิลด์อื่นที่ส่งมา (เบอร์/IMEI/ตำแหน่ง) ถูกทิ้ง ไม่เก็บ
+- แอดมิน: `/chat/admin/test-calls` สรุปตามรุ่นเครื่อง + Android: ทดสอบกี่ครั้ง · ดังกี่ % (จากคนที่ตอบ) · สิทธิ์ที่ไม่ผ่านบ่อยสุด · เวลาถึงเครื่องเฉลี่ย

@@ -3,6 +3,7 @@
  * เซิร์ฟเวอร์ทดสอบไม่มี VAPID/FCM → จำลองคำตอบของ /chat/api/push/test-call (ตรรกะฝั่งเซิร์ฟเวอร์อยู่ใน test/call-push.test.ts)
  * กดรับจากแจ้งเตือน = เปิด ?testcall=<id> → หน้าแสดงผล (ไม่เปิดสายจริง)
  */
+import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -82,4 +83,36 @@ test("กดรับสายทดสอบ (?testcall=<id>) → หน้า�
   await expect(page.getByTestId("test-call")).toBeInViewport();
   if (browserName === "chromium") await page.getByTestId("test-call").screenshot({ path: `${SHOTS}/answered-384-th.png` });
   await ctx.close();
+});
+
+test("แอดมิน: ผลทดสอบสายเข้าตามรุ่นเครื่อง/Android (384 + 1280)", async ({ browser, browserName }) => {
+  test.skip(browserName !== "chromium", "ข้อมูลตัวอย่างใน D1 ร่วมกันข้ามเบราว์เซอร์");
+  const sql = (q: string) => execFileSync("npx", ["wrangler", "d1", "execute", "esport-hub", "--local", "--config", "wrangler.local.jsonc", "--persist-to", ".e2e/d1", "--command", q], { stdio: "ignore" });
+  const now = Date.now();
+  const row = (id: string, model: string, android: string, perms: string, lat: string, rang: string) =>
+    `('e2e-tcr-${id}', (SELECT id FROM users ORDER BY created_at LIMIT 1), 'test-e2e-${id}', '${model}', '${android}', '1.4.0', ${perms}, ${now - 60_000}, ${lat === "NULL" ? "NULL" : now - 60_000 + Number(lat)}, ${lat}, ${rang}, 1, ${now}, ${now})`;
+  sql(
+    `DELETE FROM test_call_results WHERE id LIKE 'e2e-tcr-%'; INSERT INTO test_call_results (id, user_id, call_id, model, android, app_ver, perm_notify, perm_fullscreen, perm_battery, perm_ringtone, ring_at, delivered_at, latency_ms, rang, first_run, created_at, updated_at) VALUES ` +
+      [row("1", "Samsung SM-A546E", "14", "1, 0, 0, 1", "1800", "1"), row("2", "Samsung SM-A546E", "14", "1, 1, 0, 1", "4200", "0"), row("3", "Xiaomi 2201117TG", "13", "0, NULL, NULL, NULL", "NULL", "NULL")].join(", "),
+  );
+  try {
+    for (const width of [384, 1280]) {
+      const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width, height: 830 }, storageState: `${STATE}/nok.json` });
+      await ctx.addCookies([{ name: "lang", value: "th", url: "https://localhost:8790" }]);
+      const page = await ctx.newPage();
+      await page.goto("/admin");
+      await page.getByTestId("admin-test-calls-link").click();
+      const box = page.getByTestId("admin-test-calls");
+      await expect(box).toContainText("Samsung SM-A546E");
+      await expect(box.locator("tr", { hasText: "Samsung SM-A546E" })).toContainText("50% (2)");
+      await expect(box.locator("tr", { hasText: "Samsung SM-A546E" })).toContainText("แบตเตอรี่ (2)");
+      await expect(box.locator("tr", { hasText: "Samsung SM-A546E" })).toContainText("3.0 s");
+      await expect(box.locator("tr", { hasText: "Xiaomi" })).toContainText("แจ้งเตือน (1)");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true); // ตารางเลื่อนในกล่อง ไม่ล้นทั้งหน้า
+      await box.screenshot({ path: `${SHOTS}/admin-${width}.png` });
+      await ctx.close();
+    }
+  } finally {
+    sql("DELETE FROM test_call_results WHERE id LIKE 'e2e-tcr-%'");
+  }
 });

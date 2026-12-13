@@ -823,6 +823,8 @@ export const u: UI = {
   pushTest: "Send a test notification",
   /** #call-push-fcm: ปุ่มทดสอบสายเข้า (โทรหาตัวเองใน 10 วิ) */
   testCall: { btn: "Test incoming call (10 s)", help: "Tap, then lock your screen or close the app within 10 seconds. A test call will ring on all your devices (nobody is really calling).", waiting: "The test call rings in {n} s — lock your screen or close the app now", ringing: "Test call sent to {sent} of {devices} devices", none: "No device has notifications turned on yet — turn them on first, then try again", off: "Call notifications are off — turn them on to test", limit: "You can test 3 times per 10 minutes — try again later", answered: "Test call answered ✓ Call notifications work on this device", declined: "Test call declined ✓ Call notifications work", timeout: "45 s passed with no answer — if nothing rang, check your device's notification settings", result: "Test call result" },
+  /** #call-push-fcm: หน้าแอดมินสรุปผลทดสอบสายเข้า */
+  adminTestCalls: {"open": "Test call results", "title": "Test call results (90 days)", "help": "From the \"Test incoming call\" button in the Android app · grouped by device model and Android version", "model": "Model", "android": "Android", "tests": "Tests", "rang": "Rang", "failTop": "Most failed permission", "latency": "Avg delivery", "all": "All", "none": "No test results yet", "perms": {"notify": "Notifications", "fullscreen": "Full screen", "battery": "Battery", "ringtone": "Ringtone"}},
   takePhoto: "Take photo",
   chooseFromLibrary: "Choose from library",
   plusMenu: "Add: photo, file, sticker, location",

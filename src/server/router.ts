@@ -56,6 +56,7 @@ import { allowedOrigin, preflight, withSecurity } from "./security";
 import * as PS from "./services/profile-settings";
 import * as Push from "./services/push";
 import * as TestCall from "./services/test-call";
+import * as TestCallResults from "./services/test-call-results";
 import * as Files from "./services/files";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
@@ -419,6 +420,8 @@ on("GET", "/api/push/test-call", async (st, req) => {
   if (!r) throw notFound();
   return json(r);
 });
+// #call-push-fcm เพิ่ม 2: แอปรายงานผลทดสอบ (รุ่น/Android/สิทธิ์/เวลาถึงเครื่อง/ดังไหม) · ส่งซ้ำ = อัปเดต
+on("POST", "/api/push/test-call/result", async (st, req) => json(await TestCallResults.saveTestCallResult(st.ctx, await body<Record<string, unknown>>(req))));
 on("POST", "/api/push/test-call/answer", async (st, req) => json(await TestCall.endTestCall(st.ctx, String((await body<{ id?: string }>(req)).id ?? ""), "answered")));
 on("PUT", "/api/push/prefs", async (st, req) => json(await Push.setPrefs(st.ctx, await body<{ hide_content?: boolean; calls?: boolean; msgs?: boolean }>(req))));
 // ───────── แชทแอดมิน AI (#esport-ai-admin) ─────────
