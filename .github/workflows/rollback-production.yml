@@ -1,0 +1,61 @@
+# #rollback-workflow (แผน v19 · แบบ arena-superapp #38): ย้อน Worker production (arena.aaiixz.com) ไป version ก่อนหน้า
+# กดเองเท่านั้น (Run workflow) · ต้องใส่ version_id + พิมพ์ arena.aaiixz.com · smoke หลัง rollback (แดง = แจ้งทันที)
+# ย้อนเฉพาะโค้ด Worker — D1 migration ไม่ย้อน (add-only ตามกติกา โค้ดเก่าใช้ตารางเดิมได้) · secrets/vars ไม่ถูกแตะ
+# หา version id: สรุปของ run "Deploy production" (บรรทัด version ก่อน/หลัง) หรือขั้น "versions ล่าสุด" ด้านล่าง
+name: Rollback production (arena.aaiixz.com)
+on:
+  workflow_dispatch:
+    inputs:
+      version_id:
+        description: "Worker version id ที่จะย้อนไป (UUID)"
+        required: true
+      confirm:
+        description: "พิมพ์ arena.aaiixz.com เพื่อยืนยัน"
+        required: true
+      reason:
+        description: "เหตุผล (ขึ้นในประวัติ deploy ของ Cloudflare)"
+        required: false
+        default: "smoke แดง"
+concurrency:
+  group: deploy-production # ห้าม rollback ซ้อนกับ deploy
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  rollback:
+    if: inputs.confirm == 'arena.aaiixz.com'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WORKER: aaiixz-arena
+      VERSION_ID: ${{ inputs.version_id }}
+      REASON: ${{ inputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: ตรวจ version id
+        run: |
+          [[ "$VERSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "::error::version_id ต้องเป็น UUID"; exit 1; }
+      - name: version ก่อน rollback
+        run: |
+          echo "### Rollback ${WORKER} → \`${VERSION_ID}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "#### ก่อน" >> "$GITHUB_STEP_SUMMARY"
+          npx -y wrangler@4.169.1 deployments status --name "$WORKER" 2>&1 | tee before.txt
+          { echo '```'; cat before.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "#### versions ล่าสุด" >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; npx -y wrangler@4.169.1 versions list --name "$WORKER" 2>&1 | tail -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Rollback
+        run: |
+          npx -y wrangler@4.169.1 rollback "$VERSION_ID" --name "$WORKER" --message "rollback - ${REASON:-manual} (run ${{ github.run_id }})" -y
+      - name: version หลัง rollback
+        run: |
+          sleep 15
+          echo "#### หลัง" >> "$GITHUB_STEP_SUMMARY"
+          npx -y wrangler@4.169.1 deployments status --name "$WORKER" 2>&1 | tee after.txt
+          { echo '```'; cat after.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q "$VERSION_ID" after.txt || { echo "::error::deployment ปัจจุบันไม่ใช่ $VERSION_ID"; exit 1; }
+      - name: Smoke หลัง rollback
+        run: bash scripts/smoke-production.sh https://arena.aaiixz.com
