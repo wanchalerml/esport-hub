@@ -129,3 +129,42 @@ test("#report-reply: แอดมินตอบ 'แก้แล้ว' → ผ
   await ap.screenshot({ path: `${SHOTS}/reopened-1280.png` });
   await a.close();
 });
+
+test("#report-dedupe: 2 คนแจ้งเรื่องเดียวกัน → แถวเดียว '2 คนแจ้ง' + คิว DEV + รายงานที่รวมไว้ · แยกออกได้", async ({ browser, browserName }) => {
+  test.skip(browserName !== "chromium", "state ร่วม — Chromium");
+  mkdirSync(SHOTS, { recursive: true });
+  // ข้อความไม่ซ้ำกับรอบก่อน (DB e2e ในเครื่องเก็บข้ามรอบ) · 2 คนพิมพ์เหมือนกัน = คำซ้ำ 100%
+  const rnd = () => Math.random().toString(36).slice(2, 8);
+  const msg = `dedupe ${rnd()} ${rnd()} ${rnd()}`;
+  for (const who of ["ton", "qa"]) {
+    const c = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/${who}.json` });
+    const p = await c.newPage();
+    await p.goto(`${BASE}/chat/settings/report`);
+    const form = p.getByTestId("report-problem");
+    await expect(form.locator(".report-auto span").nth(2)).toHaveText(/\d/); // hydrate เสร็จ
+    await form.locator("textarea").fill(msg);
+    await expect(form.locator("textarea")).toHaveValue(msg);
+    const res = p.waitForResponse((r) => r.url().includes("/api/report-problem") && r.request().method() === "POST");
+    await form.locator("button.primary").click();
+    expect((await res).status()).toBe(201);
+    await c.close();
+  }
+  const a = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 1280, height: 900 }, storageState: `${STATE}/nok.json` });
+  await a.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  const ap = await a.newPage();
+  await ap.goto(`${BASE}/chat/admin/reports?s=new`);
+  const rows = ap.getByTestId("admin-report").filter({ hasText: msg });
+  await expect(rows).toHaveCount(1);
+  await expect(rows.getByTestId("report-people")).toHaveText("2 คนแจ้ง");
+  await expect(rows.getByTestId("report-devq")).toBeVisible();
+  await expect(ap.getByTestId("admin-report").first()).toContainText(msg); // คนแจ้งมากสุด = บนสุด
+  await rows.getByTestId("report-members").locator("summary").click();
+  await expect(rows.getByTestId("report-member")).toHaveCount(1);
+  await rows.scrollIntoViewIfNeeded();
+  await ap.screenshot({ path: `${SHOTS}/group-1280.png` });
+  const split = ap.waitForResponse((r) => r.url().includes("/split") && r.request().method() === "POST");
+  await rows.getByTestId("report-split").click();
+  expect((await split).status()).toBe(200);
+  await expect(ap.getByTestId("admin-report").filter({ hasText: msg })).toHaveCount(2);
+  await a.close();
+});

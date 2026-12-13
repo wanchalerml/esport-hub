@@ -15,6 +15,7 @@ import { AppError, invalid, notFound } from "../errors";
 import { isLocale, defaultLocale } from "@/i18n/dict";
 import { loadLocale } from "@/i18n/load";
 import { REPORT_DAILY_BYTES, REPORT_DAILY_IMAGES, REPORT_MAX_IMAGE_BYTES, REPORT_MAX_IMAGES, sniffImage } from "./report-problem";
+import { groupIdsOf } from "./report-dedupe";
 import { postSystemMessage, postTeamMessage } from "./support";
 
 export const REPLY_TEMPLATES = ["fixed", "looking", "need_info", "thanks"] as const;
@@ -30,29 +31,40 @@ async function reporterLocale(ctx: Ctx, uid: string) {
   return isLocale(p?.ui_locale) ? p!.ui_locale : defaultLocale;
 }
 
-/** แอดมิน: ตอบผู้แจ้ง (template หรือข้อความเอง) */
+/** แอดมิน: ตอบผู้แจ้ง (template หรือข้อความเอง) · #report-dedupe: ตอบที่หัวกลุ่ม = ทุกคนในกลุ่ม (1 ข้อความ/คน · ภาษาของแต่ละคน) */
 export async function replyToReport(ctx: Ctx, id: string, input: { template?: unknown; text?: unknown }) {
   const admin = await requireAppAdmin(ctx);
-  const fb = await first<FbRow>(ctx.db, "SELECT id, user_id, state, outcome, fixed_notice_at FROM feedback WHERE id = ? AND kind = 'bug'", id);
-  if (!fb) throw notFound();
-  if (!fb.user_id || !(await first(ctx.db, "SELECT 1 AS x FROM users WHERE id = ?", fb.user_id))) throw new AppError("reporter_gone", 409);
+  const head = await first<FbRow>(ctx.db, "SELECT id, user_id, state, outcome, fixed_notice_at FROM feedback WHERE id = ? AND kind = 'bug'", id);
+  if (!head) throw notFound();
   const template = REPLY_TEMPLATES.find((t) => t === input.template) ?? null;
   const own = String(input.text ?? "").trim().slice(0, 2000);
   if (!template && !own) throw invalid("empty");
-  let content = own;
-  if (template) {
-    const { u } = await loadLocale(await reporterLocale(ctx, fb.user_id));
-    content = own || u.reportReply.templates[template];
-  }
+  const ids = await groupIdsOf(ctx, id);
+  const rows = await all<FbRow>(ctx.db, `SELECT id, user_id, state, outcome, fixed_notice_at FROM feedback WHERE id IN (${ids.map(() => "?").join(",")}) ORDER BY id = ? DESC, created_at`, ...ids, id);
+  const alive = new Set(
+    (await all<{ id: string }>(ctx.db, `SELECT id FROM users WHERE id IN (${rows.map(() => "?").join(",")})`, ...rows.map((r) => r.user_id ?? ""))).map((r) => r.id),
+  );
+  if (!rows.some((r) => r.user_id && alive.has(r.user_id))) throw new AppError("reporter_gone", 409);
   const kind = template === "fixed" ? "fixed" : null;
   const now = ctx.now();
-  await postTeamMessage(ctx, fb.user_id, content, { id: fb.id, kind }, admin);
-  if (kind === "fixed") {
-    await run(ctx.db, "UPDATE feedback SET replied_at = ?, fixed_notice_at = ?, outcome = NULL, outcome_at = NULL, state = 'fixed', status = 'done', state_at = ?, state_by = ? WHERE id = ?", now, now, now, admin, fb.id);
-  } else {
-    await run(ctx.db, "UPDATE feedback SET replied_at = ?, state = CASE state WHEN 'new' THEN 'reviewing' ELSE state END, state_at = CASE state WHEN 'new' THEN ? ELSE state_at END WHERE id = ?", now, now, fb.id);
+  const told = new Set<string>();
+  let sent = 0;
+  for (const fb of rows) {
+    const uid = fb.user_id;
+    if (uid && alive.has(uid) && !told.has(uid)) {
+      told.add(uid);
+      let content = own;
+      if (template && !own) content = (await loadLocale(await reporterLocale(ctx, uid))).u.reportReply.templates[template];
+      await postTeamMessage(ctx, uid, content, { id: fb.id, kind }, admin);
+      sent++;
+    }
+    if (kind === "fixed") {
+      await run(ctx.db, "UPDATE feedback SET replied_at = ?, fixed_notice_at = ?, outcome = NULL, outcome_at = NULL, state = 'fixed', status = 'done', state_at = ?, state_by = ? WHERE id = ?", now, now, now, admin, fb.id);
+    } else {
+      await run(ctx.db, "UPDATE feedback SET replied_at = ?, state = CASE state WHEN 'new' THEN 'reviewing' ELSE state END, state_at = CASE state WHEN 'new' THEN ? ELSE state_at END WHERE id = ?", now, now, fb.id);
+    }
   }
-  return { ok: true };
+  return { ok: true, sent };
 }
 
 async function myFixedReport(ctx: Ctx, id: string) {
@@ -101,6 +113,8 @@ export async function reportNotFixed(ctx: Ctx, id: string, input: { note?: strin
     await run(ctx.db, "INSERT INTO feedback_followup_images (followup_id, n, mime, size, r2_key, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", fid, n, mime, b.byteLength, bucket ? key : null, bucket ? null : b, now);
   }
   await run(ctx.db, "UPDATE feedback SET outcome = 'not_fixed', outcome_at = ?, state = 'new', status = 'open', reopened_at = ?, state_at = ? WHERE id = ?", now, now, now, fb.id);
+  // #report-dedupe: สมาชิกกลุ่มบอกยังไม่ได้ = หัวกลุ่มกลับขึ้นคิวด้วย
+  await run(ctx.db, "UPDATE feedback SET state = 'new', status = 'open', reopened_at = ?, state_at = ? WHERE id = (SELECT group_id FROM feedback WHERE id = ?)", now, now, fb.id);
   const { u } = await loadLocale(await reporterLocale(ctx, uid));
   await postSystemMessage(ctx, uid, u.reportReply.notFixedSent);
   return { ok: true, followup: fid, images: n };
@@ -206,33 +220,39 @@ export async function closeByDeploy(ctx: Ctx, input: { text?: unknown; ref?: unk
   const closed: string[] = [];
   const skipped: string[] = [];
   const missing: string[] = [];
+  const told = new Set<string>();
   for (const r of parseFixesRefs(text)) {
     const hits = await all<FbRow>(ctx.db, "SELECT id, user_id, state, outcome, fixed_notice_at FROM feedback WHERE kind = 'bug' AND id LIKE ? LIMIT 2", `${r.replace(/[%_]/g, "")}%`);
     if (hits.length !== 1) {
       missing.push(r);
       continue;
     }
-    const fb = hits[0];
-    if (fb.fixed_notice_at && fb.state === "fixed") {
-      skipped.push(fb.id);
-      continue;
+    // #report-dedupe: รหัสใดในกลุ่มก็ได้ = ปิดทั้งกลุ่ม
+    for (const gid of await groupIdsOf(ctx, hits[0].id)) {
+      const fb = (await first<FbRow>(ctx.db, "SELECT id, user_id, state, outcome, fixed_notice_at FROM feedback WHERE id = ?", gid))!;
+      if (closed.includes(fb.id) || skipped.includes(fb.id)) continue;
+      if (fb.fixed_notice_at && fb.state === "fixed") {
+        skipped.push(fb.id);
+        continue;
+      }
+      const now = ctx.now();
+      const alive = fb.user_id ? await first(ctx.db, "SELECT 1 AS x FROM users WHERE id = ?", fb.user_id) : null;
+      if (alive && fb.user_id && !told.has(fb.user_id)) {
+        told.add(fb.user_id);
+        const { u } = await loadLocale(await reporterLocale(ctx, fb.user_id));
+        await postTeamMessage(ctx, fb.user_id, u.reportReply.templates.fixed, { id: fb.id, kind: "fixed" }, null);
+      }
+      await run(
+        ctx.db,
+        "UPDATE feedback SET state = 'fixed', status = 'done', state_at = ?, state_by = NULL, fixed_deploy = ?, fixed_notice_at = ?, replied_at = coalesce(?, replied_at), outcome = NULL, outcome_at = NULL WHERE id = ?",
+        now,
+        ref,
+        alive ? now : null,
+        alive ? now : null,
+        fb.id,
+      );
+      closed.push(fb.id);
     }
-    const now = ctx.now();
-    const alive = fb.user_id ? await first(ctx.db, "SELECT 1 AS x FROM users WHERE id = ?", fb.user_id) : null;
-    if (alive && fb.user_id) {
-      const { u } = await loadLocale(await reporterLocale(ctx, fb.user_id));
-      await postTeamMessage(ctx, fb.user_id, u.reportReply.templates.fixed, { id: fb.id, kind: "fixed" }, null);
-    }
-    await run(
-      ctx.db,
-      "UPDATE feedback SET state = 'fixed', status = 'done', state_at = ?, state_by = NULL, fixed_deploy = ?, fixed_notice_at = ?, replied_at = coalesce(?, replied_at), outcome = NULL, outcome_at = NULL WHERE id = ?",
-      now,
-      ref,
-      alive ? now : null,
-      alive ? now : null,
-      fb.id,
-    );
-    closed.push(fb.id);
   }
   return { closed, skipped, missing };
 }
