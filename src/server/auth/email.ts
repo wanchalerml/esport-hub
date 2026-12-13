@@ -101,6 +101,6 @@ export async function consumeEmailToken(ctx: Ctx, token: string): Promise<{ user
     await sha256(token),
   );
   if (!row) throw invalid("link_invalid");
-  const userId = await loginWithIdentity(ctx, { provider: "email", email: row.email, emailVerified: true });
+  const userId = await loginWithIdentity(ctx, { provider: "email", email: row.email, emailVerified: true }, { via: "email", next: row.next_path });
   return { userId, next: row.next_path };
 }
