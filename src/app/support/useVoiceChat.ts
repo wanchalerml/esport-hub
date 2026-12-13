@@ -5,13 +5,17 @@
  * - เสียงตอบ: เซิร์ฟเวอร์คืนไฟล์ (Workers AI MeloTTS · en/zh/ko) หรือ 204 = speechSynthesis ของเบราว์เซอร์ (ไทย/ลาว · โควตาใกล้เต็ม)
  * - ตา talk ขยับตามระดับเสียงที่เล่นจริง (ไฟล์ = AnalyserNode · เบราว์เซอร์พูด = จังหวะคำ onboundary)
  * - ไฟล์เสียงไม่เก็บ: ส่งไปถอดแล้วทิ้ง
+ * - #voice-ai-transcript-preview (Kelvin 22:33 10 ธ.ค.): ถอดเสียงได้แล้วโชว์คำที่ได้ยินสั้น ๆ (HEARD_MS) ก่อนส่ง AI
+ *   ปุ่ม "พูดใหม่" = ทิ้งแล้วฟังใหม่ (ไม่ส่ง AI) · แตะคำ = ส่งเลย · คำยังโชว์ระหว่าง AI คิด/ตอบ จนเริ่มฟังรอบใหม่
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { csrfToken } from "@/lib/api";
 import { attachOutput, outputState, subscribeOutput } from "@/lib/audio-output";
 
-export type VoicePhase = "off" | "listening" | "transcribing" | "thinking" | "speaking";
-type Hooks = { __voiceAutoStopMs?: number };
+export type VoicePhase = "off" | "listening" | "transcribing" | "heard" | "thinking" | "speaking";
+type Hooks = { __voiceAutoStopMs?: number; __voiceHeardMs?: number };
+/** เวลาโชว์คำที่ได้ยินก่อนส่ง AI (กด "พูดใหม่" ได้ในช่วงนี้) */
+export const HEARD_MS = 1500;
 
 const SPEECH_LANG: Record<string, string> = { th: "th-TH", en: "en-US", "zh-Hans": "zh-CN", ko: "ko-KR", lo: "lo-LA", vi: "vi-VN" };
 const SILENCE_MS = 1100;
@@ -27,6 +31,9 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
   const [phase, setPhase] = useState<VoicePhase>("off");
   const [level, setLevel] = useState(0);
   const [engine, setEngine] = useState<"workers-ai" | "browser" | "none" | null>(null);
+  const [heard, setHeard] = useState<string | null>(null);
+  /** ช่วงโชว์คำที่ได้ยิน: ผู้ใช้ตัดสิน (ส่งเลย/พูดใหม่) หรือครบเวลา = ส่ง */
+  const decide = useRef<((d: "send" | "retry") => void) | null>(null);
   const on = useRef(false);
   const stream = useRef<MediaStream | null>(null);
   const ctxRef = useRef<AudioContext | null>(null);
@@ -55,6 +62,9 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     void ctxRef.current?.close().catch(() => {});
     ctxRef.current = null;
     setLevel(0);
+    setHeard(null);
+    decide.current?.("retry");
+    decide.current = null;
     setPhase("off");
   }, []);
   useEffect(() => cleanup, [cleanup]);
@@ -75,6 +85,7 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     const started = performance.now();
     let spoke = 0;
     let quietSince = 0;
+    setHeard(null);
     setPhase("listening");
     return new Promise((resolve) => {
       r.onstop = () => {
@@ -199,6 +210,16 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
       const { text } = (await res.json()) as { text: string };
       if (!on.current) break;
       if (!text.trim()) continue;
+      setHeard(text);
+      setPhase("heard");
+      const ms = (window as unknown as Hooks).__voiceHeardMs ?? HEARD_MS;
+      const d = await new Promise<"send" | "retry">((resolve) => {
+        const t = setTimeout(() => resolve("send"), ms);
+        decide.current = (x) => (clearTimeout(t), resolve(x));
+      });
+      decide.current = null;
+      if (!on.current) break;
+      if (d === "retry") continue; // ทิ้งคำนี้ ไม่ส่ง AI → ฟังใหม่
       setPhase("thinking");
       const answer = await optsRef.current.ask(text);
       if (!on.current) break;
@@ -221,7 +242,10 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     void loop();
   }, [loop]);
 
-  return { phase, level, engine, start, stop: cleanup, active: phase !== "off" };
+  /** ช่วงโชว์คำที่ได้ยิน: พูดใหม่ (ทิ้ง) / ส่งเลย */
+  const retry = useCallback(() => decide.current?.("retry"), []);
+  const sendNow = useCallback(() => decide.current?.("send"), []);
+  return { phase, level, engine, heard, retry, sendNow, start, stop: cleanup, active: phase !== "off" };
 }
 
 /** AudioContext.setSinkId (Chrome/Edge 110+) · เบราว์เซอร์อื่นไม่มี = ออกตามเครื่อง */

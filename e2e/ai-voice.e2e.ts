@@ -77,6 +77,58 @@ test("ไมค์ขอสิทธิ์หลังกดเท่านั�
   await ctx.close();
 });
 
+test("#voice-ai-transcript-preview: โชว์คำที่ได้ยินก่อนส่ง AI · พูดใหม่ = ทิ้ง (ไม่ส่ง) แล้วฟังใหม่ · แตะคำ = ส่งเลย", async () => {
+  const { ctx, page } = await open("th");
+  await page.evaluate(() => ((window as unknown as { __voiceHeardMs: number }).__voiceHeardMs = 600_000)); // รอผู้ใช้ตัดสิน (ไม่ส่งเองตามเวลา)
+  const users = page.locator('.support-msg[data-role="user"]');
+  const before = await users.count();
+  await page.locator('[data-testid="asst-call"]').click();
+  const heard = page.locator('[data-testid="call-heard"]');
+  await expect(phase(page)).toHaveAttribute("data-phase", "heard", { timeout: 10_000 });
+  await expect(heard).toContainText("สวัสดีครับ");
+  await expect(page.locator('[data-testid="call-retry"]')).toBeVisible();
+  const rb = (await page.locator('[data-testid="call-retry"]').boundingBox())!;
+  expect(rb.height).toBeGreaterThanOrEqual(44);
+  await page.screenshot({ path: `${SHOTS}/heard-384.png` });
+  // พูดใหม่: ทิ้งคำนี้ → ฟังใหม่ → รอบถัดไปได้ยินอีกครั้ง (สัญญาณจริง) ตอนนั้นต้องยังไม่มีข้อความส่ง AI
+  await page.locator('[data-testid="call-retry"]').click();
+  await expect(heard).toHaveCount(0);
+  await expect(phase(page)).toHaveAttribute("data-phase", "heard", { timeout: 10_000 });
+  expect(await users.count()).toBe(before);
+  expect(await page.evaluate(() => (window as unknown as { __spoken: unknown[] }).__spoken.length)).toBe(0);
+  // แตะคำ = ส่งเลย → AI ตอบ · คำยังโชว์ระหว่างคิด/พูด
+  await page.locator('[data-testid="call-heard-send"]').click();
+  await expect(users).toHaveCount(before + 1, { timeout: 10_000 });
+  await expect(users.last()).toContainText("สวัสดีครับ");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __spoken: unknown[] }).__spoken.length), { timeout: 10_000 }).toBeGreaterThan(0);
+  await page.locator('[data-testid="call-end"]').click();
+  await expect(screenOf(page)).toHaveCount(0);
+  await ctx.close();
+});
+
+test("#ai-retry-speak: AI ไม่เข้าใจ (<confused>) → ปุ่มพูดใหม่ใต้คำตอบล่าสุด → เปิดคุยด้วยเสียง (ฟังทันที) · คำตอบปกติไม่มีปุ่ม", async () => {
+  const { ctx, page } = await open("th");
+  await page.fill(".composer textarea", "งง");
+  await page.locator(".composer textarea").press("Enter");
+  const ai = page.locator('.support-msg[data-role="ai"]').last();
+  await expect(ai).toContainText("ยังไม่เข้าใจ", { timeout: 10_000 });
+  const retry = page.getByTestId("ai-retry-speak");
+  await expect(retry).toHaveCount(1);
+  await expect(ai.getByTestId("ai-retry-speak")).toBeVisible();
+  expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.screenshot({ path: `${SHOTS}/retry-speak-384.png` });
+  await retry.click();
+  await expect(phase(page)).toHaveAttribute("data-phase", "listening");
+  await page.locator('[data-testid="call-end"]').click();
+  await expect(screenOf(page)).toHaveCount(0);
+  // คำตอบปกติ = ไม่มีปุ่ม
+  await page.fill(".composer textarea", "สวัสดี");
+  await page.locator(".composer textarea").press("Enter");
+  await expect(page.locator('.support-msg[data-role="ai"]').last()).toContainText("สวัสดี", { timeout: 10_000 });
+  await expect(retry).toHaveCount(0);
+  await ctx.close();
+});
+
 test("อังกฤษ = เสียงจาก Workers AI (ไฟล์จากเซิร์ฟเวอร์) · ตา talk ขยับตามเสียงที่เล่น", async () => {
   const { ctx, page } = await open("en");
   const tts = page.waitForResponse((r) => r.url().includes("/chat/api/support/voice/tts"));
