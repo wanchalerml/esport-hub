@@ -71,6 +71,11 @@ jobs:
         run: |
           sleep 20
           bash scripts/smoke-production.sh https://arena.aaiixz.com
+      # #merge-go-stt-1212: เก็บคู่เสียง (#stt-correct) + หน้า voice-lab ต้องปิดบน prod จนข้อความยินยอมผ่านทนาย/Kelvin
+      - name: Smoke สวิตช์เก็บคู่เสียงปิด
+        run: |
+          r=$(curl -s --max-time 20 https://arena.aaiixz.com/chat/api/stt-pairs/enabled || echo ERR)
+          if [ "$r" = '{"enabled":false}' ]; then echo "- STT_PAIRS (เก็บคู่ + voice-lab) ปิด ✅" | tee -a "$GITHUB_STEP_SUMMARY"; else echo "- STT_PAIRS → $r ❌ ต้องปิด" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
       # #report-auto-close (superapp-81): ทุกขั้นก่อนหน้า (deploy + smoke) ผ่านแล้วเท่านั้นถึงมาถึงตรงนี้ · deploy/smoke แดง = ไม่ปิดเรื่อง
       # หา "Fixes report #<รหัส>" ใน PR + commit ของ push นี้ → Worker ปิดเรื่อง + แจ้งผู้แจ้งในแชทผู้ช่วย
       # ต้องมี secret REPORT_DEPLOY_KEY ทั้ง GitHub และ Worker (ค่าเดียวกัน ≥ 32 ตัว) · ไม่มี = ข้าม · ขั้นนี้ล้มไม่ทำให้ deploy แดง

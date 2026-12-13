@@ -25,17 +25,18 @@ function b64(u: Uint8Array): string {
   return btoa(s);
 }
 
-export async function runWhisper(env: Env, audio: ArrayBuffer, opts: { lang?: string } = {}): Promise<string> {
+/** opts.prompt = คำศัพท์ช่วยถอดเสียง (#stt-correct · initial_prompt ของ whisper-large-v3-turbo) ใช้เมื่อรู้ภาษาเท่านั้น */
+export async function runWhisper(env: Env, audio: ArrayBuffer, opts: { lang?: string; prompt?: string } = {}): Promise<string> {
   if (env.AI_MOCK === "1" || !env.AI) {
     if (env.AI_MOCK !== "1") throw new Error("ai_not_configured");
-    return `[stt] ${audio.byteLength} bytes${opts.lang && WHISPER_LANG[opts.lang] ? ` lang=${WHISPER_LANG[opts.lang]}` : ""}`;
+    return `[stt] ${audio.byteLength} bytes${opts.lang && WHISPER_LANG[opts.lang] ? ` lang=${WHISPER_LANG[opts.lang]}` : ""}${opts.prompt ? ` vocab=${opts.prompt.split(", ").length}` : ""}`;
   }
   const run = env.AI.run.bind(env.AI) as (m: string, i: unknown) => Promise<unknown>;
   const lang = opts.lang ? WHISPER_LANG[opts.lang] : undefined;
   if (lang) {
     // ภาษาของแอปใช้เป็นภาษาเสียง (กันไทยถูกถอดเป็นเวียดนาม เช่น "สบายดีไหม" → "Bà bà đi") · ล้ม = ตกไปตัวเดิม
     try {
-      const r = (await run(STT_MODEL_TURBO, { audio: b64(new Uint8Array(audio)), task: "transcribe", language: lang, vad_filter: true })) as { text?: string };
+      const r = (await run(STT_MODEL_TURBO, { audio: b64(new Uint8Array(audio)), task: "transcribe", language: lang, vad_filter: true, ...(opts.prompt ? { initial_prompt: opts.prompt.slice(0, 600) } : {}) })) as { text?: string };
       if (typeof r?.text === "string") return r.text;
     } catch {
       /* ตกไปตัวเดิม */
