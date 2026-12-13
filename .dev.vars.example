@@ -40,5 +40,7 @@ DEV_EMAIL_ECHO=1
 # ALERT_PUSH_KEY=
 # #call-push-fcm: แอป Android (com.aaiixz.arena) รับ FCM · JSON service account Firebase บรรทัดเดียว (production: Secret ใน dashboard · ไม่ใส่ = ข้าม FCM)
 # FCM_SERVICE_ACCOUNT=
+# #report-auto-close: Bearer key ของ /api/internal/reports/deployed (ค่าเดียวกับ GitHub secret REPORT_DEPLOY_KEY · ≥ 32 ตัว · ไม่ตั้ง = ปิด)
+# REPORT_DEPLOY_KEY=
 # แจ้งแอดมินเมื่อ IP เดียวสมัครเกินกี่บัญชี/ชม. (ค่าเริ่มต้น 20 · ไม่ใช่ secret)
 # SIGNUP_ALERT_PER_HOUR=20

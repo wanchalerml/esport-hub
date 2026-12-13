@@ -16,6 +16,8 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      # #tokens-css: สีนอกชุด Arena (tokens.css ของ shell + สีเดิมของแชท) = แดง
+      - run: pnpm check:colors
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build:cf

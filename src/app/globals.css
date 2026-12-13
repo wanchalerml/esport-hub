@@ -1,16 +1,16 @@
 :root {
   /* ธีม RRevX (#arena-theme-rrevx-chat · Kelvin 8 ธ.ค. 2569 "ทั้ง arena.aaiixz.com") = สีเดียวกับ shell app.aaiixz.com (_shell/app.css)
      พื้นสว่าง + การ์ดขาว · หัว/แถบนำทาง navy · gradient ฟ้า→มิ้นต์→เขียวมะนาว ใช้เป็นพื้นปุ่มหลักเท่านั้น (ห้ามเป็นสีตัวอักษรบนพื้นสว่าง) · contrast ≥ 4.5:1 */
-  --bg: #F5F6F1; --fg: #14213D; --ink2: #2F3A52; --muted: #4F586C; --card: #FFFFFF; --card-2: #F1F3EC; --line: #DEE2D9;
+  --bg: #F5F6F1; --fg: #14213D; --ink2: #2F3A52; --muted: #4F586C; --card: var(--arena-l-card, #FFFFFF); --card-2: #F1F3EC; --line: #DEE2D9;
   --tick-read: #075A6C; --badge-red: #B42318;
-  --accent: #0C7489; --accent-fg: #FFFFFF; /* #0E7C94 ของ shell = 4.47:1 บน #F5F6F1 → เข้มขึ้นเล็กน้อยให้ผ่าน AA ทุกพื้น */ --danger: #B42318;
-  --navy: #0A1020; --navy-2: #0F1A2F; --on-navy: #FFFFFF; --on-navy-muted: #B9C2D3; --on-navy-accent: #22D3EE;
-  --brand-grad: linear-gradient(92deg, #22D3EE 0%, #7DF0C0 55%, #A3E635 100%); --brand-grad-fg: #0A1020;
+  --accent: #0C7489; --accent-fg: var(--arena-white, #FFFFFF); /* #0E7C94 ของ shell = 4.47:1 บน #F5F6F1 → เข้มขึ้นเล็กน้อยให้ผ่าน AA ทุกพื้น */ --danger: #B42318;
+  --navy: var(--arena-navy, #0A1020); --navy-2: var(--arena-navy-2, #0F1A2F); --on-navy: var(--arena-white, #FFFFFF); --on-navy-muted: var(--arena-on-navy-muted, #B9C2D3); --on-navy-accent: var(--arena-cyan, #22D3EE);
+  --brand-grad: var(--arena-grad-3, linear-gradient(92deg, #22D3EE 0%, #7DF0C0 55%, #A3E635 100%)); --brand-grad-fg: var(--arena-navy, #0A1020);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0A1020; --fg: #EEF2F8; --ink2: #D5DCE8; --muted: #B9C2D3; --card: #0F1A2F; --card-2: #15223B; --line: #24324D;
-    --accent: #5FD6E8; --accent-fg: #0A1020; --danger: #FF8A80; --tick-read: #5FD6E8; }
+  :root { --bg: var(--arena-navy, #0A1020); --fg: #EEF2F8; --ink2: #D5DCE8; --muted: var(--arena-on-navy-muted, #B9C2D3); --card: var(--arena-navy-2, #0F1A2F); --card-2: #15223B; --line: #24324D;
+    --accent: #5FD6E8; --accent-fg: var(--arena-navy, #0A1020); --danger: #FF8A80; --tick-read: #5FD6E8; }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg);
@@ -104,7 +104,7 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .meter > span { display: block; height: 100%; background: var(--accent); }
 
 /* ───── เฟส 2: โทร ───── */
-.call-overlay { position: fixed; inset: 0; z-index: 50; background: #0b0d12; color: #fff; display: flex; flex-direction: column;
+.call-overlay { position: fixed; inset: 0; z-index: 50; background: #0b0d12; color: var(--arena-white, #fff); display: flex; flex-direction: column;
   align-items: center; justify-content: center; }
 .call-remote { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
 .call-local { position: absolute; right: 12px; top: 12px; width: 96px; height: 128px; object-fit: cover; border-radius: 10px;
@@ -118,7 +118,7 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .call-shot-label { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 12px); left: 12px; right: 64px; font-size: 13px; font-weight: 600;
   text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .call-shot-close { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); width: 44px; height: 44px; border: 0; border-radius: 22px;
-  background: rgba(0,0,0,.5); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  background: rgba(0,0,0,.5); color: var(--arena-white, #fff); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .call-center h2 { margin: 12px 0 0; }
 .call-status { position: absolute; bottom: 120px; left: 0; right: 0; text-align: center; z-index: 2; font-size: 14px;
   text-shadow: 0 1px 2px #000; }
@@ -126,14 +126,14 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
   justify-content: center; gap: 8px; z-index: 2; padding: 0 8px; }
 /* ลำโพง · ปิดไมค์ · กล้อง · วางสาย — ไอคอนบน ป้ายล่าง ให้ 4 ปุ่มพอดีจอ 360–384px (#esport-call-speaker) */
 .call-btn { min-width: 64px; min-height: 64px; border-radius: 20px; border: 0; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
-  background: rgba(255,255,255,.18); color: #fff; padding: 6px 6px; }
+  background: rgba(255,255,255,.18); color: var(--arena-white, #fff); padding: 6px 6px; }
 .call-btn:disabled { opacity: .45; cursor: not-allowed; }
-.call-btn.on { background: #fff; color: #0b0d12; }
+.call-btn.on { background: var(--arena-white, #fff); color: #0b0d12; }
 .call-btn-sub { display: block; font-size: 11px; font-weight: 500; opacity: .8; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* สลับกล้องหน้า/หลัง: มุมภาพตัวเอง (#esport-call-cam-share) */
 .call-flip { position: absolute; right: 16px; top: 100px; z-index: 3; width: 44px; height: 44px; border-radius: 999px; border: 0;
-  background: rgba(0,0,0,.55); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.call-hint { margin: 0 16px; max-width: 360px; padding: 8px 12px; border-radius: 12px; background: rgba(0,0,0,.7); color: #fff;
+  background: rgba(0,0,0,.55); color: var(--arena-white, #fff); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.call-hint { margin: 0 16px; max-width: 360px; padding: 8px 12px; border-radius: 12px; background: rgba(0,0,0,.7); color: var(--arena-white, #fff);
   font-size: 13px; text-align: center; }
 /* สถานะ + ปุ่มอยู่กองเดียวกันที่ล่างจอ: ปุ่มขึ้น 2 แถว (จอแคบ) แล้วสถานะไม่ทับ */
 .call-bottom { position: absolute; left: 0; right: 0; bottom: calc(32px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 14px; }
@@ -147,14 +147,14 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .audio-dev.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 700; }
 .audio-dev small { display: block; font-size: 12px; opacity: .7; font-weight: 400; }
 .audio-menu .help { margin: 0; }
-.call-btn.ok { background: #16a34a; }
+.call-btn.ok { background: #16a34a; } /* token-ok: เขียว = รับสาย (สถานะ) ค่าตรง xmas-green-2 โดยบังเอิญ · token นั้นใช้ตกแต่งเท่านั้น */
 .call-btn.end { background: #dc2626; }
 .voice { border-bottom: 1px solid var(--line); padding: 8px 16px; background: var(--card); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
 .tiles video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; border-radius: 8px; }
 .blurbox { position: relative; display: block; padding: 0; border: 0; background: none; cursor: pointer; overflow: hidden; border-radius: 10px; margin-top: 4px; }
 .blurbox span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px;
-  color: #fff; font-size: 13px; background: rgba(0,0,0,.35); }
+  color: var(--arena-white, #fff); font-size: 13px; background: rgba(0,0,0,.35); }
 
 /* ───── รายการแชทแบบ WhatsApp (#esport-friends) ───── */
 .search { width: 100%; min-height: 44px; border-radius: 20px; border: 1px solid var(--line); background: var(--card); color: var(--fg);
@@ -171,7 +171,7 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .fab { position: fixed; right: max(16px, calc(50% - 240px + 16px)); bottom: calc(72px + env(safe-area-inset-bottom)); width: 56px; height: 56px;
   border-radius: 50%; background: var(--grad); color: var(--brand-grad-fg); display: flex; align-items: center; justify-content: center;
   font-size: 24px; text-decoration: none; box-shadow: 0 4px 18px rgba(14, 124, 148, .45); z-index: 5; }
-.qr { width: 200px; height: 200px; margin: 0 auto; background: #fff; padding: 6px; border-radius: 12px; }
+.qr { width: 200px; height: 200px; margin: 0 auto; background: var(--arena-white, #fff); padding: 6px; border-radius: 12px; }
 .qr svg { width: 100%; height: 100%; display: block; }
 .person { display: flex; gap: 10px; align-items: center; padding: 8px 0; min-width: 0; }
 .person .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -223,7 +223,7 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 /* ───── #esport-ui-icons: ไอคอนเส้น + ปุ่มกลม glass ม่วง→ฟ้าอมม่วง (เข้าชุดโลโก้) · CSS ล้วน ไม่มีแอนิเมชันวน ───── */
 :root {
   /* ธีม RRevX: ปุ่มไอคอนใช้ gradient แบรนด์ + ตัวอักษร navy */
-  --neon: #22D3EE; --neon-2: #0E7C94; --bolt: #ffc53d;
+  --neon: var(--arena-cyan, #22D3EE); --neon-2: #0E7C94; --bolt: #ffc53d;
   --glass: rgba(14, 124, 148, .08); --glass-line: rgba(14, 124, 148, .35);
   --grad: var(--brand-grad);
   --glow: 0 0 0 1px rgba(34, 211, 238, .55), 0 0 12px rgba(34, 211, 238, .4);
@@ -242,8 +242,8 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .ibtn-accent { background: var(--grad); color: var(--brand-grad-fg); border: 1px solid rgba(255, 255, 255, .18);
   box-shadow: 0 2px 10px rgba(14, 124, 148, .35); }
 .ibtn-accent:hover, .ibtn-accent:focus-visible { box-shadow: 0 0 0 1px rgba(255, 255, 255, .35), 0 0 16px rgba(34, 211, 238, .6); }
-.ibtn-danger { background: #c62828; color: #fff; border: 1px solid rgba(255, 255, 255, .18); }
-.ibtn-ok { background: #15803d; color: #fff; border: 1px solid rgba(255, 255, 255, .18); }
+.ibtn-danger { background: #c62828; color: var(--arena-white, #fff); border: 1px solid rgba(255, 255, 255, .18); }
+.ibtn-ok { background: #15803d; color: var(--arena-white, #fff); border: 1px solid rgba(255, 255, 255, .18); }
 .ibtn:active { transform: scale(.94); }
 .ibtn:disabled { opacity: .5; cursor: default; }
 .ibtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -385,7 +385,7 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 .gp-row.on { background: var(--glass); color: var(--accent); font-weight: 700; }
 .gp-row:disabled { opacity: .45; cursor: default; }
 @media (hover: hover) { .gp-row:not(:disabled):hover { background: var(--glass); } }
-.gp-tile { flex: none; width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: #fff; }
+.gp-tile { flex: none; width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: var(--arena-white, #fff); }
 .gp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
 .gp-moba { background: #7c4dff; } .gp-fps { background: #d9363e; } .gp-br { background: #c26a00; } .gp-rpg { background: #2f7d5b; }
 .gp-sports { background: #1f6fd1; } .gp-strategy { background: #7a5a2c; } .gp-casual { background: #b5367c; } .gp-other { background: #5b6070; }
@@ -426,7 +426,7 @@ textarea { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px;
 .banner-gold { background: linear-gradient(135deg, #f5b83d, #c26a00); }
 .banner-night { background: linear-gradient(135deg, #1a1033, #3a2f6b); }
 .banner-chip { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.banner-chip input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: #fff; }
+.banner-chip input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--arena-white, #fff); }
 .handle-row { border-top: 1px solid var(--line); padding-top: 10px; }
 .handles { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .btn-sm { gap: 6px; }
@@ -504,7 +504,7 @@ input[type=range] { padding: 0; min-height: 32px; }
 
 /* ───── #esport-ring-groupcall: จอสายเข้าเต็มจอ ───── */
 .ring-screen { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
-  padding: calc(env(safe-area-inset-top, 0px) + 64px) 24px calc(env(safe-area-inset-bottom, 0px) + 48px); background: #0A1020; color: #fff; text-align: center; }
+  padding: calc(env(safe-area-inset-top, 0px) + 64px) 24px calc(env(safe-area-inset-bottom, 0px) + 48px); background: var(--arena-navy, #0A1020); color: var(--arena-white, #fff); text-align: center; }
 .ring-center h2 { margin: 18px 0 6px; font-size: 26px; }
 .ring-center p { margin: 0; opacity: .8; }
 .ring-pulse { display: inline-block; border-radius: 50%; animation: ring-pulse 1.4s ease-out infinite; }
@@ -517,7 +517,7 @@ input[type=range] { padding: 0; min-height: 32px; }
 /* ───── #esport-voice-msg ───── */
 .composer form { position: relative; }
 .mic-btn { touch-action: none; user-select: none; -webkit-user-select: none; }
-.mic-btn.recording { transform: scale(1.25); background: var(--badge-red); border-color: var(--badge-red); color: #fff; }
+.mic-btn.recording { transform: scale(1.25); background: var(--badge-red); border-color: var(--badge-red); color: var(--arena-white, #fff); }
 .voice-hold, .voice-panel { position: absolute; inset: 0 52px 0 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 22px; background: var(--card); border: 1px solid var(--line); min-width: 0; }
 .voice-panel { inset: 0; }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); flex: none; animation: rec-blink 1s steps(2) infinite; }
@@ -546,10 +546,18 @@ input[type=range] { padding: 0; min-height: 32px; }
 .voice-unheard { position: absolute; top: 2px; right: -6px; }
 .voice-text { font-size: 13px; }
 .voice-transcript { margin: 4px 0 0; overflow-wrap: anywhere; }
+/* #stt-correct: แก้คำถอดเสียง + ถามยินยอมเก็บคู่ */
+.voice-fix { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.voice-fix textarea { width: 100%; min-height: 56px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; resize: vertical; }
+.stt-consent { margin-top: 6px; font-size: 13px; }
+.stt-consent-body { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.stt-pair-cmp { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.stt-pair-cmp p { margin: 2px 0 0; overflow-wrap: anywhere; }
+@media (min-width: 720px) { .stt-pair-cmp { grid-template-columns: 1fr 1fr; } }
 .voice-retry { display: flex; align-items: center; gap: 6px; margin: 0 auto 6px; max-width: 860px; border: 1px dashed var(--danger); border-radius: 10px; background: transparent; color: var(--danger); padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; }
 
 /* ───── #esport-app-badge ───── */
-.tab-count { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--badge-red); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.tab-count { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--badge-red); color: var(--arena-white, #fff); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .unread-count { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--accent-fg); font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
 
 /* #esport-instant: แตะแล้วตอบสนองทันที (ไม่มีหน่วง double-tap zoom) + แจ้งเวอร์ชันใหม่ */
@@ -621,7 +629,7 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .support-actions button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .support-notice { border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 14px; display: grid; gap: 8px; }
 .chatrow.pinned-ai .title { display: inline-flex; align-items: center; gap: 6px; }
-.ai-chip { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 6px; background: #1F5BFF; color: #fff; }
+.ai-chip { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 6px; background: #1F5BFF; color: var(--arena-white, #fff); }
 .support-room { display: flex; flex-direction: column; height: calc(var(--vvh, 100dvh) - 150px); min-height: 360px; margin: -8px -16px 0; }
 @media (min-width: 1024px) { .support-room { height: calc(var(--vvh, 100dvh) - 90px); } }
 /* #esport-ai-robot-face: ให้ flex แบ่งความสูงจริง (เดิมเดา -150px → ฟอนต์/หัวต่างเครื่องสูงขึ้นไม่กี่ px = ทั้งหน้าเลื่อนได้ หัวขยับ) */
@@ -652,7 +660,7 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 
 /* #esport-google-button: ปุ่ม Google ตามแนวทางแบรนด์ (Light/Dark · สูง 48 · โลโก้ซ้าย) */
 .gsi-btn { display: flex; align-items: center; gap: 12px; min-height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 24px; text-decoration: none;
-  background: #FFFFFF; color: #1F1F1F; border: 1px solid #747775; font: 500 15px/1.2 Roboto, system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", sans-serif; }
+  background: var(--arena-white, #FFFFFF); color: #1F1F1F; border: 1px solid #747775; font: 500 15px/1.2 Roboto, system-ui, -apple-system, "Segoe UI", "Noto Sans Thai", sans-serif; }
 .gsi-btn .gsi-icon { display: inline-flex; width: 20px; height: 20px; flex: none; }
 .gsi-btn .gsi-text { flex: 1; text-align: center; padding-right: 20px; }
 .gsi-btn:hover { background: #F8F9FA; box-shadow: 0 1px 2px rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15); }
@@ -668,7 +676,7 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .inapp-banner p { margin: 0; }
 .inapp-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .inapp-float { position: fixed; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 70; border-radius: 999px; padding: 8px 14px;
-  background: var(--accent); color: var(--accent-fg, #fff); border: 0; font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
+  background: var(--accent); color: var(--accent-fg, var(--arena-white, #fff)); border: 0; font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
 
 /* ───────── ผู้ช่วย AI: แตะชื่อ · แนบไฟล์ · วิดีโอคอล (#esport-ai-media) ───────── */
 .asst-title { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -689,9 +697,9 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .asst-att-file { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; margin-bottom: 4px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; background: var(--card); overflow-wrap: anywhere; }
 .asst-modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(10, 12, 20, .55); }
 .asst-modal .card { max-width: 440px; width: 100%; }
-.asst-call { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); background: radial-gradient(circle at 50% 35%, #15223B 0%, #0A1020 70%); color: #fff; overflow: hidden; }
+.asst-call { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); background: radial-gradient(circle at 50% 35%, #15223B 0%, var(--arena-navy, #0A1020) 70%); color: var(--arena-white, #fff); overflow: hidden; }
 .asst-call-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; width: 100%; }
-.asst-call-top .badge { background: rgba(255,255,255,.14); color: #fff; border-color: transparent; }
+.asst-call-top .badge { background: rgba(255,255,255,.14); color: var(--arena-white, #fff); border-color: transparent; }
 .asst-call-robot { flex: 1; display: grid; place-items: center; min-height: 0; }
 .asst-call-robot .robot-full { max-height: 52vh; width: auto; }
 .asst-call-robot .robot-face { height: min(40vh, 340px); width: auto; filter: drop-shadow(0 10px 30px rgba(31,91,255,.25)); }
@@ -701,16 +709,16 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .ai-retry-speak { min-height: 44px; margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; }
 /* #voice-ai-transcript-preview: คำที่ได้ยิน + แถบเวลาก่อนส่ง AI + ปุ่มพูดใหม่ */
 .asst-heard { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(100%, 420px); }
-.asst-heard-text { font: inherit; font-size: 17px; line-height: 1.4; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 10px 14px; text-align: center; overflow-wrap: anywhere; min-height: 44px; }
+.asst-heard-text { font: inherit; font-size: 17px; line-height: 1.4; color: var(--arena-white, #fff); background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 10px 14px; text-align: center; overflow-wrap: anywhere; min-height: 44px; }
 button.asst-heard-text { cursor: pointer; }
-.asst-heard-bar { display: block; height: 3px; width: 100%; border-radius: 2px; background: var(--accent, #22d3ee); transform-origin: left; animation: asst-heard-shrink linear forwards; }
+.asst-heard-bar { display: block; height: 3px; width: 100%; border-radius: 2px; background: var(--accent, var(--arena-cyan, #22d3ee)); transform-origin: left; animation: asst-heard-shrink linear forwards; }
 .asst-heard .btn-sm { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
 @keyframes asst-heard-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { .asst-heard-bar { animation: none; opacity: .5; } }
 .asst-call .err { color: #ffb4b4; margin: 0; text-align: center; }
 .asst-call-bar { display: flex; gap: 18px; justify-content: center; }
-.asst-call-bar .ibtn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; border: 0; }
-.asst-call-bar .ibtn[aria-pressed="true"] { background: #fff; color: #0A1020; }
+.asst-call-bar .ibtn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.16); color: var(--arena-white, #fff); border: 0; }
+.asst-call-bar .ibtn[aria-pressed="true"] { background: var(--arena-white, #fff); color: var(--arena-navy, #0A1020); }
 .asst-call-bar .asst-call-end { background: #e53935; }
 
 /* ═══ โหมด Arena Super Apps (#arena-wa-mode) — เปิดด้วย ?app=superapp เท่านั้น · ธีม RRevX เดียวกับทั้งเว็บ ═══ */
@@ -731,7 +739,7 @@ html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg);
 .app-top, .tabbar {
   background: linear-gradient(180deg, var(--navy), var(--navy-2)); color: var(--on-navy); border-color: rgba(255, 255, 255, .12);
   --fg: var(--on-navy); --muted: var(--on-navy-muted); --line: rgba(255, 255, 255, .16); --card: var(--navy-2);
-  --accent: var(--on-navy-accent); --accent-fg: #0A1020; --glass: rgba(255, 255, 255, .08); --glass-line: rgba(255, 255, 255, .22);
+  --accent: var(--on-navy-accent); --accent-fg: var(--arena-navy, #0A1020); --glass: rgba(255, 255, 255, .08); --glass-line: rgba(255, 255, 255, .22);
   color-scheme: dark;
 }
 .tabbar { background: var(--navy); }
@@ -908,10 +916,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .plus-row:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .plus-row:disabled { opacity: .45; cursor: not-allowed; }
 .plus-label { min-width: 0; overflow-wrap: anywhere; }
-.plus-ico { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: #0A1020; }
-.plus-ico-file { background: #22D3EE; }
-.plus-ico-library { background: #7DF0C0; }
-.plus-ico-camera { background: #A3E635; }
+.plus-ico { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--arena-navy, #0A1020); }
+.plus-ico-file { background: var(--arena-cyan, #22D3EE); }
+.plus-ico-library { background: var(--arena-mint, #7DF0C0); }
+.plus-ico-camera { background: var(--arena-lime, #A3E635); }
 .plus-ico-audio { background: #FFC53D; }
 .plus-ico-location { background: #5FD6E8; }
 .plus-ico-sticker { background: #C4F1A8; }
@@ -932,8 +940,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .minimap-layer { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .minimap-layer > img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; }
 .minimap-acc { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(37, 99, 235, .16); border: 1px solid rgba(37, 99, 235, .5); pointer-events: none; }
-.minimap-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); color: #e11d48; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); line-height: 0; }
-.minimap-pin svg { fill: #fff; }
+.minimap-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); color: #e11d48; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); line-height: 0; } /* token-ok: หมุดแผนที่ ค่าตรง xmas-red โดยบังเอิญ (token ตกแต่ง) */
+.minimap-pin svg { fill: var(--arena-white, #fff); }
 .minimap-credit { position: absolute; right: 0; bottom: 0; font-size: 10px; line-height: 1.4; padding: 0 4px; background: rgba(255,255,255,.8); color: #333; border-top-left-radius: 6px; }
 .loc-card { display: grid; gap: 6px; width: 240px; max-width: 100%; min-width: 0; }
 .loc-card > a:first-child { display: block; line-height: 0; }
@@ -986,15 +994,15 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .admin-user-main { flex: 1; min-width: 0; }
 .admin-user-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .admin-user-name strong { overflow-wrap: anywhere; }
-.badge-teen { background: #FDE68A; color: #0A1020; }
+.badge-teen { background: #FDE68A; color: var(--arena-navy, #0A1020); }
 .admin-user-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 6px 0 0; font-size: 13px; }
 @media (min-width: 720px) { .admin-user-meta { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .admin-user-meta dt { color: var(--muted); font-size: 12px; }
 .admin-user-meta dd { margin: 0; overflow-wrap: anywhere; }
 .admin-user-pager { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; }
 /* #admin-user-list-plus: ช่องทางสมัคร (สีเดียวกันทั้งกราฟ/จุด) */
-:root { --src-invite: #65A30D; --src-sso: #0891B2; --src-google: #7C3AED; --src-email: #D97706; --src-other: #64748B; --src-unknown: #CBD5E1; }
-@media (prefers-color-scheme: dark) { :root { --src-invite: #A3E635; --src-sso: #22D3EE; --src-google: #A78BFA; --src-email: #FBBF24; --src-other: #94A3B8; --src-unknown: #475569; } }
+:root { --src-invite: #65A30D; --src-sso: #0891B2; --src-google: #7C3AED; --src-email: #D97706; --src-other: #64748B; --src-unknown: #CBD5E1; } /* token-ok: สีกราฟช่องทางสมัคร (ชุดสีกราฟ ไม่ผูกแบรนด์) */
+@media (prefers-color-scheme: dark) { :root { --src-invite: #A3E635; --src-sso: #22D3EE; --src-google: #A78BFA; --src-email: #FBBF24; --src-other: #94A3B8; --src-unknown: #475569; } } /* token-ok: สีกราฟ (โหมดมืด) */
 .src-invite { fill: var(--src-invite); background: var(--src-invite); }
 .src-sso { fill: var(--src-sso); background: var(--src-sso); }
 .src-google { fill: var(--src-google); background: var(--src-google); }
@@ -1030,13 +1038,38 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 /* #call-ui-polish: แถบสถานะโทร 1 บรรทัด (แตะ = เต็ม) · ปุ่มไมค์/กล้องบอกสถานะด้วยไอคอน + สี */
 .call-status-line { all: unset; display: block; max-width: calc(100vw - 32px); margin-inline: auto; min-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .call-status-line:disabled { cursor: default; }
-.call-status-line:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
+.call-status-line:focus-visible { outline: 2px solid var(--arena-white, #fff); outline-offset: 2px; border-radius: 6px; }
 .call-status.full .call-status-line { white-space: normal; }
 .call-status .call-quality { margin-left: 6px; vertical-align: middle; }
 .call-btn.live { background: rgba(34, 211, 238, .28); box-shadow: inset 0 0 0 2px rgba(34, 211, 238, .8); }
-.ibtn.call-off { background: #fff; color: #0b0d12; }
+.ibtn.call-off { background: var(--arena-white, #fff); color: #0b0d12; }
 .ibtn.call-live { box-shadow: inset 0 0 0 2px rgba(34, 211, 238, .8); }
 
+/* #lao-record-verify: หน้าอัดเสียงลาว */
+.lab-progress { position: relative; height: 22px; border-radius: 11px; background: var(--card-2); border: 1px solid var(--line); overflow: hidden; }
+.lab-progress i { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: .35; }
+.lab-progress span { position: relative; display: block; text-align: center; font-size: 12px; line-height: 20px; }
+.lab-ref { font-size: 22px; line-height: 1.5; margin: 0; overflow-wrap: anywhere; }
+.lab-heard { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
+.lab-rec { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lab textarea { width: 100%; font-size: 18px; }
+/* #stt-correct-rate: กราฟ % ถูกแก้ (ลำดับสีหมวดคงที่ต่อภาษา · ผ่านตัวตรวจสี dataviz) */
+.stt-rate { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; } /* token-ok: ชุดสีกราฟ */
+@media (prefers-color-scheme: dark) { .stt-rate { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; } } /* token-ok: ชุดสีกราฟ */
+.stt-rate-chart { width: 100%; height: auto; display: block; }
+.stt-rate-chart text { fill: var(--muted); font-size: 12px; }
+/* จอแคบ: viewBox 640 ถูกย่อ ~0.45 เท่า → ขยายตัวอักษรให้อ่านได้ (~10px) + เว้นป้ายสัปดาห์ทีละอัน */
+@media (max-width: 600px) { .stt-rate-chart text { font-size: 22px; } .stt-rate-chart text.odd { display: none; } }
+.stt-rate-chart .grid { stroke: var(--line); stroke-width: 1; }
+.stt-rate-chart .pt:hover circle:last-of-type { r: 6; }
+.stt-rate-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.stt-rate-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.stt-rate-table { border-collapse: collapse; font-size: 13px; min-width: 560px; }
+.stt-rate-table th, .stt-rate-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.stt-rate-table th:nth-child(-n+2), .stt-rate-table td:nth-child(-n+2) { text-align: left; }
+/* #stt-correct-alert */
+.stt-alerts { border-left: 4px solid var(--danger); }
+.stt-alerts table { margin: 0; }
 /* #admin-reports */
 .report-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .report-tabs .chip, .report-state .chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); display: inline-flex; align-items: center; text-decoration: none; font: inherit; cursor: pointer; }
@@ -1045,12 +1078,35 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .admin-report { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
 .admin-report:last-child { border-bottom: 0; }
 .admin-report-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.admin-report-ref { margin-right: auto; font-size: 12px; user-select: all; }
 .admin-report-msg { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.admin-report .badge.state-new { background: var(--badge-red); color: #fff; }
-.admin-report .badge.state-reviewing { background: #B45309; color: #fff; }
-.admin-report .badge.state-fixed { background: #15803D; color: #fff; }
+.admin-report .badge.state-new { background: var(--badge-red); color: var(--arena-white, #fff); }
+.admin-report .badge.state-reviewing { background: var(--arena-l-amber-ink, #92400E); color: var(--arena-white, #fff); }
+.admin-report .badge.state-fixed { background: #15803D; color: var(--arena-white, #fff); }
 .admin-report-who dd { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .report-state { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* #report-reply */
+.report-reply summary { list-style: none; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
+.report-reply summary::-webkit-details-marker { display: none; }
+.report-reply .stack { margin-top: 8px; }
+.report-reply select, .report-reply textarea, .report-notyet textarea { width: 100%; min-height: 44px; }
+.report-reply-preview { margin: 0; padding: 8px; border-left: 3px solid var(--accent); background: var(--card-2); }
+.admin-report-followups { border-left: 3px solid var(--badge-red); padding-left: 8px; display: grid; gap: 6px; }
+.report-outcome { margin-top: 6px; }
+.report-outcome .support-actions button, .report-notyet .btn { min-height: 44px; }
+.report-shot { align-self: flex-start; }
+/* #report-dedupe */
+.report-people { background: rgba(34, 211, 238, 0.15); } /* arena-cyan 15% */
+.report-devq { background: rgba(245, 158, 11, 0.2); } /* arena-amber 20% */
+.admin-report-group details ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.admin-report-group details > ul > li { border-left: 2px solid var(--line, rgba(127, 127, 127, 0.3)); padding-left: 8px; }
+.admin-report-group summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.admin-report-merge { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 6px; }
+.admin-report-merge label { display: grid; gap: 2px; flex: 1 1 160px; }
+.admin-report-merge input { min-height: 44px; font-family: ui-monospace, monospace; }
+.admin-report-group .btn { min-height: 44px; width: auto; flex: 0 0 auto; padding-inline: 16px; }
+.admin-report-group details li { display: grid; gap: 4px; justify-items: start; }
 /* #typing-status: "กำลังพิมพ์…/กำลังอัดเสียง…" สีเขียวชั่วคราว (หัวห้อง = บน navy · รายการแชท = บนพื้นการ์ด) */
 :root { --typing: #15803D; }
 @media (prefers-color-scheme: dark) { :root { --typing: #4ADE80; } }
