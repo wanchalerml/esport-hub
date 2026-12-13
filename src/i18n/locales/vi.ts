@@ -810,6 +810,8 @@ export const u: UI = {
   chatOptions: "Tùy chọn chat",
   pinnedLabel: "Đã ghim",
   pushTest: "Gửi thông báo thử",
+  /** #call-push-fcm: ปุ่มทดสอบสายเข้า (โทรหาตัวเองใน 10 วิ) */
+  testCall: { btn: "Thử cuộc gọi đến (10 giây)", help: "Nhấn rồi khóa màn hình hoặc đóng ứng dụng trong 10 giây. Một cuộc gọi thử sẽ đổ chuông trên mọi thiết bị của bạn (không ai thật sự gọi).", waiting: "Cuộc gọi thử sẽ đổ chuông sau {n} giây — hãy khóa màn hình hoặc đóng ứng dụng", ringing: "Đã gửi cuộc gọi thử tới {sent}/{devices} thiết bị", none: "Chưa có thiết bị nào bật thông báo — hãy bật thông báo rồi thử lại", off: "Thông báo cuộc gọi đang tắt — hãy bật để thử", limit: "Chỉ thử được 3 lần mỗi 10 phút — hãy thử lại sau", answered: "Đã nghe cuộc gọi thử ✓ Thông báo cuộc gọi trên thiết bị này hoạt động", declined: "Đã từ chối cuộc gọi thử ✓ Thông báo cuộc gọi hoạt động", timeout: "Sau 45 giây không ai nghe — nếu máy không đổ chuông, hãy kiểm tra cài đặt thông báo của thiết bị", result: "Kết quả cuộc gọi thử" },
   takePhoto: "Chụp ảnh",
   chooseFromLibrary: "Chọn từ thư viện",
   plusMenu: "Thêm: ảnh, tệp, nhãn dán, vị trí",
@@ -922,7 +924,7 @@ export const u: UI = {
   changeGame: "Đổi game",
   genreNames: { moba: "MOBA", fps: "Bắn súng / FPS", br: "Battle Royale", rpg: "RPG / MMO", sports: "Thể thao / Đua xe", strategy: "Chiến thuật", casual: "Giải trí / Mobile", survival: "Sinh tồn / Kinh dị", other: "Khác" },
   back: "Quay lại",
-  pushN: { callFrom: "Cuộc gọi đến từ {name}", videoFrom: "Cuộc gọi video đến từ {name}", missedFrom: "Cuộc gọi nhỡ từ {name}", answered: "Đã trả lời cuộc gọi", answer: "Trả lời", decline: "Từ chối", tap: "Chạm để trả lời", test: "Thông báo thử — đã hoạt động" },
+  pushN: { callFrom: "Cuộc gọi đến từ {name}", videoFrom: "Cuộc gọi video đến từ {name}", missedFrom: "Cuộc gọi nhỡ từ {name}", answered: "Đã trả lời cuộc gọi", answer: "Trả lời", decline: "Từ chối", tap: "Chạm để trả lời", test: "Thông báo thử — đã hoạt động", testCaller: "Cuộc gọi thử" },
   pushCalls: "Thông báo cuộc gọi đến",
   pushMsgs: "Thông báo tin nhắn",
   pushCta: "Bật thông báo để biết cuộc gọi và tin nhắn mới khi đóng ứng dụng hoặc tắt màn hình",

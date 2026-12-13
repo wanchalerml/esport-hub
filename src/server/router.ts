@@ -55,6 +55,7 @@ import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtim
 import { allowedOrigin, preflight, withSecurity } from "./security";
 import * as PS from "./services/profile-settings";
 import * as Push from "./services/push";
+import * as TestCall from "./services/test-call";
 import * as Files from "./services/files";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
@@ -314,6 +315,8 @@ on("POST", "/api/lumivara/link", async (st, req) => {
 on("POST", "/api/calls/decline", async (st, req, _p, env) => {
   const uid = requireUser(st.ctx);
   const b = await body<{ room?: string; callId?: string }>(req);
+  // #call-push-fcm: ปฏิเสธสายทดสอบ (โทรหาตัวเอง) จากแจ้งเตือน/แอป
+  if (b.room === TestCall.TEST_CALL_ROOM) return json({ ok: !!(await TestCall.endTestCall(st.ctx, String(b.callId ?? ""), "declined").catch(() => null)) });
   const a = await requireRoom(st.ctx, String(b.room ?? ""));
   return json({ ok: await viaDo(stub(env, a.room).declineCall(a.room, uid, String(b.callId ?? "").slice(0, 64))) });
 });
@@ -409,6 +412,14 @@ on("DELETE", "/api/push/subscriptions", async (st, req) => json(await Push.unsub
 // #call-push-fcm: token FCM ของแอป Android (Capacitor · com.aaiixz.arena) · ล็อกอิน + CSRF ตาม mutation ทั่วไป · ≤ 10 เครื่อง/ผู้ใช้
 on("POST", "/api/push/fcm", async (st, req) => json(await Push.registerFcm(st.ctx, await body<{ token?: unknown; app?: unknown; ver?: unknown }>(req))));
 on("DELETE", "/api/push/fcm", async (st, req) => json(await Push.unregisterFcm(st.ctx, (await body<{ token?: unknown }>(req)).token)));
+// #call-push-fcm: ทดสอบสายเข้า (โทรหาตัวเองใน 10 วิ · ≤ 3 ครั้ง/10 นาที) · GET = ผลว่าส่งถึงกี่เครื่อง · answer = เปิดหน้าผล (หยุดดังทุกเครื่อง)
+on("POST", "/api/push/test-call", async (st) => json(await TestCall.startTestCall(st.ctx)));
+on("GET", "/api/push/test-call", async (st, req) => {
+  const r = await TestCall.testCallStatus(st.ctx, new URL(req.url).searchParams.get("id"));
+  if (!r) throw notFound();
+  return json(r);
+});
+on("POST", "/api/push/test-call/answer", async (st, req) => json(await TestCall.endTestCall(st.ctx, String((await body<{ id?: string }>(req)).id ?? ""), "answered")));
 on("PUT", "/api/push/prefs", async (st, req) => json(await Push.setPrefs(st.ctx, await body<{ hide_content?: boolean; calls?: boolean; msgs?: boolean }>(req))));
 // ───────── แชทแอดมิน AI (#esport-ai-admin) ─────────
 on("GET", "/api/support", async (st) => json(await Support.mySupport(st.ctx)));

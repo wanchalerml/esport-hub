@@ -7,6 +7,8 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "@/server/env";
+import { deliver, PUSH_BUDGET, type PushStats } from "@/server/services/push";
+import { TEST_CALL_DELAY_MS, TEST_CALL_LIMIT, TEST_CALL_RING_MS, TEST_CALL_ROOM, TEST_CALL_WINDOW_MS, type TestCallStatus } from "@/server/services/test-call";
 
 export type HubEvent =
   /** มีข้อความใหม่ในห้อง (อัปเดตรายการแชท: ลำดับ/ตัวอย่าง/ยังไม่อ่าน) */
@@ -50,6 +52,12 @@ export class UserHub extends DurableObject<Env> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, ev TEXT NOT NULL, at INTEGER NOT NULL)`);
     // ตัวเลขยังไม่อ่านต่อห้อง (#esport-app-badge) — นับเฉพาะ event ที่ผู้ส่งบอกว่านับ (DM/กลุ่ม/@แท็ก · ไม่ปิดเสียง)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS unread (room TEXT PRIMARY KEY, n INTEGER NOT NULL)`);
+    // #call-push-fcm: สายทดสอบที่โทรหาตัวเอง (ผู้ใช้ของ hub นี้คนเดียว) · waiting → ringing → ended
+    this.sql.exec(
+      `CREATE TABLE IF NOT EXISTS test_calls (id TEXT PRIMARY KEY, uid TEXT NOT NULL, at INTEGER NOT NULL, ring_at INTEGER NOT NULL,
+        state TEXT NOT NULL, devices INTEGER NOT NULL DEFAULT 0, ok INTEGER NOT NULL DEFAULT 0, web INTEGER NOT NULL DEFAULT 0, fcm INTEGER NOT NULL DEFAULT 0,
+        ended TEXT, answered_at INTEGER)`,
+    );
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
   }
 
@@ -180,6 +188,113 @@ export class UserHub extends DurableObject<Env> {
   }
 
   /** ตัวเลขยังไม่อ่านรวม (ใส่ใน push ให้ไอคอนแอปตรงกับในแอป) */
+  // ═════════════════════ #call-push-fcm: ทดสอบสายเข้า (โทรหาตัวเอง) ═════════════════════
+
+  /** เริ่มสายทดสอบ: ≤ 3 ครั้ง/10 นาที · ดังใน 10 วิ (alarm) · uid = เจ้าของ hub (Worker ตรวจ session แล้ว) */
+  async startTestCall(uid: string): Promise<TestCallStatus | "rate_limited"> {
+    const now = Date.now();
+    this.sql.exec("DELETE FROM test_calls WHERE at < ?", now - 24 * 3600_000);
+    const n = this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM test_calls WHERE uid = ? AND at > ?", uid, now - TEST_CALL_WINDOW_MS).toArray()[0]?.n ?? 0;
+    if (n >= TEST_CALL_LIMIT) return "rate_limited";
+    const id = `test-${now.toString(36)}-${crypto.randomUUID().slice(0, 6)}`;
+    this.sql.exec("INSERT INTO test_calls (id, uid, at, ring_at, state) VALUES (?, ?, ?, ?, 'waiting')", id, uid, now, now + TEST_CALL_DELAY_MS);
+    await this.armTestAlarm();
+    return this.testCallStatus(uid, id)!;
+  }
+
+  /** ผลล่าสุด (หรือของ id) — ส่งถึงกี่เครื่อง */
+  testCallStatus(uid: string, id?: string | null): TestCallStatus | null {
+    const r = (
+      id
+        ? this.sql.exec<TestRow>("SELECT * FROM test_calls WHERE uid = ? AND id = ?", uid, id)
+        : this.sql.exec<TestRow>("SELECT * FROM test_calls WHERE uid = ? ORDER BY at DESC LIMIT 1", uid)
+    ).toArray()[0];
+    if (!r) return null;
+    return {
+      id: r.id,
+      state: r.state as TestCallStatus["state"],
+      ring_at: r.ring_at,
+      end_at: r.ring_at + TEST_CALL_RING_MS,
+      devices: r.devices,
+      sent: r.ok,
+      web: r.web,
+      fcm: r.fcm,
+      ended: (r.ended as TestCallStatus["ended"]) ?? null,
+      answered_at: r.answered_at,
+      remaining: Math.max(0, TEST_CALL_LIMIT - (this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM test_calls WHERE uid = ? AND at > ?", uid, Date.now() - TEST_CALL_WINDOW_MS).toArray()[0]?.n ?? 0)),
+    };
+  }
+
+  /** รับ (เปิดหน้าผล) / ปฏิเสธ จากแจ้งเตือนหรือแอป → call_end ไปทุกเครื่องให้หยุดดัง */
+  async endTestCall(uid: string, id: string, reason: "answered" | "declined"): Promise<TestCallStatus | null> {
+    const r = this.sql.exec<TestRow>("SELECT * FROM test_calls WHERE uid = ? AND id = ?", uid, id).toArray()[0];
+    if (!r) return null;
+    if (r.state !== "ended") {
+      this.sql.exec("UPDATE test_calls SET state = 'ended', ended = ?, answered_at = ? WHERE id = ?", reason, reason === "answered" ? Date.now() : null, id);
+      if (r.state === "ringing") await this.testCallEnd(r, reason);
+      await this.armTestAlarm();
+    } else if (reason === "answered" && !r.answered_at && r.ended !== "declined") {
+      this.sql.exec("UPDATE test_calls SET answered_at = ? WHERE id = ?", Date.now(), id);
+    }
+    return this.testCallStatus(uid, id);
+  }
+
+  async alarm() {
+    const now = Date.now();
+    for (const r of this.sql.exec<TestRow>("SELECT * FROM test_calls WHERE state = 'waiting' AND ring_at <= ?", now + 100).toArray()) {
+      const stats: PushStats = { web: 0, fcm: 0, ok: 0 };
+      await deliver(this.env, {
+        users: [r.uid],
+        title: "AaiixZ Arena",
+        body: "📞",
+        text: (L) => ({ title: L.callFrom.replace("{name}", L.testCaller), body: L.tap, answer: L.answer, decline: L.decline, caller: L.testCaller }),
+        url: `/settings/notifications?testcall=${encodeURIComponent(r.id)}`,
+        tag: `call-${r.id}`,
+        kind: "call",
+        call: { room: TEST_CALL_ROOM, id: r.id },
+        urgent: true,
+        ttl: TEST_CALL_RING_MS / 1000,
+        from: { id: "test", name: "AaiixZ Arena", avatar: null },
+        callKind: "audio",
+        exp: r.ring_at + TEST_CALL_RING_MS,
+        test: true,
+        stats,
+      }, PUSH_BUDGET, fetch, now);
+      this.sql.exec("UPDATE test_calls SET state = 'ringing', devices = ?, ok = ?, web = ?, fcm = ? WHERE id = ?", stats.web + stats.fcm, stats.ok, stats.web, stats.fcm, r.id);
+    }
+    for (const r of this.sql.exec<TestRow>("SELECT * FROM test_calls WHERE state = 'ringing' AND ring_at + ? <= ?", TEST_CALL_RING_MS, now + 100).toArray()) {
+      this.sql.exec("UPDATE test_calls SET state = 'ended', ended = 'timeout' WHERE id = ?", r.id);
+      await this.testCallEnd(r, "timeout");
+    }
+    await this.armTestAlarm();
+  }
+
+  private async testCallEnd(r: TestRow, reason: "answered" | "declined" | "timeout") {
+    await deliver(this.env, {
+      users: [r.uid],
+      title: "AaiixZ Arena",
+      body: reason === "answered" ? "✅" : "📵",
+      text: (L) => (reason === "answered" ? { title: L.answered, body: L.testCaller } : { title: L.missedFrom.replace("{name}", L.testCaller), body: "📵" }),
+      url: `/settings/notifications?testcall=${encodeURIComponent(r.id)}`,
+      tag: `call-${r.id}`,
+      kind: "call_end",
+      ended: reason === "answered" ? "answered" : "missed",
+      reason,
+      urgent: true,
+      ttl: 60,
+      test: true,
+    }).catch(() => 0);
+  }
+
+  private async armTestAlarm() {
+    const next = this.sql.exec<{ t: number | null }>(
+      "SELECT min(CASE WHEN state = 'waiting' THEN ring_at ELSE ring_at + ? END) AS t FROM test_calls WHERE state <> 'ended'",
+      TEST_CALL_RING_MS,
+    ).toArray()[0]?.t;
+    if (next) await this.ctx.storage.setAlarm(next);
+    else await this.ctx.storage.deleteAlarm();
+  }
+
   async badgeTotal(): Promise<number> {
     return this.badge().total;
   }
@@ -188,3 +303,5 @@ export class UserHub extends DurableObject<Env> {
     return this.ctx.getWebSockets().length > 0;
   }
 }
+
+type TestRow = { id: string; uid: string; at: number; ring_at: number; state: string; devices: number; ok: number; web: number; fcm: number; ended: string | null; answered_at: number | null };

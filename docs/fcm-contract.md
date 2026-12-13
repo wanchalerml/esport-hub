@@ -47,3 +47,19 @@
 - access token: JWT RS256 (WebCrypto) → `oauth2.googleapis.com/token` · cache ใน isolate ~1 ชม.
 - token ตาย (404 `UNREGISTERED` · 400 `INVALID_ARGUMENT` ที่บอกว่า registration token ผิด) = ลบ · error อื่นเก็บไว้
 - นับเข้างบ subrequest ต่อรอบเดียวกับ web push (`PUSH_BUDGET` 40)
+
+## ทดสอบสายเข้า (โทรหาตัวเอง · Kelvin 15:35)
+
+ปุ่ม "ทดสอบสายเข้า (10 วิ)" อยู่ที่หน้า `/chat/settings/notifications#test-call` (6 ภาษา · ใช้ได้ทั้งเบราว์เซอร์และในแอป) — หน้า /me ของแอปลิงก์มาที่นี่
+
+| | |
+| --- | --- |
+| `POST /chat/api/push/test-call` | ต้องล็อกอิน · ≤ 3 ครั้ง/10 นาที/ผู้ใช้ (เกิน = 429 `rate_limited`) → `{id, state:"waiting", ring_at, end_at, devices, sent, web, fcm, ended, answered_at, remaining, registered}` |
+| `GET /chat/api/push/test-call?id=<id>` | ผล: `state` waiting → ringing → ended · `devices` = เครื่องที่ส่ง · `sent` = ส่งสำเร็จ · `web`/`fcm` แยกช่องทาง · `ended` answered/declined/timeout |
+| `POST /chat/api/push/test-call/answer {id}` | หน้าผลเรียกเมื่อกดรับ → call_end answered ทุกเครื่อง |
+| `POST /chat/api/calls/decline {room:"push-test", callId}` | ปฏิเสธสายทดสอบ (ใช้ API เดียวกับสายจริง) |
+
+- รอ 10 วิ (alarm ใน UserHub ของผู้ใช้) แล้วส่งสายทดสอบไป **ทุกเครื่องของผู้ใช้คนนั้นเท่านั้น** (web push + FCM) · ไม่มีช่องระบุผู้รับ = ใช้โทรหาคนอื่นไม่ได้
+- payload เหมือนสายจริง + `test: "true"` (FCM) / `test: true` (web push) · `room = "push-test"` · `from = {"id":"test","name":"ทดสอบสายเข้า" (ตามภาษา),"avatar":null}`
+- `url` = `https://app.aaiixz.com/chat/settings/notifications?testcall=<id>` → กดรับ = หน้าผลทดสอบ (ไม่เปิด WebRTC)
+- ครบ 45 วิไม่รับ = `call_end` reason `timeout` · error: 422 `no_devices` / `calls_off` / `push_disabled`

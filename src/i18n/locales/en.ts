@@ -801,7 +801,7 @@ export const u: UI = {
   pushUnsupported: "This browser doesn't support notifications",
   pushIosInstall: "iPhone/iPad: add the app to your Home Screen first (Share → Add to Home Screen), then open it from the app icon",
   pushHideContent: "Hide message text on the lock screen (just say there's a new message)",
-  pushN: { callFrom: "Incoming call from {name}", videoFrom: "Incoming video call from {name}", missedFrom: "Missed call from {name}", answered: "Call answered", answer: "Answer", decline: "Decline", tap: "Tap to answer", test: "Test notification — it works" },
+  pushN: { callFrom: "Incoming call from {name}", videoFrom: "Incoming video call from {name}", missedFrom: "Missed call from {name}", answered: "Call answered", answer: "Answer", decline: "Decline", tap: "Tap to answer", test: "Test notification — it works", testCaller: "Test call" },
   pushCalls: "Incoming call notifications",
   pushMsgs: "Message notifications",
   pushCta: "Turn on notifications to know about calls and new messages when the app is closed or the screen is off",
@@ -821,6 +821,8 @@ export const u: UI = {
   chatOptions: "Chat options",
   pinnedLabel: "Pinned",
   pushTest: "Send a test notification",
+  /** #call-push-fcm: ปุ่มทดสอบสายเข้า (โทรหาตัวเองใน 10 วิ) */
+  testCall: { btn: "Test incoming call (10 s)", help: "Tap, then lock your screen or close the app within 10 seconds. A test call will ring on all your devices (nobody is really calling).", waiting: "The test call rings in {n} s — lock your screen or close the app now", ringing: "Test call sent to {sent} of {devices} devices", none: "No device has notifications turned on yet — turn them on first, then try again", off: "Call notifications are off — turn them on to test", limit: "You can test 3 times per 10 minutes — try again later", answered: "Test call answered ✓ Call notifications work on this device", declined: "Test call declined ✓ Call notifications work", timeout: "45 s passed with no answer — if nothing rang, check your device's notification settings", result: "Test call result" },
   takePhoto: "Take photo",
   chooseFromLibrary: "Choose from library",
   plusMenu: "Add: photo, file, sticker, location",

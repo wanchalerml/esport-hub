@@ -193,7 +193,7 @@ export interface PushJob {
   /** tag ของแจ้งเตือน (ค่าเริ่มต้น = ห้อง) · สาย = call-<id> */
   tag?: string;
   /** ข้อความตามภาษาผู้รับ (title/body/ปุ่ม) */
-  text?: (L: PushText) => { title?: string; body?: string; answer?: string; decline?: string };
+  text?: (L: PushText) => { title?: string; body?: string; answer?: string; decline?: string; caller?: string };
   /** สายเข้า: ข้อมูลให้ปุ่มปฏิเสธในแจ้งเตือน */
   call?: { room: string; id: string };
   /** call_end: รับแล้ว/ไม่ได้รับ */
@@ -212,7 +212,12 @@ export interface PushJob {
   reason?: string;
   /** สายเข้ารอบส่งซ้ำ (~5 วิ) — FCM ส่งครั้งเดียว (แอปดังเองจนถึง exp · collapse call-<id>) */
   repeat?: boolean;
+  /** สายทดสอบ (ปุ่ม "ทดสอบสายเข้า" · โทรหาตัวเอง) → payload test: true */
+  test?: boolean;
+  /** นับเครื่องที่ส่ง (web · fcm) และที่สำเร็จ */
+  stats?: PushStats;
 }
+export type PushStats = { web: number; fcm: number; ok: number };
 
 /** ห้องส่วนตัว (DM/กลุ่ม): แจ้งเตือนแสดงแค่ข้อความสั้น */
 export const PRIVATE_SNIPPET = 60;
@@ -355,6 +360,7 @@ async function deliverWeb(env: Env, keys: NonNullable<ReturnType<typeof pushKeys
       actions: job.kind === "call" ? { answer: L.answer ?? "✅", decline: L.decline ?? "❌" } : undefined,
       call: job.call,
       ended: job.ended,
+      test: job.test || undefined,
     };
     try {
       const st = await sendPush(f, s, payload, keys, { ttl: job.ttl, urgency: job.urgent ? "high" : "normal", topic: job.room?.replace(/[^A-Za-z0-9]/g, "") });
@@ -368,6 +374,10 @@ async function deliverWeb(env: Env, keys: NonNullable<ReturnType<typeof pushKeys
   if (gone.length) stmts.push(env.DB.prepare(`DELETE FROM push_subscriptions WHERE id IN (${gone.map(() => "?").join(",")})`).bind(...gone));
   if (ok.length) stmts.push(env.DB.prepare(`UPDATE push_subscriptions SET last_ok_at = ? WHERE id IN (${ok.map(() => "?").join(",")})`).bind(now, ...ok));
   if (stmts.length) await env.DB.batch(stmts);
+  if (job.stats) {
+    job.stats.web += subs.length;
+    job.stats.ok += ok.length;
+  }
   return subs.length;
 }
 
@@ -461,7 +471,7 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
         callId: job.call.id,
         room: job.call.room,
         // ชื่อคนโทรเห็นบนจอล็อกเท่ากับ web push (หัวข้อ "สายเข้าจาก ...") · รูปโปรไฟล์ส่งเฉพาะคนที่ไม่ได้ซ่อนข้อความ
-        from: JSON.stringify({ id: job.from?.id ?? "", name: job.from?.name ?? "", avatar: hide ? null : avatar }),
+        from: JSON.stringify({ id: job.from?.id ?? "", name: L.caller ?? job.from?.name ?? "", avatar: hide ? null : avatar }),
         kind: job.callKind ?? "audio",
         exp: String(job.exp ?? now + FCM_CALL_TTL_S * 1000),
         answer: L.answer ?? "✅",
@@ -475,6 +485,7 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
       const b = badges.get(r.user_id);
       if (b !== undefined) data.badge = String(b);
     }
+    if (job.test) data.test = "true";
     const isCall = job.kind === "call" || job.kind === "call_end";
     try {
       const res = await sendFcm(f, sa, access, r.token, {
@@ -493,6 +504,10 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
   if (gone.length) stmts.push(env.DB.prepare(`DELETE FROM fcm_tokens WHERE id IN (${gone.map(() => "?").join(",")})`).bind(...gone));
   if (ok.length) stmts.push(env.DB.prepare(`UPDATE fcm_tokens SET last_ok_at = ? WHERE id IN (${ok.map(() => "?").join(",")})`).bind(now, ...ok));
   if (stmts.length) await env.DB.batch(stmts);
+  if (job.stats) {
+    job.stats.fcm += rows.length;
+    job.stats.ok += ok.length;
+  }
   return 1 + rows.length;
 }
 

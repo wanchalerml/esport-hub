@@ -6,6 +6,8 @@ import type { Env } from "../src/server/env";
 import { b64u } from "../src/server/push/webpush";
 import * as Push from "../src/server/services/push";
 import { resetFcmCache } from "../src/server/push/fcm";
+import * as TestCall from "../src/server/services/test-call";
+import { makeCtx } from "../src/server/ctx";
 import { startDm } from "../src/server/services/dm";
 import * as S from "../src/server/services/servers";
 import type { ServerMsg } from "../src/realtime/protocol";
@@ -531,5 +533,83 @@ describe("#call-push-fcm: ข้อความ + token ตาย", () => {
     await msg();
     expect(await fcmRows(b)).toHaveLength(0);
     expect(oauth).toHaveLength(1); // access token cache ข้ามหลายรอบ
+  });
+});
+
+// ═════════════════════ #call-push-fcm: ปุ่มทดสอบสายเข้า (โทรหาตัวเองใน 10 วิ) ═════════════════════
+
+describe("#call-push-fcm: ทดสอบสายเข้า", () => {
+  it("POST test-call → รอ 10 วิ → สายทดสอบทุกเครื่องของตัวเอง (web + FCM · test:true) · ผลส่งถึงกี่เครื่อง · รับ/ปฏิเสธ/45 วิ = call_end · ≤ 3 ครั้ง/10 นาที · ใช้โทรหาคนอื่นไม่ได้", async () => {
+    const { a, b, dev, token } = await setup({ fcm: true });
+    const E = { ...env, ...VK, FCM_SERVICE_ACCOUNT: SA.json } as Env;
+    const hub = env.USER_HUB.get(env.USER_HUB.idFromName(b));
+    await runInDurableObject(hub, (inst) => {
+      const x = inst as unknown as { env: Env };
+      x.env = { ...x.env, ...VK, FCM_SERVICE_ACCOUNT: SA.json };
+    });
+    const due = (id: string, back: number) =>
+      runInDurableObject(hub, (_i, state) => state.storage.sql.exec("UPDATE test_calls SET ring_at = ? WHERE id = ?", Date.now() - back, id));
+
+    // ① เริ่ม: รอ 10 วิ ยังไม่ส่ง
+    const s1 = await TestCall.startTestCall(makeCtx(E, b));
+    expect(s1).toMatchObject({ state: "waiting", devices: 0, sent: 0, registered: 2, remaining: 2 });
+    expect(s1.ring_at - Date.now()).toBeGreaterThan(8_000);
+    expect(s1.end_at - s1.ring_at).toBe(45_000);
+    expect(sent).toHaveLength(0);
+    // ② ถึงเวลา → ดังทุกเครื่อง (payload เหมือนสายจริง + test)
+    await due(s1.id, 0);
+    await runDurableObjectAlarm(hub);
+    const [w] = await got(dev);
+    expect(w).toMatchObject({ kind: "call", test: true, tag: `call-${s1.id}`, call: { room: TestCall.TEST_CALL_ROOM, id: s1.id }, url: `/chat/settings/notifications?testcall=${s1.id}` });
+    expect(String(w.title)).toBe("สายเข้าจาก ทดสอบสายเข้า");
+    const [f] = fcmOf(token);
+    expect(f.message.android).toEqual({ priority: "HIGH", ttl: "45s", collapse_key: `call-${s1.id}` });
+    expect(f.message.data).toMatchObject({ t: "call", test: "true", callId: s1.id, room: TestCall.TEST_CALL_ROOM, kind: "audio", url: `https://app.aaiixz.com/chat/settings/notifications?testcall=${s1.id}` });
+    expect(JSON.parse(f.message.data.from)).toEqual({ id: "test", name: "ทดสอบสายเข้า", avatar: null });
+    expect(Number(f.message.data.exp)).toBe((await TestCall.testCallStatus(makeCtx(E, b), s1.id))!.end_at);
+    expect(await TestCall.testCallStatus(makeCtx(E, b), s1.id)).toMatchObject({ state: "ringing", devices: 2, sent: 2, web: 1, fcm: 1 });
+    // ③ กดรับ (เปิดหน้าผล) → call_end answered ทุกเครื่อง
+    expect(await TestCall.endTestCall(makeCtx(E, b), s1.id, "answered")).toMatchObject({ state: "ended", ended: "answered", sent: 2 });
+    expect((await got(dev)).at(-1)).toMatchObject({ kind: "call_end", ended: "answered", tag: `call-${s1.id}`, test: true });
+    expect(fcmOf(token).at(-1)!.message.data).toMatchObject({ t: "call_end", callId: s1.id, reason: "answered", test: "true" });
+    // คนอื่นเห็น/จบสายทดสอบของ b ไม่ได้ (hub แยกต่อคน · ไม่มีช่องระบุผู้รับ)
+    expect(await TestCall.testCallStatus(makeCtx(E, a), s1.id)).toBeNull();
+    await expect(TestCall.endTestCall(makeCtx(E, a), s1.id, "answered")).rejects.toEqual(code("not_found"));
+
+    // ④ ปฏิเสธจากแจ้งเตือน (SW เรียก /api/calls/decline room push-test) → declined
+    const s2 = await TestCall.startTestCall(makeCtx(E, b));
+    await due(s2.id, 0);
+    await runDurableObjectAlarm(hub);
+    const res = await SELF.fetch(`${ORIGIN}/api/calls/decline`, { method: "POST", headers: { ...(await headers(b)), "Content-Type": "application/json" }, body: JSON.stringify({ room: TestCall.TEST_CALL_ROOM, callId: s2.id }) });
+    expect(await res.json()).toEqual({ ok: true });
+    expect(fcmOf(token).at(-1)!.message.data).toMatchObject({ t: "call_end", callId: s2.id, reason: "declined" });
+
+    // ⑤ ไม่มีใครรับครบ 45 วิ → call_end timeout
+    const s3 = await TestCall.startTestCall(makeCtx(E, b));
+    expect(s3.remaining).toBe(0);
+    await due(s3.id, 0);
+    await runDurableObjectAlarm(hub);
+    await due(s3.id, 46_000);
+    await runDurableObjectAlarm(hub);
+    expect(await TestCall.testCallStatus(makeCtx(E, b), null)).toMatchObject({ id: s3.id, state: "ended", ended: "timeout" });
+    expect(fcmOf(token).at(-1)!.message.data).toMatchObject({ t: "call_end", callId: s3.id, reason: "timeout", ended: "missed" });
+    expect((await got(dev)).at(-1)).toMatchObject({ kind: "call_end", ended: "missed", tag: `call-${s3.id}` });
+
+    // ⑥ ครั้งที่ 4 ใน 10 นาที = 429
+    await expect(TestCall.startTestCall(makeCtx(E, b))).rejects.toEqual(code("rate_limited"));
+  });
+
+  it("ไม่มีเครื่อง / ปิดแจ้งเตือนสาย / ไม่ได้ตั้งค่า push = แจ้งเหตุผล · route ต้องล็อกอิน", async () => {
+    const u = await mkUser();
+    const E = { ...env, ...VK } as Env;
+    await expect(TestCall.startTestCall(makeCtx(E, u))).rejects.toEqual(code("no_devices"));
+    await Push.registerFcm(ctxOf(u), { token: fcmToken("only-fcm"), ...APP });
+    await expect(TestCall.startTestCall(makeCtx(E, u))).rejects.toEqual(code("no_devices")); // มีแต่ FCM แต่ยังไม่ใส่ secret FCM
+    await Push.subscribe(ctxOf(u), await device());
+    await Push.setPrefs(ctxOf(u), { calls: false });
+    await expect(TestCall.startTestCall(makeCtx(E, u))).rejects.toEqual(code("calls_off"));
+    await expect(TestCall.startTestCall(ctxOf(u))).rejects.toEqual(code("push_disabled"));
+    expect((await SELF.fetch(`${ORIGIN}/api/push/test-call`, { method: "POST", headers: { Origin: ORIGIN } })).status).toBe(401);
+    expect((await SELF.fetch(`${ORIGIN}/api/push/test-call`, { method: "POST", headers: await headers(u) })).status).toBe(422);
   });
 });
