@@ -1045,6 +1045,43 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .ibtn.call-off { background: #fff; color: #0b0d12; }
 .ibtn.call-live { box-shadow: inset 0 0 0 2px rgba(34, 211, 238, .8); }
 
+/* #admin-reports */
+.report-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.report-tabs .chip, .report-state .chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); display: inline-flex; align-items: center; text-decoration: none; font: inherit; cursor: pointer; }
+.report-tabs .chip.on, .report-state .chip.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.admin-report-list { list-style: none; margin: 0; padding: 0 16px; }
+.admin-report { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.admin-report:last-child { border-bottom: 0; }
+.admin-report-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.admin-report-ref { margin-right: auto; font-size: 12px; user-select: all; }
+.admin-report-msg { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-report .badge.state-new { background: var(--badge-red); color: #fff; }
+.admin-report .badge.state-reviewing { background: #B45309; color: #fff; }
+.admin-report .badge.state-fixed { background: #15803D; color: #fff; }
+.admin-report-who dd { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.report-state { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* #report-reply */
+.report-reply summary { list-style: none; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; }
+.report-reply summary::-webkit-details-marker { display: none; }
+.report-reply .stack { margin-top: 8px; }
+.report-reply select, .report-reply textarea, .report-notyet textarea { width: 100%; min-height: 44px; }
+.report-reply-preview { margin: 0; padding: 8px; border-left: 3px solid var(--accent); background: var(--card-2); }
+.admin-report-followups { border-left: 3px solid var(--badge-red); padding-left: 8px; display: grid; gap: 6px; }
+.report-outcome { margin-top: 6px; }
+.report-outcome .support-actions button, .report-notyet .btn { min-height: 44px; }
+.report-shot { align-self: flex-start; }
+/* #report-dedupe */
+.report-people { background: var(--accent-soft, rgba(80, 120, 255, 0.15)); }
+.report-devq { background: var(--warn-soft, rgba(255, 170, 0, 0.2)); }
+.admin-report-group details ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.admin-report-group details > ul > li { border-left: 2px solid var(--line, rgba(127, 127, 127, 0.3)); padding-left: 8px; }
+.admin-report-group summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.admin-report-merge { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 6px; }
+.admin-report-merge label { display: grid; gap: 2px; flex: 1 1 160px; }
+.admin-report-merge input { min-height: 44px; font-family: ui-monospace, monospace; }
+.admin-report-group .btn { min-height: 44px; width: auto; flex: 0 0 auto; padding-inline: 16px; }
+.admin-report-group details li { display: grid; gap: 4px; justify-items: start; }
 /* #typing-status: "กำลังพิมพ์…/กำลังอัดเสียง…" สีเขียวชั่วคราว (หัวห้อง = บน navy · รายการแชท = บนพื้นการ์ด) */
 :root { --typing: #15803D; }
 @media (prefers-color-scheme: dark) { :root { --typing: #4ADE80; } }
