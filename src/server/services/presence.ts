@@ -34,6 +34,8 @@ export async function incomingCalls(ctx: Ctx) {
 }
 
 /** มีอุปกรณ์รับ push ไหม (บอกฝั่งโทรว่า "ส่งแจ้งเตือนแล้ว" หรือ "ยังไม่เปิดแจ้งเตือน") */
-export async function hasPushDevice(db: D1Database, uid: string): Promise<boolean> {
-  return !!(await first(db, "SELECT 1 AS x FROM push_subscriptions WHERE user_id = ? LIMIT 1", uid));
+export async function hasPushDevice(db: D1Database, uid: string, ways: { web: boolean; fcm: boolean } = { web: true, fcm: false }): Promise<boolean> {
+  // #call-push-fcm: แอป Android ลงทะเบียน token FCM แทน subscription web push
+  const q = [ways.web && "SELECT 1 AS x FROM push_subscriptions WHERE user_id = ?1", ways.fcm && "SELECT 1 AS x FROM fcm_tokens WHERE user_id = ?1"].filter(Boolean);
+  return q.length > 0 && !!(await first(db, `${q.join(" UNION ALL ")} LIMIT 1`, uid));
 }

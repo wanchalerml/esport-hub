@@ -889,7 +889,7 @@ export const u: UI = {
   pushUnsupported: "이 브라우저는 알림을 지원하지 않습니다",
   pushIosInstall: "iPhone/iPad: 먼저 앱을 홈 화면에 추가(공유 → 홈 화면에 추가)한 뒤 앱 아이콘으로 여세요",
   pushHideContent: "잠금 화면에서 메시지 내용 숨기기 (새 메시지 알림만)",
-  pushN: { callFrom: "{name}님의 전화", videoFrom: "{name}님의 영상 통화", missedFrom: "{name}님의 부재중 전화", answered: "통화 연결됨", answer: "받기", decline: "거절", tap: "눌러서 받기", test: "테스트 알림 — 정상 작동합니다" },
+  pushN: { callFrom: "{name}님의 전화", videoFrom: "{name}님의 영상 통화", missedFrom: "{name}님의 부재중 전화", answered: "통화 연결됨", answer: "받기", decline: "거절", tap: "눌러서 받기", test: "테스트 알림 — 정상 작동합니다", testCaller: "테스트 전화" },
   pushCalls: "수신 전화 알림",
   pushMsgs: "메시지 알림",
   pushCta: "알림을 켜면 앱이 닫혀 있거나 화면이 꺼져 있어도 전화와 새 메시지를 알 수 있어요",
@@ -909,6 +909,10 @@ export const u: UI = {
   chatOptions: "채팅 옵션",
   pinnedLabel: "고정됨",
   pushTest: "테스트 알림 보내기",
+  /** #call-push-fcm: ปุ่มทดสอบสายเข้า (โทรหาตัวเองใน 10 วิ) */
+  testCall: { btn: "수신 전화 테스트 (10초)", help: "누른 뒤 10초 안에 화면을 잠그거나 앱을 닫으세요. 내 모든 기기에 테스트 전화가 울립니다(실제로 거는 사람은 없습니다).", waiting: "{n}초 후 테스트 전화가 울립니다 — 지금 화면을 잠그거나 앱을 닫으세요", ringing: "테스트 전화를 기기 {devices}대 중 {sent}대에 보냈습니다", none: "알림을 켠 기기가 아직 없습니다 — 알림을 먼저 켠 뒤 다시 시도하세요", off: "전화 알림이 꺼져 있습니다 — 켜야 테스트할 수 있습니다", limit: "10분에 3번까지 테스트할 수 있습니다 — 나중에 다시 시도하세요", answered: "테스트 전화를 받았습니다 ✓ 이 기기의 전화 알림이 작동합니다", declined: "테스트 전화를 거절했습니다 ✓ 전화 알림이 작동합니다", timeout: "45초 동안 받지 않았습니다 — 울리지 않았다면 기기 알림 설정을 확인하세요", result: "수신 전화 테스트 결과" },
+  /** #call-push-fcm: หน้าแอดมินสรุปผลทดสอบสายเข้า */
+  adminTestCalls: {"open": "수신 전화 테스트 결과", "title": "수신 전화 테스트 결과 (90일)", "help": "Android 앱의 \"수신 전화 테스트\" 버튼 결과 · 기기 모델과 Android 버전별 요약", "model": "모델", "android": "Android", "tests": "테스트", "rang": "울림", "failTop": "가장 자주 실패한 권한", "latency": "평균 도착", "all": "전체", "none": "아직 테스트 결과가 없습니다", "perms": {"notify": "알림", "fullscreen": "전체 화면", "battery": "배터리", "ringtone": "벨소리"}},
   takePhoto: "사진 찍기",
   chooseFromLibrary: "앨범에서 선택",
   plusMenu: "추가: 사진, 파일, 스티커, 위치",

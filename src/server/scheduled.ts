@@ -15,6 +15,7 @@ import { cleanupClientErrors } from "./services/client-errors";
 import { cleanupAlerts } from "./services/client-error-alert";
 import { checkSttAlerts, cleanupSttAlerts } from "./services/stt-alert";
 import { cleanupReportImages } from "./services/report-problem";
+import { cleanupTestCallResults } from "./services/test-call-results";
 import { autoCloseReports, cleanupFollowupImages } from "./services/report-reply";
 
 /**
@@ -40,6 +41,7 @@ export async function runScheduled(env: Env): Promise<{ purged: number; games: I
   await checkSttAlerts(ctx).catch((e) => console.warn("stt-alert", e)); // #stt-correct-alert: สัปดาห์ที่จบแล้ว > 30%
   await cleanupSttAlerts(ctx);
   await cleanupReportImages(ctx); // #report-problem: รูปหน้าจอเกิน 30 วัน
+  await cleanupTestCallResults(ctx); // #call-push-fcm: ผลทดสอบสายเข้าเกิน 90 วัน
   await cleanupFollowupImages(ctx); // #report-reply: รูปอาการล่าสุดเกิน 30 วัน
   await autoCloseReports(ctx); // #report-reply: "แก้แล้ว" ไม่กดใน 3 วัน = ปิดอัตโนมัติ
   // มิเตอร์ข้อมูลโทร: ดึงยอดจริงจาก Cloudflare (ถ้ามี token) แล้วตรวจเพดาน 80%/100%

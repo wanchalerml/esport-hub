@@ -17,6 +17,7 @@ import { FriendPolicy } from "../FriendPolicy";
 import { GamePrefs } from "../GamePrefs";
 import { PrivacyForm } from "../PrivacyForm";
 import { PushSettings } from "../PushSettings";
+import { TestCall } from "../TestCall";
 import { AutoTranslateDefault } from "../AutoTranslateDefault";
 import { ProfileForm } from "../ProfileForm";
 import { SafetySettings } from "../SafetySettings";
@@ -62,6 +63,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
     body = (
       <>
         <PushSettings u={u} />
+        <TestCall u={u} />
         <RingSettings u={u} />
       </>
     );

@@ -15,6 +15,11 @@ export const SHELL_CORS: Record<string, readonly string[]> = {
   "/api/shell/unread": ["GET"],
   "/api/push": ["GET"],
   "/api/push/subscriptions": ["POST", "DELETE"],
+  // #call-push-fcm: แอป Android (Capacitor) ลงทะเบียน token FCM จาก shell ได้แบบเดียวกับ subscription web push
+  "/api/push/fcm": ["POST", "DELETE"],
+  // ทดสอบสายเข้า + รายงานผลจากแอป (shell /me ลิงก์มา)
+  "/api/push/test-call": ["GET", "POST"],
+  "/api/push/test-call/result": ["POST"],
 };
 /** origin ของ shell ถ้าคำขอนี้ (path + method) เปิดให้ shell · ไม่งั้น null */
 export function shellCorsOrigin(env: Env, req: Request, method = req.method): string | null {

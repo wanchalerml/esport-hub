@@ -889,7 +889,7 @@ export const u: UI = {
   pushUnsupported: "此浏览器不支持通知",
   pushIosInstall: "iPhone/iPad：请先将应用添加到主屏幕（分享 → 添加到主屏幕），再从图标打开",
   pushHideContent: "在锁屏上隐藏消息内容（只显示有新消息）",
-  pushN: { callFrom: "{name} 来电", videoFrom: "{name} 视频来电", missedFrom: "{name} 的未接来电", answered: "已接听", answer: "接听", decline: "拒绝", tap: "点按接听", test: "测试通知 — 已可正常使用" },
+  pushN: { callFrom: "{name} 来电", videoFrom: "{name} 视频来电", missedFrom: "{name} 的未接来电", answered: "已接听", answer: "接听", decline: "拒绝", tap: "点按接听", test: "测试通知 — 已可正常使用", testCaller: "测试来电" },
   pushCalls: "来电通知",
   pushMsgs: "消息通知",
   pushCta: "开启通知，在应用关闭或屏幕熄灭时也能收到来电和新消息",
@@ -909,6 +909,10 @@ export const u: UI = {
   chatOptions: "聊天选项",
   pinnedLabel: "已置顶",
   pushTest: "发送测试通知",
+  /** #call-push-fcm: ปุ่มทดสอบสายเข้า (โทรหาตัวเองใน 10 วิ) */
+  testCall: { btn: "测试来电（10 秒）", help: "点按后请在 10 秒内锁屏或关闭应用，你的所有设备都会收到一通测试来电（并没有人真的打来）。", waiting: "测试来电将在 {n} 秒后响起——现在可以锁屏或关闭应用", ringing: "测试来电已发送到 {devices} 台设备中的 {sent} 台", none: "还没有设备开启通知——请先开启通知再试", off: "来电通知已关闭——请先开启再测试", limit: "每 10 分钟最多测试 3 次——请稍后再试", answered: "已接听测试来电 ✓ 本设备的来电通知正常", declined: "已拒接测试来电 ✓ 来电通知正常", timeout: "45 秒内无人接听——如果设备没有响铃，请检查设备的通知设置", result: "测试来电结果" },
+  /** #call-push-fcm: หน้าแอดมินสรุปผลทดสอบสายเข้า */
+  adminTestCalls: {"open": "测试来电结果", "title": "测试来电结果（90 天）", "help": "来自 Android 应用中的“测试来电”按钮 · 按机型和 Android 版本汇总", "model": "机型", "android": "Android", "tests": "测试", "rang": "响铃", "failTop": "最常未通过的权限", "latency": "平均送达", "all": "全部", "none": "暂无测试结果", "perms": {"notify": "通知", "fullscreen": "全屏", "battery": "电池", "ringtone": "铃声"}},
   takePhoto: "拍照",
   chooseFromLibrary: "从相册选择",
   plusMenu: "添加：照片、文件、贴纸、位置",

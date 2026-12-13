@@ -14,7 +14,7 @@ import { callNeedsRelay, isRelayCandidate, relayAvailable, sanitizeRelaySdp } fr
 import { utcDay } from "@/server/usage";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
-import { deliver, messageRecipients, PUSH_BUDGET, pushKeys } from "@/server/services/push";
+import { deliver, fcmAccount, messageRecipients, PUSH_BUDGET, pushKeys, pushOn } from "@/server/services/push";
 import { STT_SHARE, STT_USER_SECONDS, WHISPER_LANG, runWhisper, sttTurboNeurons } from "@/server/translate/stt";
 import { vocabFor } from "@/server/services/stt-pairs";
 import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
@@ -856,12 +856,16 @@ export class ChatRoom extends DurableObject<Env> {
       this.sql.exec("DELETE FROM meta WHERE key = 'call'");
       this.missedCall(c, "no_answer");
       this.ctx.waitUntil(notifyUsers(this.env, [c.callee], { t: "call", action: "end", room: this.room ?? "", callId: c.id, reason: "timeout" }));
+      // #call-push-fcm: หมดเวลา 45 วิ = แจ้งทุกเครื่องให้หยุดดัง (แทนแจ้งเตือนสายเข้าด้วย "สายที่ไม่ได้รับ")
+      this.sql.exec("DELETE FROM push_outbox WHERE kind = 'call'");
+      if (c.pushed) this.ctx.waitUntil(this.queuePush("call_end", c.caller, c.callee, `missed|${c.id}|timeout`));
       return null;
     }
     return c;
   }
 
-  private setCall(c: ActiveCall | null) {
+  /** endReason (#call-push-fcm): เหตุผลใน call_end เมื่อวางสายที่ยังดัง (declined = คนรับกดปฏิเสธ · ค่าเริ่มต้น ended) */
+  private setCall(c: ActiveCall | null, endReason: "declined" | "ended" = "ended") {
     const prev = c ? null : this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call'").toArray()[0];
     if (c) this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('call', ?)", JSON.stringify(c));
     else this.sql.exec("DELETE FROM meta WHERE key = 'call'");
@@ -874,7 +878,7 @@ export class ChatRoom extends DurableObject<Env> {
     const ringed = (c ?? (prev ? (JSON.parse(prev.value) as ActiveCall) : null)) as ActiveCall | null;
     // ไม่ดังแล้ว (รับ/ปฏิเสธ/วาง/หมดเวลา) = หยุด push สายเข้าที่รอส่งซ้ำ
     if (!c || c.state !== "ringing") this.sql.exec("DELETE FROM push_outbox WHERE kind = 'call'");
-    if (wasRinging && ringed?.pushed) this.ctx.waitUntil(this.queuePush("call_end", ringed.caller, ringed.callee, `${c ? "answered" : "missed"}|${ringed.id}`));
+    if (wasRinging && ringed?.pushed) this.ctx.waitUntil(this.queuePush("call_end", ringed.caller, ringed.callee, `${c ? "answered" : "missed"}|${ringed.id}|${c ? "answered" : endReason}`));
     if (done && (!c || (prev && JSON.parse(prev.value).state === "ringing") || c.state === "active")) {
       this.ctx.waitUntil(notifyUsers(this.env, [done.callee], { t: "call", action: "end", room: this.room ?? "", callId: done.id, reason: c ? "answered" : "ended" }));
     }
@@ -1052,7 +1056,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.ensureRoom(room);
     const c = this.getCall();
     if (!c || c.id !== callId || c.callee !== userId || c.state !== "ringing") return false;
-    this.setCall(null);
+    this.setCall(null, "declined");
     this.missedCall(c, "declined");
     this.sendTo(c.caller, { t: "call", action: "decline", callId: c.id, from: userId });
     return true;
@@ -1098,7 +1102,7 @@ export class ChatRoom extends DurableObject<Env> {
       const hubs = await notifyUsers(this.env, [peer], { t: "call", action: "ring", room: this.room!, callId: msg.callId, from: userId, name: caller?.name ?? null, video, group: false });
       // ไม่มีหน้าไหนของคนรับแสดงอยู่ (จอดับ/ปิดแอป/อยู่แอปอื่น) → push สายเข้า
       if (!here && hubs === 0) {
-        push = !!pushKeys(this.env) && (await hasPushDevice(this.env.DB, peer));
+        push = pushOn(this.env) && (await hasPushDevice(this.env.DB, peer, { web: !!pushKeys(this.env), fcm: !!fcmAccount(this.env) }));
         if (push) {
           await this.queuePush("call", userId, peer, `${video ? "video" : "audio"}|${msg.callId}|${now}`);
           const cur = this.getCall();
@@ -1253,7 +1257,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (!ids.length) return;
     const who = await this.env.DB.prepare("SELECT coalesce(display_name, username) AS name FROM profiles WHERE id = ?").bind(starter).first<{ name: string | null }>();
     this.ctx.waitUntil(notifyUsers(this.env, ids, { t: "call", action: "ring", room, callId, from: starter, name: who?.name ?? null, video: false, group: true }));
-    if (pushKeys(this.env)) for (const uid of ids) await this.queuePush("call", starter, uid, `audio|${callId}|${Date.now()}`);
+    if (pushOn(this.env)) for (const uid of ids) await this.queuePush("call", starter, uid, `audio|${callId}|${Date.now()}`);
   }
 
   private groupCall(): { id: string; starter: string; at: number; answered: boolean } | null {
@@ -1441,7 +1445,7 @@ export class ChatRoom extends DurableObject<Env> {
   // ═════════════════════ แจ้งเตือน push (#esport-discordlike PR-A) ═════════════════════
 
   private async queuePush(kind: "msg" | "call" | "call_end", author: string, target: string | null, content: string | null) {
-    if (!this.room || !pushKeys(this.env)) return;
+    if (!this.room || !pushOn(this.env)) return;
     this.sql.exec("INSERT INTO push_outbox (kind, author, target, content, created_at) VALUES (?, ?, ?, ?, ?)", kind, author, target, content, Date.now());
     await this.armAlarm();
   }
@@ -1458,14 +1462,15 @@ export class ChatRoom extends DurableObject<Env> {
     const site = this.env.SITE_URL ? new URL(this.env.SITE_URL).origin : undefined;
     // คนที่เห็นแอปอยู่หน้าอื่นตอนข้อความเข้า (UserHub) = แอปเล่นเสียงสั้นเอง ไม่ต้อง push
     const hubSeen = new Map<string, number>(Object.entries(JSON.parse(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'hub_seen'").toArray()[0]?.value ?? "{}") as Record<string, number>));
-    const names = new Map<string, string>();
-    const nameOf = async (uid: string) => {
+    const names = new Map<string, { name: string; avatar: string | null }>();
+    const profileOf = async (uid: string) => {
       if (!names.has(uid)) {
-        const r = await this.env.DB.prepare("SELECT display_name, username FROM profiles WHERE id = ?").bind(uid).first<{ display_name: string | null; username: string | null }>();
-        names.set(uid, r?.display_name || (r?.username ? `@${r.username}` : "AaiixZ Arena"));
+        const r = await this.env.DB.prepare("SELECT display_name, username, avatar_url FROM profiles WHERE id = ?").bind(uid).first<{ display_name: string | null; username: string | null; avatar_url: string | null }>();
+        names.set(uid, { name: r?.display_name || (r?.username ? `@${r.username}` : "AaiixZ Arena"), avatar: r?.avatar_url ?? null });
       }
       return names.get(uid)!;
     };
+    const nameOf = async (uid: string) => (await profileOf(uid)).name;
     const roomTitle = await this.pushRoomTitle(room);
     const roomUrl = `/c/${encodeURIComponent(room)}`;
     for (const j of jobs) {
@@ -1474,7 +1479,7 @@ export class ChatRoom extends DurableObject<Env> {
       this.sql.exec("DELETE FROM push_outbox WHERE id = ?", j.id);
       if (j.kind === "call_end") {
         // แทนที่แจ้งเตือนสายเข้า (tag call-<id> เดียวกัน) ด้วย "สายที่ไม่ได้รับ" / "รับสายแล้ว" — หยุดค้าง/สั่น
-        const [status, id] = (j.content ?? "").split("|");
+        const [status, id, reason] = (j.content ?? "").split("|");
         const who = await nameOf(j.author);
         budget -= await deliver(this.env, {
           users: j.target ? [j.target] : [],
@@ -1488,6 +1493,7 @@ export class ChatRoom extends DurableObject<Env> {
           ttl: 60,
           kind: "call_end",
           ended: status === "answered" ? "answered" : "missed",
+          reason: reason || (status === "answered" ? "answered" : "ended"),
           site,
         }, budget);
         continue;
@@ -1506,7 +1512,8 @@ export class ChatRoom extends DurableObject<Env> {
         }
         if (!ringing || !j.target || here.has(j.target)) continue;
         if (now - t0 > CALL_PUSH_EVERY_MS && (await visibleTabs(this.env, j.target)) > 0) continue;
-        const who = await nameOf(j.author);
+        const caller = await profileOf(j.author);
+        const who = caller.name;
         budget -= await deliver(this.env, {
           users: [j.target],
           room,
@@ -1520,6 +1527,11 @@ export class ChatRoom extends DurableObject<Env> {
           urgent: true,
           ttl: 30,
           site,
+          // #call-push-fcm: data ของแอป Android · ส่ง FCM รอบแรกรอบเดียว (แอปดังเองจนถึง exp = เริ่มดัง + 45 วิ)
+          from: { id: j.author, name: who, avatar: caller.avatar },
+          callKind: callKind === "video" ? "video" : "audio",
+          exp: t0 + RING_TIMEOUT_MS,
+          repeat: j.created_at > t0 + 1000,
         }, budget);
         // รอบถัดไปใน ~5 วิ จนครบ 30 วิ
         if (now + CALL_PUSH_EVERY_MS - t0 < CALL_PUSH_FOR_MS) {
