@@ -115,6 +115,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   }, [phase, room, onLive]);
   const [video, setVideo] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [statusFull, setStatusFull] = useState(false);
   // กล้อง (#esport-call-cam-share): เปิด/ปิดได้ตลอดสาย · โทรเสียงแล้วเปิดกล้อง = กลายเป็นวิดีโอทันที (renegotiate) ไม่ต้องวางสาย
   const [camOn, setCamOn] = useState(false);
   const [facing, setFacing] = useState<"user" | "environment">("user");
@@ -677,18 +678,21 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         </button>
       )}
       <div className="call-bottom">
-      <p className="call-status">
-        {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
-        {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${u.dataUsed} ${usedMb} MB`}
-        {sharing && ` · ${u.sharingScreen}`}
-        {phase === "active" && quality && (
-          <span className={`call-quality q-${quality}`} data-quality={quality} title={u.callQualityTitle}>
-            <span className="bars" aria-hidden><i /><i /><i /></span>
-            {u.callQuality[quality]}
-          </span>
-        )}
+      {/* #call-ui-polish: 1 บรรทัดที่ 360–412px (คำสั้น · ขีดสัญญาณไม่มีคำ) · แตะ = ดูเต็ม */}
+      <p className={`call-status${statusFull ? " full" : ""}`} data-testid="call-status">
+        <button type="button" className="call-status-line" aria-expanded={phase === "active" ? statusFull : undefined} disabled={phase !== "active"} title={u.callStatusMore} onClick={() => setStatusFull((v) => !v)}>
+          {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
+          {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${statusFull ? `${u.dataUsed} ` : ""}${usedMb} MB`}
+          {sharing && ` · ${u.sharingScreen}`}
+          {phase === "active" && quality && (
+            <span className={`call-quality q-${quality}`} data-quality={quality} title={u.callQuality[quality]}>
+              <span className="bars" aria-hidden><i /><i /><i /></span>
+              <span className={statusFull ? undefined : "sr-only"}>{u.callQuality[quality]}</span>
+            </span>
+          )}
+          {phase === "active" && saver.current && <span className="help"> · {statusFull ? u.dataSaverOnNote : u.dataSaverShort}</span>}
+        </button>
         {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
-        {phase === "active" && saver.current && <span className="help"> · {u.dataSaverOnNote}</span>}
         {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
       </p>
       {hint && (
@@ -715,9 +719,11 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         ) : (
           <>
             <SpeakerButton u={u} defaultSpeaker={video} />
+            {/* #call-ui-polish: ป้าย = สถานะตอนนี้ (ไม่กำกวม) · ไมค์ปิด = ขีดคร่อม พื้นสว่าง · title = สิ่งที่จะเกิดเมื่อกด */}
             <button
-              className="call-btn"
+              className={`call-btn${muted ? " on" : ""}`}
               aria-pressed={muted}
+              title={muted ? u.unmute : u.mute}
               data-testid="call-mute"
               onClick={() => {
                 const a = local.current?.getAudioTracks()[0];
@@ -726,17 +732,18 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
               }}
             >
               <Icon name={muted ? "mic-off" : "mic"} />
-              {muted ? u.unmute : u.mute}
+              {muted ? u.micState.off : u.micState.on}
             </button>
             <button
-              className="call-btn"
+              className={`call-btn${camOn ? " live" : ""}`}
               aria-pressed={camOn}
+              title={camOn ? u.camOff : u.camOn}
               data-testid="call-cam"
               disabled={sharing}
               onClick={() => void (camOn ? cameraOff() : cameraOn())}
             >
               <Icon name={camOn ? VIDEO_ICON : "video-off"} />
-              {camOn ? u.camOff : u.camOn}
+              {camOn ? u.camState.on : u.camState.off}
             </button>
             <button
               className="call-btn"
