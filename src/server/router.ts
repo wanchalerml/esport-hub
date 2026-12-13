@@ -65,6 +65,7 @@ import * as ClientErrors from "./services/client-errors";
 import * as Report from "./services/report-problem";
 import * as AdminReports from "./services/admin-reports";
 import * as ReportReply from "./services/report-reply";
+import * as FcmHealth from "./services/fcm-health";
 import * as ReportDedupe from "./services/report-dedupe";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
@@ -289,6 +290,7 @@ on("GET", "/api/invites/:code", async (st, _r, p) => json(await invitePreview(st
 on("GET", "/api/contacts", async (st) => json(await listContacts(st.ctx)));
 on("GET", "/api/admin/usage", async (st) => json(await usageReport(st.ctx)));
 on("GET", "/api/admin/media", async (st) => json(await Calls.mediaReport(st.ctx)));
+on("GET", "/api/admin/fcm-health", async (st) => json(await FcmHealth.fcmHealthForAdmin(st.ctx))); // #fcm-secret-smoke · super admin
 // ───────── เกม / LFG / กิลด์ (#esport-p3) ─────────
 on("GET", "/api/games", async (st, req) => json(await Games.listCatalog(st.ctx, new URL(req.url).searchParams.get("q"))));
 on("GET", "/api/games/picker", async (st, req) => json(await Games.pickerCatalog(st.ctx, new URL(req.url).searchParams.get("zone") ?? "th")));
@@ -952,6 +954,11 @@ async function routeApi(req: Request, env: Env): Promise<Response> {
     if (url.pathname === "/api/internal/reports/deployed" && req.method === "POST") {
       if (!(await ReportReply.deployKeyOk(env, req.headers.get("Authorization")))) return json({ error: "unauthorized" }, 401);
       return json(await ReportReply.closeByDeploy(st.ctx, ((await req.json().catch(() => null)) ?? {}) as { text?: unknown; ref?: unknown }));
+    }
+    // #fcm-secret-smoke: GitHub Actions หลัง deploy (Bearer REPORT_DEPLOY_KEY เดิม) · คืนแค่สถานะ ไม่คืนค่า secret
+    if (url.pathname === "/api/internal/fcm/health" && req.method === "GET") {
+      if (!(await ReportReply.deployKeyOk(env, req.headers.get("Authorization")))) return json({ error: "unauthorized" }, 401);
+      return json(await FcmHealth.checkFcm(env));
     }
     const csrf = checkCsrf(env, req, st);
     if (csrf) throw csrf;

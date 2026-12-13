@@ -41,22 +41,22 @@ export function resetFcmCache() {
   tokenCache.clear();
 }
 
-async function signingKey(sa: ServiceAccount): Promise<CryptoKey> {
-  const hit = keyCache.get(sa.client_email);
+async function signingKey(sa: ServiceAccount, fresh = false): Promise<CryptoKey> {
+  const hit = fresh ? undefined : keyCache.get(sa.client_email);
   if (hit) return hit;
   const pem = sa.private_key.replace(/-----(BEGIN|END) PRIVATE KEY-----/g, "").replace(/\s+/g, "");
   const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
   const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
-  keyCache.set(sa.client_email, key);
+  if (!fresh) keyCache.set(sa.client_email, key);
   return key;
 }
 
-/** JWT RS256 สำหรับแลก access token (iss = service account · aud = token uri · อายุ 1 ชม.) */
-export async function fcmJwt(sa: ServiceAccount, now = Date.now()): Promise<string> {
+/** JWT RS256 สำหรับแลก access token (iss = service account · aud = token uri · อายุ 1 ชม.) · fresh = นำเข้าคีย์ใหม่ไม่ใช้ cache (#fcm-secret-smoke) */
+export async function fcmJwt(sa: ServiceAccount, now = Date.now(), fresh = false): Promise<string> {
   const iat = Math.floor(now / 1000);
   const part = (o: object) => b64u.enc(te.encode(JSON.stringify(o)));
   const unsigned = `${part({ alg: "RS256", typ: "JWT" })}.${part({ iss: sa.client_email, scope: FCM_SCOPE, aud: sa.token_uri, iat, exp: iat + 3600 })}`;
-  const sig = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", await signingKey(sa), te.encode(unsigned)));
+  const sig = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", await signingKey(sa, fresh), te.encode(unsigned)));
   return `${unsigned}.${b64u.enc(sig)}`;
 }
 
