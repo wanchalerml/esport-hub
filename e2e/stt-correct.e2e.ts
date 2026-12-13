@@ -82,6 +82,8 @@ test("เจ้าของแก้คำถอด (ลาว) → ถามย
     // reload: คำที่แก้ค้างอยู่ (DO เก็บ) + ป้ายแก้แล้ว
     await s.page.reload();
     await inRoom(s.page);
+    // หลัง reload ประวัติทยอยมา → รอให้ครบก่อน ไม่งั้น .last() ชี้ข้อความเก่าแล้วเปลี่ยนกลางทาง
+    await expect(s.page.locator(".msg.mine .voice-bubble")).toHaveCount(before + 1);
     const b2 = s.page.locator(".msg.mine .voice-bubble").last();
     await b2.locator(".voice-text button.tr-link").click();
     await expect(b2.getByTestId("voice-transcript")).toContainText(LAO);
