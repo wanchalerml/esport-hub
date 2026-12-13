@@ -61,10 +61,15 @@ import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
 import * as ClientErrors from "./services/client-errors";
 import * as Report from "./services/report-problem";
+import * as AdminReports from "./services/admin-reports";
+import * as ReportReply from "./services/report-reply";
+import * as ReportDedupe from "./services/report-dedupe";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
 import * as SttLab from "./services/stt-lab";
+import * as SttAlert from "./services/stt-alert";
+import * as SttStats from "./services/stt-stats";
 import * as SttPairs from "./services/stt-pairs";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 import { BASE_PATH, withBase } from "@/lib/base-path";
@@ -378,7 +383,9 @@ on("POST", "/api/rooms/:room/transcribe", async (st, req, p, env) => {
   const [head, kind, id, author] = key.split("/");
   if (head !== "file" || `${kind}:${id}` !== a.room || !author || key.includes("..")) throw notFound();
   if (!(await Files.mayReceiveFile(st.ctx, uid, author))) throw forbidden("file_hidden");
-  return json(await viaDo(stub(env, a.room).transcribeFile(a.room, uid, key)));
+  const r = await viaDo(stub(env, a.room).transcribeFile(a.room, uid, key));
+  if (!r.cached) await SttStats.countTranscribed(st.ctx.db, r.lang ?? null, r.text); // #stt-correct-rate
+  return json({ text: r.text, cached: r.cached, edited: r.edited });
 });
 // #stt-correct: เจ้าของข้อความเสียงแก้คำถอด (ปุ่มแก้คำเปิดได้เลย) · เก็บคู่ เสียง+คำเดิม+คำแก้ เฉพาะผู้ที่ยินยอมแยก + ผู้ใหญ่ + สวิตช์เปิด
 on("POST", "/api/rooms/:room/transcribe/correct", async (st, req, p, env) => {
@@ -389,6 +396,7 @@ on("POST", "/api/rooms/:room/transcribe/correct", async (st, req, p, env) => {
   const [head, kind, id, author] = key.split("/");
   if (head !== "file" || `${kind}:${id}` !== a.room || author !== uid || key.includes("..")) throw forbidden("not_voice_owner");
   const r = await viaDo(stub(env, a.room).correctTranscript(a.room, uid, key, String(b.text ?? "")));
+  if (r.changed) await SttStats.countCorrection(st.ctx.db, r.lang, r.orig, r.prev, r.text, r.edited); // #stt-correct-rate (นับแม้สวิตช์เก็บคู่ปิด)
   let stored = false;
   // ยินยอมหลังแก้ → ส่งคำเดิมซ้ำได้ (changed = false แต่ยังเป็นคำแก้) → เก็บคู่ตอนนั้น
   if (r.edited)
@@ -417,6 +425,11 @@ on("DELETE", "/api/voice-lab/:token/draft/:id", async (st, _req, p) => json(awai
 on("GET", "/api/admin/voice-lab/invites", async (st) => json(await SttLab.listInvites(st.ctx)));
 on("POST", "/api/admin/voice-lab/invites", async (st, req) => json(await SttLab.createInvite(st.ctx, await body(req))));
 on("DELETE", "/api/admin/voice-lab/invites/:id", async (st, _req, p) => json(await SttLab.revokeInvite(st.ctx, p.id)));
+on("GET", "/api/admin/stt-rate", async (st) => json(await SttStats.sttRate(st.ctx)));
+on("POST", "/api/admin/stt-alerts/eval", async (st, req) => {
+  const b = await body<{ week?: string; lang?: string }>(req);
+  return json(await SttAlert.evalFreeModels(st.ctx, String(b.week ?? ""), String(b.lang ?? "")));
+});
 on("DELETE", "/api/admin/stt-pairs/:id", async (st, _req, p) => json(await SttPairs.deletePair(st.ctx, p.id)));
 on("POST", "/api/rooms/:room/translate", async (st, req, p, env) => {
   const uid = requireUser(st.ctx);
@@ -668,6 +681,7 @@ on("POST", "/api/files", async (st, req, _p, env) => {
   if (!(await Files.reserveDaily(st.ctx, uid, buf.byteLength))) throw new AppError("file_daily_limit", 429);
   const key = `file/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${vet.ext}`;
   const meta = await viaDo(stub(env, a.room).putFile(a.room, key, { author: uid, name: vet.name, ext: vet.ext, ttlMs: lim.ttlMs, voice: voiceMeta }, buf));
+  if (voice) await SttStats.countVoice(st.ctx.db, uid); // #stt-correct-rate
   return json(meta, 201);
 });
 // ดาวน์โหลด: เฉพาะสมาชิกห้อง · ผู้เยาว์รับเฉพาะจากคนรู้จัก · attachment + nosniff + CSP sandbox (ไม่ render ในหน้าเว็บ)
@@ -810,7 +824,29 @@ on("POST", "/api/report-problem", async (st, req) => {
   const files = f.getAll("images").filter((x): x is File => typeof x !== "string");
   const images = await Promise.all(files.map(async (x) => new Uint8Array(await x.arrayBuffer())));
   const r = await Report.submitReport(st.ctx, { message: String(f.get("message") ?? ""), page: String(f.get("page") ?? ""), app_version: String(f.get("app_version") ?? ""), images }, req.headers.get("User-Agent"));
-  return json(r, 201);
+  // #report-reply: เรื่องเดิมที่ปิดอัตโนมัติแล้วคนเดิมแจ้งซ้ำ (หน้าเดิม ≤ 14 วัน) = เปิดเรื่องเดิมกลับ
+  const reopened = await ReportReply.reopenOnRepeat(st.ctx, r.id);
+  // #report-dedupe: เข้ากลุ่มเรื่องคล้ายกัน (หน้า + error + คำสำคัญ) — ไม่คืนรหัสกลุ่มให้ผู้ใช้
+  await ReportDedupe.assignGroup(st.ctx, r.id, reopened);
+  return json({ ...r, reopened }, 201);
+});
+// #report-reply: แอดมินตอบผู้แจ้ง · ผู้แจ้งกด ใช้ได้แล้ว / ยังไม่ได้ (+ ข้อความ + รูปหน้าจอใหม่ ≤ 3 · multipart)
+// #report-dedupe: แอดมินรวม/แยกกลุ่มเอง
+on("POST", "/api/admin/reports/:id/merge", async (st, req, p) => json(await ReportDedupe.mergeReports(st.ctx, p.id, ((await body(req)) as { into?: unknown }).into)));
+on("POST", "/api/admin/reports/:id/split", async (st, _req, p) => json(await ReportDedupe.splitReport(st.ctx, p.id)));
+on("POST", "/api/admin/reports/:id/reply", async (st, req, p) => json(await ReportReply.replyToReport(st.ctx, p.id, await body(req))));
+on("POST", "/api/report-problem/:id/confirm", async (st, _req, p) => json(await ReportReply.confirmFixed(st.ctx, p.id)));
+on("POST", "/api/report-problem/:id/not-fixed", async (st, req, p) => {
+  if (Number(req.headers.get("Content-Length") ?? "0") > 1_400_000) throw new AppError("file_too_large", 413);
+  const f = await req.formData().catch(() => null);
+  if (!f) throw invalid("invalid_input");
+  const files = f.getAll("images").filter((x): x is File => typeof x !== "string");
+  const images = await Promise.all(files.map(async (x) => new Uint8Array(await x.arrayBuffer())));
+  return json(await ReportReply.reportNotFixed(st.ctx, p.id, { note: String(f.get("note") ?? ""), images }));
+});
+on("GET", "/api/admin/report-followups/:id/images/:n", async (st, _req, p) => {
+  const img = await ReportReply.followupImage(st.ctx, p.id, Number(p.n));
+  return new Response(img.body, { headers: { "Content-Type": img.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline" } });
 });
 on("GET", "/api/report-problem/recent-errors", async (st) => json(await Report.recentErrorsOf(st.ctx, requireUser(st.ctx))));
 // แอดมินเท่านั้น · ไม่ cache · nosniff · ไม่ฝังในหน้าอื่น
@@ -837,6 +873,7 @@ on("GET", "/api/admin/beta-codes", async (st) => json(await Safety.listBetaCodes
 on("POST", "/api/admin/beta-codes", async (st, req) => json({ code: await Safety.createBetaCode(st.ctx, await body(req)) }, 201));
 on("GET", "/api/admin/waitlist", async (st) => json(await Safety.waitlistSummary(st.ctx)));
 on("GET", "/api/admin/feedback", async (st) => json(await Safety.feedbackQueue(st.ctx)));
+on("POST", "/api/admin/reports/:id/state", async (st, req, p) => json(await AdminReports.setReportState(st.ctx, p.id, (await body<{ state: string }>(req)).state)));
 on("POST", "/api/admin/feedback/:id/done", async (st, _r, p) => (await Safety.closeFeedback(st.ctx, p.id), ok()));
 on("GET", "/api/admin/errors", async (st) => json(await Safety.errorSummary(st.ctx)));
 on("GET", "/api/admin/traffic", async (st, req) => {
@@ -893,6 +930,11 @@ async function routeApi(req: Request, env: Env): Promise<Response> {
       if (!(await Push.alertKeyOk(env, req.headers.get("Authorization")))) return json({ error: "unauthorized" }, 401);
       const input = Push.parseAlert(await req.json().catch(() => null));
       return json(await Push.sendAlert(env, input));
+    }
+    // #report-auto-close: GitHub Actions หลัง deploy production + smoke ผ่าน · Bearer REPORT_DEPLOY_KEY แทน CSRF
+    if (url.pathname === "/api/internal/reports/deployed" && req.method === "POST") {
+      if (!(await ReportReply.deployKeyOk(env, req.headers.get("Authorization")))) return json({ error: "unauthorized" }, 401);
+      return json(await ReportReply.closeByDeploy(st.ctx, ((await req.json().catch(() => null)) ?? {}) as { text?: unknown; ref?: unknown }));
     }
     const csrf = checkCsrf(env, req, st);
     if (csrf) throw csrf;

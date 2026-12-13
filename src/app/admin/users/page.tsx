@@ -34,6 +34,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   const cards: [string, number][] = [[t.total, list.stats.total], [t.today, list.stats.today], [t.week, list.stats.week], [t.activeToday, list.stats.activeToday]];
   return (
     <AppShell title={t.title} tab="settings" isAdmin>
+      <L href="/admin/reports" className="btn" style={{ marginBottom: 12 }}>{u.adminReports.open}</L>
       <section className="admin-user-stats">
         {cards.map(([label, n]) => (
           <div key={label} className="card admin-user-stat">
