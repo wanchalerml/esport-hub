@@ -705,6 +705,16 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .asst-call-robot .robot-face { height: min(40vh, 340px); width: auto; filter: drop-shadow(0 10px 30px rgba(31,91,255,.25)); }
 .asst-call-self { position: absolute; right: 14px; top: 64px; width: 96px; height: 128px; object-fit: cover; border-radius: 14px; border: 2px solid rgba(255,255,255,.7); background: #000; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
 .asst-call-note { margin: 0; font-size: 13px; text-align: center; color: rgba(255,255,255,.8); max-width: 420px; }
+/* #ai-retry-speak: ใต้คำตอบที่ AI ไม่เข้าใจ */
+.ai-retry-speak { min-height: 44px; margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; }
+/* #voice-ai-transcript-preview: คำที่ได้ยิน + แถบเวลาก่อนส่ง AI + ปุ่มพูดใหม่ */
+.asst-heard { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(100%, 420px); }
+.asst-heard-text { font: inherit; font-size: 17px; line-height: 1.4; color: #fff; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 10px 14px; text-align: center; overflow-wrap: anywhere; min-height: 44px; }
+button.asst-heard-text { cursor: pointer; }
+.asst-heard-bar { display: block; height: 3px; width: 100%; border-radius: 2px; background: var(--accent, #22d3ee); transform-origin: left; animation: asst-heard-shrink linear forwards; }
+.asst-heard .btn-sm { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+@keyframes asst-heard-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .asst-heard-bar { animation: none; opacity: .5; } }
 .asst-call .err { color: #ffb4b4; margin: 0; text-align: center; }
 .asst-call-bar { display: flex; gap: 18px; justify-content: center; }
 .asst-call-bar .ibtn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.16); color: #fff; border: 0; }
@@ -967,6 +977,52 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .client-errors-table th, .client-errors-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .client-errors-table code { font-size: 12px; }
 
+/* #admin-user-list */
+.admin-user-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+@media (min-width: 720px) { .admin-user-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.admin-user-stats > .admin-user-stat { margin: 0; }
+.admin-user-stat { display: flex; flex-direction: column; gap: 2px; padding: 12px; }
+.admin-user-stat strong { font-size: 22px; }
+.admin-user-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 8px; }
+.admin-user-filter input[type="search"] { flex: 1 1 100%; min-height: 44px; }
+.admin-user-filter label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; flex: 1 1 130px; }
+.admin-user-filter input[type="date"] { min-height: 44px; }
+.admin-user-filter .btn { min-height: 44px; }
+.admin-user-list { list-style: none; margin: 0; padding: 0; }
+.admin-user { display: flex; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); min-width: 0; }
+.admin-user:last-child { border-bottom: 0; }
+.admin-user-main { flex: 1; min-width: 0; }
+.admin-user-name { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.admin-user-name strong { overflow-wrap: anywhere; }
+.badge-teen { background: #FDE68A; color: #0A1020; }
+.admin-user-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 6px 0 0; font-size: 13px; }
+@media (min-width: 720px) { .admin-user-meta { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.admin-user-meta dt { color: var(--muted); font-size: 12px; }
+.admin-user-meta dd { margin: 0; overflow-wrap: anywhere; }
+.admin-user-pager { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; }
+/* #admin-user-list-plus: ช่องทางสมัคร (สีเดียวกันทั้งกราฟ/จุด) */
+:root { --src-invite: #65A30D; --src-sso: #0891B2; --src-google: #7C3AED; --src-email: #D97706; --src-other: #64748B; --src-unknown: #CBD5E1; }
+@media (prefers-color-scheme: dark) { :root { --src-invite: #A3E635; --src-sso: #22D3EE; --src-google: #A78BFA; --src-email: #FBBF24; --src-other: #94A3B8; --src-unknown: #475569; } }
+.src-invite { fill: var(--src-invite); background: var(--src-invite); }
+.src-sso { fill: var(--src-sso); background: var(--src-sso); }
+.src-google { fill: var(--src-google); background: var(--src-google); }
+.src-email { fill: var(--src-email); background: var(--src-email); }
+.src-other { fill: var(--src-other); background: var(--src-other); }
+.src-unknown { fill: var(--src-unknown); background: var(--src-unknown); }
+.src-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; vertical-align: middle; }
+.admin-chart { margin-bottom: 8px; padding: 12px; }
+.admin-chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 6px; }
+.admin-chart-svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.admin-chart-svg g { cursor: pointer; }
+.admin-chart-svg g.on rect[fill="transparent"] { fill: var(--line); }
+.admin-chart-axis { stroke: var(--line); stroke-width: 1; }
+.admin-chart-label { font-size: 9px; fill: var(--muted); }
+.admin-src-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-bottom: 12px; }
+.admin-src { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: 44px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 12px; color: inherit; text-decoration: none; font-size: 13px; }
+.admin-src .help { flex-basis: 100%; padding-left: 16px; font-size: 12px; }
+.admin-src.on { border-color: var(--fg); font-weight: 600; }
+.admin-user-filter select { min-height: 44px; }
+.admin-user-src { grid-column: 1 / -1; }
 /* #report-problem */
 .report-problem textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); box-sizing: border-box; }
 .report-thumbs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -979,6 +1035,15 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .feedback-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .feedback-images { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .feedback-images img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+/* #call-ui-polish: แถบสถานะโทร 1 บรรทัด (แตะ = เต็ม) · ปุ่มไมค์/กล้องบอกสถานะด้วยไอคอน + สี */
+.call-status-line { all: unset; display: block; max-width: calc(100vw - 32px); margin-inline: auto; min-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.call-status-line:disabled { cursor: default; }
+.call-status-line:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
+.call-status.full .call-status-line { white-space: normal; }
+.call-status .call-quality { margin-left: 6px; vertical-align: middle; }
+.call-btn.live { background: rgba(34, 211, 238, .28); box-shadow: inset 0 0 0 2px rgba(34, 211, 238, .8); }
+.ibtn.call-off { background: #fff; color: #0b0d12; }
+.ibtn.call-live { box-shadow: inset 0 0 0 2px rgba(34, 211, 238, .8); }
 
 /* #lao-record-verify: หน้าอัดเสียงลาว */
 .lab-progress { position: relative; height: 22px; border-radius: 11px; background: var(--card-2); border: 1px solid var(--line); overflow: hidden; }
