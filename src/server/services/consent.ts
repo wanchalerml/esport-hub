@@ -16,6 +16,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
 import { AppError, invalid, notFound } from "../errors";
 import { disconnectFromRooms } from "./rooms";
+import { deleteUserPairs } from "./stt-pairs";
 import { rememberAuthorsOf, roomsEverOf } from "./room-history";
 
 export const CONSENT_WINDOW_MS = 14 * 24 * 3600_000;
@@ -243,6 +244,7 @@ export async function deleteAccount(ctx: Ctx, userId: string): Promise<void> {
     userId,
   );
   await rememberAuthorsOf(ctx, owned.map((r) => r.room));
+  await deleteUserPairs(ctx, userId); // คู่เสียง/คำถอดใน R2 (#stt-correct)
   const email = await first<{ email: string | null }>(ctx.db, "SELECT email FROM users WHERE id = ?", userId);
   await ctx.db.batch([
     ctx.db.prepare("DELETE FROM servers WHERE owner_id = ?").bind(userId),
