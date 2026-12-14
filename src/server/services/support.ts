@@ -68,7 +68,7 @@ export function guardAnswer(text: string): { ok: boolean; text: string; handoff:
 }
 
 // ───────── ข้อความตายตัว (6 ภาษา · ไม่ต้องเรียก AI) ─────────
-type Canned = "handoff" | "self_harm" | "off" | "budget" | "limit" | "nomatch";
+type Canned = "handoff" | "self_harm" | "off" | "budget" | "limit" | "nomatch" | "cutoff";
 const CANNED: Record<Canned, Record<string, string>> = {
   handoff: {
     th: "เรื่องนี้ส่งต่อให้แอดมินจริงแล้ว จะตอบกลับในแชทนี้เร็วที่สุด (แจ้งเตือนเมื่อแอดมินตอบ)",
@@ -117,6 +117,15 @@ const CANNED: Record<Canned, Record<string, string>> = {
     ko: "이건 확실하지 않아서 실제 관리자에게 전달했어요.",
     lo: "ຍັງບໍ່ແນ່ໃຈເລື່ອງນີ້ ເລີຍສົ່ງຕໍ່ໃຫ້ແອັດມິນຊ່ວຍຕອບແລ້ວ",
     vi: "Mình chưa chắc về câu này nên đã chuyển cho quản trị viên thật trả lời.",
+  },
+  // #kool-voice-short2: คำตอบยาวชนเพดาน token แล้วถูกตัด → บอกผู้ใช้ว่ายังมีต่อ (พูด + แชท)
+  cutoff: {
+    th: "ยังมีต่อนะ พูดหรือพิมพ์ว่า \"ต่อ\" ได้เลย",
+    en: "There's more — just say or type \"continue\".",
+    "zh-Hans": "还有后续，说或输入“继续”就可以。",
+    ko: "이어지는 내용이 있어요. \"계속\"이라고 말하거나 입력해 주세요.",
+    lo: "ຍັງມີຕໍ່ ເວົ້າ ຫຼື ພິມວ່າ \"ຕໍ່\" ໄດ້ເລີຍ",
+    vi: "Còn tiếp nữa — bạn hãy nói hoặc gõ \"tiếp\" nhé.",
   },
 };
 const canned = (k: Canned, lang: string) => CANNED[k][lang] ?? CANNED[k].en;
@@ -324,7 +333,7 @@ export async function monthSpend(db: D1Database, now: number): Promise<Spend> {
   const r = await db.prepare("SELECT * FROM ai_admin_usage_monthly WHERE month = ?").bind(monthKey(now)).first<Spend>();
   return { ...ZERO_SPEND, ...(r ?? {}) };
 }
-export async function recordUsage(db: D1Database, now: number, u: Usage, model: string = BRAIN_MODEL, flags: { aborted?: boolean; fallback?: boolean } = {}) {
+export async function recordUsage(db: D1Database, now: number, u: Usage, model: string = BRAIN_MODEL, flags: { aborted?: boolean; fallback?: boolean; truncated?: boolean } = {}) {
   const cost = costMicroUsd(u, model); // รวมค่าค้น (web_search_requests × $0.01) แล้ว
   const searches = u.web_search_requests ?? 0;
   await db
@@ -339,20 +348,20 @@ export async function recordUsage(db: D1Database, now: number, u: Usage, model: 
   // แยกตามโมเดลรายวัน (#kool-voice-short E: การ์ด /admin + เพดาน Sonnet ต่อวัน)
   await db
     .prepare(
-      `INSERT INTO ai_admin_usage_model_daily (day, model, requests, input_tokens, output_tokens, cache_write, cache_read, cost_micro, fallbacks, aborted) VALUES (?, ?, 1, ?, ?, ?, ?, ?, 0, ?)
+      `INSERT INTO ai_admin_usage_model_daily (day, model, requests, input_tokens, output_tokens, cache_write, cache_read, cost_micro, fallbacks, aborted, truncated) VALUES (?, ?, 1, ?, ?, ?, ?, ?, 0, ?, ?)
        ON CONFLICT (day, model) DO UPDATE SET requests = requests + 1, input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens,
-       cache_write = cache_write + excluded.cache_write, cache_read = cache_read + excluded.cache_read, cost_micro = cost_micro + excluded.cost_micro, aborted = aborted + excluded.aborted`,
+       cache_write = cache_write + excluded.cache_write, cache_read = cache_read + excluded.cache_read, cost_micro = cost_micro + excluded.cost_micro, aborted = aborted + excluded.aborted, truncated = truncated + excluded.truncated`,
     )
-    .bind(dayKey(now), model, u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens, cost, flags.aborted ? 1 : 0)
+    .bind(dayKey(now), model, u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens, cost, flags.aborted ? 1 : 0, flags.truncated ? 1 : 0)
     .run();
   if (flags.fallback) await noteFallback(db, now);
   return cost;
 }
 
-export type ModelSpend = { model: string; requests: number; usd: number; perRequestUsd: number; todayUsd: number; fallbacks: number; aborted: number };
+export type ModelSpend = { model: string; requests: number; usd: number; perRequestUsd: number; todayUsd: number; fallbacks: number; aborted: number; truncated: number };
 export async function modelSpend(db: D1Database, now: number): Promise<ModelSpend[]> {
-  const rows = (await db.prepare("SELECT model, sum(requests) AS requests, sum(cost_micro) AS cost, sum(fallbacks) AS fb, sum(aborted) AS ab, sum(CASE WHEN day = ? THEN cost_micro ELSE 0 END) AS today FROM ai_admin_usage_model_daily WHERE day LIKE ? GROUP BY model ORDER BY cost DESC").bind(dayKey(now), `${monthKey(now)}%`).all<{ model: string; requests: number; cost: number; fb: number; ab: number; today: number }>()).results;
-  return rows.map((r) => ({ model: r.model, requests: r.requests, usd: r.cost / 1e6, perRequestUsd: r.requests ? r.cost / r.requests / 1e6 : 0, todayUsd: r.today / 1e6, fallbacks: r.fb, aborted: r.ab }));
+  const rows = (await db.prepare("SELECT model, sum(requests) AS requests, sum(cost_micro) AS cost, sum(fallbacks) AS fb, sum(aborted) AS ab, sum(truncated) AS tr, sum(CASE WHEN day = ? THEN cost_micro ELSE 0 END) AS today FROM ai_admin_usage_model_daily WHERE day LIKE ? GROUP BY model ORDER BY cost DESC").bind(dayKey(now), `${monthKey(now)}%`).all<{ model: string; requests: number; cost: number; fb: number; ab: number; tr: number; today: number }>()).results;
+  return rows.map((r) => ({ model: r.model, requests: r.requests, usd: r.cost / 1e6, perRequestUsd: r.requests ? r.cost / r.requests / 1e6 : 0, todayUsd: r.today / 1e6, fallbacks: r.fb, aborted: r.ab, truncated: r.tr }));
 }
 /** ตกกลับ Haiku เพราะโมเดลโหมดเสียงเกินเพดานรายวัน → บันทึก (นับในแถวของ Haiku วันนี้) */
 async function noteFallback(db: D1Database, now: number) {
@@ -461,6 +470,7 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
   }
   // ถามว่า "ตอบช้า/slow answer" = ยาว + ส่งทีละชิ้นช้า ๆ (E2E พูดแทรก) · ตัดสตรีมเมื่อ signal ถูก abort
   const slow = /ตอบช้า|slow answer/i.test(q);
+  const cutoff = /ตอบยาวมาก|too long answer/i.test(q); // จำลองชนเพดาน token (stop_reason=max_tokens)
   if (slow) out = out.replace(/(<say>[\s\S]*?<\/say>)?([\s\S]*)$/, (_m, say: string | undefined, rest: string) => `${say ?? ""}${rest} ${"ข้อมูลเพิ่มเติมจำลองสำหรับทดสอบการพูดแทรก ".repeat(120)}`);
   let sent = "";
   for (const part of out.match(slow ? /.{1,24}/gsu : /.{1,8}/gsu) ?? []) {
@@ -470,10 +480,10 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
     if (slow) await new Promise((r) => setTimeout(r, 40));
   }
   const usage: Usage = { input_tokens: 180 + (att ? 1600 : 0), output_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 1100, web_search_requests: searches };
-  return { text: out, usage, stop: "end_turn", sources, searchError: null as string | null, aborted: undefined as true | undefined };
+  return { text: out, usage, stop: cutoff ? "max_tokens" : "end_turn", sources, searchError: null as string | null, aborted: undefined as true | undefined };
 }
 
-export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "say"; text: string } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
+export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "say"; text: string } | { t: "cutoff"; note: string } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
 
 /**
  * ถามแอดมิน AI — ส่ง event ทีละชิ้นผ่าน emit (router แปลงเป็น SSE)
@@ -604,7 +614,7 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     emit({ t: "emotion", emotion: s.emotion });
     if (s.text) sayStream.push(s.text);
   };
-  let out: { text: string; usage: Usage; sources: Source[]; searchError: string | null; aborted?: boolean };
+  let out: { text: string; usage: Usage; stop?: string | null; sources: Source[]; searchError: string | null; aborted?: boolean };
   try {
     out = cfg.mock ? await mockBrain(req.body as never, onText, onSearch, signal) : await streamBrain(ctx.env.ANTHROPIC_API_KEY!, req.body, onText, fetch, onSearch, signal);
   } catch (e) {
@@ -628,7 +638,9 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     return;
   }
   sayStream.end();
-  const cost = await recordUsage(ctx.db, ctx.now(), out.usage, pick.model, { fallback: pick.fellBack });
+  // #kool-voice-short2: ชนเพดาน token (stop_reason = max_tokens) = คำตอบถูกตัดกลางคัน → นับสถิติ + บอกผู้ใช้ว่ายังมีต่อ (ไม่ต่อเองอัตโนมัติ = ไม่เพิ่มต้นทุน)
+  const cut = out.stop === "max_tokens";
+  const cost = await recordUsage(ctx.db, ctx.now(), out.usage, pick.model, { fallback: pick.fellBack, truncated: cut });
   if (claimed) await recordMediaCost(ctx.db, monthKey(ctx.now()), claimed.row, cost);
   await dropFrame();
   await countSearches(ctx, uid, out.usage.web_search_requests ?? 0);
@@ -642,7 +654,12 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   const body = src.length && !src.some((x) => rawBody.includes(x.url)) ? `${rawBody}\n\n${src.map((x) => `🔗 ${x.title} — ${x.url}`).join("\n")}` : rawBody;
   const g = guardAnswer(body);
   if (!g.ok) return finish(canned("nomatch", lang), { emotion: "sorry", source: "guard", handoff: "unknown" });
-  const masked = maskProfanity(g.text, (await loadSafetyLists(ctx.db, ctx.now())).words).text;
+  let masked = maskProfanity(g.text, (await loadSafetyLists(ctx.db, ctx.now())).words).text;
+  if (cut && masked) {
+    const note = canned("cutoff", lang);
+    emit({ t: "cutoff", note });
+    masked = `${masked}\n\n… ${note}`;
+  }
   if (g.handoff) return finish(masked || canned("nomatch", lang), { emotion, source: "llm", handoff: "nomatch" });
   return finish(masked, { emotion, source: (out.usage.web_search_requests ?? 0) > 0 ? "search" : "llm", kb_id: req.kbUsed[0]?.id ?? null });
 }

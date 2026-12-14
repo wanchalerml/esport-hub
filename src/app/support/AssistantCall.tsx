@@ -90,9 +90,10 @@ export function AssistantCall(props: {
   const [speakMode, setSpeakMode] = useState<"short" | "full">("short");
   // #kool-voice-short J: วิธีรับเสียง auto (ค่าเริ่ม) | ptt กดค้างแล้วพูด · จำต่อผู้ใช้
   const [inputMode, setInputMode] = useState<"auto" | "ptt">("auto");
+  const [captionOn, setCaptionOn] = useState(true); // #kool-voice-short2 2: คำบรรยายสด (ตั้งค่าผู้ช่วย · ค่าเริ่ม เปิด)
   useEffect(() => {
-    void api<{ speak?: "short" | "full"; input?: "auto" | "ptt" }>("/chat/api/assistant")
-      .then((a) => (a.speak && setSpeakMode(a.speak), a.input && setInputMode(a.input)))
+    void api<{ speak?: "short" | "full"; input?: "auto" | "ptt"; caption?: boolean }>("/chat/api/assistant")
+      .then((a) => (a.speak && setSpeakMode(a.speak), a.input && setInputMode(a.input), typeof a.caption === "boolean" && setCaptionOn(a.caption)))
       .catch(() => {});
   }, []);
   const fillers = [u.sup.voice.filler1, u.sup.voice.filler2, u.sup.voice.filler3];
@@ -204,7 +205,7 @@ export function AssistantCall(props: {
   const errText = err ? (u.sup.media.errors[err as keyof typeof u.sup.media.errors] ?? u.sup.voice.errors[err as keyof typeof u.sup.voice.errors] ?? u.sup.media.errors.media_failed) : null;
 
   return (
-    <div className="asst-call" role="dialog" aria-modal="true" aria-label={`${c.start} · ${name}`} data-testid="asst-call-screen" data-phase={voice.phase} data-camera={cam ? "on" : "off"} data-input={inputMode} data-filler={voice.filler ?? undefined}>
+    <div className="asst-call" role="dialog" aria-modal="true" aria-label={`${c.start} · ${name}`} data-testid="asst-call-screen" data-phase={voice.phase} data-camera={cam ? "on" : "off"} data-input={inputMode} data-filler={voice.filler ?? undefined} data-echo={voice.echo}>
       <div className="asst-call-top">
         <strong>{name}</strong>
         {mins !== null && <span className="badge" data-testid="call-left">{c.left.replace("{m}", String(mins))}</span>}
@@ -213,6 +214,17 @@ export function AssistantCall(props: {
       <div className="asst-call-robot">
         <RobotFace mode={eye} gesture={gesture} height={300} label={name} level={voice.phase === "speaking" ? voice.level : undefined} />
       </div>
+      {/* #kool-voice-short2 2: คำบรรยายสด = ข้อความที่กำลังพูด (ใช้ <say>/ท่อนที่พูดอยู่ ไม่เรียก AI เพิ่ม) */}
+      {captionOn && voice.caption && voice.phase === "speaking" && (
+        <p className="asst-caption" data-testid="call-caption" aria-label={u.sup.voice.captionLabel}>
+          {voice.caption}
+        </p>
+      )}
+      {voice.echo === "off" && (
+        <p className="asst-ptt-hint" data-testid="call-echo-off" role="status">
+          {u.sup.voice.echoOff}
+        </p>
+      )}
       {/* #voice-ai-transcript-preview: คำที่ถอดได้ (สั้น ๆ ก่อนส่ง AI) · พูดใหม่ = ทิ้ง ไม่ส่ง · แตะคำ = ส่งเลย · ค้างไว้ระหว่าง AI คิด/ตอบ */}
       {voice.heard && (
         <div className="asst-heard" data-testid="call-heard" data-phase={voice.phase} aria-live="polite">

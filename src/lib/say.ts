@@ -167,8 +167,8 @@ export class BargeDetector {
   private since = 0;
   private last = 0;
   /** ป้อนระดับเสียงทุกเฟรม → true เมื่อครบเงื่อนไขแทรก */
-  feed(rms: number, now: number, aiSpeaking: boolean): boolean {
-    const loud = rms >= (aiSpeaking ? BARGE_RMS_SPEAKING : BARGE_RMS_IDLE);
+  feed(rms: number, now: number, aiSpeaking: boolean, speakingRms: number = BARGE_RMS_SPEAKING): boolean {
+    const loud = rms >= (aiSpeaking ? speakingRms : BARGE_RMS_IDLE);
     if (loud) {
       if (!this.since || now - this.last > BARGE_GAP_MS) this.since = now;
       this.last = now;
@@ -215,4 +215,99 @@ export function pttVerdict(heldMs: number, cancelled: boolean): "send" | "short"
 /** #kool-voice-short I: เลือกประโยคคั่นตอนค้นเว็บ 1 ใน n แบบ (rnd 0..1) */
 export function pickFiller<T>(list: readonly T[], rnd: number): T {
   return list[Math.min(list.length - 1, Math.max(0, Math.floor(rnd * list.length)))];
+}
+
+// ───────── #kool-voice-short2 3: สอบเทียบเสียงสะท้อนต่อเครื่อง (ฟังก์ชันล้วน · ในเครื่องเท่านั้น ไม่เก็บเสียง) ─────────
+/** วัดเสียงลำโพงตัวเองที่หลุดเข้าไมค์ระหว่าง AI พูด ~2 วิแรก แล้วตั้งเกณฑ์พูดแทรกตอน AI พูดให้สูงกว่าเสียงสะท้อน */
+export const CAL_MS = 2000;
+export const CAL_MIN_FRAMES = 20;
+/** เสียงสะท้อนเบากว่านี้ (p90) = หูฟัง/ไม่มีเสียงสะท้อน → ใช้เกณฑ์เดิม */
+export const CAL_QUIET_RMS = 0.02;
+/** เกณฑ์ที่คำนวณได้เกินนี้ = สะท้อนแรงเกินแยกเสียงผู้ใช้ไม่ได้ → ปิดการแทรกด้วยเสียงตอน AI พูด (เหลือปุ่มหยุด/กดค้างแล้วพูด) */
+export const BARGE_RMS_MAX = 0.45;
+export type EchoState = "pending" | "default" | "raised" | "off";
+export class EchoCalibrator {
+  state: EchoState = "pending";
+  /** เกณฑ์พูดแทรกตอน AI พูด (ไม่ต่ำกว่าค่าเดิมเสมอ) */
+  speaking = BARGE_RMS_SPEAKING;
+  private vals: number[] = [];
+  private acc = 0;
+  private last = 0;
+  /** ป้อนระดับเสียงเฉพาะเฟรมที่ AI กำลังพูด · ครบ CAL_MS สะสม = สรุปผล */
+  feed(rms: number, now: number) {
+    if (this.state !== "pending") return;
+    if (this.last && now - this.last <= 100) this.acc += now - this.last;
+    this.last = now;
+    this.vals.push(rms);
+    if (this.acc >= CAL_MS) this.finish();
+  }
+  /** AI หยุดพูด (จังหวะเว้น) — ไม่นับเวลาช่วงเงียบเป็นการวัด */
+  gap() {
+    this.last = 0;
+  }
+  private finish() {
+    const v = [...this.vals].sort((a, b) => a - b);
+    const p90 = v.length >= CAL_MIN_FRAMES ? v[Math.floor(0.9 * (v.length - 1))] : 0;
+    const thr = p90 * 2 + 0.02;
+    if (p90 < CAL_QUIET_RMS || thr <= BARGE_RMS_SPEAKING) this.state = "default";
+    else if (thr > BARGE_RMS_MAX) this.state = "off";
+    else {
+      this.state = "raised";
+      this.speaking = thr;
+    }
+    this.vals = [];
+  }
+  reset() {
+    this.state = "pending";
+    this.speaking = BARGE_RMS_SPEAKING;
+    this.vals = [];
+    this.acc = 0;
+    this.last = 0;
+  }
+}
+
+// ───────── #kool-voice-short2 1: ตัดความเงียบหัวคลิปพูดแทรก ก่อนถอดเสียง ─────────
+/** คลิปพูดแทรกเริ่มอัดตั้งแต่ AI ยังพูด (ได้ยินเสียงสะท้อน/เงียบนำหน้า) → ตัดส่วนก่อนผู้ใช้เริ่มพูดออก เหลือเผื่อหัวคำ */
+export const TRIM_PAD_MS = 300;
+/** ตัดน้อยกว่านี้ไม่คุ้ม (ไม่ถอดรหัสซ้ำ) */
+export const TRIM_MIN_MS = 300;
+/** triggerMs = เวลา (นับจากเริ่มอัด) ที่ตรวจพบว่าพูดแทรกครบ BARGE_HOLD_MS → ตัดกี่ ms จากหัวคลิป (0 = ไม่ตัด) */
+export function leadTrimMs(triggerMs: number): number {
+  const cut = Math.max(0, triggerMs - BARGE_HOLD_MS - TRIM_PAD_MS);
+  return cut < TRIM_MIN_MS ? 0 : Math.round(cut);
+}
+/** ลดอัตราสุ่มเป็น 16 kHz (เฉลี่ยกลุ่มตัวอย่าง) */
+export function downsample(pcm: Float32Array, from: number, to = 16000): Float32Array {
+  if (from <= to) return pcm;
+  const r = from / to;
+  const n = Math.floor(pcm.length / r);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * r);
+    const b = Math.max(a + 1, Math.floor((i + 1) * r));
+    let s = 0;
+    for (let j = a; j < b && j < pcm.length; j++) s += pcm[j];
+    out[i] = s / (b - a);
+  }
+  return out;
+}
+/** WAV 16-bit mono (ส่งให้ Whisper ได้ · ไม่ต้องบีบอัดซ้ำ) */
+export function encodeWav(pcm: Float32Array, rate = 16000): Uint8Array {
+  const out = new Uint8Array(44 + pcm.length * 2);
+  const v = new DataView(out.buffer);
+  const w = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF");
+  v.setUint32(4, 36 + pcm.length * 2, true);
+  w(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  w(36, "data");
+  v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, pcm[i])) * 32767), true);
+  return out;
 }

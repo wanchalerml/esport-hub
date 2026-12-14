@@ -525,6 +525,7 @@ on("GET", "/m/s/:file", async (_st, req, p, env) => {
 });
 // ผู้ช่วย AI (#esport-ai-assistant): ชื่อ · ความจำ (เจ้าของเท่านั้น)
 on("GET", "/api/assistant", async (st) => json(await Assistant.myAssistant(st.ctx)));
+on("PUT", "/api/assistant/voice-caption", async (st, req) => json(await Assistant.setVoiceCaption(st.ctx, (await body<{ on: boolean }>(req)).on)));
 on("PUT", "/api/assistant/voice-input", async (st, req) => json(await Assistant.setVoiceInput(st.ctx, (await body<{ mode: string }>(req)).mode)));
 on("PUT", "/api/assistant/voice-speak", async (st, req) => json(await Assistant.setSpeakMode(st.ctx, (await body<{ mode: string }>(req)).mode)));
 on("PUT", "/api/assistant/name", async (st, req) => json(await Assistant.setAssistantName(st.ctx, (await body<{ name: string | null }>(req)).name)));
