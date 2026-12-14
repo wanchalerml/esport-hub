@@ -9,6 +9,7 @@ import { createSession } from "../src/server/auth/session";
 import { makeCtx } from "../src/server/ctx";
 import type { Env } from "../src/server/env";
 import { LAO_SCRIPT } from "../src/server/stt-lab/lao-script";
+import { TH_SCRIPT } from "../src/server/stt-lab/th-script";
 import * as L from "../src/server/services/stt-lab";
 import { utcDay } from "../src/server/usage";
 import { birthForAge, ctxOf, mkUser } from "./helpers";
@@ -145,5 +146,37 @@ describe("หน้าอัดเสียงลาว (ลิงก์เช�
     await env.DB.prepare("UPDATE stt_lab_drafts SET created_at = 1 WHERE id = ?").bind(d.draft_id).run();
     expect(await L.purgeLabDrafts(makeCtx(env as Env, null))).toBeGreaterThanOrEqual(1);
     expect(await env.DB.prepare("SELECT id FROM stt_lab_drafts WHERE id = ?").bind(d.draft_id).first()).toBeNull();
+  });
+});
+
+describe("หน้าอัดเสียงไทย (#kool-voice-short · ชุดวัดผู้ช่วยเสียง)", () => {
+  it("สคริปต์ 40 ประโยค: msg 20 + cmd 20 · id ไม่ซ้ำ · มีอักษรไทยทุกข้อ", () => {
+    expect(TH_SCRIPT).toHaveLength(40);
+    expect(new Set(TH_SCRIPT.map((l) => l.id)).size).toBe(40);
+    expect(TH_SCRIPT.filter((l) => l.cat === "msg")).toHaveLength(20);
+    expect(TH_SCRIPT.filter((l) => l.cat === "cmd")).toHaveLength(20);
+    for (const l of TH_SCRIPT) expect(l.ref, l.id).toMatch(/[ก-๛]/);
+  });
+  it("ลิงก์ lang=th ได้สคริปต์ไทย · ลิงก์เดิม/ไม่ระบุ = ลาว · สคริปต์ข้ามภาษาไม่ได้ · ถอดด้วย lang ของลิงก์", async () => {
+    await reset();
+    const admin = await mkUser({ admin: true });
+    const mk = async (lang?: string) => {
+      const r = (await (await call(admin, "/api/admin/voice-lab/invites", "POST", { label: "ผู้อ่านไทย", lang })).json()) as { lang: string; path: string };
+      return { lang: r.lang, token: r.path.split("/").pop()! };
+    };
+    const th = await mk("th");
+    const def = await mk();
+    const bad = await mk("xx");
+    expect([th.lang, def.lang, bad.lang]).toEqual(["th", "lo", "lo"]);
+    const u = await reader();
+    const st = (await (await call(u, `/api/voice-lab/${th.token}`, "GET")).json()) as { lang: string; items: { id: string; cat: string }[] };
+    expect(st.lang).toBe("th");
+    expect(st.items.map((i) => i.id)).toEqual(TH_SCRIPT.map((l) => l.id));
+    expect(((await (await call(u, `/api/voice-lab/${def.token}`, "GET")).json()) as { lang: string }).lang).toBe("lo");
+    await call(u, "/api/stt-pairs/consent", "PUT", { on: true, consent_version: STT_PAIR_CONSENT_VERSION });
+    expect((await take(u, th.token, LAO_SCRIPT[0].id)).status).toBe(422); // สคริปต์ลาวในลิงก์ไทย
+    expect((await take(u, def.token, TH_SCRIPT[0].id)).status).toBe(422); // สคริปต์ไทยในลิงก์ลาว
+    const r = await take(u, th.token, TH_SCRIPT[0].id);
+    expect(r.status).toBe(200);
   });
 });

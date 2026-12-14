@@ -485,12 +485,15 @@ on("POST", "/api/support/human", async (st, req) => json(await Support.requestHu
 on("PUT", "/api/support/messages/:id/rating", async (st, req, p) => json(await Support.rateMessage(st.ctx, p.id, Number((await body<{ rating: number }>(req)).rating))));
 /** ถาม: ตอบเป็น SSE (ข้อความไหลทีละชิ้น) · error ก่อนเริ่ม = event error */
 on("POST", "/api/support/ask", async (st, req) => {
-  const input = await body<{ text?: string; lang?: string }>(req);
+  const input = await body<{ text?: string; lang?: string; media?: string | null; voice?: boolean }>(req);
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const w = writable.getWriter();
   const enc = new TextEncoder();
-  const emit = (e: Support.AskEvent) => void w.write(enc.encode(`data: ${JSON.stringify(e)}\n\n`)).catch(() => {});
-  const run = Support.askSupport(st.ctx, input, emit)
+  // ผู้ใช้พูดแทรก/ปิดการเชื่อมต่อ = ตัดสตรีม Claude ทันที (#kool-voice-short F) · เขียนไม่ได้ = ปลายทางหายไปแล้ว
+  const stop = new AbortController();
+  req.signal?.addEventListener("abort", () => stop.abort());
+  const emit = (e: Support.AskEvent) => void w.write(enc.encode(`data: ${JSON.stringify(e)}\n\n`)).catch(() => stop.abort());
+  const run = Support.askSupport(st.ctx, input, emit, stop.signal)
     .catch((e: unknown) => emit({ t: "error", code: e instanceof AppError ? e.code : "server_error" }))
     .finally(() => void w.close().catch(() => {}));
   void run;
@@ -522,6 +525,9 @@ on("GET", "/m/s/:file", async (_st, req, p, env) => {
 });
 // ผู้ช่วย AI (#esport-ai-assistant): ชื่อ · ความจำ (เจ้าของเท่านั้น)
 on("GET", "/api/assistant", async (st) => json(await Assistant.myAssistant(st.ctx)));
+on("PUT", "/api/assistant/voice-caption", async (st, req) => json(await Assistant.setVoiceCaption(st.ctx, (await body<{ on: boolean }>(req)).on)));
+on("PUT", "/api/assistant/voice-input", async (st, req) => json(await Assistant.setVoiceInput(st.ctx, (await body<{ mode: string }>(req)).mode)));
+on("PUT", "/api/assistant/voice-speak", async (st, req) => json(await Assistant.setSpeakMode(st.ctx, (await body<{ mode: string }>(req)).mode)));
 on("PUT", "/api/assistant/name", async (st, req) => json(await Assistant.setAssistantName(st.ctx, (await body<{ name: string | null }>(req)).name)));
 on("PUT", "/api/assistant/memory", async (st, req) => {
   const b = await body<{ on: boolean; consent?: boolean }>(req);

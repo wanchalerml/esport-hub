@@ -7,16 +7,35 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
-import { csrfToken } from "@/lib/api";
+import { api, csrfToken } from "@/lib/api";
 import { emotionEye, emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
 import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
 import { HEARD_MS, useVoiceChat } from "./useVoiceChat";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { startOutput } from "@/lib/audio-output";
-import { grabFrame, uploadMedia, type Uploaded } from "./media";
+import { grabFrame, uploadMedia, type AskVoice, type Uploaded } from "./media";
 
 const TICK_MS = 15_000;
+const URL_RE = /(https?:\/\/[^\s<>"')]+|\/[a-z][\w\-./#?=&%]*)/gi;
+
+/** ข้อความที่ลิงก์กดได้ (http/https เปิดแท็บใหม่ · พาธในแอปไปในแอป) — ไม่ใช้ HTML ดิบ */
+function LinkedText({ text }: { text: string }) {
+  const parts = text.split(URL_RE);
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 0 ? (
+          p
+        ) : /^https?:/i.test(p) ? (
+          <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p}</a>
+        ) : (
+          <a key={i} href={`/chat${p}`}>{p}</a>
+        ),
+      )}
+    </>
+  );
+}
 
 async function post<T>(path: string, body?: unknown): Promise<{ ok: boolean; data: T & { error?: string } }> {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: body ? JSON.stringify(body) : undefined }).catch(() => null);
@@ -29,7 +48,7 @@ export function AssistantCall(props: {
   name: string;
   cameraToAi: boolean;
   ensureNotice: () => Promise<boolean>;
-  ask: (q: string, att?: Uploaded | null) => Promise<string | null>;
+  ask: (q: string, att?: Uploaded | null, voice?: AskVoice) => Promise<string | null>;
   onEnd: () => void;
   beforeStart?: () => void;
   state: "idle" | "typing" | "waiting" | "streaming" | "error";
@@ -52,7 +71,7 @@ export function AssistantCall(props: {
 
   /** คำถามจากเสียง: กล้องเปิด + ส่งได้ → แนบภาพนิ่ง 1 เฟรมของตอนนี้ */
   const ask = useCallback(
-    async (q: string) => {
+    async (q: string, voice: AskVoice) => {
       let att: Uploaded | null = null;
       const v = video.current;
       if (camRef.current && cameraToAi && v && v.readyState >= 2) {
@@ -63,11 +82,36 @@ export function AssistantCall(props: {
           setErr(x instanceof Error ? x.message : "media_failed"); // ถึงเพดานภาพ/ผิดพลาด = ถามด้วยเสียงอย่างเดียว
         }
       }
-      return askRef.current(q, att);
+      return askRef.current(q, att, voice);
     },
     [cameraToAi],
   );
-  const voice = useVoiceChat({ lang: locale, ask, onError: (code) => setErr(code) });
+  // #kool-voice-short H: โหมดเสียงพูด สั้น (ค่าเริ่ม) / เต็มเสมอ · จำต่อผู้ใช้ (ตั้งค่าผู้ช่วย) · สลับได้ในหน้านี้
+  const [speakMode, setSpeakMode] = useState<"short" | "full">("short");
+  // #kool-voice-short J: วิธีรับเสียง auto (ค่าเริ่ม) | ptt กดค้างแล้วพูด · จำต่อผู้ใช้
+  const [inputMode, setInputMode] = useState<"auto" | "ptt">("auto");
+  const [captionOn, setCaptionOn] = useState(true); // #kool-voice-short2 2: คำบรรยายสด (ตั้งค่าผู้ช่วย · ค่าเริ่ม เปิด)
+  useEffect(() => {
+    void api<{ speak?: "short" | "full"; input?: "auto" | "ptt"; caption?: boolean }>("/chat/api/assistant")
+      .then((a) => (a.speak && setSpeakMode(a.speak), a.input && setInputMode(a.input), typeof a.caption === "boolean" && setCaptionOn(a.caption)))
+      .catch(() => {});
+  }, []);
+  const fillers = [u.sup.voice.filler1, u.sup.voice.filler2, u.sup.voice.filler3];
+  const voice = useVoiceChat({ lang: locale, speakMode, inputMode, fillers, ask, onError: (code) => setErr(code) });
+  async function chooseInput(m: "auto" | "ptt") {
+    setInputMode(m);
+    await api("/chat/api/assistant/voice-input", { method: "PUT", body: JSON.stringify({ mode: m }) }).catch(() => {});
+  }
+  // J: ปุ่มกดค้างแล้วพูด — เมาส์/สัมผัส (pointer) + Space · เลื่อนนิ้วออกนอกปุ่ม/เสียโฟกัส = ยกเลิก
+  const [outside, setOutside] = useState(false);
+  const isOut = (e: React.PointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  async function chooseMode(m: "short" | "full") {
+    setSpeakMode(m);
+    await api("/chat/api/assistant/voice-speak", { method: "PUT", body: JSON.stringify({ mode: m }) }).catch(() => {});
+  }
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
 
@@ -161,7 +205,7 @@ export function AssistantCall(props: {
   const errText = err ? (u.sup.media.errors[err as keyof typeof u.sup.media.errors] ?? u.sup.voice.errors[err as keyof typeof u.sup.voice.errors] ?? u.sup.media.errors.media_failed) : null;
 
   return (
-    <div className="asst-call" role="dialog" aria-modal="true" aria-label={`${c.start} · ${name}`} data-testid="asst-call-screen" data-phase={voice.phase} data-camera={cam ? "on" : "off"}>
+    <div className="asst-call" role="dialog" aria-modal="true" aria-label={`${c.start} · ${name}`} data-testid="asst-call-screen" data-phase={voice.phase} data-camera={cam ? "on" : "off"} data-input={inputMode} data-filler={voice.filler ?? undefined} data-echo={voice.echo}>
       <div className="asst-call-top">
         <strong>{name}</strong>
         {mins !== null && <span className="badge" data-testid="call-left">{c.left.replace("{m}", String(mins))}</span>}
@@ -170,6 +214,17 @@ export function AssistantCall(props: {
       <div className="asst-call-robot">
         <RobotFace mode={eye} gesture={gesture} height={300} label={name} level={voice.phase === "speaking" ? voice.level : undefined} />
       </div>
+      {/* #kool-voice-short2 2: คำบรรยายสด = ข้อความที่กำลังพูด (ใช้ <say>/ท่อนที่พูดอยู่ ไม่เรียก AI เพิ่ม) */}
+      {captionOn && voice.caption && voice.phase === "speaking" && (
+        <p className="asst-caption" data-testid="call-caption" aria-label={u.sup.voice.captionLabel}>
+          {voice.caption}
+        </p>
+      )}
+      {voice.echo === "off" && (
+        <p className="asst-ptt-hint" data-testid="call-echo-off" role="status">
+          {u.sup.voice.echoOff}
+        </p>
+      )}
       {/* #voice-ai-transcript-preview: คำที่ถอดได้ (สั้น ๆ ก่อนส่ง AI) · พูดใหม่ = ทิ้ง ไม่ส่ง · แตะคำ = ส่งเลย · ค้างไว้ระหว่าง AI คิด/ตอบ */}
       {voice.heard && (
         <div className="asst-heard" data-testid="call-heard" data-phase={voice.phase} aria-live="polite">
@@ -188,6 +243,73 @@ export function AssistantCall(props: {
               </button>
             </>
           )}
+        </div>
+      )}
+      {/* #kool-voice-short D: ชุดคำตอบเต็มระหว่างพูดใจความ (ลิงก์กดได้ · เลื่อนได้) */}
+      {voice.full && (
+        <section className="asst-full" data-testid="call-full" aria-label={u.sup.voice.fullCard} tabIndex={0}>
+          <LinkedText text={voice.full} />
+        </section>
+      )}
+      {voice.active && (
+        <div className="asst-call-actions">
+          {(voice.phase === "thinking" || voice.phase === "speaking") && (
+            <button type="button" className="btn btn-sm" onClick={voice.interrupt} data-testid="call-stop-speak">{u.sup.voice.stopSpeak}</button>
+          )}
+          {voice.full && (
+            <button type="button" className="btn btn-sm" onClick={voice.readFull} data-testid="call-read-full">{u.sup.voice.readFull}</button>
+          )}
+          <span className="asst-mode" role="group" aria-label={u.asst.inputMode}>
+            <button type="button" className="btn btn-sm" aria-pressed={inputMode === "auto"} onClick={() => void chooseInput("auto")} data-testid="call-input-auto">{u.sup.voice.inputAuto}</button>
+            <button type="button" className="btn btn-sm" aria-pressed={inputMode === "ptt"} onClick={() => void chooseInput("ptt")} data-testid="call-input-ptt">{u.sup.voice.inputPtt}</button>
+          </span>
+          <span className="asst-mode" role="group" aria-label={u.asst.speakMode}>
+            <button type="button" className="btn btn-sm" aria-pressed={speakMode === "short"} onClick={() => void chooseMode("short")} data-testid="call-mode-short">{u.sup.voice.modeShort}</button>
+            <button type="button" className="btn btn-sm" aria-pressed={speakMode === "full"} onClick={() => void chooseMode("full")} data-testid="call-mode-full">{u.sup.voice.modeFull}</button>
+          </span>
+        </div>
+      )}
+      {voice.active && inputMode === "ptt" && (
+        <div className="asst-ptt-wrap">
+          <button
+            type="button"
+            className="asst-ptt"
+            data-testid="call-ptt"
+            data-holding={voice.holding || undefined}
+            data-outside={(voice.holding && outside) || undefined}
+            disabled={voice.phase === "transcribing"}
+            aria-pressed={voice.holding}
+            onContextMenu={(e) => e.preventDefault()}
+            onPointerDown={(e) => {
+              if (e.button > 0) return;
+              e.preventDefault();
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              setOutside(false);
+              voice.pttPress();
+            }}
+            onPointerMove={(e) => voice.holding && setOutside(isOut(e))}
+            onPointerUp={(e) => {
+              voice.pttRelease(isOut(e));
+              setOutside(false);
+            }}
+            onPointerCancel={() => (voice.pttRelease(true), setOutside(false))}
+            onKeyDown={(e) => {
+              if (e.key !== " ") return;
+              e.preventDefault();
+              if (!e.repeat) voice.pttPress();
+            }}
+            onKeyUp={(e) => {
+              if (e.key !== " ") return;
+              e.preventDefault();
+              voice.pttRelease(false);
+            }}
+            onBlur={() => voice.pttRelease(true)}
+          >
+            <Icon name="mic" size={22} /> {voice.holding ? (outside ? u.sup.voice.releaseToCancel : u.sup.voice.releaseToSend) : u.sup.voice.holdToTalk}
+          </button>
+          <p className="asst-ptt-hint" data-testid="call-ptt-hint" role="status">
+            {voice.hint === "short" ? u.sup.voice.pttTooShort : voice.holding ? u.sup.voice.slideCancel : u.sup.voice.ptt}
+          </p>
         </div>
       )}
       <video ref={video} className="asst-call-self" playsInline muted hidden={!cam} aria-label={c.self} data-testid="call-self" style={{ transform: facing === "user" ? "scaleX(-1)" : undefined }} />

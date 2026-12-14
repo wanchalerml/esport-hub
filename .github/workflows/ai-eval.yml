@@ -6,6 +6,21 @@ on:
   schedule:
     - cron: "17 2 * * 1" # จันทร์ 09:17 เวลาไทย
   workflow_dispatch:
+    inputs:
+      model:
+        description: "โมเดลที่ทดสอบ (#kool-voice-short E: เทียบ Haiku กับ Sonnet · ว่าง = Haiku)"
+        type: choice
+        options: [claude-haiku-5-5, claude-sonnet-5-5]
+        default: claude-haiku-5-5
+      set:
+        description: "ชุดข้อ: all หรือ voice (เฉพาะถอดเสียง/โหมดเสียง ≈ 30 ข้อ)"
+        type: choice
+        options: [all, voice]
+        default: all
+      compare:
+        description: "เทียบก่อน/หลังแก้ (main เทียบกับกิ่งนี้) + Haiku/Sonnet ในรอบเดียว · เพดานรวม ≈ $0.35 (≤ $0.50 ที่ Kelvin อนุมัติ) · ทำตารางสรุป"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -20,9 +35,29 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: รันชุดทดสอบ
+        if: ${{ !inputs.compare }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_MODEL: ${{ inputs.model }}
+          EVAL_SET: ${{ inputs.set }}
         run: node --experimental-strip-types scripts/ai-eval.mjs
+      # #kool-voice-short2: เทียบก่อน/หลังแก้ในรอบเดียว — before = main (สคริปต์ตัวเดียวกัน ตัวจับเวลา/คิดเงินเดียวกัน) · after = กิ่งนี้ Haiku และ Sonnet
+      # เพดานต่อรัน (สคริปต์หยุดเมื่อเกิน · overshoot ≤ 3 ข้อที่กำลังรัน): before $0.04 + after-Haiku $0.06 + after-Sonnet $0.25 → รวมไม่เกิน ≈ $0.38
+      - name: เทียบก่อน/หลังแก้ (main vs กิ่งนี้) + Haiku/Sonnet
+        if: ${{ inputs.compare }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          git fetch --depth 1 origin main
+          git worktree add ../before FETCH_HEAD
+          mkdir -p out
+          cp scripts/ai-eval.mjs ../before/scripts/ai-eval.mjs
+          IDS=$(cd ../before && node --experimental-strip-types -e 'import("./eval/cases.ts").then(m=>console.log(m.CASES.map(c=>c.id).join(",")))')
+          (cd ../before && EVAL_ONLY="$IDS" EVAL_MAX_USD=0.04 EVAL_MIN_PASS=0 EVAL_OUT="$GITHUB_WORKSPACE/out/before.json" node --experimental-strip-types scripts/ai-eval.mjs)
+          EVAL_MODEL=claude-haiku-5-5 EVAL_MAX_USD=0.06 EVAL_MIN_PASS=0 EVAL_OUT=out/after-haiku.json node --experimental-strip-types scripts/ai-eval.mjs
+          EVAL_MODEL=claude-sonnet-5-5 EVAL_MAX_USD=0.25 EVAL_MIN_PASS=0 EVAL_OUT=out/after-sonnet.json node --experimental-strip-types scripts/ai-eval.mjs
+          node scripts/ai-eval-compare.mjs out
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: ai-eval-report, path: eval/out, retention-days: 30, if-no-files-found: ignore }
+        with: { name: ai-eval-report, path: "eval/out\nout", retention-days: 30, if-no-files-found: ignore }

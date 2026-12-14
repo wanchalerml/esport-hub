@@ -77,12 +77,13 @@ export function AdminSttPairs({ u, initial }: { u: UI; initial: Data }) {
   );
 }
 
-type Invite = { id: string; label: string; created_at: number; expires_at: number; revoked_at: number | null; uses: number };
+type Invite = { id: string; label: string; created_at: number; expires_at: number; revoked_at: number | null; uses: number; lang: string };
 /** #lao-record-verify: ลิงก์เชิญหน้าอัดลาว (token แสดงครั้งเดียวตอนสร้าง) */
 function LabInvites({ u }: { u: UI }) {
   const [list, setList] = useState<Invite[] | null>(null);
   const [label, setLabel] = useState("");
   const [days, setDays] = useState(14);
+  const [lang, setLang] = useState<"lo" | "th">("lo");
   const [link, setLink] = useState<string | null>(null);
   const load = async () => setList((await api<{ invites: Invite[] }>("/chat/api/admin/voice-lab/invites")).invites);
   useEffect(() => {
@@ -96,7 +97,7 @@ function LabInvites({ u }: { u: UI }) {
         style={{ gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}
         onSubmit={async (e) => {
           e.preventDefault();
-          const r = await api<{ path: string }>("/chat/api/admin/voice-lab/invites", { method: "POST", body: JSON.stringify({ label, days }) });
+          const r = await api<{ path: string }>("/chat/api/admin/voice-lab/invites", { method: "POST", body: JSON.stringify({ label, days, lang }) });
           setLink(`${location.origin}/chat${r.path}`);
           setLabel("");
           await load();
@@ -105,6 +106,13 @@ function LabInvites({ u }: { u: UI }) {
         <label className="stack" style={{ gap: 4 }}>
           <span className="help">{u.labInviteLabel}</span>
           <input value={label} maxLength={60} required onChange={(e) => setLabel(e.target.value)} data-testid="lab-invite-label" />
+        </label>
+        <label className="stack" style={{ gap: 4, width: 80 }}>
+          <span className="help">lang</span>
+          <select value={lang} onChange={(e) => setLang(e.target.value as "lo" | "th")} data-testid="lab-invite-lang">
+            <option value="lo">lo</option>
+            <option value="th">th</option>
+          </select>
         </label>
         <label className="stack" style={{ gap: 4, width: 110 }}>
           <span className="help">{u.labInviteDays}</span>

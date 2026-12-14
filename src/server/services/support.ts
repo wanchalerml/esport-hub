@@ -14,7 +14,8 @@ import { loadSafetyLists, maskProfanity } from "../safety/filter";
 import { assistantContext, forgetFromChat, rememberNotes, splitMemos } from "./assistant";
 import { appGuide } from "../ai/app-guide";
 import { attachmentTag, claimMedia, cleanupMedia, contentBlock, mediaConfig, recordMediaCost, type MediaKind } from "./support-media";
-import { buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
+import { BRAIN_MODEL, voiceModelOf, buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
+import { firstSentences, SayStream, speakable, splitSay } from "@/lib/say";
 
 export const CUT_RATIO = 0.9;
 export const MAX_QUESTION = 1000;
@@ -34,6 +35,9 @@ export function aiConfig(env: Env) {
     searchOn: env.AI_SEARCH_ENABLED === "1",
     searchMonthlyUsd: Math.max(0, Number(env.AI_SEARCH_MONTHLY_USD ?? "10") || 0),
     searchDaily: Math.max(0, Number(env.AI_SEARCH_USER_DAILY ?? "5") || 0),
+    // #kool-voice-short E: โมเดลเฉพาะโหมดเสียง (ค่าเริ่ม Haiku = ไม่เปลี่ยนอะไร) · เพดานค่าใช้จ่ายของโมเดลที่ไม่ใช่ Haiku ต่อวัน (เกิน = ตกกลับ Haiku)
+    voiceModel: voiceModelOf(env.VOICE_BRAIN_MODEL),
+    voiceModelDailyUsd: Math.max(0, Number(env.VOICE_BRAIN_DAILY_USD ?? "1") || 0),
   };
 }
 export const monthKey = (now: number) => new Date(now).toISOString().slice(0, 7);
@@ -65,7 +69,7 @@ export function guardAnswer(text: string): { ok: boolean; text: string; handoff:
 }
 
 // ───────── ข้อความตายตัว (6 ภาษา · ไม่ต้องเรียก AI) ─────────
-type Canned = "handoff" | "self_harm" | "off" | "budget" | "limit" | "nomatch";
+type Canned = "handoff" | "self_harm" | "off" | "budget" | "limit" | "nomatch" | "cutoff";
 const CANNED: Record<Canned, Record<string, string>> = {
   handoff: {
     th: "เรื่องนี้ส่งต่อให้แอดมินจริงแล้ว จะตอบกลับในแชทนี้เร็วที่สุด (แจ้งเตือนเมื่อแอดมินตอบ)",
@@ -114,6 +118,15 @@ const CANNED: Record<Canned, Record<string, string>> = {
     ko: "이건 확실하지 않아서 실제 관리자에게 전달했어요.",
     lo: "ຍັງບໍ່ແນ່ໃຈເລື່ອງນີ້ ເລີຍສົ່ງຕໍ່ໃຫ້ແອັດມິນຊ່ວຍຕອບແລ້ວ",
     vi: "Mình chưa chắc về câu này nên đã chuyển cho quản trị viên thật trả lời.",
+  },
+  // #kool-voice-short2: คำตอบยาวชนเพดาน token แล้วถูกตัด → บอกผู้ใช้ว่ายังมีต่อ (พูด + แชท)
+  cutoff: {
+    th: "ยังมีต่อนะ พูดหรือพิมพ์ว่า \"ต่อ\" ได้เลย",
+    en: "There's more — just say or type \"continue\".",
+    "zh-Hans": "还有后续，说或输入“继续”就可以。",
+    ko: "이어지는 내용이 있어요. \"계속\"이라고 말하거나 입력해 주세요.",
+    lo: "ຍັງມີຕໍ່ ເວົ້າ ຫຼື ພິມວ່າ \"ຕໍ່\" ໄດ້ເລີຍ",
+    vi: "Còn tiếp nữa — bạn hãy nói hoặc gõ \"tiếp\" nhé.",
   },
 };
 const canned = (k: Canned, lang: string) => CANNED[k][lang] ?? CANNED[k].en;
@@ -193,7 +206,7 @@ async function setSetting(ctx: Ctx, key: string, value: string) {
 
 // ───────── thread ─────────
 type ThreadRow = { id: string; user_id: string; status: "ai" | "new" | "open" | "closed"; handoff: string | null; assigned_to: string | null; notice_at: number | null; last_at: number; user_read_at: number; created_at: number };
-type MsgRow = { id: string; thread_id: string; role: "user" | "ai" | "admin" | "system"; author_id: string | null; content: string; emotion: Emotion | null; source: string | null; kb_id: string | null; attachment: string | null; rating: number | null; created_at: number; report_id?: string | null; report_kind?: string | null };
+type MsgRow = { id: string; thread_id: string; role: "user" | "ai" | "admin" | "system"; author_id: string | null; content: string; emotion: Emotion | null; source: string | null; kb_id: string | null; attachment: string | null; rating: number | null; created_at: number; interrupted?: number; report_id?: string | null; report_kind?: string | null };
 export type AttachmentView = { id: string; kind: MediaKind; name: string; pages: number | null; url: string | null };
 function parseAttachment(a: string | null): AttachmentView | null {
   if (!a) return null;
@@ -321,8 +334,8 @@ export async function monthSpend(db: D1Database, now: number): Promise<Spend> {
   const r = await db.prepare("SELECT * FROM ai_admin_usage_monthly WHERE month = ?").bind(monthKey(now)).first<Spend>();
   return { ...ZERO_SPEND, ...(r ?? {}) };
 }
-export async function recordUsage(db: D1Database, now: number, u: Usage) {
-  const cost = costMicroUsd(u); // รวมค่าค้น (web_search_requests × $0.01) แล้ว
+export async function recordUsage(db: D1Database, now: number, u: Usage, model: string = BRAIN_MODEL, flags: { aborted?: boolean; fallback?: boolean; truncated?: boolean } = {}) {
+  const cost = costMicroUsd(u, model); // รวมค่าค้น (web_search_requests × $0.01) แล้ว
   const searches = u.web_search_requests ?? 0;
   await db
     .prepare(
@@ -333,7 +346,39 @@ export async function recordUsage(db: D1Database, now: number, u: Usage) {
     )
     .bind(monthKey(now), u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens, cost, searches, searches * SEARCH_MICRO_USD)
     .run();
+  // แยกตามโมเดลรายวัน (#kool-voice-short E: การ์ด /admin + เพดาน Sonnet ต่อวัน)
+  await db
+    .prepare(
+      `INSERT INTO ai_admin_usage_model_daily (day, model, requests, input_tokens, output_tokens, cache_write, cache_read, cost_micro, fallbacks, aborted, truncated) VALUES (?, ?, 1, ?, ?, ?, ?, ?, 0, ?, ?)
+       ON CONFLICT (day, model) DO UPDATE SET requests = requests + 1, input_tokens = input_tokens + excluded.input_tokens, output_tokens = output_tokens + excluded.output_tokens,
+       cache_write = cache_write + excluded.cache_write, cache_read = cache_read + excluded.cache_read, cost_micro = cost_micro + excluded.cost_micro, aborted = aborted + excluded.aborted, truncated = truncated + excluded.truncated`,
+    )
+    .bind(dayKey(now), model, u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens, cost, flags.aborted ? 1 : 0, flags.truncated ? 1 : 0)
+    .run();
+  if (flags.fallback) await noteFallback(db, now);
   return cost;
+}
+
+export type ModelSpend = { model: string; requests: number; usd: number; perRequestUsd: number; todayUsd: number; fallbacks: number; aborted: number; truncated: number };
+export async function modelSpend(db: D1Database, now: number): Promise<ModelSpend[]> {
+  const rows = (await db.prepare("SELECT model, sum(requests) AS requests, sum(cost_micro) AS cost, sum(fallbacks) AS fb, sum(aborted) AS ab, sum(truncated) AS tr, sum(CASE WHEN day = ? THEN cost_micro ELSE 0 END) AS today FROM ai_admin_usage_model_daily WHERE day LIKE ? GROUP BY model ORDER BY cost DESC").bind(dayKey(now), `${monthKey(now)}%`).all<{ model: string; requests: number; cost: number; fb: number; ab: number; tr: number; today: number }>()).results;
+  return rows.map((r) => ({ model: r.model, requests: r.requests, usd: r.cost / 1e6, perRequestUsd: r.requests ? r.cost / r.requests / 1e6 : 0, todayUsd: r.today / 1e6, fallbacks: r.fb, aborted: r.ab, truncated: r.tr }));
+}
+/** ตกกลับ Haiku เพราะโมเดลโหมดเสียงเกินเพดานรายวัน → บันทึก (นับในแถวของ Haiku วันนี้) */
+async function noteFallback(db: D1Database, now: number) {
+  await db
+    .prepare("INSERT INTO ai_admin_usage_model_daily (day, model, fallbacks) VALUES (?, ?, 1) ON CONFLICT (day, model) DO UPDATE SET fallbacks = fallbacks + 1")
+    .bind(dayKey(now), BRAIN_MODEL)
+    .run();
+}
+/** โมเดลของรอบนี้: โหมดเสียงใช้ VOICE_BRAIN_MODEL ถ้าไม่เกินเพดานค่าใช้จ่ายวันนี้ · แชทตัวอักษรใช้ Haiku เสมอ */
+export async function pickModel(ctx: Ctx, voice: boolean): Promise<{ model: string; fellBack: boolean }> {
+  const want = aiConfig(ctx.env).voiceModel;
+  if (!voice || want === BRAIN_MODEL) return { model: BRAIN_MODEL, fellBack: false };
+  const cap = aiConfig(ctx.env).voiceModelDailyUsd * 1_000_000;
+  const r = await ctx.db.prepare("SELECT cost_micro FROM ai_admin_usage_model_daily WHERE day = ? AND model = ?").bind(dayKey(ctx.now()), want).first<{ cost_micro: number }>();
+  if ((r?.cost_micro ?? 0) >= cap) return { model: BRAIN_MODEL, fellBack: true };
+  return { model: want, fellBack: false };
 }
 
 /** ค้นออนไลน์ได้ไหมรอบนี้: สวิตช์ · เพดานย่อยเดือน · ครั้ง/คน/วัน */
@@ -370,7 +415,7 @@ export async function userHash(env: Env, uid: string): Promise<string> {
  * เรื่องทั่วไป = ตอบเอง · เรื่องแอปที่ไม่มีในคลัง = [HANDOFF] · ข้อมูลสด (อากาศ/ข่าว/ราคา/ผลแข่ง/แพตช์) = ค้น 1 ครั้งถ้ามี tool
  */
 type MockBlock = { type: string; text?: string; source?: { type: string; media_type?: string; data?: string; url?: string } };
-async function mockBrain(body: { messages: { role: string; content: string | MockBlock[] }[]; tools?: unknown[] }, onText: (s: string) => void, onSearch?: () => void) {
+async function mockBrain(body: { messages: { role: string; content: string | MockBlock[] }[]; tools?: unknown[] }, onText: (s: string) => void, onSearch?: () => void, signal?: AbortSignal) {
   const lastUser = body.messages.findLast((m) => m.role === "user")?.content ?? "";
   const blocks = Array.isArray(lastUser) ? lastUser : [];
   const q = Array.isArray(lastUser) ? (blocks.find((b) => b.type === "text")?.text ?? "") : lastUser;
@@ -417,18 +462,36 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
     else if (app) out = `<neutral>ยังไม่แน่ใจเรื่องนี้ ${HANDOFF_TOKEN}`;
     else out = /ญี่ปุ่น|japan/i.test(q) ? "<neutral>เมืองหลวงของญี่ปุ่นคือโตเกียว" : "<neutral>นี่คือคำตอบทั่วไปจากความรู้ของ AI (จำลอง)";
   }
-  for (const part of out.match(/.{1,8}/gsu) ?? []) onText(part);
+  // โหมดเสียง (#kool-voice-short): จำลองคำตอบ 2 ชุด <say>ใจความ</say>คำตอบเต็ม
+  if (kb.includes("<voice>") && kb.includes("<say>")) {
+    const m = /^(<[a-z]+>)([\s\S]*)$/.exec(out);
+    const body = (m?.[2] ?? out).trim();
+    const say = firstSentences(speakable(body), 1, 60);
+    if (say) out = `${m?.[1] ?? ""}<say>${say}</say>${say === body ? "" : body}`;
+  }
+  // ถามว่า "ตอบช้า/slow answer" = ยาว + ส่งทีละชิ้นช้า ๆ (E2E พูดแทรก) · ตัดสตรีมเมื่อ signal ถูก abort
+  const slow = /ตอบช้า|slow answer/i.test(q);
+  const cutoff = /ตอบยาวมาก|too long answer/i.test(q); // จำลองชนเพดาน token (stop_reason=max_tokens)
+  if (slow) out = out.replace(/(<say>[\s\S]*?<\/say>)?([\s\S]*)$/, (_m, say: string | undefined, rest: string) => `${say ?? ""}${rest} ${"ข้อมูลเพิ่มเติมจำลองสำหรับทดสอบการพูดแทรก ".repeat(120)}`);
+  let sent = "";
+  for (const part of out.match(slow ? /.{1,24}/gsu : /.{1,8}/gsu) ?? []) {
+    if (signal?.aborted) return { text: sent, usage: { input_tokens: 180, output_tokens: Math.ceil(sent.length / 3), cache_creation_input_tokens: 0, cache_read_input_tokens: 1100, web_search_requests: searches }, stop: null, sources, searchError: null as string | null, aborted: true as const };
+    sent += part;
+    onText(part);
+    if (slow) await new Promise((r) => setTimeout(r, 40));
+  }
   const usage: Usage = { input_tokens: 180 + (att ? 1600 : 0), output_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 1100, web_search_requests: searches };
-  return { text: out, usage, stop: "end_turn", sources, searchError: null as string | null };
+  return { text: out, usage, stop: cutoff ? "max_tokens" : "end_turn", sources, searchError: null as string | null, aborted: undefined as true | undefined };
 }
 
-export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
+export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "say"; text: string } | { t: "cutoff"; note: string } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
 
 /**
  * ถามแอดมิน AI — ส่ง event ทีละชิ้นผ่าน emit (router แปลงเป็น SSE)
  * ลำดับ: ตรวจ → บันทึกคำถาม → ส่งต่อทันที? → สวิตช์/งบ/โควตา → คลัง → AI (สตรีม) → ตัวกัน → บันทึก + ตัวนับ
  */
-export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null }, emit: (e: AskEvent) => void) {
+export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null; voice?: boolean }, emit: (e: AskEvent) => void, signal?: AbortSignal) {
+  const voice = input.voice === true; // มาจากโหมดคุยด้วยเสียง (#kool-voice-short)
   const uid = await requireActive(ctx);
   const lang = ["th", "en", "zh-Hans", "ko", "lo", "vi"].includes(String(input.lang)) ? String(input.lang) : "th";
   // ไฟล์แนบ (#esport-ai-media): ของฉัน · ยังไม่ได้ส่ง · อัปโหลดภายใน 1 ชม.
@@ -441,7 +504,7 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   const t = (await threadOf(ctx, uid))!;
   if (!t.notice_at) throw new AppError("notice_required", 409);
   const prior = await messages(ctx.db, t.id, 14);
-  await addMsg(ctx, t.id, { role: "user", author_id: uid, content: text, attachment: media ? attachmentTag(media) : null });
+  const userMsg = await addMsg(ctx, t.id, { role: "user", author_id: uid, content: text, attachment: media ? attachmentTag(media) : null });
   if (t.status === "closed") await ctx.db.prepare("UPDATE support_threads SET status = 'ai', handoff = NULL WHERE id = ?").bind(t.id).run();
 
   const finish = async (content: string, opts: { emotion?: Emotion; source: string; kb_id?: string | null; handoff?: string | null }) => {
@@ -493,7 +556,7 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     .map((m) => {
       const a = parseAttachment(m.attachment);
       const note = a ? `[${a.kind === "frame" ? "camera frame" : `attached ${a.kind}: ${a.name}`} — shown earlier, no longer available]\n` : "";
-      return { role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : note + m.content };
+      return { role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : note + m.content + (m.role === "user" && m.interrupted ? " [the user interrupted before any answer was given]" : "") };
     });
   const teen = (await ctx.db.prepare("SELECT age_group FROM profiles WHERE id = ?").bind(uid).first<{ age_group: string }>())?.age_group !== "adult";
   const searchN = await searchLeft(ctx, uid);
@@ -507,54 +570,84 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
         tokens: claimed.row.kind === "pdf" ? (claimed.row.pages ?? 1) * PDF_PAGE_TOKENS : claimed.row.kind === "text" ? estimateTokens(new TextDecoder().decode(claimed.data)) : IMAGE_TOKENS,
       }
     : undefined;
-  const req = buildRequest({ persona, lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen, left: searchN }, memory: { on: me.memoryOn, notes: me.notes }, guide: await appGuide(lang), attachment });
+  // E: โมเดลเฉพาะโหมดเสียง (ตกกลับ Haiku เมื่อเกินเพดานวันนี้) · H: โหมดพูดเต็ม = ไม่ต้องให้ AI เขียน <say>
+  const pick = await pickModel(ctx, voice);
+  const sayOn = voice && me.speak !== "full";
+  const req = buildRequest({ persona, lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen, left: searchN }, memory: { on: me.memoryOn, notes: me.notes }, guide: await appGuide(lang), attachment, voice, say: sayOn, model: pick.model });
   // เฟรมกล้อง: ลบภาพทันทีหลังตอบ (ไม่บันทึกวิดีโอ/ภาพจากคอล)
   const dropFrame = async () => {
     if (claimed?.row.kind === "frame") await ctx.db.prepare("DELETE FROM ai_media_chunks WHERE media_id = ?").bind(claimed.row.id).run();
   };
   const onSearch = () => emit({ t: "searching" });
-  // ตัดแท็กอารมณ์หัวข้อความก่อนส่งให้หน้าจอ
+  // ตัดแท็กอารมณ์หัวข้อความก่อนส่งให้หน้าจอ · แล้วแยก <say> (ใจความสั้นสำหรับพูด) ออกจากคำตอบเต็ม (#kool-voice-short)
   let head = "";
   let decided = false;
   let memoBuf = "";
   let memoOpen = false;
-  const onText = (chunk: string) => {
-    if (decided) {
-      if (memoOpen || chunk.includes("[")) {
-        memoBuf += chunk;
-        memoOpen = true;
-        if (!/\[(?:M(?:E(?:M(?:O(?::[^\]]*)?)?)?)?)?$/i.test(memoBuf) && !/\[MEMO:[^\]]*$/i.test(memoBuf)) {
-          const shown = memoBuf.replace(/\[MEMO:[^\]]*\]/gi, "").replaceAll(HANDOFF_TOKEN, "");
-          memoBuf = "";
-          memoOpen = false;
-          if (shown) emit({ t: "delta", text: shown });
-        }
-        return;
+  const safety = await loadSafetyLists(ctx.db, ctx.now());
+  /** คำตอบเต็ม: ตัด [MEMO …]/[HANDOFF] ก่อนส่งให้หน้าจอ */
+  const onFull = (chunk: string) => {
+    if (memoOpen || chunk.includes("[")) {
+      memoBuf += chunk;
+      memoOpen = true;
+      if (!/\[(?:M(?:E(?:M(?:O(?::[^\]]*)?)?)?)?)?$/i.test(memoBuf) && !/\[MEMO:[^\]]*$/i.test(memoBuf)) {
+        const shown = memoBuf.replace(/\[MEMO:[^\]]*\]/gi, "").replaceAll(HANDOFF_TOKEN, "");
+        memoBuf = "";
+        memoOpen = false;
+        if (shown) emit({ t: "delta", text: shown });
       }
-      return emit({ t: "delta", text: chunk.replaceAll(HANDOFF_TOKEN, "") });
+      return;
     }
+    emit({ t: "delta", text: chunk.replaceAll(HANDOFF_TOKEN, "") });
+  };
+  /** say ต้องผ่านตัวกันเดียวกับคำตอบ (รั่ว prompt / สัญญาที่ห้ามให้) + กรองคำหยาบ ก่อนเสียงจะพูด — ไม่ผ่าน = ไม่ส่ง (หน้าเว็บพูดจากคำตอบเต็มแทน) */
+  const onSay = (say: string) => {
+    const g = guardAnswer(say);
+    if (g.ok && g.text) emit({ t: "say", text: maskProfanity(g.text, safety.words).text });
+  };
+  const sayStream = new SayStream(onSay, onFull);
+  const onText = (chunk: string) => {
+    if (decided) return sayStream.push(chunk);
     head += chunk;
     if (head.length < 12 && !head.includes(">") && /^\s*<?[a-z\s]*$/i.test(head)) return;
     decided = true;
     const s = splitEmotion(head);
     emit({ t: "emotion", emotion: s.emotion });
-    if (s.text) emit({ t: "delta", text: s.text });
+    if (s.text) sayStream.push(s.text);
   };
-  let out: { text: string; usage: Usage; sources: Source[]; searchError: string | null };
+  let out: { text: string; usage: Usage; stop?: string | null; sources: Source[]; searchError: string | null; aborted?: boolean };
   try {
-    out = cfg.mock ? await mockBrain(req.body as never, onText, onSearch) : await streamBrain(ctx.env.ANTHROPIC_API_KEY!, req.body, onText, fetch, onSearch);
-  } catch {
-    await recordUsage(ctx.db, ctx.now(), emptyUsage()); // นับครั้ง (ไม่มีค่า token)
+    out = cfg.mock ? await mockBrain(req.body as never, onText, onSearch, signal) : await streamBrain(ctx.env.ANTHROPIC_API_KEY!, req.body, onText, fetch, onSearch, signal);
+  } catch (e) {
+    if (signal?.aborted) out = { text: "", usage: emptyUsage(), sources: [], searchError: null, aborted: true }; // ถูกแทรกก่อนเริ่มสตรีม
+    else {
+      void e;
+    await recordUsage(ctx.db, ctx.now(), emptyUsage(), pick.model); // นับครั้ง (ไม่มีค่า token)
     await dropFrame();
     emit({ t: "error", code: "ai_unavailable" });
     return fallback("off");
+    }
   }
-  const cost = await recordUsage(ctx.db, ctx.now(), out.usage);
+  if (out.aborted) {
+    // F: ผู้ใช้พูดแทรก → ทิ้งคำตอบที่ถูกตัด (ไม่บันทึกเป็นข้อความ AI · ไม่แสดง) · token ที่ใช้ไปแล้วนับตามจริง · คำถามคงไว้ + ติดป้ายถูกแทรก
+    const cost = await recordUsage(ctx.db, ctx.now(), out.usage, pick.model, { aborted: true, fallback: pick.fellBack });
+    if (claimed) await recordMediaCost(ctx.db, monthKey(ctx.now()), claimed.row, cost);
+    await dropFrame();
+    await countSearches(ctx, uid, out.usage.web_search_requests ?? 0);
+    await ctx.db.prepare("UPDATE support_messages SET interrupted = 1 WHERE id = ?").bind(userMsg.id).run();
+    emit({ t: "done", message: null, status: "ai", handoff: null });
+    return;
+  }
+  sayStream.end();
+  // #kool-voice-short2: ชนเพดาน token (stop_reason = max_tokens) = คำตอบถูกตัดกลางคัน → นับสถิติ + บอกผู้ใช้ว่ายังมีต่อ (ไม่ต่อเองอัตโนมัติ = ไม่เพิ่มต้นทุน)
+  const cut = out.stop === "max_tokens";
+  const cost = await recordUsage(ctx.db, ctx.now(), out.usage, pick.model, { fallback: pick.fellBack, truncated: cut });
   if (claimed) await recordMediaCost(ctx.db, monthKey(ctx.now()), claimed.row, cost);
   await dropFrame();
   await countSearches(ctx, uid, out.usage.web_search_requests ?? 0);
   if (out.searchError) await setSetting(ctx, "search_error", `${new Date(ctx.now()).toISOString()} ${out.searchError}`);
-  const { emotion, text: tagged } = splitEmotion(out.text);
+  const { emotion, text: emoText } = splitEmotion(out.text);
+  const { text: tagged } = splitSay(emoText); // แชท/DB เก็บเฉพาะคำตอบเต็ม (ไม่มี <say>) แม้ถามจากโหมดเสียง
   const { text: rawBody, memos } = splitMemos(tagged);
   if (me.memoryOn && memos.length) await rememberNotes(ctx, uid, memos);
   // แหล่งที่มา (ค้นออนไลน์) ต่อท้ายคำตอบ ≤ 3 ลิงก์
@@ -562,7 +655,12 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   const body = src.length && !src.some((x) => rawBody.includes(x.url)) ? `${rawBody}\n\n${src.map((x) => `🔗 ${x.title} — ${x.url}`).join("\n")}` : rawBody;
   const g = guardAnswer(body);
   if (!g.ok) return finish(canned("nomatch", lang), { emotion: "sorry", source: "guard", handoff: "unknown" });
-  const masked = maskProfanity(g.text, (await loadSafetyLists(ctx.db, ctx.now())).words).text;
+  let masked = maskProfanity(g.text, (await loadSafetyLists(ctx.db, ctx.now())).words).text;
+  if (cut && masked) {
+    const note = canned("cutoff", lang);
+    emit({ t: "cutoff", note });
+    masked = `${masked}\n\n… ${note}`;
+  }
   if (g.handoff) return finish(masked || canned("nomatch", lang), { emotion, source: "llm", handoff: "nomatch" });
   return finish(masked, { emotion, source: (out.usage.web_search_requests ?? 0) > 0 ? "search" : "llm", kb_id: req.kbUsed[0]?.id ?? null });
 }
@@ -635,7 +733,7 @@ export async function adminSupportOverview(ctx: Ctx) {
   const downvoted = (await ctx.db.prepare("SELECT id, question, answer, lang, created_at FROM support_downvotes ORDER BY created_at DESC LIMIT 50").all()).results;
   const ratings = await ctx.db.prepare("SELECT SUM(rating = 1) AS up, SUM(rating = -1) AS down FROM support_messages WHERE role = 'ai'").first<{ up: number | null; down: number | null }>();
   return {
-    config: { switchOn: cfg.switchOn, hasKey: !!ctx.env.ANTHROPIC_API_KEY, monthlyUsd: cfg.monthlyUsd, cutUsd: cfg.monthlyUsd * CUT_RATIO, userDaily: cfg.userDaily, retentionDays: cfg.retentionDays, searchOn: cfg.searchOn, searchMonthlyUsd: cfg.searchMonthlyUsd, searchDaily: cfg.searchDaily },
+    config: { voiceModel: cfg.voiceModel, voiceModelDailyUsd: cfg.voiceModelDailyUsd, switchOn: cfg.switchOn, hasKey: !!ctx.env.ANTHROPIC_API_KEY, monthlyUsd: cfg.monthlyUsd, cutUsd: cfg.monthlyUsd * CUT_RATIO, userDaily: cfg.userDaily, retentionDays: cfg.retentionDays, searchOn: cfg.searchOn, searchMonthlyUsd: cfg.searchMonthlyUsd, searchDaily: cfg.searchDaily },
     spend: { ...spend, usd: spend.cost_micro / 1_000_000, perRequestUsd: spend.requests ? spend.cost_micro / spend.requests / 1_000_000 : 0, searchUsd: spend.search_micro / 1_000_000 },
     // #esport-ai-media: ค่าเฉลี่ยจริงต่อรูป/เฟรม/หน้า PDF/ไฟล์ข้อความ (ค่าทั้งคำถามที่มีไฟล์นั้น ÷ จำนวน) · นาทีคอล
     media: {
@@ -646,6 +744,8 @@ export async function adminSupportOverview(ctx: Ctx) {
       perTextFileUsd: spend.text_files ? spend.text_micro / spend.text_files / 1_000_000 : null,
       callMinutes: Math.round(spend.call_seconds / 60),
     },
+    // #kool-voice-short E: ค่าใช้จ่ายแยกโมเดล (เดือนนี้ + วันนี้ · จากการใช้จริง)
+    byModel: await modelSpend(ctx.db, ctx.now()),
     searchError: (await ctx.db.prepare("SELECT value FROM support_settings WHERE key = 'search_error'").first<{ value: string }>())?.value ?? null,
     threads,
     kb,

@@ -6,13 +6,17 @@
  *   ไทย/ลาว (MeloTTS ไม่มี) + เมื่อใช้โควตาวันนี้ ≥ 80% = ให้เบราว์เซอร์พูดเอง (speechSynthesis ในเครื่อง ฟรี) · ไม่ใช้ Aura/บริการเสียเงิน
  * - เสียงตอบใช้ข้อความเดียวกับคำตอบ AI (ผ่านตัวกันเดิมแล้ว) · Haiku ยังอยู่ในเพดาน $30 เดิม
  */
+import { speakable as speakableText } from "@/lib/say";
+import { defaultLocale, isLocale } from "@/i18n/dict";
 import { requireActive } from "../authz";
 import type { Ctx } from "../ctx";
 import { AppError } from "../errors";
 import { detectVoice } from "../files/detect";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
+import { first } from "../db";
 import { aiUsageToday } from "../translate/core";
 import { runWhisper, STT_SHARE, STT_USER_SECONDS, sttTurboNeurons, WHISPER_LANG } from "../translate/stt";
+import { vocabFor } from "./stt-pairs";
 
 export const TTS_MODEL = "@cf/myshell-ai/melotts";
 /** ภาษาแอป → รหัสภาษา MeloTTS (ไทย/ลาวไม่มี = เบราว์เซอร์พูด) */
@@ -36,6 +40,40 @@ export async function voiceStatus(ctx: Ctx, lang: string) {
   return { tts: serverTts ? "workers-ai" : "browser", secondsLeft: Math.max(0, STT_USER_SECONDS - mine), quotaPct: Math.round((usage.neurons / usage.limit) * 100) };
 }
 
+/**
+ * #kool-voice-short B1: คำศัพท์บริบทช่วยถอดเสียง (initial_prompt ของ whisper-large-v3-turbo) ในโหมดคุยกับผู้ช่วย
+ * ลำดับ: คำ (ชื่อผู้ช่วย · ชื่อผู้ใช้ · คำแอป · คำที่ชุมชนแก้บ่อย) → ท้ายสุด = 2–3 ข้อความล่าสุดของเธรด (whisper เก็บท้าย prompt ไว้เมื่อยาวเกิน)
+ * ส่งให้ Workers AI ตัวเดียวกับที่รับเสียงอยู่แล้ว (ไม่ออกนอก Cloudflare · ไม่เก็บ) · ยาวรวม ≤ STT_PROMPT_MAX
+ */
+export const STT_PROMPT_MAX = 450;
+export const STT_APP_WORDS = ["Arena", "AaiixZ", "KOOL", "RRevX", "BTC", "Bitcoin", "Valorant", "Free Fire", "RoV", "LINE"];
+const cleanWord = (w: string | null | undefined) => (w ?? "").replace(/[\p{C}<>\n]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 30);
+
+export async function buildSttPrompt(ctx: Ctx, uid: string, threadId: string | null, lang: string): Promise<string> {
+  const me = await first<{ display_name: string | null; asst: string | null }>(
+    ctx.db,
+    "SELECT p.display_name, (SELECT name FROM ai_assistant_prefs WHERE user_id = p.id) AS asst FROM profiles p WHERE p.id = ?",
+    uid,
+  ).catch(() => null);
+  const words: string[] = [];
+  for (const w of [cleanWord(me?.asst), cleanWord(me?.display_name), ...STT_APP_WORDS, ...(await vocabFor(ctx.db, lang)).map(cleanWord)]) if (w.length >= 2 && !words.includes(w)) words.push(w);
+  let recent: string[] = [];
+  if (threadId) {
+    const rows = (await ctx.db.prepare("SELECT role, content FROM support_messages WHERE thread_id = ? AND role IN ('user', 'ai') ORDER BY created_at DESC LIMIT 3").bind(threadId).all<{ role: string; content: string }>().catch(() => null))?.results ?? [];
+    recent = rows.reverse().map((m) => speakableText(m.content, 90)).filter(Boolean);
+  }
+  const tail = recent.length ? `. ${recent.join(" ")}` : "";
+  const head = words.join(", ").slice(0, Math.max(40, STT_PROMPT_MAX - tail.length));
+  return (head + tail).slice(0, STT_PROMPT_MAX);
+}
+
+/** ภาษาถอดเสียง: จาก client ก่อน · ไม่มี = ภาษาโปรไฟล์ · ไม่มีอีก = ค่าเริ่มของแอป (ห้ามปล่อยให้เดาภาษาเอง) */
+export async function sttLangFor(ctx: Ctx, uid: string, lang?: string | null): Promise<string> {
+  if (lang && WHISPER_LANG[lang]) return lang;
+  const p = await first<{ l: string | null }>(ctx.db, "SELECT coalesce(ui_locale, locale) AS l FROM profiles WHERE id = ?", uid).catch(() => null);
+  return p?.l && isLocale(p.l) && WHISPER_LANG[p.l] ? p.l : defaultLocale;
+}
+
 /** ถอดเสียงคำพูดในแชทแอดมิน AI (ไม่เก็บไฟล์) */
 export async function transcribeSupport(ctx: Ctx, audio: ArrayBuffer, durMs: number, lang?: string | null) {
   const uid = await requireActive(ctx);
@@ -50,7 +88,9 @@ export async function transcribeSupport(ctx: Ctx, audio: ArrayBuffer, durMs: num
   if (usage.neurons + cost > usage.limit || stt + cost > usage.limit * STT_SHARE) throw new AppError("transcribe_quota", 429);
   const mine = (await ctx.db.prepare("SELECT seconds FROM stt_user_daily WHERE day = ? AND user_id = ?").bind(usage.day, uid).first<{ seconds: number }>())?.seconds ?? 0;
   if (mine + seconds > STT_USER_SECONDS) throw new AppError("transcribe_user_limit", 429);
-  const raw = mock(ctx) ? "สวัสดีครับ" : await runWhisper(ctx.env, audio, { lang: lang && WHISPER_LANG[lang] ? lang : undefined });
+  const sttLang = await sttLangFor(ctx, uid, lang);
+  const prompt = mock(ctx) ? undefined : await buildSttPrompt(ctx, uid, (await ctx.db.prepare("SELECT id FROM support_threads WHERE user_id = ?").bind(uid).first<{ id: string }>())?.id ?? null, sttLang);
+  const raw = mock(ctx) ? "สวัสดีครับ" : await runWhisper(ctx.env, audio, { lang: sttLang, prompt: prompt || undefined });
   await ctx.db.batch([
     ctx.db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests, stt_neurons) VALUES (?1, ?2, 1, ?2) ON CONFLICT (day) DO UPDATE SET neurons = neurons + ?2, requests = requests + 1, stt_neurons = stt_neurons + ?2").bind(usage.day, cost),
     ctx.db.prepare("INSERT INTO stt_user_daily (day, user_id, seconds) VALUES (?, ?, ?) ON CONFLICT (day, user_id) DO UPDATE SET seconds = seconds + excluded.seconds").bind(usage.day, uid, seconds),
@@ -63,10 +103,12 @@ export async function transcribeSupport(ctx: Ctx, audio: ArrayBuffer, durMs: num
  * #ai-composer-same: เสียงที่ส่งให้ผู้ช่วย = ไมค์ (webm/ogg/m4a) หรือไฟล์เสียงจากแผ่น + (เพิ่ม mp3)
  * ข้อความเสียงในห้องแชทยังใช้ detectVoice ตัวเดิม (ไม่รับ mp3) · ไฟล์นี้ถอดแล้วทิ้ง ไม่เก็บ
  */
-export function speechFile(b: Uint8Array): "webm" | "ogg" | "m4a" | "mp3" | null {
+export function speechFile(b: Uint8Array): "webm" | "ogg" | "m4a" | "mp3" | "wav" | null {
   const v = detectVoice(b);
   if (v) return v;
   if (b.length < 32) return null;
+  // #kool-voice-short2: คลิปพูดแทรกที่ตัดหัวแล้ว (WAV 16-bit จากเบราว์เซอร์) · RIFF....WAVEfmt
+  if (b.length > 44 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x41 && b[10] === 0x56 && b[11] === 0x45) return "wav";
   let off = 0;
   // ID3v2: "ID3" + เวอร์ชัน 2 ไบต์ + flags + ขนาด synchsafe 4 ไบต์
   if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) off = 10 + ((b[6] & 0x7f) << 21 | (b[7] & 0x7f) << 14 | (b[8] & 0x7f) << 7 | (b[9] & 0x7f));
@@ -78,18 +120,8 @@ export function speechFile(b: Uint8Array): "webm" | "ogg" | "m4a" | "mp3" | null
   return "mp3";
 }
 
-/** ข้อความสำหรับพูด: ตัดลิงก์/แหล่งที่มา/อีโมจิ */
-export function speakable(text: string): string {
-  return text
-    .split("\n")
-    .filter((l) => !l.startsWith("🔗"))
-    .join(" ")
-    .replace(/https?:\/\/\S+|\/[a-z][\w/#?=&.-]*/gi, "")
-    .replace(/\p{Extended_Pictographic}/gu, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, TTS_MAX_CHARS);
-}
+/** ข้อความสำหรับพูด: ตัดลิงก์/แหล่งที่มา/อีโมจิ (ตัวเดียวกับหน้าเว็บ · src/lib/say.ts) */
+export const speakable = (text: string): string => speakableText(text, TTS_MAX_CHARS);
 
 /** WAV เงียบ 0.4 วิ (ตัวจำลองใน dev/E2E) */
 function silentWav(ms = 400): Uint8Array {

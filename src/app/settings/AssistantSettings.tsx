@@ -4,7 +4,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { RobotHead } from "@/components/RobotAvatar";
 
-type Data = { name: string; custom: boolean; memory: { on: boolean; consented: boolean; minor: boolean; allowed: boolean; notes: { id: string; note: string; created_at: number }[] } };
+type Data = { name: string; custom: boolean; speak?: "short" | "full"; input?: "auto" | "ptt"; caption?: boolean; memory: { on: boolean; consented: boolean; minor: boolean; allowed: boolean; notes: { id: string; note: string; created_at: number }[] } };
 
 /** ตั้งค่าผู้ช่วย AI (#esport-ai-assistant): ชื่อ · สวิตช์ความจำ (ยินยอมก่อน · ผู้เยาว์ต้องผู้ปกครองยินยอม) · ดู/ลบสิ่งที่จำ */
 export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
@@ -53,6 +53,38 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
             )}
           </div>
         </form>
+      </section>
+      {/* #kool-voice-short H: โหมดเสียงพูด · จำต่อผู้ใช้ */}
+      <section className="card stack" data-testid="assistant-speak">
+        <strong>{a.speakMode}</strong>
+        <p className="help" style={{ margin: 0 }}>{a.speakHelp}</p>
+        <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+          {(["short", "full"] as const).map((m) => (
+            <label key={m} className="check">
+              <input type="radio" name="speak-mode" checked={(d.speak ?? "short") === m} data-testid={`speak-${m}`} onChange={() => void run(() => api("/chat/api/assistant/voice-speak", { method: "PUT", body: JSON.stringify({ mode: m }) }))} /> {m === "short" ? a.speakShort : a.speakFull}
+            </label>
+          ))}
+        </div>
+      </section>
+      {/* #kool-voice-short J: วิธีรับเสียง · จำต่อผู้ใช้ */}
+      <section className="card stack" data-testid="assistant-input">
+        <strong>{a.inputMode}</strong>
+        <p className="help" style={{ margin: 0 }}>{a.inputHelp}</p>
+        <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+          {(["auto", "ptt"] as const).map((m) => (
+            <label key={m} className="check">
+              <input type="radio" name="input-mode" checked={(d.input ?? "auto") === m} data-testid={`input-${m}`} onChange={() => void run(() => api("/chat/api/assistant/voice-input", { method: "PUT", body: JSON.stringify({ mode: m }) }))} /> {m === "auto" ? a.inputAuto : a.inputPtt}
+            </label>
+          ))}
+        </div>
+      </section>
+      {/* #kool-voice-short2 2: คำบรรยายสดใต้หุ่น · จำต่อผู้ใช้ */}
+      <section className="card stack" data-testid="assistant-caption">
+        <strong>{a.captionMode}</strong>
+        <p className="help" style={{ margin: 0 }}>{a.captionHelp}</p>
+        <label className="check">
+          <input type="checkbox" checked={d.caption !== false} data-testid="caption-toggle" onChange={(e) => void run(() => api("/chat/api/assistant/voice-caption", { method: "PUT", body: JSON.stringify({ on: e.target.checked }) }))} /> {a.captionOn}
+        </label>
       </section>
       <section className="card stack" data-testid="assistant-memory">
         <strong>{a.memory}</strong>
