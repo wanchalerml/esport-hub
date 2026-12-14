@@ -168,7 +168,10 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
       let emotion: Emotion | null = null;
       let full = "";
       for await (const ev of readEvents(res)) {
-        if (ev.t === "searching") setSearching(true);
+        if (ev.t === "searching") {
+          setSearching(true);
+          voice?.onSearching?.();
+        }
         else if (ev.t === "emotion") {
           emotion = ev.emotion;
           setStream((s) => ({ text: s?.text ?? "", emotion }));

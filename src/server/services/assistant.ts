@@ -35,18 +35,18 @@ export const SENSITIVE = new RegExp(
 );
 export const isSensitive = (s: string) => SENSITIVE.test(s);
 
-type Prefs = { name: string | null; memory_on: number; memory_consent_at: number | null; voice_speak?: string };
+type Prefs = { name: string | null; memory_on: number; memory_consent_at: number | null; voice_speak?: string; voice_input?: string };
 
 async function prefsOf(ctx: Ctx, uid: string): Promise<Prefs> {
-  return (await ctx.db.prepare("SELECT name, memory_on, memory_consent_at, voice_speak FROM ai_assistant_prefs WHERE user_id = ?").bind(uid).first<Prefs>()) ?? { name: null, memory_on: 0, memory_consent_at: null };
+  return (await ctx.db.prepare("SELECT name, memory_on, memory_consent_at, voice_speak, voice_input FROM ai_assistant_prefs WHERE user_id = ?").bind(uid).first<Prefs>()) ?? { name: null, memory_on: 0, memory_consent_at: null };
 }
 async function savePrefs(ctx: Ctx, uid: string, p: Prefs) {
   await ctx.db
     .prepare(
-      `INSERT INTO ai_assistant_prefs (user_id, name, memory_on, memory_consent_at, voice_speak, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, memory_on = excluded.memory_on, memory_consent_at = excluded.memory_consent_at, voice_speak = excluded.voice_speak, updated_at = excluded.updated_at`,
+      `INSERT INTO ai_assistant_prefs (user_id, name, memory_on, memory_consent_at, voice_speak, voice_input, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, memory_on = excluded.memory_on, memory_consent_at = excluded.memory_consent_at, voice_speak = excluded.voice_speak, voice_input = excluded.voice_input, updated_at = excluded.updated_at`,
     )
-    .bind(uid, p.name, p.memory_on, p.memory_consent_at, p.voice_speak === "full" ? "full" : "short", ctx.now())
+    .bind(uid, p.name, p.memory_on, p.memory_consent_at, p.voice_speak === "full" ? "full" : "short", p.voice_input === "ptt" ? "ptt" : "auto", ctx.now())
     .run();
 }
 
@@ -68,6 +68,7 @@ export async function myAssistant(ctx: Ctx) {
     name: p.name ?? DEFAULT_ASSISTANT_NAME,
     custom: !!p.name,
     speak: (p.voice_speak === "full" ? "full" : "short") as "short" | "full",
+    input: (p.voice_input === "ptt" ? "ptt" : "auto") as "auto" | "ptt",
     memory: { on: !!p.memory_on && policy.allowed, consented: !!p.memory_consent_at, minor: policy.minor, allowed: policy.allowed, notes },
   };
 }
@@ -109,6 +110,15 @@ export async function setSpeakMode(ctx: Ctx, mode: unknown) {
   const p = await prefsOf(ctx, uid);
   await savePrefs(ctx, uid, { ...p, voice_speak: mode });
   return { speak: mode };
+}
+
+/** #kool-voice-short J: โหมดรับเสียง auto (ค่าเริ่ม) | ptt (กดค้างแล้วพูด) — จำต่อผู้ใช้ */
+export async function setVoiceInput(ctx: Ctx, mode: unknown) {
+  const uid = await requireActive(ctx);
+  if (mode !== "auto" && mode !== "ptt") throw new AppError("invalid_mode");
+  const p = await prefsOf(ctx, uid);
+  await savePrefs(ctx, uid, { ...p, voice_input: mode });
+  return { input: mode };
 }
 
 export async function deleteMemory(ctx: Ctx, id: string) {

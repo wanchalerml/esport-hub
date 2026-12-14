@@ -204,3 +204,15 @@ export function speechChunks(text: string, max = 240, cap = 1800): string[] {
   if (cur.trim()) out.push(cur.trim());
   return out;
 }
+
+/** #kool-voice-short J: กดค้างแล้วพูด — กดสั้นกว่านี้ = แตะพลาด ไม่ส่ง */
+export const PTT_MIN_MS = 300;
+/** ผลของการปล่อยปุ่ม: ส่ง / สั้นเกิน (ไม่ส่ง) / ยกเลิก (นิ้วเลื่อนออกนอกปุ่ม · เสียเฟอคัส) */
+export function pttVerdict(heldMs: number, cancelled: boolean): "send" | "short" | "cancel" {
+  if (cancelled) return "cancel";
+  return heldMs < PTT_MIN_MS ? "short" : "send";
+}
+/** #kool-voice-short I: เลือกประโยคคั่นตอนค้นเว็บ 1 ใน n แบบ (rnd 0..1) */
+export function pickFiller<T>(list: readonly T[], rnd: number): T {
+  return list[Math.min(list.length - 1, Math.max(0, Math.floor(rnd * list.length)))];
+}

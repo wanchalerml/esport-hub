@@ -259,3 +259,144 @@ test("#kool-voice-short F: ปุ่มหยุด ตัดเสียงแ�
   await expect(page.locator(".support-msg", { hasText: "ข้อมูลเพิ่มเติมจำลอง" })).toHaveCount(leakedBefore, { timeout: 20_000 });
   await ctx.close();
 });
+
+const FILLERS_TH = ["ขอเช็กข้อมูลแป๊บนะครับ", "รอสักครู่นะครับ ผมกำลังค้นข้อมูลให้", "เดี๋ยวผมหาข้อมูลให้ดูนะครับ"];
+test("#kool-voice-short I: ค้นเว็บ = พูดประโยคคั่น 1 ครั้ง (เสียงเบราว์เซอร์) ก่อนคำตอบ · คำถามที่ไม่ค้น = ไม่พูดคั่น", async () => {
+  test.setTimeout(90_000);
+  const { ctx, page } = await open("th");
+  await scriptTranscripts(page, ["อากาศกรุงเทพวันนี้เป็นไง", "สวัสดีครับ"]);
+  await page.evaluate(() => ((window as unknown as { __voiceHeardMs: number }).__voiceHeardMs = 200));
+  await page.locator('[data-testid="asst-call"]').click();
+  await expect.poll(async () => (await spokenOf(page)).some((t) => t.includes("กรุงเทพ")), { timeout: 30_000 }).toBe(true);
+  const s = await spokenOf(page);
+  expect(FILLERS_TH).toContain(s[0]); // ประโยคคั่นมาก่อนคำตอบ
+  expect(s.findIndex((t) => t.includes("กรุงเทพ"))).toBeGreaterThan(0);
+  await expect(screenOf(page)).toHaveAttribute("data-filler", s[0]);
+  // คำถามถัดไป ("สวัสดีครับ" ไม่ค้นเว็บ) → ไม่มีประโยคคั่นเพิ่ม · ทั้งสายมีประโยคคั่นครั้งเดียว
+  await expect.poll(async () => (await spokenOf(page)).some((t) => t.includes("สวัสดี")), { timeout: 30_000 }).toBe(true);
+  expect((await spokenOf(page)).filter((t) => FILLERS_TH.includes(t))).toHaveLength(1);
+  await expect(screenOf(page)).not.toHaveAttribute("data-filler", /.+/);
+  await ctx.close();
+});
+
+async function center(loc: ReturnType<Page["locator"]>) {
+  const b = (await loc.boundingBox())!;
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2, b };
+}
+test("#kool-voice-short J: กดค้างแล้วพูด — ไม่ฟังเอง · กดสั้น/เลื่อนออก = ไม่ส่ง · ปล่อย = ส่ง · Space ได้ · จำค่าต่อผู้ใช้ · ปุ่ม ≥ 48px ไม่ล้น 360/1280/200%", async () => {
+  test.setTimeout(120_000);
+  const { ctx, page } = await open("th");
+  await scriptTranscripts(page, ["สวัสดีครับ"]);
+  await page.evaluate(() => ((window as unknown as { __voiceHeardMs: number }).__voiceHeardMs = 200));
+  const users = page.locator('.support-msg[data-role="user"]');
+  try {
+    await page.locator('[data-testid="asst-call"]').click();
+    await expect(screenOf(page)).toBeVisible();
+    await page.locator('[data-testid="call-input-ptt"]').click(); // เปิดโหมดกดค้าง (ปิดฟังอัตโนมัติ)
+    await expect(phase(page)).toHaveAttribute("data-phase", "ptt", { timeout: 15_000 });
+    await expect.poll(async () => (await page.request.get(`${BASE}/chat/api/assistant`)).json().then((j) => j.input)).toBe("ptt");
+    const btn = page.locator('[data-testid="call-ptt"]');
+    await expect(btn).toBeVisible();
+    const sz = (await btn.boundingBox())!;
+    expect(sz.height).toBeGreaterThanOrEqual(48);
+    expect(sz.width).toBeGreaterThanOrEqual(48);
+    const base = await users.count();
+    // ไมค์จำลองมีเสียงตลอด: ถ้ายังฟังเองต้องส่งไปแล้ว → รอ 3 วิแล้วต้องไม่มีข้อความใหม่
+    await page.waitForTimeout(3000);
+    expect(await users.count()).toBe(base);
+    await page.screenshot({ path: `${SHOTS}/ptt-idle-384.png` });
+    // กดสั้น (< 300 ms) = ไม่ส่ง + บอกใบ้
+    const { x, y } = await center(btn);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(page.locator('[data-testid="call-ptt-hint"]')).toContainText("กดสั้นเกินไป");
+    await page.waitForTimeout(1500);
+    expect(await users.count()).toBe(base);
+    // กดค้าง → ฟัง · เลื่อนนิ้วออกนอกปุ่ม = ยกเลิก (ไม่ส่ง)
+    await page.mouse.down();
+    await expect(phase(page)).toHaveAttribute("data-phase", "listening");
+    await expect(btn).toHaveAttribute("data-holding", "true");
+    await page.screenshot({ path: `${SHOTS}/ptt-hold-384.png` });
+    await page.waitForTimeout(600);
+    await page.mouse.move(x, y - 300);
+    await expect(btn).toHaveAttribute("data-outside", "true");
+    await page.mouse.up();
+    await page.waitForTimeout(2000);
+    expect(await users.count()).toBe(base);
+    await expect(phase(page)).toHaveAttribute("data-phase", "ptt");
+    // กดค้าง 600 ms แล้วปล่อยในปุ่ม = ส่งถอดเสียง → AI
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.waitForTimeout(600);
+    await page.mouse.up();
+    await expect(users).toHaveCount(base + 1, { timeout: 20_000 });
+    await expect(page.locator('.support-msg[data-role="ai"]').last()).toContainText("สวัสดี", { timeout: 20_000 });
+    await expect(phase(page)).toHaveAttribute("data-phase", "ptt", { timeout: 15_000 });
+    // ปุ่ม Space (โฟกัสที่ปุ่ม)
+    await btn.focus();
+    await page.keyboard.down(" ");
+    await page.waitForTimeout(600);
+    await expect(btn).toHaveAttribute("data-holding", "true");
+    await page.keyboard.up(" ");
+    await expect(users).toHaveCount(base + 2, { timeout: 20_000 });
+    await expect(phase(page)).toHaveAttribute("data-phase", "ptt", { timeout: 15_000 });
+    // จอ 360 + 1280 + ตัวอักษร 200%: ปุ่มไม่ล้น กดถึงได้
+    for (const [w, h, fs, shot] of [[360, 740, 200, "ptt-360-200"], [1280, 800, 100, "ptt-1280"], [1280, 800, 200, "ptt-1280-200"]] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.addStyleTag({ content: `html{font-size:${fs}% !important}` });
+      await btn.scrollIntoViewIfNeeded();
+      const m = await page.evaluate(() => {
+        const r = (document.querySelector('[data-testid="call-ptt"]') as HTMLElement).getBoundingClientRect();
+        return { sw: document.documentElement.scrollWidth - document.documentElement.clientWidth, l: r.left, r: r.right, t: r.top, b: r.bottom, vw: innerWidth, vh: innerHeight, h: r.height };
+      });
+      expect(m.sw, `${shot} แนวนอนล้น`).toBeLessThanOrEqual(1);
+      expect(m.l).toBeGreaterThanOrEqual(-1);
+      expect(m.r).toBeLessThanOrEqual(m.vw + 1);
+      expect(m.t, shot).toBeGreaterThanOrEqual(-1);
+      expect(m.b, shot).toBeLessThanOrEqual(m.vh + 1);
+      expect(m.h).toBeGreaterThanOrEqual(48);
+      await page.screenshot({ path: `${SHOTS}/${shot}.png` });
+    }
+    await page.setViewportSize({ width: 384, height: 830 });
+  } finally {
+    // บัญชีทดสอบใช้ร่วมกัน: คืนค่าเริ่ม (ฟังอัตโนมัติ) ให้เทสต์อื่น
+    await page.locator('[data-testid="call-input-auto"]').click({ timeout: 3000 }).catch(() => {});
+  }
+  await expect.poll(async () => (await page.request.get(`${BASE}/chat/api/assistant`)).json().then((j) => j.input)).toBe("auto");
+  await ctx.close();
+});
+
+test("#kool-voice-short J: กดค้างระหว่าง AI ตอบ = หยุดทันที (ตัดสตรีม ไม่บันทึกคำตอบที่ถูกตัด) แล้วรับคำถามใหม่ที่ปล่อย", async () => {
+  test.setTimeout(120_000);
+  const { ctx, page } = await open("th");
+  await scriptTranscripts(page, ["ช่วยตอบ slow answer หน่อย", "สวัสดีครับ"]);
+  await page.evaluate(() => ((window as unknown as { __voiceHeardMs: number }).__voiceHeardMs = 200));
+  const users = page.locator('.support-msg[data-role="user"]');
+  const leakedBefore = await page.locator(".support-msg", { hasText: "ข้อมูลเพิ่มเติมจำลอง" }).count();
+  try {
+    await page.locator('[data-testid="asst-call"]').click();
+    await page.locator('[data-testid="call-input-ptt"]').click();
+    await expect(phase(page)).toHaveAttribute("data-phase", "ptt", { timeout: 15_000 });
+    const base = await users.count();
+    const btn = page.locator('[data-testid="call-ptt"]');
+    const { x, y } = await center(btn);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.waitForTimeout(600);
+    await page.mouse.up();
+    await expect(users).toHaveCount(base + 1, { timeout: 20_000 });
+    await expect(page.locator('[data-testid="call-stop-speak"]')).toBeVisible({ timeout: 15_000 }); // AI กำลังคิด/พูด (คำตอบยาวกำลังสตรีม)
+    await page.mouse.down(); // กดค้าง = หยุด AI ทันที
+    await expect(phase(page)).toHaveAttribute("data-phase", "listening");
+    await page.waitForTimeout(600);
+    await page.mouse.up();
+    await expect(users).toHaveCount(base + 2, { timeout: 30_000 });
+    await expect(page.locator('.support-msg[data-role="ai"]').last()).toContainText("สวัสดี", { timeout: 30_000 });
+    await expect(page.locator(".support-msg", { hasText: "ข้อมูลเพิ่มเติมจำลอง" })).toHaveCount(leakedBefore); // คำตอบที่ถูกตัดไม่ถูกเก็บ
+  } finally {
+    await page.locator('[data-testid="call-input-auto"]').click({ timeout: 3000 }).catch(() => {});
+  }
+  await expect.poll(async () => (await page.request.get(`${BASE}/chat/api/assistant`)).json().then((j) => j.input)).toBe("auto");
+  await ctx.close();
+});
