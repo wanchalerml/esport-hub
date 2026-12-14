@@ -70,6 +70,10 @@ export interface Env {
   /** แอดมิน AI (#esport-ai-admin): สวิตช์ "1" = เปิด (ต้องมี ANTHROPIC_API_KEY = Worker secret ที่ Kelvin วางเอง) · เพดาน USD/เดือน (ตัดที่ 90%) · คำถาม/คน/วัน · เก็บบทสนทนากี่วัน */
   AI_ADMIN_ENABLED?: string;
   ANTHROPIC_API_KEY?: string;
+  /** #kool-voice-short E: โมเดลเฉพาะโหมดเสียง (ค่าเริ่ม claude-haiku-5-5 · ตั้ง claude-sonnet-5-5 ได้) · แชทตัวอักษรใช้ Haiku เสมอ */
+  VOICE_BRAIN_MODEL?: string;
+  /** เพดานค่าใช้จ่ายของโมเดลโหมดเสียงที่ไม่ใช่ Haiku ต่อวัน USD (ค่าเริ่ม 1 · เกิน = ตกกลับ Haiku + บันทึก) */
+  VOICE_BRAIN_DAILY_USD?: string;
   AI_ADMIN_MONTHLY_USD?: string;
   AI_ADMIN_USER_DAILY?: string;
   AI_ADMIN_RETENTION_DAYS?: string;

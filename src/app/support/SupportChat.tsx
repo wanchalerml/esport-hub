@@ -10,7 +10,7 @@ import { ReportOutcome, type ReportLink } from "./ReportOutcome";
 import { canGrabScreen, grabScreen } from "@/lib/screen-grab";
 import { ComposerBar, enterToSend, useComposerCan, type PlusKey, type PlusRow } from "@/components/ComposerBar";
 import { VoiceRecorder, type VoiceClip } from "@/app/c/[room]/Voice";
-import { ackMediaNotice, kindOf, shrinkImage, uploadMedia, type Uploaded } from "./media";
+import { ackMediaNotice, kindOf, shrinkImage, uploadMedia, type AskVoice, type Uploaded } from "./media";
 import { CALL_EVENT } from "./AssistantHeader";
 import { AssistantCall } from "./AssistantCall";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
@@ -40,7 +40,7 @@ type Attachment = { id: string; kind: "image" | "frame" | "pdf" | "text"; name: 
 type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number; report?: ReportLink };
 export type MediaState = { notice: boolean; cameraToAi: boolean; left: { image: number; pdf: number; text: number; frame: number }; callSecondsLeft: number };
 type Data = { status: "ai" | "new" | "open" | "closed"; notice: boolean; ai: boolean; messages: Msg[]; unread: number };
-type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
+type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "say"; text: string } | { t: "cutoff"; note: string } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
 
 /** อ่าน SSE จาก /api/support/ask ทีละ event */
 async function* readEvents(res: Response): AsyncGenerator<Ev> {
@@ -155,7 +155,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   }, []);
 
   /** ถาม AI แล้วคืนข้อความคำตอบ (ใช้ทั้งพิมพ์ เสียง และวิดีโอคอล) · att = ไฟล์ที่อัปโหลดแล้ว */
-  async function askText(q: string, att?: Uploaded | null): Promise<string | null> {
+  async function askText(q: string, att?: Uploaded | null, voice?: AskVoice): Promise<string | null> {
     let answer: string | null = null;
     setBusy(true);
     setState("waiting");
@@ -163,18 +163,28 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     const mine: Msg = { id: `tmp-${Date.now()}`, role: "user", content: q, emotion: null, source: null, attachment: att ?? null, rating: null, created_at: Date.now() };
     setData((d) => ({ ...d, messages: [...d.messages, mine] }));
     try {
-      const res = await fetch("/chat/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null }) });
+      const res = await fetch("/chat/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null, ...(voice ? { voice: true } : {}) }), signal: voice?.signal });
       if (!res.ok || !res.body) throw new Error("http");
       let emotion: Emotion | null = null;
+      let full = "";
       for await (const ev of readEvents(res)) {
-        if (ev.t === "searching") setSearching(true);
+        if (ev.t === "searching") {
+          setSearching(true);
+          voice?.onSearching?.();
+        }
         else if (ev.t === "emotion") {
           emotion = ev.emotion;
           setStream((s) => ({ text: s?.text ?? "", emotion }));
           setState("streaming");
+        } else if (ev.t === "cutoff") {
+          voice?.onCutoff?.(ev.note);
+        } else if (ev.t === "say") {
+          voice?.onSay(ev.text); // #kool-voice-short: ใจความสั้นมาก่อนคำตอบเต็ม → โหมดเสียงเริ่มพูดทันที (หน้าจอแสดงคำตอบเต็มอย่างเดียว)
         } else if (ev.t === "delta") {
           setState("streaming");
           setStream((s) => ({ text: (s?.text ?? "") + ev.text, emotion: s?.emotion ?? emotion }));
+          full += ev.text;
+          voice?.onFull?.(full);
         } else if (ev.t === "error") {
           setState("error");
         } else if (ev.t === "done") {
@@ -187,8 +197,16 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
           await reload();
         }
       }
+      // ผู้ใช้พูดแทรก: สตรีมถูกตัดกลางคัน (ไม่มี done) → ทิ้งคำตอบที่ค้างอยู่ ไม่แสดง
+      if (voice?.signal?.aborted && !answer) {
+        setStream(null);
+        setSearching(false);
+        setState("idle");
+        await reload();
+      }
     } catch {
-      setState("error");
+      // ผู้ใช้พูดแทรก (abort) = ทิ้งคำตอบที่ค้าง ไม่ใช่ข้อผิดพลาด (#kool-voice-short F) · คำถามเดิมอยู่ในแชท
+      setState(voice?.signal?.aborted ? "idle" : "error");
       setSearching(false);
       setStream(null);
       await reload();

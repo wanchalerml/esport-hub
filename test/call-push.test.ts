@@ -113,7 +113,16 @@ beforeEach(async () => {
     return new Response("unexpected", { status: 500 });
   });
 });
-afterEach(() => vi.restoreAllMocks());
+/**
+ * DO ที่เทสต์นี้ใช้ (ห้อง + UserHub) · afterEach ลบ alarm ที่ค้างก่อนคืน fetch จริง
+ * → alarm ของเทสต์ก่อนหน้าไม่ส่ง push / ขอ access token เข้ามานับในเทสต์ถัดไป (#test-push-isolation)
+ */
+const used: DurableObjectStub[] = [];
+const track = <T extends DurableObjectStub>(stub: T) => (used.push(stub), stub);
+afterEach(async () => {
+  for (const stub of used.splice(0)) await runInDurableObject(stub, (_i, state) => state.storage.deleteAlarm());
+  vi.restoreAllMocks();
+});
 const got = (d: Dev) => Promise.all(sent.filter((s) => s.url === d.endpoint).map((s) => d.decrypt(s.body)));
 
 async function headers(uid: string) {
@@ -159,7 +168,8 @@ async function setup(o: { web?: boolean; fcm?: boolean } = {}) {
   if (web) await Push.subscribe(ctxOf(b), dev);
   const token = fcmToken(b.slice(0, 8));
   if (o.fcm) await Push.registerFcm(ctxOf(b), { token, ...APP });
-  const stub = env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(room));
+  const stub = track(env.CHAT_ROOM.get(env.CHAT_ROOM.idFromName(room)));
+  for (const u of [a, b]) track(env.USER_HUB.get(env.USER_HUB.idFromName(u)));
   await runInDurableObject(stub, (inst) => {
     const x = inst as unknown as { env: Env };
     x.env = { ...x.env, ...(web ? VK : {}), ...(o.fcm ? { FCM_SERVICE_ACCOUNT: SA.json } : {}) };
@@ -215,7 +225,7 @@ describe("#arena-call-push: สายเข้า", () => {
     expect(first).toMatchObject({ kind: "call", tag: "call-p1", url: `/chat/c/${encodeURIComponent(room)}?answer=p1`, call: { room, id: "p1" } });
     expect(String(first.title)).toMatch(/^วิดีโอคอลเข้าจาก /);
     expect(first.actions).toEqual({ answer: "รับ", decline: "ปฏิเสธ" });
-    const h = sent[0].headers;
+    const h = sent.find((x) => x.url === dev.endpoint)!.headers; // เฉพาะเครื่องของเทสต์นี้
     expect(h.get("urgency")).toBe("high");
     expect(h.get("ttl")).toBe("30");
     // รอบถัดไปนัดไว้ ~5 วิ
@@ -492,7 +502,7 @@ describe("#call-push-fcm: สายเข้า", () => {
     expect(await Push.deliver({ ...env, ...VK, FCM_SERVICE_ACCOUNT: "{not json" } as Env, { users: [b], room, title: "Nok", body: "hi", url: "/c/x" })).toBe(1);
     expect(await Push.deliver({ ...env, ...VK, FCM_SERVICE_ACCOUNT: JSON.stringify({ project_id: "p" }) } as Env, { users: [b], room, title: "Nok", body: "hi", url: "/c/x" })).toBe(1);
     expect(await got(dev)).toHaveLength(3);
-    expect(fcmSent).toHaveLength(0);
+    expect(fcmOf(token)).toHaveLength(0); // เฉพาะ token ของเทสต์นี้
     expect(oauth).toHaveLength(0);
   });
 });
@@ -543,7 +553,7 @@ describe("#call-push-fcm: ทดสอบสายเข้า", () => {
   it("POST test-call → รอ 10 วิ → สายทดสอบทุกเครื่องของตัวเอง (web + FCM · test:true) · ผลส่งถึงกี่เครื่อง · รับ/ปฏิเสธ/45 วิ = call_end · ≤ 3 ครั้ง/10 นาที · ใช้โทรหาคนอื่นไม่ได้", async () => {
     const { a, b, dev, token } = await setup({ fcm: true });
     const E = { ...env, ...VK, FCM_SERVICE_ACCOUNT: SA.json } as Env;
-    const hub = env.USER_HUB.get(env.USER_HUB.idFromName(b));
+    const hub = track(env.USER_HUB.get(env.USER_HUB.idFromName(b)));
     await runInDurableObject(hub, (inst) => {
       const x = inst as unknown as { env: Env };
       x.env = { ...x.env, ...VK, FCM_SERVICE_ACCOUNT: SA.json };

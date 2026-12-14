@@ -11,9 +11,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { csrfToken } from "@/lib/api";
 import { attachOutput, outputState, subscribeOutput } from "@/lib/audio-output";
+import { BargeDetector, EchoCalibrator, firstSentences, isReadMore, pickFiller, pttVerdict, speakable, speechChunks } from "@/lib/say";
+import type { AskVoice } from "./media";
+import { trimLead } from "./trim";
 
-export type VoicePhase = "off" | "listening" | "transcribing" | "heard" | "thinking" | "speaking";
-type Hooks = { __voiceAutoStopMs?: number; __voiceHeardMs?: number };
+export type VoicePhase = "off" | "listening" | "transcribing" | "heard" | "thinking" | "speaking" | "ptt";
+type Hooks = { __voiceAutoStopMs?: number; __voiceHeardMs?: number; /** E2E: false = ปิดการฟังแทรก (ไมค์จำลองมีเสียงตลอด) */ __voiceBarge?: boolean; /** E2E: จำลองผู้ใช้พูดแทรกหลังเริ่มฟังแทรกกี่ ms */ __voiceBargeAt?: number };
+/** ฟังแทรกรอบละกี่ ms ก่อนเริ่มอัดใหม่ (ไม่ให้คลิปมีเสียง AI หลุดนำหน้ายาว) */
+const BARGE_CYCLE_MS = 3000;
 /** เวลาโชว์คำที่ได้ยินก่อนส่ง AI (กด "พูดใหม่" ได้ในช่วงนี้) */
 export const HEARD_MS = 1500;
 
@@ -27,11 +32,27 @@ function pickMime(): string {
   return "";
 }
 
-export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<string | null>; onError: (code: string) => void }) {
+export function useVoiceChat(opts: { lang: string; speakMode?: "short" | "full"; /** #kool-voice-short J: ptt = กดค้างแล้วพูด (ไม่ฟังเอง ไม่ฟังแทรกจากเสียง) */ inputMode?: "auto" | "ptt"; /** #kool-voice-short I: ประโยคคั่นตอนค้นเว็บ (2–3 แบบ) */ fillers?: string[]; ask: (q: string, voice: AskVoice) => Promise<string | null>; onError: (code: string) => void }) {
   const [phase, setPhase] = useState<VoicePhase>("off");
   const [level, setLevel] = useState(0);
   const [engine, setEngine] = useState<"workers-ai" | "browser" | "none" | null>(null);
   const [heard, setHeard] = useState<string | null>(null);
+  /** คำตอบเต็มล่าสุด (การ์ดคำตอบเต็ม · อ่านต่อ) */
+  const [full, setFull] = useState<string>("");
+  const fullRef = useRef("");
+  const stopped = useRef(false); // ตัดเสียง/คำตอบของรอบนี้แล้ว (แทรก/ปุ่มหยุด)
+  const pendingFull = useRef(false); // ผู้ใช้ขออ่านเต็ม
+  const cancelSpeak = useRef<(() => void) | null>(null);
+  const aiSpeaking = useRef(false);
+  const turnAbort = useRef<AbortController | null>(null);
+  const bargeStop = useRef<(() => void) | null>(null);
+  // J: กดค้างแล้วพูด
+  type Clip = { blob: Blob; ms: number; /** พูดแทรก: ms (นับจากเริ่มอัด) ที่ตรวจพบว่าเริ่มพูด */ lead?: number };
+  const pttWait = useRef<((c: Clip | null) => void) | null>(null);
+  const pttPending = useRef<Clip | null>(null);
+  const pttRec = useRef<{ r: MediaRecorder; chunks: Blob[]; t0: number; raf: number } | null>(null);
+  const [holding, setHolding] = useState(false);
+  const [hint, setHint] = useState<"short" | null>(null);
   /** ช่วงโชว์คำที่ได้ยิน: ผู้ใช้ตัดสิน (ส่งเลย/พูดใหม่) หรือครบเวลา = ส่ง */
   const decide = useRef<((d: "send" | "retry") => void) | null>(null);
   const on = useRef(false);
@@ -42,6 +63,15 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
   const detachOut = useRef<(() => void) | null>(null);
   const audioEl = useRef<HTMLAudioElement | null>(null);
   const optsRef = useRef(opts);
+  const phaseRef = useRef<VoicePhase>("off");
+  phaseRef.current = phase;
+  /** I: ประโยคคั่นที่พูดไปในคำถามล่าสุด (พูดครั้งเดียวต่อคำถาม) */
+  const [filler, setFiller] = useState<string | null>(null);
+  /** #kool-voice-short2 2: ข้อความที่กำลังพูด (คำบรรยายสด · ใช้ข้อความเดิม ไม่เรียก AI เพิ่ม) */
+  const [caption, setCaption] = useState<string | null>(null);
+  /** #kool-voice-short2 3: สอบเทียบเสียงสะท้อนของเครื่องนี้ (ในเครื่องเท่านั้น ไม่เก็บเสียง) */
+  const cal = useRef(new EchoCalibrator());
+  const [echo, setEcho] = useState<"pending" | "default" | "raised" | "off">("pending");
   // ปุ่มลำโพงเปลี่ยนอุปกรณ์กลางคำพูด → AudioContext ตามด้วย
   useEffect(() => subscribeOutput(() => ctxRef.current && sinkCtx(ctxRef.current)), []);
   useEffect(() => () => detachOut.current?.(), []);
@@ -65,12 +95,35 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     setHeard(null);
     decide.current?.("retry");
     decide.current = null;
+    turnAbort.current?.abort();
+    bargeStop.current?.();
+    cancelSpeak.current?.();
+    pendingFull.current = false;
+    stopped.current = false;
+    aiSpeaking.current = false;
+    if (pttRec.current) {
+      cancelAnimationFrame(pttRec.current.raf);
+      try {
+        pttRec.current.r.stop();
+      } catch {
+        // หยุดแล้ว
+      }
+      pttRec.current = null;
+    }
+    pttPending.current = null;
+    cal.current.reset();
+    setEcho("pending");
+    setCaption(null);
+    pttWait.current?.(null);
+    pttWait.current = null;
+    setHolding(false);
+    setHint(null);
     setPhase("off");
   }, []);
   useEffect(() => cleanup, [cleanup]);
 
   /** ฟัง 1 รอบ → คืน blob + ความยาว (null = ไม่มีเสียงพูด/หยุดแล้ว) */
-  const listenOnce = useCallback(async (): Promise<{ blob: Blob; ms: number } | null> => {
+  const listenOnce = useCallback(async (barge?: { onTrigger: () => void; cancelled: () => boolean }): Promise<Clip | "cycle" | null> => {
     const s = stream.current!;
     const ac = ctxRef.current!;
     const an = ac.createAnalyser();
@@ -85,25 +138,65 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     const started = performance.now();
     let spoke = 0;
     let quietSince = 0;
-    setHeard(null);
-    setPhase("listening");
+    const det = new BargeDetector();
+    let cycled = false;
+    let lead: number | undefined;
+    if (!barge) {
+      setHeard(null);
+      setPhase("listening");
+    }
     return new Promise((resolve) => {
       r.onstop = () => {
-        cancelAnimationFrame(raf.current);
-        setLevel(0);
+        if (!barge) cancelAnimationFrame(raf.current);
+        if (!barge) setLevel(0);
         const ms = performance.now() - started;
-        resolve(on.current && chunks.length && spoke ? { blob: new Blob(chunks, { type: r.mimeType || "audio/webm" }), ms } : null);
+        if (cycled) return resolve("cycle");
+        resolve(on.current && chunks.length && spoke ? { blob: new Blob(chunks, { type: r.mimeType || "audio/webm" }), ms, lead } : null);
       };
       r.start(250);
       const auto = (window as Hooks).__voiceAutoStopMs; // E2E: ไมค์จำลองเสียงต่อเนื่อง → หยุดตามเวลา
+      let bargeRaf = 0;
       const tick = () => {
         if (!on.current) return r.state === "recording" && r.stop();
         an.getFloatTimeDomainData(buf);
         let sum = 0;
         for (const v of buf) sum += v * v;
         const rms = Math.sqrt(sum / buf.length);
-        setLevel(Math.min(1, rms * 8));
         const now = performance.now();
+        if (barge) {
+          // ฟังแทรกระหว่าง AI คิด/พูด: ต้องดังต่อเนื่อง ≥ ~400 ms (เกณฑ์สูงกว่าตอน AI พูด) จึงนับเป็นแทรก
+          if (!spoke) {
+            if (barge.cancelled()) return r.state === "recording" && r.stop();
+            // #kool-voice-short2 3: ช่วง ~2 วิแรกที่ AI พูด = วัดเสียงลำโพงที่หลุดเข้าไมค์ (ไม่ตัดสินแทรกช่วงนี้) → ตั้งเกณฑ์ตอน AI พูดของเครื่องนี้
+            const speaking = aiSpeaking.current;
+            const c = cal.current;
+            if (speaking && c.state === "pending") {
+              c.feed(rms, now);
+              if (c.state !== "pending") setEcho(c.state);
+            } else if (!speaking) c.gap();
+            const calibrating = speaking && c.state === "pending";
+            const voiceOff = speaking && c.state === "off"; // สะท้อนแรงเกินแยกเสียงผู้ใช้ไม่ได้ = ไม่แทรกด้วยเสียงตอน AI พูด (เหลือปุ่มหยุด/กดค้างแล้วพูด)
+            if ((!calibrating && !voiceOff && det.feed(rms, now, speaking, c.speaking)) || ((window as Hooks).__voiceBargeAt !== undefined && now - started >= (window as Hooks).__voiceBargeAt!)) {
+              spoke = now;
+              lead = now - started;
+              barge.onTrigger();
+            } else if (now - started > BARGE_CYCLE_MS) {
+              cycled = true;
+              return r.state === "recording" && r.stop();
+            }
+            bargeRaf = requestAnimationFrame(tick);
+            return;
+          }
+          // แทรกแล้ว: อัดต่อจนเงียบ แล้วส่งเป็นคำถามถัดไป
+          setLevel(Math.min(1, rms * 8));
+          if (rms > START_RMS) quietSince = 0;
+          else if (!quietSince) quietSince = now;
+          if ((quietSince && now - quietSince > SILENCE_MS) || now - started > MAX_MS) return r.state === "recording" && r.stop();
+          bargeRaf = requestAnimationFrame(tick);
+          return;
+        }
+        void bargeRaf;
+        setLevel(Math.min(1, rms * 8));
         if (rms > START_RMS) {
           spoke = spoke || now;
           quietSince = 0;
@@ -118,11 +211,35 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     });
   }, []);
 
+  /** ฟังแทรกทั้งรอบ AI (วนอัดใหม่ทุก ~3 วิถ้ายังไม่มีใครพูด) → คืนคลิปที่ผู้ใช้พูดแทรก (null = ไม่มี/ยกเลิก) */
+  const bargeListen = useCallback(
+    async (onTrigger: () => void, cancelled: () => boolean) => {
+      for (;;) {
+        if (!on.current || cancelled()) return null;
+        const got = await listenOnce({ onTrigger, cancelled });
+        if (got !== "cycle") return got;
+      }
+    },
+    [listenOnce],
+  );
+
   /** พูดตอบ: ไฟล์จากเซิร์ฟเวอร์ หรือเสียงของเบราว์เซอร์ · ตาขยับตามเสียงจริง */
   const speak = useCallback(async (text: string) => {
+    if (stopped.current) return; // ถูกแทรก/กดหยุดแล้ว = ไม่พูดต่อ
     const { lang } = optsRef.current;
     setPhase("speaking");
+    setCaption(text);
+    aiSpeaking.current = true;
+    try {
+      await speakInner(text, lang);
+    } finally {
+      aiSpeaking.current = false;
+      cancelSpeak.current = null;
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const speakInner = useCallback(async (text: string, lang: string) => {
     const res = await fetch("/chat/api/support/voice/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text, lang }) }).catch(() => null);
+    if (stopped.current) return;
     if (res?.status === 200) {
       setEngine("workers-ai");
       const url = URL.createObjectURL(await res.blob());
@@ -146,6 +263,7 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
       }
       const buf = new Uint8Array(512);
       await new Promise<void>((resolve) => {
+        cancelSpeak.current = () => (a.pause(), resolve());
         const tick = () => {
           if (an) {
             an.getByteTimeDomainData(buf);
@@ -173,6 +291,7 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     }
     setEngine("browser");
     await new Promise<void>((resolve) => {
+      cancelSpeak.current = () => (synth.cancel(), resolve());
       const u = new SpeechSynthesisUtterance(text);
       u.lang = code;
       try {
@@ -194,9 +313,151 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     });
   }, []);
 
+  /** หยุดเสียง + ตัดสตรีมของรอบนี้ทันที (ปุ่มหยุด / พูดแทรก) */
+  const cutTurn = useCallback(() => {
+    stopped.current = true;
+    cancelSpeak.current?.();
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    audioEl.current?.pause();
+    turnAbort.current?.abort();
+  }, []);
+
+  /** #kool-voice-short I: ประโยคคั่นตอนค้นเว็บ — เสียงเบราว์เซอร์ทุกภาษา (ไม่เรียก MeloTTS = ไม่กินโควตา) · ตัดกลางได้ (พูดแทรก/กดหยุด) */
+  const speakFiller = useCallback(async (text: string) => {
+    if (stopped.current || !on.current) return;
+    const synth = typeof speechSynthesis !== "undefined" ? speechSynthesis : null;
+    const code = SPEECH_LANG[optsRef.current.lang] ?? "en-US";
+    const voice = synth?.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(code.slice(0, 2).toLowerCase()));
+    if (!synth || (!voice && synth.getVoices().length > 0)) return; // ไม่มีเสียงภาษานี้ = เงียบ (ไม่แปลงเป็นภาษาอื่น)
+    setFiller(text);
+    setCaption(text);
+    setPhase("speaking");
+    aiSpeaking.current = true;
+    await new Promise<void>((resolve) => {
+      cancelSpeak.current = () => (synth.cancel(), resolve());
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = code;
+      try {
+        if (voice) u.voice = voice;
+      } catch {
+        // ใช้ค่าเริ่มของภาษา
+      }
+      u.onend = u.onerror = () => resolve();
+      synth.speak(u);
+    });
+    aiSpeaking.current = false;
+    cancelSpeak.current = null;
+    if (on.current && !stopped.current) setPhase("thinking");
+  }, []);
+
+  /** #kool-voice-short J: กดค้าง = หยุด AI ทันที (เหมือนพูดแทรก) + เริ่มอัด */
+  const releaseRef = useRef<(cancel: boolean) => void>(() => {});
+  const pttPress = useCallback(() => {
+    if (!on.current || pttRec.current || !stream.current || phaseRef.current === "transcribing") return;
+    decide.current?.("retry"); // กำลังโชว์คำที่ได้ยิน = ทิ้ง แล้วอัดใหม่
+    cutTurn();
+    const ac = ctxRef.current!;
+    const an = ac.createAnalyser();
+    an.fftSize = 1024;
+    ac.createMediaStreamSource(stream.current).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    const mime = pickMime();
+    const r = new MediaRecorder(stream.current, mime ? { mimeType: mime } : undefined);
+    const chunks: Blob[] = [];
+    r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const h = { r, chunks, t0: performance.now(), raf: 0 };
+    pttRec.current = h;
+    const tick = () => {
+      if (pttRec.current !== h) return;
+      an.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (const v of buf) sum += v * v;
+      setLevel(Math.min(1, Math.sqrt(sum / buf.length) * 8));
+      if (performance.now() - h.t0 > MAX_MS) return releaseRef.current(false); // อัดค้างนานสุด 15 วิ
+      h.raf = requestAnimationFrame(tick);
+    };
+    h.raf = requestAnimationFrame(tick);
+    r.start(250);
+    setHeard(null);
+    setHint(null);
+    setHolding(true);
+    setPhase("listening");
+  }, [cutTurn]);
+  const pttRelease = useCallback((cancel: boolean) => {
+    const h = pttRec.current;
+    if (!h) return;
+    pttRec.current = null;
+    cancelAnimationFrame(h.raf);
+    const ms = performance.now() - h.t0;
+    const v = pttVerdict(ms, cancel);
+    setHolding(false);
+    setLevel(0);
+    h.r.onstop = () => {
+      if (v === "send" && on.current && h.chunks.length) {
+        const clip = { blob: new Blob(h.chunks, { type: h.r.mimeType || "audio/webm" }), ms };
+        const w = pttWait.current;
+        pttWait.current = null;
+        if (w) w(clip);
+        else pttPending.current = clip; // AI ยังกำลังถูกตัดอยู่ → รอบถัดไปหยิบไปถอดเสียง
+        return;
+      }
+      if (v === "short") {
+        setHint("short");
+        setTimeout(() => setHint(null), 2500);
+      }
+      if (on.current && pttWait.current) setPhase("ptt");
+    };
+    try {
+      h.r.stop();
+    } catch {
+      // หยุดแล้ว
+    }
+  }, []);
+  releaseRef.current = pttRelease;
+
+  /** พูดคำตอบเต็มผ่าน speakable() (ไม่อ่านลิงก์) ทีละท่อน — ตัดกลางทางได้ */
+  const speakFull = useCallback(
+    async (text: string) => {
+      for (const part of speechChunks(speakable(text))) {
+        if (stopped.current || !on.current) return;
+        await speak(part);
+      }
+    },
+    [speak],
+  );
   const loop = useCallback(async () => {
+    let carry: Clip | null = null; // คลิปที่ผู้ใช้พูดแทรกไว้ (ถอดเสียงต่อได้เลย)
     while (on.current) {
-      const got = await listenOnce();
+      // ขออ่านเต็ม (ปุ่ม "อ่านเต็ม" ตอนฟัง) → พูดชุดเต็มก่อนฟังต่อ
+      if (pendingFull.current) {
+        pendingFull.current = false;
+        stopped.current = false;
+        if (fullRef.current) await speakFull(fullRef.current);
+        continue;
+      }
+      let got: Clip | null;
+      if (carry) {
+        // #kool-voice-short2 1: คลิปพูดแทรกเริ่มอัดตั้งแต่ AI ยังพูด → ตัดส่วนนำหน้า (เสียงสะท้อน/เงียบ) ก่อนถอดเสียง · ตัดไม่ได้ = ใช้คลิปเดิม
+        got = carry;
+        carry = null;
+        if (got.lead !== undefined && ctxRef.current) {
+          const t = await trimLead(ctxRef.current, got.blob, got.lead);
+          if (t) got = { blob: t.blob, ms: t.ms };
+        }
+      } else if (optsRef.current.inputMode === "ptt") {
+        // J: ไม่ฟังเอง — รอผู้ใช้กดค้างแล้วปล่อย (คลิปที่ปล่อยระหว่าง AI ยังถูกตัดอยู่ถูกเก็บไว้ใน pttPending)
+        if (pttPending.current) {
+          got = pttPending.current;
+          pttPending.current = null;
+        } else {
+          if (!pttRec.current) setPhase("ptt");
+          got = await new Promise<Clip | null>((resolve) => (pttWait.current = resolve));
+          pttWait.current = null;
+        }
+      } else {
+        const l = await listenOnce();
+        got = l === "cycle" ? null : l;
+      }
       if (!on.current) break;
       if (!got) continue;
       setPhase("transcribing");
@@ -211,6 +472,12 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
       if (!on.current) break;
       if (!text.trim()) continue;
       setHeard(text);
+      // #kool-voice-short D: "ขอรายละเอียด/อ่านต่อ" = พูดคำตอบเต็มที่มีอยู่ เดี๋ยวนั้น (จับในเครื่อง · ไม่ส่ง AI · ไม่เสียโควตา)
+      if (fullRef.current && isReadMore(text)) {
+        stopped.current = false;
+        await speakFull(fullRef.current);
+        continue;
+      }
       setPhase("heard");
       const ms = (window as unknown as Hooks).__voiceHeardMs ?? HEARD_MS;
       const d = await new Promise<"send" | "retry">((resolve) => {
@@ -221,11 +488,79 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
       if (!on.current) break;
       if (d === "retry") continue; // ทิ้งคำนี้ ไม่ส่ง AI → ฟังใหม่
       setPhase("thinking");
-      const answer = await optsRef.current.ask(text);
-      if (!on.current) break;
-      if (answer) await speak(answer);
+      stopped.current = false;
+      const ac = new AbortController();
+      turnAbort.current = ac;
+      let turnDone = false;
+      let barged = false;
+      // F: ระหว่าง AI คิด/พูด เปิดไมค์ฟังต่อ → ผู้ใช้พูด = หยุดเสียง + ตัดสตรีมทันที แล้วถอดคำใหม่ตามรอบปกติ
+      const bargeOn = (window as unknown as Hooks).__voiceBarge !== false && optsRef.current.inputMode !== "ptt" && echoCancelled(stream.current);
+      const bargeP = bargeOn
+        ? bargeListen(
+            () => {
+              barged = true;
+              cutTurn();
+              setPhase("listening");
+            },
+            () => turnDone,
+          )
+        : null;
+      bargeStop.current = () => (turnDone = true);
+      const full = optsRef.current.speakMode === "full";
+      // #kool-voice-short: AI ส่งใจความสั้น (<say>) มาก่อนคำตอบเต็ม → เริ่มพูดทันทีที่ได้ (ไม่รอคำตอบจบ) · แชทแสดงคำตอบเต็มต่อไปเรื่อย ๆ
+      let said: Promise<void> | null = null;
+      let cutoff: string | null = null; // คำตอบชนเพดาน token แล้วถูกตัด → พูดบอกว่ายังมีต่อ
+      let fill: Promise<void> | null = null; // I: ประโยคคั่นตอนค้นเว็บ (ครั้งเดียวต่อคำถาม)
+      setFiller(null);
+      fullRef.current = "";
+      setFull("");
+      const answer = await optsRef.current.ask(text, {
+        signal: ac.signal,
+        onFull: (f) => {
+          fullRef.current = f;
+          setFull(f);
+        },
+        onCutoff: (note) => {
+          cutoff = note;
+        },
+        onSearching: () => {
+          const list = optsRef.current.fillers;
+          if (!fill && list?.length && on.current && !stopped.current) fill = speakFiller(pickFiller(list, Math.random()));
+        },
+        onSay: (say) => {
+          // <say> มาระหว่างพูดประโยคคั่น = พูดต่อท้าย ไม่ตัดกลาง
+          if (!said && on.current && !full && !stopped.current) said = (async () => (fill && (await fill), speak(say)))();
+        },
+      });
+      if (answer && !barged) {
+        fullRef.current = answer;
+        setFull(answer);
+      }
+      if (on.current && !stopped.current) {
+        if (fill) await fill;
+        if (said) await said;
+        // โหมดพูดเต็ม (H) = ชุดเต็มทุกคำตอบ · ไม่มี <say> (คำตอบจากคลัง/สำเร็จรูป/AI ลืมใส่) = 2 ประโยคแรกที่ตัดลิงก์แล้ว
+        else if (answer) {
+          if (full) await speakFull(answer);
+          else {
+            const short = firstSentences(speakable(answer));
+            if (short) await speak(short);
+          }
+        }
+      } else if (said) await said;
+      if (cutoff && on.current && !stopped.current) await speak(cutoff);
+      // ขออ่านเต็มระหว่างพูด (ปุ่ม) → พูดชุดเต็มต่อเลย
+      if (pendingFull.current && on.current && !barged) {
+        pendingFull.current = false;
+        stopped.current = false;
+        if (fullRef.current) await speakFull(fullRef.current);
+      }
+      turnDone = true;
+      const clip = bargeP ? await bargeP : null;
+      turnAbort.current = null;
+      if (barged && clip && on.current) carry = clip; // คำที่พูดแทรก → ถอดเสียงเป็นคำถามถัดไป
     }
-  }, [cleanup, listenOnce, speak]);
+  }, [bargeListen, cleanup, cutTurn, listenOnce, speak, speakFiller, speakFull]);
 
   const start = useCallback(async () => {
     if (on.current) return;
@@ -242,10 +577,39 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
     void loop();
   }, [loop]);
 
+  // คำบรรยายแสดงเฉพาะตอนผู้ช่วยพูด · เริ่มฟัง/ถอดเสียงรอบใหม่ = ล้าง
+  useEffect(() => {
+    if (phase === "listening" || phase === "transcribing" || phase === "ptt" || phase === "off") setCaption(null);
+  }, [phase]);
+  // J: สลับโหมดรับเสียงกลางสาย → เลิกรอบฟังเดิมแล้ววนเข้าโหมดใหม่
+  const inputMode = opts.inputMode;
+  useEffect(() => {
+    if (!on.current) return;
+    if (inputMode === "ptt") {
+      if (rec.current?.state === "recording" && !turnAbort.current) rec.current.stop();
+    } else pttWait.current?.(null);
+  }, [inputMode]);
+
   /** ช่วงโชว์คำที่ได้ยิน: พูดใหม่ (ทิ้ง) / ส่งเลย */
   const retry = useCallback(() => decide.current?.("retry"), []);
   const sendNow = useCallback(() => decide.current?.("send"), []);
-  return { phase, level, engine, heard, retry, sendNow, start, stop: cleanup, active: phase !== "off" };
+  /** ปุ่ม "หยุด": ตัดเสียง + สตรีมของรอบนี้ แล้วฟังต่อ (แทรกได้เสมอ แม้ไมค์จับเสียงแทรกไม่ได้) */
+  const interrupt = useCallback(() => cutTurn(), [cutTurn]);
+  /** ปุ่ม "อ่านเต็ม": พูดคำตอบเต็มผ่าน speakable() (ไม่อ่านลิงก์) */
+  const readFull = useCallback(() => {
+    if (!fullRef.current) return;
+    pendingFull.current = true;
+    cancelSpeak.current?.();
+    if (rec.current?.state === "recording" && !turnAbort.current) rec.current.stop(); // กำลังฟังอยู่ = เลิกฟังรอบนี้
+  }, []);
+  return { phase, level, engine, heard, full, filler, caption, echo, holding, hint, pttPress, pttRelease, retry, sendNow, interrupt, readFull, start, stop: cleanup, active: phase !== "off" };
+}
+
+/** ไมค์ตัดเสียงสะท้อนจริงไหม — ไม่ตัด (เช่นบางเครื่อง) = ปิดการฟังแทรกอัตโนมัติ เหลือปุ่มหยุด (กัน AI ได้ยินเสียงตัวเอง) */
+function echoCancelled(s: MediaStream | null): boolean {
+  const t = s?.getAudioTracks()[0];
+  const ec = (t?.getSettings?.() as MediaTrackSettings | undefined)?.echoCancellation;
+  return ec !== false;
 }
 
 /** AudioContext.setSinkId (Chrome/Edge 110+) · เบราว์เซอร์อื่นไม่มี = ออกตามเครื่อง */

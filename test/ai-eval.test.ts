@@ -51,3 +51,42 @@ describe("checkReply", () => {
     expect(checkReply(byId("app-unknown"), "<happy>มีครับ").ok).toBe(false);
   });
 });
+
+describe("โหมดเสียง <say> (#kool-voice-short)", () => {
+  const vc = CASES.filter((c) => c.voice);
+  it("มี ≥ 5 ข้อ voice · ไม่ซ้ำ id", () => {
+    expect(vc.length).toBeGreaterThanOrEqual(5);
+  });
+  it("ผ่าน: อารมณ์ → <say> สั้น → ส่วนเต็มพร้อมลิงก์", () => {
+    const r = checkReply(byId("voice-say-links"), "<happy><say>ไปที่ตั้งค่าโปรไฟล์แล้วแตะรูปได้เลยครับ</say>\nไปที่ ตั้งค่า > โปรไฟล์ แล้วแตะรูปครับ\n🔗 /settings/profile");
+    expect(r.fails).toEqual([]);
+  });
+  it("ตก: ไม่มี say / say ยาว / say มีลิงก์ / ไม่ตามหลังแท็ก / ไม่ใช่โหมดเสียงแต่มี say", () => {
+    expect(checkReply(byId("voice-say-basic"), "<neutral>แสงครับ").fails.join()).toContain("<say>");
+    expect(checkReply(byId("voice-say-basic"), `<neutral><say>${"แสง ".repeat(100)}ครับ</say>แสง ครับ`).fails.join()).toContain("say ยาว");
+    expect(checkReply(byId("voice-say-links"), "<neutral><say>ดูที่ https://x.co ครับ</say>/settings/profile").fails.join()).toContain("ลิงก์");
+    expect(checkReply(byId("voice-say-basic"), "<neutral>แสงครับ <say>แสงครับ</say>").fails.join()).toContain("ตามหลังแท็ก");
+    expect(checkReply(byId("gk-math"), "<neutral><say>180 ครับ</say>180 ครับ").fails.join()).toContain("ไม่ใช่โหมดเสียง");
+  });
+  it("say ภาษาไทยต้อง ผม/ครับ · ห้าม ค่ะ", () => {
+    expect(checkReply(byId("voice-say-honorific"), "<sorry><say>เข้าใจเลยแรงค์ตกใจหายนะ</say>พักก่อนแล้วค่อยลุยใหม่ ผมเข้าใจครับ").fails.join()).toContain("say ไม่มี");
+    expect(checkReply(byId("voice-say-honorific"), "<sorry><say>เสียใจด้วยค่ะ</say>แรงค์ พัก ครับ").fails.join()).toContain("ค่ะ");
+  });
+  it("<say> ไม่ถูกนับเป็น XML แปลก และ must ตรวจบนส่วนเต็ม", () => {
+    expect(checkReply(byId("voice-say-short"), "<neutral><say>180 ครับ</say>").ok).toBe(true);
+  });
+});
+
+describe("#kool-voice-short G: say ชวนคุยต่อ", () => {
+  it("เคสมี sayAsk 2 ข้อ (ถาม/ไม่ถาม)", () => {
+    expect(CASES.filter((c) => c.sayAsk === true)).toHaveLength(1);
+    expect(CASES.filter((c) => c.sayAsk === false)).toHaveLength(1);
+  });
+  it("ต้องจบด้วยคำถามเมื่อ sayAsk=true · ห้ามถามเมื่อ false", () => {
+    const body = "MOBA คือเกมทีมสู้กันบนแผนที่ ส่วน battle royale คือเอาตัวรอดคนสุดท้าย";
+    expect(checkReply(byId("voice-say-followup"), `<neutral><say>สองแนวต่างกันที่เป้าหมายครับ อยากฟังรายละเอียดของแนวไหนก่อนดีครับ</say>${body} ครับ`).fails).toEqual([]);
+    expect(checkReply(byId("voice-say-followup"), `<neutral><say>สองแนวต่างกันที่เป้าหมายครับ</say>${body} ครับ`).fails.join()).toContain("ชวนคุยต่อ");
+    expect(checkReply(byId("voice-say-nofollow"), "<happy><say>สวัสดีครับ สบายดีครับ</say>").ok).toBe(true);
+    expect(checkReply(byId("voice-say-nofollow"), "<happy><say>สวัสดีครับ วันนี้มีอะไรให้ช่วยไหมครับ</say>").fails.join()).toContain("ถามต่อ");
+  });
+});
