@@ -14,7 +14,8 @@ import { loadSafetyLists, maskProfanity } from "../safety/filter";
 import { assistantContext, forgetFromChat, rememberNotes, splitMemos } from "./assistant";
 import { appGuide } from "../ai/app-guide";
 import { attachmentTag, claimMedia, cleanupMedia, contentBlock, mediaConfig, recordMediaCost, type MediaKind } from "./support-media";
-import { BRAIN_MODEL, voiceModelOf, buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, splitSay, SayStream, firstSentences, speakable, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
+import { BRAIN_MODEL, voiceModelOf, buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
+import { firstSentences, SayStream, speakable, splitSay } from "@/lib/say";
 
 export const CUT_RATIO = 0.9;
 export const MAX_QUESTION = 1000;

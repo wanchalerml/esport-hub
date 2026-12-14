@@ -20,8 +20,7 @@ export function splitEmotion(text: string): { emotion: Emotion; text: string } {
   return { emotion: (m?.[1]?.toLowerCase() as Emotion) ?? "neutral", text: text.replace(EMOTION_RE, "").trimStart() };
 }
 
-/** #kool-voice-short: ตัวแยก <say> (ฟังก์ชันล้วนใน src/lib/say.ts · ไม่แตะแท็กอารมณ์ 6 ตัว) */
-export { cleanSay, firstSentences, SAY_MAX_CHARS, SayStream, speakable, splitSay } from "@/lib/say";
+// ตัวแยก <say> อยู่ที่ src/lib/say.ts (ฟังก์ชันล้วน · import ตรงจากที่นั่น — brain.ts ต้องโหลดใน Node ล้วน ๆ ได้สำหรับสคริปต์ eval จึงไม่ re-export ผ่านนามแฝง @/)
 
 export interface Persona {
   name: string;
