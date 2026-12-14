@@ -3,6 +3,8 @@
 import { csrfToken } from "@/lib/api";
 
 export type MediaKind = "image" | "frame" | "pdf" | "text";
+/** #kool-voice-short: ถามจากโหมดคุยด้วยเสียง — เซิร์ฟเวอร์ส่ง event "say" (ใจความสั้นสำหรับพูด) มาก่อนคำตอบเต็ม */
+export type AskVoice = { onSay: (say: string) => void };
 export type Uploaded = { id: string; kind: MediaKind; name: string; pages: number | null; url: string | null };
 export const IMAGE_MAX_PX = 1568;
 export const FRAME_MAX_PX = 1024;

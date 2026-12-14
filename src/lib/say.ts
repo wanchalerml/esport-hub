@@ -1,0 +1,141 @@
+/**
+ * #kool-voice-short: คำตอบ 2 ชุดในการเรียก AI ครั้งเดียว — `<แท็กอารมณ์><say>ใจความสั้นสำหรับพูด</say>คำตอบเต็มสำหรับแชท`
+ * ไฟล์นี้เป็นฟังก์ชันล้วน (ไม่แตะ DB/เครือข่าย) ใช้ร่วมกันทั้งเซิร์ฟเวอร์ (brain/support) หน้าเว็บ (โหมดเสียง) และยกไปให้หุ่น (robot-voice) พอร์ตได้
+ * - แท็กอารมณ์ 6 ตัวของหุ่นไม่ถูกแตะ (ตัดด้วย splitEmotion ใน brain.ts ก่อน) · <say> มาหลังแท็กอารมณ์เสมอ
+ * - SayStream: ตัวแยกแบบสตรีม รับข้อความทีละชิ้น (ไม่สนว่าแท็กจะขาดกลางชิ้น) → onSay ตอนเจอ </say> ครบ · ที่เหลือเป็นคำตอบเต็ม
+ * - ไม่มี <say> = ผ่านทั้งหมดเป็นคำตอบเต็ม (โหมดเสียงพูด firstSentences(speakable(คำตอบ)) แทน)
+ */
+
+/** ความยาว say สูงสุดที่ยอมให้พูด (ตัวอักษร) — prompt ขอ ≤ ~200 */
+export const SAY_MAX_CHARS = 240;
+/** ถ้ารอ </say> เกินนี้ถือว่า AI ลืมปิดแท็ก → ปล่อยเป็นข้อความธรรมดา (ไม่ค้างเงียบ) */
+export const SAY_MAX_BUFFER = 800;
+/** ข้อความสำหรับพูดสูงสุดตอนไม่มี <say> (ตัดจากคำตอบเต็ม) */
+export const SPEAK_FALLBACK_SENTENCES = 2;
+export const SPEAK_MAX_CHARS = 600;
+
+const OPEN = "<say>";
+const CLOSE = "</say>";
+
+/** ตัดลิงก์/แหล่งที่มา/อีโมจิ ให้เหลือแต่ข้อความที่พูดได้ (ใช้ทั้งก่อนส่ง TTS และก่อนให้เบราว์เซอร์พูด) */
+export function speakable(text: string, max = SPEAK_MAX_CHARS): string {
+  return text
+    .split("\n")
+    .filter((l) => !l.startsWith("🔗"))
+    .join(" ")
+    .replace(/https?:\/\/\S+|\/[a-z][\w/#?=&.-]*/gi, "")
+    .replace(/\[(?:MEMO:[^\]]*|HANDOFF)\]/gi, "")
+    .replace(/<\/?(?:say|happy|heart|neutral|sorry|surprised|confused)\s*>/gi, "")
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/[*_`#>|]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+
+/** ตัดที่ขอบคำ/ประโยคใกล้เพดาน (ไทยไม่มีจุด → ตัดที่ช่องว่างสุดท้ายก่อนเพดาน) */
+function cutAt(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const stop = Math.max(head.lastIndexOf(" "), head.search(/[.!?。！？](?=[^.!?。！？]*$)/));
+  return (stop > max * 0.5 ? head.slice(0, stop + (/[.!?。！？]/.test(head[stop]) ? 1 : 0)) : head).trim();
+}
+
+/**
+ * 2 ประโยคแรก (แยกที่ . ! ? 。！？ หรือขึ้นบรรทัดใหม่) · ถ้าไม่มีตัวแบ่งเลย (ไทย) = ตัดตามความยาว ≤ max ที่ช่องว่าง
+ * ใช้เมื่อ AI ไม่ได้ส่ง <say> (ตอบแบบเก่า/ตอบสำเร็จรูป/คำตอบจากคลัง)
+ */
+export function firstSentences(text: string, n = SPEAK_FALLBACK_SENTENCES, max = SAY_MAX_CHARS): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (!t) return "";
+  const parts = t.match(/[^.!?。！？]+[.!?。！？]*/gu)?.map((s) => s.trim()).filter(Boolean) ?? [t];
+  return cutAt(parts.slice(0, n).join(" "), max);
+}
+
+/** ล้าง say ก่อนพูด: เอาแท็ก/ลิงก์/อีโมจิ/มาร์กดาวน์ออก · ยาวเกินเพดาน = ตัดที่ขอบคำ */
+export function cleanSay(say: string): string {
+  return cutAt(speakable(say, SAY_MAX_BUFFER), SAY_MAX_CHARS);
+}
+
+/**
+ * ตัวแยกแบบสตรีม: ป้อนข้อความ "หลังแท็กอารมณ์" ทีละชิ้น
+ * - ต้นข้อความเป็น <say> (ข้ามช่องว่างนำหน้า) → เก็บจนเจอ </say> แล้ว onSay(ข้อความที่ล้างแล้ว) → ที่เหลือส่ง onText (ตัดบรรทัดว่างนำหน้า)
+ * - ต้นข้อความไม่ใช่ <say> → ส่ง onText ทั้งหมดทันที (ไม่หน่วง)
+ * - ไม่ปิดแท็ก/ยาวเกิน SAY_MAX_BUFFER → ปล่อยที่เก็บไว้เป็นข้อความธรรมดา (say = null)
+ */
+export class SayStream {
+  say: string | null = null;
+  private state: "start" | "say" | "pass" = "start";
+  private buf = "";
+  /** หลัง </say>: ตัดช่องว่าง/บรรทัดว่างนำหน้าของคำตอบเต็ม แม้มาคนละชิ้นกับแท็ก */
+  private lead = false;
+  constructor(
+    private onSay: (say: string) => void,
+    private onText: (text: string) => void,
+  ) {}
+
+  push(chunk: string): void {
+    if (this.state === "pass") {
+      const t = this.lead ? chunk.replace(/^\s+/, "") : chunk;
+      if (!t) return;
+      this.lead = false;
+      return this.onText(t);
+    }
+    this.buf += chunk;
+    if (this.state === "start") {
+      const t = this.buf.trimStart();
+      if (!t) return;
+      const head = t.slice(0, OPEN.length).toLowerCase();
+      if (head === OPEN) {
+        this.state = "say";
+        this.buf = t.slice(OPEN.length);
+      } else if (t.length < OPEN.length && OPEN.startsWith(t.toLowerCase())) {
+        return; // อาจเป็น "<sa" ที่ยังมาไม่ครบ
+      } else {
+        this.state = "pass";
+        this.buf = "";
+        return this.onText(t);
+      }
+    }
+    // state === "say"
+    const i = this.buf.toLowerCase().indexOf(CLOSE);
+    if (i >= 0) {
+      const say = cleanSay(this.buf.slice(0, i));
+      const rest = this.buf.slice(i + CLOSE.length).replace(/^\s+/, "");
+      this.state = "pass";
+      this.buf = "";
+      this.lead = !rest;
+      if (say) {
+        this.say = say;
+        this.onSay(say);
+      }
+      if (rest) this.onText(rest);
+    } else if (this.buf.length > SAY_MAX_BUFFER) {
+      const text = this.buf;
+      this.state = "pass";
+      this.buf = "";
+      this.onText(text);
+    }
+  }
+
+  /** จบสตรีม: ปล่อยของที่ค้างอยู่เป็นข้อความธรรมดา */
+  end(): void {
+    const rest = this.state === "start" ? this.buf.trim() : this.state === "say" ? this.buf : "";
+    this.buf = "";
+    this.state = "pass";
+    if (rest) this.onText(rest);
+  }
+}
+
+/** แยกข้อความเต็ม (ใช้ SayStream ตัวเดียวกัน → ผลตรงกับที่สตรีมให้หน้าจอ) · ไม่มีคำตอบเต็มหลัง </say> = คำตอบเต็มคือ say เอง */
+export function splitSay(text: string): { say: string | null; text: string } {
+  let full = "";
+  const s = new SayStream(
+    () => {},
+    (t) => (full += t),
+  );
+  s.push(text);
+  s.end();
+  const body = full.trim();
+  return { say: s.say, text: body || s.say || "" };
+}

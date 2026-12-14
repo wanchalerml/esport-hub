@@ -70,6 +70,9 @@ test("ไมค์ขอสิทธิ์หลังกดเท่านั�
   const spoken = await page.evaluate(() => (window as unknown as { __spoken: { text: string; lang: string }[] }).__spoken[0]);
   expect(spoken.lang).toBe("th-TH");
   expect(spoken.text).toContain("สวัสดี");
+  // #kool-voice-short: พูดเฉพาะ <say> (ไม่มีแท็ก/ลิงก์) · แชทเก็บ+โชว์ฉบับเต็มโดยไม่มี <say>
+  expect(spoken.text).not.toMatch(/<\/?say>|https?:|🔗/);
+  await expect(page.locator('.support-msg[data-role="ai"]').last()).not.toContainText("<say>");
   await expect(phase(page)).toHaveAttribute("data-phase", "listening", { timeout: 10_000 }); // ฟังต่อ
   await page.screenshot({ path: `${SHOTS}/answered-384.png` });
   await page.locator('[data-testid="call-end"]').click();

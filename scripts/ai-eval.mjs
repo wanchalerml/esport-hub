@@ -25,7 +25,7 @@ const cases = CASES.filter((c) => !only || only.has(c.id));
 let spentMicro = 0;
 const usage = emptyUsage();
 async function runOne(c) {
-  const { body } = buildRequest({ persona: DEFAULT_PERSONA, lang: c.lang, history: [], kb: c.kb ?? [], question: c.q, userHash: "ai-eval", search: { available: false, teen: true } });
+  const { body } = buildRequest({ persona: DEFAULT_PERSONA, lang: c.lang, history: [], kb: c.kb ?? [], question: c.q, userHash: "ai-eval", search: { available: false, teen: true }, voice: c.voice === true });
   for (let attempt = 0; ; attempt++) {
     try {
       const r = await streamBrain(key, body, () => {});

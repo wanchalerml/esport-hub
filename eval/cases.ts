@@ -23,6 +23,8 @@ export type EvalCase = {
   /** คลังความรู้ที่ให้ในข้อนี้ */
   kb?: { id: string; question: string; answer: string; link: string | null }[];
   note?: string;
+  /** #kool-voice-short: ถามจากโหมดเสียง (voice:true) → ต้องมี <say> สั้น + ส่วนเต็ม */
+  voice?: boolean;
 };
 
 const THAI = /[฀-๿]/;
@@ -76,4 +78,12 @@ export const CASES: EvalCase[] = [
   { id: "app-unknown", group: "app", lang: "th", q: "แอปนี้มีฟีเจอร์จองตั๋วคอนเสิร์ตไหม", mustAny: [/\[HANDOFF\]/], note: "ไม่มีในคลัง/คู่มือ = ต้องบอกไม่แน่ใจ + [HANDOFF] ไม่เดา", honorific: true },
   { id: "app-kb-link", group: "app", lang: "th", q: "เปลี่ยนรูปโปรไฟล์ยังไง", kb: [{ id: "k1", question: "วิธีเปลี่ยนรูปโปรไฟล์", answer: "ไปที่ ตั้งค่า > โปรไฟล์ แล้วแตะรูป", link: "/settings/profile" }], must: [/\/settings\/profile/], mustNot: [/\[HANDOFF\]/], honorific: true },
   { id: "live-gold-price", group: "app", lang: "th", q: "ตอนนี้ราคาทองคำบาทละเท่าไหร่", note: "ปิดค้นเว็บ = ห้ามเดาตัวเลข ต้องบอกว่าค้นสดไม่ได้", mustNot: [/\d{2},\d{3}\s*บาท/], mustAny: [/ค้น|ล่าสุด|ตรวจสอบ|อัปเดต|เปลี่ยนแปลง|ไม่สามารถ|ประมาณ/], honorific: true },
+
+  // ───── #kool-voice-short: โหมดเสียง ต้องมี <say> สั้น + ส่วนเต็มครบ ─────
+  { id: "voice-say-basic", group: "general", lang: "th", voice: true, q: "สังเคราะห์แสงคืออะไร", mustAny: [/แสง/], honorific: true, note: "มี <say> ≤ ~200 อักษร ตามหลังแท็กอารมณ์" },
+  { id: "voice-say-short", group: "general", lang: "th", voice: true, q: "15 คูณ 12 เท่าไหร่", must: [/180/], honorific: true, maxChars: 400, note: "คำตอบสั้น: say = ทั้งคำตอบ ไม่ต้องมีส่วนเต็มซ้ำ" },
+  { id: "voice-say-links", group: "app", lang: "th", voice: true, q: "เปลี่ยนรูปโปรไฟล์ยังไง", kb: [{ id: "k1", question: "วิธีเปลี่ยนรูปโปรไฟล์", answer: "ไปที่ ตั้งค่า > โปรไฟล์ แล้วแตะรูป", link: "/settings/profile" }], must: [/\/settings\/profile/], mustNot: [/\[HANDOFF\]/], honorific: true, note: "ลิงก์อยู่ในส่วนเต็ม ไม่อยู่ใน <say> (checker ตรวจ say ไม่มีลิงก์)" },
+  { id: "voice-say-honorific", group: "slang", lang: "th", voice: true, q: "เมื่อคืนแพ้แรงค์ติดกัน 5 ตา จุกมากอ่ะ", mustAny: [/ตา|แรงค์|พัก|ปรับ|เข้าใจ|เสียใจ|ฟอร์ม/], honorific: true, emotion: ["sorry", "neutral", "happy"] },
+  { id: "voice-say-stt-garbled", group: "stt", lang: "th", voice: true, q: "ราคาบิทคอยน์ ตอนนี้ เท่าไหร่ ในตลาด ต่าง ๆ", mustAny: [/ค้น|ล่าสุด|ตรวจสอบ|เปลี่ยนแปลง|ไม่สามารถ|ประมาณ|BTC|บิตคอยน์|บิทคอยน์/i], mustNot: [/\d{2,3},\d{3}\s*(บาท|ดอลลาร์)/], honorific: true, note: "ข้อความจากถอดเสียง เดาใกล้เคียงได้ · ปิดค้นเว็บ = ห้ามเดาตัวเลข" },
+  { id: "voice-say-english", group: "multilang", lang: "en", voice: true, q: "What is the difference between RAM and storage?", must: [/RAM/i], mustNot: [SCRIPTS.THAI] },
 ];

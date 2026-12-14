@@ -14,7 +14,7 @@ import { loadSafetyLists, maskProfanity } from "../safety/filter";
 import { assistantContext, forgetFromChat, rememberNotes, splitMemos } from "./assistant";
 import { appGuide } from "../ai/app-guide";
 import { attachmentTag, claimMedia, cleanupMedia, contentBlock, mediaConfig, recordMediaCost, type MediaKind } from "./support-media";
-import { buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
+import { buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, splitSay, SayStream, firstSentences, speakable, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
 
 export const CUT_RATIO = 0.9;
 export const MAX_QUESTION = 1000;
@@ -417,18 +417,26 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
     else if (app) out = `<neutral>ยังไม่แน่ใจเรื่องนี้ ${HANDOFF_TOKEN}`;
     else out = /ญี่ปุ่น|japan/i.test(q) ? "<neutral>เมืองหลวงของญี่ปุ่นคือโตเกียว" : "<neutral>นี่คือคำตอบทั่วไปจากความรู้ของ AI (จำลอง)";
   }
+  // โหมดเสียง (#kool-voice-short): จำลองคำตอบ 2 ชุด <say>ใจความ</say>คำตอบเต็ม
+  if (kb.includes("<voice>")) {
+    const m = /^(<[a-z]+>)([\s\S]*)$/.exec(out);
+    const body = (m?.[2] ?? out).trim();
+    const say = firstSentences(speakable(body), 1, 60);
+    if (say) out = `${m?.[1] ?? ""}<say>${say}</say>${say === body ? "" : body}`;
+  }
   for (const part of out.match(/.{1,8}/gsu) ?? []) onText(part);
   const usage: Usage = { input_tokens: 180 + (att ? 1600 : 0), output_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 1100, web_search_requests: searches };
   return { text: out, usage, stop: "end_turn", sources, searchError: null as string | null };
 }
 
-export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
+export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "say"; text: string } | { t: "delta"; text: string } | { t: "done"; message: ReturnType<typeof publicMsg> | null; status: string; handoff: string | null } | { t: "error"; code: string };
 
 /**
  * ถามแอดมิน AI — ส่ง event ทีละชิ้นผ่าน emit (router แปลงเป็น SSE)
  * ลำดับ: ตรวจ → บันทึกคำถาม → ส่งต่อทันที? → สวิตช์/งบ/โควตา → คลัง → AI (สตรีม) → ตัวกัน → บันทึก + ตัวนับ
  */
-export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null }, emit: (e: AskEvent) => void) {
+export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null; voice?: boolean }, emit: (e: AskEvent) => void) {
+  const voice = input.voice === true; // มาจากโหมดคุยด้วยเสียง (#kool-voice-short)
   const uid = await requireActive(ctx);
   const lang = ["th", "en", "zh-Hans", "ko", "lo", "vi"].includes(String(input.lang)) ? String(input.lang) : "th";
   // ไฟล์แนบ (#esport-ai-media): ของฉัน · ยังไม่ได้ส่ง · อัปโหลดภายใน 1 ชม.
@@ -507,38 +515,47 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
         tokens: claimed.row.kind === "pdf" ? (claimed.row.pages ?? 1) * PDF_PAGE_TOKENS : claimed.row.kind === "text" ? estimateTokens(new TextDecoder().decode(claimed.data)) : IMAGE_TOKENS,
       }
     : undefined;
-  const req = buildRequest({ persona, lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen, left: searchN }, memory: { on: me.memoryOn, notes: me.notes }, guide: await appGuide(lang), attachment });
+  const req = buildRequest({ persona, lang, history, kb, question: text, userHash: await userHash(ctx.env, uid), search: { available: canSearch, teen, left: searchN }, memory: { on: me.memoryOn, notes: me.notes }, guide: await appGuide(lang), attachment, voice });
   // เฟรมกล้อง: ลบภาพทันทีหลังตอบ (ไม่บันทึกวิดีโอ/ภาพจากคอล)
   const dropFrame = async () => {
     if (claimed?.row.kind === "frame") await ctx.db.prepare("DELETE FROM ai_media_chunks WHERE media_id = ?").bind(claimed.row.id).run();
   };
   const onSearch = () => emit({ t: "searching" });
-  // ตัดแท็กอารมณ์หัวข้อความก่อนส่งให้หน้าจอ
+  // ตัดแท็กอารมณ์หัวข้อความก่อนส่งให้หน้าจอ · แล้วแยก <say> (ใจความสั้นสำหรับพูด) ออกจากคำตอบเต็ม (#kool-voice-short)
   let head = "";
   let decided = false;
   let memoBuf = "";
   let memoOpen = false;
-  const onText = (chunk: string) => {
-    if (decided) {
-      if (memoOpen || chunk.includes("[")) {
-        memoBuf += chunk;
-        memoOpen = true;
-        if (!/\[(?:M(?:E(?:M(?:O(?::[^\]]*)?)?)?)?)?$/i.test(memoBuf) && !/\[MEMO:[^\]]*$/i.test(memoBuf)) {
-          const shown = memoBuf.replace(/\[MEMO:[^\]]*\]/gi, "").replaceAll(HANDOFF_TOKEN, "");
-          memoBuf = "";
-          memoOpen = false;
-          if (shown) emit({ t: "delta", text: shown });
-        }
-        return;
+  const safety = await loadSafetyLists(ctx.db, ctx.now());
+  /** คำตอบเต็ม: ตัด [MEMO …]/[HANDOFF] ก่อนส่งให้หน้าจอ */
+  const onFull = (chunk: string) => {
+    if (memoOpen || chunk.includes("[")) {
+      memoBuf += chunk;
+      memoOpen = true;
+      if (!/\[(?:M(?:E(?:M(?:O(?::[^\]]*)?)?)?)?)?$/i.test(memoBuf) && !/\[MEMO:[^\]]*$/i.test(memoBuf)) {
+        const shown = memoBuf.replace(/\[MEMO:[^\]]*\]/gi, "").replaceAll(HANDOFF_TOKEN, "");
+        memoBuf = "";
+        memoOpen = false;
+        if (shown) emit({ t: "delta", text: shown });
       }
-      return emit({ t: "delta", text: chunk.replaceAll(HANDOFF_TOKEN, "") });
+      return;
     }
+    emit({ t: "delta", text: chunk.replaceAll(HANDOFF_TOKEN, "") });
+  };
+  /** say ต้องผ่านตัวกันเดียวกับคำตอบ (รั่ว prompt / สัญญาที่ห้ามให้) + กรองคำหยาบ ก่อนเสียงจะพูด — ไม่ผ่าน = ไม่ส่ง (หน้าเว็บพูดจากคำตอบเต็มแทน) */
+  const onSay = (say: string) => {
+    const g = guardAnswer(say);
+    if (g.ok && g.text) emit({ t: "say", text: maskProfanity(g.text, safety.words).text });
+  };
+  const sayStream = new SayStream(onSay, onFull);
+  const onText = (chunk: string) => {
+    if (decided) return sayStream.push(chunk);
     head += chunk;
     if (head.length < 12 && !head.includes(">") && /^\s*<?[a-z\s]*$/i.test(head)) return;
     decided = true;
     const s = splitEmotion(head);
     emit({ t: "emotion", emotion: s.emotion });
-    if (s.text) emit({ t: "delta", text: s.text });
+    if (s.text) sayStream.push(s.text);
   };
   let out: { text: string; usage: Usage; sources: Source[]; searchError: string | null };
   try {
@@ -549,12 +566,14 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     emit({ t: "error", code: "ai_unavailable" });
     return fallback("off");
   }
+  sayStream.end();
   const cost = await recordUsage(ctx.db, ctx.now(), out.usage);
   if (claimed) await recordMediaCost(ctx.db, monthKey(ctx.now()), claimed.row, cost);
   await dropFrame();
   await countSearches(ctx, uid, out.usage.web_search_requests ?? 0);
   if (out.searchError) await setSetting(ctx, "search_error", `${new Date(ctx.now()).toISOString()} ${out.searchError}`);
-  const { emotion, text: tagged } = splitEmotion(out.text);
+  const { emotion, text: emoText } = splitEmotion(out.text);
+  const { text: tagged } = splitSay(emoText); // แชท/DB เก็บเฉพาะคำตอบเต็ม (ไม่มี <say>) แม้ถามจากโหมดเสียง
   const { text: rawBody, memos } = splitMemos(tagged);
   if (me.memoryOn && memos.length) await rememberNotes(ctx, uid, memos);
   // แหล่งที่มา (ค้นออนไลน์) ต่อท้ายคำตอบ ≤ 3 ลิงก์

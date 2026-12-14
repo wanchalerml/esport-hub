@@ -11,6 +11,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { csrfToken } from "@/lib/api";
 import { attachOutput, outputState, subscribeOutput } from "@/lib/audio-output";
+import { firstSentences, speakable } from "@/lib/say";
+import type { AskVoice } from "./media";
 
 export type VoicePhase = "off" | "listening" | "transcribing" | "heard" | "thinking" | "speaking";
 type Hooks = { __voiceAutoStopMs?: number; __voiceHeardMs?: number };
@@ -27,7 +29,7 @@ function pickMime(): string {
   return "";
 }
 
-export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<string | null>; onError: (code: string) => void }) {
+export function useVoiceChat(opts: { lang: string; ask: (q: string, voice: AskVoice) => Promise<string | null>; onError: (code: string) => void }) {
   const [phase, setPhase] = useState<VoicePhase>("off");
   const [level, setLevel] = useState(0);
   const [engine, setEngine] = useState<"workers-ai" | "browser" | "none" | null>(null);
@@ -221,9 +223,20 @@ export function useVoiceChat(opts: { lang: string; ask: (q: string) => Promise<s
       if (!on.current) break;
       if (d === "retry") continue; // ทิ้งคำนี้ ไม่ส่ง AI → ฟังใหม่
       setPhase("thinking");
-      const answer = await optsRef.current.ask(text);
+      // #kool-voice-short: AI ส่งใจความสั้น (<say>) มาก่อนคำตอบเต็ม → เริ่มพูดทันทีที่ได้ (ไม่รอคำตอบจบ) · แชทแสดงคำตอบเต็มต่อไปเรื่อย ๆ
+      let said: Promise<void> | null = null;
+      const answer = await optsRef.current.ask(text, {
+        onSay: (say) => {
+          if (!said && on.current) said = speak(say);
+        },
+      });
       if (!on.current) break;
-      if (answer) await speak(answer);
+      if (said) await said;
+      // ไม่มี <say> (คำตอบจากคลัง/สำเร็จรูป/AI ลืมใส่) = พูด 2 ประโยคแรกที่ตัดลิงก์แล้ว ไม่อ่านทั้งก้อน
+      else if (answer) {
+        const short = firstSentences(speakable(answer));
+        if (short) await speak(short);
+      }
     }
   }, [cleanup, listenOnce, speak]);
 

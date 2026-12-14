@@ -14,7 +14,7 @@ import { Icon } from "@/components/Icon";
 import { HEARD_MS, useVoiceChat } from "./useVoiceChat";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { startOutput } from "@/lib/audio-output";
-import { grabFrame, uploadMedia, type Uploaded } from "./media";
+import { grabFrame, uploadMedia, type AskVoice, type Uploaded } from "./media";
 
 const TICK_MS = 15_000;
 
@@ -29,7 +29,7 @@ export function AssistantCall(props: {
   name: string;
   cameraToAi: boolean;
   ensureNotice: () => Promise<boolean>;
-  ask: (q: string, att?: Uploaded | null) => Promise<string | null>;
+  ask: (q: string, att?: Uploaded | null, voice?: AskVoice) => Promise<string | null>;
   onEnd: () => void;
   beforeStart?: () => void;
   state: "idle" | "typing" | "waiting" | "streaming" | "error";
@@ -52,7 +52,7 @@ export function AssistantCall(props: {
 
   /** คำถามจากเสียง: กล้องเปิด + ส่งได้ → แนบภาพนิ่ง 1 เฟรมของตอนนี้ */
   const ask = useCallback(
-    async (q: string) => {
+    async (q: string, voice: AskVoice) => {
       let att: Uploaded | null = null;
       const v = video.current;
       if (camRef.current && cameraToAi && v && v.readyState >= 2) {
@@ -63,7 +63,7 @@ export function AssistantCall(props: {
           setErr(x instanceof Error ? x.message : "media_failed"); // ถึงเพดานภาพ/ผิดพลาด = ถามด้วยเสียงอย่างเดียว
         }
       }
-      return askRef.current(q, att);
+      return askRef.current(q, att, voice);
     },
     [cameraToAi],
   );

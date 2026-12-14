@@ -6,7 +6,7 @@ import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
 import { VoiceRecorder, type VoiceClip } from "../../c/[room]/Voice";
 
-type Status = { enabled: boolean; minor: boolean; consented: boolean; consent_version: string; script_review: string; items: { id: string; ref: string; done: boolean }[] };
+type Status = { enabled: boolean; minor: boolean; consented: boolean; consent_version: string; script_review: string; lang?: string; items: { id: string; ref: string; done: boolean }[] };
 type Draft = { draft_id: string; text: string };
 
 /** อ่าน → ถอดทันที → ถูก/แก้คำ → ประโยคถัดไป (#lao-record-verify) */
@@ -91,7 +91,7 @@ export function LabClient({ u, locale, token, initial }: { u: UI; locale: string
       ) : (
         <section className="card stack" data-testid="lab-line" data-id={line.id}>
           <span className="help">{u.labRead}</span>
-          <p className="lab-ref" lang="lo">{line.ref}</p>
+          <p className="lab-ref" lang={s.lang ?? "lo"}>{line.ref}</p>
           {!draft ? (
             <>
               <p className="help" style={{ margin: 0 }}>{u.labHold}</p>
@@ -106,9 +106,9 @@ export function LabClient({ u, locale, token, initial }: { u: UI; locale: string
             <>
               <span className="help">{u.labHeard}</span>
               {fix === null ? (
-                <p className="lab-heard" lang="lo" data-testid="lab-heard">{draft.text || u.labNoSpeech}</p>
+                <p className="lab-heard" lang={s.lang ?? "lo"} data-testid="lab-heard">{draft.text || u.labNoSpeech}</p>
               ) : (
-                <textarea lang="lo" rows={2} value={fix} maxLength={2000} autoFocus aria-label={u.labFix} data-testid="lab-fix-input" onChange={(e) => setFix(e.target.value)} />
+                <textarea lang={s.lang ?? "lo"} rows={2} value={fix} maxLength={2000} autoFocus aria-label={u.labFix} data-testid="lab-fix-input" onChange={(e) => setFix(e.target.value)} />
               )}
               <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                 {fix === null ? (

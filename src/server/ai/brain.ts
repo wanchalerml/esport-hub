@@ -20,6 +20,9 @@ export function splitEmotion(text: string): { emotion: Emotion; text: string } {
   return { emotion: (m?.[1]?.toLowerCase() as Emotion) ?? "neutral", text: text.replace(EMOTION_RE, "").trimStart() };
 }
 
+/** #kool-voice-short: ตัวแยก <say> (ฟังก์ชันล้วนใน src/lib/say.ts · ไม่แตะแท็กอารมณ์ 6 ตัว) */
+export { cleanSay, firstSentences, SAY_MAX_CHARS, SayStream, speakable, splitSay } from "@/lib/say";
+
 export interface Persona {
   name: string;
   role: string;
@@ -89,6 +92,20 @@ export function searchNote(available: boolean): string {
     : "<search>Online search is unavailable right now. If the question needs live information, answer what you can and say online search is temporarily unavailable.</search>";
 }
 
+/**
+ * #kool-voice-short: หมายเหตุต่อคำถามเมื่อมาจากโหมดคุยด้วยเสียง (ไม่อยู่ใน system ที่ cache → ไม่แตก cache)
+ * 1) ข้อความมาจากการถอดเสียง อาจผิด → เดาจากเสียงใกล้เคียง (Haiku แก้ในคำตอบเดียว ไม่เพิ่มขั้นเกลา)
+ * 2) คำตอบ 2 ชุดในการเรียกครั้งเดียว: <say>ใจความสั้น</say> ตามด้วยคำตอบเต็มสำหรับแชท — โหมดเสียงพูดเฉพาะ say
+ * ส่งต่อให้หุ่นได้: ใช้ SAY_RULE + splitSay (src/lib/say.ts) ตัวเดียวกัน
+ */
+export const SAY_RULE =
+  "Right after the emotion tag write <say>…</say>: the gist of your answer in 1–2 short sentences (at most about 200 characters) written to be SPOKEN aloud — same language and persona, plain words, no links, no lists, no tables, no markdown, no emoji, round any numbers so they are easy to say. After </say>, write the complete answer for the chat screen as usual (full detail, steps, and source links when you searched); it must make sense on its own because it is what the user reads. If the whole answer already fits in 1–2 spoken sentences, write only <say>…</say> and nothing after it. Format: <emotion><say>…</say>full answer.";
+export function voiceNote(on: boolean | undefined): string {
+  return on
+    ? `<voice>This message came from speech-to-text and may contain misheard words; guess the intended meaning from similar-sounding words and the recent conversation before answering. The reply will be spoken to the user. ${SAY_RULE}</voice>`
+    : "";
+}
+
 export function knowledgeBlock(items: KbItem[]): string {
   if (!items.length) return "<knowledge>(no matching entries)</knowledge>";
   return `<knowledge>\n${items.map((k, i) => `[${i + 1}] Q: ${k.question}\nA: ${k.answer}${k.link ? `\nLink: ${k.link}` : ""}`).join("\n\n")}\n</knowledge>`;
@@ -136,14 +153,14 @@ export type Attachment = { block: Record<string, unknown>; tokens: number };
 export const IMAGE_TOKENS = 1600;
 export const PDF_PAGE_TOKENS = 2500;
 
-export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean; left?: number }; memory?: { on: boolean; notes: string[] }; guide?: string; attachment?: Attachment }) {
+export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean; left?: number }; memory?: { on: boolean; notes: string[] }; guide?: string; attachment?: Attachment; voice?: boolean }) {
   const system = systemPrompt(opts.persona, opts.lang);
   const mem = memoryBlock(opts.memory);
   const guide = opts.guide ?? "";
   let history = opts.history.slice(-HISTORY_TURNS * 2);
   let kb = opts.kb.slice(0, 5);
   const q = opts.question.slice(0, 2000);
-  const size = () => estimateTokens(system) + estimateTokens(guide) + (opts.attachment?.tokens ?? 0) + estimateTokens(mem ?? "") + estimateTokens(knowledgeBlock(kb)) + history.reduce((a, t) => a + estimateTokens(t.content), 0) + estimateTokens(q) + 50;
+  const size = () => estimateTokens(system) + estimateTokens(guide) + (opts.attachment?.tokens ?? 0) + estimateTokens(mem ?? "") + estimateTokens(knowledgeBlock(kb)) + history.reduce((a, t) => a + estimateTokens(t.content), 0) + estimateTokens(q) + (opts.voice ? 160 : 0) + 50;
   while (size() > PROMPT_TOKEN_TARGET && history.length) history = history.slice(2);
   while (size() > PROMPT_TOKEN_TARGET && kb.length > 1) kb = kb.slice(0, -1);
   // ประวัติต้องเริ่มด้วย user
@@ -152,7 +169,7 @@ export function buildRequest(opts: { persona: Persona; lang: string; history: Tu
   const messages: { role: "user" | "assistant" | "system"; content: string | Record<string, unknown>[] }[] = [
     ...history.map((t) => ({ role: t.role, content: t.content })),
     { role: "user", content: opts.attachment ? [opts.attachment.block, { type: "text", text: wrapped }] : wrapped },
-    { role: "system", content: `${knowledgeBlock(kb)}\n${searchNote(!!opts.search?.available)}` },
+    { role: "system", content: [knowledgeBlock(kb), searchNote(!!opts.search?.available), voiceNote(opts.voice)].filter(Boolean).join("\n") },
   ];
   const body = {
     model: BRAIN_MODEL,
