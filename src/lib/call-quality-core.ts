@@ -4,13 +4,81 @@ export type Quality = "good" | "fair" | "weak";
 export const AUDIO_KBPS = 32; // เสียงพูด (ประหยัดเน็ต 24)
 export const AUDIO_SAVER_KBPS = 24;
 
-/** เพดานภาพตามเส้นทาง (ง3: TURN/SFU 360p) */
-export function videoCaps(opts: { relay: boolean; saver: boolean; premium?: boolean; codec?: string | null }) {
+/**
+ * โหมดประหยัดเน็ต (#call-data-saver)
+ * - off = ปกติ (Wi-Fi/4g) แต่มีเพดาน 720p 24fps ~800 kbps
+ * - saver = 360p 15fps ~250 kbps · saver3g = 270p 15fps ~150 kbps (เน็ต 3g ลงไป)
+ */
+export type SaverLevel = "off" | "saver" | "saver3g";
+export type SaverPref = "auto" | "on" | "off";
+/** navigator.connection แบบหลวม (Chrome/Android WebView มี · Safari/Firefox ไม่มี = ถือว่าไม่รู้) */
+export interface NetInfo {
+  type?: string;
+  saveData?: boolean;
+  effectiveType?: string;
+}
+const SLOW = new Set(["slow-2g", "2g", "3g"]);
+
+/** เลือกโหมดจากค่าที่ผู้ใช้ตั้ง + เครือข่าย · auto = เปิดเองเมื่อ cellular / saveData / effectiveType ไม่ใช่ 4g */
+export function saverLevel(pref: SaverPref, net: NetInfo | null | undefined): SaverLevel {
+  const slow = !!net?.effectiveType && SLOW.has(net.effectiveType);
+  if (pref === "off") return "off";
+  if (pref === "on") return slow ? "saver3g" : "saver";
+  if (!net) return "off";
+  const on = net.saveData === true || net.type === "cellular" || (!!net.effectiveType && net.effectiveType !== "4g");
+  return !on ? "off" : slow ? "saver3g" : "saver";
+}
+
+export interface VideoCaps {
+  width: number;
+  height: number;
+  frameRate: number;
+  maxBitrate: number;
+}
+
+/** เพดานภาพตามเส้นทาง (ง3: TURN/SFU 360p) + โหมดประหยัด */
+export function videoCaps(opts: { relay: boolean; saver: boolean | SaverLevel; premium?: boolean; codec?: string | null }): VideoCaps {
+  const level: SaverLevel = opts.saver === true ? "saver" : opts.saver === false ? "off" : opts.saver;
   // VP9/AV1 คมกว่า VP8/H.264 ~30–40% ที่บิตเท่ากัน → เพดานต่ำกว่าได้ที่คุณภาพเท่าเดิม (ไม่เปลืองเน็ตกว่าเดิม)
   const eff = !!opts.codec && /vp9|av1/i.test(opts.codec);
-  if (opts.saver) return { width: 640, height: 360, frameRate: 20, maxBitrate: 300_000 };
+  if (level === "saver3g") return { width: 480, height: 270, frameRate: 15, maxBitrate: 150_000 };
+  if (level === "saver") return { width: 640, height: 360, frameRate: 15, maxBitrate: 250_000 };
   if (opts.relay && !opts.premium) return { width: 640, height: 360, frameRate: 24, maxBitrate: eff ? 300_000 : 500_000 };
-  return { width: 1280, height: 720, frameRate: 30, maxBitrate: eff ? 1_000_000 : 1_500_000 };
+  return { width: 1280, height: 720, frameRate: 24, maxBitrate: eff ? 600_000 : 800_000 };
+}
+
+/** แชร์จอ: ตัวหนังสือคม เฟรมน้อย (5fps ~300 kbps · contentHint detail) */
+export const SCREEN_CAPS = { frameRate: 5, maxBitrate: 300_000 } as const;
+
+/** ย่อภาพด้วย scaleResolutionDownBy (ไม่ต้อง renegotiate/ขอกล้องใหม่) · ภาพเล็กกว่าเพดานอยู่แล้ว = 1 */
+export function scaleFor(trackHeight: number | undefined, capHeight: number): number {
+  if (!trackHeight || trackHeight <= capHeight) return 1;
+  return Math.round((trackHeight / capHeight) * 100) / 100;
+}
+
+/** ส่งวิดีโอไหม: กล้องเปิด · เน็ตไม่แย่มาก · ไม่ได้อยู่พื้นหลัง/จอดับ (แชร์จอยังส่ง เพราะผู้ใช้มักสลับไปหน้าที่แชร์) */
+export function videoActive(o: { paused: boolean; hidden: boolean; screen: boolean }): boolean {
+  if (o.paused) return false;
+  return o.screen || !o.hidden;
+}
+
+/** bytes ที่ใช้ไปตลอดสาย → MB/นาที (1 ตำแหน่ง) · ยังไม่ครบ 10 วิ = null (ตัวเลขแกว่ง) */
+export function mbPerMin(bytes: number, ms: number): number | null {
+  if (ms < 10_000 || bytes <= 0) return null;
+  return Math.round((bytes / 1e6 / (ms / 60_000)) * 10) / 10;
+}
+
+/** kbps → MB/นาที */
+export const kbpsToMbMin = (kbps: number) => Math.round(((kbps * 60) / 8 / 1000) * 10) / 10;
+
+/**
+ * สายผ่าน TURN relay: โหมดประหยัดลดเน็ตที่วิ่งผ่าน relay ได้เท่าไร (MB/นาที ต่อทิศทาง · ประเมินจากเพดาน ไม่ใช่วัด)
+ * ปกติผ่าน relay = 360p ~500 kbps + เสียง 32 · ประหยัด = 250 (3g 150) + เสียง 24
+ */
+export function relaySavingMbMin(level: SaverLevel, video: boolean): number {
+  const normal = (video ? videoCaps({ relay: true, saver: "off" }).maxBitrate / 1000 : 0) + AUDIO_KBPS;
+  const now = level === "off" ? normal : (video ? videoCaps({ relay: true, saver: level }).maxBitrate / 1000 : 0) + AUDIO_SAVER_KBPS;
+  return kbpsToMbMin(Math.max(0, normal - now));
 }
 
 /** Opus: FEC + DTX + บิตเรต · mono สำหรับเสียงพูด (แก้เฉพาะบรรทัด fmtp ของ opus ไม่แตะส่วนอื่น) */

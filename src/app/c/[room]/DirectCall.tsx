@@ -14,7 +14,26 @@ import { Icon } from "@/components/Icon";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { attachOutput, startOutput } from "@/lib/audio-output";
-import { AUDIO_KBPS, AUDIO_SAVER_KBPS, audioConstraints, createLinkMeter, createVideoGuard, dataSaverOn, preferCodecs, tuneOpus, tuneSender, videoCaps, type Quality } from "@/lib/call-quality";
+import {
+  AUDIO_KBPS,
+  AUDIO_SAVER_KBPS,
+  audioConstraints,
+  createLinkMeter,
+  createVideoGuard,
+  dataSaverLevel,
+  mbPerMin,
+  preferCodecs,
+  relaySavingMbMin,
+  scaleFor,
+  SCREEN_CAPS,
+  setSaverPref,
+  tuneOpus,
+  tuneSender,
+  videoActive,
+  videoCaps,
+  type Quality,
+  type SaverLevel,
+} from "@/lib/call-quality";
 import { errorCode, reportClientError } from "@/lib/client-errors";
 
 const QUALITY_EVERY_MS = 2000;
@@ -149,13 +168,24 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const [quality, setQuality] = useState<Quality | null>(null);
   const [videoPaused, setVideoPaused] = useState(false);
   const qTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const saver = useRef(false);
+  /** โหมดประหยัดเน็ต (#call-data-saver) — ref ใช้ในตัวจัดการ · state ใช้วาดจอ */
+  const saver = useRef<SaverLevel>("off");
+  const [saverUi, setSaverUi] = useState<SaverLevel>("off");
+  const setSaver = (l: SaverLevel) => {
+    saver.current = l;
+    setSaverUi(l);
+  };
+  const audioKbps = () => (saver.current !== "off" ? AUDIO_SAVER_KBPS : AUDIO_KBPS);
+  /** แท็บ/แอปอยู่พื้นหลังหรือจอดับ = หยุดส่งภาพกล้องชั่วคราว (เสียงต่อ) */
+  const hiddenNow = useRef(false);
+  const startedAt = useRef(0);
+  const [rateMb, setRateMb] = useState<number | null>(null);
   const peerViewing = useRef(true);
   const lastCaps = useRef("");
   const relayOnly = useRef(false);
   const lastLink = useRef<{ relay: boolean; paused: boolean; codec: string | null }>({ relay: false, paused: false, codec: null });
   /** SDP ที่ส่งให้อีกฝั่ง: ขอ Opus FEC/DTX/บิตเรตเสียงพูด (fmtp = สิ่งที่ฝั่งเราอยากรับ) */
-  const wire = (sdp: string | undefined) => (qualityOff() ? sdp ?? "" : tuneOpus(sdp ?? "", saver.current ? AUDIO_SAVER_KBPS : AUDIO_KBPS));
+  const wire = (sdp: string | undefined) => (qualityOff() ? sdp ?? "" : tuneOpus(sdp ?? "", saver.current !== "off" ? AUDIO_SAVER_KBPS : AUDIO_KBPS));
 
   /** ปรับภาพตามเส้นทาง (P2P ≤720p · TURN 360p ง3) + ประหยัดเน็ต + อีกฝั่งดูอยู่ไหม + เน็ตแย่มาก */
   const applyVideo = useCallback(async (relayNow: boolean, paused: boolean, codec: string | null = null) => {
@@ -165,15 +195,19 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const screen = shareTracks.current.includes(sender.track);
     const caps = videoCaps({ relay: relayNow || relayOnly.current || !!(window as unknown as { __force360?: boolean }).__force360, saver: saver.current, codec }); // __force360 = E2E เทียบที่คุณภาพเท่ากัน
     const viewing = peerViewing.current;
-    const key = `${screen}|${caps.height}|${caps.maxBitrate}|${viewing}|${paused}`;
+    const hidden = hiddenNow.current;
+    const key = `${screen}|${caps.height}|${caps.maxBitrate}|${caps.frameRate}|${viewing}|${paused}|${hidden}`;
     if (key === lastCaps.current) return;
     lastCaps.current = key;
     if (!screen) await sender.track.applyConstraints({ width: { ideal: caps.width }, height: { ideal: caps.height }, frameRate: { max: caps.frameRate } }).catch(() => {});
+    // setParameters เท่านั้น (ไม่ renegotiate): เพดานบิต + เฟรม + ย่อภาพถ้ากล้องยังส่งใหญ่กว่าเพดาน
+    const h = screen ? undefined : sender.track.getSettings?.().height;
     await tuneSender(sender, {
       screen,
-      maxBitrate: !viewing ? 100_000 : screen ? 1_200_000 : caps.maxBitrate,
-      scaleDown: !viewing && !screen ? 4 : undefined,
-      active: !paused,
+      maxBitrate: !viewing ? 100_000 : screen ? SCREEN_CAPS.maxBitrate : caps.maxBitrate,
+      maxFramerate: screen ? SCREEN_CAPS.frameRate : caps.frameRate,
+      scaleDown: screen ? undefined : !viewing ? 4 : scaleFor(h, caps.height),
+      active: videoActive({ paused, hidden, screen }),
     });
   }, []);
 
@@ -183,6 +217,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     if (!s) return;
     setRelay(s.relay);
     setUsedMb(Math.round(((s.received + s.sent) / 1e6) * 10) / 10);
+    if (startedAt.current) setRateMb(mbPerMin(s.received + s.sent, Date.now() - startedAt.current));
     if (!send) return; // อัปเดตตัวเลขบนจออย่างเดียว (getStats ในเครื่อง ไม่มีคำขอ)
     const delta = s.received - reported.current;
     if (delta > 0) {
@@ -203,6 +238,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       qTimer.current = null;
       setQuality(null);
       setVideoPaused(false);
+      startedAt.current = 0;
+      setRateMb(null);
+      hiddenNow.current = false;
       lastCaps.current = "";
       peerViewing.current = true;
       relayOnly.current = false;
@@ -241,7 +279,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   };
 
   const getMedia = async (withVideo: boolean) => {
-    saver.current = dataSaverOn();
+    setSaver(dataSaverLevel());
     // เริ่มที่ 360p (ยังไม่รู้เส้นทาง) → ต่อตรง P2P ได้ค่อยขยับขึ้น 720p
     const c = videoCaps({ relay: true, saver: saver.current });
     const cfg = withVideo ? { width: { ideal: c.width }, height: { ideal: c.height }, frameRate: { ideal: c.frameRate } } : false;
@@ -270,7 +308,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         continue;
       }
       // เสียง priority สูง · ภาพเริ่ม 360p/500k (ง3) จนรู้ว่าต่อตรง
-      await tuneSender(sender, t.kind === "audio" ? { maxBitrate: (saver.current ? AUDIO_SAVER_KBPS : AUDIO_KBPS) * 1000 } : { maxBitrate: videoCaps({ relay: true, saver: saver.current }).maxBitrate });
+      const c0 = videoCaps({ relay: true, saver: saver.current });
+      await tuneSender(sender, t.kind === "audio" ? { maxBitrate: audioKbps() * 1000 } : { maxBitrate: c0.maxBitrate, maxFramerate: c0.frameRate });
     }
     if (!qualityOff()) await preferCodecs(p);
     p.onicecandidate = (e) => sendWs({ t: "call", action: "signal", callId: callId.current, data: { candidate: e.candidate?.toJSON() ?? null } });
@@ -287,6 +326,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     p.onconnectionstatechange = () => {
       if (p.connectionState === "connected") {
         setPhase("active");
+        if (!startedAt.current) startedAt.current = Date.now();
         void report();
         if (!statsTimer.current) statsTimer.current = setInterval(() => void report(), STATS_EVERY_MS);
         if (!uiTimer.current) uiTimer.current = setInterval(() => void report(false), 5000);
@@ -347,7 +387,13 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     let last = "on";
     const tell = () => {
       const small = window.innerWidth * window.innerHeight < 200 * 150;
-      const v = document.visibilityState === "hidden" || small ? "off" : "on";
+      // แอป/แท็บไปพื้นหลังหรือจอดับ (เว็บ + APK Capacitor = WebView ยิง visibilitychange เหมือนกัน) → หยุดส่งภาพกล้อง เสียงต่อ · กลับมาส่งต่อเอง
+      const hidden = document.visibilityState === "hidden";
+      if (hidden !== hiddenNow.current) {
+        hiddenNow.current = hidden;
+        void applyVideo(lastLink.current.relay, lastLink.current.paused, lastLink.current.codec);
+      }
+      const v = hidden || small ? "off" : "on";
       if (v === last) return;
       last = v;
       sendWs({ t: "call", action: "signal", callId: callId.current, data: { view: v } });
@@ -358,7 +404,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       document.removeEventListener("visibilitychange", tell);
       window.removeEventListener("resize", tell);
     };
-  }, [phase, sendWs]);
+  }, [phase, sendWs, applyVideo]);
 
   useEffect(() => {
     const h = (e: Event) => {
@@ -488,7 +534,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const cfgRes = await fetch("/chat/api/calls/config").then((r) => r.json()).catch(() => ({}));
     if ((cfgRes as { screenCapped?: boolean }).screenCapped) return setNote(u.callErrors.screen_capped);
     try {
-      const s = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 15 } }, audio: true });
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { max: SCREEN_CAPS.frameRate } }, audio: true });
       const v = s.getVideoTracks()[0];
       const a = s.getAudioTracks()[0];
       shareTracks.current = [v, ...(a ? [a] : [])];
@@ -499,10 +545,10 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         camBefore.current = camSender.track;
         await camSender.replaceTrack(v);
         lastCaps.current = "";
-        await tuneSender(camSender, { screen: true, maxBitrate: 1_200_000 }); // ตัวหนังสือคม
+        await tuneSender(camSender, { screen: true, maxBitrate: SCREEN_CAPS.maxBitrate, maxFramerate: SCREEN_CAPS.frameRate }); // ตัวหนังสือคม เฟรมน้อย
       } else {
         const sender = p.addTrack(v, s);
-        await tuneSender(sender, { screen: true, maxBitrate: 1_200_000 });
+        await tuneSender(sender, { screen: true, maxBitrate: SCREEN_CAPS.maxBitrate, maxFramerate: SCREEN_CAPS.frameRate });
         needNego = true;
       }
       if (a) {
@@ -528,7 +574,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     // ผู้เยาว์/บังคับ relay + ถึงเพดานงบวันนี้ = เหลือเสียง (กฎเดิมของสายวิดีโอ)
     const cfg = (await fetch("/chat/api/calls/config").then((r) => r.json()).catch(() => ({}))) as { videoCapped?: boolean };
     if (relayOnly.current && cfg.videoCapped) return setHint(u.callErrors.video_capped);
-    saver.current = dataSaverOn();
+    setSaver(dataSaverLevel());
     const c = videoCaps({ relay: true, saver: saver.current });
     let t: MediaStreamTrack;
     try {
@@ -559,7 +605,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     } else {
       const ns = p.addTrack(t, local.current);
       camSender.current = ns;
-      await tuneSender(ns, { maxBitrate: videoCaps({ relay: true, saver: saver.current }).maxBitrate });
+      const cn = videoCaps({ relay: true, saver: saver.current });
+      await tuneSender(ns, { maxBitrate: cn.maxBitrate, maxFramerate: cn.frameRate });
       if (!qualityOff()) await preferCodecs(p);
       await renegotiate(p);
       tellCam();
@@ -578,6 +625,18 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     if (pc.current) sendWs({ t: "call", action: "signal", callId: callId.current, data: { cam: "off" } });
     setCamOn(false);
   };
+
+  /** สลับประหยัดเน็ตในสาย (จำค่าใน localStorage เหมือนหน้าตั้งค่า) · setParameters อย่างเดียว ไม่ renegotiate */
+  const toggleSaver = () => {
+    setSaverPref(saver.current !== "off" ? "off" : "on");
+    setSaver(dataSaverLevel());
+    const a = pc.current?.getSenders().find((x) => x.track?.kind === "audio");
+    if (a && !qualityOff()) void tuneSender(a, { maxBitrate: audioKbps() * 1000 });
+    lastCaps.current = "";
+    if (!qualityOff()) void applyVideo(lastLink.current.relay, lastLink.current.paused, lastLink.current.codec);
+  };
+  const saving = saverUi !== "off";
+  const relayMb = relay ? relaySavingMbMin(saving ? saverUi : "saver", video || remoteVideoOn) : 0;
 
   const tapShare = () => {
     if (!canShareScreen()) return setHint(shotHint(u)); // มือถือส่วนใหญ่: ปุ่มไม่ซ่อน บอกวิธีที่ทำได้จริง (ภาพหน้าจอ → แชร์เข้า Arena)
@@ -683,6 +742,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         <button type="button" className="call-status-line" aria-expanded={phase === "active" ? statusFull : undefined} disabled={phase !== "active"} title={u.callStatusMore} onClick={() => setStatusFull((v) => !v)}>
           {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
           {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${statusFull ? `${u.dataUsed} ` : ""}${usedMb} MB`}
+          {phase === "active" && relay !== null && rateMb !== null && <span data-testid="call-rate"> · {rateMb} {u.mbPerMin}</span>}
           {sharing && ` · ${u.sharingScreen}`}
           {phase === "active" && quality && (
             <span className={`call-quality q-${quality}`} data-quality={quality} title={u.callQuality[quality]}>
@@ -690,8 +750,25 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
               <span className={statusFull ? undefined : "sr-only"}>{u.callQuality[quality]}</span>
             </span>
           )}
-          {phase === "active" && saver.current && <span className="help"> · {statusFull ? u.dataSaverOnNote : u.dataSaverShort}</span>}
+          {phase === "active" && saving && statusFull && <span className="help"> · {u.dataSaverOnNote}</span>}
+          {phase === "active" && statusFull && relay && relayMb > 0 && (
+            <span className="help" data-testid="call-relay-saving"> · {(saving ? u.relaySaved : u.relaySaveHint).replace("{mb}", String(relayMb))}</span>
+          )}
         </button>
+        {phase === "active" && (
+          <button
+            type="button"
+            className={`call-saver${saving ? " on" : ""}`}
+            aria-pressed={saving}
+            title={saving ? u.dataSaverTurnOff : u.dataSaverTurnOn}
+            data-testid="call-saver"
+            data-level={saverUi}
+            onClick={toggleSaver}
+          >
+            <Icon name="leaf" size={16} />
+            {saving ? u.dataSaverShort : u.dataSaverOffShort}
+          </button>
+        )}
         {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
         {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
       </p>

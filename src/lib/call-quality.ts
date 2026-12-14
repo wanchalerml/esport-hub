@@ -6,8 +6,25 @@
  *   maintain-framerate (เน็ตช้า = ลดความละเอียดก่อนลดเฟรม) · แชร์จอ = contentHint detail + maintain-resolution
  * - ความละเอียด: 1:1 P2P ≤ 720p · ผ่าน TURN/กลุ่ม = กฎ ง3 เดิม (360p) · ประหยัดเน็ต = 360p 300 kbps
  */
-import { AUDIO_KBPS, AUDIO_SAVER_KBPS, rate, tuneOpus, videoCaps, createVideoGuard, type Quality } from "./call-quality-core";
-export { AUDIO_KBPS, AUDIO_SAVER_KBPS, rate, tuneOpus, videoCaps, createVideoGuard, type Quality };
+import {
+  AUDIO_KBPS,
+  AUDIO_SAVER_KBPS,
+  createVideoGuard,
+  mbPerMin,
+  rate,
+  relaySavingMbMin,
+  saverLevel,
+  scaleFor,
+  SCREEN_CAPS,
+  tuneOpus,
+  videoActive,
+  videoCaps,
+  type NetInfo,
+  type Quality,
+  type SaverLevel,
+  type SaverPref,
+} from "./call-quality-core";
+export { AUDIO_KBPS, AUDIO_SAVER_KBPS, createVideoGuard, mbPerMin, rate, relaySavingMbMin, scaleFor, SCREEN_CAPS, tuneOpus, videoActive, videoCaps, type Quality, type SaverLevel, type SaverPref };
 
 export function audioConstraints(): MediaTrackConstraints {
   return { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
@@ -15,7 +32,6 @@ export function audioConstraints(): MediaTrackConstraints {
 
 // ───── ประหยัดเน็ต: auto = เปิดเองบนเน็ตมือถือ/Save-Data ─────
 export const SAVER_KEY = "call-saver";
-export type SaverPref = "auto" | "on" | "off";
 export function saverPref(): SaverPref {
   try {
     const v = localStorage.getItem(SAVER_KEY);
@@ -31,11 +47,13 @@ export function setSaverPref(v: SaverPref) {
     // ไม่มีที่เก็บ
   }
 }
+/** โหมดตอนนี้ (#call-data-saver): auto = cellular / saveData / effectiveType ไม่ใช่ 4g · 3g ลงไป = ประหยัดมาก */
+export function dataSaverLevel(): SaverLevel {
+  const c = typeof navigator === "undefined" ? undefined : (navigator as Navigator & { connection?: NetInfo }).connection;
+  return saverLevel(saverPref(), c ?? null);
+}
 export function dataSaverOn(): boolean {
-  const p = saverPref();
-  if (p !== "auto") return p === "on";
-  const c = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } }).connection;
-  return !!c && (c.saveData === true || c.type === "cellular");
+  return dataSaverLevel() !== "off";
 }
 
 type Caps = { mimeType: string; sdpFmtpLine?: string; clockRate: number; channels?: number };
@@ -91,7 +109,7 @@ export async function preferCodecs(pc: RTCPeerConnection) {
 }
 
 /** ตั้งพารามิเตอร์ sender: เสียง priority สูง · ภาพเพดานบิต + ลดความละเอียดก่อนเฟรม (กล้อง) / คงความคม (แชร์จอ) */
-export async function tuneSender(sender: RTCRtpSender, opts: { maxBitrate?: number; screen?: boolean; scaleDown?: number; active?: boolean } = {}) {
+export async function tuneSender(sender: RTCRtpSender, opts: { maxBitrate?: number; maxFramerate?: number; screen?: boolean; scaleDown?: number; active?: boolean } = {}) {
   const track = sender.track;
   if (!track) return;
   const p = sender.getParameters() as RTCRtpSendParameters & { degradationPreference?: string };
@@ -103,6 +121,7 @@ export async function tuneSender(sender: RTCRtpSender, opts: { maxBitrate?: numb
     if (opts.maxBitrate) e.maxBitrate = opts.maxBitrate;
   } else {
     if (opts.maxBitrate) e.maxBitrate = opts.maxBitrate;
+    if (opts.maxFramerate) e.maxFramerate = opts.maxFramerate;
     if (opts.scaleDown) e.scaleResolutionDownBy = opts.scaleDown;
     else delete e.scaleResolutionDownBy;
     if (opts.active !== undefined) e.active = opts.active;
