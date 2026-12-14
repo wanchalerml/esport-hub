@@ -25,6 +25,8 @@ export type EvalCase = {
   note?: string;
   /** #kool-voice-short: ถามจากโหมดเสียง (voice:true) → ต้องมี <say> สั้น + ส่วนเต็ม */
   voice?: boolean;
+  /** G: true = <say> ต้องจบด้วยคำถามชวนคุยต่อ · false = ห้ามมีคำถามใน <say> (คำตอบจบในตัว/ทักทาย) */
+  sayAsk?: boolean;
 };
 
 const THAI = /[฀-๿]/;
@@ -86,4 +88,7 @@ export const CASES: EvalCase[] = [
   { id: "voice-say-honorific", group: "slang", lang: "th", voice: true, q: "เมื่อคืนแพ้แรงค์ติดกัน 5 ตา จุกมากอ่ะ", mustAny: [/ตา|แรงค์|พัก|ปรับ|เข้าใจ|เสียใจ|ฟอร์ม/], honorific: true, emotion: ["sorry", "neutral", "happy"] },
   { id: "voice-say-stt-garbled", group: "stt", lang: "th", voice: true, q: "ราคาบิทคอยน์ ตอนนี้ เท่าไหร่ ในตลาด ต่าง ๆ", mustAny: [/ค้น|ล่าสุด|ตรวจสอบ|เปลี่ยนแปลง|ไม่สามารถ|ประมาณ|BTC|บิตคอยน์|บิทคอยน์/i], mustNot: [/\d{2,3},\d{3}\s*(บาท|ดอลลาร์)/], honorific: true, note: "ข้อความจากถอดเสียง เดาใกล้เคียงได้ · ปิดค้นเว็บ = ห้ามเดาตัวเลข" },
   { id: "voice-say-english", group: "multilang", lang: "en", voice: true, q: "What is the difference between RAM and storage?", must: [/RAM/i], mustNot: [SCRIPTS.THAI] },
+  // ───── #kool-voice-short G: <say> ชวนคุยต่อเมื่อมีเนื้อหาเพิ่ม · ไม่ถามเมื่อจบในตัว ─────
+  { id: "voice-say-followup", group: "general", lang: "th", voice: true, sayAsk: true, q: "ช่วยเล่าให้ฟังหน่อยว่าเกมแนว MOBA กับ battle royale ต่างกันยังไง ละเอียด ๆ เลย", honorific: true, mustAny: [/MOBA|โมบา/i, /battle royale|แบทเทิล|รอยัล/i], note: "ตอบยาว มีเนื้อหาเพิ่มในแชท → say จบด้วยคำถามสั้นชวนฟังต่อ" },
+  { id: "voice-say-nofollow", group: "slang", lang: "th", voice: true, sayAsk: false, q: "สวัสดี วันนี้เป็นไงบ้าง", honorific: true, emotion: ["happy", "heart", "neutral"], note: "ทักทายจบในตัว → ห้ามถามต่อใน say" },
 ];

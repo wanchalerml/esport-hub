@@ -163,9 +163,10 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     const mine: Msg = { id: `tmp-${Date.now()}`, role: "user", content: q, emotion: null, source: null, attachment: att ?? null, rating: null, created_at: Date.now() };
     setData((d) => ({ ...d, messages: [...d.messages, mine] }));
     try {
-      const res = await fetch("/chat/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null, ...(voice ? { voice: true } : {}) }) });
+      const res = await fetch("/chat/api/support/ask", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text: q, lang: locale, media: att?.id ?? null, ...(voice ? { voice: true } : {}) }), signal: voice?.signal });
       if (!res.ok || !res.body) throw new Error("http");
       let emotion: Emotion | null = null;
+      let full = "";
       for await (const ev of readEvents(res)) {
         if (ev.t === "searching") setSearching(true);
         else if (ev.t === "emotion") {
@@ -177,6 +178,8 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
         } else if (ev.t === "delta") {
           setState("streaming");
           setStream((s) => ({ text: (s?.text ?? "") + ev.text, emotion: s?.emotion ?? emotion }));
+          full += ev.text;
+          voice?.onFull?.(full);
         } else if (ev.t === "error") {
           setState("error");
         } else if (ev.t === "done") {
@@ -189,8 +192,16 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
           await reload();
         }
       }
+      // ผู้ใช้พูดแทรก: สตรีมถูกตัดกลางคัน (ไม่มี done) → ทิ้งคำตอบที่ค้างอยู่ ไม่แสดง
+      if (voice?.signal?.aborted && !answer) {
+        setStream(null);
+        setSearching(false);
+        setState("idle");
+        await reload();
+      }
     } catch {
-      setState("error");
+      // ผู้ใช้พูดแทรก (abort) = ทิ้งคำตอบที่ค้าง ไม่ใช่ข้อผิดพลาด (#kool-voice-short F) · คำถามเดิมอยู่ในแชท
+      setState(voice?.signal?.aborted ? "idle" : "error");
       setSearching(false);
       setStream(null);
       await reload();

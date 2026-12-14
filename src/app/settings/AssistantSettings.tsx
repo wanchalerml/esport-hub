@@ -4,7 +4,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { RobotHead } from "@/components/RobotAvatar";
 
-type Data = { name: string; custom: boolean; memory: { on: boolean; consented: boolean; minor: boolean; allowed: boolean; notes: { id: string; note: string; created_at: number }[] } };
+type Data = { name: string; custom: boolean; speak?: "short" | "full"; memory: { on: boolean; consented: boolean; minor: boolean; allowed: boolean; notes: { id: string; note: string; created_at: number }[] } };
 
 /** ตั้งค่าผู้ช่วย AI (#esport-ai-assistant): ชื่อ · สวิตช์ความจำ (ยินยอมก่อน · ผู้เยาว์ต้องผู้ปกครองยินยอม) · ดู/ลบสิ่งที่จำ */
 export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
@@ -53,6 +53,18 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
             )}
           </div>
         </form>
+      </section>
+      {/* #kool-voice-short H: โหมดเสียงพูด · จำต่อผู้ใช้ */}
+      <section className="card stack" data-testid="assistant-speak">
+        <strong>{a.speakMode}</strong>
+        <p className="help" style={{ margin: 0 }}>{a.speakHelp}</p>
+        <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+          {(["short", "full"] as const).map((m) => (
+            <label key={m} className="check">
+              <input type="radio" name="speak-mode" checked={(d.speak ?? "short") === m} data-testid={`speak-${m}`} onChange={() => void run(() => api("/chat/api/assistant/voice-speak", { method: "PUT", body: JSON.stringify({ mode: m }) }))} /> {m === "short" ? a.speakShort : a.speakFull}
+            </label>
+          ))}
+        </div>
       </section>
       <section className="card stack" data-testid="assistant-memory">
         <strong>{a.memory}</strong>

@@ -99,10 +99,10 @@ export function searchNote(available: boolean): string {
  * ส่งต่อให้หุ่นได้: ใช้ SAY_RULE + splitSay (src/lib/say.ts) ตัวเดียวกัน
  */
 export const SAY_RULE =
-  "Right after the emotion tag write <say>…</say>: the gist of your answer in 1–2 short sentences (at most about 200 characters) written to be SPOKEN aloud — same language and persona, plain words, no links, no lists, no tables, no markdown, no emoji, round any numbers so they are easy to say. After </say>, write the complete answer for the chat screen as usual (full detail, steps, and source links when you searched); it must make sense on its own because it is what the user reads. If the whole answer already fits in 1–2 spoken sentences, write only <say>…</say> and nothing after it. Format: <emotion><say>…</say>full answer.";
-export function voiceNote(on: boolean | undefined): string {
+  "Right after the emotion tag write <say>…</say>: the gist of your answer in 1–2 short sentences (at most about 200 characters) written to be SPOKEN aloud — same language and persona, plain words, no links, no lists, no tables, no markdown, no emoji, round any numbers so they are easy to say. After </say>, write the complete answer for the chat screen as usual (full detail, steps, and source links when you searched); it must make sense on its own because it is what the user reads. If the whole answer already fits in 1–2 spoken sentences, write only <say>…</say> and nothing after it. When the full answer has more worth hearing than the <say> covers (more markets, steps, details), end the <say> with ONE short question inviting the user to hear more (e.g. which one they want next); never ask when the answer is complete on its own, and never after a greeting or thanks. Format: <emotion><say>…</say>full answer.";
+export function voiceNote(on: boolean | undefined, say = true): string {
   return on
-    ? `<voice>This message came from speech-to-text and may contain misheard words; guess the intended meaning from similar-sounding words and the recent conversation before answering. The reply will be spoken to the user. ${SAY_RULE}</voice>`
+    ? `<voice>This message came from speech-to-text and may contain misheard words; guess the intended meaning from similar-sounding words and the recent conversation before answering. The reply will be spoken to the user.${say ? ` ${SAY_RULE}` : ""}</voice>`
     : "";
 }
 
@@ -153,14 +153,14 @@ export type Attachment = { block: Record<string, unknown>; tokens: number };
 export const IMAGE_TOKENS = 1600;
 export const PDF_PAGE_TOKENS = 2500;
 
-export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean; left?: number }; memory?: { on: boolean; notes: string[] }; guide?: string; attachment?: Attachment; voice?: boolean }) {
+export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean; left?: number }; memory?: { on: boolean; notes: string[] }; guide?: string; attachment?: Attachment; voice?: boolean; /** โหมดพูดเต็ม (H): ไม่ต้องให้ AI เขียน <say> */ say?: boolean; model?: string }) {
   const system = systemPrompt(opts.persona, opts.lang);
   const mem = memoryBlock(opts.memory);
   const guide = opts.guide ?? "";
   let history = opts.history.slice(-HISTORY_TURNS * 2);
   let kb = opts.kb.slice(0, 5);
   const q = opts.question.slice(0, 2000);
-  const size = () => estimateTokens(system) + estimateTokens(guide) + (opts.attachment?.tokens ?? 0) + estimateTokens(mem ?? "") + estimateTokens(knowledgeBlock(kb)) + history.reduce((a, t) => a + estimateTokens(t.content), 0) + estimateTokens(q) + (opts.voice ? 160 : 0) + 50;
+  const size = () => estimateTokens(system) + estimateTokens(guide) + (opts.attachment?.tokens ?? 0) + estimateTokens(mem ?? "") + estimateTokens(knowledgeBlock(kb)) + history.reduce((a, t) => a + estimateTokens(t.content), 0) + estimateTokens(q) + (opts.voice ? (opts.say === false ? 60 : 160) : 0) + 50;
   while (size() > PROMPT_TOKEN_TARGET && history.length) history = history.slice(2);
   while (size() > PROMPT_TOKEN_TARGET && kb.length > 1) kb = kb.slice(0, -1);
   // ประวัติต้องเริ่มด้วย user
@@ -169,10 +169,10 @@ export function buildRequest(opts: { persona: Persona; lang: string; history: Tu
   const messages: { role: "user" | "assistant" | "system"; content: string | Record<string, unknown>[] }[] = [
     ...history.map((t) => ({ role: t.role, content: t.content })),
     { role: "user", content: opts.attachment ? [opts.attachment.block, { type: "text", text: wrapped }] : wrapped },
-    { role: "system", content: [knowledgeBlock(kb), searchNote(!!opts.search?.available), voiceNote(opts.voice)].filter(Boolean).join("\n") },
+    { role: "system", content: [knowledgeBlock(kb), searchNote(!!opts.search?.available), voiceNote(opts.voice, opts.say !== false)].filter(Boolean).join("\n") },
   ];
   const body = {
-    model: BRAIN_MODEL,
+    model: opts.model ?? BRAIN_MODEL,
     max_tokens: MAX_OUTPUT_TOKENS,
     stream: true,
     // ไม่คิดยาว (ไว) แต่ effort medium ให้ตอบความรู้ทั่วไปละเอียด/แม่นขึ้น (#kool-smarter) · Haiku 5.5 ปิด thinking ได้ที่ effort ≤ high
@@ -198,14 +198,23 @@ export interface Usage {
 export const emptyUsage = (): Usage => ({ input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, web_search_requests: 0 });
 
 /**
- * ราคา Claude Haiku 5.5 (USD ต่อ 1M token · prompt ≤ 100K) — ตรวจกับหน้าราคา Anthropic ก่อนเปิดจริง
- * cache เขียน = 1.25× input (5 นาที) · cache อ่าน = 0.1× input · prompt > 100K = ×5 (เราตัดไม่ให้ถึง)
+ * ราคาต่อโมเดล (USD ต่อ 1M token · prompt ≤ 100K) — ตรวจกับหน้าราคา Anthropic ก่อนเปิดจริง
+ * cache เขียน = 1.25× input (5 นาที) · cache อ่าน = ตามตาราง · prompt > 100K = ×5 (เราตัดไม่ให้ถึง)
+ * Haiku 5.5 = $0.10/$0.50 · Sonnet 5.5 = $2/$10 · cache read $0.10 (#kool-voice-short E)
  */
-export const PRICE = { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 };
-export function costMicroUsd(u: Usage): number {
+export const BRAIN_PRICES: Record<string, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
+};
+export const PRICE = BRAIN_PRICES[BRAIN_MODEL];
+/** โมเดลที่โหมดเสียงเลือกได้ (นอกรายการ = Haiku) */
+export const VOICE_MODELS = Object.keys(BRAIN_PRICES);
+export const voiceModelOf = (v: string | undefined): string => (v && VOICE_MODELS.includes(v.trim()) ? v.trim() : BRAIN_MODEL);
+export function costMicroUsd(u: Usage, model: string = BRAIN_MODEL): number {
+  const p = BRAIN_PRICES[model] ?? PRICE;
   const total = u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens;
   const mult = total > PROMPT_TOKEN_CAP ? 5 : 1;
-  const usd = (u.input_tokens * PRICE.input + u.output_tokens * PRICE.output + u.cache_creation_input_tokens * PRICE.cacheWrite + u.cache_read_input_tokens * PRICE.cacheRead) * mult;
+  const usd = (u.input_tokens * p.input + u.output_tokens * p.output + u.cache_creation_input_tokens * p.cacheWrite + u.cache_read_input_tokens * p.cacheRead) * mult;
   return Math.ceil(usd) + (u.web_search_requests ?? 0) * SEARCH_MICRO_USD; // (token × $/1M) = micro-USD + ค่าค้น
 }
 
@@ -222,11 +231,14 @@ export async function streamBrain(
   onText: (chunk: string) => void,
   f: typeof fetch = fetch,
   onSearch?: () => void,
-): Promise<{ text: string; usage: Usage; stop: string | null; sources: Source[]; searchError: string | null }> {
+  /** ผู้ใช้พูดแทรก/ตัดการเชื่อมต่อ → ตัดสตรีม Claude ทันที (ประหยัด token) · คืนข้อความ/usage เท่าที่ได้ + aborted */
+  signal?: AbortSignal,
+): Promise<{ text: string; usage: Usage; stop: string | null; sources: Source[]; searchError: string | null; aborted?: boolean }> {
   const res = await f("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01", "user-agent": "aaiixz-arena-ai-admin/1" },
     body: JSON.stringify(body),
+    signal,
   });
   if (!res.ok || !res.body) throw new BrainError(`http_${res.status}`);
   const usage = emptyUsage();
@@ -236,8 +248,17 @@ export async function streamBrain(
   let searchError: string | null = null;
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
+  let aborted = false;
   for (;;) {
-    const { done, value } = await reader.read();
+    let chunk: ReadableStreamReadResult<string>;
+    try {
+      chunk = await reader.read();
+    } catch (e) {
+      if (!signal?.aborted) throw e;
+      aborted = true;
+      break;
+    }
+    const { done, value } = chunk;
     if (done) break;
     buf += value;
     let i: number;
@@ -276,7 +297,11 @@ export async function streamBrain(
       } else if (ev.type === "error") throw new BrainError(ev.error?.type ?? "stream_error");
     }
   }
-  return { text, usage, stop, sources, searchError };
+  if (aborted) {
+    void reader.cancel().catch(() => {});
+    usage.output_tokens = Math.max(usage.output_tokens, estimateTokens(text)); // ถูกตัดกลางคัน: นับ output เท่าที่ส่งออกมาแล้ว (ประมาณ)
+  }
+  return { text, usage, stop, sources, searchError, ...(aborted ? { aborted } : {}) };
 }
 function pickUsage(u: Partial<Usage> & { server_tool_use?: { web_search_requests?: number } }): Partial<Usage> {
   const out: Partial<Usage> = {};

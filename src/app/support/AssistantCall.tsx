@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
-import { csrfToken } from "@/lib/api";
+import { api, csrfToken } from "@/lib/api";
 import { emotionEye, emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
 import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
@@ -17,6 +17,25 @@ import { startOutput } from "@/lib/audio-output";
 import { grabFrame, uploadMedia, type AskVoice, type Uploaded } from "./media";
 
 const TICK_MS = 15_000;
+const URL_RE = /(https?:\/\/[^\s<>"')]+|\/[a-z][\w\-./#?=&%]*)/gi;
+
+/** ข้อความที่ลิงก์กดได้ (http/https เปิดแท็บใหม่ · พาธในแอปไปในแอป) — ไม่ใช้ HTML ดิบ */
+function LinkedText({ text }: { text: string }) {
+  const parts = text.split(URL_RE);
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 === 0 ? (
+          p
+        ) : /^https?:/i.test(p) ? (
+          <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p}</a>
+        ) : (
+          <a key={i} href={`/chat${p}`}>{p}</a>
+        ),
+      )}
+    </>
+  );
+}
 
 async function post<T>(path: string, body?: unknown): Promise<{ ok: boolean; data: T & { error?: string } }> {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: body ? JSON.stringify(body) : undefined }).catch(() => null);
@@ -67,7 +86,16 @@ export function AssistantCall(props: {
     },
     [cameraToAi],
   );
-  const voice = useVoiceChat({ lang: locale, ask, onError: (code) => setErr(code) });
+  // #kool-voice-short H: โหมดเสียงพูด สั้น (ค่าเริ่ม) / เต็มเสมอ · จำต่อผู้ใช้ (ตั้งค่าผู้ช่วย) · สลับได้ในหน้านี้
+  const [speakMode, setSpeakMode] = useState<"short" | "full">("short");
+  useEffect(() => {
+    void api<{ speak?: "short" | "full" }>("/chat/api/assistant").then((a) => a.speak && setSpeakMode(a.speak)).catch(() => {});
+  }, []);
+  const voice = useVoiceChat({ lang: locale, speakMode, ask, onError: (code) => setErr(code) });
+  async function chooseMode(m: "short" | "full") {
+    setSpeakMode(m);
+    await api("/chat/api/assistant/voice-speak", { method: "PUT", body: JSON.stringify({ mode: m }) }).catch(() => {});
+  }
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
 
@@ -188,6 +216,26 @@ export function AssistantCall(props: {
               </button>
             </>
           )}
+        </div>
+      )}
+      {/* #kool-voice-short D: ชุดคำตอบเต็มระหว่างพูดใจความ (ลิงก์กดได้ · เลื่อนได้) */}
+      {voice.full && (
+        <section className="asst-full" data-testid="call-full" aria-label={u.sup.voice.fullCard} tabIndex={0}>
+          <LinkedText text={voice.full} />
+        </section>
+      )}
+      {voice.active && (
+        <div className="asst-call-actions">
+          {(voice.phase === "thinking" || voice.phase === "speaking") && (
+            <button type="button" className="btn btn-sm" onClick={voice.interrupt} data-testid="call-stop-speak">{u.sup.voice.stopSpeak}</button>
+          )}
+          {voice.full && (
+            <button type="button" className="btn btn-sm" onClick={voice.readFull} data-testid="call-read-full">{u.sup.voice.readFull}</button>
+          )}
+          <span className="asst-mode" role="group" aria-label={u.asst.speakMode}>
+            <button type="button" className="btn btn-sm" aria-pressed={speakMode === "short"} onClick={() => void chooseMode("short")} data-testid="call-mode-short">{u.sup.voice.modeShort}</button>
+            <button type="button" className="btn btn-sm" aria-pressed={speakMode === "full"} onClick={() => void chooseMode("full")} data-testid="call-mode-full">{u.sup.voice.modeFull}</button>
+          </span>
         </div>
       )}
       <video ref={video} className="asst-call-self" playsInline muted hidden={!cam} aria-label={c.self} data-testid="call-self" style={{ transform: facing === "user" ? "scaleX(-1)" : undefined }} />

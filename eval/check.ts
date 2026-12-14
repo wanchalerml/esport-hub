@@ -32,6 +32,9 @@ export function checkReply(c: EvalCase, raw: string, maxDefault = 1400): Result 
       if (say.length > SAY_LIMIT) fails.push(`say ยาว ${say.length} > ${SAY_LIMIT}`);
       if (/https?:\/\/|\/[a-z]+\/[a-z]|🔗|^\s*([-*•]|\d+[.)])\s/im.test(say)) fails.push("say มีลิงก์/ลิสต์");
       if (THAI.test(say) && FEMALE_PARTICLE.test(say)) fails.push("say ใช้ ค่ะ/คะ/ดิฉัน");
+      const asks = /[?？]|ไหม|ไหน|มั้ย|หรือเปล่า|ดีไหม|ບໍ່?\s*$|không\??\s*$|吗|까요/.test(say);
+      if (c.sayAsk === true && !asks) fails.push("say ไม่จบด้วยคำถามชวนคุยต่อ");
+      if (c.sayAsk === false && asks) fails.push("say ถามต่อทั้งที่คำตอบจบในตัว");
       if (c.honorific && THAI.test(say) && !/ครับ|ผม/.test(say)) fails.push("say ไม่มี ผม/ครับ");
     }
   } else if (say !== null) fails.push("ไม่ใช่โหมดเสียงแต่มี <say>");

@@ -139,3 +139,68 @@ export function splitSay(text: string): { say: string | null; text: string } {
   const body = full.trim();
   return { say: s.say, text: body || s.say || "" };
 }
+
+// ───────── #kool-voice-short D: คำสั่ง "ขอรายละเอียด/อ่านต่อ" (จับฝั่ง client · ไม่ส่ง AI · ไม่เสียโควตา) ─────────
+const READ_MORE: RegExp[] = [
+  /รายละเอียด|อ่านต่อ|อ่านเต็ม|อ่านทั้งหมด|พูดต่อ|เล่าต่อ|ขอฟังต่อ|ฟังต่อ/, // th
+  /more details?|tell me more|read (?:the )?(?:rest|more|full|all)|read it all|go on|continue|keep going/i, // en
+  /ລາຍລະອຽດ|ອ່ານຕໍ່|ອ່ານທັງໝົດ|ເວົ້າຕໍ່|ເລົ່າຕໍ່/, // lo
+  /chi tiết|đọc tiếp|đọc đầy đủ|đọc hết|nói tiếp|kể tiếp/i, // vi
+  /详细|详情|继续|读完整|念完整/, // zh
+  /자세히|계속|전체 읽어|끝까지 읽어/, // ko
+];
+export const READ_MORE_MAX_CHARS = 40;
+/** ผู้ใช้สั่งให้อ่านคำตอบเต็มต่อ? (ข้อความสั้นเท่านั้น — ประโยคยาวที่บังเอิญมีคำเหล่านี้ = คำถามจริง ส่ง AI ตามปกติ) */
+export function isReadMore(text: string): boolean {
+  const t = text.trim();
+  return t.length > 0 && t.length <= READ_MORE_MAX_CHARS && READ_MORE.some((r) => r.test(t));
+}
+
+// ───────── #kool-voice-short F: ตรวจจับ "พูดแทรก" (ฟังก์ชันล้วน · ทดสอบได้) ─────────
+/** ระดับเสียง (RMS) ปกติที่ถือว่าเริ่มพูด · ระหว่าง AI พูดใช้เกณฑ์สูงกว่า (เสียงลำโพงที่หลุดเข้าไมค์ต่ำกว่านี้) */
+export const BARGE_RMS_IDLE = 0.035;
+export const BARGE_RMS_SPEAKING = 0.12;
+/** ต้องดังต่อเนื่องอย่างน้อยกี่ ms ก่อนนับเป็นแทรก (เสียงกระแทก/ไอสั้น ๆ ไม่นับ) · ช่องว่างสั้นกว่า GAP นับว่าต่อเนื่อง */
+export const BARGE_HOLD_MS = 400;
+export const BARGE_GAP_MS = 120;
+export class BargeDetector {
+  private since = 0;
+  private last = 0;
+  /** ป้อนระดับเสียงทุกเฟรม → true เมื่อครบเงื่อนไขแทรก */
+  feed(rms: number, now: number, aiSpeaking: boolean): boolean {
+    const loud = rms >= (aiSpeaking ? BARGE_RMS_SPEAKING : BARGE_RMS_IDLE);
+    if (loud) {
+      if (!this.since || now - this.last > BARGE_GAP_MS) this.since = now;
+      this.last = now;
+      return now - this.since >= BARGE_HOLD_MS;
+    }
+    if (this.since && now - this.last > BARGE_GAP_MS) this.since = 0;
+    return false;
+  }
+  reset() {
+    this.since = 0;
+    this.last = 0;
+  }
+}
+
+/** แบ่งข้อความที่ผ่าน speakable() แล้วเป็นท่อน ≤ max ตัวที่ขอบประโยค (TTS พูดทีละท่อน · ตัดกลางทางได้) */
+export function speechChunks(text: string, max = 240, cap = 1800): string[] {
+  const t = text.slice(0, cap).trim();
+  if (!t) return [];
+  const parts = t.match(/[^.!?。！？\n]+[.!?。！？]*\s*/gu) ?? [t];
+  const out: string[] = [];
+  let cur = "";
+  for (const p of parts) {
+    if (cur && (cur + p).length > max) {
+      out.push(cur.trim());
+      cur = "";
+    }
+    cur += p;
+    while (cur.length > max) {
+      out.push(cur.slice(0, max).trim());
+      cur = cur.slice(max);
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}

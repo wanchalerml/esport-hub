@@ -76,3 +76,17 @@ describe("โหมดเสียง <say> (#kool-voice-short)", () => {
     expect(checkReply(byId("voice-say-short"), "<neutral><say>180 ครับ</say>").ok).toBe(true);
   });
 });
+
+describe("#kool-voice-short G: say ชวนคุยต่อ", () => {
+  it("เคสมี sayAsk 2 ข้อ (ถาม/ไม่ถาม)", () => {
+    expect(CASES.filter((c) => c.sayAsk === true)).toHaveLength(1);
+    expect(CASES.filter((c) => c.sayAsk === false)).toHaveLength(1);
+  });
+  it("ต้องจบด้วยคำถามเมื่อ sayAsk=true · ห้ามถามเมื่อ false", () => {
+    const body = "MOBA คือเกมทีมสู้กันบนแผนที่ ส่วน battle royale คือเอาตัวรอดคนสุดท้าย";
+    expect(checkReply(byId("voice-say-followup"), `<neutral><say>สองแนวต่างกันที่เป้าหมายครับ อยากฟังรายละเอียดของแนวไหนก่อนดีครับ</say>${body} ครับ`).fails).toEqual([]);
+    expect(checkReply(byId("voice-say-followup"), `<neutral><say>สองแนวต่างกันที่เป้าหมายครับ</say>${body} ครับ`).fails.join()).toContain("ชวนคุยต่อ");
+    expect(checkReply(byId("voice-say-nofollow"), "<happy><say>สวัสดีครับ สบายดีครับ</say>").ok).toBe(true);
+    expect(checkReply(byId("voice-say-nofollow"), "<happy><say>สวัสดีครับ วันนี้มีอะไรให้ช่วยไหมครับ</say>").fails.join()).toContain("ถามต่อ");
+  });
+});

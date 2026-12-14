@@ -6,6 +6,17 @@ on:
   schedule:
     - cron: "17 2 * * 1" # จันทร์ 09:17 เวลาไทย
   workflow_dispatch:
+    inputs:
+      model:
+        description: "โมเดลที่ทดสอบ (#kool-voice-short E: เทียบ Haiku กับ Sonnet · ว่าง = Haiku)"
+        type: choice
+        options: [claude-haiku-5-5, claude-sonnet-5-5]
+        default: claude-haiku-5-5
+      set:
+        description: "ชุดข้อ: all หรือ voice (เฉพาะถอดเสียง/โหมดเสียง ≈ 30 ข้อ)"
+        type: choice
+        options: [all, voice]
+        default: all
 permissions:
   contents: read
 concurrency:
@@ -22,6 +33,8 @@ jobs:
       - name: รันชุดทดสอบ
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EVAL_MODEL: ${{ inputs.model }}
+          EVAL_SET: ${{ inputs.set }}
         run: node --experimental-strip-types scripts/ai-eval.mjs
       - if: always()
         uses: actions/upload-artifact@v4
