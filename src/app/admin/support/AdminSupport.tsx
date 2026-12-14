@@ -7,7 +7,7 @@ import { RobotHead } from "@/components/RobotAvatar";
 
 type Kb = { id: string; lang: string; question: string; answer: string; link: string | null };
 type Overview = {
-  byModel: { model: string; requests: number; usd: number; perRequestUsd: number; todayUsd: number; fallbacks: number; aborted: number }[];
+  byModel: { model: string; requests: number; usd: number; perRequestUsd: number; todayUsd: number; fallbacks: number; aborted: number; truncated: number }[];
   config: { voiceModel: string; voiceModelDailyUsd: number; switchOn: boolean; hasKey: boolean; monthlyUsd: number; cutUsd: number; userDaily: number; retentionDays: number; searchOn: boolean; searchMonthlyUsd: number; searchDaily: number };
   spend: { requests: number; input_tokens: number; output_tokens: number; cache_write: number; cache_read: number; usd: number; perRequestUsd: number; search_requests: number; searchUsd: number };
   searchError: string | null;
@@ -66,7 +66,9 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
         <progress max={100} value={pct} style={{ width: "100%" }} />
         {/* #kool-voice-short E: ค่าใช้จ่ายแยกโมเดล (เดือนนี้ · จากการใช้จริง) + โมเดลโหมดเสียง/เพดานต่อวัน */}
         <div className="help" data-testid="ai-model-spend">
-          {a.byModel}: {ov.byModel.length === 0 ? "—" : ov.byModel.map((m) => `${m.model} ${usd(m.usd)} (${m.requests} · ${a.perReq} ${usd(m.perRequestUsd)} · ${a.today} ${usd(m.todayUsd)}${m.fallbacks ? ` · ${a.fallbacks} ${m.fallbacks}` : ""}${m.aborted ? ` · ${a.interrupted} ${m.aborted}` : ""})`).join(" · ")}
+          {a.byModel}: {ov.byModel.length === 0 ? "—" : ov.byModel.map((m) => `${m.model} ${usd(m.usd)} (${m.requests} · ${a.perReq} ${usd(m.perRequestUsd)} · ${a.today} ${usd(m.todayUsd)}${m.fallbacks ? ` · ${a.fallbacks} ${m.fallbacks}` : ""}${m.aborted ? ` · ${a.interrupted} ${m.aborted}` : ""}${m.truncated ? ` · ${a.truncated} ${m.truncated}` : ""})`).join(" · ")}
+          <br />
+          <span data-testid="ai-truncated">{a.truncated}: {ov.byModel.reduce((n, m) => n + m.truncated, 0)}</span>
           <br />
           {a.voiceModel}: {ov.config.voiceModel} · {a.voiceDaily} {usd(ov.config.voiceModelDailyUsd)}
         </div>

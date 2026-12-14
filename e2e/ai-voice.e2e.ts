@@ -20,10 +20,10 @@ test.beforeAll(async ({ browserName }) => {
 });
 test.afterAll(async () => browser?.close());
 
-async function open(locale: string, opts: { bargeAt?: number } = {}) {
+async function open(locale: string, opts: { bargeAt?: number; speakMs?: number } = {}) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/qb.json`, permissions: ["microphone"] });
   await ctx.addCookies([{ name: "lang", value: locale, url: BASE }]);
-  await ctx.addInitScript((bargeAt) => {
+  await ctx.addInitScript(({ bargeAt, speakMs }) => {
     const w = window as unknown as { __voiceAutoStopMs: number; __gum: number; __spoken: { text: string; lang: string }[]; __voiceBarge?: boolean; __voiceBargeAt?: number };
     // ไมค์จำลองมีเสียงตลอด → ปิดการฟังแทรกในเทสต์ทั่วไป · เทสต์พูดแทรกเปิด + จำลองเวลาที่ผู้ใช้พูดแทรก
     if (bargeAt === undefined) w.__voiceBarge = false;
@@ -41,11 +41,11 @@ async function open(locale: string, opts: { bargeAt?: number } = {}) {
         w.__spoken.push({ text: u.text, lang: u.lang });
         setTimeout(() => u.onstart?.(new Event("start") as SpeechSynthesisEvent), 10);
         setTimeout(() => u.onboundary?.(new Event("boundary") as SpeechSynthesisEvent), 150);
-        setTimeout(() => u.onend?.(new Event("end") as SpeechSynthesisEvent), 600);
+        setTimeout(() => u.onend?.(new Event("end") as SpeechSynthesisEvent), speakMs ?? 600);
       },
     };
     Object.defineProperty(window, "speechSynthesis", { configurable: true, value: fake });
-  }, opts.bargeAt);
+  }, { bargeAt: opts.bargeAt, speakMs: opts.speakMs });
   const page = await ctx.newPage();
   if (process.env.VOICE_DEBUG) {
     page.on("console", (m) => console.log("[console]", m.type(), m.text()));
@@ -398,5 +398,105 @@ test("#kool-voice-short J: กดค้างระหว่าง AI ตอบ 
     await page.locator('[data-testid="call-input-auto"]').click({ timeout: 3000 }).catch(() => {});
   }
   await expect.poll(async () => (await page.request.get(`${BASE}/chat/api/assistant`)).json().then((j) => j.input)).toBe("auto");
+  await ctx.close();
+});
+
+// ───────── #kool-voice-short2 ─────────
+test("#kool-voice-short2 1: คำตอบชนเพดาน token (max_tokens) = ต่อท้ายแชท + พูดว่า \"ยังมีต่อ\"", async () => {
+  test.setTimeout(90_000);
+  const { ctx, page } = await open("th");
+  await scriptTranscripts(page, ["ช่วยตอบยาวมาก ๆ หน่อย", "สวัสดีครับ"]);
+  await page.evaluate(() => ((window as unknown as { __voiceHeardMs: number }).__voiceHeardMs = 200));
+  const cutMsgs = page.locator(".support-msg", { hasText: "ยังมีต่อ" });
+  const before = await cutMsgs.count();
+  await page.locator('[data-testid="asst-call"]').click();
+  await expect(cutMsgs).toHaveCount(before + 1, { timeout: 30_000 });
+  await expect.poll(async () => (await spokenOf(page)).some((t) => t.includes("ยังมีต่อ")), { timeout: 30_000 }).toBe(true);
+  await ctx.close();
+});
+
+test("#kool-voice-short2 1: พูดแทรก = ตัดหัวคลิป (ส่งเป็น WAV ที่ตัดแล้ว) แล้วถอดเสียงสำเร็จ", async () => {
+  test.setTimeout(120_000);
+  const { ctx, page } = await open("th", { bargeAt: 2400 });
+  const reqs: { ct: string; dur: number }[] = [];
+  const texts = ["ช่วยตอบ slow answer หน่อย", "สวัสดีครับ"];
+  await page.route("**/api/support/voice/transcribe**", (r) => {
+    const q = r.request();
+    reqs.push({ ct: q.headers()["content-type"] ?? "", dur: Number(new URL(q.url()).searchParams.get("dur")) });
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ text: texts[Math.min(reqs.length - 1, texts.length - 1)] }) });
+  });
+  await page.evaluate(() => ((window as unknown as { __voiceHeardMs: number }).__voiceHeardMs = 200));
+  const users = page.locator('.support-msg[data-role="user"]');
+  const before = await users.count();
+  await page.locator('[data-testid="asst-call"]').click();
+  await expect(users).toHaveCount(before + 2, { timeout: 60_000 });
+  await expect(page.locator('.support-msg[data-role="ai"]').last()).toContainText("สวัสดี", { timeout: 30_000 });
+  expect(reqs[0].ct).not.toContain("wav"); // คลิปปกติ = เสียงจากไมค์ตามเดิม
+  expect(reqs[1].ct).toContain("audio/wav"); // คลิปพูดแทรกที่เริ่มอัดตั้งแต่ AI ยังพูด = ตัดหัวแล้ว
+  expect(reqs[1].dur).toBeGreaterThan(0);
+  await ctx.close();
+});
+
+test("#kool-voice-short2 2: คำบรรยายสดใต้หุ่น (ข้อความที่พูด) อ่านได้ที่ 384/360@200%/1280 · ปิดได้ในตั้งค่า (จำต่อผู้ใช้)", async () => {
+  test.setTimeout(120_000);
+  const { ctx, page } = await open("th", { speakMs: 9000 });
+  await page.evaluate(() => ((window as unknown as { __voiceHeardMs: number }).__voiceHeardMs = 200));
+  const settings = await ctx.newPage();
+  try {
+    await page.locator('[data-testid="asst-call"]').click();
+    const cap = page.locator('[data-testid="call-caption"]');
+    await expect(cap).toBeVisible({ timeout: 20_000 });
+    const spoken = (await spokenOf(page))[0];
+    await expect(cap).toHaveText(spoken); // ข้อความเดียวกับที่พูด (ไม่เรียก AI เพิ่ม)
+    for (const [w, h, fs, shot] of [[384, 830, 100, "caption-384"], [360, 740, 200, "caption-360-200"], [1280, 800, 100, "caption-1280"]] as const) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.addStyleTag({ content: `html{font-size:${fs}% !important}` });
+      const m = await page.evaluate(() => {
+        const el = document.querySelector('[data-testid="call-caption"]') as HTMLElement | null;
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { sw: document.documentElement.scrollWidth - document.documentElement.clientWidth, l: r.left, r: r.right, vw: innerWidth, px: parseFloat(getComputedStyle(el).fontSize) };
+      });
+      expect(m, `${shot}: caption หายระหว่างวัด`).not.toBeNull();
+      expect(m!.sw, `${shot} แนวนอนล้น`).toBeLessThanOrEqual(1);
+      expect(m!.l).toBeGreaterThanOrEqual(-1);
+      expect(m!.r).toBeLessThanOrEqual(m!.vw + 1);
+      expect(m!.px, shot).toBeGreaterThanOrEqual(18); // ตัวใหญ่พอ (≥ 18px ที่ 100%)
+      await page.screenshot({ path: `${SHOTS}/${shot}.png` });
+    }
+    await page.setViewportSize({ width: 384, height: 830 });
+    // ปิดในตั้งค่า → จำต่อผู้ใช้ → สายถัดไปไม่มีคำบรรยาย
+    await settings.goto(`${BASE}/settings/assistant`);
+    await settings.locator('[data-testid="caption-toggle"]').click(); // ช่องควบคุมโดย state → เปลี่ยนหลังเซิร์ฟเวอร์ตอบ
+    await expect(settings.locator('[data-testid="caption-toggle"]')).not.toBeChecked();
+    await expect.poll(async () => (await page.request.get(`${BASE}/chat/api/assistant`)).json().then((j) => j.caption)).toBe(false);
+    await page.locator('[data-testid="call-end"]').click();
+    const second = await open("th", { speakMs: 3000 });
+    await second.page.evaluate(() => ((window as unknown as { __voiceHeardMs: number }).__voiceHeardMs = 200));
+    await second.page.locator('[data-testid="asst-call"]').click();
+    await expect.poll(async () => (await spokenOf(second.page)).length, { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect(second.page.locator('[data-testid="asst-call-screen"]')).toBeVisible();
+    await expect(second.page.locator('[data-testid="call-caption"]')).toHaveCount(0);
+    await second.ctx.close();
+  } finally {
+    await settings.goto(`${BASE}/settings/assistant`).catch(() => {});
+    const tg = settings.locator('[data-testid="caption-toggle"]');
+    if (!(await tg.isChecked().catch(() => true))) await tg.click().catch(() => {});
+    await expect.poll(async () => (await page.request.get(`${BASE}/chat/api/assistant`)).json().then((j) => j.caption)).toBe(true);
+  }
+  await ctx.close();
+});
+
+test("#kool-voice-short2 3: สอบเทียบเสียงสะท้อนทำงานในเบราว์เซอร์ (วัดตอน AI พูดครบ ~2 วิ แล้วสรุปเป็น default/raised/off) · ไม่ส่งเสียงขึ้นเซิร์ฟเวอร์", async () => {
+  test.setTimeout(90_000);
+  const { ctx, page } = await open("th", { bargeAt: 600_000, speakMs: 3500 });
+  const posts: string[] = [];
+  page.on("request", (r) => r.method() === "POST" && posts.push(new URL(r.url()).pathname));
+  await page.evaluate(() => ((window as unknown as { __voiceHeardMs: number }).__voiceHeardMs = 200));
+  await page.locator('[data-testid="asst-call"]').click();
+  await expect(page.locator('[data-testid="asst-call-screen"]')).toHaveAttribute("data-echo", "pending");
+  await expect(page.locator('[data-testid="asst-call-screen"]')).toHaveAttribute("data-echo", /^(default|raised|off)$/, { timeout: 40_000 });
+  // เสียงที่ส่งออกไปมีแต่คลิปถอดเสียงของผู้ใช้ตามปกติ — ไม่มีเส้นทางส่งค่าสอบเทียบ/เสียงสะท้อนเลย
+  expect(posts.filter((p) => /echo|calib/i.test(p))).toEqual([]);
   await ctx.close();
 });

@@ -7,7 +7,10 @@
  */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { BRAIN_MODEL, BRAIN_PRICES, buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, streamBrain } from "../src/server/ai/brain.ts";
+// import แบบ namespace: สคริปต์เดียวกันรันกับ brain.ts ของ main ได้ด้วย (ไม่มี BRAIN_PRICES/พารามิเตอร์ model) → ใช้เทียบ "ก่อน/หลังแก้" ด้วยตัวจับเวลา/ตัวคิดเงินเดียวกัน
+const B = await import("../src/server/ai/brain.ts");
+const { BRAIN_MODEL, buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, streamBrain } = B;
+const BRAIN_PRICES = B.BRAIN_PRICES ?? { [BRAIN_MODEL]: true };
 import { CASES } from "../eval/cases.ts";
 import { checkReply } from "../eval/check.ts";
 
@@ -33,12 +36,18 @@ async function runOne(c) {
   const { body } = buildRequest({ persona: DEFAULT_PERSONA, lang: c.lang, history: [], kb: c.kb ?? [], question: c.q, userHash: "ai-eval", search: { available: false, teen: true }, voice: c.voice === true, model });
   for (let attempt = 0; ; attempt++) {
     try {
+      const t0 = Date.now();
       const r = await streamBrain(key, body, () => {});
-      spentMicro += costMicroUsd(r.usage);
+      const ms = Date.now() - t0;
+      // ค่าใช้จ่ายคิดตามโมเดลที่ทดสอบจริง (Sonnet ≠ Haiku) · นับทันทีที่ได้คำตอบ — ข้อผิดพลาดหลังจากนี้ต้องไม่ทำให้เรียกซ้ำ (ซ้ำ = จ่ายซ้ำ)
+      const one = costMicroUsd(r.usage, model);
+      spentMicro += one;
+      totalMs += ms;
+      answered++;
       for (const k of Object.keys(usage)) usage[k] += r.usage[k] ?? 0;
-      return { ...checkReply(c, r.text), text: r.text, ms, micro: one };
+      return { ...checkReply(c, r.text), lang: c.lang, group: c.group, text: r.text, ms, micro: one };
     } catch (e) {
-      if (attempt >= 2) return { id: c.id, ok: false, fails: [`เรียก AI ไม่สำเร็จ: ${e instanceof Error ? e.message : e}`], text: "" };
+      if (attempt >= 2) return { id: c.id, lang: c.lang, group: c.group, ok: false, fails: [`เรียก AI ไม่สำเร็จ: ${e instanceof Error ? e.message : e}`], text: "", failed: true };
       await new Promise((res) => setTimeout(res, 2000 * (attempt + 1)));
     }
   }
@@ -49,7 +58,7 @@ const queue = [...cases];
 async function worker() {
   for (let c = queue.shift(); c; c = queue.shift()) {
     if (spentMicro / 1e6 > maxUsd) {
-      results.push({ id: c.id, ok: false, fails: ["เกินเพดานค่าใช้จ่ายต่อรอบ — ข้าม"], text: "" });
+      results.push({ id: c.id, lang: c.lang, group: c.group, ok: false, fails: ["เกินเพดานค่าใช้จ่ายต่อรอบ — ข้าม"], text: "", skipped: true });
       continue;
     }
     results.push(await runOne(c));

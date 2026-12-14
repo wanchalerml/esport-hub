@@ -103,10 +103,12 @@ export async function transcribeSupport(ctx: Ctx, audio: ArrayBuffer, durMs: num
  * #ai-composer-same: เสียงที่ส่งให้ผู้ช่วย = ไมค์ (webm/ogg/m4a) หรือไฟล์เสียงจากแผ่น + (เพิ่ม mp3)
  * ข้อความเสียงในห้องแชทยังใช้ detectVoice ตัวเดิม (ไม่รับ mp3) · ไฟล์นี้ถอดแล้วทิ้ง ไม่เก็บ
  */
-export function speechFile(b: Uint8Array): "webm" | "ogg" | "m4a" | "mp3" | null {
+export function speechFile(b: Uint8Array): "webm" | "ogg" | "m4a" | "mp3" | "wav" | null {
   const v = detectVoice(b);
   if (v) return v;
   if (b.length < 32) return null;
+  // #kool-voice-short2: คลิปพูดแทรกที่ตัดหัวแล้ว (WAV 16-bit จากเบราว์เซอร์) · RIFF....WAVEfmt
+  if (b.length > 44 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x41 && b[10] === 0x56 && b[11] === 0x45) return "wav";
   let off = 0;
   // ID3v2: "ID3" + เวอร์ชัน 2 ไบต์ + flags + ขนาด synchsafe 4 ไบต์
   if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) off = 10 + ((b[6] & 0x7f) << 21 | (b[7] & 0x7f) << 14 | (b[8] & 0x7f) << 7 | (b[9] & 0x7f));

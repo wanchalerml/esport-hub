@@ -40,7 +40,7 @@ type Attachment = { id: string; kind: "image" | "frame" | "pdf" | "text"; name: 
 type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number; report?: ReportLink };
 export type MediaState = { notice: boolean; cameraToAi: boolean; left: { image: number; pdf: number; text: number; frame: number }; callSecondsLeft: number };
 type Data = { status: "ai" | "new" | "open" | "closed"; notice: boolean; ai: boolean; messages: Msg[]; unread: number };
-type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "say"; text: string } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
+type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "say"; text: string } | { t: "cutoff"; note: string } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
 
 /** อ่าน SSE จาก /api/support/ask ทีละ event */
 async function* readEvents(res: Response): AsyncGenerator<Ev> {
@@ -176,6 +176,8 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
           emotion = ev.emotion;
           setStream((s) => ({ text: s?.text ?? "", emotion }));
           setState("streaming");
+        } else if (ev.t === "cutoff") {
+          voice?.onCutoff?.(ev.note);
         } else if (ev.t === "say") {
           voice?.onSay(ev.text); // #kool-voice-short: ใจความสั้นมาก่อนคำตอบเต็ม → โหมดเสียงเริ่มพูดทันที (หน้าจอแสดงคำตอบเต็มอย่างเดียว)
         } else if (ev.t === "delta") {
