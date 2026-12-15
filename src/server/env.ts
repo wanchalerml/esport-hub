@@ -135,12 +135,10 @@ export interface Env {
   SIGNUP_ALERT_PER_HOUR?: string;
   /** ล็อกอินทดสอบเฉพาะ preview (workers.dev) — Worker secret · production ปิดเสมอ */
   PREVIEW_LOGIN_SECRET?: string;
-  /** #reviewer-login: "on" = เปิดล็อกอินผู้ตรวจ Google Play (Worker var · ไม่ตั้ง/ค่าอื่น = ปิด 404) · ปิดทันทีหลังแอปผ่าน */
+  /** #reviewer-login: "off" = สวิตช์ฉุกเฉินปิดล็อกอินผู้ตรวจ (Worker var) · ปกติเปิด/ปิดที่ /admin/reviewer (มีรหัส = เปิด) */
   REVIEWER_LOGIN?: string;
-  /** #reviewer-login: อีเมลผู้ตรวจที่รับ คั่นด้วย comma (Worker var) */
+  /** #reviewer-login: ทับอีเมลผู้ตรวจตายตัว (คั่นด้วย comma · Worker var) · ไม่ตั้ง = play-review@ / play-review-2@aaiixz.com */
   REVIEWER_EMAILS?: string;
-  /** #reviewer-login: pbkdf2-sha256$รอบ$salt$hash ของรหัสผ่านผู้ตรวจ (Worker secret · สร้างด้วย scripts/reviewer-password.mjs) */
-  REVIEWER_PASSWORD_HASH?: string;
   /** "production" = ปิดของทดสอบทั้งหมด (preview-login) แม้ใส่ secret ผิดที่ · ตั้งใน wrangler env.production */
   ARENA_ENV?: string;
   /** ชื่อ header ที่ Transform Rule ใส่ source port ของผู้ใช้ (ไม่ตั้ง = ไม่เก็บ port) */

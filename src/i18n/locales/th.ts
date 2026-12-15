@@ -377,6 +377,7 @@ export const u = {
   reviewerPassword: "รหัสผ่าน",
   reviewerLoginDenied: "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
   reviewerLoginRate: "ลองบ่อยเกินไป รอ 15 นาทีแล้วลองใหม่",
+  adminReviewer: {"open": "บัญชีผู้ตรวจ Google Play", "title": "บัญชีผู้ตรวจ Google Play", "help": "สุ่มรหัสผ่านให้ผู้ตรวจ Play (หน้า /chat/login/review) · รหัสแสดงครั้งเดียว · สุ่มใหม่ = รหัสเดิมใช้ไม่ได้ทันที", "emails": "อีเมลผู้ตรวจ", "on": "เปิดอยู่", "off": "ปิดอยู่", "setAt": "ตั้งรหัสล่าสุด", "kill": "ถูกปิดด้วย Worker var REVIEWER_LOGIN=off", "rotate": "สุ่มรหัสใหม่ (เปิดใช้)", "rotateConfirm": "สุ่มรหัสใหม่? รหัสเดิมจะใช้ไม่ได้ทันที", "once": "แสดงครั้งเดียว คัดลอกไปวางช่องรหัสผ่านใน Play Console แล้วปิดหน้านี้", "copy": "คัดลอก", "copied": "คัดลอกแล้ว", "disable": "ปิดล็อกอินผู้ตรวจ", "disableConfirm": "ปิดล็อกอินผู้ตรวจตอนนี้?", "failed": "ทำไม่สำเร็จ ลองใหม่"},
   // ───── #esport-friends ─────
   noMatches: "ไม่พบ",
   navChats: "แชท",

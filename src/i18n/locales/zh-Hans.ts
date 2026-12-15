@@ -378,6 +378,7 @@ export const u: UI = {
   reviewerPassword: "密码",
   reviewerLoginDenied: "邮箱或密码不正确",
   reviewerLoginRate: "尝试次数过多，请 15 分钟后再试",
+  adminReviewer: {"open": "Google Play 审核账号", "title": "Google Play 审核账号", "help": "为 Play 审核员生成密码（页面 /chat/login/review）· 只显示一次 · 生成新密码后旧密码立即失效", "emails": "审核员邮箱", "on": "已开启", "off": "已关闭", "setAt": "最近设置", "kill": "已被 Worker 变量 REVIEWER_LOGIN=off 关闭", "rotate": "生成新密码（开启）", "rotateConfirm": "生成新密码？旧密码将立即失效", "once": "只显示一次。复制到 Play Console 的密码栏后关闭此页", "copy": "复制", "copied": "已复制", "disable": "关闭审核员登录", "disableConfirm": "现在关闭审核员登录？", "failed": "操作失败，请重试"},
   // ───── #esport-friends ─────
   noMatches: "没有结果",
   navChats: "聊天",

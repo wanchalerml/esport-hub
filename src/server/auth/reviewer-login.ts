@@ -1,18 +1,20 @@
 /**
- * #reviewer-login (Kelvin ac5 16 ธ.ค. 01:54): ผู้ตรวจ Google Play ล็อกอินด้วยอีเมล + รหัสผ่าน (แทน Google) · หน้า /chat/login/review ไม่อยู่ในเมนู
- * กรอบความปลอดภัย:
- *  ① ปิดเป็นค่าเริ่ม: เปิดเมื่อ Worker var REVIEWER_LOGIN=on + มี REVIEWER_EMAILS + secret REVIEWER_PASSWORD_HASH ครบ (ปิด = 404 ไม่บอกว่ามี)
- *  ② อีเมลต้องอยู่ใน REVIEWER_EMAILS · รหัสเก็บเป็น PBKDF2-SHA256 hash (scripts/reviewer-password.mjs สร้างบนเครื่อง Kelvin · ไม่มีรหัสใน repo/log)
+ * #reviewer-login (Kelvin ac5 16 ธ.ค. 01:54 · เพิ่ม 02:22 บัญชีพร้อมวางแบบ RRevX): ผู้ตรวจ Google Play ล็อกอินด้วยอีเมล + รหัสผ่าน (แทน Google)
+ * หน้า /chat/login/review ไม่อยู่ในเมนู · กรอบความปลอดภัย:
+ *  ① ปิดเป็นค่าเริ่ม: ไม่มีรหัส = 404 ไม่บอกว่ามี · เปิดเมื่อ super admin กด "สุ่มรหัส" ที่ /chat/admin/reviewer · ปิด = ปุ่มปิด (ลบ hash) หรือ Worker var REVIEWER_LOGIN=off (สวิตช์ฉุกเฉิน)
+ *  ② อีเมลตายตัว REVIEWER_DEFAULT_EMAILS (โดเมน aaiixz.com ไม่ต้องมีกล่องเมล: ล็อกอินนี้ไม่ส่งเมลยืนยัน) · ทับได้ด้วย var REVIEWER_EMAILS
+ *     รหัสสุ่มบนเซิร์ฟเวอร์ 24 ตัว (~139 บิต) แสดงครั้งเดียวใน response no-store · เก็บเฉพาะ PBKDF2-SHA256 hash ใน support_settings (key reviewer_login · ไม่มี migration)
+ *     สุ่มใหม่ = ทับ hash เดิม = รหัสเก่าใช้ไม่ได้ทันที · ไม่มีรหัสใน repo/log/audit
  *  ③ ผิด ≥ 5 ครั้ง/15 นาที/IP = 429 · ผิดรวม ≥ 10 ครั้ง/ชม. ต่ออีเมลผู้ตรวจ = ล็อก 1 ชม. (รหัสถูกก็ไม่รับ) · ผิดทุกครั้งเตือนผ่าน #error-alert
  *  ④ บัญชีผู้ใหญ่ (วันเกิดตั้งไว้) · ไม่ใช่แอดมินเสมอ · ไม่แตะเงิน/Premium · มีเพื่อนทดสอบ 1 คน + เซิร์ฟเวอร์ตัวอย่าง · ผู้ตรวจ 2 อีเมล = เพื่อนกัน (โทรหากันได้)
  *  ⑤ เซสชันแชทได้ทันที · shell: สัญญา docs/reviewer-login-contract.md (รอฝั่ง arena-superapp)
- * ไม่มี migration: นับครั้งผิดจาก admin_audit (action reviewer_login_fail · เก็บ IP เป็น hash) · แจ้งเตือนผ่าน client_errors/client_error_alerts เดิม
+ * นับครั้งผิดจาก admin_audit (action reviewer_login_fail · เก็บ IP เป็น hash) · แจ้งเตือนผ่าน client_errors/client_error_alerts เดิม
  */
 import type { Ctx } from "../ctx";
 import { first, run } from "../db";
 import type { Env } from "../env";
 import { AppError, forbidden, notFound } from "../errors";
-import { audit } from "../safety/traffic";
+import { audit, isSuperAdmin } from "../safety/traffic";
 import { maybeAlert } from "../services/client-error-alert";
 import { acceptLegal } from "../services/profiles";
 import { createServer } from "../services/servers";
@@ -27,6 +29,12 @@ export const REVIEWER_LOCK_FAILS = 10;
 export const REVIEWER_LOCK_MS = 60 * 60_000;
 /** เพดาน PBKDF2 ของ Workers = 100,000 รอบ */
 export const PBKDF2_ITER = 100_000;
+export const REVIEWER_PASSWORD_LEN = 24;
+/** ตัดตัวที่สับสน (0 O 1 l I) · 56 ตัว */
+const PW_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+/** อีเมลผู้ตรวจตายตัว (#2 ไว้โทรหากันจากเครื่องที่ 2) · ไม่ต้องมีกล่องเมลจริง */
+export const REVIEWER_DEFAULT_EMAILS = ["play-review@aaiixz.com", "play-review-2@aaiixz.com"] as const;
+export const REVIEWER_SETTING_KEY = "reviewer_login";
 export const REVIEWER_BIRTH = "1990-01-01";
 export const REVIEWER_PROFILE = { username: "play_reviewer", name: "Play Reviewer" } as const;
 /** เพื่อนทดสอบ: โดเมน .invalid (RFC 2606) = ไม่มีใครรับอีเมลได้ · ล็อกอินเองไม่ได้ (ไม่อยู่ใน allowlist) */
@@ -35,16 +43,24 @@ export const REVIEWER_SERVER_NAME = "Arena Review";
 const ALERT_AREA = "reviewer_login";
 const enc = new TextEncoder();
 
-type RevEnv = Pick<Env, "REVIEWER_LOGIN" | "REVIEWER_EMAILS" | "REVIEWER_PASSWORD_HASH" | "SUPER_ADMIN_EMAILS">;
+type DbEnv = Pick<Ctx, "db" | "env">;
 
-export const reviewerEmails = (env: Pick<Env, "REVIEWER_EMAILS">): string[] =>
-  String(env.REVIEWER_EMAILS ?? "")
+export function reviewerEmails(env: Pick<Env, "REVIEWER_EMAILS">): string[] {
+  const set = String(env.REVIEWER_EMAILS ?? "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter((s) => EMAIL_RE.test(s));
+  return set.length ? set : [...REVIEWER_DEFAULT_EMAILS];
+}
 
-export function reviewerLoginEnabled(env: RevEnv): boolean {
-  return env.REVIEWER_LOGIN === "on" && reviewerEmails(env).length > 0 && parseHash(env.REVIEWER_PASSWORD_HASH) !== null;
+async function storedHash(c: DbEnv): Promise<{ hash: string; at: number } | null> {
+  const r = await first<{ value: string; updated_at: number }>(c.db, "SELECT value, updated_at FROM support_settings WHERE key = ?", REVIEWER_SETTING_KEY);
+  return r && parseHash(r.value) ? { hash: r.value, at: r.updated_at } : null;
+}
+
+export async function reviewerLoginEnabled(c: DbEnv): Promise<boolean> {
+  if (c.env.REVIEWER_LOGIN === "off") return false;
+  return (await storedHash(c)) !== null;
 }
 
 /** รูป hash: pbkdf2-sha256$<รอบ>$<salt b64url>$<hash b64url> */
@@ -62,7 +78,6 @@ async function derive(password: string, salt: Uint8Array<ArrayBuffer>, iter: num
   return b64url(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, key, 256));
 }
 
-/** ใช้ในเทสต์/สคริปต์ (สคริปต์ Node ทำแบบเดียวกันใน scripts/reviewer-password.mjs) */
 export async function hashPassword(password: string, salt = crypto.getRandomValues(new Uint8Array(16)), iter = PBKDF2_ITER): Promise<string> {
   return `pbkdf2-sha256$${iter}$${b64url(salt)}$${await derive(password, salt, iter)}`;
 }
@@ -71,6 +86,50 @@ export async function verifyPassword(password: string, stored: string | undefine
   const h = parseHash(stored);
   if (!h || !password || password.length > 256) return false;
   return safeEqual(await derive(password, h.salt, h.iter), h.hash);
+}
+
+/** สุ่มแบบไม่เอนเอียง (ทิ้งไบต์ ≥ 224 = 56×4) */
+export function randomPassword(len = REVIEWER_PASSWORD_LEN): string {
+  let out = "";
+  while (out.length < len) {
+    for (const b of crypto.getRandomValues(new Uint8Array(len * 2))) {
+      if (b < 224 && out.length < len) out += PW_ALPHABET[b % 56];
+    }
+  }
+  return out;
+}
+
+async function requireSuper(ctx: Ctx) {
+  if (!(await isSuperAdmin(ctx))) throw forbidden("super_admin_only");
+}
+
+/** หน้า /admin/reviewer: สถานะ (ไม่มี hash/รหัสในคำตอบ) */
+export async function reviewerAdminStatus(ctx: Ctx) {
+  await requireSuper(ctx);
+  const s = await storedHash(ctx);
+  return { enabled: s !== null && ctx.env.REVIEWER_LOGIN !== "off", hasPassword: s !== null, setAt: s?.at ?? null, killSwitch: ctx.env.REVIEWER_LOGIN === "off", emails: reviewerEmails(ctx.env) };
+}
+
+/** สุ่มรหัสใหม่ (= เปิดล็อกอินผู้ตรวจ) · ทับ hash เดิม = รหัสเก่าใช้ไม่ได้ · คืนรหัสครั้งเดียว ไม่เก็บ/ไม่ log */
+export async function rotateReviewerPassword(ctx: Ctx): Promise<{ password: string; emails: string[] }> {
+  await requireSuper(ctx);
+  const password = randomPassword();
+  await run(
+    ctx.db,
+    "INSERT INTO support_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+    REVIEWER_SETTING_KEY,
+    await hashPassword(password),
+    ctx.now(),
+  );
+  await audit(ctx, "reviewer_password_rotate", {});
+  return { password, emails: reviewerEmails(ctx.env) };
+}
+
+/** ปิดล็อกอินผู้ตรวจทันที (ลบ hash) */
+export async function disableReviewerLogin(ctx: Ctx) {
+  await requireSuper(ctx);
+  await run(ctx.db, "DELETE FROM support_settings WHERE key = ?", REVIEWER_SETTING_KEY);
+  await audit(ctx, "reviewer_login_off", {});
 }
 
 const ipKey = async (ip: string | null | undefined) => (await sha256(`reviewer-ip:${ip ?? "none"}`)).slice(0, 16);
@@ -94,7 +153,9 @@ async function recordFail(ctx: Ctx, ip: string, email: string | null, code: stri
 }
 
 export async function reviewerLogin(ctx: Ctx, input: { email?: unknown; password?: unknown }, f: typeof fetch = fetch): Promise<string> {
-  if (!reviewerLoginEnabled(ctx.env)) throw notFound();
+  if (ctx.env.REVIEWER_LOGIN === "off") throw notFound();
+  const stored = await storedHash(ctx);
+  if (!stored) throw notFound();
   const ip = await ipKey(ctx.ip);
   if ((await fails(ctx, "ip", ip, REVIEWER_FAIL_WINDOW_MS)) >= REVIEWER_FAIL_MAX) throw new AppError("rate_limited", 429);
   const email = String(input.email ?? "").trim().toLowerCase();
@@ -106,7 +167,7 @@ export async function reviewerLogin(ctx: Ctx, input: { email?: unknown; password
     throw new AppError("reviewer_locked", 429);
   }
   // คำนวณ hash ทุกครั้ง (แม้อีเมลไม่อยู่ใน allowlist) ให้เวลาตอบใกล้กัน
-  const ok = await verifyPassword(password, ctx.env.REVIEWER_PASSWORD_HASH);
+  const ok = await verifyPassword(password, stored.hash);
   if (!allowed || superAdmin || !ok) {
     await recordFail(ctx, ip, allowed ? email : null, allowed ? "bad_password" : "not_allowed", f);
     throw forbidden("reviewer_login_denied");

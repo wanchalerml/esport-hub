@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function ReviewerLoginPage() {
   const ctx = await pageCtx();
   const { u } = await getDict();
-  if (!reviewerLoginEnabled(ctx.env)) notFound();
+  if (!(await reviewerLoginEnabled(ctx))) notFound();
   return (
     <main className="wrap">
       <Header />
