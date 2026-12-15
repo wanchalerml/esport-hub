@@ -15,7 +15,7 @@ import { assistantContext, forgetFromChat, rememberNotes, splitMemos } from "./a
 import { appGuide } from "../ai/app-guide";
 import { attachmentTag, claimMedia, cleanupMedia, contentBlock, mediaConfig, recordMediaCost, type MediaKind } from "./support-media";
 import { BRAIN_MODEL, voiceModelOf, buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
-import { firstSentences, SayStream, speakable, splitSay } from "@/lib/say";
+import { firstSentences, parseReply, SayStream, speakable } from "@/lib/say";
 import { thaiMidnight } from "../calls/mb-stats";
 
 export const CUT_RATIO = 0.9;
@@ -606,7 +606,8 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     const g = guardAnswer(say);
     if (g.ok && g.text) emit({ t: "say", text: maskProfanity(g.text, safety.words).text });
   };
-  const sayStream = new SayStream(onSay, onFull);
+  // #say-fallback: โหมดเสียงแต่ AI ไม่ส่ง <say> → ตัดประโยคแรกของคำตอบเต็มเป็น say ทันทีที่ครบประโยค (เสียงไม่ต้องรอจบคำตอบ)
+  const sayStream = new SayStream(onSay, onFull, { autoSay: sayOn });
   const onText = (chunk: string) => {
     if (decided) return sayStream.push(chunk);
     head += chunk;
@@ -647,8 +648,8 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   await dropFrame();
   await countSearches(ctx, uid, out.usage.web_search_requests ?? 0);
   if (out.searchError) await setSetting(ctx, "search_error", `${new Date(ctx.now()).toISOString()} ${out.searchError}`);
-  const { emotion, text: emoText } = splitEmotion(out.text);
-  const { text: tagged } = splitSay(emoText); // แชท/DB เก็บเฉพาะคำตอบเต็ม (ไม่มี <say>) แม้ถามจากโหมดเสียง
+  // แชท/DB เก็บเฉพาะคำตอบเต็ม (ไม่มี <say>) แม้ถามจากโหมดเสียง · #say-fallback: ไม่มีแท็กอารมณ์ = neutral · แท็กอารมณ์ที่หลุดมาหลัง </say> ไม่โผล่ในแชท
+  const { emotion, text: tagged } = parseReply(out.text);
   const { text: rawBody, memos } = splitMemos(tagged);
   if (me.memoryOn && memos.length) await rememberNotes(ctx, uid, memos);
   // แหล่งที่มา (ค้นออนไลน์) ต่อท้ายคำตอบ ≤ 3 ลิงก์
