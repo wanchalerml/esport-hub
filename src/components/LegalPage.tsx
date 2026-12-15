@@ -24,7 +24,7 @@ export async function LegalPage({ doc }: { doc: LegalDoc }) {
         ))}
       </article>
       <p className="help" style={{ marginTop: 12 }}>
-        <L href="/privacy">{u.privacy}</L> · <L href="/terms">{u.terms}</L> · <L href="/guidelines">{u.guidelines}</L>
+        <L href="/privacy">{u.privacy}</L> · <L href="/terms">{u.terms}</L> · <L href="/guidelines">{u.guidelines}</L> · <L href="/account/delete">{u.acctDelTitle}</L>
       </p>
     </main>
   );

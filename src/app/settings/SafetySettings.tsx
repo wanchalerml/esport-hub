@@ -3,13 +3,12 @@ import { useState } from "react";
 import { SOURCE_URL } from "@/lib/source";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
-import { withBase } from "@/lib/base-path";
+import { DeleteAccountForm } from "@/components/DeleteAccountForm";
 
 /** PDPA (ดาวน์โหลด/ลบบัญชี) + แจ้งบั๊ก + ลิงก์ร่างกฎหมาย */
 export function SafetySettings({ u, part }: { u: UI; part: "feedback" | "data" }) {
   const [sent, setSent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState("");
   return (
     <>
       {part === "feedback" && <>
@@ -46,22 +45,10 @@ export function SafetySettings({ u, part }: { u: UI; part: "feedback" | "data" }
         <details>
           <summary style={{ color: "var(--danger)" }}>{u.deleteAccount}</summary>
           <p className="help">{u.deleteWarn}</p>
-          <div className="inline">
-            <input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="DELETE" aria-label="DELETE" />
-            <button
-              className="btn-sm danger"
-              disabled={confirm !== "DELETE"}
-              onClick={async () => {
-                await api("/chat/api/me/delete", { method: "POST", body: JSON.stringify({ confirm }) });
-                window.location.href = withBase("/");
-              }}
-            >
-              {u.deleteAccount}
-            </button>
-          </div>
+          <DeleteAccountForm u={u} />
         </details>
         <p className="help" style={{ margin: 0 }}>
-          <a href="/chat/privacy">{u.privacy}</a> · <a href="/chat/terms">{u.terms}</a> · <a href="/chat/guidelines">{u.guidelines}</a> ({u.draftLegal}) · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
+          <a href="/chat/privacy">{u.privacy}</a> · <a href="/chat/terms">{u.terms}</a> · <a href="/chat/guidelines">{u.guidelines}</a> ({u.draftLegal}) · <a href="/chat/account/delete">{u.acctDelTitle}</a> · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
         </p>
       </section>
       </>}
