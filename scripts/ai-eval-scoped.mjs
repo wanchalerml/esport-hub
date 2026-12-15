@@ -60,7 +60,9 @@ if (typeof process !== "undefined" && process.argv?.[1] && import.meta.url === `
   const dir = process.argv[2] ?? "out";
   const prevDir = process.argv[3];
   const load = (f) => (existsSync(join(dir, f)) ? JSON.parse(readFileSync(join(dir, f), "utf8")) : null);
-  const runs = [["Haiku", load("haiku.json")], ["Sonnet", load("sonnet.json")]];
+  // #voice-prompt-fix: มีรอบ "Haiku ก่อนแก้" (brain.ts ของ main) = เพิ่มคอลัมน์ซ้ายสุด
+  const before = load("haiku-before.json");
+  const runs = [...(before ? [["Haiku ก่อนแก้", before]] : []), [before ? "Haiku หลังแก้" : "Haiku", load("haiku.json")], ["Sonnet", load("sonnet.json")]];
   const cell = (s) => (s ? `${s.pass}/${s.valid} (${Math.round(s.rate * 100)}%)${s.skipped ? ` · ข้าม ${s.skipped}` : ""}${s.failed ? ` · เรียกไม่สำเร็จ ${s.failed}` : ""}` : "—");
   const groups = [
     ["ถอดเสียง/โหมดเสียง (ชุดเดิม)", (r) => r.group !== "pairs" && r.lang !== "lo"],
@@ -68,16 +70,21 @@ if (typeof process !== "undefined" && process.argv?.[1] && import.meta.url === `
     ["คู่ถอดเสียงจริง 12 ข้อ (superapp-v28-01)", (r) => r.group === "pairs"],
     ["ทั้งหมด", () => true],
   ];
-  const L = ["<!-- ai-eval-scoped -->", "### AI eval (#ci-eval-scoped) — Haiku vs Sonnet", "", "| ชุดข้อ | Haiku | Sonnet |", "|---|---|---|"];
+  const L = ["<!-- ai-eval-scoped -->", `### AI eval (#ci-eval-scoped) — ${before ? "Haiku ก่อน/หลังแก้ + Sonnet" : "Haiku vs Sonnet"}`, "", `| ชุดข้อ | ${runs.map(([n]) => n).join(" | ")} |`, `|---|${runs.map(() => "---|").join("")}`];
   for (const [label, pick] of groups) L.push(`| ${label} | ${runs.map(([, r]) => cell(stat(r, pick))).join(" | ")} |`);
   const all = runs.map(([, r]) => stat(r));
   L.push(`| เวลาตอบเฉลี่ย (ms) | ${all.map((s) => (s ? s.ms : "—")).join(" | ")} |`, `| ≈ $ ต่อ 1,000 คำตอบ | ${all.map((s) => (s ? s.per1000.toFixed(2) : "—")).join(" | ")} |`);
-  const rec = recommend(all[0], all[1]);
+  const rec = recommend(all[runs.length - 2], all[runs.length - 1]);
   L.push("", `**รุ่นที่แนะนำ: ${rec.model}** — ${rec.why}`);
+  if (before) {
+    const b = stat(before);
+    const a = all[runs.length - 2];
+    if (b?.valid && a?.valid) L.push(`**Haiku ก่อน → หลังแก้: ${b.pass}/${b.valid} → ${a.pass}/${a.valid} (${Math.round((a.rate - b.rate) * 100) >= 0 ? "+" : ""}${Math.round((a.rate - b.rate) * 100)} จุด%)** · persona ${before.persona ?? "?"} · ชุดข้อ/ตัวตรวจเดียวกัน`);
+  }
   // คู่จริงรายข้อ
   const ids = [...new Set(runs.flatMap(([, r]) => (r?.results ?? []).filter((x) => x.group === "pairs" || x.lang === "lo").map((x) => x.id)))];
   if (ids.length) {
-    L.push("", "<details><summary>คู่ถอดเสียงจริง + ลาว รายข้อ</summary>", "", "| ข้อ | Haiku | Sonnet |", "|---|---|---|");
+    L.push("", "<details><summary>คู่ถอดเสียงจริง + ลาว รายข้อ</summary>", "", `| ข้อ | ${runs.map(([n]) => n).join(" | ")} |`, `|---|${runs.map(() => "---|").join("")}`);
     for (const id of ids) L.push(`| ${id} | ${runs.map(([, r]) => { const x = r?.results.find((y) => y.id === id); return !x ? "—" : x.skipped ? "ข้าม" : x.failed ? "เรียกไม่สำเร็จ" : x.ok ? "✅" : `❌ ${x.fails.join("; ").replaceAll("|", "\\|").slice(0, 100)}`; }).join(" | ")} |`);
     L.push("", "</details>");
   }
