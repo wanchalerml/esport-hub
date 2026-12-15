@@ -12,6 +12,7 @@ const B = await import("../src/server/ai/brain.ts");
 const { BRAIN_MODEL, buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, streamBrain } = B;
 const BRAIN_PRICES = B.BRAIN_PRICES ?? { [BRAIN_MODEL]: true };
 import { CASES } from "../eval/cases.ts";
+import { LAO_VOICE, PAIRS } from "../eval/pairs.ts";
 import { checkReply } from "../eval/check.ts";
 
 const key = process.env.ANTHROPIC_API_KEY;
@@ -26,7 +27,10 @@ const only = process.env.EVAL_ONLY ? new Set(process.env.EVAL_ONLY.split(",")) :
 // #kool-voice-short E: EVAL_MODEL=claude-sonnet-5-5 (เทียบกับ claude-haiku-5-5) · EVAL_SET=voice = เฉพาะข้อถอดเสียง/โหมดเสียง
 const model = process.env.EVAL_MODEL && BRAIN_PRICES[process.env.EVAL_MODEL] ? process.env.EVAL_MODEL : BRAIN_MODEL;
 const voiceSet = process.env.EVAL_SET === "voice";
-const cases = CASES.filter((c) => (!only || only.has(c.id)) && (!voiceSet || c.group === "stt" || c.voice));
+// #ci-eval-scoped: EVAL_SET=scoped = ถอดเสียง/โหมดเสียง + ภาษาลาว + คู่ถอดเสียงจริง 12 ข้อ (eval/pairs.ts)
+const scoped = process.env.EVAL_SET === "scoped";
+const pool = scoped ? [...CASES.filter((c) => c.group === "stt" || c.voice || c.lang === "lo"), ...PAIRS, ...LAO_VOICE] : CASES;
+const cases = pool.filter((c) => (!only || only.has(c.id)) && (!voiceSet || c.group === "stt" || c.voice));
 
 let spentMicro = 0;
 let totalMs = 0;
