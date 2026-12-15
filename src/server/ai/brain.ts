@@ -52,13 +52,28 @@ export interface KbItem {
  * system prompt (คงที่ต่อ persona+ภาษา → cache ได้) — กฎความปลอดภัยของแอปอยู่ในโค้ด แก้ใน D1 ไม่ได้
  * คลังความรู้ที่ค้นได้ต่อคำถามส่งแยกเป็น system message ท้ายสุด (ไม่ทำลาย cache)
  */
+/**
+ * #voice-prompt-fix (Kelvin ac5 15 ธ.ค. 20:12 · prod คง Haiku): ตอบตามภาษาที่ผู้ใช้เลือกในแอป
+ * ถอดเสียงมักออกมาเป็นภาษา/อักษรอื่น (ไทย → เวียดนาม/มาเลย์/อาหรับ · ลาว → อักษรไทย) → ถือเป็นภาษาที่เลือก แล้วตอบภาษานั้น
+ * เปลี่ยนภาษาเฉพาะเมื่อผู้ใช้พิมพ์/พูดทั้งประโยคเป็นอีกภาษาโดยตั้งใจ หรือขอเอง · ภาษาที่ไม่รู้จัก = กติกาเดิม (ตามข้อความล่าสุด)
+ */
+export function langRules(lang: string): string[] {
+  const L = LANG_NAMES[lang];
+  if (!L) return ["- Reply in the same language as the user's latest message."];
+  const rules = [
+    `- Reply in ${L}, the language the user chose in the app. Speech-to-text often turns ${L} speech into garbled words that look like another language or script; treat such text as ${L} and still reply in ${L}. Switch language only when the user clearly writes or speaks whole sentences in another language on purpose, or asks you to.${lang === "th" ? " Mixed Thai/English = reply in Thai." : ""}`,
+  ];
+  if (lang === "lo") rules.push("- Lao: always write in Lao script (ພາສາລາວ), never Thai script — Lao speech is often transcribed in Thai script; read it as Lao and answer in Lao script.");
+  if (lang === "th") rules.push("- Thai speech is often transcribed as Vietnamese-, Malay- or Arabic-looking words; read it as Thai and answer in Thai script.");
+  return rules;
+}
+
 export function systemPrompt(p: Persona, lang: string): string {
-  const L = LANG_NAMES[lang] ?? "the user's language";
   const lines = [
     `You are ${p.name}, ${p.role}. Tone: ${p.tone}.`,
     "",
     "Answer rules (always):",
-    `- Reply in the same language as the user's latest message. If unclear, use ${L}. Mixed Thai/English = reply in Thai.`,
+    ...langRules(lang),
     "- Start every reply with exactly one lowercase emotion tag, nothing before it: <happy> (greeting, good news, praise, a great play or win, a photo), <heart> (the user thanks or praises you), <sorry> (apologising or sympathising, e.g. you cannot answer or have no data, a lost match), <surprised> (surprise or excitement, e.g. a rare drop, a big upset), <confused> (you do not understand the question, or it looks like a speech-to-text mistake such as garbled words or a language the user does not use — ask them to say it again), or <neutral> (normal). Use no other tags.",
     "- Length: small talk and quick questions = 1–3 sentences. Knowledge, how-to, homework or explanation questions = a complete, well-organised answer (up to about 8 sentences or a short bullet list). Plain text, no markdown headings or tables.",
     "- Small talk (how are you, greetings, jokes): reply warmly and naturally like a friend, with a little personality. Do not lecture about being an AI.",
@@ -99,9 +114,12 @@ export function searchNote(available: boolean): string {
  */
 export const SAY_RULE =
   "Right after the emotion tag write <say>…</say>: the gist of your answer in 1–2 short sentences (at most about 200 characters) written to be SPOKEN aloud — same language and persona, plain words, no links, no lists, no tables, no markdown, no emoji, round any numbers so they are easy to say. After </say>, write the complete answer for the chat screen as usual (full detail, steps, and source links when you searched); it must make sense on its own because it is what the user reads. If the whole answer already fits in 1–2 spoken sentences, write only <say>…</say> and nothing after it. When the full answer has more worth hearing than the <say> covers (more markets, steps, details), end the <say> with ONE short question inviting the user to hear more (e.g. which one they want next); never ask when the answer is complete on its own, and never after a greeting or thanks. Format: <emotion><say>…</say>full answer.";
+/** #voice-prompt-fix: ย้ำรูปแบบท้ายสุด (Haiku ลืม <say> บ่อยในคำถามเพี้ยน/วนซ้ำ/ทักทาย) */
+export const SAY_REQUIRED =
+  "REQUIRED in voice mode, every reply without exception (greetings, garbled or repeated speech, questions back, short answers): your output must begin exactly with the emotion tag followed immediately by <say>, e.g. <neutral><say>…</say>. A reply without <say> cannot be spoken.";
 export function voiceNote(on: boolean | undefined, say = true): string {
   return on
-    ? `<voice>This message came from speech-to-text and may contain misheard words; guess the intended meaning from similar-sounding words and the recent conversation before answering. The reply will be spoken to the user.${say ? ` ${SAY_RULE}` : ""}</voice>`
+    ? `<voice>This message came from speech-to-text and may contain misheard words; guess the intended meaning from similar-sounding words and the recent conversation before answering. The reply will be spoken to the user.${say ? ` ${SAY_RULE} ${SAY_REQUIRED}` : ""}</voice>`
     : "";
 }
 
