@@ -47,7 +47,17 @@ jobs:
           node -e 'const fs=require("fs");const f="wrangler.jsonc";let s=fs.readFileSync(f,"utf8");const i=s.indexOf("\"env\": {");s=s.slice(0,i)+s.slice(i).replace(/"triggers":\s*\{\s*"crons":\s*\[[^\]]*\]\s*\},?/,"\"triggers\": { \"crons\": [] },");fs.writeFileSync(f,s)'
           echo "- cron: ปิด (เลือก off)" >> "$GITHUB_STEP_SUMMARY"
       - name: D1 migrations
-        run: npx wrangler d1 migrations apply DB --remote --env production
+        # #mig0050-check: ชื่อ migration ที่ apply รอบนี้ลง Summary ด้วย (เดิมอยู่ใน log อย่างเดียว)
+        run: |
+          set -o pipefail
+          npx wrangler d1 migrations apply DB --remote --env production 2>&1 | tee /tmp/migrate.txt
+          applied=$(grep -oE '[0-9]{4}_[A-Za-z0-9_]+\.sql[^│]*│ *✅' /tmp/migrate.txt | grep -oE '[0-9]{4}_[A-Za-z0-9_]+\.sql' | sort -u | tr '\n' ' ')
+          echo "### D1 migrations" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$applied" ]; then echo "- apply รอบนี้: $applied✅" >> "$GITHUB_STEP_SUMMARY"; else echo "- ไม่มี migration ใหม่ (ล่าสุดใน repo: $(ls migrations/*.sql | tail -1 | xargs basename))" >> "$GITHUB_STEP_SUMMARY"; fi
+          # อ่านอย่างเดียว: d1_migrations ล่าสุดต้องตรงไฟล์สุดท้ายใน migrations/ (ไม่ตรง = แดง ก่อน deploy)
+          last=$(ls migrations/*.sql | tail -1 | xargs basename)
+          got=$(npx wrangler d1 execute DB --remote --env production --json --command "SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1" 2>/dev/null | jq -r '.[0].results[0].name // empty' || true)
+          if [ "$got" = "$last" ]; then echo "- d1_migrations ล่าสุด = $got ✅" | tee -a "$GITHUB_STEP_SUMMARY"; else echo "- d1_migrations ล่าสุด = ${got:-อ่านไม่ได้} ❌ ไฟล์ล่าสุด $last" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
       - name: version ก่อน deploy
         run: |
           v=$(npx wrangler deployments status --env production 2>/dev/null | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)

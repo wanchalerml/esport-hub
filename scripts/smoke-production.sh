@@ -24,6 +24,13 @@ for p in /chat/login /chat/privacy /chat/terms /chat/guidelines /chat/home /chat
   case "$r" in 2*|3*) say "- $p → $r";; *) say "- $p → $r ⚠️";; esac
 done
 
+# #play-account-pages (Kelvin 15 ธ.ค.): หน้าที่ Google Play ลิงก์ไป ต้องตอบ 200 ทุก deploy (ไม่ใช่ 200 = แดง)
+say "### หน้าสำหรับ Google Play (ต้อง 200)"
+for p in /chat/account/delete /chat/privacy /chat/terms; do
+  r=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$BASE$p" || echo ERR)
+  if [ "$r" = 200 ]; then say "- $p → 200 ✅"; else say "- $p → $r ❌ ต้องเป็น 200"; fail=1; fi
+done
+
 say "### Smoke ข้อความเสียง"
 bash "$(dirname "$0")/smoke-voice.sh" "$BASE" | tee -a "$SUM" || fail=1
 exit $fail

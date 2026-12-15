@@ -17,6 +17,7 @@ import { all, first, run } from "../db";
 import { AppError, invalid, notFound } from "../errors";
 import { disconnectFromRooms } from "./rooms";
 import { deleteUserPairs } from "./stt-pairs";
+import { deleteUserFeedback } from "./report-problem";
 import { rememberAuthorsOf, roomsEverOf } from "./room-history";
 
 export const CONSENT_WINDOW_MS = 14 * 24 * 3600_000;
@@ -245,6 +246,7 @@ export async function deleteAccount(ctx: Ctx, userId: string): Promise<void> {
   );
   await rememberAuthorsOf(ctx, owned.map((r) => r.room));
   await deleteUserPairs(ctx, userId); // คู่เสียง/คำถอดใน R2 (#stt-correct)
+  await deleteUserFeedback(ctx, userId); // เรื่องแจ้งปัญหา + ติดตาม + รูป (D1/R2 REPORTS) · Kelvin 1ก 15 ธ.ค.
   const email = await first<{ email: string | null }>(ctx.db, "SELECT email FROM users WHERE id = ?", userId);
   await ctx.db.batch([
     ctx.db.prepare("DELETE FROM servers WHERE owner_id = ?").bind(userId),

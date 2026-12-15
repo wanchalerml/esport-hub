@@ -74,17 +74,28 @@ export function pct(values: number[], p: number): number | null {
 
 const MODE_TH: Record<MbMode, string> = { normal: "ปกติ", saver: "ประหยัด", saver3g: "ประหยัด3g" };
 
-/** 1 บรรทัดต่อท้ายสรุปจันทร์: จำนวนสาย + ค่ากลาง/P90 MB/นาที แยกโหมด (วิดีโอ/เสียงแยก) */
-export function mbWeeklyLine(rows: (Pick<MbRow, "mb_min" | "mode" | "video"> & { call_key: string })[]): string {
+type WeekRow = Pick<MbRow, "mb_min" | "mode" | "video"> & { call_key: string };
+
+/** #mb-week-arrows (Kelvin 15 ธ.ค. 17:45): ค่ากลางสัปดาห์นี้เทียบสัปดาห์ก่อน ▲ เพิ่ม / ▼ ลด / = เท่าเดิม (ต่างกัน < 0.05) · ไม่มีข้อมูลสัปดาห์ก่อน = ไม่ใส่ลูกศร */
+export function weekArrow(cur: number | null, prev: number | null): string {
+  if (cur === null || prev === null) return "";
+  const d = Math.round((cur - prev) * 100) / 100;
+  if (Math.abs(d) < 0.05) return " =";
+  return d > 0 ? ` ▲${d}` : ` ▼${-d}`;
+}
+
+/** 1 บรรทัดต่อท้ายสรุปจันทร์: จำนวนสาย + ค่ากลาง/P90 MB/นาที แยกโหมด (วิดีโอ/เสียงแยก) + ลูกศรค่ากลางเทียบสัปดาห์ก่อน */
+export function mbWeeklyLine(rows: WeekRow[], prev: WeekRow[] = []): string {
   const calls = new Set(rows.map((r) => r.call_key)).size;
   if (!rows.length) return "MB สาย 1:1: ยังไม่มีข้อมูล";
+  const pick = (rs: WeekRow[], video: 0 | 1, mode: MbMode) => rs.filter((r) => r.video === video && r.mode === mode).map((r) => r.mb_min);
   const parts: string[] = [];
   for (const video of [1, 0] as const) {
     for (const mode of ["normal", "saver", "saver3g"] as const) {
-      const v = rows.filter((r) => r.video === video && r.mode === mode).map((r) => r.mb_min);
+      const v = pick(rows, video, mode);
       if (!v.length) continue;
-      parts.push(`${video ? "วิดีโอ" : "เสียง"}${MODE_TH[mode]} ${pct(v, 50)}/${pct(v, 90)} (${v.length})`);
+      parts.push(`${video ? "วิดีโอ" : "เสียง"}${MODE_TH[mode]} ${pct(v, 50)}/${pct(v, 90)} (${v.length})${weekArrow(pct(v, 50), pct(pick(prev, video, mode), 50))}`);
     }
   }
-  return `MB สาย 1:1 ${calls} สาย · MB/นาที ค่ากลาง/P90 (จำนวนฝั่ง): ${parts.join(" · ")}`;
+  return `MB สาย 1:1 ${calls} สาย · MB/นาที ค่ากลาง/P90 (จำนวนฝั่ง) ▲▼ค่ากลางเทียบสัปดาห์ก่อน: ${parts.join(" · ")}`;
 }

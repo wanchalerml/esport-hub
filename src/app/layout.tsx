@@ -13,6 +13,7 @@ import { navConfig } from "@/lib/shell-nav";
 import { getDict, getLocale } from "@/i18n/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
+import { isArenaApp } from "@/lib/arena-app";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -60,8 +61,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const { env } = await getCloudflareContext({ async: true });
   const maintenance = (env as unknown as { D1_READONLY?: string }).D1_READONLY === "1";
   const { u, t } = await getDict();
+  const inApp = isArenaApp((await headers()).get("user-agent"));
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning data-arena-app={inApp ? "1" : undefined}>
       <head>
         {/* #tokens-css: สีกลางของ Arena (--arena-*) จาก shell · globals.css ใช้ var(--arena-x, ค่าเดิม) → ไฟล์โหลดไม่ขึ้น = หน้าตาเท่าเดิม */}
         <link rel="stylesheet" href={navConfig(env as unknown as Record<string, string>).tokensCss} />
