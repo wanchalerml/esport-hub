@@ -43,7 +43,12 @@ describe("แนะนำรุ่น", () => {
 describe("workflow AI eval", () => {
   it("รันเฉพาะ PR ที่แตะไฟล์เสียง/STT/ผู้ช่วย + กดเอง · ไม่มีรอบตั้งเวลา", () => {
     expect(wf).toMatch(/pull_request:\n    paths:/);
-    for (const p of ["src/server/ai/**", "src/server/services/stt-*.ts", "src/app/support/**", "eval/**"]) expect(wf).toContain(`"${p}"`);
+    for (const p of ["src/server/ai/**", "src/server/services/support-voice.ts", "src/server/translate/stt.ts", "eval/**", "scripts/ai-eval*.mjs"]) expect(wf).toContain(`"${p}"`);
+    // #eval-paths-narrow: SQL/หน้าแอดมิน/UI ไม่ทำให้ eval รัน (เสียเงินเปล่า)
+    const paths = wf.split("workflow_dispatch:")[0];
+    for (const p of ["src/server/services/support*.ts", "src/server/services/support.ts", "src/server/services/stt-*.ts", "src/app/support/**", "src/components/SttPairConsent.tsx"]) expect(paths).not.toContain(`"${p}"`);
+    // label skip-eval = ข้ามรอบ PR
+    expect(wf).toContain("!contains(github.event.pull_request.labels.*.name, 'skip-eval')");
     expect(wf).toContain("workflow_dispatch:");
     expect(wf).not.toMatch(/^\s*schedule:/m);
   });
