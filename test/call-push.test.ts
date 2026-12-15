@@ -648,6 +648,11 @@ describe("#call-push-fcm: ผลทดสอบสายเข้า", () => {
     const row = await env.DB.prepare("SELECT * FROM test_call_results WHERE call_id = ?").bind(call.id).first<Record<string, unknown>>();
     expect(row).toMatchObject({ user_id: b, model: "Samsung SM-A546E", android: "14", app_ver: "1.4.0", perm_notify: 1, perm_fullscreen: 0, perm_battery: 0, perm_ringtone: 1, latency_ms: 1800, rang: 1, first_run: 1 });
     expect(JSON.stringify(row)).not.toMatch(/0812345678|35-209900|13\.7/);
+    // #thai-midnight-stats ทาง ก: เก็บแค่วัน (เที่ยงคืนไทย) · delivered_at = NULL · latency_ms คำนวณจากเวลาจริงก่อนปัด (1800 ด้านบน)
+    const thMid = (t: number) => Math.floor((t + 7 * 3600_000) / 86_400_000) * 86_400_000 - 7 * 3600_000;
+    expect(row!.delivered_at).toBeNull();
+    expect(row!.ring_at).toBe(thMid(call.ring_at));
+    for (const k of ["ring_at", "created_at", "updated_at"]) expect(thMid(row![k] as number)).toBe(row![k]);
     expect(Object.keys(row!)).not.toEqual(expect.arrayContaining(["phone"]));
     // ③ คนอื่นส่งผลให้สายทดสอบของ b ไม่ได้ · callId ผิดรูป · ฟิลด์ผิด
     expect((await post(a, { callId: call.id, rang: false })).status).toBe(404);

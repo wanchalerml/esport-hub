@@ -12,13 +12,15 @@ import type { Env } from "../env";
 import { all, first, run } from "../db";
 import { deliver } from "./push";
 import { PERMS, type Perm } from "./test-call-results";
-import { mbCleanupBefore, mbWeekRange, mbWeeklyLine } from "../calls/mb-stats";
+import { mbCleanupBefore, mbWeekRange, mbWeeklyLine, thaiMidnight } from "../calls/mb-stats";
 
 export const CALL_HEALTH_LABEL = "call-health";
 export const ANDROID_HEALTH_LABEL = "android-health";
 export const HEALTH_MIN_TESTS = 5;
 export const HEALTH_MIN_PCT = 80;
 export const HEALTH_WINDOW_MS = 7 * 86_400_000;
+/** ต้นช่วงสถิติสายทดสอบ: เที่ยงคืนไทย 6 วันก่อนวันนี้ (= 7 วันไทยรวมวันนี้) */
+export const healthSince = (now: number) => thaiMidnight(now) - HEALTH_WINDOW_MS + 86_400_000;
 /** เรียกภายนอกได้ไม่เกินเท่านี้ต่อรอบ cron (GitHub + push แอดมิน) */
 export const CALL_HEALTH_BUDGET = 7;
 /** เริ่มตรวจหลังเวลานี้ (ชั่วโมง เวลาไทย) */
@@ -51,18 +53,19 @@ export function thClock(now: number) {
 }
 
 export async function modelStats(db: D1Database, now: number): Promise<ModelStat[]> {
-  const since = now - HEALTH_WINDOW_MS;
+  // #thai-midnight-stats: created_at = เที่ยงคืนไทย → 7 วันไทยรวมวันนี้ (วันนี้ + 6 วันก่อน) · เดิม now − 7×24 ชม.
+  const since = healthSince(now);
   const rows = await all<{ model: string; n: number; ans: number; yes: number; lat: number | null } & Record<Perm, number>>(
     db,
     `SELECT model, count(*) AS n, coalesce(sum(rang IS NOT NULL), 0) AS ans, coalesce(sum(rang = 1), 0) AS yes, avg(latency_ms) AS lat,
        coalesce(sum(perm_notify = 0), 0) AS notify, coalesce(sum(perm_fullscreen = 0), 0) AS fullscreen,
        coalesce(sum(perm_battery = 0), 0) AS battery, coalesce(sum(perm_ringtone = 0), 0) AS ringtone
-     FROM test_call_results WHERE created_at > ? AND model IS NOT NULL GROUP BY model ORDER BY n DESC LIMIT 200`,
+     FROM test_call_results WHERE created_at >= ? AND model IS NOT NULL GROUP BY model ORDER BY n DESC LIMIT 200`,
     since,
   );
   const vers = await all<{ model: string; android: string; n: number }>(
     db,
-    `SELECT model, coalesce(android, '?') AS android, count(*) AS n FROM test_call_results WHERE created_at > ? AND model IS NOT NULL GROUP BY 1, 2 ORDER BY n DESC`,
+    `SELECT model, coalesce(android, '?') AS android, count(*) AS n FROM test_call_results WHERE created_at >= ? AND model IS NOT NULL GROUP BY 1, 2 ORDER BY n DESC`,
     since,
   );
   return rows.map((r) => ({

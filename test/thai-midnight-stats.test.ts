@@ -9,6 +9,7 @@ import mig0051 from "../migrations/0051_support_thai_midnight.sql?raw";
 import { thaiMidnight } from "../src/server/calls/mb-stats";
 import { makeCtx } from "../src/server/ctx";
 import type { Env } from "../src/server/env";
+import * as H from "../src/server/services/call-health";
 import * as S from "../src/server/services/support";
 import { mkUser } from "./helpers";
 
@@ -63,6 +64,12 @@ describe("#thai-midnight-stats: คิวแอดมิน support เก็บ
     const early = Date.parse("2026-12-15T17:10:00Z");
     await env.DB.prepare("INSERT INTO support_downvotes (id, message_id, question, answer, created_at) VALUES ('mig-a', 'mig-m1', 'q', 'a', ?), ('mig-b', 'mig-m2', 'q', 'a', ?)").bind(late, early).run();
     await env.DB.prepare("INSERT INTO support_unanswered (id, question, lang, count, last_at) VALUES ('mig-a', 'mig q1', 'th', 1, ?), ('mig-b', 'mig q2', 'th', 1, ?)").bind(late, early).run();
+    const uid = await mkUser();
+    // ① test_call_results: ring 23:30 ไทย · ถึงเครื่องหลังเที่ยงคืน 2.4 วิ · latency_ms เดิมต้องคงอยู่
+    await env.DB.prepare(
+      "INSERT INTO test_call_results (id, user_id, call_id, model, ring_at, delivered_at, latency_ms, created_at, updated_at) VALUES ('mig-t', ?, 'test-mig', 'Pixel', ?, ?, 2400, ?, ?)",
+    ).bind(uid, late, late + 2400, late + 1000, early).run();
+    const readT = () => env.DB.prepare("SELECT ring_at, delivered_at, latency_ms, created_at, updated_at FROM test_call_results WHERE id = 'mig-t'").first();
     const stmts = mig0051
       .split("\n")
       .filter((l) => !l.trim().startsWith("--"))
@@ -70,7 +77,7 @@ describe("#thai-midnight-stats: คิวแอดมิน support เก็บ
       .split(";")
       .map((s) => s.trim())
       .filter(Boolean);
-    expect(stmts).toHaveLength(2);
+    expect(stmts).toHaveLength(3);
     const run = async () => {
       for (const s of stmts) await env.DB.prepare(s).run();
     };
@@ -87,8 +94,13 @@ describe("#thai-midnight-stats: คิวแอดมิน support เก็บ
       Date.parse("2026-12-15T17:00:00Z"),
     ]);
     expect(once.map((r) => r.t)).toEqual([thaiMidnight(late), thaiMidnight(early), thaiMidnight(late), thaiMidnight(early)]);
+    expect(await readT()).toEqual({ ring_at: thaiMidnight(late), delivered_at: null, latency_ms: 2400, created_at: thaiMidnight(late), updated_at: thaiMidnight(early) });
+    const onceT = await readT();
     await run();
     expect(await read()).toEqual(once);
+    expect(await readT()).toEqual(onceT);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM test_call_results WHERE id = 'mig-t'").first()).toEqual({ n: 1 }); // ไม่ลบแถว
+    await env.DB.prepare("DELETE FROM test_call_results WHERE id = 'mig-t'").run();
     await env.DB.prepare("DELETE FROM support_downvotes WHERE id LIKE 'mig-%'").run();
     await env.DB.prepare("DELETE FROM support_unanswered WHERE id LIKE 'mig-%'").run();
   });
@@ -110,5 +122,26 @@ describe("#thai-midnight-stats: คิวแอดมิน support เก็บ
       await env.DB.prepare("DELETE FROM support_downvotes WHERE id LIKE 'ret-%'").run();
       await env.DB.prepare("DELETE FROM support_unanswered WHERE id LIKE 'ret-%'").run();
     }
+  });
+
+  it("call-health: สถิติสายทดสอบ = 7 วันไทยรวมวันนี้ · ค่าเฉลี่ย latency ยังถูกหลังปัดเที่ยงคืน", async () => {
+    await env.DB.prepare("DELETE FROM test_call_results").run();
+    const uid = await mkUser();
+    // อังคาร 22 ธ.ค. 2569 10:00 ไทย
+    const now = Date.UTC(2026, 11, 22, 3, 0);
+    const today = thaiMidnight(now);
+    const add = (id: string, at: number, lat: number | null) =>
+      env.DB.prepare(
+        "INSERT INTO test_call_results (id, user_id, call_id, model, android, ring_at, delivered_at, latency_ms, rang, created_at, updated_at) VALUES (?, ?, ?, 'Pixel 8', '15', ?, NULL, ?, 1, ?, ?)",
+      ).bind(id, uid, `test-${id}`, at, lat, at, at).run();
+    await add("hw-today", today, 1000); // วันนี้ (เช้าก่อนตรวจ)
+    await add("hw-6d", today - 6 * DAY, 3000); // ขอบล่าง 7 วันไทย = นับ
+    await add("hw-7d", today - 7 * DAY, 9000); // 8 วันก่อน = ไม่นับ
+    await add("hw-null", today - DAY, null); // ไม่มีเวลาถึงเครื่อง = ไม่ถ่วงค่าเฉลี่ย
+    expect(H.healthSince(now)).toBe(today - 6 * DAY);
+    const st = await H.modelStats(env.DB, now);
+    expect(st).toHaveLength(1);
+    expect(st[0]).toMatchObject({ model: "Pixel 8", tests: 3, avgLatencyMs: 2000 });
+    await env.DB.prepare("DELETE FROM test_call_results").run();
   });
 });
