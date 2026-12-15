@@ -215,6 +215,63 @@ test("หลัง: Opus FEC/DTX · codec ตามเครื่อง · ต�
   await callee.ctx.close();
 });
 
+const sendParams = (p: Page) =>
+  p.evaluate(() => {
+    const pc = (window as unknown as { __callPc: RTCPeerConnection }).__callPc;
+    return pc.getSenders().map((s) => {
+      const e = s.getParameters().encodings?.[0] as (RTCRtpEncodingParameters & { maxFramerate?: number }) | undefined;
+      return { kind: s.track?.kind, active: e?.active !== false, max: e?.maxBitrate ?? null, fps: e?.maxFramerate ?? null };
+    });
+  });
+const setHidden = (p: Page, hidden: boolean) =>
+  p.evaluate((h) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (h ? "hidden" : "visible") });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+
+test("#call-data-saver: วิดีโอ 60 วิ ปกติ vs ประหยัด (กล้องปลอม) · ปุ่มสลับจำค่า · MB/นาที · พื้นหลังหยุดส่งภาพ", async () => {
+  test.setTimeout(240_000);
+  const { caller, callee } = await videoCall(false);
+  // ปกติ (Wi-Fi/ไม่รู้เครือข่าย): เพดาน 800k 24fps
+  await expect(caller.page.locator('[data-testid="call-saver"]')).toHaveAttribute("data-level", "off");
+  await expect.poll(async () => (await sendParams(caller.page)).find((s) => s.kind === "video")?.fps, { timeout: 10_000 }).toBe(24);
+  const normal = await measure(caller.page, 60);
+  // สลับเป็นประหยัดทั้งสองฝั่ง (ไม่ renegotiate: ใช้ setParameters)
+  const sdpBefore = await caller.page.evaluate(() => (window as unknown as { __callPc: RTCPeerConnection }).__callPc.localDescription?.sdp ?? "");
+  for (const p of [caller.page, callee.page]) await p.locator('[data-testid="call-saver"]').click();
+  await expect(caller.page.locator('[data-testid="call-saver"]')).toHaveAttribute("data-level", "saver");
+  expect(await caller.page.evaluate(() => localStorage.getItem("call-saver"))).toBe("on");
+  await expect.poll(async () => (await sendParams(caller.page)).find((s) => s.kind === "video"), { timeout: 10_000 }).toMatchObject({ max: 250_000, fps: 15 });
+  expect((await sendParams(caller.page)).find((s) => s.kind === "audio")?.max).toBe(24_000);
+  expect(await caller.page.evaluate(() => (window as unknown as { __callPc: RTCPeerConnection }).__callPc.localDescription?.sdp ?? "")).toBe(sdpBefore);
+  await caller.page.waitForTimeout(4000); // ให้ encoder ลดลงก่อนวัด
+  const saver = await measure(caller.page, 60);
+  const received = await inbound(callee.page);
+  nums.data_saver_60s = { normal, saver, saver_received: received, cut_pct: Math.round((1 - saver.mb_per_min / Math.max(0.01, normal.mb_per_min)) * 100) };
+  expect(saver.mb_per_min).toBeLessThan(normal.mb_per_min * 0.75);
+  expect(received.height).toBeLessThanOrEqual(360);
+  // ตัวนับบนจอ: MB + MB/นาที + ปุ่มใบไม้
+  await expect(caller.page.locator('[data-testid="call-rate"]')).toContainText("MB/นาที");
+  await caller.page.screenshot({ path: `${SHOTS}/saver-on-384.png` });
+  expect(await caller.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // พื้นหลัง/จอดับ: หยุดส่งภาพ เสียงต่อ → กลับมาส่งต่อเอง
+  await setHidden(caller.page, true);
+  await expect.poll(async () => (await sendParams(caller.page)).find((s) => s.kind === "video")?.active, { timeout: 5000 }).toBe(false);
+  expect((await sendParams(caller.page)).find((s) => s.kind === "audio")?.active).toBe(true);
+  const bg = await measure(callee.page, 6);
+  nums.data_saver_background_peer = bg;
+  expect(bg.audio_kbps).toBeGreaterThan(4);
+  await setHidden(caller.page, false);
+  await expect.poll(async () => (await sendParams(caller.page)).find((s) => s.kind === "video")?.active, { timeout: 5000 }).toBe(true);
+  // สลับกลับเป็นปกติ
+  await caller.page.locator('[data-testid="call-saver"]').click();
+  await expect(caller.page.locator('[data-testid="call-saver"]')).toHaveAttribute("data-level", "off");
+  expect(await caller.page.evaluate(() => localStorage.getItem("call-saver"))).toBe("off");
+  await caller.page.locator(".call-btn.end").click();
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
 for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
   test(`ตั้งค่าประหยัดเน็ตตอนโทร 384px ${locale}`, async () => {
     const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/mint.json` });

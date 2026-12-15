@@ -1126,3 +1126,8 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 @media (prefers-color-scheme: dark) { :root { --typing: #4ADE80; } }
 .preview.typing-now { color: var(--typing); font-weight: 600; }
 .app-top .peer-status.typing-now { color: #4ADE80; font-weight: 600; }
+/* #call-data-saver: ปุ่มสลับประหยัดเน็ตใต้บรรทัดสถานะ (แตะได้ ≥ 32px · เปิด = สีเขียวเดียวกับสัญญาณดี) */
+.call-saver { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-top: 6px; padding: 4px 12px; border: 0; border-radius: 999px;
+  background: rgba(0,0,0,.55); color: var(--arena-white, #fff); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.call-saver.on { color: #3ddc84; }
+.call-saver:focus-visible { outline: 2px solid var(--arena-white, #fff); outline-offset: 2px; }

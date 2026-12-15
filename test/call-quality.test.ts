@@ -36,13 +36,13 @@ describe("Opus", () => {
 });
 
 describe("เพดานภาพ (ง3)", () => {
-  it("P2P ≤ 720p · TURN 360p/500k · ประหยัดเน็ต 360p/300k", () => {
-    expect(videoCaps({ relay: false, saver: false })).toMatchObject({ height: 720, maxBitrate: 1_500_000 });
+  it("P2P ≤ 720p 24fps 800k (#call-data-saver) · TURN 360p/500k · ประหยัดเน็ต 360p 15fps 250k", () => {
+    expect(videoCaps({ relay: false, saver: false })).toMatchObject({ height: 720, frameRate: 24, maxBitrate: 800_000 });
     expect(videoCaps({ relay: true, saver: false })).toMatchObject({ height: 360, maxBitrate: 500_000 });
-    expect(videoCaps({ relay: false, saver: true })).toMatchObject({ height: 360, maxBitrate: 300_000 });
+    expect(videoCaps({ relay: false, saver: true })).toMatchObject({ height: 360, frameRate: 15, maxBitrate: 250_000 });
     // VP9/AV1: บิตน้อยลงที่คุณภาพเท่ากัน
     expect(videoCaps({ relay: true, saver: false, codec: "video/VP9" })).toMatchObject({ height: 360, maxBitrate: 300_000 });
-    expect(videoCaps({ relay: false, saver: false, codec: "video/AV1" })).toMatchObject({ height: 720, maxBitrate: 1_000_000 });
+    expect(videoCaps({ relay: false, saver: false, codec: "video/AV1" })).toMatchObject({ height: 720, maxBitrate: 600_000 });
   });
   it("กลุ่ม SFU ยังเป็น 360p ≤ 8 จอ (พรีเมียมปิด)", () => {
     const c = callConfig({} as Env);
