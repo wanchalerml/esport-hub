@@ -968,6 +968,7 @@ export const u: UI = {
   testCall: { btn: "测试来电（10 秒）", help: "点按后请在 10 秒内锁屏或关闭应用，你的所有设备都会收到一通测试来电（并没有人真的打来）。", waiting: "测试来电将在 {n} 秒后响起——现在可以锁屏或关闭应用", ringing: "测试来电已发送到 {devices} 台设备中的 {sent} 台", none: "还没有设备开启通知——请先开启通知再试", off: "来电通知已关闭——请先开启再测试", limit: "每 10 分钟最多测试 3 次——请稍后再试", answered: "已接听测试来电 ✓ 本设备的来电通知正常", declined: "已拒接测试来电 ✓ 来电通知正常", timeout: "45 秒内无人接听——如果设备没有响铃，请检查设备的通知设置", result: "测试来电结果" },
   /** #call-push-fcm: หน้าแอดมินสรุปผลทดสอบสายเข้า */
   adminTestCalls: {"open": "测试来电结果", "title": "测试来电结果（90 天）", "help": "来自 Android 应用中的“测试来电”按钮 · 按机型和 Android 版本汇总", "model": "机型", "android": "Android", "tests": "测试", "rang": "响铃", "failTop": "最常未通过的权限", "latency": "平均送达", "all": "全部", "none": "暂无测试结果", "perms": {"notify": "通知", "fullscreen": "全屏", "battery": "电池", "ringtone": "铃声"}},
+  adminData: {"open": "我们保存的数据", "title": "我们保存的数据（结构）", "help": "根据数据库迁移生成 · 仅显示表名和列名，不含用户数据 · 含用户和时间的表必须声明时间的保存方式", "table": "表", "file": "迁移", "who": "用户列", "time": "时间列", "policy": "时间保存方式", "legacy": "既有（尚未审核）", "exact": "精确时间", "thaiDay": "仅日期（泰国午夜）", "count": "个表", "onlyUser": "仅含用户数据的表"},
   takePhoto: "拍照",
   chooseFromLibrary: "从相册选择",
   plusMenu: "添加：照片、文件、贴纸、位置",

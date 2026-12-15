@@ -42,6 +42,8 @@ export default async function AdminPage() {
       />
       <p style={{ margin: "12px 0" }}>
         <L href="/admin/test-calls" className="btn" data-testid="admin-test-calls-link">{u.adminTestCalls.open}</L>
+        {" "}
+        <L href="/admin/data" className="btn" data-testid="admin-data-link">{u.adminData.open}</L>
       </p>
       <AdminClient u={u} reports={[...reviewing, ...open]} usage={usage} media={media} />
     </AppShell>
