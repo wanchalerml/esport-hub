@@ -26,6 +26,12 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm == 'arena.aaiixz.com')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # #deploy-summary-api: GITHUB_TOKEN เขียน commit status + check-run "deploy-summary" ได้ · contents/pull-requests อ่าน (checkout + ขั้นปิดเรื่องแจ้งปัญหา)
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+      checks: write
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -55,6 +61,7 @@ jobs:
           v=$(npx wrangler deployments status --env production 2>/dev/null | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)
           # ลง log ด้วย (ไม่ใช่แค่ Summary) ให้อ่านผ่าน API/บันทึกงานได้ตอนต้อง rollback (✅ Kelvin 15 ธ.ค. 01:27)
           echo "- version ก่อน deploy (ใช้ rollback): \`${v:-ไม่ทราบ}\`" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "DS_RB=$v" >> "$GITHUB_ENV"
           echo "rollback: npx wrangler rollback ${v:-<version>} --env production (หรือ Cloudflare → Workers → aaiixz-arena → Deployments)"
       - name: Deploy
         run: |
@@ -62,6 +69,7 @@ jobs:
           echo "- Production: https://arena.aaiixz.com" >> "$GITHUB_STEP_SUMMARY"
           v=$(grep -oE 'Current Version ID: [0-9a-f-]{36}' deploy.log | awk '{print $4}' || true)
           echo "- version หลัง deploy: \`${v:-ไม่ทราบ}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "DS_VER=$v" >> "$GITHUB_ENV"
       - name: ตรวจ secrets ครบ (ชื่อเท่านั้น ไม่แสดงค่า)
         run: |
           echo "### Secrets บน Worker aaiixz-arena" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -121,3 +129,15 @@ jobs:
           jq -Rs --arg ref "${AFTER:0:7}" '{text: ., ref: $ref}' /tmp/fixes.txt > /tmp/fixes.json
           r=$(curl -sS --max-time 30 -X POST -H "Authorization: Bearer $REPORT_DEPLOY_KEY" -H "Content-Type: application/json" --data @/tmp/fixes.json "https://arena.aaiixz.com/chat/api/internal/reports/deployed")
           echo "$r" | jq -r '"- ปิดแล้ว \(.closed|length) · แจ้งไปแล้วก่อนหน้า \(.skipped|length) · ไม่พบรหัส \(.missing|length)"' | tee -a "$GITHUB_STEP_SUMMARY"
+      # #deploy-summary-api (Kelvin ac5 16 ธ.ค.): Step Summary อ่านผ่าน gh api ไม่ได้ → เขียน commit status + check-run "deploy-summary" บน sha นี้
+      # รันเสมอ (แม้ขั้นก่อนแดง) · เขียนไม่ได้ = ⚠️ ไม่ทำให้ deploy แดง · description ≤ 140 ตัว ไม่มี secret
+      # อ่าน: gh api repos/wanchalerml/esport-hub/commits/<sha>/status · …/commits/<sha>/check-runs (output.summary = Summary เต็ม)
+      - name: สรุป deploy ลง commit status / check-run
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/deploy-summary.sh

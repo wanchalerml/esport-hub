@@ -21,6 +21,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: bash scripts/d1-migrate.test.sh # #deploy-mig-assert-fix: ขั้น D1 migrations ของ deploy (มี/ไม่มี migration ใหม่)
+      - run: bash scripts/deploy-summary.test.sh # #deploy-summary-api: commit status / check-run หลัง deploy
       - run: pnpm build:cf
   # #esport-responsive: ทุกหน้าหลัก × 9 ขนาดจอ × 5 ภาษา × Chromium/WebKit/Firefox (ถาวร)
   e2e:
