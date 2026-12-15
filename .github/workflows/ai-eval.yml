@@ -1,20 +1,20 @@
 # #ai-eval: รันชุดทดสอบ KOOL (eval/cases.ts) กับ Claude จริง จับคำตอบแย่ลง
-# #ci-eval-scoped (Kelvin 15 ธ.ค. 12:22/12:25): รันเฉพาะ (1) PR ที่แตะไฟล์เสียง/STT/ผู้ช่วย (paths ด้านล่าง) และ (2) กดเอง (workflow_dispatch)
+# #ci-eval-scoped (Kelvin 15 ธ.ค. 12:22/12:25): รันเฉพาะ (1) PR ที่แตะไฟล์ prompt/เสียง/STT/eval (paths ด้านล่าง · #eval-paths-narrow) และ (2) กดเอง (workflow_dispatch)
 #   PR อื่นไม่รัน · เลิกรอบรายสัปดาห์ · secret ANTHROPIC_API_KEY (workspace esport-ci-eval เพดาน $5/เดือน) ห้าม echo/log ค่า · ไม่มีคีย์ = ข้ามไม่ล้ม
 # รอบ PR: ชุด scoped (ถอดเสียง/โหมดเสียง + ลาว + คู่ถอดเสียงจริง 12 ข้อ) Haiku แล้ว Sonnet · เพดานรวม ≤ $0.38/รอบ (หยุดเอง) · ยอดเดือน + $0.38 > $5 = ไม่รัน
 #   คิด $ จาก usage จริง × ราคา BRAIN_PRICES แล้วคอมเมนต์ใน PR: $ รอบนี้ · ยอดสะสมเดือนนี้เทียบ $5 · ปิดค้นเว็บ · ไม่ deploy/ไม่แตะข้อมูลจริง
 name: AI eval
 on:
+  # #eval-paths-narrow (Kelvin ac5 15 ธ.ค. 20:12): เฉพาะไฟล์ prompt/เสียง/STT/eval จริง · ตัด support.ts (SQL/หน้าแอดมิน) · support-media · stt-* (สถิติ/เก็บคู่) · หน้า UI ออก
+  # ชุด eval เรียกแค่ src/server/ai/brain.ts (+ eval/ + scripts) · ใส่ label "skip-eval" ใน PR = ข้ามรอบ PR (ไม่เสียเงิน)
   pull_request:
     paths:
       - "src/server/ai/**"
       - "src/server/services/assistant.ts"
-      - "src/server/services/support*.ts"
-      - "src/server/services/stt-*.ts"
+      - "src/server/services/support-voice.ts"
       - "src/server/stt-lab/**"
       - "src/server/translate/stt.ts"
-      - "src/app/support/**"
-      - "src/components/SttPairConsent.tsx"
+      - "src/app/support/useVoiceChat.ts"
       - "eval/**"
       - "scripts/ai-eval*.mjs"
       - ".github/workflows/ai-eval.yml"
@@ -80,7 +80,7 @@ jobs:
 
   # #ci-eval-scoped: รอบ PR (ไฟล์เสียง/STT/ผู้ช่วย) หรือกดเองแบบ scoped
   scoped:
-    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.set == 'scoped' && !inputs.compare) }}
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !contains(github.event.pull_request.labels.*.name, 'skip-eval')) || (github.event_name == 'workflow_dispatch' && inputs.set == 'scoped' && !inputs.compare) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
