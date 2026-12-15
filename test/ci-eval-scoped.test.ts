@@ -54,3 +54,14 @@ describe("workflow AI eval", () => {
     expect(wf).not.toMatch(/echo[^\n]*ANTHROPIC_API_KEY/);
   });
 });
+
+describe("ปิด thinking ตามรุ่น (Sonnet 5.5 ไม่รับ disabled)", () => {
+  it("Haiku = disabled · Sonnet = between_tools · effort คงเดิม", async () => {
+    const { buildRequest, DEFAULT_PERSONA } = await import("../src/server/ai/brain");
+    const req = (model?: string) => buildRequest({ persona: DEFAULT_PERSONA, lang: "th", history: [], kb: [], question: "สวัสดี", userHash: "t", search: { available: false, teen: true }, voice: true, model }).body as unknown as { thinking: unknown; output_config: unknown };
+    expect(req().thinking).toEqual({ type: "disabled" });
+    expect(req("claude-haiku-5-5").thinking).toEqual({ type: "disabled" });
+    expect(req("claude-sonnet-5-5").thinking).toEqual({ type: "between_tools" });
+    expect(req("claude-sonnet-5-5").output_config).toEqual({ effort: "medium" });
+  });
+});

@@ -175,7 +175,8 @@ export function buildRequest(opts: { persona: Persona; lang: string; history: Tu
     max_tokens: MAX_OUTPUT_TOKENS,
     stream: true,
     // ไม่คิดยาว (ไว) แต่ effort medium ให้ตอบความรู้ทั่วไปละเอียด/แม่นขึ้น (#kool-smarter) · Haiku 5.5 ปิด thinking ได้ที่ effort ≤ high
-    thinking: { type: "disabled" },
+    // #ci-eval-scoped: Sonnet 5.5 ไม่รับ disabled (400) → ปิดคิดด้วย between_tools (ใช้ได้เฉพาะ Sonnet 5.5) · Haiku คงเดิม
+    thinking: thinkingOff(opts.model ?? BRAIN_MODEL),
     output_config: { effort: "medium" },
     // system (กฎ) + คู่มือแอป (ต่อภาษา · เปลี่ยนทุก deploy) cache ร่วมกันทุกคน · ความจำ = block แยกท้ายสุด
     system: [{ type: "text", text: guide ? `${system}\n\n${guide}` : system, cache_control: { type: "ephemeral" } }, ...(mem ? [{ type: "text", text: mem, cache_control: { type: "ephemeral" } }] : [])],
@@ -209,6 +210,10 @@ export const PRICE = BRAIN_PRICES[BRAIN_MODEL];
 /** โมเดลที่โหมดเสียงเลือกได้ (นอกรายการ = Haiku) */
 export const VOICE_MODELS = Object.keys(BRAIN_PRICES);
 export const voiceModelOf = (v: string | undefined): string => (v && VOICE_MODELS.includes(v.trim()) ? v.trim() : BRAIN_MODEL);
+/** ปิด extended thinking ตามรุ่น: Sonnet 5.5 = between_tools (disabled = 400) · รุ่นอื่น = disabled */
+export function thinkingOff(model: string): { type: "disabled" | "between_tools" } {
+  return model === "claude-sonnet-5-5" ? { type: "between_tools" } : { type: "disabled" };
+}
 export function costMicroUsd(u: Usage, model: string = BRAIN_MODEL): number {
   const p = BRAIN_PRICES[model] ?? PRICE;
   const total = u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens;
