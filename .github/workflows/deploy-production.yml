@@ -51,7 +51,9 @@ jobs:
       - name: version ก่อน deploy
         run: |
           v=$(npx wrangler deployments status --env production 2>/dev/null | grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -1 || true)
-          echo "- version ก่อน deploy (ใช้ rollback): \`${v:-ไม่ทราบ}\`" >> "$GITHUB_STEP_SUMMARY"
+          # ลง log ด้วย (ไม่ใช่แค่ Summary) ให้อ่านผ่าน API/บันทึกงานได้ตอนต้อง rollback (✅ Kelvin 15 ธ.ค. 01:27)
+          echo "- version ก่อน deploy (ใช้ rollback): \`${v:-ไม่ทราบ}\`" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "rollback: npx wrangler rollback ${v:-<version>} --env production (หรือ Cloudflare → Workers → aaiixz-arena → Deployments)"
       - name: Deploy
         run: |
           npx wrangler deploy --env production 2>&1 | tee deploy.log
