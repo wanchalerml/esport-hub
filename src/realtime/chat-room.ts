@@ -12,6 +12,7 @@ import { MAX_VIDEO_TILES } from "@/server/calls/config";
 import { addMediaBytes, isVideoCapped } from "@/server/calls/meter";
 import { callNeedsRelay, isRelayCandidate, relayAvailable, sanitizeRelaySdp } from "@/server/calls/relay";
 import { utcDay } from "@/server/usage";
+import { callKey, mbRow, parseMbReport } from "@/server/calls/mb-stats";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
 import { deliver, fcmAccount, messageRecipients, PUSH_BUDGET, pushKeys, pushOn } from "@/server/services/push";
@@ -290,6 +291,9 @@ export class ChatRoom extends DurableObject<Env> {
         case "media_stats":
           this.addStats(st.userId, msg.kind, msg.bytes);
           await this.scheduleFlush();
+          return;
+        case "call_mb":
+          await this.saveCallMb(st.userId, msg as unknown as Record<string, unknown>);
           return;
         default:
           return this.send(ws, { t: "error", code: "unknown_type" });
@@ -912,8 +916,31 @@ export class ChatRoom extends DurableObject<Env> {
     if (c.state !== "active") return;
     this.sql.exec(
       "INSERT OR REPLACE INTO meta (key, value) VALUES ('call_last', ?)",
-      JSON.stringify({ caller: c.caller, callee: c.callee, video: c.video, activeAt: c.at, endedAt: Date.now() }),
+      JSON.stringify({ id: c.id, caller: c.caller, callee: c.callee, video: c.video, relay: c.relay, activeAt: c.at, endedAt: Date.now() }),
     );
+  }
+
+  /**
+   * #call-mb-health: ตัวเลขท้ายสาย 1 ครั้ง/ฝั่ง/สาย · ต้องเป็นคู่สายของสายล่าสุดที่จบใน 10 นาที · ความยาวสายใช้เวลาของ DO
+   * เก็บใน D1 ไม่มี user id · เขียนไม่ได้ (D1 อ่านอย่างเดียว) = ข้ามเงียบ ๆ
+   */
+  private async saveCallMb(userId: string, m: Record<string, unknown>) {
+    const raw = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call_last'").toArray()[0]?.value;
+    if (!raw || typeof m.callId !== "string") return;
+    const last = JSON.parse(raw) as { id?: string; caller: string; callee: string; relay?: boolean; activeAt: number; endedAt: number; mb?: string[] };
+    if (last.id !== m.callId || (last.caller !== userId && last.callee !== userId)) return;
+    if (Date.now() - last.endedAt > 10 * 60_000 || last.mb?.includes(userId)) return;
+    const rep = parseMbReport(m);
+    const row = rep && mbRow(rep, last.endedAt - last.activeAt, !!last.relay);
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('call_last', ?)", JSON.stringify({ ...last, mb: [...(last.mb ?? []), userId] }));
+    if (!row) return;
+    const day = new Date(last.endedAt + 7 * 3600_000).toISOString().slice(0, 10);
+    await this.env.DB.prepare(
+      `INSERT OR IGNORE INTO call_mb_stats (call_key, side, day, dur_s, mb_min, mode, net, route, video, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(await callKey(last.id), last.caller === userId ? "caller" : "callee", day, row.dur_s, row.mb_min, row.mode, row.net, row.route, row.video, Date.now())
+      .run()
+      .catch(() => {});
   }
 
   private endCall(reason: string) {

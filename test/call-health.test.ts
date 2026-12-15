@@ -104,7 +104,7 @@ describe("#call-health", () => {
     await results(u, "Samsung SM-A546E", "14", [1, 1, 0, 0], MON - 2 * DAY, "1, 0, 0, 1", 4000);
     await results(u, "Google Pixel 8", "15", [1, 1, 1, 1], MON - 2 * DAY, "1, 1, 1, 1", 1000);
     const r = await H.runCallHealth(ctxAt(MON));
-    expect(r.weekly).toBe("2026-W51: สายทดสอบ 8 ครั้ง · ดัง 75% (6/8) · รุ่นที่แย่สุด Samsung SM-A546E 50% (4 ครั้ง) · สิทธิ์ที่ไม่ผ่านบ่อยสุด fullscreen (4) · ถึงเครื่องเฉลี่ย 2.5 s");
+    expect(r.weekly).toBe("2026-W51: สายทดสอบ 8 ครั้ง · ดัง 75% (6/8) · รุ่นที่แย่สุด Samsung SM-A546E 50% (4 ครั้ง) · สิทธิ์ที่ไม่ผ่านบ่อยสุด fullscreen (4) · ถึงเครื่องเฉลี่ย 2.5 s | MB สาย 1:1: ยังไม่มีข้อมูล"); // #call-mb-health ต่อท้ายบรรทัดเดิม
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["GET /issues?labels=android-health&state=open&per_page=1", "POST /issues/132/comments"]);
     expect(calls[1].body).toEqual({ body: r.weekly });
     expect(r.weekly).not.toContain("\n");

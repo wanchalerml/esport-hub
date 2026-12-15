@@ -1,0 +1,71 @@
+/**
+ * #call-mb-health (Kelvin 15 ธ.ค. 12:19): ตัวเลขท้ายสาย 1:1 → D1 call_mb_stats → สรุปรายสัปดาห์ใน issue #android-health เดิม
+ * เก็บแค่ MB/นาที (ส่ง+รับ) · ความยาวสาย (จากเวลาของ DO ไม่เชื่อ client) · โหมด · ชนิดเน็ต · P2P/TURN · วิดีโอไหม
+ * ไม่มี user id/ชื่อ/เบอร์/เนื้อหาสาย · call_key = hash ย่อของ callId (นับสายไม่ซ้ำ)
+ */
+export const MB_STATS_RETENTION_DAYS = 90;
+export type MbMode = "normal" | "saver" | "saver3g";
+export interface MbReport {
+  bytes: number;
+  mode: MbMode;
+  net: "cellular" | "wifi" | null;
+  route: "p2p" | "turn";
+  video: boolean;
+}
+export interface MbRow {
+  dur_s: number;
+  mb_min: number;
+  mode: MbMode;
+  net: "cellular" | "wifi" | null;
+  route: "p2p" | "turn";
+  video: 0 | 1;
+}
+
+const MODES = new Set(["normal", "saver", "saver3g"]);
+
+/** ตรวจข้อความจาก client (รับเฉพาะช่องที่รู้จัก) · null = ทิ้ง */
+export function parseMbReport(m: Record<string, unknown>): MbReport | null {
+  const bytes = Number(m.bytes);
+  if (!Number.isFinite(bytes) || bytes < 0 || bytes > 50e9) return null;
+  if (typeof m.mode !== "string" || !MODES.has(m.mode)) return null;
+  const net = m.net === "cellular" || m.net === "wifi" ? m.net : null;
+  if (m.route !== "p2p" && m.route !== "turn") return null;
+  return { bytes, mode: m.mode as MbMode, net, route: m.route, video: m.video === true };
+}
+
+/** แถวที่จะเก็บ: ความยาวสายจาก DO (activeAt→endedAt) · สั้นกว่า 5 วิ = ไม่เก็บ · ใช้ TURN จริงถ้า DO บังคับ relay */
+export function mbRow(r: MbReport, durMs: number, forcedRelay: boolean): MbRow | null {
+  const dur = Math.round(durMs / 1000);
+  if (dur < 5 || dur > 86_400) return null;
+  const mbMin = Math.min(200, Math.round((r.bytes / 1e6 / (dur / 60)) * 100) / 100);
+  return { dur_s: dur, mb_min: mbMin, mode: r.mode, net: r.net, route: forcedRelay ? "turn" : r.route, video: r.video ? 1 : 0 };
+}
+
+export async function callKey(callId: string): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(callId)));
+  return [...h.slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** ค่ากลาง/P90 (nearest-rank) */
+export function pct(values: number[], p: number): number | null {
+  if (!values.length) return null;
+  const s = [...values].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1))];
+}
+
+const MODE_TH: Record<MbMode, string> = { normal: "ปกติ", saver: "ประหยัด", saver3g: "ประหยัด3g" };
+
+/** 1 บรรทัดต่อท้ายสรุปจันทร์: จำนวนสาย + ค่ากลาง/P90 MB/นาที แยกโหมด (วิดีโอ/เสียงแยก) */
+export function mbWeeklyLine(rows: (Pick<MbRow, "mb_min" | "mode" | "video"> & { call_key: string })[]): string {
+  const calls = new Set(rows.map((r) => r.call_key)).size;
+  if (!rows.length) return "MB สาย 1:1: ยังไม่มีข้อมูล";
+  const parts: string[] = [];
+  for (const video of [1, 0] as const) {
+    for (const mode of ["normal", "saver", "saver3g"] as const) {
+      const v = rows.filter((r) => r.video === video && r.mode === mode).map((r) => r.mb_min);
+      if (!v.length) continue;
+      parts.push(`${video ? "วิดีโอ" : "เสียง"}${MODE_TH[mode]} ${pct(v, 50)}/${pct(v, 90)} (${v.length})`);
+    }
+  }
+  return `MB สาย 1:1 ${calls} สาย · MB/นาที ค่ากลาง/P90 (จำนวนฝั่ง): ${parts.join(" · ")}`;
+}

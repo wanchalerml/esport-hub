@@ -266,6 +266,21 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         const st = await readStats(pc.current).catch(() => null);
         const sum = st && callSummary({ bytes: st.received + st.sent, ms: Date.now() - startedAt.current, video: hadVideo.current, saving: saver.current !== "off" });
         setSummary(sum ? { ...sum, saving: saver.current !== "off" } : null);
+        // #call-mb-health: ตัวเลขอย่างเดียว (ไบต์รวม · โหมด · ชนิดเน็ต · P2P/TURN) — ส่งหลัง hangup ให้ DO ตรวจกับสายที่เพิ่งจบ
+        if (st && callId.current) {
+          const net = (navigator as Navigator & { connection?: { type?: string } }).connection?.type;
+          const id = callId.current;
+          const msg = {
+            t: "call_mb" as const,
+            callId: id,
+            bytes: st.received + st.sent,
+            mode: saver.current === "off" ? ("normal" as const) : saver.current,
+            net: net === "cellular" || net === "wifi" ? net : null,
+            route: st.relay ? ("turn" as const) : ("p2p" as const),
+            video: hadVideo.current,
+          };
+          setTimeout(() => sendWs(msg), 300); // หลังข้อความวางสาย (DO บันทึกสายที่จบก่อน)
+        }
       }
       stopRinging();
       if (ringTimer.current) clearTimeout(ringTimer.current);
@@ -310,7 +325,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       setRelay(null);
       if (msg) setNote(msg);
     },
-    [report],
+    [report, sendWs],
   );
 
   /** #esport-video-pip-bug: กรอบเล็ก (ภาพตัวเอง) ต้องได้ stream ทุกครั้งที่ element mount — เดิมตั้งครั้งเดียวใน getMedia ซึ่งฝั่งโทรออกยังไม่มี element = กรอบดำ */
