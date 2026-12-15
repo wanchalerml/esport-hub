@@ -1135,3 +1135,6 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .call-summary { margin: 4px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .call-summary .call-saver { margin-top: 0; background: var(--card); color: var(--fg); border: 1px solid var(--line); }
 .call-summary-x { all: unset; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; cursor: pointer; margin-left: auto; }
+
+/* #premium-hide-in-app: ในแอป Android (UA ArenaApp/1) ไม่แสดงปุ่ม/หน้าซื้อ Premium */
+html[data-arena-app] [data-premium-buy] { display: none !important; }

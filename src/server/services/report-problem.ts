@@ -128,3 +128,56 @@ export async function cleanupReportImages(ctx: Ctx): Promise<number> {
   await run(ctx.db, "DELETE FROM feedback_images WHERE created_at < ?", cut);
   return old.length;
 }
+
+/**
+ * #play-account-pages 1ก (Kelvin 15 ธ.ค. 20:12): ลบบัญชี = ลบเรื่องแจ้งปัญหาของผู้ใช้ทั้งแถว
+ * feedback ของผู้ใช้ + feedback_followups (ของผู้ใช้ และที่อยู่ใต้เรื่องของผู้ใช้) + รูปแนบทั้ง D1 และ R2 `REPORTS`
+ * เรื่องของผู้ใช้ที่เป็นหัวกลุ่ม (#report-dedupe) → ยกเรื่องที่เก่าสุดของคนอื่นในกลุ่มขึ้นเป็นหัวแทน (กลุ่มไม่แตก)
+ */
+export async function deleteUserFeedback(ctx: Ctx, userId: string): Promise<{ feedback: number; followups: number; images: number }> {
+  const fb = (await all<{ id: string }>(ctx.db, "SELECT id FROM feedback WHERE user_id = ?", userId)).map((r) => r.id);
+  const fu = (
+    await all<{ id: string }>(
+      ctx.db,
+      "SELECT id FROM feedback_followups WHERE user_id = ?1 OR feedback_id IN (SELECT id FROM feedback WHERE user_id = ?1)",
+      userId,
+    )
+  ).map((r) => r.id);
+  // ยกหัวกลุ่มใหม่ก่อนลบ
+  for (const head of fb) {
+    const next = await first<{ id: string }>(ctx.db, "SELECT id FROM feedback WHERE group_id = ? AND coalesce(user_id, '') <> ? ORDER BY created_at, id LIMIT 1", head, userId);
+    if (!next) continue;
+    await ctx.db.batch([
+      ctx.db.prepare("UPDATE feedback SET group_id = NULL WHERE id = ?").bind(next.id),
+      ctx.db.prepare("UPDATE feedback SET group_id = ? WHERE group_id = ? AND id <> ?").bind(next.id, head, next.id),
+    ]);
+  }
+  const keys: string[] = [];
+  for (let i = 0; i < fb.length; i += 50) {
+    const part = fb.slice(i, i + 50);
+    const rows = await all<{ r2_key: string | null }>(ctx.db, `SELECT r2_key FROM feedback_images WHERE feedback_id IN (${part.map(() => "?").join(",")})`, ...part);
+    keys.push(...rows.map((r) => r.r2_key).filter((k): k is string => !!k));
+  }
+  for (let i = 0; i < fu.length; i += 50) {
+    const part = fu.slice(i, i + 50);
+    const rows = await all<{ r2_key: string | null }>(ctx.db, `SELECT r2_key FROM feedback_followup_images WHERE followup_id IN (${part.map(() => "?").join(",")})`, ...part);
+    keys.push(...rows.map((r) => r.r2_key).filter((k): k is string => !!k));
+  }
+  // R2 ก่อน D1: ถ้า R2 ล้ม แถวยังอยู่ให้ลองใหม่ได้ (ไม่ทิ้งไฟล์กำพร้า)
+  for (let i = 0; i < keys.length; i += 1000) if (ctx.env.REPORTS) await ctx.env.REPORTS.delete(keys.slice(i, i + 1000));
+  const stmts: D1PreparedStatement[] = [];
+  for (let i = 0; i < fu.length; i += 50) {
+    const part = fu.slice(i, i + 50);
+    const qs = part.map(() => "?").join(",");
+    stmts.push(ctx.db.prepare(`DELETE FROM feedback_followup_images WHERE followup_id IN (${qs})`).bind(...part));
+    stmts.push(ctx.db.prepare(`DELETE FROM feedback_followups WHERE id IN (${qs})`).bind(...part));
+  }
+  for (let i = 0; i < fb.length; i += 50) {
+    const part = fb.slice(i, i + 50);
+    const qs = part.map(() => "?").join(",");
+    stmts.push(ctx.db.prepare(`DELETE FROM feedback_images WHERE feedback_id IN (${qs})`).bind(...part));
+    stmts.push(ctx.db.prepare(`DELETE FROM feedback WHERE id IN (${qs})`).bind(...part));
+  }
+  if (stmts.length) await ctx.db.batch(stmts);
+  return { feedback: fb.length, followups: fu.length, images: keys.length };
+}
