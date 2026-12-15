@@ -372,6 +372,12 @@ export const u: UI = {
   previewLoginTitle: "ເຂົ້າສູ່ລະບົບທົດສອບ (ສະເພາະ preview)",
   previewLoginNote: "ສະເພາະ preview · ບໍ່ມີໃນ arena.aaiixz.com · ໃສ່ອີເມວໃດກໍໄດ້ເພື່ອສ້າງ ຫຼື ເປີດບັນຊີທົດສອບ",
   previewSecret: "ລະຫັດລັບ preview",
+  reviewerLoginTitle: "ເຂົ້າສູ່ລະບົບສຳລັບຜູ້ກວດ",
+  reviewerLoginNote: "ສະເພາະຜູ້ກວດ Google Play · ໃຊ້ອີເມວ ແລະ ລະຫັດຜ່ານທີ່ໃຫ້ໄວ້ໃນລາຍລະອຽດການເຂົ້າສູ່ລະບົບ",
+  reviewerEmail: "ອີເມວ",
+  reviewerPassword: "ລະຫັດຜ່ານ",
+  reviewerLoginDenied: "ອີເມວ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ",
+  reviewerLoginRate: "ລອງຫຼາຍເກີນໄປ ລໍຖ້າ 15 ນາທີແລ້ວລອງໃໝ່",
   // ───── #esport-friends ─────
   noMatches: "ບໍ່ພົບ",
   navChats: "ແຊັດ",

@@ -9,6 +9,7 @@ import { consumeEmailToken, requestEmailLink } from "./auth/email";
 import { fromAcceptLanguage } from "@/i18n/dict";
 import { createSession, destroySession } from "./auth/session";
 import { previewLogin, previewLoginEnabled } from "./auth/preview-login";
+import { reviewerLogin, reviewerLoginEnabled } from "./auth/reviewer-login";
 import { exportTraffic, recordSessionEnd, recordSessionStart, syncSuperAdmin } from "./safety/traffic";
 import type { SafetyLang } from "./safety/filter";
 import * as Mod from "./services/moderation";
@@ -216,6 +217,19 @@ on("POST", "/api/auth/preview-login", async (st, req) => {
   const b = await body<{ email?: string; secret?: string; next?: string }>(req);
   const userId = await previewLogin(st.ctx, req, b);
   const res = await afterLogin(st.ctx, userId, typeof b.next === "string" && b.next.startsWith("/") && !b.next.startsWith("//") ? b.next : "/", req);
+  const h = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
+  for (const c of res.headers.getSetCookie()) h.append("Set-Cookie", c);
+  return new Response(JSON.stringify({ next: res.headers.get("Location") }), { headers: h });
+});
+// #reviewer-login: ผู้ตรวจ Google Play (อีเมล+รหัสผ่าน) · ปิด = 404 ไม่บอกว่ามี · rate limit/ล็อก/แจ้งเตือนอยู่ใน auth/reviewer-login.ts
+on("GET", "/api/auth/reviewer-login", async (st) => {
+  if (!reviewerLoginEnabled(st.ctx.env)) throw notFound();
+  return json({ enabled: true });
+});
+on("POST", "/api/auth/reviewer-login", async (st, req) => {
+  const b = await body<{ email?: string; password?: string }>(req);
+  const userId = await reviewerLogin(st.ctx, b);
+  const res = await afterLogin(st.ctx, userId, "/home", req);
   const h = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
   for (const c of res.headers.getSetCookie()) h.append("Set-Cookie", c);
   return new Response(JSON.stringify({ next: res.headers.get("Location") }), { headers: h });

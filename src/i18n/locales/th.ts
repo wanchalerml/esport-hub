@@ -371,6 +371,12 @@ export const u = {
   previewLoginTitle: "ล็อกอินทดสอบ (preview เท่านั้น)",
   previewLoginNote: "ใช้ได้เฉพาะ preview · ไม่มีบน arena.aaiixz.com · ใส่อีเมลอะไรก็ได้เพื่อสร้าง/เข้าบัญชีทดสอบ",
   previewSecret: "รหัส preview",
+  reviewerLoginTitle: "ล็อกอินสำหรับผู้ตรวจแอป",
+  reviewerLoginNote: "สำหรับผู้ตรวจ Google Play เท่านั้น · ใช้อีเมลและรหัสผ่านที่ให้ไว้ในรายละเอียดการลงชื่อเข้าใช้",
+  reviewerEmail: "อีเมล",
+  reviewerPassword: "รหัสผ่าน",
+  reviewerLoginDenied: "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
+  reviewerLoginRate: "ลองบ่อยเกินไป รอ 15 นาทีแล้วลองใหม่",
   // ───── #esport-friends ─────
   noMatches: "ไม่พบ",
   navChats: "แชท",

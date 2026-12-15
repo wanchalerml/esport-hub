@@ -372,6 +372,12 @@ export const u: UI = {
   previewLoginTitle: "测试登录（仅限预览版）",
   previewLoginNote: "仅限预览版 · arena.aaiixz.com 上不可用 · 输入任意邮箱即可创建或打开测试账号",
   previewSecret: "预览密钥",
+  reviewerLoginTitle: "审核员登录",
+  reviewerLoginNote: "仅限 Google Play 审核员 · 请使用登录说明中提供的邮箱和密码",
+  reviewerEmail: "邮箱",
+  reviewerPassword: "密码",
+  reviewerLoginDenied: "邮箱或密码不正确",
+  reviewerLoginRate: "尝试次数过多，请 15 分钟后再试",
   // ───── #esport-friends ─────
   noMatches: "没有结果",
   navChats: "聊天",

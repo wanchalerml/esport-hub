@@ -370,6 +370,12 @@ export const u: UI = {
   previewLoginTitle: "Test login (preview only)",
   previewLoginNote: "Preview only · not available on arena.aaiixz.com · enter any email to create or open a test account",
   previewSecret: "Preview secret",
+  reviewerLoginTitle: "Reviewer sign-in",
+  reviewerLoginNote: "For Google Play reviewers only · use the email and password provided in the sign-in details",
+  reviewerEmail: "Email",
+  reviewerPassword: "Password",
+  reviewerLoginDenied: "Incorrect email or password",
+  reviewerLoginRate: "Too many attempts. Wait 15 minutes and try again",
   // ───── #esport-friends ─────
   noMatches: "No matches",
   navChats: "Chats",

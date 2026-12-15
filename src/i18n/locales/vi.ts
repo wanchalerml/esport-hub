@@ -370,6 +370,12 @@ export const u: UI = {
   previewLoginTitle: "Đăng nhập thử (chỉ bản xem trước)",
   previewLoginNote: "Chỉ bản xem trước · không có trên arena.aaiixz.com · nhập email bất kỳ để tạo hoặc mở tài khoản thử",
   previewSecret: "Mã bí mật xem trước",
+  reviewerLoginTitle: "Đăng nhập cho người kiểm duyệt",
+  reviewerLoginNote: "Chỉ dành cho người kiểm duyệt Google Play · dùng email và mật khẩu trong phần thông tin đăng nhập",
+  reviewerEmail: "Email",
+  reviewerPassword: "Mật khẩu",
+  reviewerLoginDenied: "Email hoặc mật khẩu không đúng",
+  reviewerLoginRate: "Thử quá nhiều lần. Hãy đợi 15 phút rồi thử lại",
   // ───── #esport-friends ─────
   noMatches: "Không có kết quả",
   navChats: "Chat",

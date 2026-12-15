@@ -372,6 +372,12 @@ export const u: UI = {
   previewLoginTitle: "테스트 로그인 (미리보기 전용)",
   previewLoginNote: "미리보기 전용 · arena.aaiixz.com에서는 사용할 수 없음 · 아무 이메일이나 입력해 테스트 계정을 만들거나 열 수 있어요",
   previewSecret: "미리보기 비밀 코드",
+  reviewerLoginTitle: "검토자 로그인",
+  reviewerLoginNote: "Google Play 검토자 전용 · 로그인 안내에 제공된 이메일과 비밀번호를 사용하세요",
+  reviewerEmail: "이메일",
+  reviewerPassword: "비밀번호",
+  reviewerLoginDenied: "이메일 또는 비밀번호가 올바르지 않습니다",
+  reviewerLoginRate: "시도가 너무 많습니다. 15분 후 다시 시도하세요",
   // ───── #esport-friends ─────
   noMatches: "결과 없음",
   navChats: "채팅",
