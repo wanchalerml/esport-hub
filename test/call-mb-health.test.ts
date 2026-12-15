@@ -2,7 +2,7 @@
 import { env, runInDurableObject, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createSession } from "../src/server/auth/session";
-import { callKey, mbRow, mbWeeklyLine, parseMbReport, pct } from "../src/server/calls/mb-stats";
+import { callKey, mbCleanupBefore, mbRow, mbWeekRange, mbWeeklyLine, parseMbReport, pct, thaiMidnight } from "../src/server/calls/mb-stats";
 import { startDm } from "../src/server/services/dm";
 import * as S from "../src/server/services/servers";
 import type { ServerMsg } from "../src/realtime/protocol";
@@ -119,5 +119,26 @@ describe("DO: ตัวเลขท้ายสาย", () => {
     expect(JSON.stringify(r)).not.toContain(b);
     expect(JSON.stringify(r)).not.toContain("mb1");
     expect(JSON.stringify(r)).not.toContain("Bob");
+    // เก็บวันที่ ไม่เก็บเวลา: created_at = เที่ยงคืนวันไทยของ day
+    for (const x of r) {
+      expect(x.created_at).toBe(Date.parse(`${String(x.day)}T00:00:00+07:00`));
+      expect((Number(x.created_at) + 7 * 3_600_000) % 86_400_000).toBe(0);
+    }
+  });
+
+  it("created_at เที่ยงคืนไทย · สรุป 7 วันไทยเต็ม · ลบเกิน 90 วัน ไม่เพี้ยน", () => {
+    // 23:30 ไทย 14 ธ.ค. = 16:30Z → เที่ยงคืนไทย 14 ธ.ค. · 00:10 ไทย 15 ธ.ค. → 15 ธ.ค.
+    expect(thaiMidnight(Date.parse("2026-12-14T16:30:00Z"))).toBe(Date.parse("2026-12-14T00:00:00+07:00"));
+    expect(thaiMidnight(Date.parse("2026-12-14T17:10:00Z"))).toBe(Date.parse("2026-12-15T00:00:00+07:00"));
+    const now = Date.parse("2026-12-21T02:00:00Z"); // จันทร์ 09:00 ไทย
+    const [from, to] = mbWeekRange(now);
+    expect(from).toBe(Date.parse("2026-12-14T00:00:00+07:00"));
+    expect(to).toBe(Date.parse("2026-12-21T00:00:00+07:00"));
+    // แถววันจันทร์ก่อน (14) นับ · วันนี้ (21) ยังไม่นับ → ไม่นับซ้ำสองสัปดาห์
+    const inWeek = (t: number) => t >= from && t < to;
+    expect(inWeek(Date.parse("2026-12-14T00:00:00+07:00"))).toBe(true);
+    expect(inWeek(Date.parse("2026-12-20T00:00:00+07:00"))).toBe(true);
+    expect(inWeek(Date.parse("2026-12-21T00:00:00+07:00"))).toBe(false);
+    expect(mbCleanupBefore(now)).toBe(Date.parse("2026-09-22T00:00:00+07:00"));
   });
 });

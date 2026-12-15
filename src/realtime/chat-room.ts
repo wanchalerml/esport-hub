@@ -12,7 +12,7 @@ import { MAX_VIDEO_TILES } from "@/server/calls/config";
 import { addMediaBytes, isVideoCapped } from "@/server/calls/meter";
 import { callNeedsRelay, isRelayCandidate, relayAvailable, sanitizeRelaySdp } from "@/server/calls/relay";
 import { utcDay } from "@/server/usage";
-import { callKey, mbRow, parseMbReport } from "@/server/calls/mb-stats";
+import { callKey, mbRow, parseMbReport, thaiDay, thaiMidnight } from "@/server/calls/mb-stats";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
 import { deliver, fcmAccount, messageRecipients, PUSH_BUDGET, pushKeys, pushOn } from "@/server/services/push";
@@ -934,11 +934,11 @@ export class ChatRoom extends DurableObject<Env> {
     const row = rep && mbRow(rep, last.endedAt - last.activeAt, !!last.relay);
     this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('call_last', ?)", JSON.stringify({ ...last, mb: [...(last.mb ?? []), userId] }));
     if (!row) return;
-    const day = new Date(last.endedAt + 7 * 3600_000).toISOString().slice(0, 10);
+    const day = thaiDay(last.endedAt);
     await this.env.DB.prepare(
       `INSERT OR IGNORE INTO call_mb_stats (call_key, side, day, dur_s, mb_min, mode, net, route, video, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-      .bind(await callKey(last.id), last.caller === userId ? "caller" : "callee", day, row.dur_s, row.mb_min, row.mode, row.net, row.route, row.video, Date.now())
+      .bind(await callKey(last.id), last.caller === userId ? "caller" : "callee", day, row.dur_s, row.mb_min, row.mode, row.net, row.route, row.video, thaiMidnight(last.endedAt))
       .run()
       .catch(() => {});
   }

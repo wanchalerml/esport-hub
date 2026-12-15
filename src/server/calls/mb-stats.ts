@@ -4,6 +4,25 @@
  * ไม่มี user id/ชื่อ/เบอร์/เนื้อหาสาย · call_key = hash ย่อของ callId (นับสายไม่ซ้ำ)
  */
 export const MB_STATS_RETENTION_DAYS = 90;
+const DAY_MS = 86_400_000;
+const TH_OFFSET_MS = 7 * 3_600_000;
+/** วันที่เวลาไทย YYYY-MM-DD */
+export function thaiDay(ms: number): string {
+  return new Date(ms + TH_OFFSET_MS).toISOString().slice(0, 10);
+}
+/** เที่ยงคืนวันไทยของเวลานั้น (ms) — created_at เก็บแค่นี้ ไม่เก็บเวลาจริง (Kelvin 15 ธ.ค. 14:2x) */
+export function thaiMidnight(ms: number): number {
+  return Math.floor((ms + TH_OFFSET_MS) / DAY_MS) * DAY_MS - TH_OFFSET_MS;
+}
+/** สรุปจันทร์: 7 วันไทยเต็มก่อนวันนี้ [from, to) — ไม่เพี้ยนเพราะ created_at เป็นเที่ยงคืน */
+export function mbWeekRange(now: number): [number, number] {
+  const to = thaiMidnight(now);
+  return [to - 7 * DAY_MS, to];
+}
+/** ลบเมื่อเกิน 90 วันไทยเต็ม */
+export function mbCleanupBefore(now: number): number {
+  return thaiMidnight(now) - MB_STATS_RETENTION_DAYS * DAY_MS;
+}
 export type MbMode = "normal" | "saver" | "saver3g";
 export interface MbReport {
   bytes: number;
