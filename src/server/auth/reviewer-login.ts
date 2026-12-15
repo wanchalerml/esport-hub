@@ -4,7 +4,7 @@
  *  ① ปิดเป็นค่าเริ่ม: เปิดเมื่อ Worker var REVIEWER_LOGIN=on + มี REVIEWER_EMAILS + secret REVIEWER_PASSWORD_HASH ครบ (ปิด = 404 ไม่บอกว่ามี)
  *  ② อีเมลต้องอยู่ใน REVIEWER_EMAILS · รหัสเก็บเป็น PBKDF2-SHA256 hash (scripts/reviewer-password.mjs สร้างบนเครื่อง Kelvin · ไม่มีรหัสใน repo/log)
  *  ③ ผิด ≥ 5 ครั้ง/15 นาที/IP = 429 · ผิดรวม ≥ 10 ครั้ง/ชม. ต่ออีเมลผู้ตรวจ = ล็อก 1 ชม. (รหัสถูกก็ไม่รับ) · ผิดทุกครั้งเตือนผ่าน #error-alert
- *  ④ บัญชีผู้ใหญ่ (วันเกิดตั้งไว้) · ไม่ใช่แอดมินเสมอ · ไม่แตะเงิน/Premium · มีเพื่อนทดสอบ 1 คน + เซิร์ฟเวอร์ตัวอย่าง
+ *  ④ บัญชีผู้ใหญ่ (วันเกิดตั้งไว้) · ไม่ใช่แอดมินเสมอ · ไม่แตะเงิน/Premium · มีเพื่อนทดสอบ 1 คน + เซิร์ฟเวอร์ตัวอย่าง · ผู้ตรวจ 2 อีเมล = เพื่อนกัน (โทรหากันได้)
  *  ⑤ เซสชันแชทได้ทันที · shell: สัญญา docs/reviewer-login-contract.md (รอฝั่ง arena-superapp)
  * ไม่มี migration: นับครั้งผิดจาก admin_audit (action reviewer_login_fail · เก็บ IP เป็น hash) · แจ้งเตือนผ่าน client_errors/client_error_alerts เดิม
  */
@@ -149,5 +149,13 @@ export async function setupReviewer(ctx: Ctx, userId: string) {
   const has = await first<{ id: string }>(ctx.db, "SELECT id FROM servers WHERE owner_id = ? AND name = ?", userId, REVIEWER_SERVER_NAME);
   const serverId = has?.id ?? (await createServer({ ...ctx, userId }, { name: REVIEWER_SERVER_NAME, country_zone: "th", description: null }));
   await run(ctx.db, "INSERT INTO members (server_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?) ON CONFLICT DO NOTHING", serverId, friendId, ctx.now());
+  // ผู้ตรวจหลายอีเมล (เช่น 2 เครื่องโทรหากัน): บัญชีผู้ตรวจที่เคยล็อกอินแล้วเป็นเพื่อนกัน + อยู่เซิร์ฟเวอร์ตัวอย่างของกันและกัน
+  for (const email of reviewerEmails(ctx.env)) {
+    const o = await first<{ id: string }>(ctx.db, "SELECT id FROM users WHERE email = ?", email);
+    if (!o || o.id === userId) continue;
+    const [x, y] = userId < o.id ? [userId, o.id] : [o.id, userId];
+    await run(ctx.db, "INSERT INTO friendships (user_a, user_b, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", x, y, ctx.now());
+    await run(ctx.db, "INSERT INTO members (server_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?) ON CONFLICT DO NOTHING", serverId, o.id, ctx.now());
+  }
 }
 

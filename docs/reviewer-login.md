@@ -25,7 +25,7 @@
    - ไม่ใช้ wrangler: รันไม่ใส่ `--put` → ได้ hash บนจอ → Cloudflare › Workers & Pages › `aaiixz-arena` › Settings › Variables and Secrets › Add › Type **Secret** › Name `REVIEWER_PASSWORD_HASH` › วาง hash
    - อยากตั้งรหัสเอง: `node scripts/reviewer-password.mjs --ask --put` (พิมพ์แบบซ่อน ≥ 12 ตัว)
 2. **ตั้ง Worker vars** (Cloudflare › Workers & Pages › `aaiixz-arena` › Settings › Variables and Secrets › Add · Type **Text**)
-   - `REVIEWER_EMAILS` = อีเมลที่จะให้ผู้ตรวจ เช่น `play-review@aaiixz.com` (ไม่ต้องมีกล่องจดหมายจริง · ห้ามใช้อีเมลแอดมิน)
+   - `REVIEWER_EMAILS` = อีเมลผู้ตรวจ 2 ตัวคั่นด้วย comma เช่น `play-review-1@aaiixz.com,play-review-2@aaiixz.com` (ไม่ต้องมีกล่องจดหมายจริง · ห้ามใช้อีเมลแอดมิน · รหัสเดียวกัน) → ล็อกอินแล้วเป็นเพื่อนกันอัตโนมัติ ผู้ตรวจใช้ 2 เครื่องโทรหากันได้จริง (เพื่อน `Arena Friend` ไม่มีคนรับสาย)
    - `REVIEWER_LOGIN` = `on`
    - Deploy › ค่า vars อยู่ต่อข้าม deploy (`keep_vars`)
 3. **ลองเอง**: เปิด `https://arena.aaiixz.com/chat/login/review` → ใส่อีเมล + รหัสจาก `reviewer-password.txt` → ต้องเข้า /chat/home เห็นเพื่อน `Arena Friend` + เซิร์ฟเวอร์ `Arena Review`
@@ -33,9 +33,20 @@
    - Name: `Reviewer sign-in`
    - Username: อีเมลในข้อ 2
    - Password: รหัสจาก `reviewer-password.txt`
-   - Any other information (อังกฤษ): `Open https://arena.aaiixz.com/chat/login/review (not linked in the menu), sign in with the email and password above. A test friend "Arena Friend" and a sample server "Arena Review" are ready for chat and calls.`
+   - Any other information: ข้อความอังกฤษด้านล่าง (หัวข้อ "ข้อความสำหรับ Play")
    - เสร็จแล้ว **ลบไฟล์ `reviewer-password.txt`**
 5. **หลังแอปผ่านรีวิว**: ตั้ง `REVIEWER_LOGIN` เป็น `off` (หรือลบ) → หน้า/endpoint เป็น 404 ทันที · จะใช้อีกครั้งค่อยเปิด (ถ้า Google ตรวจซ้ำ)
+
+## ข้อความสำหรับ Play (แถว Chat · ช่องวิธีการ)
+```
+Chat sign-in for reviewers (no Google account needed):
+1. Open https://app.aaiixz.com/chat/login/review (on the test device; it opens the Arena chat page).
+2. Enter the username and password above and tap "Reviewer sign-in". You land on the Chat home screen.
+3. Chat: open Friends > "Arena Friend" (test friend, already added) and send a message, photo or sticker. The server "Arena Review" has text channels for group chat.
+4. Calls: a second reviewer account (play-review-2@aaiixz.com, same password) is already a friend. Sign it in on a second device, then from one device open the friend's chat and tap the voice or video call button; answer on the other device.
+5. Settings: tap the profile picture / Settings to change name, language and notifications.
+The reviewer accounts are adults with no admin or payment access. No purchases exist in the app.
+```
 
 ## เซสชัน shell (app.aaiixz.com)
 ล็อกอินนี้ให้เซสชัน**แชท**ทันที (แชท/โทร/ตั้งค่าใช้ได้ครบใต้ /chat) · เซสชัน shell ต้องแก้ฝั่ง arena-superapp → สัญญา `docs/reviewer-login-contract.md` (แผนส่ง Arena DEV)

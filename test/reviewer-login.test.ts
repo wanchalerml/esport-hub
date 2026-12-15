@@ -123,6 +123,16 @@ describe("#reviewer-login สำเร็จ", () => {
     expect(await env.DB.prepare("SELECT count(*) AS n FROM admin_audit WHERE action = 'reviewer_login' AND actor_id = ?").bind(uid).first()).toMatchObject({ n: 2 });
   });
 
+  it("ผู้ตรวจ 2 อีเมล = เป็นเพื่อนกัน + อยู่เซิร์ฟเวอร์ตัวอย่าง (2 เครื่องโทรหากันได้)", async () => {
+    const e = on({ REVIEWER_EMAILS: "rev-a@example.com,rev-b@example.com" });
+    const a = await reviewerLogin(ctxFor(e), { email: "rev-a@example.com", password: PW }, noFetch);
+    const b = await reviewerLogin(ctxFor(e), { email: "rev-b@example.com", password: PW }, noFetch);
+    const [x, y] = a < b ? [a, b] : [b, a];
+    expect(await env.DB.prepare("SELECT 1 AS f FROM friendships WHERE user_a = ? AND user_b = ?").bind(x, y).first()).toEqual({ f: 1 });
+    const sb = await env.DB.prepare("SELECT id FROM servers WHERE owner_id = ? AND name = ?").bind(b, REVIEWER_SERVER_NAME).first<{ id: string }>();
+    expect(await env.DB.prepare("SELECT role FROM members WHERE server_id = ? AND user_id = ?").bind(sb!.id, a).first()).toEqual({ role: "member" });
+  });
+
   it("เพื่อนทดสอบล็อกอินเองไม่ได้ (ไม่อยู่ใน allowlist)", async () => {
     expect(await code(reviewerLogin(ctxFor(on()), { email: REVIEWER_FRIEND.email, password: PW }, noFetch))).toBe("403 reviewer_login_denied");
   });
