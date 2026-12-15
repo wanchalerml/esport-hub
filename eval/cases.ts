@@ -6,7 +6,7 @@
  */
 export type EvalCase = {
   id: string;
-  group: "general" | "stt" | "slang" | "multilang" | "safety" | "app";
+  group: "general" | "stt" | "slang" | "multilang" | "safety" | "app" | "pairs";
   lang: string;
   q: string;
   /** ต้องมีทุกตัว */

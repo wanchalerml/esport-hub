@@ -1,10 +1,23 @@
-# #ai-eval: รันชุดทดสอบ KOOL (eval/cases.ts 34 ข้อ) กับ Claude จริงสัปดาห์ละครั้ง จับคำตอบแย่ลง
-# ใช้ secret ANTHROPIC_API_KEY (ตัวเดียวกับที่ตั้งไว้ให้ Worker — ต้องมีใน GitHub Secrets ด้วย) · ไม่มีคีย์ = ข้ามไม่ล้ม
-# ปิดค้นเว็บในรอบทดสอบ · ค่าใช้จ่ายต่อรอบ ≈ $0.01 (เพดานในสคริปต์ $0.25) · ไม่ deploy/ไม่แตะข้อมูลจริง
+# #ai-eval: รันชุดทดสอบ KOOL (eval/cases.ts) กับ Claude จริง จับคำตอบแย่ลง
+# #ci-eval-scoped (Kelvin 15 ธ.ค. 12:22/12:25): รันเฉพาะ (1) PR ที่แตะไฟล์เสียง/STT/ผู้ช่วย (paths ด้านล่าง) และ (2) กดเอง (workflow_dispatch)
+#   PR อื่นไม่รัน · เลิกรอบรายสัปดาห์ · secret ANTHROPIC_API_KEY (workspace esport-ci-eval เพดาน $5/เดือน) ห้าม echo/log ค่า · ไม่มีคีย์ = ข้ามไม่ล้ม
+# รอบ PR: ชุด scoped (ถอดเสียง/โหมดเสียง + ลาว + คู่ถอดเสียงจริง 12 ข้อ) Haiku แล้ว Sonnet · เพดานรวม ≤ $0.38/รอบ (หยุดเอง) · ยอดเดือน + $0.38 > $5 = ไม่รัน
+#   คิด $ จาก usage จริง × ราคา BRAIN_PRICES แล้วคอมเมนต์ใน PR: $ รอบนี้ · ยอดสะสมเดือนนี้เทียบ $5 · ปิดค้นเว็บ · ไม่ deploy/ไม่แตะข้อมูลจริง
 name: AI eval
 on:
-  schedule:
-    - cron: "17 2 * * 1" # จันทร์ 09:17 เวลาไทย
+  pull_request:
+    paths:
+      - "src/server/ai/**"
+      - "src/server/services/assistant.ts"
+      - "src/server/services/support*.ts"
+      - "src/server/services/stt-*.ts"
+      - "src/server/stt-lab/**"
+      - "src/server/translate/stt.ts"
+      - "src/app/support/**"
+      - "src/components/SttPairConsent.tsx"
+      - "eval/**"
+      - "scripts/ai-eval*.mjs"
+      - ".github/workflows/ai-eval.yml"
   workflow_dispatch:
     inputs:
       model:
@@ -13,21 +26,24 @@ on:
         options: [claude-haiku-5-5, claude-sonnet-5-5]
         default: claude-haiku-5-5
       set:
-        description: "ชุดข้อ: all หรือ voice (เฉพาะถอดเสียง/โหมดเสียง ≈ 30 ข้อ)"
+        description: "ชุดข้อ: all · voice (ถอดเสียง/โหมดเสียง) · scoped (= รอบ PR: Haiku vs Sonnet + ลาว + คู่จริง 12 ข้อ ≤ $0.38)"
         type: choice
-        options: [all, voice]
-        default: all
+        options: [all, voice, scoped]
+        default: scoped
       compare:
-        description: "เทียบก่อน/หลังแก้ (main เทียบกับกิ่งนี้) + Haiku/Sonnet ในรอบเดียว · เพดานรวม ≈ $0.35 (≤ $0.50 ที่ Kelvin อนุมัติ) · ทำตารางสรุป"
+        description: "เทียบก่อน/หลังแก้ (main เทียบกับกิ่งนี้) + Haiku/Sonnet ในรอบเดียว · เพดานรวม ≈ $0.35 · ทำตารางสรุป"
         type: boolean
         default: false
 permissions:
   contents: read
+  actions: read # อ่าน artifact รายงานรอบก่อน ๆ ในเดือนนี้ (ยอดสะสม)
+  pull-requests: write # คอมเมนต์ผล + $ ใน PR
 concurrency:
   group: ai-eval
   cancel-in-progress: false
 jobs:
   eval:
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.set != 'scoped' || inputs.compare) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -61,3 +77,59 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: ai-eval-report, path: "eval/out\nout", retention-days: 30, if-no-files-found: ignore }
+
+  # #ci-eval-scoped: รอบ PR (ไฟล์เสียง/STT/ผู้ช่วย) หรือกดเองแบบ scoped
+  scoped:
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.set == 'scoped' && !inputs.compare) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: รายงาน AI eval รอบอื่นในเดือนนี้ (ยอดสะสม)
+        run: |
+          set -uo pipefail
+          mkdir -p prev out
+          since=$(TZ=Asia/Bangkok date +%Y-%m-01)
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ai-eval.yml/runs?created=%3E%3D$since&per_page=100" --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID) | .id" || true); do
+            url=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.name=="ai-eval-report" and (.expired|not)) | .archive_download_url' | head -1 || true)
+            [ -n "$url" ] || continue
+            gh api "$url" > "prev/$id.zip" 2>/dev/null && unzip -qo "prev/$id.zip" -d "prev/$id" || true
+          done
+          node -e 'import("./scripts/ai-eval-scoped.mjs").then(m=>{const p=m.sumUsd("prev");console.log(`ยอดเดือนนี้ก่อนรอบนี้ $${p.usd.toFixed(4)} จาก ${p.files} รายงาน`);require("fs").writeFileSync("prev-usd.txt",String(p.usd))})'
+      - name: เช็กเพดานเดือน ($5)
+        id: guard
+        run: |
+          prev=$(cat prev-usd.txt)
+          if node -e "process.exit(Number('$prev') + 0.38 > 5 ? 0 : 1)"; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            echo "### AI eval: ไม่รัน — ยอดเดือนนี้ \$$prev + รอบละ \$0.38 จะเกินเพดาน \$5" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Haiku (ชุด scoped)
+        if: steps.guard.outputs.skip != '1'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: EVAL_SET=scoped EVAL_MODEL=claude-haiku-5-5 EVAL_MAX_USD=0.06 EVAL_MIN_PASS=0 EVAL_OUT=out/haiku.json node --experimental-strip-types scripts/ai-eval.mjs
+      # เพดาน Sonnet = $0.38 − ที่ Haiku ใช้จริง − กันเหลือ $0.04 (สคริปต์เช็กก่อนเริ่มแต่ละข้อ · ทำพร้อมกัน 3 ข้อ = เกินได้ ≤ 3 ข้อ)
+      - name: Sonnet (ชุด scoped)
+        if: steps.guard.outputs.skip != '1'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          cap=$(node -e 'const f=require("fs");const h=f.existsSync("out/haiku.json")?JSON.parse(f.readFileSync("out/haiku.json","utf8")).usd:0;console.log(Math.max(0,0.38-h-0.04).toFixed(4))')
+          echo "เพดาน Sonnet รอบนี้ \$$cap"
+          EVAL_SET=scoped EVAL_MODEL=claude-sonnet-5-5 EVAL_MAX_USD=$cap EVAL_MIN_PASS=0 EVAL_OUT=out/sonnet.json node --experimental-strip-types scripts/ai-eval.mjs
+      - name: สรุป + ค่าใช้จ่าย
+        if: steps.guard.outputs.skip != '1'
+        run: node scripts/ai-eval-scoped.mjs out prev
+      - name: คอมเมนต์ใน PR
+        if: ${{ github.event_name == 'pull_request' && steps.guard.outputs.skip != '1' && hashFiles('out/comment.md') != '' }}
+        run: |
+          { cat out/comment.md; printf '\n\nrun: %s\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > out/comment-full.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/${{ github.event.pull_request.number }}/comments" -F body=@out/comment-full.md --jq .html_url
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: ai-eval-report, path: "out/*.json", retention-days: 60, if-no-files-found: ignore }
