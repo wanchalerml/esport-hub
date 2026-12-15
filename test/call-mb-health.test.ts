@@ -2,7 +2,7 @@
 import { env, runInDurableObject, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createSession } from "../src/server/auth/session";
-import { callKey, mbCleanupBefore, mbRow, mbWeekRange, mbWeeklyLine, parseMbReport, pct, thaiMidnight } from "../src/server/calls/mb-stats";
+import { callKey, weekArrow, mbCleanupBefore, mbRow, mbWeekRange, mbWeeklyLine, parseMbReport, pct, thaiMidnight } from "../src/server/calls/mb-stats";
 import { startDm } from "../src/server/services/dm";
 import * as S from "../src/server/services/servers";
 import type { ServerMsg } from "../src/realtime/protocol";
@@ -39,8 +39,16 @@ describe("ตรวจข้อความ + แถวที่เก็บ", (
       { call_key: "b", mb_min: 3, mode: "saver" as const, video: 1 as const },
       { call_key: "c", mb_min: 0.4, mode: "normal" as const, video: 0 as const },
     ];
-    expect(mbWeeklyLine(rows)).toBe("MB สาย 1:1 3 สาย · MB/นาที ค่ากลาง/P90 (จำนวนฝั่ง): วิดีโอปกติ 6/8 (2) · วิดีโอประหยัด 3/3 (1) · เสียงปกติ 0.4/0.4 (1)");
+    expect(mbWeeklyLine(rows)).toBe("MB สาย 1:1 3 สาย · MB/นาที ค่ากลาง/P90 (จำนวนฝั่ง) ▲▼ค่ากลางเทียบสัปดาห์ก่อน: วิดีโอปกติ 6/8 (2) · วิดีโอประหยัด 3/3 (1) · เสียงปกติ 0.4/0.4 (1)");
     expect(mbWeeklyLine([])).toBe("MB สาย 1:1: ยังไม่มีข้อมูล");
+    // #mb-week-arrows: ค่ากลางเทียบสัปดาห์ก่อน (โหมดที่สัปดาห์ก่อนไม่มี = ไม่มีลูกศร)
+    const prev = [
+      { call_key: "p1", mb_min: 5, mode: "normal" as const, video: 1 as const },
+      { call_key: "p2", mb_min: 3.5, mode: "saver" as const, video: 1 as const },
+    ];
+    expect(mbWeeklyLine(rows, prev)).toBe("MB สาย 1:1 3 สาย · MB/นาที ค่ากลาง/P90 (จำนวนฝั่ง) ▲▼ค่ากลางเทียบสัปดาห์ก่อน: วิดีโอปกติ 6/8 (2) ▲1 · วิดีโอประหยัด 3/3 (1) ▼0.5 · เสียงปกติ 0.4/0.4 (1)");
+    expect(weekArrow(4.11, 4.09)).toBe(" =");
+    expect(weekArrow(2, null)).toBe("");
   });
 });
 

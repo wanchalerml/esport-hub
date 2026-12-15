@@ -196,12 +196,15 @@ export async function runCallHealth(ctx: Ctx, f: Fetch = fetch): Promise<HealthR
       if (issue) await mark(ctx.db, "issue", String(issue), now);
     }
     // #call-mb-health: MB/นาที สาย 1:1 (7 วัน) ต่อท้ายบรรทัดเดิม — ไม่เพิ่มคำขอ GitHub
-    const mb = await all<{ call_key: string; mb_min: number; mode: "normal" | "saver" | "saver3g"; video: 0 | 1 }>(
+    // #mb-week-arrows: ดึง 2 สัปดาห์ในคำสั่งเดียว แล้วแยกสัปดาห์นี้/สัปดาห์ก่อน (created_at = เที่ยงคืนไทย)
+    const [from, to] = mbWeekRange(now);
+    const mb2 = await all<{ call_key: string; mb_min: number; mode: "normal" | "saver" | "saver3g"; video: 0 | 1; created_at: number }>(
       ctx.db,
-      "SELECT call_key, mb_min, mode, video FROM call_mb_stats WHERE created_at >= ? AND created_at < ? LIMIT 20000",
-      ...mbWeekRange(now),
+      "SELECT call_key, mb_min, mode, video, created_at FROM call_mb_stats WHERE created_at >= ? AND created_at < ? LIMIT 40000",
+      from - 7 * 86_400_000,
+      to,
     ).catch(() => []);
-    const line = `${weeklyLine(stats, clock.week)} | ${mbWeeklyLine(mb)}`; // บรรทัดเดียวเหมือนเดิม
+    const line = `${weeklyLine(stats, clock.week)} | ${mbWeeklyLine(mb2.filter((r) => r.created_at >= from), mb2.filter((r) => r.created_at < from))}`; // บรรทัดเดียวเหมือนเดิม
     if (issue) await call("POST", `/issues/${issue}/comments`, { body: line });
     rep.weekly = line;
     await mark(ctx.db, "weekly", clock.week, now);
