@@ -1131,3 +1131,7 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
   background: rgba(0,0,0,.55); color: var(--arena-white, #fff); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .call-saver.on { color: #3ddc84; }
 .call-saver:focus-visible { outline: 2px solid var(--arena-white, #fff); outline-offset: 2px; }
+/* #call-data-saver-2: สรุปท้ายสาย */
+.call-summary { margin: 4px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.call-summary .call-saver { margin-top: 0; background: var(--card); color: var(--fg); border: 1px solid var(--line); }
+.call-summary-x { all: unset; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; cursor: pointer; margin-left: auto; }

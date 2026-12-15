@@ -62,7 +62,9 @@ export type ClientMsg =
   | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string; reason?: "no_answer" }
   | { t: "call"; action: "signal"; callId: string; data: CallSignal }
   // ───── รายงานไบต์ที่วัดจาก getStats (มิเตอร์ข้อมูล) ─────
-  | { t: "media_stats"; kind: "sfu" | "turn" | "p2p"; bytes: number };
+  | { t: "media_stats"; kind: "sfu" | "turn" | "p2p"; bytes: number }
+  /** #call-mb-health: ตัวเลขท้ายสาย (ไบต์รวมส่ง+รับ · โหมด · ชนิดเน็ต · เส้นทาง) — DO ตรวจว่าเป็นคู่สายที่เพิ่งจบ */
+  | { t: "call_mb"; callId: string; bytes: number; mode: "normal" | "saver" | "saver3g"; net: "cellular" | "wifi" | null; route: "p2p" | "turn"; video: boolean };
 
 export interface CallSignal {
   sdp?: { type: "offer" | "answer"; sdp: string };

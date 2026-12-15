@@ -12,6 +12,7 @@ import type { Env } from "../env";
 import { all, first, run } from "../db";
 import { deliver } from "./push";
 import { PERMS, type Perm } from "./test-call-results";
+import { mbCleanupBefore, mbWeekRange, mbWeeklyLine } from "../calls/mb-stats";
 
 export const CALL_HEALTH_LABEL = "call-health";
 export const ANDROID_HEALTH_LABEL = "android-health";
@@ -194,7 +195,13 @@ export async function runCallHealth(ctx: Ctx, f: Fetch = fetch): Promise<HealthR
       issue = Array.isArray(found) && typeof found[0]?.number === "number" ? (found[0].number as number) : 0;
       if (issue) await mark(ctx.db, "issue", String(issue), now);
     }
-    const line = weeklyLine(stats, clock.week);
+    // #call-mb-health: MB/นาที สาย 1:1 (7 วัน) ต่อท้ายบรรทัดเดิม — ไม่เพิ่มคำขอ GitHub
+    const mb = await all<{ call_key: string; mb_min: number; mode: "normal" | "saver" | "saver3g"; video: 0 | 1 }>(
+      ctx.db,
+      "SELECT call_key, mb_min, mode, video FROM call_mb_stats WHERE created_at >= ? AND created_at < ? LIMIT 20000",
+      ...mbWeekRange(now),
+    ).catch(() => []);
+    const line = `${weeklyLine(stats, clock.week)} | ${mbWeeklyLine(mb)}`; // บรรทัดเดียวเหมือนเดิม
     if (issue) await call("POST", `/issues/${issue}/comments`, { body: line });
     rep.weekly = line;
     await mark(ctx.db, "weekly", clock.week, now);
@@ -262,4 +269,9 @@ export async function runCallHealth(ctx: Ctx, f: Fetch = fetch): Promise<HealthR
   }
   rep.done = (await runOf(ctx.db, "daily")) === clock.day;
   return rep;
+}
+
+/** #call-mb-health: ตัวเลขท้ายสายเกิน 90 วัน */
+export async function cleanupCallMbStats(ctx: Ctx) {
+  await run(ctx.db, "DELETE FROM call_mb_stats WHERE created_at < ?", mbCleanupBefore(ctx.now()));
 }

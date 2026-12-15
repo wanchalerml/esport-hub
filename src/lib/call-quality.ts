@@ -7,6 +7,12 @@
  * - ความละเอียด: 1:1 P2P ≤ 720p · ผ่าน TURN/กลุ่ม = กฎ ง3 เดิม (360p) · ประหยัดเน็ต = 360p 300 kbps
  */
 import {
+  callSummary,
+  createIdleGuard,
+  IDLE_AFTER_MS,
+  IDLE_FPS,
+  motionScore,
+  TALK_LEVEL,
   AUDIO_KBPS,
   AUDIO_SAVER_KBPS,
   createVideoGuard,
@@ -24,6 +30,7 @@ import {
   type SaverLevel,
   type SaverPref,
 } from "./call-quality-core";
+export { callSummary, createIdleGuard, IDLE_AFTER_MS, IDLE_FPS, motionScore, TALK_LEVEL };
 export { AUDIO_KBPS, AUDIO_SAVER_KBPS, createVideoGuard, mbPerMin, rate, relaySavingMbMin, scaleFor, SCREEN_CAPS, tuneOpus, videoActive, videoCaps, type Quality, type SaverLevel, type SaverPref };
 
 export function audioConstraints(): MediaTrackConstraints {
@@ -148,6 +155,8 @@ export interface LinkStats {
   relay: boolean;
   /** codec ภาพที่ส่งอยู่ (เช่น video/VP9) */
   videoCodec: string | null;
+  /** ระดับเสียงสูงสุดตอนนี้ (ไมค์เรา/เสียงอีกฝั่ง · 0–1) — ใช้ดูว่ามีคนพูดไหม (#call-data-saver-2) */
+  talkLevel: number;
 }
 
 /** RTCStatsReport แบบหลวม (ใช้ได้ทั้งเบราว์เซอร์และเทสต์ที่ไม่มี DOM types) */
@@ -172,6 +181,7 @@ export function createLinkMeter() {
     let pairId: string | undefined;
     let relay = false;
     let videoCodec: string | null = null;
+    let talkLevel = 0;
     stats.forEach((s) => {
       if (s.type === "transport" && s.selectedCandidatePairId) pairId = s.selectedCandidatePairId;
     });
@@ -181,6 +191,7 @@ export function createLinkMeter() {
         if (typeof s.availableOutgoingBitrate === "number") out = s.availableOutgoingBitrate / 1000;
         relay = stats.get(s.localCandidateId)?.candidateType === "relay" || stats.get(s.remoteCandidateId)?.candidateType === "relay";
       }
+      if ((s.type === "inbound-rtp" || s.type === "media-source") && s.kind === "audio" && typeof s.audioLevel === "number") talkLevel = Math.max(talkLevel, s.audioLevel);
       if (s.type === "inbound-rtp") {
         lost += Math.max(0, s.packetsLost ?? 0);
         recv += s.packetsReceived ?? 0;
@@ -208,7 +219,7 @@ export function createLinkMeter() {
       }
     }
     prev = { t: now, aBytes, vBytes, lost, recv };
-    return { quality: rate(rtt, lossPct, out), rttMs: rtt, lossPct, outKbps: out, audioKbps, videoKbps, relay, videoCodec };
+    return { quality: rate(rtt, lossPct, out), rttMs: rtt, lossPct, outKbps: out, audioKbps, videoKbps, relay, videoCodec, talkLevel };
   };
 }
 
