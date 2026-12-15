@@ -4,6 +4,8 @@
  * - แท็กอารมณ์ 6 ตัวของหุ่นไม่ถูกแตะ (ตัดด้วย splitEmotion ใน brain.ts ก่อน) · <say> มาหลังแท็กอารมณ์เสมอ
  * - SayStream: ตัวแยกแบบสตรีม รับข้อความทีละชิ้น (ไม่สนว่าแท็กจะขาดกลางชิ้น) → onSay ตอนเจอ </say> ครบ · ที่เหลือเป็นคำตอบเต็ม
  * - ไม่มี <say> = ผ่านทั้งหมดเป็นคำตอบเต็ม (โหมดเสียงพูด firstSentences(speakable(คำตอบ)) แทน)
+ * - #say-fallback: SayStream({ autoSay: true }) = ไม่มี <say> → ตัดประโยคแรกของคำตอบเต็มเป็น say ทันทีที่ครบประโยค (ไม่ต้องรอจบคำตอบ)
+ *   · normalizeReply = รูปมาตรฐาน `<อารมณ์><say>…</say>คำตอบเต็ม` (ไม่มีแท็กอารมณ์ = เติม <neutral>) — ไม่แตะ prompt ใน brain.ts
  */
 
 /** ความยาว say สูงสุดที่ยอมให้พูด (ตัวอักษร) — prompt ขอ ≤ ~200 */
@@ -16,6 +18,12 @@ export const SPEAK_MAX_CHARS = 600;
 
 const OPEN = "<say>";
 const CLOSE = "</say>";
+type ReplyEmotion = "happy" | "heart" | "neutral" | "sorry" | "surprised" | "confused";
+const LEAD_EMOTION_RE = /^\s*<\s*(happy|heart|neutral|sorry|surprised|confused)\s*>\s*/i;
+/** ประโยคแรกจากสตรีม: อย่างน้อยกี่ตัวก่อนนับจุดจบ (กัน "1." / "ค่ะ!" สั้นเกิน) */
+export const AUTO_SAY_MIN_CHARS = 8;
+/** ภาษาไม่มีจุด (ไทย/ลาว): ช่องว่างหลังตัวที่เท่านี้ = จบประโยค */
+export const AUTO_SAY_SPACE_AT = 40;
 
 /** ตัดลิงก์/แหล่งที่มา/อีโมจิ ให้เหลือแต่ข้อความที่พูดได้ (ใช้ทั้งก่อนส่ง TTS และก่อนให้เบราว์เซอร์พูด) */
 export function speakable(text: string, max = SPEAK_MAX_CHARS): string {
@@ -69,17 +77,40 @@ export class SayStream {
   private buf = "";
   /** หลัง </say>: ตัดช่องว่าง/บรรทัดว่างนำหน้าของคำตอบเต็ม แม้มาคนละชิ้นกับแท็ก */
   private lead = false;
+  /** #say-fallback: ข้อความเต็มที่ส่งไปแล้วตอนยังไม่มี say (ใช้หาประโยคแรก) */
+  private pending = "";
+  private autoSay: boolean;
   constructor(
     private onSay: (say: string) => void,
     private onText: (text: string) => void,
-  ) {}
+    opts: { autoSay?: boolean } = {},
+  ) {
+    this.autoSay = !!opts.autoSay;
+  }
+
+  /** ส่งคำตอบเต็มต่อ + (autoSay) ตัดประโยคแรกเป็น say ทันทีที่ครบ · ข้อความไม่ถูกหน่วง */
+  private text(t: string): void {
+    this.onText(t);
+    if (!this.autoSay || this.say !== null) return;
+    this.pending += t;
+    const cut = firstSentenceEnd(this.pending);
+    if (cut > 0) this.emitAuto(this.pending.slice(0, cut));
+  }
+
+  private emitAuto(src: string): void {
+    this.pending = "";
+    const say = cleanSay(firstSentences(speakable(src, SAY_MAX_BUFFER), 1));
+    if (!say) return;
+    this.say = say;
+    this.onSay(say);
+  }
 
   push(chunk: string): void {
     if (this.state === "pass") {
       const t = this.lead ? chunk.replace(/^\s+/, "") : chunk;
       if (!t) return;
       this.lead = false;
-      return this.onText(t);
+      return this.text(t);
     }
     this.buf += chunk;
     if (this.state === "start") {
@@ -94,14 +125,14 @@ export class SayStream {
       } else {
         this.state = "pass";
         this.buf = "";
-        return this.onText(t);
+        return this.text(t);
       }
     }
     // state === "say"
     const i = this.buf.toLowerCase().indexOf(CLOSE);
     if (i >= 0) {
       const say = cleanSay(this.buf.slice(0, i));
-      const rest = this.buf.slice(i + CLOSE.length).replace(/^\s+/, "");
+      const rest = this.buf.slice(i + CLOSE.length).replace(LEAD_EMOTION_RE, "").replace(/^\s+/, ""); // แท็กอารมณ์ที่ AI วางหลัง </say> ไม่โผล่ในแชท
       this.state = "pass";
       this.buf = "";
       this.lead = !rest;
@@ -109,12 +140,12 @@ export class SayStream {
         this.say = say;
         this.onSay(say);
       }
-      if (rest) this.onText(rest);
+      if (rest) this.text(rest);
     } else if (this.buf.length > SAY_MAX_BUFFER) {
       const text = this.buf;
       this.state = "pass";
       this.buf = "";
-      this.onText(text);
+      this.text(text);
     }
   }
 
@@ -123,8 +154,55 @@ export class SayStream {
     const rest = this.state === "start" ? this.buf.trim() : this.state === "say" ? this.buf : "";
     this.buf = "";
     this.state = "pass";
-    if (rest) this.onText(rest);
+    if (rest) this.text(rest);
+    // คำตอบสั้นจบโดยไม่มีจุด = ทั้งก้อนคือประโยคแรก
+    if (this.autoSay && this.say === null && this.pending.trim()) this.emitAuto(this.pending);
   }
+}
+
+/**
+ * ตำแหน่งจบประโยคแรกในข้อความที่สตรีมมา (0 = ยังไม่ครบ) · ข้ามบรรทัด 🔗/ช่องว่างนำหน้า
+ * จบที่ . ! ? 。！？ ตามด้วยช่องว่าง/ขึ้นบรรทัด · หรือขึ้นบรรทัดใหม่ · หรือ (ไทย/ลาว) ช่องว่างหลังตัวที่ AUTO_SAY_SPACE_AT · หรือยาวถึง SAY_MAX_CHARS
+ */
+export function firstSentenceEnd(text: string): number {
+  const lead = text.length - text.trimStart().length;
+  const t = text.slice(lead);
+  for (const m of t.matchAll(/[.!?。！？](?=\s)|[。！？]|\n/g)) {
+    if (m.index + 1 >= AUTO_SAY_MIN_CHARS) return lead + m.index + 1;
+  }
+  if (/[\u0E00-\u0EFF]/.test(t)) {
+    const sp = t.indexOf(" ", AUTO_SAY_SPACE_AT);
+    if (sp > 0 && sp < SAY_MAX_CHARS) return lead + sp;
+  }
+  return t.length >= SAY_MAX_CHARS ? lead + SAY_MAX_CHARS : 0;
+}
+
+/**
+ * #say-fallback: รูปมาตรฐานของคำตอบ AI → { emotion, say, text }
+ * - ไม่มีแท็กอารมณ์ = neutral (เท่ากับเติม <neutral>) · แท็กอารมณ์ที่หลุดมาหลัง </say> ย้ายมาเป็นอารมณ์ของคำตอบ (ไม่โผล่ในแชท)
+ * - ไม่มี <say> = ประโยคแรกของคำตอบเต็ม (ตัวเดียวกับสตรีม autoSay → เสียงที่พูดตรงกับที่บันทึก)
+ */
+export function parseReply(raw: string): { emotion: ReplyEmotion; say: string; text: string } {
+  let emotion: ReplyEmotion = "neutral";
+  let body = raw;
+  const m = body.match(LEAD_EMOTION_RE);
+  if (m) {
+    emotion = m[1].toLowerCase() as ReplyEmotion;
+    body = body.slice(m[0].length);
+  }
+  // แท็กอารมณ์ที่ AI วางหลัง </say> (SayStream ตัดออกจากข้อความให้แล้ว) → ใช้เป็นอารมณ์ถ้ายังไม่มีที่หัว
+  const late = body.match(/<\/say>\s*<\s*(happy|heart|neutral|sorry|surprised|confused)\s*>/i);
+  if (late && !m) emotion = late[1].toLowerCase() as ReplyEmotion;
+  const sp = splitSay(body);
+  const text = sp.text;
+  const say = sp.say ?? (text ? cleanSay(firstSentences(speakable(text, SAY_MAX_BUFFER), 1)) : "");
+  return { emotion, say, text };
+}
+
+/** รูปเต็ม `<อารมณ์><say>…</say>คำตอบเต็ม` (ใช้กับ eval/หุ่นที่ต้องการแท็กครบทุกครั้ง) */
+export function normalizeReply(raw: string): string {
+  const r = parseReply(raw);
+  return `<${r.emotion}>${r.say ? `${OPEN}${r.say}${CLOSE}` : ""}${r.text}`;
 }
 
 /** แยกข้อความเต็ม (ใช้ SayStream ตัวเดียวกัน → ผลตรงกับที่สตรีมให้หน้าจอ) · ไม่มีคำตอบเต็มหลัง </say> = คำตอบเต็มคือ say เอง */
