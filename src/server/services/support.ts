@@ -16,6 +16,7 @@ import { appGuide } from "../ai/app-guide";
 import { attachmentTag, claimMedia, cleanupMedia, contentBlock, mediaConfig, recordMediaCost, type MediaKind } from "./support-media";
 import { BRAIN_MODEL, voiceModelOf, buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
 import { firstSentences, SayStream, speakable, splitSay } from "@/lib/say";
+import { thaiMidnight } from "../calls/mb-stats";
 
 export const CUT_RATIO = 0.9;
 export const MAX_QUESTION = 1000;
@@ -323,8 +324,8 @@ async function recordUnanswered(ctx: Ctx, question: string, lang: string) {
   const q = question.trim().slice(0, 300);
   if (!q) return;
   const hit = await ctx.db.prepare("SELECT id FROM support_unanswered WHERE question = ?").bind(q).first<{ id: string }>();
-  if (hit) await ctx.db.prepare("UPDATE support_unanswered SET count = count + 1, last_at = ? WHERE id = ?").bind(ctx.now(), hit.id).run();
-  else await ctx.db.prepare("INSERT INTO support_unanswered (id, question, lang, count, last_at) VALUES (?, ?, ?, 1, ?)").bind(crypto.randomUUID(), q, lang, ctx.now()).run();
+  if (hit) await ctx.db.prepare("UPDATE support_unanswered SET count = count + 1, last_at = ? WHERE id = ?").bind(thaiMidnight(ctx.now()), hit.id).run();
+  else await ctx.db.prepare("INSERT INTO support_unanswered (id, question, lang, count, last_at) VALUES (?, ?, ?, 1, ?)").bind(crypto.randomUUID(), q, lang, thaiMidnight(ctx.now())).run();
 }
 
 // ───────── งบ ─────────
@@ -707,7 +708,7 @@ export async function rateMessage(ctx: Ctx, id: string, rating: number) {
     const lang = (await ctx.db.prepare("SELECT coalesce(ui_locale, locale) AS l FROM profiles WHERE id = ?").bind(uid).first<{ l: string | null }>().catch(() => null))?.l ?? null;
     await ctx.db
       .prepare("INSERT OR IGNORE INTO support_downvotes (id, message_id, question, answer, lang, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(crypto.randomUUID(), id, scrubPii(m.question).slice(0, 300), scrubPii(m.answer).slice(0, 1000), lang, ctx.now())
+      .bind(crypto.randomUUID(), id, scrubPii(m.question).slice(0, 300), scrubPii(m.answer).slice(0, 1000), lang, thaiMidnight(ctx.now()))
       .run();
   }
   return { ok: true };
@@ -729,8 +730,8 @@ export async function adminSupportOverview(ctx: Ctx) {
       .all()
   ).results;
   const kb = await allKb(ctx.db);
-  const unanswered = (await ctx.db.prepare("SELECT id, question, lang, count, last_at FROM support_unanswered ORDER BY count DESC, last_at DESC LIMIT 50").all()).results;
-  const downvoted = (await ctx.db.prepare("SELECT id, question, answer, lang, created_at FROM support_downvotes ORDER BY created_at DESC LIMIT 50").all()).results;
+  const unanswered = (await ctx.db.prepare("SELECT id, question, lang, count, last_at FROM support_unanswered ORDER BY count DESC, last_at DESC, rowid DESC LIMIT 50").all()).results;
+  const downvoted = (await ctx.db.prepare("SELECT id, question, answer, lang, created_at FROM support_downvotes ORDER BY created_at DESC, rowid DESC LIMIT 50").all()).results;
   const ratings = await ctx.db.prepare("SELECT SUM(rating = 1) AS up, SUM(rating = -1) AS down FROM support_messages WHERE role = 'ai'").first<{ up: number | null; down: number | null }>();
   return {
     config: { voiceModel: cfg.voiceModel, voiceModelDailyUsd: cfg.voiceModelDailyUsd, switchOn: cfg.switchOn, hasKey: !!ctx.env.ANTHROPIC_API_KEY, monthlyUsd: cfg.monthlyUsd, cutUsd: cfg.monthlyUsd * CUT_RATIO, userDaily: cfg.userDaily, retentionDays: cfg.retentionDays, searchOn: cfg.searchOn, searchMonthlyUsd: cfg.searchMonthlyUsd, searchDaily: cfg.searchDaily },

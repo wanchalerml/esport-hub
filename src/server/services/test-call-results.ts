@@ -3,12 +3,15 @@
  * POST /api/push/test-call/result {callId, model, android, appVer, perms{notify, fullscreen, battery, ringtone}, delivered, rang, firstRun}
  * - callId ต้องเป็นสายทดสอบของผู้ใช้คนนี้ (UserHub) · ส่งซ้ำ = อัปเดตช่องที่ส่งมา (เช่นส่ง delivered ก่อน แล้วค่อย rang)
  * - รับเฉพาะฟิลด์ในรายการ (ไม่เก็บเบอร์/IMEI/ตำแหน่ง) · เก็บ 90 วัน
+ * - #thai-midnight-stats (แผน v32 ทาง ก): เวลาเก็บแค่วัน (เที่ยงคืนไทย) · ring_at = เที่ยงคืนไทย (คอลัมน์ NOT NULL) · delivered_at = NULL
+ *   latency_ms คำนวณจากเวลาจริงในหน่วยความจำก่อนปัด แล้วเก็บแค่ตัวเลขนี้
  */
 import { requireAppAdmin, requireUser } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, run } from "../db";
 import { AppError, invalid } from "../errors";
 import { hubOf } from "../hub";
+import { thaiMidnight } from "../calls/mb-stats";
 
 export const TEST_RESULT_RETENTION_DAYS = 90;
 export const PERMS = ["notify", "fullscreen", "battery", "ringtone"] as const;
@@ -47,7 +50,7 @@ export async function saveTestCallResult(ctx: Ctx, input: Record<string, unknown
   }
   const rang = bit(input.rang, "invalid_rang");
   const firstRun = bit(input.firstRun, "invalid_first_run");
-  const now = ctx.now();
+  const day = thaiMidnight(ctx.now());
   await run(
     ctx.db,
     `INSERT INTO test_call_results (id, user_id, call_id, model, android, app_ver, perm_notify, perm_fullscreen, perm_battery, perm_ringtone,
@@ -57,7 +60,7 @@ export async function saveTestCallResult(ctx: Ctx, input: Record<string, unknown
        model = coalesce(excluded.model, model), android = coalesce(excluded.android, android), app_ver = coalesce(excluded.app_ver, app_ver),
        perm_notify = coalesce(excluded.perm_notify, perm_notify), perm_fullscreen = coalesce(excluded.perm_fullscreen, perm_fullscreen),
        perm_battery = coalesce(excluded.perm_battery, perm_battery), perm_ringtone = coalesce(excluded.perm_ringtone, perm_ringtone),
-       delivered_at = coalesce(excluded.delivered_at, delivered_at), latency_ms = coalesce(excluded.latency_ms, latency_ms),
+       delivered_at = NULL, latency_ms = coalesce(excluded.latency_ms, latency_ms),
        rang = coalesce(excluded.rang, rang), first_run = coalesce(excluded.first_run, first_run), updated_at = excluded.updated_at`,
     crypto.randomUUID(),
     uid,
@@ -66,12 +69,12 @@ export async function saveTestCallResult(ctx: Ctx, input: Record<string, unknown
     android,
     appVer,
     ...perms,
-    st.ring_at,
-    delivered,
+    thaiMidnight(st.ring_at),
+    null,
     delivered === null ? null : Math.max(0, delivered - st.ring_at),
     rang,
     firstRun,
-    now,
+    day,
   );
   return { ok: true };
 }
@@ -89,19 +92,22 @@ export interface TestCallSummaryRow {
   avgLatencyMs: number | null;
 }
 
+/** เวลาเริ่มของช่วงเก็บ 90 วัน (เที่ยงคืนไทย) · สรุปแอดมินกับ cron ลบใช้เส้นเดียวกัน */
+export const testResultsSince = (now: number) => thaiMidnight(now) - TEST_RESULT_RETENTION_DAYS * 86_400_000;
+
 /** สรุปตามรุ่นเครื่อง + Android (90 วันล่าสุด) · แถวแรก = รวมทั้งหมด (model "*") */
 export async function testCallSummary(ctx: Ctx): Promise<TestCallSummaryRow[]> {
   await requireAppAdmin(ctx);
-  const since = ctx.now() - TEST_RESULT_RETENTION_DAYS * 86_400_000;
+  const since = testResultsSince(ctx.now());
   type Raw = { model: string; android: string; n: number; yes: number; ans: number; lat: number | null; notify: number; fullscreen: number; battery: number; ringtone: number };
   const cols = `count(*) AS n, coalesce(sum(rang = 1), 0) AS yes, coalesce(sum(rang IS NOT NULL), 0) AS ans, avg(latency_ms) AS lat,
     coalesce(sum(perm_notify = 0), 0) AS notify, coalesce(sum(perm_fullscreen = 0), 0) AS fullscreen,
     coalesce(sum(perm_battery = 0), 0) AS battery, coalesce(sum(perm_ringtone = 0), 0) AS ringtone`;
   const [total, rows] = await Promise.all([
-    all<Raw>(ctx.db, `SELECT '*' AS model, '*' AS android, ${cols} FROM test_call_results WHERE created_at > ?`, since),
+    all<Raw>(ctx.db, `SELECT '*' AS model, '*' AS android, ${cols} FROM test_call_results WHERE created_at >= ?`, since),
     all<Raw>(
       ctx.db,
-      `SELECT coalesce(model, '?') AS model, coalesce(android, '?') AS android, ${cols} FROM test_call_results WHERE created_at > ?
+      `SELECT coalesce(model, '?') AS model, coalesce(android, '?') AS android, ${cols} FROM test_call_results WHERE created_at >= ?
        GROUP BY 1, 2 ORDER BY n DESC, model LIMIT 200`,
       since,
     ),
@@ -124,5 +130,5 @@ export async function testCallSummary(ctx: Ctx): Promise<TestCallSummaryRow[]> {
 
 /** cron: เกิน 90 วัน = ลบ */
 export async function cleanupTestCallResults(ctx: Ctx) {
-  await run(ctx.db, "DELETE FROM test_call_results WHERE created_at < ?", ctx.now() - TEST_RESULT_RETENTION_DAYS * 86_400_000);
+  await run(ctx.db, "DELETE FROM test_call_results WHERE created_at < ?", testResultsSince(ctx.now()));
 }

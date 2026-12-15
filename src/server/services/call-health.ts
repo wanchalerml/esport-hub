@@ -12,13 +12,15 @@ import type { Env } from "../env";
 import { all, first, run } from "../db";
 import { deliver } from "./push";
 import { PERMS, type Perm } from "./test-call-results";
-import { mbCleanupBefore, mbWeekRange, mbWeeklyLine } from "../calls/mb-stats";
+import { mbCleanupBefore, mbWeekRange, mbWeeklyLine, thaiMidnight } from "../calls/mb-stats";
 
 export const CALL_HEALTH_LABEL = "call-health";
 export const ANDROID_HEALTH_LABEL = "android-health";
 export const HEALTH_MIN_TESTS = 5;
 export const HEALTH_MIN_PCT = 80;
 export const HEALTH_WINDOW_MS = 7 * 86_400_000;
+/** ต้นช่วงสถิติสายทดสอบ: เที่ยงคืนไทย 6 วันก่อนวันนี้ (= 7 วันไทยรวมวันนี้) */
+export const healthSince = (now: number) => thaiMidnight(now) - HEALTH_WINDOW_MS + 86_400_000;
 /** เรียกภายนอกได้ไม่เกินเท่านี้ต่อรอบ cron (GitHub + push แอดมิน) */
 export const CALL_HEALTH_BUDGET = 7;
 /** เริ่มตรวจหลังเวลานี้ (ชั่วโมง เวลาไทย) */
@@ -51,18 +53,19 @@ export function thClock(now: number) {
 }
 
 export async function modelStats(db: D1Database, now: number): Promise<ModelStat[]> {
-  const since = now - HEALTH_WINDOW_MS;
+  // #thai-midnight-stats: created_at = เที่ยงคืนไทย → 7 วันไทยรวมวันนี้ (วันนี้ + 6 วันก่อน) · เดิม now − 7×24 ชม.
+  const since = healthSince(now);
   const rows = await all<{ model: string; n: number; ans: number; yes: number; lat: number | null } & Record<Perm, number>>(
     db,
     `SELECT model, count(*) AS n, coalesce(sum(rang IS NOT NULL), 0) AS ans, coalesce(sum(rang = 1), 0) AS yes, avg(latency_ms) AS lat,
        coalesce(sum(perm_notify = 0), 0) AS notify, coalesce(sum(perm_fullscreen = 0), 0) AS fullscreen,
        coalesce(sum(perm_battery = 0), 0) AS battery, coalesce(sum(perm_ringtone = 0), 0) AS ringtone
-     FROM test_call_results WHERE created_at > ? AND model IS NOT NULL GROUP BY model ORDER BY n DESC LIMIT 200`,
+     FROM test_call_results WHERE created_at >= ? AND model IS NOT NULL GROUP BY model ORDER BY n DESC LIMIT 200`,
     since,
   );
   const vers = await all<{ model: string; android: string; n: number }>(
     db,
-    `SELECT model, coalesce(android, '?') AS android, count(*) AS n FROM test_call_results WHERE created_at > ? AND model IS NOT NULL GROUP BY 1, 2 ORDER BY n DESC`,
+    `SELECT model, coalesce(android, '?') AS android, count(*) AS n FROM test_call_results WHERE created_at >= ? AND model IS NOT NULL GROUP BY 1, 2 ORDER BY n DESC`,
     since,
   );
   return rows.map((r) => ({
@@ -196,12 +199,15 @@ export async function runCallHealth(ctx: Ctx, f: Fetch = fetch): Promise<HealthR
       if (issue) await mark(ctx.db, "issue", String(issue), now);
     }
     // #call-mb-health: MB/นาที สาย 1:1 (7 วัน) ต่อท้ายบรรทัดเดิม — ไม่เพิ่มคำขอ GitHub
-    const mb = await all<{ call_key: string; mb_min: number; mode: "normal" | "saver" | "saver3g"; video: 0 | 1 }>(
+    // #mb-week-arrows: ดึง 2 สัปดาห์ในคำสั่งเดียว แล้วแยกสัปดาห์นี้/สัปดาห์ก่อน (created_at = เที่ยงคืนไทย)
+    const [from, to] = mbWeekRange(now);
+    const mb2 = await all<{ call_key: string; mb_min: number; mode: "normal" | "saver" | "saver3g"; video: 0 | 1; created_at: number }>(
       ctx.db,
-      "SELECT call_key, mb_min, mode, video FROM call_mb_stats WHERE created_at >= ? AND created_at < ? LIMIT 20000",
-      ...mbWeekRange(now),
+      "SELECT call_key, mb_min, mode, video, created_at FROM call_mb_stats WHERE created_at >= ? AND created_at < ? LIMIT 40000",
+      from - 7 * 86_400_000,
+      to,
     ).catch(() => []);
-    const line = `${weeklyLine(stats, clock.week)} | ${mbWeeklyLine(mb)}`; // บรรทัดเดียวเหมือนเดิม
+    const line = `${weeklyLine(stats, clock.week)} | ${mbWeeklyLine(mb2.filter((r) => r.created_at >= from), mb2.filter((r) => r.created_at < from))}`; // บรรทัดเดียวเหมือนเดิม
     if (issue) await call("POST", `/issues/${issue}/comments`, { body: line });
     rep.weekly = line;
     await mark(ctx.db, "weekly", clock.week, now);

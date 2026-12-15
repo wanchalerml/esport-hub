@@ -99,6 +99,25 @@ describe("#call-health", () => {
     expect(calls.filter((c) => c.method === "POST" && c.path === "/issues")).toHaveLength(0);
   });
 
+  it("#mb-week-arrows: บรรทัด MB จันทร์มี ▲▼ ค่ากลางเทียบสัปดาห์ก่อน (created_at เที่ยงคืนไทย)", async () => {
+    const u = await mkUser();
+    await results(u, "Google Pixel 8", "15", [1, 1, 1, 1, 1], MON - 2 * DAY, "1, 1, 1, 1", 1000);
+    const mid = (t: number) => Math.floor((t + 7 * 3600_000) / DAY) * DAY - 7 * 3600_000;
+    const ins = (key: string, side: string, mb: number, mode: string, at: number) =>
+      env.DB.prepare("INSERT INTO call_mb_stats (call_key, side, day, dur_s, mb_min, mode, net, route, video, created_at) VALUES (?, ?, '2026-12-10', 120, ?, ?, 'wifi', 'p2p', 1, ?)").bind(key, side, mb, mode, mid(at)).run();
+    await ins("aaaaaaaaaaa1", "caller", 6, "normal", MON - 2 * DAY); // สัปดาห์นี้
+    await ins("aaaaaaaaaaa2", "caller", 2, "saver", MON - 3 * DAY);
+    await ins("bbbbbbbbbbb1", "caller", 5, "normal", MON - 9 * DAY); // สัปดาห์ก่อน
+    await ins("bbbbbbbbbbb2", "caller", 2.5, "saver", MON - 10 * DAY);
+    await ins("ccccccccccc1", "caller", 9, "normal", MON - 20 * DAY); // เก่ากว่า 2 สัปดาห์ ไม่นับ
+    const r = await H.runCallHealth(ctxAt(MON));
+    expect(r.weekly).toContain("MB สาย 1:1 2 สาย");
+    expect(r.weekly).toContain("วิดีโอปกติ 6/6 (1) ▲1");
+    expect(r.weekly).toContain("วิดีโอประหยัด 2/2 (1) ▼0.5");
+    expect(r.weekly).not.toContain("\n");
+    await env.DB.prepare("DELETE FROM call_mb_stats").run(); // ไม่ให้ค้างไปข้ออื่น
+  });
+
   it("เช้าวันจันทร์: คอมเมนต์ 1 บรรทัดใน #android-health (หา issue จากป้ายครั้งเดียว แล้วจำเลข) · สัปดาห์เดียวกันไม่ซ้ำ", async () => {
     const u = await mkUser();
     await results(u, "Samsung SM-A546E", "14", [1, 1, 0, 0], MON - 2 * DAY, "1, 0, 0, 1", 4000);
