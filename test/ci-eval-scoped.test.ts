@@ -48,7 +48,7 @@ describe("workflow AI eval", () => {
     expect(wf).not.toMatch(/^\s*schedule:/m);
   });
   it("เพดาน $0.38/รอบ · เดือน $5 · คอมเมนต์ $ ใน PR · ไม่ echo คีย์", () => {
-    expect(wf).toContain("0.38-h-0.04");
+    expect(wf).toContain("0.38-u(\"out/haiku.json\")-u(\"out/haiku-before.json\")-0.04");
     expect(wf).toContain("+ 0.38 > 5");
     expect(wf).toContain("/issues/${{ github.event.pull_request.number }}/comments");
     expect(wf).not.toMatch(/echo[^\n]*ANTHROPIC_API_KEY/);

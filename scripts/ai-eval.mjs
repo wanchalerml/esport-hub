@@ -6,14 +6,18 @@
  * exit 1 เมื่อผ่านต่ำกว่า EVAL_MIN_PASS (จับคำตอบแย่ลง) · ผลสรุป markdown ลง $GITHUB_STEP_SUMMARY ถ้ามี
  */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 // import แบบ namespace: สคริปต์เดียวกันรันกับ brain.ts ของ main ได้ด้วย (ไม่มี BRAIN_PRICES/พารามิเตอร์ model) → ใช้เทียบ "ก่อน/หลังแก้" ด้วยตัวจับเวลา/ตัวคิดเงินเดียวกัน
-const B = await import("../src/server/ai/brain.ts");
+// #voice-prompt-fix: EVAL_BRAIN=<ไฟล์ brain.ts ของ main> = รัน "ก่อนแก้" ด้วยชุดข้อ/persona/ตัวตรวจเดียวกัน (brain.ts ไม่มี import ภายนอก)
+const B = await import(process.env.EVAL_BRAIN ? pathToFileURL(resolve(process.env.EVAL_BRAIN)).href : "../src/server/ai/brain.ts");
 const { BRAIN_MODEL, buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, streamBrain } = B;
 const BRAIN_PRICES = B.BRAIN_PRICES ?? { [BRAIN_MODEL]: true };
 import { CASES } from "../eval/cases.ts";
 import { LAO_VOICE, PAIRS } from "../eval/pairs.ts";
 import { checkReply } from "../eval/check.ts";
+// #voice-prompt-fix ไอเดีย 1: persona แบบ prod (fixture · ไม่อ่าน D1) · กิ่งเก่าที่ไม่มีไฟล์ = DEFAULT_PERSONA
+const persona = await import("../eval/persona.ts").then((m) => m.PROD_PERSONA_FIXTURE).catch(() => DEFAULT_PERSONA);
 
 const key = process.env.ANTHROPIC_API_KEY;
 if (!key) {
@@ -37,7 +41,7 @@ let totalMs = 0;
 let answered = 0;
 const usage = emptyUsage();
 async function runOne(c) {
-  const { body } = buildRequest({ persona: DEFAULT_PERSONA, lang: c.lang, history: [], kb: c.kb ?? [], question: c.q, userHash: "ai-eval", search: { available: false, teen: true }, voice: c.voice === true, model });
+  const { body } = buildRequest({ persona, lang: c.lang, history: [], kb: c.kb ?? [], question: c.q, userHash: "ai-eval", search: { available: false, teen: true }, voice: c.voice === true, model });
   for (let attempt = 0; ; attempt++) {
     try {
       const t0 = Date.now();
@@ -84,7 +88,7 @@ for (const r of results.filter((x) => !x.ok)) console.log(`\n--- ${r.id}\n${r.te
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md}\n`);
 const out = process.env.EVAL_OUT ?? "eval/out/report.json";
 mkdirSync(dirname(out), { recursive: true });
-writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), model, avgMs, usdPer1000: per1000, pass, total: results.length, usd, usage, results }, null, 2));
+writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), model, brain: process.env.EVAL_BRAIN ? "before" : "after", persona: persona === DEFAULT_PERSONA ? "default" : "prod-fixture", avgMs, usdPer1000: per1000, pass, total: results.length, usd, usage, results }, null, 2));
 if (rate < minPass) {
   console.error(`ai-eval: ผ่าน ${(rate * 100).toFixed(0)}% ต่ำกว่าเกณฑ์ ${(minPass * 100).toFixed(0)}%`);
   process.exit(1);
