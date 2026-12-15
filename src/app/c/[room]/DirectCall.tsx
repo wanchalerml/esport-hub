@@ -15,6 +15,12 @@ import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { attachOutput, startOutput } from "@/lib/audio-output";
 import {
+  callSummary,
+  createIdleGuard,
+  IDLE_AFTER_MS,
+  IDLE_FPS,
+  motionScore,
+  TALK_LEVEL,
   AUDIO_KBPS,
   AUDIO_SAVER_KBPS,
   audioConstraints,
@@ -180,6 +186,32 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const hiddenNow = useRef(false);
   const startedAt = useRef(0);
   const [rateMb, setRateMb] = useState<number | null>(null);
+  /** #call-data-saver-2: ภาพนิ่ง+เงียบนาน → 5fps · สรุปท้ายสาย */
+  const idleRef = useRef(false);
+  const [idle, setIdle] = useState(false);
+  const hadVideo = useRef(false);
+  const lastFrame = useRef<Uint8Array | null>(null);
+  const frameCanvas = useRef<HTMLCanvasElement | null>(null);
+  const [summary, setSummary] = useState<{ mb: number; saverMb: number | null; saving: boolean } | null>(null);
+  /** ภาพย่อ 32×18 สีเทาจากกล้องตัวเอง (ในเครื่อง ไม่ส่งไปไหน) → ความต่างจากรอบก่อน · ไม่มีภาพ = null */
+  const sampleMotion = (): number | null => {
+    const forced = (window as unknown as { __motion?: number }).__motion; // E2E: กล้องปลอมขยับตลอด
+    if (typeof forced === "number") return forced;
+    const v = localVideo.current;
+    if (!v || v.readyState < 2 || !v.videoWidth) return null;
+    const c = (frameCanvas.current ??= document.createElement("canvas"));
+    c.width = 32;
+    c.height = 18;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    if (!g) return null;
+    g.drawImage(v, 0, 0, 32, 18);
+    const px = g.getImageData(0, 0, 32, 18).data;
+    const gray = new Uint8Array(32 * 18);
+    for (let i = 0; i < gray.length; i++) gray[i] = (px[i * 4] * 3 + px[i * 4 + 1] * 6 + px[i * 4 + 2]) / 10;
+    const m = motionScore(lastFrame.current, gray);
+    lastFrame.current = gray;
+    return m;
+  };
   const peerViewing = useRef(true);
   const lastCaps = useRef("");
   const relayOnly = useRef(false);
@@ -196,7 +228,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const caps = videoCaps({ relay: relayNow || relayOnly.current || !!(window as unknown as { __force360?: boolean }).__force360, saver: saver.current, codec }); // __force360 = E2E เทียบที่คุณภาพเท่ากัน
     const viewing = peerViewing.current;
     const hidden = hiddenNow.current;
-    const key = `${screen}|${caps.height}|${caps.maxBitrate}|${caps.frameRate}|${viewing}|${paused}|${hidden}`;
+    const still = idleRef.current && !screen;
+    const key = `${screen}|${caps.height}|${caps.maxBitrate}|${caps.frameRate}|${viewing}|${paused}|${hidden}|${still}`;
     if (key === lastCaps.current) return;
     lastCaps.current = key;
     if (!screen) await sender.track.applyConstraints({ width: { ideal: caps.width }, height: { ideal: caps.height }, frameRate: { max: caps.frameRate } }).catch(() => {});
@@ -205,7 +238,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     await tuneSender(sender, {
       screen,
       maxBitrate: !viewing ? 100_000 : screen ? SCREEN_CAPS.maxBitrate : caps.maxBitrate,
-      maxFramerate: screen ? SCREEN_CAPS.frameRate : caps.frameRate,
+      maxFramerate: screen ? SCREEN_CAPS.frameRate : still ? Math.min(IDLE_FPS, caps.frameRate) : caps.frameRate,
       scaleDown: screen ? undefined : !viewing ? 4 : scaleFor(h, caps.height),
       active: videoActive({ paused, hidden, screen }),
     });
@@ -228,6 +261,12 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
 
   const cleanup = useCallback(
     async (msg?: string) => {
+      // สรุปท้ายสาย (getStats ในเครื่อง) — ก่อนล้างตัวนับ
+      if (pc.current && startedAt.current) {
+        const st = await readStats(pc.current).catch(() => null);
+        const sum = st && callSummary({ bytes: st.received + st.sent, ms: Date.now() - startedAt.current, video: hadVideo.current, saving: saver.current !== "off" });
+        setSummary(sum ? { ...sum, saving: saver.current !== "off" } : null);
+      }
       stopRinging();
       if (ringTimer.current) clearTimeout(ringTimer.current);
       ringTimer.current = null;
@@ -240,6 +279,10 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       setVideoPaused(false);
       startedAt.current = 0;
       setRateMb(null);
+      idleRef.current = false;
+      setIdle(false);
+      hadVideo.current = false;
+      lastFrame.current = null;
       hiddenNow.current = false;
       lastCaps.current = "";
       peerViewing.current = true;
@@ -287,6 +330,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     // ผู้โทรเรียกตอนยังไม่มีจอสาย (phase idle) → <video> เล็กยังไม่ mount · ผูกซ้ำใน ref ตอน mount (bindLocal)
     bindLocal(localVideo.current);
     setCamOn(!!withVideo);
+    if (withVideo) hadVideo.current = true;
     if (withVideo) void countCams();
     // เสียงออก: โทรเสียง = ลำโพงหู · วิดีโอ = ลำโพง (เครื่องที่สลับได้) — หลังได้สิทธิ์ไมค์ ชื่ออุปกรณ์จึงอ่านได้
     await startOutput(withVideo).catch(() => {});
@@ -316,6 +360,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     p.ontrack = (e) => {
       if (e.track.kind === "video") {
         setRemoteVideoOn(true);
+        hadVideo.current = true;
         setRemoteMuted(e.track.muted);
         e.track.onended = () => setRemoteVideoOn(false);
         e.track.onmute = () => setRemoteMuted(true);
@@ -333,6 +378,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         if (!qTimer.current) {
           const measure = createLinkMeter();
           const guard = createVideoGuard();
+          const idleGuard = createIdleGuard((window as unknown as { __idleAfterMs?: number }).__idleAfterMs ?? IDLE_AFTER_MS);
           qTimer.current = setInterval(() => {
             void measure(p).then((st) => {
               if (!st) return;
@@ -340,6 +386,14 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
               const paused = guard(st.quality);
               setVideoPaused(paused);
               lastLink.current = { relay: st.relay, paused, codec: st.videoCodec };
+              // ภาพนิ่ง + ไม่มีใครพูดนาน → 5fps · ขยับ/พูด = คืนทันที (แชร์จอไม่นับ)
+              const cam = p.getSenders().find((x) => x.track?.kind === "video")?.track;
+              const motion = cam && !shareTracks.current.includes(cam) ? sampleMotion() : null;
+              const nowIdle = idleGuard({ motion, talking: ((window as unknown as { __talkLevel?: number }).__talkLevel ?? st.talkLevel) > TALK_LEVEL, now: Date.now() });
+              if (nowIdle !== idleRef.current) {
+                idleRef.current = nowIdle;
+                setIdle(nowIdle);
+              }
               if (!qualityOff()) void applyVideo(st.relay, paused, st.videoCodec);
               (window as unknown as { __callStats?: unknown[] }).__callStats?.push(st); // E2E อ่านตัวเลข
             });
@@ -420,6 +474,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         callId.current = m.callId;
         setVideo(m.video);
         setNote(null);
+        setSummary(null);
         setPhase("incoming");
         // กดรับจากจอสายเข้าหน้าอื่นมาแล้ว (?answer=) = รับเลย ไม่ต้องกดซ้ำ
         const want = new URLSearchParams(location.search).get("answer");
@@ -482,6 +537,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       void (async () => {
         try {
           setNote(null);
+          setSummary(null);
           setVideo(withVideo);
           await getMedia(withVideo);
           callId.current = crypto.randomUUID();
@@ -591,6 +647,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     bindLocal(localVideo.current);
     setVideo(true);
     setCamOn(true);
+    hadVideo.current = true;
     void countCams();
     const p = pc.current;
     if (!p) return; // ยังไม่ต่อสาย: makePc จะใส่ track ให้เอง
@@ -673,7 +730,39 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
 
   const showRemote = (video || remoteVideoOn) && phase === "active" && !remoteCamOff && !remoteMuted;
 
-  if (phase === "idle") return note ? <p className="help" style={{ margin: "4px 16px" }} onClick={() => setNote(null)}>{note}</p> : null;
+  if (phase === "idle")
+    return note || summary ? (
+      <>
+        {note && <p className="help" style={{ margin: "4px 16px" }} onClick={() => setNote(null)}>{note}</p>}
+        {summary && (
+          // #call-data-saver-2: สรุปท้ายสาย (คำนวณในเครื่อง) · ผู้ใช้เลือกเปิดประหยัดเอง
+          <p className="help call-summary" role="status" data-testid="call-summary">
+            <span>
+              {(summary.saving ? u.callSummaryOn : u.callSummaryUsed).replace("{mb}", String(summary.mb))}
+              {summary.saverMb !== null && u.callSummarySaver.replace("{mb}", String(summary.saverMb))}
+            </span>
+            {summary.saverMb !== null && (
+              <button
+                type="button"
+                className="call-saver"
+                data-testid="call-summary-enable"
+                onClick={() => {
+                  setSaverPref("on");
+                  setSummary(null);
+                  setNote(u.callSummaryEnabled);
+                }}
+              >
+                <Icon name="leaf" size={16} />
+                {u.callSummaryEnable}
+              </button>
+            )}
+            <button type="button" className="call-summary-x" aria-label={u.close} title={u.close} onClick={() => setSummary(null)}>
+              <Icon name="x" size={16} />
+            </button>
+          </p>
+        )}
+      </>
+    ) : null;
 
   return (
     <div className="call-overlay" role="dialog" aria-label={u.callVideo}>
@@ -751,6 +840,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
             </span>
           )}
           {phase === "active" && saving && statusFull && <span className="help"> · {u.dataSaverOnNote}</span>}
+          {phase === "active" && idle && statusFull && <span className="help" data-testid="call-idle"> · {u.idleFpsNote}</span>}
           {phase === "active" && statusFull && relay && relayMb > 0 && (
             <span className="help" data-testid="call-relay-saving"> · {(saving ? u.relaySaved : u.relaySaveHint).replace("{mb}", String(relayMb))}</span>
           )}

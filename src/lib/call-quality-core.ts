@@ -135,3 +135,57 @@ export function createVideoGuard() {
     return paused;
   };
 }
+
+// ───── #call-data-saver-2 (คำนวณในเครื่องทั้งหมด) ─────
+
+/** ภาพนิ่ง + ไม่มีใครพูด ต่อเนื่องนานเท่านี้ → ลดเหลือ 5fps */
+export const IDLE_AFTER_MS = 20_000;
+export const IDLE_FPS = 5;
+/** ต่างกันเฉลี่ยต่อพิกเซล (0–255) ต่ำกว่านี้ = ภาพนิ่ง (กล้องจริงมี noise ~1–3) */
+export const MOTION_STILL = 4;
+/** ระดับเสียง (getStats audioLevel 0–1) สูงกว่านี้ = มีคนพูด */
+export const TALK_LEVEL = 0.02;
+
+/** ความต่างเฉลี่ยของภาพย่อ 2 เฟรม (ค่าเทา/RGBA ขนาดเท่ากัน) · ไม่มีเฟรมก่อน = ถือว่าขยับ */
+export function motionScore(prev: ArrayLike<number> | null, cur: ArrayLike<number>): number {
+  if (!prev || prev.length !== cur.length || !cur.length) return 255;
+  let sum = 0;
+  for (let i = 0; i < cur.length; i++) sum += Math.abs(cur[i] - prev[i]);
+  return sum / cur.length;
+}
+
+/**
+ * ภาพนิ่ง+เงียบ → idle (5fps) · ขยับหรือพูดเมื่อไร = กลับทันที
+ * motion = null (วัดไม่ได้ เช่นยังไม่มีภาพ) = ไม่ลด
+ */
+export function createIdleGuard(afterMs = IDLE_AFTER_MS) {
+  let since: number | null = null;
+  return (s: { motion: number | null; talking: boolean; now: number }): boolean => {
+    const quiet = s.motion !== null && s.motion < MOTION_STILL && !s.talking;
+    if (!quiet) {
+      since = null;
+      return false;
+    }
+    if (since === null) since = s.now;
+    return s.now - since >= afterMs;
+  };
+}
+
+/** เพดาน MB/นาที (ส่ง+รับ) ถ้าเปิดประหยัด */
+export function saverCapMbMin(video: boolean): number {
+  const kbps = (video ? videoCaps({ relay: false, saver: "saver" }).maxBitrate / 1000 : 0) + AUDIO_SAVER_KBPS;
+  return Math.round(((kbps * 2 * 60) / 8 / 1000) * 100) / 100;
+}
+
+/**
+ * สรุปท้ายสาย: "สายนี้ใช้ X MB · เปิดประหยัดจะเหลือ ~Y MB"
+ * - สั้นกว่า 30 วิ / ใช้ไม่ถึง 0.5 MB = ไม่โชว์
+ * - เปิดประหยัดอยู่แล้ว = บอกแค่ X · ประหยัดได้ไม่ถึง 20% = ไม่ชวน
+ */
+export function callSummary(o: { bytes: number; ms: number; video: boolean; saving: boolean }): { mb: number; saverMb: number | null } | null {
+  const mb = Math.round((o.bytes / 1e6) * 10) / 10;
+  if (o.ms < 30_000 || mb < 0.5) return null;
+  if (o.saving) return { mb, saverMb: null };
+  const est = Math.round(saverCapMbMin(o.video) * (o.ms / 60_000) * 10) / 10;
+  return { mb, saverMb: est < mb * 0.8 ? Math.max(0.1, est) : null };
+}

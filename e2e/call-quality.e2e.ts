@@ -25,9 +25,10 @@ test.afterAll(async () => {
   if (Object.keys(nums).length) writeFileSync("docs/review/call-quality.json", JSON.stringify(nums, null, 2) + "\n");
 });
 
-async function open(who: "qa" | "qb", off: boolean) {
+async function open(who: "qa" | "qb", off: boolean, extra: Record<string, unknown> = {}) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/${who}.json`, permissions: ["camera", "microphone"] });
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  await ctx.addInitScript((x) => Object.assign(window, x), extra);
   await ctx.addInitScript((off) => {
     const w = window as unknown as { __callStats: unknown[]; __qualityMs: number; __callQualityOff: boolean; __weak: boolean; __lost: number };
     w.__callStats = [];
@@ -60,9 +61,9 @@ async function open(who: "qa" | "qb", off: boolean) {
   return { ctx, page };
 }
 
-async function videoCall(off: boolean) {
-  const callee = await open("qb", off);
-  const caller = await open("qa", off);
+async function videoCall(off: boolean, extra: Record<string, unknown> = {}) {
+  const callee = await open("qb", off, extra);
+  const caller = await open("qa", off, extra);
   await caller.page.getByRole("button", { name: "วิดีโอคอล" }).first().click();
   await callee.page.locator(".call-overlay .call-btn.ok").click();
   for (const p of [caller.page, callee.page]) await expect(p.locator(".call-overlay .call-status")).toContainText("เชื่อมต่อแล้ว", { timeout: 20_000 });
@@ -268,6 +269,47 @@ test("#call-data-saver: วิดีโอ 60 วิ ปกติ vs ประ�
   await expect(caller.page.locator('[data-testid="call-saver"]')).toHaveAttribute("data-level", "off");
   expect(await caller.page.evaluate(() => localStorage.getItem("call-saver"))).toBe("off");
   await caller.page.locator(".call-btn.end").click();
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+test("#call-data-saver-2: ภาพนิ่ง+เงียบนาน → 5fps · ขยับ = คืนทันที · วางสายแล้วมีสรุป MB", async () => {
+  test.setTimeout(120_000);
+  const { caller, callee } = await videoCall(false, { __idleAfterMs: 3000 });
+  const t0 = Date.now();
+  await expect.poll(async () => (await sendParams(caller.page)).find((s) => s.kind === "video")?.fps, { timeout: 10_000 }).toBe(24);
+  // กล้องปลอมขยับ/มีเสียงบี๊บตลอด → บังคับค่าที่วัด: ภาพนิ่ง + เงียบ
+  await caller.page.evaluate(() => Object.assign(window, { __motion: 0, __talkLevel: 0 }));
+  await expect.poll(async () => (await sendParams(caller.page)).find((s) => s.kind === "video")?.fps, { timeout: 10_000 }).toBe(5);
+  await caller.page.locator(".call-status-line").click();
+  await expect(caller.page.locator('[data-testid="call-idle"]')).toBeVisible();
+  await caller.page.screenshot({ path: `${SHOTS}/idle-5fps-384.png` });
+  await caller.page.locator(".call-status-line").click();
+  // ขยับ → คืนทันที
+  await caller.page.evaluate(() => Object.assign(window, { __motion: 40 }));
+  await expect.poll(async () => (await sendParams(caller.page)).find((s) => s.kind === "video")?.fps, { timeout: 4000 }).toBe(24);
+  await expect(caller.page.locator('[data-testid="call-idle"]')).toHaveCount(0);
+  // พูด → ก็คืนเหมือนกัน (เริ่มนับใหม่)
+  await caller.page.evaluate(() => Object.assign(window, { __motion: 0, __talkLevel: 0 }));
+  await expect.poll(async () => (await sendParams(caller.page)).find((s) => s.kind === "video")?.fps, { timeout: 10_000 }).toBe(5);
+  await caller.page.evaluate(() => Object.assign(window, { __talkLevel: 0.3 }));
+  await expect.poll(async () => (await sendParams(caller.page)).find((s) => s.kind === "video")?.fps, { timeout: 4000 }).toBe(24);
+  // ให้สายยาวพอ (≥ 30 วิ) แล้ววาง → สรุปท้ายสาย
+  await caller.page.waitForTimeout(Math.max(0, 35_000 - (Date.now() - t0)));
+  await caller.page.locator(".call-btn.end").click();
+  const sum = caller.page.locator('[data-testid="call-summary"]');
+  await expect(sum).toBeVisible();
+  await expect(sum).toContainText("สายนี้ใช้");
+  await expect(sum).toContainText("MB");
+  nums.call_summary_text = await sum.innerText();
+  await caller.page.screenshot({ path: `${SHOTS}/summary-384.png` });
+  expect(await caller.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const enable = caller.page.locator('[data-testid="call-summary-enable"]');
+  if (await enable.count()) {
+    await enable.click();
+    expect(await caller.page.evaluate(() => localStorage.getItem("call-saver"))).toBe("on");
+    await expect(sum).toHaveCount(0);
+  }
   await caller.ctx.close();
   await callee.ctx.close();
 });
