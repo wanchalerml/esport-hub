@@ -9,6 +9,8 @@ import { ACCOUNT_DELETION_TEXT } from "../src/legal/account-deletion";
 import { isArenaApp } from "../src/lib/arena-app";
 import smoke from "../scripts/smoke-production.sh?raw";
 import deployWf from "../.github/workflows/deploy-production.yml?raw";
+import ciWf from "../.github/workflows/ci.yml?raw";
+import migrateSh from "../scripts/d1-migrate.sh?raw";
 
 describe("#play-account-pages", () => {
   it("isArenaApp: ArenaApp/1 เท่านั้น", () => {
@@ -31,9 +33,14 @@ describe("#play-account-pages", () => {
   });
 
   it("deploy-production: migration ลง Summary + ตรวจ d1_migrations ล่าสุด", () => {
-    const w = deployWf;
-    expect(w).toContain("### D1 migrations");
-    expect(w).toContain("SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1");
+    // #deploy-mig-assert-fix: ย้ายไป scripts/d1-migrate.sh (เทสต์ด้วย wrangler ปลอมใน scripts/d1-migrate.test.sh · CI job check)
+    expect(deployWf).toContain("run: bash scripts/d1-migrate.sh");
+    expect(migrateSh).toContain("### D1 migrations");
+    expect(migrateSh).toContain("SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1");
+    expect(migrateSh).toContain("No migrations to apply");
+    // grep หาชื่อที่ apply ต้องไม่ทำให้สคริปต์ล้มเมื่อไม่มี migration ใหม่
+    expect(migrateSh).toMatch(/applied=\$\(grep[^\n]*\|\| true\)/);
+    expect(ciWf).toContain("bash scripts/d1-migrate.test.sh");
   });
 });
 
