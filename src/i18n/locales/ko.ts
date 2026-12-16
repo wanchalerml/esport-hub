@@ -379,6 +379,7 @@ export const u: UI = {
   reviewerLoginDenied: "이메일 또는 비밀번호가 올바르지 않습니다",
   reviewerLoginRate: "시도가 너무 많습니다. 15분 후 다시 시도하세요",
   adminReviewer: {"open": "Google Play 심사 계정", "title": "Google Play 심사 계정", "help": "Play 심사자용 비밀번호 생성 (페이지 /chat/login/review) · 한 번만 표시 · 새로 만들면 이전 비밀번호는 즉시 무효", "emails": "심사자 이메일", "on": "켜짐", "off": "꺼짐", "setAt": "마지막 설정", "kill": "Worker 변수 REVIEWER_LOGIN=off 로 꺼짐", "rotate": "새 비밀번호 생성 (켜기)", "rotateConfirm": "새 비밀번호를 만들까요? 이전 비밀번호는 즉시 무효가 됩니다", "once": "한 번만 표시됩니다. Play Console 비밀번호 칸에 붙여넣은 뒤 이 페이지를 닫으세요", "copy": "복사", "copied": "복사됨", "disable": "심사자 로그인 끄기", "disableConfirm": "지금 심사자 로그인을 끌까요?", "failed": "실패했습니다. 다시 시도하세요"},
+  reviewerBanner: "Google Play 심사 계정",
   // ───── #esport-friends ─────
   noMatches: "결과 없음",
   navChats: "채팅",

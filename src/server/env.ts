@@ -137,6 +137,8 @@ export interface Env {
   PREVIEW_LOGIN_SECRET?: string;
   /** #reviewer-login: "off" = สวิตช์ฉุกเฉินปิดล็อกอินผู้ตรวจ (Worker var) · ปกติเปิด/ปิดที่ /admin/reviewer (มีรหัส = เปิด) */
   REVIEWER_LOGIN?: string;
+  /** #reviewer-contract-v2: "on" = หลังล็อกอินผู้ตรวจ ออก code v1r ให้ shell สร้างเซสชัน shell (เปิดหลัง arena-superapp ทำ /_shell/sso/reviewer แล้ว · ไม่ตั้ง = แชทอย่างเดียว) */
+  REVIEWER_SHELL_SSO?: string;
   /** #reviewer-login: ทับอีเมลผู้ตรวจตายตัว (คั่นด้วย comma · Worker var) · ไม่ตั้ง = play-review@ / play-review-2@aaiixz.com */
   REVIEWER_EMAILS?: string;
   /** "production" = ปิดของทดสอบทั้งหมด (preview-login) แม้ใส่ secret ผิดที่ · ตั้งใน wrangler env.production */

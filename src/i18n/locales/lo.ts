@@ -379,6 +379,7 @@ export const u: UI = {
   reviewerLoginDenied: "ອີເມວ ຫຼື ລະຫັດຜ່ານບໍ່ຖືກຕ້ອງ",
   reviewerLoginRate: "ລອງຫຼາຍເກີນໄປ ລໍຖ້າ 15 ນາທີແລ້ວລອງໃໝ່",
   adminReviewer: {"open": "ບັນຊີຜູ້ກວດ Google Play", "title": "ບັນຊີຜູ້ກວດ Google Play", "help": "ສຸ່ມລະຫັດຜ່ານໃຫ້ຜູ້ກວດ Play (ໜ້າ /chat/login/review) · ສະແດງເທື່ອດຽວ · ສຸ່ມໃໝ່ = ລະຫັດເກົ່າໃຊ້ບໍ່ໄດ້ທັນທີ", "emails": "ອີເມວຜູ້ກວດ", "on": "ເປີດຢູ່", "off": "ປິດຢູ່", "setAt": "ຕັ້ງລະຫັດລ່າສຸດ", "kill": "ຖືກປິດດ້ວຍ Worker var REVIEWER_LOGIN=off", "rotate": "ສຸ່ມລະຫັດໃໝ່ (ເປີດໃຊ້)", "rotateConfirm": "ສຸ່ມລະຫັດໃໝ່? ລະຫັດເກົ່າຈະໃຊ້ບໍ່ໄດ້ທັນທີ", "once": "ສະແດງເທື່ອດຽວ ສຳເນົາໄປວາງຊ່ອງລະຫັດຜ່ານໃນ Play Console ແລ້ວປິດໜ້ານີ້", "copy": "ສຳເນົາ", "copied": "ສຳເນົາແລ້ວ", "disable": "ປິດການເຂົ້າສູ່ລະບົບຜູ້ກວດ", "disableConfirm": "ປິດການເຂົ້າສູ່ລະບົບຜູ້ກວດດຽວນີ້?", "failed": "ບໍ່ສຳເລັດ ລອງໃໝ່"},
+  reviewerBanner: "ບັນຊີຜູ້ກວດ Google Play",
   // ───── #esport-friends ─────
   noMatches: "ບໍ່ພົບ",
   navChats: "ແຊັດ",

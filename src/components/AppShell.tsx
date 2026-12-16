@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { getDict } from "@/i18n/server";
+import { REVIEWER_FLAG_COOKIE } from "@/server/auth/reviewer-emails";
 import { L } from "./L";
 import { InstallIcon } from "./Install";
 import { LangSwitch } from "./LangSwitch";
@@ -34,6 +36,8 @@ export async function AppShell({
 }) {
   const { locale, t, u } = await getDict();
   void isAdmin;
+  // #reviewer-banner: แถบบางบอกว่าเป็นบัญชีผู้ตรวจ Google Play (ธงจาก cookie ตอนล็อกอินผู้ตรวจ · แสดงผลอย่างเดียว ไม่ใช่สิทธิ์)
+  const reviewer = (await cookies()).get(REVIEWER_FLAG_COOKIE)?.value === "1";
   return (
     <div className="app">
       <header className={back ? "app-top has-back" : "app-top"}>
@@ -51,6 +55,7 @@ export async function AppShell({
         <InstallIcon u={u} />
         <LangSwitch locale={locale} label={t.language} />
       </header>
+      {reviewer && <div className="reviewer-banner" role="note" data-testid="reviewer-banner">{u.reviewerBanner}</div>}
       {/* โหมด Super Apps: แถบล่างเป็นของ shell → แชท · เพื่อน · ตั้งค่า ย้ายมาเป็นแท็บบน (เว็บปกติซ่อนไว้ ใช้แถบล่างเดิม) */}
       {!back && isTop(tab) && <TopTabs u={u} tab={tab} />}
       {split ? (

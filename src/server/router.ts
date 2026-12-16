@@ -9,6 +9,8 @@ import { consumeEmailToken, requestEmailLink } from "./auth/email";
 import { fromAcceptLanguage } from "@/i18n/dict";
 import { createSession, destroySession } from "./auth/session";
 import { previewLogin, previewLoginEnabled } from "./auth/preview-login";
+import { REVIEWER_FLAG_COOKIE, REVIEWER_SESSION_TTL_MS, clearReviewerFlagCookie, reviewerFlagCookie } from "./auth/reviewer-emails";
+import { issueReviewerCode } from "./auth/sso-reviewer";
 import { disableReviewerLogin, reviewerAdminStatus, reviewerLogin, reviewerLoginEnabled, rotateReviewerPassword } from "./auth/reviewer-login";
 import { exportTraffic, recordSessionEnd, recordSessionStart, syncSuperAdmin } from "./safety/traffic";
 import type { SafetyLang } from "./safety/filter";
@@ -128,14 +130,17 @@ function redirect(location: string, cookies: string[] = []) {
   return new Response(null, { status: 302, headers: h });
 }
 
-async function afterLogin(ctx: Ctx, userId: string, next: string, req: Request) {
-  const s = await createSession(ctx, userId);
+async function afterLogin(ctx: Ctx, userId: string, next: string, req: Request, opts: { reviewer?: boolean } = {}) {
+  const s = await createSession(ctx, userId, opts.reviewer ? REVIEWER_SESSION_TTL_MS : undefined); // ผู้ตรวจ Play = เซสชัน 1 วัน (#reviewer-contract-v2)
   await recordSessionStart(ctx, s.token, userId, req);
   await syncSuperAdmin(ctx, userId);
   const me = await getMyProfile({ ...ctx, userId });
   // ภาษาที่บันทึกในโปรไฟล์ → cookie lang (อุปกรณ์ใหม่ได้ภาษาเดิม)
   const cookies = sessionCookies(s.token, s.csrf, s.expires);
   if (me.locale) cookies.push(langCookie(me.locale, new URL(req.url).origin === shellOrigin(ctx.env)));
+  // แถบ "บัญชีผู้ตรวจ" (#reviewer-banner): ตั้งเมื่อเป็นผู้ตรวจ · ล้างเมื่อคนอื่นล็อกอินต่อบนเครื่องเดียวกัน
+  if (opts.reviewer) cookies.push(reviewerFlagCookie());
+  else if (cookieValue(req, REVIEWER_FLAG_COOKIE)) cookies.push(clearReviewerFlagCookie());
   return redirect(me.onboarded_at ? next : `/onboarding?next=${encodeURIComponent(next)}`, cookies);
 }
 
@@ -226,13 +231,23 @@ on("GET", "/api/auth/reviewer-login", async (st) => {
   if (!(await reviewerLoginEnabled(st.ctx))) throw notFound();
   return json({ enabled: true });
 });
-on("POST", "/api/auth/reviewer-login", async (st, req) => {
+on("POST", "/api/auth/reviewer-login", async (st, req, _p, env) => {
   const b = await body<{ email?: string; password?: string }>(req);
   const userId = await reviewerLogin(st.ctx, b);
-  const res = await afterLogin(st.ctx, userId, "/home", req);
+  const res = await afterLogin(st.ctx, userId, "/home", req, { reviewer: true });
   const h = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
   for (const c of res.headers.getSetCookie()) h.append("Set-Cookie", c);
-  return new Response(JSON.stringify({ next: res.headers.get("Location") }), { headers: h });
+  let next = res.headers.get("Location");
+  // เซสชัน shell ของผู้ตรวจ: เปิดเมื่อ REVIEWER_SHELL_SSO=on (shell ทำ endpoint ตามสัญญาแล้ว) + มี SSO_SHARED_KEY · ปิด/ไม่พร้อม = เซสชันแชทอย่างเดียว
+  const shell = shellOrigin(env);
+  if (next && env.REVIEWER_SHELL_SSO === "on" && shell && ssoEnabled(env)) {
+    const code = await issueReviewerCode(env, shell, userId, String(b.email ?? "").trim().toLowerCase(), st.ctx.now());
+    const u = new URL("/_shell/sso/reviewer", shell);
+    u.searchParams.set("code", code);
+    u.searchParams.set("next", next);
+    next = u.toString();
+  }
+  return new Response(JSON.stringify({ next }), { headers: h });
 });
 on("POST", "/api/auth/logout", async (st, _req, _p, env) => {
   await recordSessionEnd(st.ctx, st.token);

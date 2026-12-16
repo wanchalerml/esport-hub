@@ -2,7 +2,9 @@ import { makeCtx, type Ctx } from "./ctx";
 import type { Env } from "./env";
 import { AppError } from "./errors";
 import { allowedOrigin, shellWriteOk } from "./security";
-import { CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, csrfOk, readSession, type Session } from "./auth/session";
+import { CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, csrfOk, type Session } from "./auth/session";
+import { readSessionChecked } from "./auth/reviewer-login";
+import { clearReviewerFlagCookie } from "./auth/reviewer-emails";
 
 export function parseCookies(header: string | null): Record<string, string> {
   const out: Record<string, string> = {};
@@ -38,6 +40,7 @@ export function clearSessionCookies(): string[] {
   return [
     `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
     `${CSRF_COOKIE}=; Path=/; Secure; SameSite=Strict; Max-Age=0`,
+    clearReviewerFlagCookie(),
   ];
 }
 
@@ -60,7 +63,7 @@ export interface RequestState {
 
 export async function loadRequest(env: Env, req: Request): Promise<RequestState> {
   const token = parseCookies(req.headers.get("Cookie"))[SESSION_COOKIE] ?? null;
-  const session = await readSession(env.DB, token);
+  const session = await readSessionChecked(env, token);
   const ip = req.headers.get("CF-Connecting-IP") ?? req.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ?? null;
   return { ctx: makeCtx(env, session?.userId ?? null, ip), session, token };
 }

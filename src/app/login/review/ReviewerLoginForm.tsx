@@ -21,7 +21,8 @@ export function ReviewerLoginForm({ u }: { u: UI }) {
         }).catch(() => null);
         setBusy(false);
         if (!r?.ok) return setErr(r?.status === 429 ? u.reviewerLoginRate : u.reviewerLoginDenied);
-        location.href = withBase(((await r.json()) as { next: string }).next || "/home");
+        const next = ((await r.json()) as { next: string }).next || "/home";
+        location.href = next.startsWith("https://") ? next : withBase(next); // https:// = ไปเปิดเซสชัน shell ก่อน (สัญญา v1r)
       }}
     >
       <label>
