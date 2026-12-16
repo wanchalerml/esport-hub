@@ -377,6 +377,7 @@ export const u: UI = {
   reviewerLoginDenied: "Incorrect email or password",
   reviewerLoginRate: "Too many attempts. Wait 15 minutes and try again",
   adminReviewer: {"open": "Google Play reviewer account", "title": "Google Play reviewer account", "help": "Generate the password for Play reviewers (page /chat/login/review) · shown once · a new password stops the old one at once", "emails": "Reviewer emails", "on": "On", "off": "Off", "setAt": "Last set", "kill": "Turned off by Worker var REVIEWER_LOGIN=off", "rotate": "Generate new password (turn on)", "rotateConfirm": "Generate a new password? The old one stops working at once", "once": "Shown once. Copy it into the password field in Play Console, then close this page", "copy": "Copy", "copied": "Copied", "disable": "Turn off reviewer sign-in", "disableConfirm": "Turn off reviewer sign-in now?", "failed": "Failed, try again"},
+  reviewerBanner: "Google Play reviewer account",
   // ───── #esport-friends ─────
   noMatches: "No matches",
   navChats: "Chats",

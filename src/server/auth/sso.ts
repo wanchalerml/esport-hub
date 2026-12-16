@@ -97,6 +97,8 @@ export async function verifySsoCode(env: SsoEnv, code: string, state: string, no
   if (p.aud !== SSO_AUD || typeof p.iss !== "string" || !shellOrigins(env).includes(p.iss)) throw invalid("sso_invalid");
   if (typeof p.state !== "string" || !safeEqual(p.state, state)) throw invalid("sso_invalid");
   if (p.email_verified !== true || typeof p.sub !== "string" || !p.sub || p.sub.length > 255) throw invalid("sso_invalid");
+  // #reviewer-contract-v2: sub ของผู้ตรวจ (reviewer:*) เป็นของทางกลับเท่านั้น · ขาเข้าปฏิเสธ (กันสองชั้นกับ prefix ของ HMAC)
+  if (p.sub.toLowerCase().startsWith("reviewer:")) throw invalid("sso_invalid");
   if (typeof p.email !== "string" || p.email.length > 254 || !p.email.includes("@")) throw invalid("sso_invalid");
   if (typeof p.iat !== "number" || typeof p.exp !== "number" || p.exp - p.iat > SSO_CODE_MAX_S) throw invalid("sso_invalid");
   if (p.exp < Math.floor(nowMs / 1000) - SKEW_S) throw invalid("sso_expired");

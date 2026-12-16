@@ -17,11 +17,11 @@ export interface Session {
   csrf: string;
 }
 
-export async function createSession(ctx: Ctx, userId: string): Promise<{ token: string; csrf: string; expires: number }> {
+export async function createSession(ctx: Ctx, userId: string, ttlMs = SESSION_TTL_MS): Promise<{ token: string; csrf: string; expires: number }> {
   const token = randomToken();
   const csrf = randomToken(24);
   const now = ctx.now();
-  const expires = now + SESSION_TTL_MS;
+  const expires = now + ttlMs;
   await run(
     ctx.db,
     "INSERT INTO sessions (id_hash, user_id, csrf, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)",

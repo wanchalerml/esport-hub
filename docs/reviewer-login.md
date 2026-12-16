@@ -31,7 +31,7 @@
 ## ข้อความสำหรับ Play (แถว Chat · ช่องวิธีการ)
 ```
 Chat sign-in for reviewers (no Google account needed):
-1. Open https://app.aaiixz.com/chat/login/review (on the test device; it opens the Arena chat page).
+1. Open the app > Me tab > tap "Google Play reviewer sign-in".
 2. Enter the username and password above and tap "Reviewer sign-in". You land on the Chat home screen.
 3. Chat: open Friends > "Arena Friend" (test friend, already added) and send a message, photo or sticker. The server "Arena Review" has text channels for group chat.
 4. Calls: a second reviewer account (play-review-2@aaiixz.com, same password) is already a friend. Sign it in on a second device, then from one device open the friend's chat and tap the voice or video call button; answer on the other device.
@@ -40,4 +40,5 @@ The reviewer accounts are adults with no admin or payment access. No purchases e
 ```
 
 ## เซสชัน shell (app.aaiixz.com)
+เซสชันผู้ตรวจอายุ 24 ชม. ไม่เลื่อนต่อ · ปุ่ม "ปิดล็อกอินผู้ตรวจ" = ลบเซสชันผู้ตรวจที่ค้างทันที · ในแชทมีแถบบาง "บัญชีผู้ตรวจ Google Play"
 ล็อกอินนี้ให้เซสชัน**แชท**ทันที (แชท/โทร/ตั้งค่าใช้ได้ครบใต้ /chat) · เซสชัน shell ต้องแก้ฝั่ง arena-superapp → สัญญา `docs/reviewer-login-contract.md` (แผนส่ง Arena DEV)

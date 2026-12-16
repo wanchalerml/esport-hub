@@ -20,9 +20,10 @@ import { acceptLegal } from "../services/profiles";
 import { createServer } from "../services/servers";
 import { utcDay } from "../usage";
 import { b64url, safeEqual, sha256 } from "./crypto";
-import { EMAIL_RE } from "./email";
-import { loginWithIdentity } from "./session";
+import { reviewerEmails } from "./reviewer-emails";
+import { clearSessionCache, loginWithIdentity, readSession } from "./session";
 
+export { REVIEWER_DEFAULT_EMAILS, reviewerEmails } from "./reviewer-emails";
 export const REVIEWER_FAIL_MAX = 5;
 export const REVIEWER_FAIL_WINDOW_MS = 15 * 60_000;
 export const REVIEWER_LOCK_FAILS = 10;
@@ -32,8 +33,6 @@ export const PBKDF2_ITER = 100_000;
 export const REVIEWER_PASSWORD_LEN = 24;
 /** ตัดตัวที่สับสน (0 O 1 l I) · 56 ตัว */
 const PW_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-/** อีเมลผู้ตรวจตายตัว (#2 ไว้โทรหากันจากเครื่องที่ 2) · ไม่ต้องมีกล่องเมลจริง */
-export const REVIEWER_DEFAULT_EMAILS = ["play-review@aaiixz.com", "play-review-2@aaiixz.com"] as const;
 export const REVIEWER_SETTING_KEY = "reviewer_login";
 export const REVIEWER_BIRTH = "1990-01-01";
 export const REVIEWER_PROFILE = { username: "play_reviewer", name: "Play Reviewer" } as const;
@@ -44,14 +43,6 @@ const ALERT_AREA = "reviewer_login";
 const enc = new TextEncoder();
 
 type DbEnv = Pick<Ctx, "db" | "env">;
-
-export function reviewerEmails(env: Pick<Env, "REVIEWER_EMAILS">): string[] {
-  const set = String(env.REVIEWER_EMAILS ?? "")
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter((s) => EMAIL_RE.test(s));
-  return set.length ? set : [...REVIEWER_DEFAULT_EMAILS];
-}
 
 async function storedHash(c: DbEnv): Promise<{ hash: string; at: number } | null> {
   const r = await first<{ value: string; updated_at: number }>(c.db, "SELECT value, updated_at FROM support_settings WHERE key = ?", REVIEWER_SETTING_KEY);
@@ -125,11 +116,28 @@ export async function rotateReviewerPassword(ctx: Ctx): Promise<{ password: stri
   return { password, emails: reviewerEmails(ctx.env) };
 }
 
-/** ปิดล็อกอินผู้ตรวจทันที (ลบ hash) */
+/** ลบเซสชันของบัญชีผู้ตรวจทั้งหมด (ปิดสวิตช์ = ใช้ต่อไม่ได้ทันที · isolate อื่นรับรู้ ≤ 10 วิ ตาม cache เซสชัน) */
+export async function endReviewerSessions(ctx: Pick<Ctx, "db" | "env">): Promise<void> {
+  const emails = reviewerEmails(ctx.env);
+  await run(ctx.db, `DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE lower(email) IN (${emails.map(() => "?").join(",")}))`, ...emails);
+  clearSessionCache();
+}
+
+/** ปิดล็อกอินผู้ตรวจทันที (ลบ hash + เซสชันผู้ตรวจที่ค้างอยู่) */
 export async function disableReviewerLogin(ctx: Ctx) {
   await requireSuper(ctx);
   await run(ctx.db, "DELETE FROM support_settings WHERE key = ?", REVIEWER_SETTING_KEY);
+  await endReviewerSessions(ctx);
   await audit(ctx, "reviewer_login_off", {});
+}
+
+/** สวิตช์ฉุกเฉิน REVIEWER_LOGIN=off: เซสชันของบัญชีผู้ตรวจใช้ไม่ได้ทันที (ตรวจเฉพาะตอนสวิตช์ off จึงไม่เพิ่ม query ให้ผู้ใช้ปกติ) */
+export async function readSessionChecked(env: Env, token: string | undefined | null) {
+  const s = await readSession(env.DB, token);
+  if (!s || env.REVIEWER_LOGIN !== "off") return s;
+  const emails = reviewerEmails(env);
+  const r = await first(env.DB, `SELECT 1 AS x FROM users WHERE id = ? AND lower(email) IN (${emails.map(() => "?").join(",")})`, s.userId, ...emails);
+  return r ? null : s;
 }
 
 const ipKey = async (ip: string | null | undefined) => (await sha256(`reviewer-ip:${ip ?? "none"}`)).slice(0, 16);

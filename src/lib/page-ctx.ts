@@ -1,7 +1,8 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { cookies } from "next/headers";
-import { SESSION_COOKIE, readSession } from "@/server/auth/session";
+import { readSessionChecked } from "@/server/auth/reviewer-login";
+import { SESSION_COOKIE } from "@/server/auth/session";
 import { makeCtx, type Ctx } from "@/server/ctx";
 import type { Env } from "@/server/env";
 
@@ -10,7 +11,7 @@ export async function pageCtx(): Promise<Ctx> {
   const { env } = await getCloudflareContext({ async: true });
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const e = env as unknown as Env;
-  const s = await readSession(e.DB, token);
+  const s = await readSessionChecked(e, token);
   return makeCtx(e, s?.userId ?? null);
 }
 

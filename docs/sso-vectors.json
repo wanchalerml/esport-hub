@@ -1,0 +1,157 @@
+{
+  "_about": "เวกเตอร์ทดสอบร่วม SSO (#reviewer-contract-v2) · ไฟล์เดียวกันอยู่ทั้ง repo esport-hub (docs/sso-vectors.json) และ arena-superapp · key นี้เป็น key ทดสอบ ห้ามใช้ที่อื่น",
+  "_algorithm": "code = <v1|v1r> + '.' + b64url(UTF-8 ของ payload) + '.' + b64url(HMAC-SHA256(UTF-8 ของ key, sign_prefix + b64url(payload))) · b64url ไม่มี padding · payload คือสตริง JSON ตามไฟล์ทุกไบต์",
+  "_verifiers": {
+    "chat-v1": "ฝั่งแชทตรวจ code ขาเข้า (shell→chat): verifySsoCode(env, code, state, now) · SHELL_ORIGINS = ['https://app.aaiixz.com']",
+    "shell-v1r": "ฝั่ง shell ตรวจ code ทางกลับ (chat→shell): ตรวจลายเซ็นด้วย prefix arena-sso-reviewer.v1. + iss=https://arena.aaiixz.com + aud=origin ของ shell + kind=reviewer + sub ขึ้นต้น reviewer: + exp-iat≤60 + หมดอายุ (เผื่อ 5 วิ) · ไม่รวม jti ใช้ครั้งเดียว (shell เก็บเอง)"
+  },
+  "key": "arena-sso-test-vectors-DO-NOT-USE-IN-PROD-0123456789",
+  "now_ms": 1797400000000,
+  "chat_origin": "https://arena.aaiixz.com",
+  "shell_origin": "https://app.aaiixz.com",
+  "vectors": [
+    {
+      "name": "v1 ถูกต้อง",
+      "verifier": "chat-v1",
+      "sign_prefix": "arena-sso.v1.",
+      "payload": "{\"iss\":\"https://app.aaiixz.com\",\"aud\":\"https://arena.aaiixz.com\",\"sub\":\"google-sub-123\",\"email\":\"User@Example.com\",\"email_verified\":true,\"state\":\"SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"AAAAAAAAAAAAAAAAAAAAAA\"}",
+      "code": "v1.eyJpc3MiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwiYXVkIjoiaHR0cHM6Ly9hcmVuYS5hYWlpeHouY29tIiwic3ViIjoiZ29vZ2xlLXN1Yi0xMjMiLCJlbWFpbCI6IlVzZXJARXhhbXBsZS5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwic3RhdGUiOiJTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTIiwiaWF0IjoxNzk3Mzk5OTkwLCJleHAiOjE3OTc0MDAwNTAsImp0aSI6IkFBQUFBQUFBQUFBQUFBQUFBQUFBQUEifQ.9xMjT3KMT80MS1krdYuoYJCddXZIz-ofKV_s0Ds3E30",
+      "expect": "accept",
+      "state": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+    },
+    {
+      "name": "v1 หมดอายุ (exp < now-5s)",
+      "verifier": "chat-v1",
+      "sign_prefix": "arena-sso.v1.",
+      "payload": "{\"iss\":\"https://app.aaiixz.com\",\"aud\":\"https://arena.aaiixz.com\",\"sub\":\"google-sub-123\",\"email\":\"User@Example.com\",\"email_verified\":true,\"state\":\"SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS\",\"iat\":1797399800,\"exp\":1797399860,\"jti\":\"AAAAAAAAAAAAAAAAAAAAAA\"}",
+      "code": "v1.eyJpc3MiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwiYXVkIjoiaHR0cHM6Ly9hcmVuYS5hYWlpeHouY29tIiwic3ViIjoiZ29vZ2xlLXN1Yi0xMjMiLCJlbWFpbCI6IlVzZXJARXhhbXBsZS5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwic3RhdGUiOiJTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTIiwiaWF0IjoxNzk3Mzk5ODAwLCJleHAiOjE3OTczOTk4NjAsImp0aSI6IkFBQUFBQUFBQUFBQUFBQUFBQUFBQUEifQ.le7aKk9E6BXgrsNrUBwXr98M8yHL9rqplwU5KvI0NAA",
+      "expect": "reject",
+      "reason": "sso_expired",
+      "state": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+    },
+    {
+      "name": "v1 exp-iat = 61",
+      "verifier": "chat-v1",
+      "sign_prefix": "arena-sso.v1.",
+      "payload": "{\"iss\":\"https://app.aaiixz.com\",\"aud\":\"https://arena.aaiixz.com\",\"sub\":\"google-sub-123\",\"email\":\"User@Example.com\",\"email_verified\":true,\"state\":\"SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS\",\"iat\":1797399990,\"exp\":1797400051,\"jti\":\"AAAAAAAAAAAAAAAAAAAAAA\"}",
+      "code": "v1.eyJpc3MiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwiYXVkIjoiaHR0cHM6Ly9hcmVuYS5hYWlpeHouY29tIiwic3ViIjoiZ29vZ2xlLXN1Yi0xMjMiLCJlbWFpbCI6IlVzZXJARXhhbXBsZS5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwic3RhdGUiOiJTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTIiwiaWF0IjoxNzk3Mzk5OTkwLCJleHAiOjE3OTc0MDAwNTEsImp0aSI6IkFBQUFBQUFBQUFBQUFBQUFBQUFBQUEifQ.ATgA03tbBSH1WmyE9-8X_EP5s01-vfmNosec_kMq-50",
+      "expect": "reject",
+      "reason": "sso_invalid",
+      "state": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+    },
+    {
+      "name": "v1 ลายเซ็นผิด 1 ตัว",
+      "verifier": "chat-v1",
+      "sign_prefix": "arena-sso.v1.",
+      "payload": "{\"iss\":\"https://app.aaiixz.com\",\"aud\":\"https://arena.aaiixz.com\",\"sub\":\"google-sub-123\",\"email\":\"User@Example.com\",\"email_verified\":true,\"state\":\"SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"AAAAAAAAAAAAAAAAAAAAAA\"}",
+      "code": "v1.eyJpc3MiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwiYXVkIjoiaHR0cHM6Ly9hcmVuYS5hYWlpeHouY29tIiwic3ViIjoiZ29vZ2xlLXN1Yi0xMjMiLCJlbWFpbCI6IlVzZXJARXhhbXBsZS5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwic3RhdGUiOiJTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTIiwiaWF0IjoxNzk3Mzk5OTkwLCJleHAiOjE3OTc0MDAwNTAsImp0aSI6IkFBQUFBQUFBQUFBQUFBQUFBQUFBQUEifQ.AxMjT3KMT80MS1krdYuoYJCddXZIz-ofKV_s0Ds3E30",
+      "expect": "reject",
+      "reason": "sso_invalid",
+      "state": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS",
+      "tampered": "sig"
+    },
+    {
+      "name": "v1 state ไม่ตรง",
+      "verifier": "chat-v1",
+      "sign_prefix": "arena-sso.v1.",
+      "payload": "{\"iss\":\"https://app.aaiixz.com\",\"aud\":\"https://arena.aaiixz.com\",\"sub\":\"google-sub-123\",\"email\":\"User@Example.com\",\"email_verified\":true,\"state\":\"TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"AAAAAAAAAAAAAAAAAAAAAA\"}",
+      "code": "v1.eyJpc3MiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwiYXVkIjoiaHR0cHM6Ly9hcmVuYS5hYWlpeHouY29tIiwic3ViIjoiZ29vZ2xlLXN1Yi0xMjMiLCJlbWFpbCI6IlVzZXJARXhhbXBsZS5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwic3RhdGUiOiJUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUIiwiaWF0IjoxNzk3Mzk5OTkwLCJleHAiOjE3OTc0MDAwNTAsImp0aSI6IkFBQUFBQUFBQUFBQUFBQUFBQUFBQUEifQ.xPsgOdncj9zaBRit6zdlmw5qDC-gjuc5eJYmhEUhL4Q",
+      "expect": "reject",
+      "reason": "sso_invalid",
+      "state": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+    },
+    {
+      "name": "v1 sub ขึ้นต้น reviewer: (ลงชื่อถูกต้องก็ปฏิเสธ · กันสองชั้น)",
+      "verifier": "chat-v1",
+      "sign_prefix": "arena-sso.v1.",
+      "payload": "{\"iss\":\"https://app.aaiixz.com\",\"aud\":\"https://arena.aaiixz.com\",\"sub\":\"reviewer:7f0c2a9e\",\"email\":\"User@Example.com\",\"email_verified\":true,\"state\":\"SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"AAAAAAAAAAAAAAAAAAAAAA\"}",
+      "code": "v1.eyJpc3MiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwiYXVkIjoiaHR0cHM6Ly9hcmVuYS5hYWlpeHouY29tIiwic3ViIjoicmV2aWV3ZXI6N2YwYzJhOWUiLCJlbWFpbCI6IlVzZXJARXhhbXBsZS5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwic3RhdGUiOiJTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTIiwiaWF0IjoxNzk3Mzk5OTkwLCJleHAiOjE3OTc0MDAwNTAsImp0aSI6IkFBQUFBQUFBQUFBQUFBQUFBQUFBQUEifQ.0foEqyRiA3oUbbdpVNRgxEWx3XysfC3lBEyIooM2bP8",
+      "expect": "reject",
+      "reason": "sso_invalid",
+      "state": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+    },
+    {
+      "name": "v1 ลงด้วย prefix ของทางกลับ (ข้ามทาง)",
+      "verifier": "chat-v1",
+      "sign_prefix": "arena-sso-reviewer.v1.",
+      "payload": "{\"iss\":\"https://app.aaiixz.com\",\"aud\":\"https://arena.aaiixz.com\",\"sub\":\"google-sub-123\",\"email\":\"User@Example.com\",\"email_verified\":true,\"state\":\"SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"AAAAAAAAAAAAAAAAAAAAAA\"}",
+      "code": "v1.eyJpc3MiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwiYXVkIjoiaHR0cHM6Ly9hcmVuYS5hYWlpeHouY29tIiwic3ViIjoiZ29vZ2xlLXN1Yi0xMjMiLCJlbWFpbCI6IlVzZXJARXhhbXBsZS5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwic3RhdGUiOiJTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTIiwiaWF0IjoxNzk3Mzk5OTkwLCJleHAiOjE3OTc0MDAwNTAsImp0aSI6IkFBQUFBQUFBQUFBQUFBQUFBQUFBQUEifQ.R9pHuNTOJVXTMUbMfJue0KO-5ndYROWduPdnUYV9DxE",
+      "expect": "reject",
+      "reason": "sso_invalid",
+      "state": "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+    },
+    {
+      "name": "v1r ถูกต้อง",
+      "verifier": "shell-v1r",
+      "sign_prefix": "arena-sso-reviewer.v1.",
+      "payload": "{\"iss\":\"https://arena.aaiixz.com\",\"aud\":\"https://app.aaiixz.com\",\"sub\":\"reviewer:7f0c2a9e-1111-4222-8333-444455556666\",\"email\":\"play-review@aaiixz.com\",\"kind\":\"reviewer\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"BBBBBBBBBBBBBBBBBBBBBB\"}",
+      "code": "v1r.eyJpc3MiOiJodHRwczovL2FyZW5hLmFhaWl4ei5jb20iLCJhdWQiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwic3ViIjoicmV2aWV3ZXI6N2YwYzJhOWUtMTExMS00MjIyLTgzMzMtNDQ0NDU1NTU2NjY2IiwiZW1haWwiOiJwbGF5LXJldmlld0BhYWlpeHouY29tIiwia2luZCI6InJldmlld2VyIiwiaWF0IjoxNzk3Mzk5OTkwLCJleHAiOjE3OTc0MDAwNTAsImp0aSI6IkJCQkJCQkJCQkJCQkJCQkJCQkJCQkIifQ.YGN2gKUgVTbEiFnQSo8-tCYDUPNBeGxVHzHRTz4zHLc",
+      "expect": "accept"
+    },
+    {
+      "name": "v1r หมดอายุ",
+      "verifier": "shell-v1r",
+      "sign_prefix": "arena-sso-reviewer.v1.",
+      "payload": "{\"iss\":\"https://arena.aaiixz.com\",\"aud\":\"https://app.aaiixz.com\",\"sub\":\"reviewer:7f0c2a9e-1111-4222-8333-444455556666\",\"email\":\"play-review@aaiixz.com\",\"kind\":\"reviewer\",\"iat\":1797399800,\"exp\":1797399860,\"jti\":\"BBBBBBBBBBBBBBBBBBBBBB\"}",
+      "code": "v1r.eyJpc3MiOiJodHRwczovL2FyZW5hLmFhaWl4ei5jb20iLCJhdWQiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwic3ViIjoicmV2aWV3ZXI6N2YwYzJhOWUtMTExMS00MjIyLTgzMzMtNDQ0NDU1NTU2NjY2IiwiZW1haWwiOiJwbGF5LXJldmlld0BhYWlpeHouY29tIiwia2luZCI6InJldmlld2VyIiwiaWF0IjoxNzk3Mzk5ODAwLCJleHAiOjE3OTczOTk4NjAsImp0aSI6IkJCQkJCQkJCQkJCQkJCQkJCQkJCQkIifQ.ABcdXp0_M-J9Ic9efmGdTSqyZe1UoYx27h_3OOTf5i0",
+      "expect": "reject"
+    },
+    {
+      "name": "v1r exp-iat = 61",
+      "verifier": "shell-v1r",
+      "sign_prefix": "arena-sso-reviewer.v1.",
+      "payload": "{\"iss\":\"https://arena.aaiixz.com\",\"aud\":\"https://app.aaiixz.com\",\"sub\":\"reviewer:7f0c2a9e-1111-4222-8333-444455556666\",\"email\":\"play-review@aaiixz.com\",\"kind\":\"reviewer\",\"iat\":1797399990,\"exp\":1797400051,\"jti\":\"BBBBBBBBBBBBBBBBBBBBBB\"}",
+      "code": "v1r.eyJpc3MiOiJodHRwczovL2FyZW5hLmFhaWl4ei5jb20iLCJhdWQiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwic3ViIjoicmV2aWV3ZXI6N2YwYzJhOWUtMTExMS00MjIyLTgzMzMtNDQ0NDU1NTU2NjY2IiwiZW1haWwiOiJwbGF5LXJldmlld0BhYWlpeHouY29tIiwia2luZCI6InJldmlld2VyIiwiaWF0IjoxNzk3Mzk5OTkwLCJleHAiOjE3OTc0MDAwNTEsImp0aSI6IkJCQkJCQkJCQkJCQkJCQkJCQkJCQkIifQ.UwxVXoiKTaVe9RqHTdVPrubieqLC6St7gmu6RW7MDcs",
+      "expect": "reject"
+    },
+    {
+      "name": "v1r ลายเซ็นผิด 1 ตัว",
+      "verifier": "shell-v1r",
+      "sign_prefix": "arena-sso-reviewer.v1.",
+      "payload": "{\"iss\":\"https://arena.aaiixz.com\",\"aud\":\"https://app.aaiixz.com\",\"sub\":\"reviewer:7f0c2a9e-1111-4222-8333-444455556666\",\"email\":\"play-review@aaiixz.com\",\"kind\":\"reviewer\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"BBBBBBBBBBBBBBBBBBBBBB\"}",
+      "code": "v1r.eyJpc3MiOiJodHRwczovL2FyZW5hLmFhaWl4ei5jb20iLCJhdWQiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwic3ViIjoicmV2aWV3ZXI6N2YwYzJhOWUtMTExMS00MjIyLTgzMzMtNDQ0NDU1NTU2NjY2IiwiZW1haWwiOiJwbGF5LXJldmlld0BhYWlpeHouY29tIiwia2luZCI6InJldmlld2VyIiwiaWF0IjoxNzk3Mzk5OTkwLCJleHAiOjE3OTc0MDAwNTAsImp0aSI6IkJCQkJCQkJCQkJCQkJCQkJCQkJCQkIifQ.AGN2gKUgVTbEiFnQSo8-tCYDUPNBeGxVHzHRTz4zHLc",
+      "expect": "reject",
+      "tampered": "sig"
+    },
+    {
+      "name": "v1r kind ไม่ใช่ reviewer",
+      "verifier": "shell-v1r",
+      "sign_prefix": "arena-sso-reviewer.v1.",
+      "payload": "{\"iss\":\"https://arena.aaiixz.com\",\"aud\":\"https://app.aaiixz.com\",\"sub\":\"reviewer:7f0c2a9e-1111-4222-8333-444455556666\",\"email\":\"play-review@aaiixz.com\",\"kind\":\"user\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"BBBBBBBBBBBBBBBBBBBBBB\"}",
+      "code": "v1r.eyJpc3MiOiJodHRwczovL2FyZW5hLmFhaWl4ei5jb20iLCJhdWQiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwic3ViIjoicmV2aWV3ZXI6N2YwYzJhOWUtMTExMS00MjIyLTgzMzMtNDQ0NDU1NTU2NjY2IiwiZW1haWwiOiJwbGF5LXJldmlld0BhYWlpeHouY29tIiwia2luZCI6InVzZXIiLCJpYXQiOjE3OTczOTk5OTAsImV4cCI6MTc5NzQwMDA1MCwianRpIjoiQkJCQkJCQkJCQkJCQkJCQkJCQkJCQiJ9.XhPSKpAMoN1B2UchBAHhJE39SVZxfD_f1cOuD7nnnFE",
+      "expect": "reject"
+    },
+    {
+      "name": "v1r sub ไม่ขึ้นต้น reviewer:",
+      "verifier": "shell-v1r",
+      "sign_prefix": "arena-sso-reviewer.v1.",
+      "payload": "{\"iss\":\"https://arena.aaiixz.com\",\"aud\":\"https://app.aaiixz.com\",\"sub\":\"google-sub-123\",\"email\":\"play-review@aaiixz.com\",\"kind\":\"reviewer\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"BBBBBBBBBBBBBBBBBBBBBB\"}",
+      "code": "v1r.eyJpc3MiOiJodHRwczovL2FyZW5hLmFhaWl4ei5jb20iLCJhdWQiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwic3ViIjoiZ29vZ2xlLXN1Yi0xMjMiLCJlbWFpbCI6InBsYXktcmV2aWV3QGFhaWl4ei5jb20iLCJraW5kIjoicmV2aWV3ZXIiLCJpYXQiOjE3OTczOTk5OTAsImV4cCI6MTc5NzQwMDA1MCwianRpIjoiQkJCQkJCQkJCQkJCQkJCQkJCQkJCQiJ9.B87ixPBe7V91Okl_x3M5qWNfcd6Xp5HarIY-4e7414E",
+      "expect": "reject"
+    },
+    {
+      "name": "v1r aud ไม่ใช่ shell",
+      "verifier": "shell-v1r",
+      "sign_prefix": "arena-sso-reviewer.v1.",
+      "payload": "{\"iss\":\"https://arena.aaiixz.com\",\"aud\":\"https://evil.example\",\"sub\":\"reviewer:7f0c2a9e-1111-4222-8333-444455556666\",\"email\":\"play-review@aaiixz.com\",\"kind\":\"reviewer\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"BBBBBBBBBBBBBBBBBBBBBB\"}",
+      "code": "v1r.eyJpc3MiOiJodHRwczovL2FyZW5hLmFhaWl4ei5jb20iLCJhdWQiOiJodHRwczovL2V2aWwuZXhhbXBsZSIsInN1YiI6InJldmlld2VyOjdmMGMyYTllLTExMTEtNDIyMi04MzMzLTQ0NDQ1NTU1NjY2NiIsImVtYWlsIjoicGxheS1yZXZpZXdAYWFpaXh6LmNvbSIsImtpbmQiOiJyZXZpZXdlciIsImlhdCI6MTc5NzM5OTk5MCwiZXhwIjoxNzk3NDAwMDUwLCJqdGkiOiJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCIn0.2ki3mFqhrGj3wM45U60VuhJXjqiHC83JZSVrML35IfA",
+      "expect": "reject"
+    },
+    {
+      "name": "v1r iss ไม่ใช่แชท",
+      "verifier": "shell-v1r",
+      "sign_prefix": "arena-sso-reviewer.v1.",
+      "payload": "{\"iss\":\"https://evil.example\",\"aud\":\"https://app.aaiixz.com\",\"sub\":\"reviewer:7f0c2a9e-1111-4222-8333-444455556666\",\"email\":\"play-review@aaiixz.com\",\"kind\":\"reviewer\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"BBBBBBBBBBBBBBBBBBBBBB\"}",
+      "code": "v1r.eyJpc3MiOiJodHRwczovL2V2aWwuZXhhbXBsZSIsImF1ZCI6Imh0dHBzOi8vYXBwLmFhaWl4ei5jb20iLCJzdWIiOiJyZXZpZXdlcjo3ZjBjMmE5ZS0xMTExLTQyMjItODMzMy00NDQ0NTU1NTY2NjYiLCJlbWFpbCI6InBsYXktcmV2aWV3QGFhaWl4ei5jb20iLCJraW5kIjoicmV2aWV3ZXIiLCJpYXQiOjE3OTczOTk5OTAsImV4cCI6MTc5NzQwMDA1MCwianRpIjoiQkJCQkJCQkJCQkJCQkJCQkJCQkJCQiJ9.BAM3b6ZHJ4bFVX6s0viUTZOZZAQ6SWBmUhdC8D930Uw",
+      "expect": "reject"
+    },
+    {
+      "name": "v1r ลงด้วย prefix ของขาเข้า (ข้ามทาง)",
+      "verifier": "shell-v1r",
+      "sign_prefix": "arena-sso.v1.",
+      "payload": "{\"iss\":\"https://arena.aaiixz.com\",\"aud\":\"https://app.aaiixz.com\",\"sub\":\"reviewer:7f0c2a9e-1111-4222-8333-444455556666\",\"email\":\"play-review@aaiixz.com\",\"kind\":\"reviewer\",\"iat\":1797399990,\"exp\":1797400050,\"jti\":\"BBBBBBBBBBBBBBBBBBBBBB\"}",
+      "code": "v1r.eyJpc3MiOiJodHRwczovL2FyZW5hLmFhaWl4ei5jb20iLCJhdWQiOiJodHRwczovL2FwcC5hYWlpeHouY29tIiwic3ViIjoicmV2aWV3ZXI6N2YwYzJhOWUtMTExMS00MjIyLTgzMzMtNDQ0NDU1NTU2NjY2IiwiZW1haWwiOiJwbGF5LXJldmlld0BhYWlpeHouY29tIiwia2luZCI6InJldmlld2VyIiwiaWF0IjoxNzk3Mzk5OTkwLCJleHAiOjE3OTc0MDAwNTAsImp0aSI6IkJCQkJCQkJCQkJCQkJCQkJCQkJCQkIifQ.dcYx1HcTmPWImeOpONuOUl_y_aysj6YQWgzNMERMSa4",
+      "expect": "reject"
+    }
+  ]
+}
