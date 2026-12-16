@@ -19,7 +19,7 @@ export default async function AdminPage() {
   const { u } = await getDict();
   const { ctx, me } = await requirePage("/admin");
   if (!me.is_app_admin) notFound();
-  const [open, reviewing, usage, media] = await Promise.all([reviewQueue(ctx, "open"), reviewQueue(ctx, "reviewing"), usageReport(ctx), mediaReport(ctx)]);
+  const [open, reviewing, usage, media, isSuper] = await Promise.all([reviewQueue(ctx, "open"), reviewQueue(ctx, "reviewing"), usageReport(ctx), mediaReport(ctx), isSuperAdmin(ctx)]);
   return (
     <AppShell title={u.navAdmin} tab="settings" isAdmin>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
@@ -38,12 +38,18 @@ export default async function AdminPage() {
         codes={(await Safety.listBetaCodes(ctx)) as never}
         waitlist={await Safety.waitlistSummary(ctx)}
         betaMode={ctx.env.BETA_MODE === "1"}
-        isSuper={await isSuperAdmin(ctx)}
+        isSuper={isSuper}
       />
       <p style={{ margin: "12px 0" }}>
         <L href="/admin/test-calls" className="btn" data-testid="admin-test-calls-link">{u.adminTestCalls.open}</L>
         {" "}
         <L href="/admin/data" className="btn" data-testid="admin-data-link">{u.adminData.open}</L>
+        {isSuper && (
+          <>
+            {" "}
+            <L href="/admin/reviewer" className="btn" data-testid="admin-reviewer-link">{u.adminReviewer.open}</L>
+          </>
+        )}
       </p>
       <AdminClient u={u} reports={[...reviewing, ...open]} usage={usage} media={media} />
     </AppShell>

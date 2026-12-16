@@ -9,6 +9,7 @@ import { consumeEmailToken, requestEmailLink } from "./auth/email";
 import { fromAcceptLanguage } from "@/i18n/dict";
 import { createSession, destroySession } from "./auth/session";
 import { previewLogin, previewLoginEnabled } from "./auth/preview-login";
+import { disableReviewerLogin, reviewerAdminStatus, reviewerLogin, reviewerLoginEnabled, rotateReviewerPassword } from "./auth/reviewer-login";
 import { exportTraffic, recordSessionEnd, recordSessionStart, syncSuperAdmin } from "./safety/traffic";
 import type { SafetyLang } from "./safety/filter";
 import * as Mod from "./services/moderation";
@@ -220,6 +221,19 @@ on("POST", "/api/auth/preview-login", async (st, req) => {
   for (const c of res.headers.getSetCookie()) h.append("Set-Cookie", c);
   return new Response(JSON.stringify({ next: res.headers.get("Location") }), { headers: h });
 });
+// #reviewer-login: ผู้ตรวจ Google Play (อีเมล+รหัสผ่าน) · ปิด = 404 ไม่บอกว่ามี · rate limit/ล็อก/แจ้งเตือนอยู่ใน auth/reviewer-login.ts
+on("GET", "/api/auth/reviewer-login", async (st) => {
+  if (!(await reviewerLoginEnabled(st.ctx))) throw notFound();
+  return json({ enabled: true });
+});
+on("POST", "/api/auth/reviewer-login", async (st, req) => {
+  const b = await body<{ email?: string; password?: string }>(req);
+  const userId = await reviewerLogin(st.ctx, b);
+  const res = await afterLogin(st.ctx, userId, "/home", req);
+  const h = new Headers({ "Content-Type": "application/json", "Cache-Control": "no-store" });
+  for (const c of res.headers.getSetCookie()) h.append("Set-Cookie", c);
+  return new Response(JSON.stringify({ next: res.headers.get("Location") }), { headers: h });
+});
 on("POST", "/api/auth/logout", async (st, _req, _p, env) => {
   await recordSessionEnd(st.ctx, st.token);
   await destroySession(st.ctx.db, st.token);
@@ -290,6 +304,12 @@ on("GET", "/api/invites/:code", async (st, _r, p) => json(await invitePreview(st
 on("GET", "/api/contacts", async (st) => json(await listContacts(st.ctx)));
 on("GET", "/api/admin/usage", async (st) => json(await usageReport(st.ctx)));
 on("GET", "/api/admin/media", async (st) => json(await Calls.mediaReport(st.ctx)));
+// #reviewer-login: super admin สุ่มรหัสผู้ตรวจ (แสดงครั้งเดียว · no-store) / ปิด
+on("GET", "/api/admin/reviewer-login", async (st) => json(await reviewerAdminStatus(st.ctx)));
+on("POST", "/api/admin/reviewer-login/rotate", async (st) =>
+  new Response(JSON.stringify(await rotateReviewerPassword(st.ctx)), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }),
+);
+on("DELETE", "/api/admin/reviewer-login", async (st) => (await disableReviewerLogin(st.ctx), ok()));
 on("GET", "/api/admin/fcm-health", async (st) => json(await FcmHealth.fcmHealthForAdmin(st.ctx))); // #fcm-secret-smoke · super admin
 // ───────── เกม / LFG / กิลด์ (#esport-p3) ─────────
 on("GET", "/api/games", async (st, req) => json(await Games.listCatalog(st.ctx, new URL(req.url).searchParams.get("q"))));

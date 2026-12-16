@@ -40,9 +40,9 @@ async function summary(db: D1Database, day: string, area: string, code: string, 
   return { total: t?.total ?? 0, users: t?.users ?? 0, window: w?.n ?? 0, browsers: await top("browser"), oses: await top("os"), mimes: await top("mime"), versions: await top("app_version"), pages: await top("page") };
 }
 
-function issueBody(day: string, area: string, code: string, s: Summary): string {
+function issueBody(day: string, area: string, code: string, s: Summary, threshold = ALERT_THRESHOLD): string {
   return [
-    `รหัส error จากเครื่องผู้ใช้เกิน ${ALERT_THRESHOLD} ครั้งใน 10 นาที (#error-alert)`,
+    threshold === 0 ? `เหตุที่ต้องดูทันที (#error-alert · ${area})` : `รหัส error จากเครื่องผู้ใช้เกิน ${threshold} ครั้งใน 10 นาที (#error-alert)`,
     "",
     `| | |`,
     `| --- | --- |`,
@@ -93,18 +93,20 @@ async function pushAdmins(env: Env, f: Fetch, area: string, code: string, n: num
  * เรียกหลังบันทึก client_errors 1 แถว · คืนสิ่งที่ทำ (ใช้ใน test)
  * กันซ้ำด้วย D1: แถว (วัน, กลุ่ม, รหัส) — INSERT สำเร็จเท่านั้นที่เปิด issue · คอมเมนต์ = UPDATE ที่ notified_at เก่ากว่า 1 ชม. สำเร็จเท่านั้น
  */
-export async function maybeAlert(ctx: Ctx, area: string, code: string, f: Fetch = fetch): Promise<"none" | "opened" | "commented"> {
+export async function maybeAlert(ctx: Ctx, area: string, code: string, f: Fetch = fetch, opts: { threshold?: number } = {}): Promise<"none" | "opened" | "commented"> {
   const now = ctx.now();
   const since = now - ALERT_WINDOW_MS;
+  // #reviewer-login: threshold 0 = เตือนตั้งแต่ครั้งแรก (ล็อกอินผู้ตรวจผิด) · ค่าเริ่ม > 5 ครั้ง/10 นาที เหมือนเดิม
+  const threshold = opts.threshold ?? ALERT_THRESHOLD;
   const w = await first<{ n: number }>(ctx.db, "SELECT count(*) AS n FROM client_errors WHERE area = ? AND code = ? AND at > ?", area, code, since);
-  if ((w?.n ?? 0) <= ALERT_THRESHOLD) return "none";
+  if ((w?.n ?? 0) <= threshold) return "none";
   const day = utcDay(now);
   const ins = await ctx.db.prepare("INSERT INTO client_error_alerts (day, area, code, created_at, notified_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(day, area, code, now, now).run();
   if (ins.meta.changes === 1) {
     const s = await summary(ctx.db, day, area, code, since);
     const opened = await first<{ n: number }>(ctx.db, "SELECT count(*) AS n FROM client_error_alerts WHERE day = ? AND issue_number IS NOT NULL", day);
     if ((opened?.n ?? 0) < ALERT_MAX_ISSUES_PER_DAY) {
-      const issue = await gh(ctx.env, f, "/issues", { title: `[client-error] ${area} · ${code} (${day})`, body: issueBody(day, area, code, s), labels: [ALERT_LABEL] });
+      const issue = await gh(ctx.env, f, "/issues", { title: `[client-error] ${area} · ${code} (${day})`, body: issueBody(day, area, code, s, threshold), labels: [ALERT_LABEL] });
       if (issue?.number) await run(ctx.db, "UPDATE client_error_alerts SET issue_number = ? WHERE day = ? AND area = ? AND code = ?", issue.number, day, area, code);
     }
     await pushAdmins(ctx.env, f, area, code, s.window);
