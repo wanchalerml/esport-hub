@@ -42,3 +42,11 @@ The reviewer accounts are adults with no admin or payment access. No purchases e
 ## เซสชัน shell (app.aaiixz.com)
 เซสชันผู้ตรวจอายุ 24 ชม. ไม่เลื่อนต่อ · ปุ่ม "ปิดล็อกอินผู้ตรวจ" = ลบเซสชันผู้ตรวจที่ค้างทันที · ในแชทมีแถบบาง "บัญชีผู้ตรวจ Google Play"
 ล็อกอินนี้ให้เซสชัน**แชท**ทันที (แชท/โทร/ตั้งค่าใช้ได้ครบใต้ /chat) · เซสชัน shell ต้องแก้ฝั่ง arena-superapp → สัญญา `docs/reviewer-login-contract.md` (แผนส่ง Arena DEV)
+
+## เปิดสวิตช์ shell (#reviewer-switch-on-prep · Kelvin ac5 14:04)
+`REVIEWER_SHELL_SSO` ตั้ง `"on"` ใน `wrangler.jsonc` (env.production.vars · ไม่ใช่ secret) โดย PR แยก → แชทออก code `v1r` ให้ shell หลังผู้ตรวจล็อกอิน (`docs/reviewer-login-contract.md`)
+- **ไม่ใช่ตัวเปิดล็อกอิน**: ล็อกอินผู้ตรวจเปิดเมื่อ super admin กด "สุ่มรหัสใหม่" ที่ `/chat/admin/reviewer` เท่านั้น · เปิดสวิตช์ shell แล้ว **ยังไม่สุ่มรหัส = `/chat/login/review` และ `GET/POST /api/auth/reviewer-login` ตอบ 404** ไม่มี cookie ไม่มี code (มีเทสต์) · รหัสผิด = 403
+- **อย่าตั้ง `REVIEWER_LOGIN=on`**: ไม่มีผล (ค่านี้ใช้ได้ค่าเดียวคือ `off` = ปิดฉุกเฉิน ชนะทุกอย่าง) · ฝั่ง shell ของ Arena DEV ตั้ง `REVIEWER_LOGIN=on` ของ shell เอง (คนละ repo)
+- **ลำดับเปิด**: ① deploy shell (PR ของ arena-superapp: `REVIEWER_LOGIN=on` ของ shell + `/_shell/sso/reviewer` + ลิงก์ "Google Play reviewer sign-in" บน /me) ② deploy แชทด้วย PR นี้ ③ ตรวจหลัง deploy (ด้านล่าง) ④ Kelvin สุ่มรหัสที่ `/chat/admin/reviewer` เป็นขั้นสุดท้าย → วางใน Play (ถ้าเปิดแชทก่อน shell: ผู้ตรวจที่ล็อกอินได้จะถูกส่งไป shell 404 → ทำ ① ก่อนเสมอ)
+- **ตรวจหลัง deploy (ยังไม่สุ่มรหัส)**: `GET https://arena.aaiixz.com/chat/api/auth/reviewer-login` = 404 · `https://app.aaiixz.com/chat/login/review` = 404 · /me ของ shell ไม่โชว์ลิงก์ (สวิตช์ shell อ่านจาก GET นี้) · หลังสุ่มรหัส: GET = 200 `{"enabled":true}` → /me โชว์ลิงก์ → ล็อกอินด้วย `play-review@aaiixz.com` + รหัส → ได้ทั้งเซสชันแชทและ shell
+- **ปิดกลับ (เร็วสุดไม่ต้อง deploy)**: `/chat/admin/reviewer` กด "ปิดล็อกอินผู้ตรวจ" (ลบรหัส + ลบเซสชันผู้ตรวจที่ค้าง) · ฉุกเฉิน: Cloudflare › Workers & Pages › `aaiixz-arena` › Settings › Variables and Secrets › Add › Text `REVIEWER_LOGIN` = `off` › Deploy · ถอด code ไป shell: PR ลบบรรทัด `REVIEWER_SHELL_SSO` 1 บรรทัดใน `wrangler.jsonc` (เซสชันแชทอย่างเดียวต่อได้)
