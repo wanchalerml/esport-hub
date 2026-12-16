@@ -18,5 +18,7 @@ if [ -n "$applied" ]; then echo "- apply รอบนี้: $applied✅" | tee 
 elif grep -q "No migrations to apply" "$out"; then echo "- ไม่มี migration ใหม่ (ล่าสุดใน repo: $last)" | tee -a "$SUMMARY"
 else echo "- ไม่พบผล apply ที่รู้จัก — ตรวจจาก d1_migrations ต่อ" | tee -a "$SUMMARY"; fi
 got=$($WRANGLER d1 execute DB --remote --env "$D1_ENV" --json --command "SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1" 2>/dev/null | jq -r 'if type == "array" then .[0] else . end | .results[0].name // empty' 2>/dev/null || true)
+# #deploy-summary-api: ส่งต่อให้ขั้นสรุป (commit status / check-run)
+printf 'DS_D1=%s\nDS_LAST=%s\n' "$got" "$last" >> "${GITHUB_ENV:-/dev/null}"
 if [ "$got" = "$last" ]; then echo "- d1_migrations ล่าสุด = $got ✅" | tee -a "$SUMMARY"
 else echo "- d1_migrations ล่าสุด = ${got:-อ่านไม่ได้} ❌ ไฟล์ล่าสุด $last" | tee -a "$SUMMARY"; exit 1; fi
