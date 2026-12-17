@@ -30,13 +30,15 @@ export function shellCorsOrigin(env: Env, req: Request, method = req.method): st
 
 /**
  * เขียนจาก shell โดยไม่มี x-csrf-token (อ่าน cookie __Host-eh_csrf ข้ามโฮสต์ไม่ได้): ต้องครบทุกข้อ
- * Origin ∈ SHELL_ORIGINS + path/method ในรายการ · content-type application/json (บังคับ preflight ที่ผ่านเฉพาะ shell) · Sec-Fetch-Site same-site หรือไม่มี
+ * Origin ∈ SHELL_ORIGINS + path/method ในรายการ · content-type application/json (บังคับ preflight ที่ผ่านเฉพาะ shell) · Sec-Fetch-Site same-site / same-origin หรือไม่มี
+ * #apk-call-no-ring: same-origin ต้องผ่านด้วย — แชทอยู่ใต้ app.aaiixz.com/chat (route เดียวกับ shell) แอป APK เรียก /chat/api/push/fcm จากหน้า app.aaiixz.com = same-origin
+ * (เดิมรับแค่ same-site → 403 csrf_token ตอนลงทะเบียน token FCM หลังล็อกอินใหม่ = ไม่มี token = สายไม่ดัง) · same-origin = หน้าของ origin นั้นเองเป็นคนยิง ปลอมข้ามเว็บไม่ได้
  */
 export function shellWriteOk(env: Env, req: Request): boolean {
   if (!shellCorsOrigin(env, req)) return false;
   if (!(req.headers.get("Content-Type") ?? "").toLowerCase().startsWith("application/json")) return false;
   const sfs = req.headers.get("Sec-Fetch-Site");
-  return sfs === null || sfs === "same-site";
+  return sfs === null || sfs === "same-site" || sfs === "same-origin";
 }
 
 export function allowedOrigin(env: Env, req: Request): string {

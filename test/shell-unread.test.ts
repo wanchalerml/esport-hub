@@ -114,6 +114,12 @@ describe("push จาก shell (/api/push · /api/push/subscriptions)", () => {
     expect(checkCsrf(shellEnv, req(ok), st)).toBeNull();
     expect(checkCsrf(shellEnv, req({ Origin: SHELL, "Content-Type": "application/json" }), st)).toBeNull();
     expect(checkCsrf(shellEnv, req(ok, "/api/push/subscriptions", "DELETE"), st)).toBeNull();
+    // #apk-call-no-ring: แอป APK เรียกจากหน้า app.aaiixz.com/chat (route เดียวกัน) = same-origin ต้องผ่านโดยไม่มี x-csrf-token (ลงทะเบียน token FCM)
+    expect(checkCsrf(shellEnv, req({ ...ok, "Sec-Fetch-Site": "same-origin" }), st)).toBeNull();
+    expect(checkCsrf(shellEnv, req({ ...ok, "Sec-Fetch-Site": "same-origin" }, "/api/push/fcm"), st)).toBeNull();
+    expect(checkCsrf(shellEnv, req({ ...ok, "Sec-Fetch-Site": "same-origin" }, "/api/push/fcm", "DELETE"), st)).toBeNull();
+    expect(checkCsrf(shellEnv, req({ ...ok, "Sec-Fetch-Site": "same-origin", "Content-Type": "text/plain" }, "/api/push/fcm"), st)?.message).toBe("csrf_origin");
+    expect(checkCsrf(shellEnv, req({ ...ok, "Sec-Fetch-Site": "same-origin" }, "/api/servers"), st)?.message).toBe("csrf_origin");
     expect(checkCsrf(shellEnv, req({ ...ok, "Content-Type": "text/plain" }), st)?.message).toBe("csrf_origin");
     expect(checkCsrf(shellEnv, req({ ...ok, "Sec-Fetch-Site": "cross-site" }), st)?.message).toBe("csrf_origin");
     expect(checkCsrf(shellEnv, req({ ...ok, Origin: "https://evil.example" }), st)?.message).toBe("csrf_origin");
@@ -131,5 +137,19 @@ describe("push จาก shell (/api/push · /api/push/subscriptions)", () => {
     expect(row?.origin).toBe(SHELL);
     const d = (await handleApi(new Request(`${ORIGIN}/api/push/subscriptions`, { method: "DELETE", headers: h, body: JSON.stringify({ endpoint: SUB.endpoint }) }), shellEnv))!;
     expect(d.status).toBe(200);
+  });
+});
+
+describe("#apk-call-no-ring: token FCM จากแอป (same-origin บน app.aaiixz.com) ลงทะเบียนได้", () => {
+  it("POST /api/push/fcm same-origin + JSON ไม่มี csrf = 200 และมีแถวใน fcm_tokens · ไม่ใช่ JSON = 403", async () => {
+    const { handleApi } = await import("../src/server/router");
+    const shellEnv = { ...env, PUSH_EXTRA_ORIGINS: SHELL };
+    const h = { Cookie: (await cookie(member)).Cookie, Origin: SHELL, "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin" };
+    const token = "apk-call-no-ring-" + "t".repeat(30);
+    const r = (await handleApi(new Request(`${ORIGIN}/api/push/fcm`, { method: "POST", headers: h, body: JSON.stringify({ token, app: "com.aaiixz.arena", ver: "1.4.0" }) }), shellEnv))!;
+    expect(r.status).toBe(200);
+    expect(await env.DB.prepare("SELECT count(*) AS n FROM fcm_tokens WHERE user_id = ? AND token = ?").bind(member, token).first<{ n: number }>()).toEqual({ n: 1 });
+    const bad = (await handleApi(new Request(`${ORIGIN}/api/push/fcm`, { method: "POST", headers: { ...h, "Content-Type": "text/plain" }, body: "x" }), shellEnv))!;
+    expect(bad.status).toBe(403);
   });
 });
