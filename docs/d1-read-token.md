@@ -1,6 +1,6 @@
 # D1 read token (#d1-read-token)
 
-workflow **D1 read** (`.github/workflows/d1-read.yml`) ให้ DEV/แผน query ตาราง D1 prod (`aaiixz-arena`) แบบ**อ่านอย่างเดียว** ไม่ต้องรอ log · ค่าใช้จ่าย $0 (GitHub runner ของ repo public ฟรี · D1 อ่านอยู่ในโควตาฟรี)
+workflow **D1 read** (`.github/workflows/d1-read.yml`) ให้ DEV/แผน query ตาราง D1 prod (ชื่อเลือกจาก `scripts/d1-names.mjs` ที่เดียวกับ deploy: ย้าย APAC แล้ว = `aaiixz-arena-apac` · Summary มีบรรทัด `DB:` บอกชื่อที่ใช้และเหตุผล) แบบ**อ่านอย่างเดียว** ไม่ต้องรอ log · ค่าใช้จ่าย $0 (GitHub runner ของ repo public ฟรี · D1 อ่านอยู่ในโควตาฟรี)
 
 ## ทำไมใช้สิทธิ์ Read ได้
 OpenAPI ทางการของ Cloudflare (`cloudflare/api-schemas` › `openapi.json`) ระบุสิทธิ์ที่รับของ endpoint ที่ใช้:
