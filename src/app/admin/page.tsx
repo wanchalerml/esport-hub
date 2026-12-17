@@ -48,6 +48,8 @@ export default async function AdminPage() {
           <>
             {" "}
             <L href="/admin/reviewer" className="btn" data-testid="admin-reviewer-link">{u.adminReviewer.open}</L>
+            {" "}
+            <L href="/admin/fcm-devices" className="btn" data-testid="admin-fcm-devices-link">{u.adminFcmDevices.open}</L>
           </>
         )}
       </p>
