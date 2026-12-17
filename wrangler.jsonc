@@ -83,7 +83,11 @@
         "AI_SEARCH_MONTHLY_USD": "10",
         "AI_SEARCH_USER_DAILY": "5",
         // #arena-phase4-chat: shell app.aaiixz.com สมัคร push ด้วย VAPID ของแชท (origin เก็บแยกต่อ subscription) · ไม่ใช่ secret
-        "PUSH_EXTRA_ORIGINS": "https://app.aaiixz.com"
+        "PUSH_EXTRA_ORIGINS": "https://app.aaiixz.com",
+        // #reviewer-switch-on-prep (Kelvin ac5 14:04): หลังล็อกอินผู้ตรวจ Play ออก code v1r ให้ shell (docs/reviewer-login-contract.md) · ไม่ใช่ตัวเปิดล็อกอิน:
+        // ล็อกอินผู้ตรวจเปิดเมื่อ super admin สุ่มรหัสที่ /admin/reviewer เท่านั้น (ยังไม่สุ่ม = 404) · ปิดฉุกเฉิน = var REVIEWER_LOGIN=off (อย่าตั้ง "on" ไม่มีผล)
+        // ปิดกลับ: ลบบรรทัดนี้ (PR 1 บรรทัด) หรือกดปิดล็อกอินผู้ตรวจที่ /admin/reviewer
+        "REVIEWER_SHELL_SSO": "on"
         // SUPER_ADMIN_EMAILS / TRAFFIC_PORT_HEADER: Kelvin ใส่ใน dashboard (ไม่ใส่อีเมลลง repo)
       },
       "r2_buckets": []
