@@ -22,7 +22,11 @@ test("config: preview กับ production ใช้ D1 คนละก้อน
   expect(top).not.toContain('"ARENA_ENV"');
   expect(prod).toContain('"ARENA_ENV": "production"');
   const ci = readFileSync("scripts/ci-wrangler-config.mjs", "utf8");
-  expect(ci).toContain('const DB_NAME = prod ? "aaiixz-arena" : "esport-hub"');
+  // #d1-read-apac: ชื่อ DB อยู่ scripts/d1-names.mjs ที่เดียว (deploy + d1-read ใช้ร่วมกัน)
+  expect(ci).toContain("const DB_NAME = prod ? D1_PROD : D1_PREVIEW");
+  const names = readFileSync("scripts/d1-names.mjs", "utf8");
+  expect(names).toContain('export const D1_PROD = "aaiixz-arena"');
+  expect(names).toContain('export const D1_PREVIEW = "esport-hub"');
 });
 
 test("บัญชีทดสอบ A ล็อกอินหน้า preview-login → ส่ง DM ถึง B (เพื่อนกันอัตโนมัติ) · ไม่มีหน้าแอดมิน · อีเมลอื่น = ปฏิเสธ", async ({ browser, browserName }) => {
