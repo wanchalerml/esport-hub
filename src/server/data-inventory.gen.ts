@@ -624,7 +624,14 @@ export const DATA_INVENTORY: InventoryTable[] = [
       "ver",
       "created_at",
       "updated_at",
-      "last_ok_at"
+      "last_ok_at",
+      "perm_notif",
+      "perm_full_screen",
+      "perm_battery",
+      "perm_sound",
+      "perms_at",
+      "android_sdk",
+      "model"
     ],
     "userCols": [
       "user_id"
@@ -632,7 +639,8 @@ export const DATA_INVENTORY: InventoryTable[] = [
     "timeCols": [
       "created_at",
       "updated_at",
-      "last_ok_at"
+      "last_ok_at",
+      "perms_at"
     ],
     "time": null,
     "legacy": true
