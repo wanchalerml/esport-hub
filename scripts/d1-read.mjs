@@ -9,7 +9,7 @@
  * repo นี้ public → log ของ Actions ใครก็เห็น: ผลจากตารางผู้ใช้พิมพ์เฉพาะคอลัมน์สรุป (count/sum/avg/min/max/total) ที่เป็นตัวเลข · ค่าอื่นซ่อน
  * ตาราง meta (sqlite_master / d1_migrations / PRAGMA) พิมพ์ได้ทั้งหมด (โครงสร้าง ไม่ใช่ข้อมูลผู้ใช้)
  */
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readdirSync } from "node:fs";
 import { apacName, baseName, pickD1Name } from "./d1-names.mjs";
 
 export const MAX_SQL = 2000;
@@ -105,6 +105,24 @@ export async function resolveD1(env, cfFn = cf) {
   return { name, db: name === apac ? apacDb : await hit(base), note: `มี ${apac} · cutover = ${state} → ใช้ ${name}` };
 }
 
+/** ไฟล์ล่าสุดใน migrations/ (ชื่อเต็ม เช่น 0052_fcm_perms.sql) · อ่านจาก checkout ของ workflow */
+export const latestOf = (files) => [...files].filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort().at(-1) ?? null;
+export function latestMigrationFile(dir = new URL("../migrations/", import.meta.url)) {
+  return latestOf(readdirSync(dir));
+}
+
+/**
+ * #d1-read-fix (Kelvin ac5 17 ธ.ค.): บรรทัดแรกของทุกรอบ = ชื่อ DB · database_id 8 ตัวแรก · d1_migrations ล่าสุด
+ * ไม่ตรงไฟล์ล่าสุดใน migrations/ = ⚠ บนสุด (อ่านผิด DB หรือ deploy ยังไม่ถึง) · พิมพ์ได้: ชื่อไฟล์ migration = โครงสร้าง ไม่ใช่ข้อมูลผู้ใช้
+ */
+export function headerLines({ name, uuid, last, latest, env }) {
+  const ok = !!last && !!latest && last === latest;
+  const id = uuid ? String(uuid).slice(0, 8) : "?";
+  const head = `### D1 read · \`${name}\` (${env}) · id ${id} · d1_migrations ล่าสุด ${last ?? "อ่านไม่ได้"}`;
+  if (ok) return [head];
+  return [`⚠ **ไม่ตรงไฟล์ล่าสุดใน migrations/** (${latest ?? "?"}) — อาจอ่านผิด DB หรือ deploy ยังไม่ถึง · อย่าเชื่อผลจนกว่าจะตรวจ`, head];
+}
+
 async function main() {
   const summary = (s) => {
     console.log(s);
@@ -121,12 +139,19 @@ async function main() {
   }
   const env = process.env.D1_ENV === "preview" ? "preview" : "production";
   const { name, db, note } = await resolveD1(env);
-  summary(`### D1 read · \`${name}\` (${env})`);
-  summary(`- DB: ${note}`);
   if (!db) {
-    summary(`- ❌ ไม่พบ D1 ชื่อ ${name}`);
+    summary(`### D1 read · \`${name}\` (${env})\n- DB: ${note}\n- ❌ ไม่พบ D1 ชื่อ ${name}`);
     process.exit(1);
   }
+  let last = null;
+  try {
+    const m = await cf(`/d1/database/${db.uuid}/query`, { method: "POST", body: JSON.stringify({ sql: "SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1" }) });
+    last = (Array.isArray(m) ? m[0] : m)?.results?.[0]?.name ?? null;
+  } catch {
+    last = null;
+  }
+  for (const l of headerLines({ name, uuid: db.uuid, last, latest: latestMigrationFile(), env })) summary(l);
+  summary(`- DB: ${note}`);
   const res = await cf(`/d1/database/${db.uuid}/query`, { method: "POST", body: JSON.stringify({ sql: chk.sql }) });
   const first = Array.isArray(res) ? res[0] : res;
   summary(`- SQL: \`${chk.sql.replace(/`/g, "'")}\`${chk.meta ? " (โครงสร้าง)" : ""}`);

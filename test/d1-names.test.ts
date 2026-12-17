@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { D1_PREVIEW, D1_PROD, apacName, baseName, pickD1Name } from "../scripts/d1-names.mjs";
-import { resolveD1 } from "../scripts/d1-read.mjs";
+import { headerLines, latestOf, resolveD1 } from "../scripts/d1-read.mjs";
 import wf from "../.github/workflows/d1-read.yml?raw";
 import readSrc from "../scripts/d1-read.mjs?raw";
 import cfgSrc from "../scripts/ci-wrangler-config.mjs?raw";
@@ -68,5 +68,31 @@ describe("#d1-read-apac: ชื่อ DB", () => {
     expect(wf).toContain("secrets.CF_D1_READ_TOKEN");
     expect(wf).not.toContain("CLOUDFLARE_API_TOKEN:");
     expect(readSrc).toContain("checkSql(process.env.SQL)");
+  });
+});
+
+describe("#d1-read-fix: บรรทัดแรก + เตือนเมื่อ migration ไม่ตรง", () => {
+  it("ตรงไฟล์ล่าสุด = บรรทัดเดียว (ชื่อ DB · id 8 ตัว · migration ล่าสุด) · ไม่พิมพ์ uuid เต็ม", () => {
+    const l = headerLines({ name: "aaiixz-arena-apac", uuid: "508f7855-4273-406d-8210-deae90f135d4", last: "0052_fcm_perms.sql", latest: "0052_fcm_perms.sql", env: "production" });
+    expect(l).toHaveLength(1);
+    expect(l[0]).toContain("aaiixz-arena-apac");
+    expect(l[0]).toContain("id 508f7855");
+    expect(l[0]).toContain("0052_fcm_perms.sql");
+    expect(l.join("\n")).not.toContain("4273-406d");
+  });
+  it("ไม่ตรง/อ่านไม่ได้ = ⚠ เป็นบรรทัดแรกสุด (เช่น DB เก่าค้างที่ 0017)", () => {
+    const old = headerLines({ name: "aaiixz-arena", uuid: "abcdef0123456789", last: "0017_x.sql", latest: "0052_fcm_perms.sql", env: "production" });
+    expect(old[0]).toMatch(/^⚠ /);
+    expect(old[0]).toContain("0052_fcm_perms.sql");
+    expect(old[1]).toContain("0017_x.sql");
+    expect(headerLines({ name: "x", uuid: "u", last: null, latest: "0052_a.sql", env: "production" })[0]).toMatch(/^⚠ /);
+  });
+  it("latestOf = ไฟล์ .sql เลขสูงสุด · ตรงกับ migrations/ จริง (อ่านผ่าน glob)", () => {
+    expect(latestOf(["0001_a.sql", "0052_b.sql", "0051_c.sql", "README.md"])).toBe("0052_b.sql");
+    expect(latestOf([])).toBeNull();
+    const real = Object.keys(import.meta.glob("../migrations/*.sql", { query: "?raw", import: "default", eager: true })).map((k) => k.split("/").pop()!);
+    const f = latestOf(real)!;
+    expect(f).toMatch(/^\d{4}_.+\.sql$/);
+    expect(f >= "0052_fcm_perms.sql").toBe(true);
   });
 });
