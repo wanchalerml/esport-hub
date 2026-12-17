@@ -387,8 +387,23 @@ export const MAX_FCM_PER_USER = 10;
 /** วินาทีที่สายเข้าดังได้ (ตรง RING_TIMEOUT_MS ของ ChatRoom และ MAX_RING_MS ของหน้าแชท · #73 call-ring-max) */
 export const FCM_CALL_TTL_S = 45;
 
-/** POST /api/push/fcm {token, app, ver} · token เดิมของผู้ใช้อื่น (เครื่องเดียวกันเปลี่ยนบัญชี) = ย้ายมาเป็นของผู้ใช้นี้ · เกิน 10 เครื่อง = ลบอันเก่าสุด */
-export async function registerFcm(ctx: Ctx, input: { token?: unknown; app?: unknown; ver?: unknown }) {
+/** #perm-state-report: อ่านฟิลด์เสริมของ POST /api/push/fcm · ผิดชนิด/ไม่รู้จัก = ข้าม (ไม่ throw) · perms ต้องมีอย่างน้อย 1 ข้อที่เป็น boolean/null ถึงจะเขียนทับ (ข้อที่ไม่ส่ง = null = ไม่รู้) */
+export function parseFcmExtra(input: { perms?: unknown; androidSdk?: unknown; model?: unknown }) {
+  const sdk = typeof input.androidSdk === "number" && Number.isInteger(input.androidSdk) && input.androidSdk >= 1 && input.androidSdk <= 99 ? input.androidSdk : null;
+  const model = typeof input.model === "string" && input.model.trim().length >= 1 && input.model.length <= 80 && !/[\u0000-\u001f]/.test(input.model) ? input.model.trim() : null;
+  let perms: { notif: number | null; fullScreen: number | null; battery: number | null; sound: number | null } | null = null;
+  const raw = input.perms;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const r = raw as Record<string, unknown>;
+    const bit = (v: unknown) => (v === true ? 1 : v === false ? 0 : null);
+    const known = ["notif", "fullScreen", "battery", "sound"].some((k) => typeof r[k] === "boolean" || r[k] === null);
+    if (known) perms = { notif: bit(r.notif), fullScreen: bit(r.fullScreen), battery: bit(r.battery), sound: bit(r.sound) };
+  }
+  return { sdk, model, perms };
+}
+
+/** POST /api/push/fcm {token, app, ver, perms?, androidSdk?, model?} · token เดิมของผู้ใช้อื่น (เครื่องเดียวกันเปลี่ยนบัญชี) = ย้ายมาเป็นของผู้ใช้นี้ · เกิน 10 เครื่อง = ลบอันเก่าสุด */
+export async function registerFcm(ctx: Ctx, input: { token?: unknown; app?: unknown; ver?: unknown; perms?: unknown; androidSdk?: unknown; model?: unknown }) {
   const uid = requireUser(ctx);
   const token = typeof input.token === "string" ? input.token : "";
   const app = typeof input.app === "string" ? input.app : "";
@@ -397,20 +412,28 @@ export async function registerFcm(ctx: Ctx, input: { token?: unknown; app?: unkn
   if (app.length > 100 || !/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/.test(app)) throw invalid("invalid_app");
   if (ver !== null && !/^[A-Za-z0-9._+-]{1,40}$/.test(ver)) throw invalid("invalid_ver");
   const now = ctx.now();
-  await ctx.db.batch([
+  // #perm-state-report: ฟิลด์เสริม (perms/androidSdk/model) ผิดรูป/ไม่รู้จัก = ข้ามเงียบ ๆ ไม่ทำให้ลงทะเบียนล้ม
+  const extra = parseFcmExtra(input);
+  const stmts: D1PreparedStatement[] = [
     ctx.db
       .prepare(
-        `INSERT INTO fcm_tokens (id, user_id, token, app, ver, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, app = excluded.app, ver = excluded.ver, updated_at = excluded.updated_at`,
+        `INSERT INTO fcm_tokens (id, user_id, token, app, ver, created_at, updated_at, android_sdk, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, app = excluded.app, ver = excluded.ver, updated_at = excluded.updated_at,
+           android_sdk = coalesce(excluded.android_sdk, android_sdk), model = coalesce(excluded.model, model)`,
       )
-      .bind(crypto.randomUUID(), uid, token, app, ver, now, now),
+      .bind(crypto.randomUUID(), uid, token, app, ver, now, now, extra.sdk, extra.model),
     ctx.db
       .prepare(
         `DELETE FROM fcm_tokens WHERE user_id = ?1 AND id NOT IN
          (SELECT id FROM fcm_tokens WHERE user_id = ?1 ORDER BY updated_at DESC, created_at DESC LIMIT ${MAX_FCM_PER_USER})`,
       )
       .bind(uid),
-  ]);
+  ];
+  if (extra.perms) {
+    const p = extra.perms;
+    stmts.splice(1, 0, ctx.db.prepare("UPDATE fcm_tokens SET perm_notif = ?, perm_full_screen = ?, perm_battery = ?, perm_sound = ?, perms_at = ? WHERE token = ? AND user_id = ?").bind(p.notif, p.fullScreen, p.battery, p.sound, now, token, uid));
+  }
+  await ctx.db.batch(stmts);
   return { ok: true, enabled: !!fcmAccount(ctx.env) };
 }
 
