@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { UI } from "@/i18n/ui";
+import { api } from "@/lib/api";
 
 type Status = { enabled: boolean; hasPassword: boolean; setAt: number | null; killSwitch: boolean; emails: string[] };
 
@@ -9,32 +10,38 @@ export function ReviewerAdmin({ u, initial }: { u: UI; initial: Status }) {
   const [st, setSt] = useState(initial);
   const [pw, setPw] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState<string | null>(null); // รหัสผิดพลาดสั้น ๆ จาก API (เช่น csrf_token · super_admin_only)
   const [busy, setBusy] = useState(false);
 
   const refresh = async () => {
-    const r = await fetch("/chat/api/admin/reviewer-login").catch(() => null);
-    if (r?.ok) setSt((await r.json()) as Status);
+    setSt(await api<Status>("/chat/api/admin/reviewer-login").catch(() => st));
   };
+  // POST/DELETE ต้องมี x-csrf-token → ใช้ api() (ใส่ header ให้) · ห้าม fetch ดิบ (checkCsrf ตอบ 403 csrf_token)
   const rotate = async () => {
     if (st.hasPassword && !confirm(t.rotateConfirm)) return;
     setBusy(true);
-    setErr(false);
+    setErr(null);
     setCopied(false);
-    const r = await fetch("/chat/api/admin/reviewer-login/rotate", { method: "POST", cache: "no-store" }).catch(() => null);
+    try {
+      setPw((await api<{ password: string }>("/chat/api/admin/reviewer-login/rotate", { method: "POST" })).password);
+      await refresh();
+    } catch (e) {
+      setErr((e as Error).message || "generic");
+    }
     setBusy(false);
-    if (!r?.ok) return setErr(true);
-    setPw(((await r.json()) as { password: string }).password);
-    await refresh();
   };
   const disable = async () => {
     if (!confirm(t.disableConfirm)) return;
     setBusy(true);
-    const r = await fetch("/chat/api/admin/reviewer-login", { method: "DELETE" }).catch(() => null);
+    setErr(null);
+    try {
+      await api("/chat/api/admin/reviewer-login", { method: "DELETE" });
+      setPw(null);
+      await refresh();
+    } catch (e) {
+      setErr((e as Error).message || "generic");
+    }
     setBusy(false);
-    if (!r?.ok) return setErr(true);
-    setPw(null);
-    await refresh();
   };
 
   return (
@@ -68,7 +75,7 @@ export function ReviewerAdmin({ u, initial }: { u: UI; initial: Status }) {
           </div>
         </div>
       )}
-      {err && <p className="err">{t.failed}</p>}
+      {err && <p className="err" data-testid="reviewer-admin-error">{t.failed} ({err})</p>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" className="btn primary" disabled={busy} onClick={rotate}>{t.rotate}</button>
         {st.hasPassword && <button type="button" className="btn" disabled={busy} onClick={disable}>{t.disable}</button>}
