@@ -40,5 +40,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           # ส่ง SQL ผ่าน env (ไม่แทรกลงคำสั่ง shell = กัน injection)
           SQL: ${{ inputs.sql }}
-          D1_NAME: ${{ inputs.db == 'preview' && 'esport-hub' || 'aaiixz-arena' }}
+          # #d1-read-apac: ชื่อ DB เลือกใน scripts/d1-names.mjs (ที่เดียวกับ deploy) — ห้ามฮาร์ดโค้ดชื่อที่นี่
+          D1_ENV: ${{ inputs.db }}
         run: node scripts/d1-read.mjs
