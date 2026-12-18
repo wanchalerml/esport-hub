@@ -13,6 +13,7 @@ type TestCallStatus = {
   sent: number;
   ended: "answered" | "declined" | "timeout" | null;
   answered_at: number | null;
+  fcmErrors?: Record<string, number>;
   remaining: number;
 };
 
@@ -85,6 +86,9 @@ export function TestCall({ u }: { u: UI }) {
     else line = `${t.timeout} · ${fill(t.ringing)}`;
   }
 
+  // #fcm-send-error-visible: ส่งไม่สำเร็จ → แสดงรหัสอย่างเดียว (ไม่มีข้อความดิบจาก Google)
+  const errCodes = st && st.state !== "waiting" ? Object.entries(st.fcmErrors ?? {}).map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)) : [];
+
   return (
     <section className="card stack" id="test-call" data-testid="test-call" style={{ marginTop: 12 }}>
       <strong>{answered ? t.result : t.btn}</strong>
@@ -95,6 +99,11 @@ export function TestCall({ u }: { u: UI }) {
       {line && (
         <p className="help" role="status" data-testid="test-call-status" style={{ margin: 0 }}>
           {line}
+        </p>
+      )}
+      {errCodes.length > 0 && (
+        <p className="help" role="alert" data-testid="test-call-send-errors" style={{ margin: 0 }}>
+          {t.sendFailed.replace("{codes}", errCodes.join(", "))}
         </p>
       )}
       {err && (

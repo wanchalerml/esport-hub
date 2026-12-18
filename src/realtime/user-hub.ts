@@ -58,6 +58,12 @@ export class UserHub extends DurableObject<Env> {
         state TEXT NOT NULL, devices INTEGER NOT NULL DEFAULT 0, ok INTEGER NOT NULL DEFAULT 0, web INTEGER NOT NULL DEFAULT 0, fcm INTEGER NOT NULL DEFAULT 0,
         ended TEXT, answered_at INTEGER)`,
     );
+    // #fcm-send-error-visible: รหัสข้อผิดพลาดของ FCM ของสายทดสอบ (JSON {รหัส: จำนวน}) · ตารางเดิมยังไม่มีคอลัมน์ = เพิ่ม (มีแล้ว = ข้าม)
+    try {
+      this.sql.exec("ALTER TABLE test_calls ADD COLUMN errors TEXT");
+    } catch {
+      /* มีคอลัมน์แล้ว */
+    }
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
   }
 
@@ -221,6 +227,7 @@ export class UserHub extends DurableObject<Env> {
       fcm: r.fcm,
       ended: (r.ended as TestCallStatus["ended"]) ?? null,
       answered_at: r.answered_at,
+      fcmErrors: parseErrors(r.errors),
       remaining: Math.max(0, TEST_CALL_LIMIT - (this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM test_calls WHERE uid = ? AND at > ?", uid, Date.now() - TEST_CALL_WINDOW_MS).toArray()[0]?.n ?? 0)),
     };
   }
@@ -242,7 +249,7 @@ export class UserHub extends DurableObject<Env> {
   async alarm() {
     const now = Date.now();
     for (const r of this.sql.exec<TestRow>("SELECT * FROM test_calls WHERE state = 'waiting' AND ring_at <= ?", now + 100).toArray()) {
-      const stats: PushStats = { web: 0, fcm: 0, ok: 0 };
+      const stats: PushStats = { web: 0, fcm: 0, ok: 0, errors: {} };
       await deliver(this.env, {
         users: [r.uid],
         title: "AaiixZ Arena",
@@ -260,7 +267,7 @@ export class UserHub extends DurableObject<Env> {
         test: true,
         stats,
       }, PUSH_BUDGET, fetch, now);
-      this.sql.exec("UPDATE test_calls SET state = 'ringing', devices = ?, ok = ?, web = ?, fcm = ? WHERE id = ?", stats.web + stats.fcm, stats.ok, stats.web, stats.fcm, r.id);
+      this.sql.exec("UPDATE test_calls SET state = 'ringing', devices = ?, ok = ?, web = ?, fcm = ?, errors = ? WHERE id = ?", stats.web + stats.fcm, stats.ok, stats.web, stats.fcm, JSON.stringify(stats.errors ?? {}), r.id);
     }
     for (const r of this.sql.exec<TestRow>("SELECT * FROM test_calls WHERE state = 'ringing' AND ring_at + ? <= ?", TEST_CALL_RING_MS, now + 100).toArray()) {
       this.sql.exec("UPDATE test_calls SET state = 'ended', ended = 'timeout' WHERE id = ?", r.id);
@@ -304,4 +311,16 @@ export class UserHub extends DurableObject<Env> {
   }
 }
 
-type TestRow = { id: string; uid: string; at: number; ring_at: number; state: string; devices: number; ok: number; web: number; fcm: number; ended: string | null; answered_at: number | null };
+type TestRow = { id: string; uid: string; at: number; ring_at: number; state: string; devices: number; ok: number; web: number; fcm: number; ended: string | null; answered_at: number | null; errors?: string | null };
+/** JSON {รหัส: จำนวน} จากคอลัมน์ errors · รับเฉพาะรหัส A–Z 0-9 _ / a-z _ กับจำนวนเต็ม (ไม่เชื่อค่าในตาราง) */
+function parseErrors(raw: string | null | undefined): Record<string, number> {
+  if (!raw) return {};
+  try {
+    const o = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(o)) if (/^[A-Za-z][A-Za-z0-9_]{1,39}$/.test(k) && Number.isInteger(v)) out[k] = v as number;
+    return out;
+  } catch {
+    return {};
+  }
+}

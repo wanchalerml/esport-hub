@@ -15,7 +15,7 @@ import { all, first, run } from "../db";
 import type { Env } from "../env";
 import { AppError, invalid } from "../errors";
 import { allowedEndpoint, sendPush } from "../push/webpush";
-import { fcmAccessToken, sendFcm, serviceAccount } from "../push/fcm";
+import { fcmAccessToken, sendFcmDetailed, serviceAccount } from "../push/fcm";
 import { safeEqual, sha256 } from "../auth/crypto";
 import type { UI } from "@/i18n/ui";
 import { withBase } from "@/lib/base-path";
@@ -217,7 +217,15 @@ export interface PushJob {
   /** นับเครื่องที่ส่ง (web · fcm) และที่สำเร็จ */
   stats?: PushStats;
 }
-export type PushStats = { web: number; fcm: number; ok: number };
+export type PushStats = { web: number; fcm: number; ok: number; /** #fcm-send-error-visible: รหัสผลที่ไม่ ok → จำนวนเครื่อง (รหัสอย่างเดียว) */ errors?: Record<string, number> };
+/** นับรหัสข้อผิดพลาดของ FCM + log เฉพาะรหัส (ไม่มี token/ข้อความเต็ม/access token) */
+function noteFcmError(stats: PushStats | undefined, code: string, n = 1) {
+  console.log(`[fcm] send_error ${code} x${n}`);
+  if (stats) {
+    const e = (stats.errors ??= {});
+    e[code] = (e[code] ?? 0) + n;
+  }
+}
 
 /** ห้องส่วนตัว (DM/กลุ่ม): แจ้งเตือนแสดงแค่ข้อความสั้น */
 export const PRIVATE_SNIPPET = 60;
@@ -468,7 +476,12 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
   );
   if (!rows.length) return 0;
   const access = await fcmAccessToken(sa, f, now).catch(() => null);
-  if (!access) return 1;
+  if (!access) {
+    // ไม่ได้ access token (กุญแจ/สิทธิ์ผิด · ต่อ Google ไม่ได้) = ทุกเครื่องส่งไม่ได้ · เดิมเงียบ
+    if (job.stats) job.stats.fcm += rows.length;
+    noteFcmError(job.stats, "no_access_token", rows.length);
+    return 1;
+  }
   const badges = job.kind ? new Map<string, number>() : await unreadBadges(env.DB, [...new Set(rows.map((r) => r.user_id))], job.room ?? "", now, job.roomUnread);
   // แอป Android เปิดหน้าแชทใต้ shell (app.aaiixz.com/chat/...) เหมือน subscription ที่สมัครจากแอป
   const shell = navConfig(env).shell;
@@ -511,16 +524,18 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
     if (job.test) data.test = "true";
     const isCall = job.kind === "call" || job.kind === "call_end";
     try {
-      const res = await sendFcm(f, sa, access, r.token, {
+      const out = await sendFcmDetailed(f, sa, access, r.token, {
         data,
         ttl: job.kind === "call" ? FCM_CALL_TTL_S : (job.ttl ?? 86400),
         collapseKey: isCall ? job.tag : job.room?.replace(/[^A-Za-z0-9:_-]/g, ""),
         high: isCall || !!job.urgent,
       });
-      if (res === "gone") gone.push(r.id);
-      else if (res === "ok") ok.push(r.id);
+      if (out.result === "gone") gone.push(r.id);
+      else if (out.result === "ok") ok.push(r.id);
+      if (out.result !== "ok") noteFcmError(job.stats, out.code ?? "error");
     } catch {
-      // FCM ล่ม = ข้าม
+      // FCM ล่ม = ข้าม (แต่นับรหัส fetch_failed ให้เห็น)
+      noteFcmError(job.stats, "fetch_failed");
     }
   }
   const stmts: D1PreparedStatement[] = [];
