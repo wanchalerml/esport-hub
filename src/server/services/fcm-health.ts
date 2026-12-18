@@ -18,6 +18,8 @@ export interface FcmHealth {
   status: FcmHealthStatus;
   /** HTTP status ของขั้นที่ล้ม (ไม่มี = ล้มก่อนยิง/ต่อไม่ได้) */
   http?: number;
+  /** #fcm-health-project-id: project_id ของ service account (ไม่ใช่ secret · แสดงเฉพาะทางหน้า super admin · ห้ามใส่ค่าอื่นใน JSON) */
+  project?: string;
 }
 
 export async function checkFcm(env: Pick<Env, "FCM_SERVICE_ACCOUNT">, f: typeof fetch = fetch): Promise<FcmHealth> {
@@ -55,7 +57,9 @@ export async function checkFcm(env: Pick<Env, "FCM_SERVICE_ACCOUNT">, f: typeof 
 export async function fcmHealthForAdmin(ctx: Ctx, f: typeof fetch = fetch): Promise<FcmHealth> {
   requireUser(ctx);
   if (!(await isSuperAdmin(ctx))) throw forbidden("super_admin_only");
-  return checkFcm(ctx.env, f);
+  const h = await checkFcm(ctx.env, f);
+  const project = serviceAccount(ctx.env.FCM_SERVICE_ACCOUNT)?.project_id;
+  return project ? { ...h, project } : h;
 }
 
 /** #fcm-dry-run-validation: ผลตรวจต่อเครื่อง (รหัสอย่างเดียว · ไม่มี token) */
