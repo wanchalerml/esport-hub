@@ -86,8 +86,17 @@ export interface FcmMessage {
 }
 export type FcmResult = "ok" | "gone" | "error";
 
-/** ส่ง 1 เครื่อง · gone = token ตาย (ผู้เรียกลบ) */
-export async function sendFcm(f: typeof fetch, sa: ServiceAccount, access: string, token: string, m: FcmMessage): Promise<FcmResult> {
+export interface FcmOutcome {
+  result: FcmResult;
+  /** HTTP status ของ FCM (ไม่มี = ต่อไม่ได้) */
+  http?: number;
+  /** รหัสข้อผิดพลาดที่ปลอดภัยจะแสดง (error.details[].errorCode / error.status · เฉพาะ A–Z 0-9 _ · ไม่มีข้อความดิบจาก Google) */
+  code?: string;
+}
+const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,39}$/;
+
+/** #fcm-send-error-visible: ส่ง 1 เครื่อง + บอกเหตุผลที่ไม่ ok (รหัสอย่างเดียว) · gone = token ตาย (ผู้เรียกลบ — พฤติกรรมเดิม) */
+export async function sendFcmDetailed(f: typeof fetch, sa: ServiceAccount, access: string, token: string, m: FcmMessage): Promise<FcmOutcome> {
   const res = await f(fcmSendUrl(sa.project_id), {
     method: "POST",
     headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
@@ -99,11 +108,18 @@ export async function sendFcm(f: typeof fetch, sa: ServiceAccount, access: strin
       },
     }),
   });
-  if (res.ok) return "ok";
+  if (res.ok) return { result: "ok", http: res.status };
   const err = ((await res.json().catch(() => ({}))) as { error?: { status?: string; message?: string; details?: { errorCode?: string }[] } }).error;
-  const code = err?.details?.find((d) => d.errorCode)?.errorCode ?? err?.status;
-  if (res.status === 404 || code === "UNREGISTERED") return "gone";
+  const raw = err?.details?.find((d) => d.errorCode)?.errorCode ?? err?.status;
+  const code = raw && SAFE_CODE.test(raw) ? raw : `HTTP_${res.status}`;
+  const base = { http: res.status, code };
+  if (res.status === 404 || raw === "UNREGISTERED") return { result: "gone", ...base };
   // INVALID_ARGUMENT ลบเฉพาะที่ FCM บอกว่า token ผิด (payload ผิดของเราเองต้องไม่ลบ token ทุกเครื่อง)
-  if (code === "INVALID_ARGUMENT" && /registration token/i.test(err?.message ?? "")) return "gone";
-  return "error";
+  if (raw === "INVALID_ARGUMENT" && /registration token/i.test(err?.message ?? "")) return { result: "gone", ...base };
+  return { result: "error", ...base };
+}
+
+/** ส่ง 1 เครื่อง · gone = token ตาย (ผู้เรียกลบ) */
+export async function sendFcm(f: typeof fetch, sa: ServiceAccount, access: string, token: string, m: FcmMessage): Promise<FcmResult> {
+  return (await sendFcmDetailed(f, sa, access, token, m)).result;
 }

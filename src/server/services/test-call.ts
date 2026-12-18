@@ -31,6 +31,8 @@ export interface TestCallStatus {
   fcm: number;
   ended: "answered" | "declined" | "timeout" | null;
   answered_at: number | null;
+  /** #fcm-send-error-visible: รหัสที่ FCM ส่งไม่สำเร็จ → จำนวนเครื่อง (เช่น {"SENDER_ID_MISMATCH":1} · รหัสอย่างเดียว ไม่มี token/ข้อความดิบ) · ยังไม่ถึงเวลาส่ง = {} */
+  fcmErrors: Record<string, number>;
   /** ทดสอบได้อีกกี่ครั้งใน 10 นาทีนี้ */
   remaining: number;
 }
