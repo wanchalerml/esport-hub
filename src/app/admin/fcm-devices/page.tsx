@@ -4,6 +4,7 @@ import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { fcmDevicesForAdmin, PERM_ORDER } from "@/server/services/fcm-devices";
 import { isSuperAdmin } from "@/server/safety/traffic";
+import { FcmDryRun } from "./FcmDryRun";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export default async function AdminFcmDevicesPage({ searchParams }: { searchPara
     <AppShell title={t.title} back="/admin" tab="settings" isAdmin wide>
       <section className="card stack" data-testid="admin-fcm-devices">
         <p className="help" style={{ margin: 0 }}>{t.help}</p>
+        <FcmDryRun t={t} />
         <form method="get" className="row" style={{ gap: 8 }}>
           <input name="user" defaultValue={q} placeholder={t.userPh} aria-label={t.userPh} data-testid="admin-fcm-user" />
           <button type="submit" className="btn">{t.search}</button>

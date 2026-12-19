@@ -326,6 +326,7 @@ on("POST", "/api/admin/reviewer-login/rotate", async (st) =>
 );
 on("DELETE", "/api/admin/reviewer-login", async (st) => (await disableReviewerLogin(st.ctx), ok()));
 on("GET", "/api/admin/fcm-health", async (st) => json(await FcmHealth.fcmHealthForAdmin(st.ctx))); // #fcm-secret-smoke · super admin
+on("POST", "/api/admin/fcm-dry-run", async (st) => json(await FcmHealth.fcmDryRunForAdmin(st.ctx))); // #fcm-dry-run-validation · super admin
 // ───────── เกม / LFG / กิลด์ (#esport-p3) ─────────
 on("GET", "/api/games", async (st, req) => json(await Games.listCatalog(st.ctx, new URL(req.url).searchParams.get("q"))));
 on("GET", "/api/games/picker", async (st, req) => json(await Games.pickerCatalog(st.ctx, new URL(req.url).searchParams.get("zone") ?? "th")));
