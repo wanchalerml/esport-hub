@@ -96,11 +96,12 @@ export interface FcmOutcome {
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,39}$/;
 
 /** #fcm-send-error-visible: ส่ง 1 เครื่อง + บอกเหตุผลที่ไม่ ok (รหัสอย่างเดียว) · gone = token ตาย (ผู้เรียกลบ — พฤติกรรมเดิม) */
-export async function sendFcmDetailed(f: typeof fetch, sa: ServiceAccount, access: string, token: string, m: FcmMessage): Promise<FcmOutcome> {
+export async function sendFcmDetailed(f: typeof fetch, sa: ServiceAccount, access: string, token: string, m: FcmMessage, validateOnly = false): Promise<FcmOutcome> {
   const res = await f(fcmSendUrl(sa.project_id), {
     method: "POST",
     headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
     body: JSON.stringify({
+      ...(validateOnly ? { validate_only: true } : {}),
       message: {
         token,
         data: m.data,

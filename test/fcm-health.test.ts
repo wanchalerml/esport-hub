@@ -76,4 +76,16 @@ describe("#fcm-secret-smoke", () => {
     expect((await SELF.fetch("https://example.com/api/internal/fcm/health", { headers: { Authorization: "Bearer wrong-wrong-wrong-wrong-wrong-wrong-x" } })).status).toBe(401);
     vi.restoreAllMocks();
   });
+
+  it("#fcm-health-project-id: หน้า admin ได้ project_id เท่านั้น (ไม่มี client_email/private_key/private_key_id) · ไม่ใช่ super admin = 403", async () => {
+    const SA = (await serviceAccount()).replace('"type"', '"private_key_id":"KEYID-SECRET-123","type"');
+    const s = await mkUser();
+    await run(env.DB, "INSERT INTO app_admins (user_id, is_super, created_at) VALUES (?, 1, 0)", s);
+    const c = ctxOf(s);
+    const r = await fcmHealthForAdmin({ ...c, env: { ...c.env, FCM_SERVICE_ACCOUNT: SA } }, google().f);
+    expect(r).toEqual({ status: "ok", project: "arena-test" });
+    expect(JSON.stringify(r)).not.toMatch(/private_key|client_email|iam\.gserviceaccount|KEYID-SECRET|PRIVATE/);
+    const u = await mkUser();
+    await expect(fcmHealthForAdmin({ ...ctxOf(u), env: { ...ctxOf(u).env, FCM_SERVICE_ACCOUNT: SA } }, google().f)).rejects.toMatchObject({ code: "super_admin_only" });
+  });
 });
