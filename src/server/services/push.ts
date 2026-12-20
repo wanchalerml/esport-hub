@@ -396,7 +396,7 @@ export const MAX_FCM_PER_USER = 10;
 export const FCM_CALL_TTL_S = 45;
 
 /** #perm-state-report: อ่านฟิลด์เสริมของ POST /api/push/fcm · ผิดชนิด/ไม่รู้จัก = ข้าม (ไม่ throw) · perms ต้องมีอย่างน้อย 1 ข้อที่เป็น boolean/null ถึงจะเขียนทับ (ข้อที่ไม่ส่ง = null = ไม่รู้) */
-export function parseFcmExtra(input: { perms?: unknown; androidSdk?: unknown; model?: unknown }) {
+export function parseFcmExtra(input: { perms?: unknown; androidSdk?: unknown; model?: unknown; project?: unknown }) {
   const sdk = typeof input.androidSdk === "number" && Number.isInteger(input.androidSdk) && input.androidSdk >= 1 && input.androidSdk <= 99 ? input.androidSdk : null;
   const model = typeof input.model === "string" && input.model.trim().length >= 1 && input.model.length <= 80 && !/[\u0000-\u001f]/.test(input.model) ? input.model.trim() : null;
   let perms: { notif: number | null; fullScreen: number | null; battery: number | null; sound: number | null } | null = null;
@@ -407,11 +407,13 @@ export function parseFcmExtra(input: { perms?: unknown; androidSdk?: unknown; mo
     const known = ["notif", "fullScreen", "battery", "sound"].some((k) => typeof r[k] === "boolean" || r[k] === null);
     if (known) perms = { notif: bit(r.notif), fullScreen: bit(r.fullScreen), battery: bit(r.battery), sound: bit(r.sound) };
   }
-  return { sdk, model, perms };
+  // #apk-project-check: FirebaseApp options.projectId ของ APK · a-z0-9- ≤ 64 · ไม่มี/ผิดรูป = null (แอปรุ่นเก่าไม่พัง)
+  const project = typeof input.project === "string" && /^[a-z0-9-]{1,64}$/.test(input.project) ? input.project : null;
+  return { sdk, model, perms, project };
 }
 
 /** POST /api/push/fcm {token, app, ver, perms?, androidSdk?, model?} · token เดิมของผู้ใช้อื่น (เครื่องเดียวกันเปลี่ยนบัญชี) = ย้ายมาเป็นของผู้ใช้นี้ · เกิน 10 เครื่อง = ลบอันเก่าสุด */
-export async function registerFcm(ctx: Ctx, input: { token?: unknown; app?: unknown; ver?: unknown; perms?: unknown; androidSdk?: unknown; model?: unknown }) {
+export async function registerFcm(ctx: Ctx, input: { token?: unknown; app?: unknown; ver?: unknown; perms?: unknown; androidSdk?: unknown; model?: unknown; project?: unknown }) {
   const uid = requireUser(ctx);
   const token = typeof input.token === "string" ? input.token : "";
   const app = typeof input.app === "string" ? input.app : "";
@@ -425,11 +427,11 @@ export async function registerFcm(ctx: Ctx, input: { token?: unknown; app?: unkn
   const stmts: D1PreparedStatement[] = [
     ctx.db
       .prepare(
-        `INSERT INTO fcm_tokens (id, user_id, token, app, ver, created_at, updated_at, android_sdk, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO fcm_tokens (id, user_id, token, app, ver, created_at, updated_at, android_sdk, model, apk_project) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (token) DO UPDATE SET user_id = excluded.user_id, app = excluded.app, ver = excluded.ver, updated_at = excluded.updated_at,
-           android_sdk = coalesce(excluded.android_sdk, android_sdk), model = coalesce(excluded.model, model)`,
+           android_sdk = coalesce(excluded.android_sdk, android_sdk), model = coalesce(excluded.model, model), apk_project = coalesce(excluded.apk_project, apk_project)`,
       )
-      .bind(crypto.randomUUID(), uid, token, app, ver, now, now, extra.sdk, extra.model),
+      .bind(crypto.randomUUID(), uid, token, app, ver, now, now, extra.sdk, extra.model, extra.project),
     ctx.db
       .prepare(
         `DELETE FROM fcm_tokens WHERE user_id = ?1 AND id NOT IN

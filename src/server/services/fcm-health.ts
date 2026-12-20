@@ -129,6 +129,10 @@ export interface FcmProjectDevice {
   id_hash: string;
   status: "ok" | "error";
   error_code: string | null;
+  /** #apk-project-check: projectId ที่ APK ส่งมาตอนลงทะเบียน (null = แอปรุ่นเก่า) */
+  apk_project: string | null;
+  /** apk_project === project_id ของเซิร์ฟเวอร์ */
+  apk_match: boolean;
 }
 export interface FcmProject {
   project_id: string | null;
@@ -180,21 +184,22 @@ export async function fcmProject(ctx: Ctx, f: typeof fetch = fetch, now = Date.n
   const out: FcmProject = { project_id, expected: FCM_EXPECTED_PROJECT, match: project_id === FCM_EXPECTED_PROJECT, checked_at: now };
   if (!ctx.userId) return out;
   out.devices = [];
-  const rows = await ctx.env.DB.prepare("SELECT token FROM fcm_tokens WHERE user_id = ? ORDER BY updated_at DESC LIMIT 10").bind(ctx.userId).all<{ token: string }>();
+  const rows = await ctx.env.DB.prepare("SELECT token, apk_project FROM fcm_tokens WHERE user_id = ? ORDER BY updated_at DESC LIMIT 10").bind(ctx.userId).all<{ token: string; apk_project: string | null }>();
   if (!rows.results.length) return out;
   const sa = serviceAccount(ctx.env.FCM_SERVICE_ACCOUNT);
   const access = sa ? await fcmAccessToken(sa, f, now).catch(() => null) : null;
   for (const r of rows.results) {
     const id_hash = await idHash(r.token);
+    const apk = { apk_project: r.apk_project, apk_match: r.apk_project !== null && r.apk_project === project_id };
     if (!sa || !access) {
-      out.devices.push({ id_hash, status: "error", error_code: sa ? "no_access_token" : "no_secret" });
+      out.devices.push({ id_hash, status: "error", error_code: sa ? "no_access_token" : "no_secret", ...apk });
       continue;
     }
     try {
       const o = await sendFcmDetailed(f, sa, access, r.token, { data: { t: "health" }, ttl: 0 }, true);
-      out.devices.push({ id_hash, status: o.result === "ok" ? "ok" : "error", error_code: o.result === "ok" ? null : (o.code ?? "error") });
+      out.devices.push({ id_hash, status: o.result === "ok" ? "ok" : "error", error_code: o.result === "ok" ? null : (o.code ?? "error"), ...apk });
     } catch {
-      out.devices.push({ id_hash, status: "error", error_code: "fetch_failed" });
+      out.devices.push({ id_hash, status: "error", error_code: "fetch_failed", ...apk });
     }
   }
   return out;

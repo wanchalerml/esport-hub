@@ -75,20 +75,20 @@ describe("#fcm-project-endpoint", () => {
     const E = { ...env, FCM_SERVICE_ACCOUNT: await sa("hashbx-apps") } as Env;
     const r = await fcmProject(makeCtx(E, u), google);
     expect(r.match).toBe(true);
-    expect(r.devices).toEqual([{ id_hash: expect.stringMatching(/^[0-9a-f]{12}$/), status: "ok", error_code: null }]);
+    expect(r.devices).toEqual([{ id_hash: expect.stringMatching(/^[0-9a-f]{12}$/), status: "ok", error_code: null, apk_project: null, apk_match: false }]);
     expect(sends).toHaveLength(1);
     expect(sends[0].body).toMatchObject({ validate_only: true, message: { token: mine } });
     expect(JSON.stringify(r)).not.toMatch(SECRET_RE);
     // ส่งไม่ผ่าน = รหัสอย่างเดียว (ไม่มีข้อความดิบ) · ไม่ลบ token
     reply = () => Response.json({ error: { code: 403, status: "PERMISSION_DENIED", message: "RAW-MSG", details: [{ errorCode: "SENDER_ID_MISMATCH" }] } }, { status: 403 });
     const r2 = await fcmProject(makeCtx(E, u), google);
-    expect(r2.devices).toEqual([{ id_hash: r.devices![0].id_hash, status: "error", error_code: "SENDER_ID_MISMATCH" }]);
+    expect(r2.devices).toEqual([{ id_hash: r.devices![0].id_hash, status: "error", error_code: "SENDER_ID_MISMATCH", apk_project: null, apk_match: false }]);
     expect(JSON.stringify(r2)).not.toContain("RAW-MSG");
     const left = await env.DB.prepare("SELECT COUNT(*) n FROM fcm_tokens WHERE user_id = ?").bind(u).first<{ n: number }>();
     expect(left!.n).toBe(1);
     // ไม่มี secret = รหัส no_secret ต่อเครื่อง
     const r3 = await fcmProject(makeCtx({ ...env, FCM_SERVICE_ACCOUNT: undefined } as Env, u), google);
-    expect(r3.devices).toEqual([{ id_hash: r.devices![0].id_hash, status: "error", error_code: "no_secret" }]);
+    expect(r3.devices).toEqual([{ id_hash: r.devices![0].id_hash, status: "error", error_code: "no_secret", apk_project: null, apk_match: false }]);
   });
 
   it("rate limit ≤ 6/นาที/IP", () => {
