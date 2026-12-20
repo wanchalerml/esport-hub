@@ -505,6 +505,11 @@ on("DELETE", "/api/push/subscriptions", async (st, req) => json(await Push.unsub
 on("POST", "/api/push/fcm", async (st, req) => json(await Push.registerFcm(st.ctx, await body<{ token?: unknown; app?: unknown; ver?: unknown }>(req))));
 on("DELETE", "/api/push/fcm", async (st, req) => json(await Push.unregisterFcm(st.ctx, (await body<{ token?: unknown }>(req)).token)));
 // #call-push-fcm: ทดสอบสายเข้า (โทรหาตัวเองใน 10 วิ · ≤ 3 ครั้ง/10 นาที) · GET = ผลว่าส่งถึงกี่เครื่อง · answer = เปิดหน้าผล (หยุดดังทุกเครื่อง)
+// #fcm-project-endpoint: project_id ที่เซิร์ฟเวอร์ใช้ส่ง FCM เทียบ hashbx-apps · ล็อกอินอยู่ = validate_only ไป token ของตัวเอง · ≤ 6/นาที/IP · CORS shell
+on("GET", "/api/push/fcm-project", async (st) => {
+  if (!FcmHealth.fcmProjectRateOk(st.ctx.ip)) throw new AppError("rate_limited", 429);
+  return json(await FcmHealth.fcmProject(st.ctx));
+});
 on("POST", "/api/push/test-call", async (st) => json(await TestCall.startTestCall(st.ctx)));
 on("GET", "/api/push/test-call", async (st, req) => {
   const r = await TestCall.testCallStatus(st.ctx, new URL(req.url).searchParams.get("id"));
