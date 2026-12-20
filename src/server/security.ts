@@ -20,6 +20,8 @@ export const SHELL_CORS: Record<string, readonly string[]> = {
   // ทดสอบสายเข้า + รายงานผลจากแอป (shell /me ลิงก์มา)
   "/api/push/test-call": ["GET", "POST"],
   "/api/push/test-call/result": ["POST"],
+  // #fcm-project-endpoint: /me ของ shell + callreport ของแอปอ่านว่า FCM ใช้โปรเจกต์ถูกไหม
+  "/api/push/fcm-project": ["GET"],
 };
 /** origin ของ shell ถ้าคำขอนี้ (path + method) เปิดให้ shell · ไม่งั้น null */
 export function shellCorsOrigin(env: Env, req: Request, method = req.method): string | null {

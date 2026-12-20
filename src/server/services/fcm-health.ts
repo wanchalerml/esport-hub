@@ -9,7 +9,7 @@ import { requireUser } from "../authz";
 import type { Ctx } from "../ctx";
 import type { Env } from "../env";
 import { forbidden } from "../errors";
-import { fcmJwt, fcmSendUrl, sendFcmDetailed, serviceAccount } from "../push/fcm";
+import { fcmAccessToken, fcmJwt, fcmSendUrl, sendFcmDetailed, serviceAccount } from "../push/fcm";
 import { isSuperAdmin } from "../safety/traffic";
 
 export const FCM_HEALTH_TOPIC = "arena-health-check";
@@ -115,4 +115,87 @@ export async function fcmDryRunForAdmin(ctx: Ctx, f: typeof fetch = fetch): Prom
     }
   }
   return { status: devices.every((d) => d.ok) ? "ok" : "send_failed", project: sa.project_id, devices };
+}
+
+// ═════════════ #fcm-project-endpoint (superapp-v41-02): GET /api/push/fcm-project ═════════════
+
+/** โปรเจกต์ Firebase ที่แอป Android (google-services.json) ใช้ · ต่างกัน = SENDER_ID_MISMATCH */
+export const FCM_EXPECTED_PROJECT = "hashbx-apps";
+export const FCM_PROJECT_RATE = 6; // ครั้ง/นาที/IP
+export const FCM_PROJECT_CACHE_MS = 5 * 60_000;
+
+export interface FcmProjectDevice {
+  /** sha256(token) 12 ตัวแรก (ไม่ใช่ token) */
+  id_hash: string;
+  status: "ok" | "error";
+  error_code: string | null;
+}
+export interface FcmProject {
+  project_id: string | null;
+  expected: string;
+  match: boolean;
+  checked_at: number;
+  /** มีเฉพาะเมื่อล็อกอินแชทอยู่ (validate_only ไป token ของตัวเองเท่านั้น) */
+  devices?: FcmProjectDevice[];
+}
+
+let projectCache: { raw: string | undefined; project: string | null; at: number } | null = null;
+const hits = new Map<string, number[]>();
+/** เทสต์: ล้าง cache + ตัวนับ */
+export function resetFcmProjectState() {
+  projectCache = null;
+  hits.clear();
+}
+
+/** ≤ 6 ครั้ง/นาที/IP (นับใน isolate · ไม่มี IP = นับรวมใน "?") */
+export function fcmProjectRateOk(ip: string | null | undefined, now = Date.now()): boolean {
+  const k = ip || "?";
+  const arr = (hits.get(k) ?? []).filter((t) => now - t < 60_000);
+  if (arr.length >= FCM_PROJECT_RATE) {
+    hits.set(k, arr);
+    return false;
+  }
+  arr.push(now);
+  hits.set(k, arr);
+  if (hits.size > 5000) hits.clear(); // กันหน่วยความจำโต
+  return true;
+}
+
+/** project_id ของ FCM_SERVICE_ACCOUNT (cache 5 นาที · secret เปลี่ยน = อ่านใหม่) · ไม่คืนค่าอื่นใน JSON */
+export function fcmProjectId(env: Pick<Env, "FCM_SERVICE_ACCOUNT">, now = Date.now()): string | null {
+  const raw = env.FCM_SERVICE_ACCOUNT;
+  if (projectCache && projectCache.raw === raw && now - projectCache.at < FCM_PROJECT_CACHE_MS) return projectCache.project;
+  const project = serviceAccount(raw)?.project_id ?? null;
+  projectCache = { raw, project, at: now };
+  return project;
+}
+
+async function idHash(token: string) {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)));
+  return Array.from(d.slice(0, 6), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function fcmProject(ctx: Ctx, f: typeof fetch = fetch, now = Date.now()): Promise<FcmProject> {
+  const project_id = fcmProjectId(ctx.env, now);
+  const out: FcmProject = { project_id, expected: FCM_EXPECTED_PROJECT, match: project_id === FCM_EXPECTED_PROJECT, checked_at: now };
+  if (!ctx.userId) return out;
+  out.devices = [];
+  const rows = await ctx.env.DB.prepare("SELECT token FROM fcm_tokens WHERE user_id = ? ORDER BY updated_at DESC LIMIT 10").bind(ctx.userId).all<{ token: string }>();
+  if (!rows.results.length) return out;
+  const sa = serviceAccount(ctx.env.FCM_SERVICE_ACCOUNT);
+  const access = sa ? await fcmAccessToken(sa, f, now).catch(() => null) : null;
+  for (const r of rows.results) {
+    const id_hash = await idHash(r.token);
+    if (!sa || !access) {
+      out.devices.push({ id_hash, status: "error", error_code: sa ? "no_access_token" : "no_secret" });
+      continue;
+    }
+    try {
+      const o = await sendFcmDetailed(f, sa, access, r.token, { data: { t: "health" }, ttl: 0 }, true);
+      out.devices.push({ id_hash, status: o.result === "ok" ? "ok" : "error", error_code: o.result === "ok" ? null : (o.code ?? "error") });
+    } catch {
+      out.devices.push({ id_hash, status: "error", error_code: "fetch_failed" });
+    }
+  }
+  return out;
 }

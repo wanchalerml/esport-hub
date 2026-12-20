@@ -104,6 +104,15 @@ jobs:
             no_secret) echo "- ⚠️ FCM_SERVICE_ACCOUNT ยังไม่ตั้ง (แอป Android ได้แค่ web push)" | tee -a "$GITHUB_STEP_SUMMARY";;
             *) echo "- FCM ❌ $s ${h:+(http $h)} — ตรวจ FCM_SERVICE_ACCOUNT / สิทธิ์ Firebase (ไม่ต้อง rollback)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1;;
           esac
+      # #fcm-check-in-ci (superapp-v41-02): project_id ที่เซิร์ฟเวอร์ใช้ส่ง FCM ต้องเป็นโปรเจกต์เดียวกับแอป (hashbx-apps) · endpoint สาธารณะ ไม่ใช้ secret
+      # HTTP ≠ 200 หรือ match ≠ true = แดง (บอก project ที่เจอ) · ไม่ rollback อัตโนมัติ (แก้ที่ service account ไม่ใช่โค้ด)
+      - name: ตรวจโปรเจกต์ FCM (match hashbx-apps)
+        run: |
+          echo "### FCM project" >> "$GITHUB_STEP_SUMMARY"
+          code=$(curl -s -o /tmp/fcm-project.json -w "%{http_code}" --max-time 20 https://arena.aaiixz.com/chat/api/push/fcm-project || echo ERR)
+          p=$(jq -r '.project_id // "null"' /tmp/fcm-project.json 2>/dev/null || echo "?"); m=$(jq -r '.match' /tmp/fcm-project.json 2>/dev/null || echo "?")
+          if [ "$code" = 200 ] && [ "$m" = true ]; then echo "- FCM project = $p ✅" | tee -a "$GITHUB_STEP_SUMMARY"
+          else echo "- FCM project ❌ http $code · project_id=$p · match=$m (ต้องเป็น hashbx-apps)" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
       # #report-auto-close (superapp-81): ทุกขั้นก่อนหน้า (deploy + smoke) ผ่านแล้วเท่านั้นถึงมาถึงตรงนี้ · deploy/smoke แดง = ไม่ปิดเรื่อง
       # หา "Fixes report #<รหัส>" ใน PR + commit ของ push นี้ → Worker ปิดเรื่อง + แจ้งผู้แจ้งในแชทผู้ช่วย
       # ต้องมี secret REPORT_DEPLOY_KEY ทั้ง GitHub และ Worker (ค่าเดียวกัน ≥ 32 ตัว) · ไม่มี = ข้าม · ขั้นนี้ล้มไม่ทำให้ deploy แดง
