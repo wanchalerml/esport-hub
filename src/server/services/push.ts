@@ -7,6 +7,7 @@
  * - #arena-call-push: เปิด/ปิด สายเข้า · ข้อความ แยกกัน · ข้อความในแจ้งเตือนตามภาษาของผู้รับ · ห้องส่วนตัว (DM/กลุ่ม) ส่งแค่ข้อความสั้น
  *   subscription จำ origin ที่สมัคร (เฟส 2: shell app.aaiixz.com ส่งมาผูก) → ลิงก์ในแจ้งเตือนชี้กลับ arena เสมอ
  */
+import { lastCallPush } from "./call-push-log";
 import { isLocale, type Locale } from "@/i18n/dict";
 import { loadLocale } from "@/i18n/load";
 import { areFriends, ageGroupOf, isBlockedBetween, requireUser, roomAccess } from "../authz";
@@ -51,6 +52,8 @@ export async function pushStatus(ctx: Ctx) {
     hide_content: prefs?.hide_content === 1,
     calls: prefs ? prefs.calls === 1 : true,
     msgs: prefs ? prefs.msgs === 1 : true,
+    /** #push-skip-reason: ผลการตัดสินใจ push สายเข้าครั้งล่าสุดของบัญชีนี้ (null = ยังไม่มีสาย) · contract: docs/fcm-contract.md */
+    lastCallPush: await lastCallPush(ctx.db, uid),
   };
 }
 

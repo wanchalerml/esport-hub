@@ -364,6 +364,31 @@ export const DATA_INVENTORY: InventoryTable[] = [
     "legacy": false
   },
   {
+    "name": "call_push_last",
+    "file": "0054_call_push_last.sql",
+    "columns": [
+      "user_id",
+      "call_id",
+      "result",
+      "here",
+      "hubs",
+      "devices_ok",
+      "rang_at"
+    ],
+    "userCols": [
+      "user_id"
+    ],
+    "timeCols": [
+      "rang_at"
+    ],
+    "time": {
+      "mode": "exact",
+      "why": "เทียบกับเวลาที่ผู้ใช้โทรทดสอบ (ระดับนาที) · มีแถวเดียวต่อบัญชี เขียนทับทุกสาย ลบตามบัญชี",
+      "file": "0054_call_push_last.sql"
+    },
+    "legacy": false
+  },
+  {
     "name": "channels",
     "file": "0001_init.sql",
     "columns": [

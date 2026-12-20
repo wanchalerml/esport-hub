@@ -15,7 +15,8 @@ import { utcDay } from "@/server/usage";
 import { callKey, mbRow, parseMbReport, thaiDay, thaiMidnight } from "@/server/calls/mb-stats";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
-import { deliver, fcmAccount, messageRecipients, PUSH_BUDGET, pushKeys, pushOn } from "@/server/services/push";
+import { deliver, fcmAccount, messageRecipients, PUSH_BUDGET, pushKeys, pushOn, type PushStats } from "@/server/services/push";
+import { recordCallPush, resultFromStats, settleCallPush } from "@/server/services/call-push-log";
 import { STT_SHARE, STT_USER_SECONDS, WHISPER_LANG, runWhisper, sttTurboNeurons } from "@/server/translate/stt";
 import { vocabFor } from "@/server/services/stt-pairs";
 import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
@@ -1136,6 +1137,8 @@ export class ChatRoom extends DurableObject<Env> {
           if (cur) this.setCall({ ...cur, pushed: true });
         }
       }
+      // #push-skip-reason: บันทึกผลการตัดสินใจ push ต่อคนรับ (ไม่เปลี่ยนพฤติกรรมการส่ง) · queued = รอผลรอบแรกใน sendPushes
+      await recordCallPush(this.env.DB, peer, msg.callId, { result: here || hubs > 0 ? "skip-open-page" : push ? "queued" : "skip-no-device", here, hubs }, now);
       this.sendTo(userId, { t: "call", action: "ringing", callId: msg.callId, here: here || hubs > 0, push });
       return;
     }
@@ -1537,10 +1540,18 @@ export class ChatRoom extends DurableObject<Env> {
           const c = this.getCall();
           ringing = !!c && c.id === callId && c.state === "ringing";
         }
-        if (!ringing || !j.target || here.has(j.target)) continue;
+        const first = j.created_at <= t0 + 1000; // รอบแรก (ไม่ใช่รอบส่งซ้ำ ~5 วิ)
+        if (!ringing || !j.target) continue;
+        if (here.has(j.target)) {
+          // #push-skip-reason: เปิดห้องก่อนถึงรอบแรก = ไม่ได้ส่ง เพราะหน้าแชทเปิดอยู่
+          if (first && callId?.startsWith("g-")) await recordCallPush(this.env.DB, j.target, callId, { result: "skip-open-page", here: true }, t0);
+          else if (first && callId) await settleCallPush(this.env.DB, j.target, callId, "skip-open-page", 0, { here: true });
+          continue;
+        }
         if (now - t0 > CALL_PUSH_EVERY_MS && (await visibleTabs(this.env, j.target)) > 0) continue;
         const caller = await profileOf(j.author);
         const who = caller.name;
+        const stats: PushStats = { web: 0, fcm: 0, ok: 0, errors: {} };
         budget -= await deliver(this.env, {
           users: [j.target],
           room,
@@ -1559,7 +1570,13 @@ export class ChatRoom extends DurableObject<Env> {
           callKind: callKind === "video" ? "video" : "audio",
           exp: t0 + RING_TIMEOUT_MS,
           repeat: j.created_at > t0 + 1000,
+          stats,
         }, budget);
+        // #push-skip-reason: ผลรอบแรก (sent / skip-no-device / fail-<รหัส>) · สายกลุ่มยังไม่มีแถว (บันทึกตอนนี้)
+        if (first && callId) {
+          if (callId.startsWith("g-")) await recordCallPush(this.env.DB, j.target, callId, { result: resultFromStats(stats), devicesOk: stats.ok }, t0);
+          else await settleCallPush(this.env.DB, j.target, callId, resultFromStats(stats), stats.ok);
+        }
         // รอบถัดไปใน ~5 วิ จนครบ 30 วิ
         if (now + CALL_PUSH_EVERY_MS - t0 < CALL_PUSH_FOR_MS) {
           this.sql.exec("INSERT INTO push_outbox (kind, author, target, content, created_at) VALUES ('call', ?, ?, ?, ?)", j.author, j.target, j.content, now + CALL_PUSH_EVERY_MS);
