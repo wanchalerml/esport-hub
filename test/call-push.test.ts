@@ -686,27 +686,49 @@ describe("#call-push-fcm: ผลทดสอบสายเข้า", () => {
 describe("#push-skip-reason: lastCallPush", () => {
   const last = (uid: string) => Push.pushStatus(ctxOf(uid)).then((s) => s.lastCallPush);
 
-  it("คนรับเปิดห้องอยู่ = skip-open-page (here) · ไม่ส่ง push เหมือนเดิม · ไม่เก็บ token/ชื่อคนโทร", async () => {
-    const { a, b, room, stub } = await setup({ fcm: true });
+  it("คนรับเปิดห้องอยู่ + มีแอป Android (#call-push-always) = ยังส่ง FCM · ผล sent พร้อม here · ไม่ส่ง web push · ไม่เก็บ token/ชื่อคนโทร", async () => {
+    const { a, b, room, dev, stub, token } = await setup({ fcm: true });
     expect(await last(b)).toBeNull();
     const cb = await connect(b, room);
     const ca = await connect(a, room);
     ca.send({ t: "call", action: "invite", callId: "sk1", video: false });
-    await ca.waitFor("call", (m) => m.action === "ringing");
-    expect((await outbox(stub)).filter((j) => j.kind === "call")).toHaveLength(0);
+    const r = await ca.waitFor("call", (m) => m.action === "ringing");
+    expect(r).toMatchObject({ here: true, push: true });
+    expect(await last(b)).toMatchObject({ callId: "sk1", result: "queued", here: true });
+    await fcmFor(stub, token, 1);
+    expect(fcmOf(token)[0].message.data).toMatchObject({ t: "call", callId: "sk1" });
+    await until(async () => (await last(b))?.result === "sent");
     const l = await last(b);
-    expect(l).toMatchObject({ callId: "sk1", result: "skip-open-page", here: true, devicesOk: 0 });
+    expect(l).toMatchObject({ callId: "sk1", result: "sent", here: true, devicesOk: 1 });
     expect(Math.abs(l!.at - Date.now())).toBeLessThan(10_000);
+    expect(await got(dev)).toHaveLength(0); // web push ไม่ส่ง (หน้าเปิดอยู่เด้งเองแล้ว)
     const row = JSON.stringify(await env.DB.prepare("SELECT * FROM call_push_last WHERE user_id = ?").bind(b).first());
     expect(row).not.toContain(a);
     expect(row).not.toContain("Nok");
     expect(row).not.toContain("APA91b");
+    // รับจากหน้าแชท → call_end (callId เดิม) ถึงแอป Android ให้หยุดดัง
+    cb.send({ t: "call", action: "accept", callId: "sk1" });
+    await ca.waitFor("call", (m) => m.action === "accept");
+    await fcmFor(stub, token, 2);
+    expect(fcmOf(token)[1].message.data).toMatchObject({ t: "call_end", callId: "sk1", reason: "answered" });
     ca.ws.close();
     cb.ws.close();
   });
 
-  it("คนรับมีแท็บแอปอื่นเห็นอยู่ (UserHub) = skip-open-page พร้อม hubs", async () => {
-    const { a, b, room, stub } = await setup({ fcm: true });
+  it("คนรับเปิดห้องอยู่ แต่มีแค่ web push (ไม่มีแอป Android) = skip-open-page เหมือนเดิม", async () => {
+    const { a, b, room, stub } = await setup();
+    const cb = await connect(b, room);
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "sk1w", video: false });
+    expect(await ca.waitFor("call", (m) => m.action === "ringing")).toMatchObject({ push: false });
+    expect((await outbox(stub)).filter((j) => j.kind === "call")).toHaveLength(0);
+    expect(await last(b)).toMatchObject({ callId: "sk1w", result: "skip-open-page", here: true, devicesOk: 0 });
+    ca.ws.close();
+    cb.ws.close();
+  });
+
+  it("คนรับมีแท็บแอปอื่นเห็นอยู่ (UserHub) + แอป Android = ยังส่ง FCM · ผล sent พร้อม hubs", async () => {
+    const { a, b, room, stub, token } = await setup({ fcm: true });
     const res = await SELF.fetch(`${ORIGIN}/api/hub`, { headers: { ...(await headers(b)), Upgrade: "websocket" } });
     const hubWs = res.webSocket!;
     hubWs.accept();
@@ -714,8 +736,10 @@ describe("#push-skip-reason: lastCallPush", () => {
     const ca = await connect(a, room);
     ca.send({ t: "call", action: "invite", callId: "sk2", video: false });
     await ca.waitFor("call", (m) => m.action === "ringing");
-    expect((await outbox(stub)).filter((j) => j.kind === "call")).toHaveLength(0);
-    expect(await last(b)).toMatchObject({ callId: "sk2", result: "skip-open-page", here: false, hubs: 1 });
+    expect(await last(b)).toMatchObject({ callId: "sk2", result: "queued", here: false, hubs: 1 });
+    await fcmFor(stub, token, 1);
+    await until(async () => (await last(b))?.result === "sent");
+    expect(await last(b)).toMatchObject({ callId: "sk2", result: "sent", here: false, hubs: 1, devicesOk: 1 });
     hubWs.close();
     ca.ws.close();
   });

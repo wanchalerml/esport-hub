@@ -215,6 +215,8 @@ export interface PushJob {
   reason?: string;
   /** สายเข้ารอบส่งซ้ำ (~5 วิ) — FCM ส่งครั้งเดียว (แอปดังเองจนถึง exp · collapse call-<id>) */
   repeat?: boolean;
+  /** #call-push-always: ส่งเฉพาะ FCM (แอป Android) ไม่ส่ง web push — สายเข้าตอนคนรับมีหน้าแชทเปิดอยู่ (หน้านั้นเด้งเองแล้ว) */
+  fcmOnly?: boolean;
   /** สายทดสอบ (ปุ่ม "ทดสอบสายเข้า" · โทรหาตัวเอง) → payload test: true */
   test?: boolean;
   /** นับเครื่องที่ส่ง (web · fcm) และที่สำเร็จ */
@@ -323,7 +325,7 @@ export async function sendTestPush(ctx: Ctx, endpoint: string, f: typeof fetch =
 export async function deliver(env: Env, job: PushJob, budget = PUSH_BUDGET, f: typeof fetch = fetch, now = Date.now()): Promise<number> {
   if (!job.users.length || budget <= 0) return 0;
   const keys = pushKeys(env);
-  let used = keys ? await deliverWeb(env, keys, job, budget, f, now) : 0;
+  let used = keys && !job.fcmOnly ? await deliverWeb(env, keys, job, budget, f, now) : 0;
   const sa = fcmAccount(env);
   if (sa && budget - used > 1) used += await deliverFcm(env, sa, job, budget - used, f, now);
   return used;
