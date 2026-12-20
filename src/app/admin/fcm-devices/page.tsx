@@ -48,6 +48,7 @@ export default async function AdminFcmDevicesPage({ searchParams }: { searchPara
                       ))}
                       <th>{t.permsAt}</th>
                       <th>{t.lastOk}</th>
+                      <th>{t.apkProject}</th>
                       <th>{t.summary}</th>
                     </tr>
                   </thead>
@@ -62,6 +63,7 @@ export default async function AdminFcmDevicesPage({ searchParams }: { searchPara
                         ))}
                         <td>{d.permsAt === null ? "—" : fmt.format(new Date(d.permsAt))}{d.stale && d.permsAt !== null ? ` (${t.stale})` : ""}</td>
                         <td data-testid="admin-fcm-lastok">{d.lastOkAt === null ? "—" : fmt.format(new Date(d.lastOkAt))}</td>
+                        <td data-testid="admin-fcm-apk-project">{d.apkProject ?? t.apkOld}</td>
                         <td data-testid="admin-fcm-summary">
                           {d.blocked.length ? `${t.mayNotRing} ${d.blocked.map((k) => t.perms[k]).join(" > ")}` : d.stale ? t.unknownAll : t.allOk}
                         </td>

@@ -23,6 +23,8 @@ export interface FcmDeviceRow {
   stale: boolean;
   updatedAt: number;
   lastOkAt: number | null;
+  /** #apk-project-check: projectId ที่ APK ส่งมา (null = แอปรุ่นเก่า) */
+  apkProject: string | null;
   /** สิทธิ์ที่ไม่ผ่าน เรียงตาม PERM_ORDER */
   blocked: PermKey[];
 }
@@ -44,13 +46,14 @@ interface Raw {
   perms_at: number | null;
   updated_at: number;
   last_ok_at: number | null;
+  apk_project: string | null;
 }
 
 export function toDevice(r: Raw, now: number): FcmDeviceRow {
   const stale = r.perms_at === null || now - r.perms_at > PERM_STALE_MS;
   const bit = (v: number | null) => (stale || v === null ? null : v === 1);
   const perms = { notif: bit(r.n), fullScreen: bit(r.f), battery: bit(r.b), sound: bit(r.s) };
-  return { model: r.model, sdk: r.sdk, app: r.app, ver: r.ver, perms, permsAt: r.perms_at, stale, updatedAt: r.updated_at, lastOkAt: r.last_ok_at, blocked: blockedPerms(perms) };
+  return { model: r.model, sdk: r.sdk, app: r.app, ver: r.ver, perms, permsAt: r.perms_at, stale, updatedAt: r.updated_at, lastOkAt: r.last_ok_at, apkProject: r.apk_project ?? null, blocked: blockedPerms(perms) };
 }
 
 /** user = id · อีเมลตรงตัว · username ตรงตัว · ไม่พบ = null */
@@ -66,7 +69,7 @@ export async function fcmDevicesForAdmin(ctx: Ctx, userRef: string) {
   if (!u) return null;
   const rows = await all<Raw>(
     ctx.db,
-    `SELECT model, android_sdk AS sdk, app, ver, perm_notif AS n, perm_full_screen AS f, perm_battery AS b, perm_sound AS s, perms_at, updated_at, last_ok_at
+    `SELECT model, android_sdk AS sdk, app, ver, perm_notif AS n, perm_full_screen AS f, perm_battery AS b, perm_sound AS s, perms_at, updated_at, last_ok_at, apk_project
      FROM fcm_tokens WHERE user_id = ? ORDER BY updated_at DESC LIMIT 20`,
     u.id,
   );

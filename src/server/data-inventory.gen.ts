@@ -631,7 +631,8 @@ export const DATA_INVENTORY: InventoryTable[] = [
       "perm_sound",
       "perms_at",
       "android_sdk",
-      "model"
+      "model",
+      "apk_project"
     ],
     "userCols": [
       "user_id"
