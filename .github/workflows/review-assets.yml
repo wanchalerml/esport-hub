@@ -1,0 +1,58 @@
+# #tuneup-review-assets (#platform-tuneup Wave 1 · Kelvin ac5 21 ธ.ค.): รูปใน docs/review (585 ไฟล์ · 34 MB) ออกจาก tree ของ repo
+# ไปอยู่ที่ release "review-assets" (ฟรี · ประวัติ git เก็บไว้ ไม่เขียนใหม่) — สเปกเดียวกับ arena-superapp #93
+# อัปโหลดครั้งเดียวจาก commit สุดท้ายที่ยังมีรูป เมื่อไฟล์นี้เข้า main (merge) หรือกดเองพร้อม ref ของ commit อื่น
+# GitHub runner (~1 นาที) · ไม่มี secret ที่เก็บไว้: token ของรอบนี้เอง (contents: write เพื่อ release เท่านั้น)
+name: review-assets
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/review-assets.yml]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: commit ที่จะอัปโหลดรูปใน docs/review (ชื่อ asset = path ใต้ docs/review โดย / → --)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: review-assets
+  cancel-in-progress: false
+
+env:
+  # main ก่อน PR นี้ (merge #163): commit สุดท้ายที่มีรูป docs/review ครบ
+  SOURCE: 9731cd2846688bd7080c744d0413f54c21605054
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || env.SOURCE }}
+          persist-credentials: false
+      - name: Upload to the release review-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SRC: ${{ inputs.ref || env.SOURCE }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ra"
+          n=0
+          while IFS= read -r f; do
+            cp "$f" "$RUNNER_TEMP/ra/$(printf '%s' "${f#docs/review/}" | sed 's|/|--|g')"; n=$((n+1))
+          done < <(git ls-files docs/review | grep -Ei '\.(png|jpe?g|webp|gif)$')
+          [ "$n" -gt 0 ] || { echo "::error::no images under docs/review at $SRC"; exit 1; }
+          # pre-release ไม่ใช่ "latest": ไม่มีอะไรอ่าน release ของ repo นี้ และไม่บังอย่างอื่น
+          gh release view review-assets >/dev/null 2>&1 || gh release create review-assets --target "$SRC" --prerelease \
+            --latest=false --title "docs/review images" --notes "Review screenshots moved out of the tree (docs/review/ASSETS.md)."
+          # ทีละ 50 ไฟล์ (585 ไฟล์ในคำสั่งเดียวยาวเกิน)
+          ls "$RUNNER_TEMP"/ra/* | xargs -n 50 gh release upload review-assets --clobber
+          have=$(gh release view review-assets --json assets --jq '.assets | length')
+          echo "::notice title=review-assets::$n uploaded from ${SRC:0:8} · $have assets on the release"
+          [ "$have" -ge "$n" ]
