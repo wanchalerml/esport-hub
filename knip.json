@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["worker.ts", "src/app/**/{page,layout,loading,route,not-found,error}.{ts,tsx}", "scripts/**/*.{mjs,ts}", "test/**/*.{ts,mjs}", "e2e/**/*.ts", "eval/**/*.{ts,mjs}"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{mjs,ts}", "test/**/*.{ts,mjs}", "e2e/**/*.ts"],
+  "ignore": ["perf/**", ".open-next/**", ".perf/**"]
+}

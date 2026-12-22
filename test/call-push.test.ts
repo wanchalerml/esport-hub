@@ -680,3 +680,102 @@ describe("#call-push-fcm: ผลทดสอบสายเข้า", () => {
     expect(await env.DB.prepare("SELECT count(*) AS n FROM test_call_results WHERE call_id = ?").bind(call3.id).first<{ n: number }>()).toEqual({ n: 0 });
   });
 });
+
+// ═════════════════════ #push-skip-reason: ผลการตัดสินใจ push สายล่าสุดต่อคนรับ (ไม่เปลี่ยนพฤติกรรมการส่ง) ═════════════════════
+
+describe("#push-skip-reason: lastCallPush", () => {
+  const last = (uid: string) => Push.pushStatus(ctxOf(uid)).then((s) => s.lastCallPush);
+
+  it("คนรับเปิดห้องอยู่ + มีแอป Android (#call-push-always) = ยังส่ง FCM · ผล sent พร้อม here · ไม่ส่ง web push · ไม่เก็บ token/ชื่อคนโทร", async () => {
+    const { a, b, room, dev, stub, token } = await setup({ fcm: true });
+    expect(await last(b)).toBeNull();
+    const cb = await connect(b, room);
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "sk1", video: false });
+    const r = await ca.waitFor("call", (m) => m.action === "ringing");
+    expect(r).toMatchObject({ here: true, push: true });
+    expect(await last(b)).toMatchObject({ callId: "sk1", result: "queued", here: true });
+    await fcmFor(stub, token, 1);
+    expect(fcmOf(token)[0].message.data).toMatchObject({ t: "call", callId: "sk1" });
+    await until(async () => (await last(b))?.result === "sent");
+    const l = await last(b);
+    expect(l).toMatchObject({ callId: "sk1", result: "sent", here: true, devicesOk: 1 });
+    expect(Math.abs(l!.at - Date.now())).toBeLessThan(10_000);
+    expect(await got(dev)).toHaveLength(0); // web push ไม่ส่ง (หน้าเปิดอยู่เด้งเองแล้ว)
+    const row = JSON.stringify(await env.DB.prepare("SELECT * FROM call_push_last WHERE user_id = ?").bind(b).first());
+    expect(row).not.toContain(a);
+    expect(row).not.toContain("Nok");
+    expect(row).not.toContain("APA91b");
+    // รับจากหน้าแชท → call_end (callId เดิม) ถึงแอป Android ให้หยุดดัง
+    cb.send({ t: "call", action: "accept", callId: "sk1" });
+    await ca.waitFor("call", (m) => m.action === "accept");
+    await fcmFor(stub, token, 2);
+    expect(fcmOf(token)[1].message.data).toMatchObject({ t: "call_end", callId: "sk1", reason: "answered" });
+    ca.ws.close();
+    cb.ws.close();
+  });
+
+  it("คนรับเปิดห้องอยู่ แต่มีแค่ web push (ไม่มีแอป Android) = skip-open-page เหมือนเดิม", async () => {
+    const { a, b, room, stub } = await setup();
+    const cb = await connect(b, room);
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "sk1w", video: false });
+    expect(await ca.waitFor("call", (m) => m.action === "ringing")).toMatchObject({ push: false });
+    expect((await outbox(stub)).filter((j) => j.kind === "call")).toHaveLength(0);
+    expect(await last(b)).toMatchObject({ callId: "sk1w", result: "skip-open-page", here: true, devicesOk: 0 });
+    ca.ws.close();
+    cb.ws.close();
+  });
+
+  it("คนรับมีแท็บแอปอื่นเห็นอยู่ (UserHub) + แอป Android = ยังส่ง FCM · ผล sent พร้อม hubs", async () => {
+    const { a, b, room, stub, token } = await setup({ fcm: true });
+    const res = await SELF.fetch(`${ORIGIN}/api/hub`, { headers: { ...(await headers(b)), Upgrade: "websocket" } });
+    const hubWs = res.webSocket!;
+    hubWs.accept();
+    await new Promise((r) => setTimeout(r, 100));
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "sk2", video: false });
+    await ca.waitFor("call", (m) => m.action === "ringing");
+    expect(await last(b)).toMatchObject({ callId: "sk2", result: "queued", here: false, hubs: 1 });
+    await fcmFor(stub, token, 1);
+    await until(async () => (await last(b))?.result === "sent");
+    expect(await last(b)).toMatchObject({ callId: "sk2", result: "sent", here: false, hubs: 1, devicesOk: 1 });
+    hubWs.close();
+    ca.ws.close();
+  });
+
+  it("ไม่มีหน้าเปิด = queued → sent (devicesOk) หลังส่งรอบแรก · FCM ส่งไม่ผ่าน = fail-<รหัส>", async () => {
+    const { a, b, room, stub, token } = await setup({ web: false, fcm: true });
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "sk3", video: false });
+    await ca.waitFor("call", (m) => m.action === "ringing");
+    expect(await last(b)).toMatchObject({ callId: "sk3", result: "queued", here: false, hubs: 0 });
+    await fcmFor(stub, token, 1);
+    await until(async () => (await last(b))?.result === "sent");
+    expect(await last(b)).toMatchObject({ callId: "sk3", result: "sent", devicesOk: 1 });
+    ca.send({ t: "call", action: "hangup", callId: "sk3" });
+    await until(async () => !(await outbox(stub)).some((j) => j.kind === "call"));
+    await runDurableObjectAlarm(stub);
+    fcmReply.set(token, () => Response.json({ error: { code: 403, status: "PERMISSION_DENIED", message: "x", details: [{ errorCode: "SENDER_ID_MISMATCH" }] } }, { status: 403 }));
+    ca.send({ t: "call", action: "invite", callId: "sk4", video: false });
+    await ca.waitFor("call", (m) => m.action === "ringing" && m.callId === "sk4");
+    await fcmFor(stub, token, 3);
+    await until(async () => (await last(b))?.result.startsWith("fail-") ?? false);
+    expect(await last(b)).toMatchObject({ callId: "sk4", result: "fail-SENDER_ID_MISMATCH", devicesOk: 0 });
+    ca.ws.close();
+  });
+
+  it("ไม่มีเครื่องลงทะเบียน = skip-no-device · บัญชีอื่นอ่านไม่ได้ (GET /api/push คืนของตัวเองเท่านั้น)", async () => {
+    const { a, b, room } = await setup({ web: false, fcm: false });
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "sk5", video: false });
+    await ca.waitFor("call", (m) => m.action === "ringing");
+    expect(await last(b)).toMatchObject({ callId: "sk5", result: "skip-no-device" });
+    expect(await last(a)).toBeNull();
+    const r = await SELF.fetch(`${ORIGIN}/api/push`, { headers: await headers(a) });
+    expect(((await r.json()) as { lastCallPush: unknown }).lastCallPush).toBeNull();
+    const rb = await SELF.fetch(`${ORIGIN}/api/push`, { headers: await headers(b) });
+    expect(((await rb.json()) as { lastCallPush: { callId: string } }).lastCallPush.callId).toBe("sk5");
+    ca.ws.close();
+  });
+});

@@ -1,0 +1,222 @@
+{
+  "v": 1,
+  "date": "20261221",
+  "commit": "849d23ad",
+  "machine": "linux-x64 · node v22.23.5 · github-hosted",
+  "buildSeconds": 50,
+  "bundle": {
+    "client": {
+      "jsFiles": 78,
+      "jsKb": 1310.8,
+      "jsGzipKb": 430.3,
+      "jsBrKb": 372.6,
+      "cssFiles": 1,
+      "cssKb": 74.7,
+      "cssGzipKb": 15.6
+    },
+    "pages": [
+      {
+        "page": "/chat/login",
+        "route": "/login/page",
+        "chunks": 9,
+        "kb": 395.2,
+        "gzipKb": 120.8
+      },
+      {
+        "page": "/chat/home",
+        "route": "/home/page",
+        "chunks": 11,
+        "kb": 419.9,
+        "gzipKb": 129.1
+      },
+      {
+        "page": "/chat/friends",
+        "route": "/friends/page",
+        "chunks": 12,
+        "kb": 432.2,
+        "gzipKb": 133.1
+      },
+      {
+        "page": "/chat/c/<dm>",
+        "route": "/c/[room]/page",
+        "chunks": 13,
+        "kb": 527.5,
+        "gzipKb": 164.4
+      },
+      {
+        "page": "/chat/settings",
+        "route": "/settings/page",
+        "chunks": 12,
+        "kb": 418.2,
+        "gzipKb": 128.3
+      }
+    ],
+    "top": [
+      {
+        "file": "chunks/framework-7ad22c6d27f7e3a5.js",
+        "kb": 178.4,
+        "gzipKb": 56.4
+      },
+      {
+        "file": "chunks/7853-083ebdc1117719e2.js",
+        "kb": 170.1,
+        "gzipKb": 45.3
+      },
+      {
+        "file": "chunks/237a3e90-c5e0fbe90f9c3068.js",
+        "kb": 169,
+        "gzipKb": 53
+      },
+      {
+        "file": "chunks/main-a7784692c51d7d59.js",
+        "kb": 125.6,
+        "gzipKb": 36.2
+      },
+      {
+        "file": "chunks/polyfills-42372ed130431b0a.js",
+        "kb": 110,
+        "gzipKb": 38.6
+      },
+      {
+        "file": "chunks/app/c/[room]/page-eee5bbc0bee08780.js",
+        "kb": 78.9,
+        "gzipKb": 24.2
+      },
+      {
+        "file": "chunks/app/support/page-012ef0d22f841ec9.js",
+        "kb": 58.3,
+        "gzipKb": 18.5
+      },
+      {
+        "file": "chunks/app/settings/[section]/page-f2559a988bd939fa.js",
+        "kb": 33.1,
+        "gzipKb": 8.9
+      }
+    ],
+    "worker": {
+      "kb": 10393.1,
+      "gzipKb": 2023.5
+    }
+  },
+  "git": {
+    "files": 1438,
+    "trackedMb": 40,
+    "public": {
+      "files": 224,
+      "mb": 2.2
+    },
+    "over1Mb": []
+  },
+  "lighthouse": {
+    "tool": "lighthouse 12.8.2 (mobile, simulated throttling, median of 3)",
+    "server": "local wrangler dev (D1 ในเครื่อง · บัญชีทดสอบ preview)",
+    "pages": [
+      {
+        "page": "/chat/login",
+        "runs": 3,
+        "score": 97,
+        "lcpMs": 2434,
+        "fcpMs": 1743,
+        "cls": 0,
+        "tbtMs": 58,
+        "jsKb": 123.4,
+        "totalKb": 181.3,
+        "requests": 15
+      },
+      {
+        "page": "/chat/home",
+        "runs": 3,
+        "score": 84,
+        "lcpMs": 3770,
+        "fcpMs": 2501,
+        "cls": 0.075,
+        "tbtMs": 77,
+        "jsKb": 132.2,
+        "totalKb": 660.9,
+        "requests": 41
+      },
+      {
+        "page": "/chat/friends",
+        "runs": 3,
+        "score": 89,
+        "lcpMs": 3330,
+        "fcpMs": 2495,
+        "cls": 0,
+        "tbtMs": 26,
+        "jsKb": 136.4,
+        "totalKb": 599.9,
+        "requests": 34
+      },
+      {
+        "page": "/chat/c/<dm>",
+        "runs": 3,
+        "score": 89,
+        "lcpMs": 3372,
+        "fcpMs": 2341,
+        "cls": 0,
+        "tbtMs": 82,
+        "jsKb": 168.1,
+        "totalKb": 355,
+        "requests": 21
+      },
+      {
+        "page": "/chat/settings",
+        "runs": 3,
+        "score": 87,
+        "lcpMs": 3482,
+        "fcpMs": 2636,
+        "cls": 0,
+        "tbtMs": 26,
+        "jsKb": 131.7,
+        "totalKb": 499.9,
+        "requests": 34
+      }
+    ]
+  },
+  "knip": {
+    "unusedFiles": 0,
+    "unusedExports": 0,
+    "unusedTypes": 0,
+    "unusedDeps": 1,
+    "unlisted": 73,
+    "list": []
+  },
+  "jscpd": {
+    "clones": 33,
+    "duplicatedLines": 300,
+    "lines": 39405,
+    "percent": 0.76
+  },
+  "depcheck": {
+    "unused": 0,
+    "unusedDev": 0,
+    "unusedList": [],
+    "missing": [
+      "cloudflare:test",
+      "cloudflare:workers"
+    ]
+  },
+  "github": {
+    "ci/check": {
+      "runs": 10,
+      "medianMin": 2.6,
+      "maxMin": 3.3
+    },
+    "ci/e2e": {
+      "runs": 10,
+      "medianMin": 28.7,
+      "maxMin": 36.3
+    },
+    "deploy-preview/deploy": {
+      "runs": 10,
+      "medianMin": 1.8,
+      "maxMin": 2.3
+    },
+    "deploy-production/deploy": {
+      "runs": 10,
+      "medianMin": 3.3,
+      "maxMin": 4
+    }
+  },
+  "seconds": 308
+}
