@@ -1,0 +1,48 @@
+# #tuneup-baseline-chat (#platform-tuneup Wave 1 · Kelvin ac5 21 ธ.ค.): ฐานตัวเลขที่ PR tune-up ทุกตัวเทียบ — สเปกเดียวกับ arena-superapp
+# Lighthouse มือถือ 5 หน้าหลัก (Worker ในเครื่อง) · bundle (client + first-load ต่อหน้า + Worker) · ไฟล์ใน git · knip / jscpd / depcheck · เวลา CI
+# อ่านอย่างเดียว ไม่ใช้ secret ที่เก็บไว้: ส่วน GitHub API ใช้ token อ่านอย่างเดียวของรอบนี้เอง
+# runner: GitHub เท่านั้น — repo นี้สาธารณะ (skill ci-oracle-first ข้อ 0: repo public ห้ามรันบน Oracle VM · Kelvin เลือก "Keep GitHub runner")
+name: perf-baseline
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/perf-baseline.mjs
+      - knip.json
+      - .github/workflows/perf-baseline.yml
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: perf-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/perf-baseline.mjs --out perf > "$RUNNER_TEMP/perf.json"
+          cat "$(ls -t perf/baseline-*.md | head -1)" >> "$GITHUB_STEP_SUMMARY"
+          # ตัวเลขเป็น notice เดียว (อ่านจาก annotations ของ check run ได้โดยไม่ต้องโหลด artifact)
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));const p=(r.lighthouse?.pages||[]).map(x=>`${x.page} ${x.score} lcp ${x.lcpMs} js ${x.jsKb}`).join(" | ");const b=r.bundle||{};console.log(`::notice title=perf-baseline ${r.date} ${r.commit}::${p} || client js ${b.client?.jsGzipKb} KB gz · chat first-load ${(b.pages||[]).find(x=>x.route==="/c/[room]/page")?.gzipKb} KB gz · worker ${b.worker?.gzipKb} KB gz · repo ${r.git.trackedMb} MB · >1MB ${r.git.over1Mb.length} · knip unused ${r.knip?.unusedFiles}/${r.knip?.unusedExports} · jscpd ${r.jscpd?.percent}% · build ${r.buildSeconds}s · ${r.seconds}s`)' "$RUNNER_TEMP/perf.json"
+          # ผลทั้งก้อน สำหรับ `node scripts/perf-baseline.mjs --render` (json มีแต่รหัส/ตัวเลข)
+          echo "::notice title=perf-baseline-json::$(node -e 'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))))' "$RUNNER_TEMP/perf.json")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perf-baseline
+          path: perf
+          retention-days: 30
