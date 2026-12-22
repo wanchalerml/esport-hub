@@ -21,3 +21,10 @@ eval/out/
 
 # #tuneup-baseline-chat (Worker ในเครื่องของ scripts/perf-baseline.mjs)
 .perf/
+
+# #tuneup-review-assets: รูปรีวิวอยู่ที่ GitHub Release review-assets (docs/review/ASSETS.md) — e2e ยังถ่ายลงที่นี่ได้แต่ไม่ track
+docs/review/**/*.png
+docs/review/**/*.jpg
+docs/review/**/*.jpeg
+docs/review/**/*.webp
+docs/review/**/*.gif
