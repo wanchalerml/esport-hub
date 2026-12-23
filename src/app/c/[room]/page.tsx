@@ -12,11 +12,13 @@ import { lastSeenOf } from "@/server/services/presence";
 import { MainNav } from "@/components/MainNav";
 import { ChatPane } from "./ChatPane";
 import { ChatRoomClient } from "./ChatRoomClient";
+import { roomPath, safeFromRoom } from "@/lib/room-from";
 
 export const dynamic = "force-dynamic";
 
-export default async function RoomPage({ params }: { params: Promise<{ room: string }> }) {
+export default async function RoomPage({ params, searchParams }: { params: Promise<{ room: string }>; searchParams: Promise<{ from?: string }> }) {
   const raw = (await params).room;
+  const from = safeFromRoom((await searchParams).from); // #name-tap-dm: มาจากแตะชื่อในห้องกลุ่ม → ← กลับห้องนั้น
   const room = decodeURIComponent(raw);
   const { u, t, locale } = await getDict();
   const { ctx, me } = await requirePage(`/c/${raw}`);
@@ -51,7 +53,7 @@ export default async function RoomPage({ params }: { params: Promise<{ room: str
         sendText={t.send}
         me={me.id}
         info={info}
-        back={info.kind === "channel" ? `/s/${info.serverId}` : "/home"}
+        back={from && from !== room ? roomPath(from) : info.kind === "channel" ? `/s/${info.serverId}` : "/home"}
         packs={packs}
         peer={peer}
         following={following}

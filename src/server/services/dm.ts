@@ -1,4 +1,4 @@
-import { ageGroupOf, assertBirthDateKnown, canDm, isDmMember, requireActive, requireUser } from "../authz";
+import { ageGroupOf, assertBirthDateKnown, canDm, canDmFromName, isBlockedBetween, isDmMember, requireActive, requireUser } from "../authz";
 import { notifyUsers } from "../hub";
 import type { Ctx } from "../ctx";
 import { all, first, run, stmt, uuid } from "../db";
@@ -36,6 +36,23 @@ export async function startDm(ctx: Ctx, otherId: string): Promise<string> {
     if (again) return again.id;
     throw invalid("dm_create_failed");
   }
+}
+
+/**
+ * #name-tap-dm: ปลายทางเมื่อแตะชื่อ/รูปผู้ส่ง — ไม่สร้างห้อง (ห้องใหม่สร้างตอนส่งข้อความแรกผ่าน startDm)
+ * - ตัวเอง → self (ไม่ทำอะไร) · บล็อกกัน → profile
+ * - มีห้อง 1:1 เดิมที่เป็นสมาชิก → room
+ * - ไม่มีห้อง: ผ่าน canDmFromName → draft · ไม่ผ่าน (ปิดรับ DM / เด็กกับคนที่ไม่ใช่เพื่อน) → profile (+ ปุ่มเพิ่มเพื่อน)
+ */
+export type NameTapTarget = { kind: "self" } | { kind: "room"; id: string } | { kind: "draft" } | { kind: "profile" };
+export async function nameTapTarget(ctx: Ctx, otherId: string): Promise<NameTapTarget> {
+  const uid = await requireActive(ctx);
+  if (otherId === uid) return { kind: "self" };
+  if (!(await first(ctx.db, "SELECT 1 AS x FROM profiles WHERE id = ?", otherId))) throw notFound();
+  if (await isBlockedBetween(ctx.db, uid, otherId)) return { kind: "profile" };
+  const existing = await first<{ id: string }>(ctx.db, "SELECT id FROM dm_threads WHERE pair_key = ?", [uid, otherId].sort().join(":"));
+  if (existing && (await isDmMember(ctx.db, existing.id, uid))) return { kind: "room", id: existing.id };
+  return (await canDmFromName(ctx.db, uid, otherId, ctx.now())) ? { kind: "draft" } : { kind: "profile" };
 }
 
 /** กลุ่ม DM สูงสุด 10 คน (รวมผู้สร้าง) · ผู้สร้างต้อง DM ทุกคนได้ */

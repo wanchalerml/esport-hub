@@ -10,6 +10,7 @@ import { relationWith } from "@/server/services/friends";
 import { profileView } from "@/server/services/profile-settings";
 import { ProfileActions } from "./ProfileActions";
 import { Icon } from "@/components/Icon";
+import { roomPath, safeFromRoom } from "@/lib/room-from";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,11 @@ export const dynamic = "force-dynamic";
  * โปรไฟล์ (#esport-profile) — ไม่มีวันเกิด/อายุ · ผู้เยาว์/ตั้ง "เฉพาะเพื่อน" = คนนอกเห็นแค่ชื่อ
  * ?as=public (เจ้าของ) = ดูแบบที่คนแปลกหน้าเห็น
  */
-export default async function UserPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ as?: string }> }) {
+export default async function UserPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ as?: string; from?: string }> }) {
   const { id } = await params;
-  const asStranger = (await searchParams).as === "public";
+  const sp = await searchParams;
+  const asStranger = sp.as === "public";
+  const from = safeFromRoom(sp.from); // #name-tap-dm: มาจากแตะชื่อในห้องกลุ่ม → ← กลับห้องนั้น
   const { u } = await getDict();
   const { ctx, me } = await requirePage(`/u/${id}`);
   const p = await profileView(ctx, id, { asStranger: asStranger && id === me.id }).catch(() => null);
@@ -30,7 +33,7 @@ export default async function UserPage({ params, searchParams }: { params: Promi
     id === me.id ? null : relationWith(ctx, id).catch(() => null),
   ]);
   return (
-    <AppShell title={u.profile} back={asStranger ? "/settings/profile" : "/home"} tab={null} isAdmin={me.is_app_admin}>
+    <AppShell title={u.profile} back={asStranger ? "/settings/profile" : from ? roomPath(from) : "/home"} tab={null} isAdmin={me.is_app_admin}>
       {asStranger && <p className="banner" style={{ marginTop: 0 }}>{u.viewAsOthers}</p>}
       <section className="card stack" style={{ textAlign: "center", overflow: "hidden" }}>
         <div className={`banner-preview banner-${p.banner}`} aria-hidden />
