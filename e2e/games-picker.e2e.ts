@@ -11,6 +11,20 @@ for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", {
       const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport, storageState: `${STATE}/gp-${browserName}.json` });
       await ctx.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
       const page = await ctx.newPage();
+      // #games-picker-race: PUT บันทึกเกมต้องไม่ซ้อนกัน (ซ้อน = ถึง server สลับลำดับ ค่าเก่าทับค่าใหม่)
+      let inflight = 0;
+      let maxInflight = 0;
+      const isSave = (r: { method(): string; url(): string }) => r.method() === "PUT" && /\/api\/me\/(favorites|playing)/.test(r.url());
+      page.on("request", (r) => isSave(r) && (maxInflight = Math.max(maxInflight, ++inflight)));
+      const done = (r: { method(): string; url(): string }) => isSave(r) && inflight--;
+      page.on("requestfinished", done);
+      page.on("requestfailed", done);
+      // จำลอง CI ที่ช้า: หน่วง PUT ตัวคี่ 600ms ก่อนถึง server → ถ้ายิงซ้อนกัน ตัวเก่าจะถึงทีหลังและทับค่าใหม่ (บั๊กเดิม) ทุกครั้ง
+      let puts = 0;
+      await page.route("**/api/me/favorites", async (route) => {
+        if (route.request().method() === "PUT" && ++puts % 2 === 1) await new Promise((r) => setTimeout(r, 600));
+        await route.continue();
+      });
       await page.goto("/settings/games");
       const fav = page.locator(".gp").nth(1);
       // ล้างของเดิม
@@ -41,7 +55,8 @@ for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", {
       await expect(fav.locator(".gp-chip")).toHaveCount(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       // บันทึกแล้ว (โหลดใหม่ยังอยู่) — ทุกเบราว์เซอร์ (บัญชีของตัวเอง)
-      await page.waitForLoadState("networkidle");
+      await expect.poll(() => inflight).toBe(0);
+      expect(maxInflight).toBe(1);
       await page.reload();
       await expect(page.locator(".gp").nth(1).locator(".gp-chip")).toHaveCount(2);
       await ctx.close();

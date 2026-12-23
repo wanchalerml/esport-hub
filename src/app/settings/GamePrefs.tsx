@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { GamePicker } from "@/components/GamePicker";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
@@ -9,6 +9,15 @@ export function GamePrefs({ u, zone, names, playing, favorites }: { u: UI; zone:
   const [fav, setFav] = useState<string[]>(favorites);
   const [play, setPlay] = useState<string[]>(playing ? [playing] : []);
   const [msg, setMsg] = useState<string | null>(null);
+  // #games-picker-race: เลือกเร็ว ๆ หลายเกม = PUT หลายตัวพร้อมกัน → ถึง server สลับลำดับได้ (ค่าเก่าทับค่าใหม่ · โหลดใหม่เกมหาย)
+  // → บันทึกเรียงคิวทีละครั้ง และส่งค่าล่าสุดเสมอ (ค่าสุดท้ายที่ server = ค่าสุดท้ายที่ผู้ใช้เลือก)
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const latest = useRef<{ fav: string[]; play: string | null }>({ fav: favorites, play: playing });
+  const save = (send: () => Promise<unknown>) => {
+    const next = queue.current.then(send, send);
+    queue.current = next.catch(() => {});
+    return next;
+  };
   return (
     <section className="card stack">
       <div>
@@ -24,7 +33,8 @@ export function GamePrefs({ u, zone, names, playing, favorites }: { u: UI; zone:
             emptyText={u.notPlaying}
             onChange={async (ids) => {
               setPlay(ids);
-              await api("/chat/api/me/playing", { method: "PUT", body: JSON.stringify({ game_id: ids[0] ?? null }) });
+              latest.current.play = ids[0] ?? null;
+              await save(() => api("/chat/api/me/playing", { method: "PUT", body: JSON.stringify({ game_id: latest.current.play }) }));
               setMsg(`${u.playingNow} ✓`);
             }}
           />
@@ -42,7 +52,8 @@ export function GamePrefs({ u, zone, names, playing, favorites }: { u: UI; zone:
             label={u.pickGame}
             onChange={async (ids) => {
               setFav(ids);
-              await api("/chat/api/me/favorites", { method: "PUT", body: JSON.stringify({ game_ids: ids }) });
+              latest.current.fav = ids;
+              await save(() => api("/chat/api/me/favorites", { method: "PUT", body: JSON.stringify({ game_ids: latest.current.fav }) }));
             }}
           />
         </div>

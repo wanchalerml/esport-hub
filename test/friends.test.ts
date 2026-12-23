@@ -162,7 +162,8 @@ describe("เพื่อน: บล็อก / ตั้งค่า / กั�
     const normal = await mkUser();
     for (let i = 0; i < 20; i++) await F.sendFriendRequest(ctxOf(normal), { user_id: await mkUser() });
     await expect(F.sendFriendRequest(ctxOf(normal), { user_id: await mkUser() })).rejects.toEqual(code("daily_limit"));
-  });
+    // สร้างผู้ใช้ 44 คน + คำขอ 42 ครั้งบน D1 จริง ≈ 5 วิ (deploy #175 รอบแรกล้มที่ 5.19 วิ) → ให้เวลาเฉพาะข้อนี้ 20 วิ (KOOL v159)
+  }, 20_000);
 });
 
 describe("รายการแชทแบบ WhatsApp", () => {
