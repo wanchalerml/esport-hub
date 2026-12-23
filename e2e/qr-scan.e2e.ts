@@ -20,7 +20,7 @@ const matrix = (text: string) => {
 /** ลิงก์เชิญจริงของ ton (ล็อกอินเป็น ton ดึงผ่าน API) */
 async function tonLink(b: Browser): Promise<string> {
   const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", storageState: `${STATE}/ton.json` });
-  const r = await ctx.request.get(`${BASE}/api/friends`);
+  const r = await ctx.request.get(`${BASE}/chat/api/friends`);
   const token = ((await r.json()) as { link: { token: string } }).link.token;
   await ctx.close();
   return token;
@@ -36,6 +36,11 @@ async function open(b: Browser, qr: number[][] | null | "none") {
     delete w.BarcodeDetector;
     w.__tracks = 0;
     w.__stopped = 0;
+    const protoStop = MediaStreamTrack.prototype.stop;
+    MediaStreamTrack.prototype.stop = function (this: MediaStreamTrack) {
+      w.__stopped++;
+      return protoStop.call(this);
+    };
     navigator.mediaDevices.getUserMedia = async () => {
       if (m === null) throw new DOMException("denied", "NotAllowedError");
       if (m === "none") throw new DOMException("no camera", "NotFoundError");
@@ -53,15 +58,11 @@ async function open(b: Browser, qr: number[][] | null | "none") {
       };
       draw();
       const s = c.captureStream(15);
-      for (const t of s.getTracks()) {
-        w.__tracks++;
-        const stop = t.stop.bind(t);
-        t.stop = () => (w.__stopped++, stop());
-      }
+      w.__tracks += s.getTracks().length;
       return s;
     };
   }, qr);
-  await page.goto(`${BASE}/friends/add`);
+  await page.goto(`${BASE}/chat/friends/add`);
   return { ctx, page };
 }
 
@@ -87,7 +88,7 @@ test("กล้อง (ไม่มี BarcodeDetector แบบ iPhone) → อ
   const token = await tonLink(browser);
   const { ctx, page } = await open(browser, matrix(`https://arena.aaiixz.com/f/${token}`));
   await page.getByTestId("scan-btn").click();
-  await page.waitForURL(`**/f/${token}`, { timeout: 15_000 });
+  await page.waitForURL(`**/chat/f/${token}`, { timeout: 15_000 });
   await ctx.close();
 });
 
@@ -96,7 +97,8 @@ test("หน้าสแกน 384px: วิดีโอ playsinline/muted/autop
   await page.getByTestId("scan-btn").click();
   const v = page.getByTestId("scan-video");
   await expect(v).toBeVisible();
-  expect(await v.evaluate((e: HTMLVideoElement) => [e.playsInline, e.muted, e.autoplay])).toEqual([true, true, true]);
+  // Firefox ไม่มี property playsInline → ตรวจ attribute (iPhone อ่านจาก attribute)
+  expect(await v.evaluate((e: HTMLVideoElement) => [e.hasAttribute("playsinline"), e.muted, e.autoplay])).toEqual([true, true, true]);
   await expect(page.getByTestId("scan-note")).toHaveText("QR นี้ไม่ใช่ลิงก์เพิ่มเพื่อน Arena");
   expect(page.url()).toContain("/friends/add");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -124,7 +126,7 @@ test("เลือกรูป QR: ลิงก์เชิญ → /f/<token> ·
   await file.setInputFiles({ name: "other.png", mimeType: "image/png", buffer: await png(page, matrix("https://example.com/f/AbCdEfGh12345678")) });
   await expect(page.getByTestId("scan-note")).toHaveText("QR นี้ไม่ใช่ลิงก์เพิ่มเพื่อน Arena");
   await file.setInputFiles({ name: "friend.png", mimeType: "image/png", buffer: await png(page, matrix(`https://app.aaiixz.com/chat/f/${token}`)) });
-  await page.waitForURL(`**/f/${token}`, { timeout: 15_000 });
+  await page.waitForURL(`**/chat/f/${token}`, { timeout: 15_000 });
   await ctx.close();
 });
 
@@ -143,6 +145,7 @@ test("ไม่อนุญาตกล้อง → วิธีเปิดส
     }
   });
   test.info().annotations.push({ type: "canvas-capture", description: cap });
+  console.log(`[canvas-capture] ${test.info().project.name}: ${cap}`);
   await denied.page.getByTestId("scan-btn").click();
   await expect(denied.page.getByTestId("scan-note")).toContainText("ตั้งค่า > Safari > กล้อง");
   await expect(denied.page.getByTestId("scan-pick")).toBeVisible();
