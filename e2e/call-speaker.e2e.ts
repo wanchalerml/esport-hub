@@ -330,7 +330,7 @@ test("โทรเสียง → กดกล้อง = วิดีโอท
   const share = caller.page.locator("[data-testid=call-share]");
   await expect(share).toHaveAttribute("data-support", "0");
   await share.click();
-  await expect(caller.page.locator("[data-testid=call-hint]")).toHaveText("แชร์หน้าจอได้จากคอมพิวเตอร์");
+  await expect(caller.page.locator("[data-testid=call-hint]")).toHaveText("แชร์จอได้จากคอมพิวเตอร์ หรือแอปที่ติดตั้ง (เร็ว ๆ นี้)");
   await caller.page.screenshot({ path: `${SHOTS}/share-unsupported-384.png` });
   // เปิดกล้องกลางสาย (renegotiate) → อีกฝั่งเห็นภาพ
   await caller.page.locator("[data-testid=call-cam]").click();
@@ -511,7 +511,7 @@ test("ห้องเสียง/โทรกลุ่ม: ลำโพง · �
   const ids = await s.page.locator(".voice .inline button").evaluateAll((bs) => bs.map((b) => b.getAttribute("data-testid") ?? b.getAttribute("aria-label")));
   expect(ids).toEqual(["call-speaker", "ไมค์เปิด", "call-cam", "call-share", "ออกจากห้องเสียง"]); // #call-ui-polish: ป้าย = สถานะ
   await s.page.locator(".voice [data-testid=call-share]").click(); // มือถือ: บอกชัด
-  await expect(s.page.locator(".voice .err")).toHaveText("แชร์หน้าจอได้จากคอมพิวเตอร์");
+  await expect(s.page.locator(".voice .err")).toHaveText("แชร์จอได้จากคอมพิวเตอร์ หรือแอปที่ติดตั้ง (เร็ว ๆ นี้)");
   await sp.click();
   await expect(sp).toHaveAttribute("aria-pressed", "true");
   await s.page.locator(".voice [data-testid=call-cam]").click(); // กล้องในห้องเสียง (ขอสิทธิ์ตอนกด) + สลับหน้า/หลัง
