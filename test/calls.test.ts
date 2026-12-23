@@ -54,12 +54,22 @@ async function connect(uid: string, room: string) {
   return c;
 }
 
-/** สองคนในเซิร์ฟเวอร์เดียวกัน + ห้อง DM */
+/** เพื่อนกัน (ผู้เยาว์/ไม่รู้อายุ DM ได้เฉพาะเพื่อน แม้อยู่เซิร์ฟเวอร์เดียวกัน · #chat-pr-sweep-review) */
+async function befriend(x: string, y: string) {
+  const [lo, hi] = x < y ? [x, y] : [y, x];
+  await env.DB.prepare("INSERT OR IGNORE INTO friendships (user_a, user_b, created_at) VALUES (?, ?, 0)").bind(lo, hi).run();
+}
+async function unfriend(x: string, y: string) {
+  await env.DB.prepare("DELETE FROM friendships WHERE (user_a = ? AND user_b = ?) OR (user_a = ? AND user_b = ?)").bind(x, y, y, x).run();
+}
+
+/** สองคนในเซิร์ฟเวอร์เดียวกัน + เพื่อนกัน + ห้อง DM */
 async function pair(opts: { bBirth?: string; bZone?: string } = {}) {
   const a = await mkUser();
   const b = await mkUser({ birth: opts.bBirth, zone: opts.bZone });
   const server = await S.createServer(ctxOf(a), { name: "Call srv", country_zone: "th", is_discoverable: true });
   await S.joinDiscoverableServer(ctxOf(b), server);
+  await befriend(a, b);
   const dm = await startDm(ctxOf(a), b);
   return { a, b, server, room: `dm:${dm}` };
 }
@@ -229,6 +239,7 @@ describe("สิทธิ์โทร = สิทธิ์ DM (teen-by-default)"
   it("วัยรุ่น: คนแปลกหน้า (ไม่อยู่เซิร์ฟเวอร์เดียวกันแล้ว) โทรหาไม่ได้ แม้มีห้อง DM เดิม", async () => {
     const { a, b, server, room } = await pair({ bBirth: birthForAge(15), bZone: "vn" });
     await S.kickMember(ctxOf(a), server, b); // b ไม่อยู่เซิร์ฟเวอร์เดียวกับ a แล้ว
+    await unfriend(a, b); // และไม่ใช่เพื่อนแล้ว = คนแปลกหน้า
     await updateMyProfile(ctxOf(a), { allow_stranger_dm: true });
     const ca = await connect(a, room);
     await connect(b, room);

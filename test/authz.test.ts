@@ -27,6 +27,11 @@ async function rpcErr(fn: () => Promise<unknown>): Promise<string> {
   }
 }
 
+async function befriend(x: string, y: string) {
+  const [lo, hi] = x < y ? [x, y] : [y, x];
+  await env.DB.prepare("INSERT OR IGNORE INTO friendships (user_a, user_b, created_at) VALUES (?, ?, 0)").bind(lo, hi).run();
+}
+
 let A: string, B: string, C: string, T: string, M: string;
 let s1: string, s2: string, ch1: string, ch2: string, inv: string;
 
@@ -217,8 +222,13 @@ describe("DM / teen-by-default / บล็อก", () => {
   it("[42] คนนอกไม่เห็น DM", async () => {
     expect(await rpcErr(() => stub(room("dm", dm1)).historyFor(room("dm", dm1), T, null))).toContain("room_forbidden");
   });
-  it("[43] อยู่เซิร์ฟเวอร์เดียวกัน DM ได้ (รวม teen)", async () => {
+  it("[43] อยู่เซิร์ฟเวอร์เดียวกัน: ผู้ใหญ่ทั้งคู่ DM ได้ · ไม่รู้อายุ/teen DM ไม่ได้จนกว่าเป็นเพื่อน (#chat-pr-sweep-review)", async () => {
     await S.joinDiscoverableServer(ctxOf(T), s1);
+    await S.joinDiscoverableServer(ctxOf(B), s1);
+    await expect(startDm(ctxOf(T), A)).rejects.toEqual(code("dm_not_allowed"));
+    await expect(startDm(ctxOf(A), T)).rejects.toEqual(code("dm_not_allowed"));
+    expect(await startDm(ctxOf(B), A)).toBeTruthy();
+    await befriend(T, A);
     expect(await startDm(ctxOf(T), A)).toBeTruthy();
   });
   it("[44] ถูกบล็อกส่ง DM ไม่ได้", async () => {
@@ -232,6 +242,7 @@ describe("DM / teen-by-default / บล็อก", () => {
   });
   it("[46] กลุ่ม DM 3 คน", async () => {
     await S.joinDiscoverableServer(ctxOf(B), s1);
+    await befriend(B, T); // T ไม่รู้อายุ = เข้ากลุ่มได้เฉพาะกับเพื่อน
     const g = await createGroupDm(ctxOf(B), [A, T], "squad");
     const n = await env.DB.prepare("SELECT count(*) AS n FROM dm_members WHERE thread_id = ?").bind(g).first<{ n: number }>();
     expect(n?.n).toBe(3);

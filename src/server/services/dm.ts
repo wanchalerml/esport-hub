@@ -41,7 +41,7 @@ export async function startDm(ctx: Ctx, otherId: string): Promise<string> {
 /**
  * #name-tap-dm: ปลายทางเมื่อแตะชื่อ/รูปผู้ส่ง — ไม่สร้างห้อง (ห้องใหม่สร้างตอนส่งข้อความแรกผ่าน startDm)
  * - ตัวเอง → self (ไม่ทำอะไร) · บล็อกกัน → profile
- * - มีห้อง 1:1 เดิมที่เป็นสมาชิก → room
+ * - มีห้อง 1:1 เดิมที่เป็นสมาชิก + canDm ยังผ่าน → room
  * - ไม่มีห้อง: ผ่าน canDmFromName → draft · ไม่ผ่าน (ปิดรับ DM / เด็กกับคนที่ไม่ใช่เพื่อน) → profile (+ ปุ่มเพิ่มเพื่อน)
  */
 export type NameTapTarget = { kind: "self" } | { kind: "room"; id: string } | { kind: "draft" } | { kind: "profile" };
@@ -51,7 +51,8 @@ export async function nameTapTarget(ctx: Ctx, otherId: string): Promise<NameTapT
   if (!(await first(ctx.db, "SELECT 1 AS x FROM profiles WHERE id = ?", otherId))) throw notFound();
   if (await isBlockedBetween(ctx.db, uid, otherId)) return { kind: "profile" };
   const existing = await first<{ id: string }>(ctx.db, "SELECT id FROM dm_threads WHERE pair_key = ?", [uid, otherId].sort().join(":"));
-  if (existing && (await isDmMember(ctx.db, existing.id, uid))) return { kind: "room", id: existing.id };
+  // ห้องเดิมเปิดได้เฉพาะเมื่อยังส่งถึงกันได้ (เช่น ห้องเก่าของผู้เยาว์ที่ไม่ใช่เพื่อนแล้ว → โปรไฟล์ + ปุ่มขอเป็นเพื่อน · #chat-pr-sweep-review)
+  if (existing && (await isDmMember(ctx.db, existing.id, uid)) && (await canDm(ctx.db, uid, otherId, ctx.now()))) return { kind: "room", id: existing.id };
   return (await canDmFromName(ctx.db, uid, otherId, ctx.now())) ? { kind: "draft" } : { kind: "profile" };
 }
 

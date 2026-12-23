@@ -137,7 +137,12 @@ describe("LFG หาทีม", () => {
     const pTeen = await Lfg.createLfg(ctxOf(teen), { game_id: "g-valorant", zone: "th" });
     // teen ยังไม่อยู่เซิร์ฟเวอร์ใด → ไม่เห็นใครเลย (นอกจากตัวเอง)
     expect((await Lfg.listLfg(ctxOf(teen), "g-valorant", "th")).map((p) => p.id)).toEqual([pTeen]);
+    // อยู่เซิร์ฟเวอร์เดียวกันอย่างเดียวไม่พอ (ผู้เยาว์ DM ได้เฉพาะเพื่อน · #chat-pr-sweep-review)
     await S.joinDiscoverableServer(ctxOf(teen), server);
+    expect((await Lfg.listLfg(ctxOf(teen), "g-valorant", "th")).map((p) => p.id)).toEqual([pTeen]);
+    await expect(Lfg.joinLfg(ctxOf(teen), pAdult)).rejects.toEqual(code("dm_not_allowed"));
+    const [lo, hi] = teen < adult ? [teen, adult] : [adult, teen];
+    await env.DB.prepare("INSERT INTO friendships (user_a, user_b, created_at) VALUES (?, ?, 0)").bind(lo, hi).run();
     const seen = (await Lfg.listLfg(ctxOf(teen), "g-valorant", "th")).map((p) => p.id);
     expect(seen).toContain(pAdult);
     expect(seen).not.toContain(pStranger);
@@ -149,7 +154,7 @@ describe("LFG หาทีม", () => {
     await expect(Lfg.joinLfg(ctxOf(adult), pStranger)).rejects.toEqual(code("dm_not_allowed"));
     await updateMyProfile(ctxOf(stranger), { allow_stranger_dm: true });
     expect((await Lfg.joinLfg(ctxOf(adult), pStranger)).dm).toBeTruthy();
-    // วัยรุ่นในเซิร์ฟเวอร์เดียวกันเข้าร่วมได้ → เปิด DM
+    // วัยรุ่นที่เป็นเพื่อนกันเข้าร่วมได้ → เปิด DM
     expect((await Lfg.joinLfg(ctxOf(teen), pAdult)).dm).toBeTruthy();
   });
 

@@ -163,21 +163,20 @@ export async function areFriends(db: D1Database, a: string, b: string): Promise<
  * teen-by-default:
  * - บล็อกกันฝั่งใดฝั่งหนึ่ง → ไม่ได้
  * - เป็นเพื่อนกัน (#esport-friends · ผู้เยาว์เป็นเพื่อนได้เฉพาะผ่านลิงก์/QR ของตัวเองหรือเซิร์ฟเวอร์เดียวกัน) → ได้
- * - อยู่เซิร์ฟเวอร์เดียวกัน → ได้
+ * - อยู่เซิร์ฟเวอร์เดียวกัน → ได้เฉพาะผู้ใหญ่ทั้งคู่ (ผู้เยาว์/ไม่รู้อายุ = ต้องเป็นเพื่อนก่อน · #chat-pr-sweep-review)
  * - ไม่รู้จักกัน → ได้เฉพาะ ผู้ใหญ่ → ผู้ใหญ่ที่เปิดรับ DM คนแปลกหน้า (teen ไม่มีทางเปิดได้ และ teen ทักคนแปลกหน้าไม่ได้)
  */
 export async function canDm(db: D1Database, from: string, to: string, now: number): Promise<boolean> {
   if (from === to) return false;
   if (await isBlockedBetween(db, from, to)) return false;
   if (await areFriends(db, from, to)) return true;
-  if (await sharesServer(db, from, to)) return true;
+  // ไม่ใช่เพื่อน = คนแปลกหน้า: ผู้เยาว์/ไม่รู้อายุ ปิดเสมอ แม้อยู่เซิร์ฟเวอร์เดียวกัน (CLAUDE.md · #chat-pr-sweep-review 23 ธ.ค.)
   const [a, b] = await Promise.all([safetyOf(db, from), safetyOf(db, to)]);
   if (!a || !b) return false;
-  return (
-    ageGroupOf(a.birth_date, now) === "adult" &&
-    ageGroupOf(b.birth_date, now) === "adult" &&
-    b.allow_stranger_dm === 1
-  );
+  if (ageGroupOf(a.birth_date, now) !== "adult" || ageGroupOf(b.birth_date, now) !== "adult") return false;
+  // ผู้ใหญ่ทั้งคู่: เซิร์ฟเวอร์เดียวกัน = ได้ · นอกนั้นต้องเปิดรับคนแปลกหน้า
+  if (await sharesServer(db, from, to)) return true;
+  return b.allow_stranger_dm === 1;
 }
 
 /**

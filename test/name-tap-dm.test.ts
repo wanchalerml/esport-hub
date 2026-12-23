@@ -1,6 +1,7 @@
 /** #name-tap-dm (Kelvin 17:56 11 ธ.ค.): แตะชื่อผู้ส่งในห้องกลุ่ม → DM ทันที · เคารพกติกา DM เดิม · ไม่สร้างห้องเปล่า */
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { canDm } from "../src/server/authz";
 import { nameTapTarget, startDm } from "../src/server/services/dm";
 import { safeFromRoom } from "../src/lib/room-from";
 import { appModeScript } from "../src/lib/app-mode";
@@ -18,6 +19,7 @@ async function befriend(a: string, b: string) {
   await db().prepare("INSERT INTO friendships (user_a, user_b, created_at) VALUES (?, ?, ?)").bind(x, y, Date.now()).run();
 }
 const openDm = (u: string) => db().prepare("UPDATE profiles SET allow_stranger_dm = 1 WHERE id = ?").bind(u).run();
+const unknownAge = (u: string) => db().prepare("UPDATE profiles SET birth_date = NULL, age_group = 'unknown' WHERE id = ?").bind(u).run();
 const threads = async (a: string, b: string) => (await db().prepare("SELECT count(*) AS n FROM dm_threads WHERE pair_key = ?").bind([a, b].sort().join(":")).first<{ n: number }>())!.n;
 
 describe("#name-tap-dm ปลายทางเมื่อแตะชื่อ", () => {
@@ -94,5 +96,69 @@ describe("#name-tap-dm ?from + หัวหน้าเว็บ", () => {
 
   it("หน้าร่าง /chat/dm/* ซ่อนแถบ shell บนมือถือเหมือนห้อง", () => {
     expect(appModeScript({ shell: "https://app.aaiixz.com", navSrc: "https://app.aaiixz.com/_shell/nav.js", earlyCss: "https://app.aaiixz.com/_shell/nav-early.css", tokensCss: "https://app.aaiixz.com/_shell/tokens.css", sso: true })).toContain('p.indexOf("/chat/dm/")===0');
+  });
+});
+
+// #chat-pr-sweep-review (KOOL 23 ธ.ค.): ยึด CLAUDE.md — ผู้เยาว์/ไม่รู้อายุ ปิด DM คนแปลกหน้าเสมอ แม้อยู่เซิร์ฟเวอร์เดียวกัน
+describe("canDm: เซิร์ฟเวอร์เดียวกัน × อายุ (ผู้ใหญ่ / วัยรุ่น / ไม่รู้อายุ)", () => {
+  const code = (c: string) => expect.objectContaining({ code: c });
+  it("ผู้ใหญ่ ↔ ผู้ใหญ่ เซิร์ฟเวอร์เดียวกัน = DM ได้ (แม้ปิดรับคนแปลกหน้า)", async () => {
+    const a = await mkUser({ birth: birthForAge(30), zone: "vn" });
+    const b = await mkUser({ birth: birthForAge(25), zone: "vn" });
+    expect(await canDm(env.DB, a, b, Date.now())).toBe(false);
+    await shareServer(a, b);
+    expect(await canDm(env.DB, a, b, Date.now())).toBe(true);
+    expect(await canDm(env.DB, b, a, Date.now())).toBe(true);
+    expect(await startDm(ctxOf(a), b)).toBeTruthy();
+  });
+
+  it("ผู้ใหญ่ ↔ วัยรุ่น เซิร์ฟเวอร์เดียวกัน = ไม่ได้ทั้งสองทิศ (แม้ผู้ใหญ่เปิดรับ) · เป็นเพื่อนแล้ว = ได้", async () => {
+    const adult = await mkUser({ birth: birthForAge(30), zone: "vn" });
+    const teen = await mkUser({ birth: birthForAge(15), zone: "vn" });
+    await shareServer(adult, teen);
+    await openDm(adult);
+    expect(await canDm(env.DB, adult, teen, Date.now())).toBe(false);
+    expect(await canDm(env.DB, teen, adult, Date.now())).toBe(false);
+    await expect(startDm(ctxOf(adult), teen)).rejects.toEqual(code("dm_not_allowed"));
+    await expect(startDm(ctxOf(teen), adult)).rejects.toEqual(code("dm_not_allowed"));
+    expect(await threads(adult, teen)).toBe(0);
+    await befriend(adult, teen);
+    expect(await canDm(env.DB, adult, teen, Date.now())).toBe(true);
+    expect(await canDm(env.DB, teen, adult, Date.now())).toBe(true);
+  });
+
+  it("วัยรุ่น ↔ วัยรุ่น เซิร์ฟเวอร์เดียวกัน = ไม่ได้จนกว่าเป็นเพื่อน", async () => {
+    const t1 = await mkUser({ birth: birthForAge(15), zone: "vn" });
+    const t2 = await mkUser({ birth: birthForAge(16), zone: "vn" });
+    await shareServer(t1, t2);
+    expect(await canDm(env.DB, t1, t2, Date.now())).toBe(false);
+    await befriend(t1, t2);
+    expect(await canDm(env.DB, t1, t2, Date.now())).toBe(true);
+  });
+
+  it("ไม่รู้อายุ ↔ ผู้ใหญ่ เซิร์ฟเวอร์เดียวกัน = ไม่ได้ทั้งสองทิศ (ถือเป็นผู้เยาว์) · เป็นเพื่อนแล้ว = ได้", async () => {
+    const unk = await mkUser({ zone: "vn" });
+    await unknownAge(unk);
+    const adult = await mkUser({ birth: birthForAge(30), zone: "vn" });
+    await shareServer(adult, unk);
+    await openDm(adult);
+    await openDm(unk);
+    expect(await canDm(env.DB, adult, unk, Date.now())).toBe(false);
+    expect(await canDm(env.DB, unk, adult, Date.now())).toBe(false);
+    await befriend(adult, unk);
+    expect(await canDm(env.DB, adult, unk, Date.now())).toBe(true);
+  });
+
+  it("แตะชื่อ: ห้องเก่าของวัยรุ่นกับคนที่ไม่ใช่เพื่อนแล้ว → โปรไฟล์ (ปุ่มขอเป็นเพื่อน) ไม่ใช่ห้องเดิม", async () => {
+    const adult = await mkUser({ birth: birthForAge(30), zone: "vn" });
+    const teen = await mkUser({ birth: birthForAge(15), zone: "vn" });
+    await shareServer(adult, teen);
+    await befriend(adult, teen);
+    const id = await startDm(ctxOf(adult), teen);
+    expect(await nameTapTarget(ctxOf(teen), adult)).toEqual({ kind: "room", id });
+    const [x, y] = adult < teen ? [adult, teen] : [teen, adult];
+    await db().prepare("DELETE FROM friendships WHERE user_a = ? AND user_b = ?").bind(x, y).run();
+    expect(await nameTapTarget(ctxOf(teen), adult)).toEqual({ kind: "profile" });
+    expect(await nameTapTarget(ctxOf(adult), teen)).toEqual({ kind: "profile" });
   });
 });

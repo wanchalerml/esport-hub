@@ -1,8 +1,8 @@
 /**
  * LFG หาทีม (#esport-p3 ข้อ 6)
  * - โพสต์ตามเกม แรงก์ โซน ภาษา เวลา · หมดอายุเอง (ค่าเริ่มต้น 24 ชม. สูงสุด 72)
- * - มองเห็น: ไม่บล็อกกัน · ผู้ดูเป็นวัยรุ่น → เห็นเฉพาะโพสต์ของคนที่ส่ง DM ถึงได้ (อยู่เซิร์ฟเวอร์เดียวกัน)
- *            โพสต์ของวัยรุ่น → เห็นเฉพาะคนที่อยู่เซิร์ฟเวอร์เดียวกัน (กันคนแปลกหน้าทักวัยรุ่น)
+ * - มองเห็น: ไม่บล็อกกัน · ผู้ดูเป็นวัยรุ่น/ไม่รู้อายุ → เห็นเฉพาะโพสต์ของเพื่อน (คนที่ส่ง DM ถึงได้)
+ *            โพสต์ของวัยรุ่น/ไม่รู้อายุ → เห็นเฉพาะเพื่อน (กันคนแปลกหน้าทักผู้เยาว์ แม้อยู่เซิร์ฟเวอร์เดียวกัน · #chat-pr-sweep-review)
  * - กดเข้าร่วม = เปิด DM ตาม canDm (teen-by-default เดิม) · เจ้าของโพสต์รวมคนที่เข้าร่วมเป็นกลุ่ม DM ได้
  */
 import { ageGroupOf, canDm, isBlockedBetween, requireActive, requireUser } from "../authz";
@@ -95,7 +95,7 @@ export async function listLfg(ctx: Ctx, gameId: string, zone: string): Promise<L
        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?4 AND b.blocked_id = l.author_id) OR (b.blocker_id = l.author_id AND b.blocked_id = ?4))
        AND (
          l.author_id = ?4
-         OR EXISTS (SELECT 1 FROM members m1 JOIN members m2 ON m2.server_id = m1.server_id WHERE m1.user_id = ?4 AND m2.user_id = l.author_id)
+         OR EXISTS (SELECT 1 FROM friendships f WHERE (f.user_a = ?4 AND f.user_b = l.author_id) OR (f.user_a = l.author_id AND f.user_b = ?4))
          OR (?5 = 0 AND p.age_group = 'adult')
        )
      ORDER BY l.created_at DESC LIMIT 50`,
