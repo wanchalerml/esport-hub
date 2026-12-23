@@ -87,7 +87,9 @@ interface SocketState {
 }
 /** push สายเข้า: ส่งซ้ำทุก ~5 วิ จนครบ 30 วิ (หรือรับ/ปฏิเสธ/วาง) */
 export const CALL_PUSH_EVERY_MS = 5_000;
-export const CALL_PUSH_FOR_MS = 30_000;
+export const CALL_PUSH_FOR_MS = 45_000; // #call-ring-max: ครบเวลาดัง 45 วิ (= RING_TIMEOUT_MS)
+/** TTL ของ push สายเข้า = เวลาดังที่เหลือ (ส่งไม่ทันก่อนสายหมด = push service ทิ้งเอง ไม่ดังทีหลัง · #call-ring-max) */
+export const callPushTtl = (t0: number, now: number) => Math.max(1, Math.ceil((t0 + CALL_PUSH_FOR_MS - now) / 1000));
 /** คนที่เห็นแอปอยู่หน้าอื่น (จาก UserHub) ตอนข้อความเข้า → ไม่ push (แอปเล่นเสียงสั้นเอง) */
 const HUB_VISIBLE_MS = 15_000;
 
@@ -883,7 +885,7 @@ export class ChatRoom extends DurableObject<Env> {
     const ringed = (c ?? (prev ? (JSON.parse(prev.value) as ActiveCall) : null)) as ActiveCall | null;
     // ไม่ดังแล้ว (รับ/ปฏิเสธ/วาง/หมดเวลา) = หยุด push สายเข้าที่รอส่งซ้ำ
     if (!c || c.state !== "ringing") this.sql.exec("DELETE FROM push_outbox WHERE kind = 'call'");
-    if (wasRinging && ringed?.pushed) this.ctx.waitUntil(this.queuePush("call_end", ringed.caller, ringed.callee, `${c ? "answered" : "missed"}|${ringed.id}|${c ? "answered" : endReason}`));
+    if (wasRinging && ringed?.pushed) this.ctx.waitUntil(this.queuePush("call_end", ringed.caller, ringed.callee, `${c ? "answered" : "missed"}|${ringed.id}|${c ? "answered" : endReason}|${ringed.video ? "video" : "voice"}`));
     if (done && (!c || (prev && JSON.parse(prev.value).state === "ringing") || c.state === "active")) {
       this.ctx.waitUntil(notifyUsers(this.env, [done.callee], { t: "call", action: "end", room: this.room ?? "", callId: done.id, reason: c ? "answered" : "ended" }));
     }
@@ -1511,14 +1513,16 @@ export class ChatRoom extends DurableObject<Env> {
       this.sql.exec("DELETE FROM push_outbox WHERE id = ?", j.id);
       if (j.kind === "call_end") {
         // แทนที่แจ้งเตือนสายเข้า (tag call-<id> เดียวกัน) ด้วย "สายที่ไม่ได้รับ" / "รับสายแล้ว" — หยุดค้าง/สั่น
-        const [status, id, reason] = (j.content ?? "").split("|");
+        const [status, id, reason, media] = (j.content ?? "").split("|");
         const who = await nameOf(j.author);
         budget -= await deliver(this.env, {
           users: j.target ? [j.target] : [],
           room,
           title: who,
           body: status === "answered" ? "✅" : "📵",
-          text: (L) => (status === "answered" ? { title: L.answered, body: who } : { title: L.missedFrom.replace("{name}", who), body: "📵" }),
+          text: (L) => (status === "answered" ? { title: L.answered, body: who } : { title: L.missedFrom.replace("{name}", who), body: "📵", callBack: L.callBack }),
+          // พลาดสาย = ปุ่ม "โทรกลับ" เปิดห้องแล้วโทรทันที (#call-ring-max)
+          callback: status === "missed" ? `${roomUrl}?callback=${media === "video" ? "video" : "voice"}` : undefined,
           url: roomUrl,
           tag: id ? `call-${id}` : undefined,
           urgent: true,
@@ -1563,7 +1567,7 @@ export class ChatRoom extends DurableObject<Env> {
           kind: "call",
           call: { room, id: callId },
           urgent: true,
-          ttl: 30,
+          ttl: callPushTtl(t0, now),
           site,
           // #call-push-fcm: data ของแอป Android · ส่ง FCM รอบแรกรอบเดียว (แอปดังเองจนถึง exp = เริ่มดัง + 45 วิ)
           from: { id: j.author, name: who, avatar: caller.avatar },

@@ -4,6 +4,7 @@
  * - เสียงฟรีไม่จำกัด · วิดีโอฟรี 360p simulcast (h = 360p, l = 180p) ≤ 8 จอ · แชร์จอ 720p/15fps
  * - สถานะห้อง (ใครอยู่/track ไหน) มาทาง WebSocket ของห้องเดิม · คุยกับ SFU ผ่าน /api/calls/voice/* (secret อยู่ฝั่ง server)
  */
+import { ScreenViewer } from "@/components/ScreenViewer";
 import { canShareScreen } from "@/lib/install";
 import { audioConstraints, dataSaverOn, tuneSender } from "@/lib/call-quality";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,7 +15,7 @@ import type { ServerMsg, VoiceState, VoiceTrack } from "@/realtime/protocol";
 import type { CallConfig } from "@/server/calls/config";
 import { Icon, IconButton } from "@/components/Icon";
 import { SpeakerButton } from "@/components/SpeakerButton";
-import { attachOutput, startOutput } from "@/lib/audio-output";
+import { attachOutput, registerMic, startOutput } from "@/lib/audio-output";
 import { VIDEO_ICON } from "@/lib/icon-style";
 import { errorCode, reportClientError } from "@/lib/client-errors";
 
@@ -57,12 +58,15 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
   const [muted, setMuted] = useState(false);
   const [cam, setCam] = useState(false);
   const [screen, setScreen] = useState(false);
+  /** tile ที่เปิดดูเต็มจอ + ซูม (#screen-share-desktop-only ③) */
+  const [viewing, setViewing] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const pc = useRef<RTCPeerConnection | null>(null);
   const session = useRef<string | null>(null);
   const cfg = useRef<CallConfig | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pulled = useRef(new Map<string, { mid?: string; userId: string; kind: VoiceTrack["kind"] }>());
+  const unregMic = useRef<(() => void) | null>(null);
   const localTracks = useRef(new Map<string, { sender: RTCRtpTransceiver; track: MediaStreamTrack; kind: VoiceTrack["kind"] }>());
   const reported = useRef(0);
   const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -198,6 +202,19 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
     setErr(null);
     try {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints() });
+      let micTrack = mic.getAudioTracks()[0];
+      // ไมค์เปลี่ยนได้ (Android: ไมค์ "อุปกรณ์สื่อสาร" = สลับเสียงออก · #call-audio-output)
+      unregMic.current?.();
+      unregMic.current = registerMic({
+        track: () => [...localTracks.current.values()].find((v) => v.kind === "audio")?.track ?? micTrack,
+        swap: async (t) => {
+          const e = [...localTracks.current.values()].find((v) => v.kind === "audio");
+          if (e) {
+            await e.sender.sender.replaceTrack(t);
+            e.track = t;
+          } else micTrack = t;
+        },
+      });
       await startOutput(false).catch(() => {}); // ห้องเสียง/โทรกลุ่ม = เริ่มที่ลำโพงหู (เครื่องที่สลับได้) แตะลำโพงเพื่อเปิด
       const j = await post<{ sessionId: string; state: VoiceState; config: CallConfig & { videoCapped: boolean } }>("join", { room });
       session.current = j.sessionId;
@@ -219,7 +236,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
       };
       setJoined(true);
       setState(j.state);
-      await publish(mic.getAudioTracks()[0], "audio", [{ maxBitrate: j.config.audioMaxBitrate }]);
+      await publish(micTrack, "audio", [{ maxBitrate: j.config.audioMaxBitrate }]);
       await syncPulls(j.state);
       statsTimer.current = setInterval(() => void report(), STATS_EVERY_MS);
     } catch (e) {
@@ -233,6 +250,8 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
     statsTimer.current = null;
     await report().catch(() => {});
     if (notify && session.current) await post("leave", { room }).catch(() => {});
+    unregMic.current?.();
+    unregMic.current = null;
     for (const v of localTracks.current.values()) v.track.stop();
     localTracks.current.clear();
     pulled.current.clear();
@@ -322,6 +341,10 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
           ))}
         </div>
       )}
+      {(() => {
+        const v = tiles.find((t) => t.key === viewing);
+        return v ? <ScreenViewer stream={v.stream} title={u.viewerTitle} labels={{ close: u.viewerClose, hint: u.viewerZoomHint }} onClose={() => setViewing(null)} /> : null;
+      })()}
       {tiles.length > 0 && (
         <div className="tiles">
           {tiles.map((t) => (
@@ -330,7 +353,8 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
               autoPlay
               playsInline
               muted
-              onClick={(e) => void e.currentTarget.requestFullscreen?.().catch(() => {})}
+              data-testid="call-tile"
+              onClick={() => setViewing(t.key)}
               ref={(el) => {
                 if (el && el.srcObject !== t.stream) el.srcObject = t.stream;
               }}
@@ -357,7 +381,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
             />
             <IconButton name={cam ? VIDEO_ICON : "video-off"} label={cam ? u.camState.on : u.camState.off} className={cam ? "call-live" : undefined} aria-pressed={cam} data-testid="call-cam" onClick={() => void toggleCam()} />
             {cam && multiCam && <IconButton name="camera" label={u.camFlip} data-testid="call-flip" onClick={() => void flipCam()} />}
-            {/* มือถือที่แชร์จอไม่ได้: ปุ่มยังอยู่ กดแล้วบอกชัด (ไม่ซ่อนเงียบ) */}
+            {/* มือถือ: ปุ่มจาง (ไม่เรียก getDisplayMedia) กดแล้วบอกว่าแชร์จากคอมพิวเตอร์ได้ (#screen-share-desktop-only) */}
             <IconButton
               name="monitor-up"
               label={screen ? u.stopShare : u.shareScreen}
