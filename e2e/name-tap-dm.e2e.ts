@@ -172,3 +172,54 @@ for (const s of SCREENS) {
     });
   });
 }
+
+// #chat-pr-sweep-fix173 (KOOL v158): ?call= จากลิงก์ภายนอก = ไม่โทรเอง ต้องแตะยืนยัน · จากเมนู "โทร" ในแอป = โทรเลย (ตั๋วใช้ครั้งเดียว)
+test("ลิงก์ ?call=voice ตรง ๆ: ไม่ขอไมค์ · ไม่ส่งสาย · ขึ้นปุ่ม 'โทรหา <ชื่อ>' · เมนู 'โทร' ในแอป = โทรเลย", async ({ browser, browserName }) => {
+  const d = data().nameTap[browserName];
+  const ctx = await browser.newContext({ storageState: `${STATE}/ta-${browserName}.json`, ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 } });
+  // นับการขอไมค์/กล้อง + สายที่ส่งทาง WebSocket ตั้งแต่ก่อนหน้าโหลด (แทนที่บน prototype — WebKit ไม่ใช้ค่าที่ตั้งบน instance)
+  await ctx.addInitScript(() => {
+    const w = window as unknown as { __gum: number; __invites: number };
+    w.__gum = 0;
+    w.__invites = 0;
+    const gum = MediaDevices.prototype.getUserMedia;
+    MediaDevices.prototype.getUserMedia = function (this: MediaDevices, c?: MediaStreamConstraints) {
+      w.__gum++;
+      return gum.call(this, c);
+    };
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (this: WebSocket, ...a: Parameters<WebSocket["send"]>) {
+      if (typeof a[0] === "string" && a[0].includes('"invite"')) w.__invites++;
+      return send.apply(this, a);
+    };
+  });
+  const counts = (p: Page) => p.evaluate(() => ({ gum: (window as unknown as { __gum: number }).__gum, invites: (window as unknown as { __invites: number }).__invites }));
+  const page = await ctx.newPage();
+  // ลิงก์ที่คนอื่นส่งมา (ห้อง DM ta↔tb สร้างไว้แล้วจากเทสต์ 360 ด้านบน)
+  await page.goto(`/chat/dm/${d.tb}?call=voice`);
+  const ask = page.getByTestId("call-ask");
+  await expect(ask).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&]call=/);
+  await page.waitForTimeout(2000);
+  await expect(page.locator(".call-overlay")).toHaveCount(0);
+  expect(await counts(page)).toEqual({ gum: 0, invites: 0 });
+  await expect(page.getByTestId("call-confirm")).toBeInViewport();
+  expect((await page.getByTestId("call-confirm").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await ask.getByRole("button").nth(1).click(); // ยกเลิก
+  await expect(ask).toHaveCount(0);
+  expect(await counts(page)).toEqual({ gum: 0, invites: 0 });
+  // ลิงก์ตรงซ้ำ = ยังต้องยืนยัน (ไม่มีตั๋วค้าง)
+  await page.goto(`/chat/dm/${d.tb}?call=video`);
+  await expect(page.getByTestId("call-ask")).toBeVisible();
+  expect(await counts(page)).toEqual({ gum: 0, invites: 0 });
+  // จากเมนูชื่อในห้องกลุ่ม → "โทร" = เริ่มโทรเอง (ขอไมค์) ไม่ต้องยืนยัน
+  await openRoom(page, d.channel);
+  const name = msgOf(page, "B msg 4").getByTestId("msg-author");
+  await name.scrollIntoViewIfNeeded();
+  await name.click({ button: "right" });
+  await page.getByTestId("name-menu").getByRole("menuitem").nth(1).click();
+  await expect(page).not.toHaveURL(/[?&]call=/);
+  await expect.poll(async () => (await counts(page)).gum, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+  await expect(page.getByTestId("call-ask")).toHaveCount(0);
+  await ctx.close();
+});

@@ -1152,3 +1152,6 @@ html[data-arena-app] [data-premium-buy] { display: none !important; }
 .name-menu button:hover, .name-menu button:focus-visible { background: var(--glass, rgba(0,0,0,.05)); }
 .dm-draft-hint { text-align: center; margin: auto 16px; }
 .dm-draft-send { flex: none; }
+/* #chat-pr-sweep-fix173: ยืนยันก่อนโทรเมื่อเปิดจากลิงก์ ?call= (ไม่โทรเอง) */
+.call-ask { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 60; display: flex; gap: 8px; padding: 10px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.18); max-width: calc(100vw - 24px); }
+.call-ask .btn { min-height: 44px; }

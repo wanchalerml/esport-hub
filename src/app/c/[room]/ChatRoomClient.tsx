@@ -223,15 +223,21 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     setVoiceOpen(true);
   }, [hasVoice]);
   // #name-tap-dm: เมนูชื่อ → โทร = เปิด DM พร้อม ?call=voice → เริ่มโทรเมื่อเชื่อมต่อแล้ว
+  // #chat-pr-sweep-fix173: โทรเองเฉพาะเมื่อมาจากเมนูในแอป (ตั๋วใช้ครั้งเดียวใน sessionStorage ที่ goPeer ตั้ง) ·
+  // มาจากลิงก์ (คนอื่นส่ง ?call= มา) = ขึ้นปุ่ม "โทรหา <ชื่อ>" ให้แตะยืนยันก่อน — กันหลอกเปิดไมค์/กล้อง
   const autoCall = useRef<"voice" | "video" | null>(null);
+  const [callAsk, setCallAsk] = useState<"voice" | "video" | null>(null);
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     const c = q.get("call");
-    if (c !== "voice" && c !== "video") return;
+    if (c === null) return;
     q.delete("call");
     history.replaceState(history.state, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
-    if (canCall) autoCall.current = c;
-  }, [canCall]);
+    const ticket = takeCallTicket();
+    if (!canCall || (c !== "voice" && c !== "video")) return;
+    if (ticket && ticket.media === c && ticket.to === peer?.id) autoCall.current = c;
+    else setCallAsk(c);
+  }, [canCall]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!live || !autoCall.current) return;
     const video = autoCall.current === "video";
@@ -495,6 +501,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const goPeer = (userId: string, msgId: string, extra = "") => {
     keepPlace(msgId);
     setNameMenu(null);
+    const media = extra.match(/[?&]call=(voice|video)/)?.[1];
+    if (media === "voice" || media === "video") setCallTicket(userId, media);
     router.push(`/dm/${userId}?from=${encodeURIComponent(info.room)}${extra}`);
   };
   const nameTapProps = (userId: string, msgId: string) => ({
@@ -863,6 +871,23 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           </span>
         )}
       </header>
+      {callAsk && canCall && (
+        <div className="call-ask" role="dialog" aria-label={u.nameTap.callTo.replace("{name}", info.title)} data-testid="call-ask">
+          <button
+            type="button"
+            className="btn btn-primary"
+            data-testid="call-confirm"
+            onClick={() => {
+              const v = callAsk === "video";
+              setCallAsk(null);
+              call.current?.start(v);
+            }}
+          >
+            {u.nameTap.callTo.replace("{name}", info.title)}
+          </button>
+          <button type="button" className="btn" onClick={() => setCallAsk(null)}>{u.cancel}</button>
+        </div>
+      )}
       {info.kind === "dm" && !info.isGroup && (
         <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} />
       )}
@@ -1214,4 +1239,26 @@ function Tick({ u, state }: { u: UI; state: "sent" | "delivered" | "read" }) {
       {state === "sent" ? "✓" : "✓✓"}
     </span>
   );
+}
+
+/** #chat-pr-sweep-fix173: ตั๋วโทรเองใช้ครั้งเดียว (แท็บนี้เท่านั้น · อายุ 30 วิ) — ตั้งจากเมนูชื่อในแอป ลิงก์จากภายนอกไม่มีตั๋ว */
+const CALL_TICKET = "arena:call-ticket";
+const CALL_TICKET_MS = 30_000;
+function setCallTicket(to: string, media: "voice" | "video") {
+  try {
+    sessionStorage.setItem(CALL_TICKET, JSON.stringify({ to, media, at: Date.now() }));
+  } catch {}
+}
+function takeCallTicket(): { to: string; media: "voice" | "video" } | null {
+  try {
+    const raw = sessionStorage.getItem(CALL_TICKET);
+    sessionStorage.removeItem(CALL_TICKET);
+    if (!raw) return null;
+    const t = JSON.parse(raw) as { to?: unknown; media?: unknown; at?: unknown };
+    if (typeof t.to !== "string" || (t.media !== "voice" && t.media !== "video") || typeof t.at !== "number") return null;
+    if (Date.now() - t.at > CALL_TICKET_MS || t.at > Date.now()) return null;
+    return { to: t.to, media: t.media };
+  } catch {
+    return null;
+  }
 }
