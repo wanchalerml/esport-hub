@@ -546,6 +546,7 @@ export const u: UI = {
   callDeclinedOut: "상대가 통화를 거절했어요",
   callDeclinedIn: "통화를 거절했어요",
   callBack: "다시 걸기",
+  callBackTo: "{name}님에게 다시 걸기",
   onlineNow: "온라인",
   lastSeenAgo: "마지막 접속 {t}",
   incomingCallFrom: "{name}님이 전화하고 있어요",

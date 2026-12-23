@@ -178,6 +178,17 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   /** ส่งต่อข้อความ WebSocket ของการโทร/ห้องเสียงให้ component โทร (ใช้ socket เดียวกัน ไม่เปิดเพิ่ม) */
   const bus = useMemo(() => new EventTarget(), []);
   const call = useRef<DirectCallHandle | null>(null);
+  // โทรกลับจากแจ้งเตือนพลาดสาย (?callback=voice|video · #call-ring-max): ไม่โทรเองจากลิงก์ — ขึ้นปุ่ม "โทรกลับ <ชื่อ>" ให้แตะยืนยันก่อน
+  // (กันคนส่งลิงก์นี้ในแชทหลอกให้เปิดไมค์/กล้อง · #chat-pr-sweep-review)
+  const [callbackAsk, setCallbackAsk] = useState<"voice" | "video" | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const cb = q.get("callback");
+    if (cb === null) return;
+    q.delete("callback");
+    history.replaceState(history.state, "", location.pathname + (q.size ? `?${q}` : "") + location.hash);
+    if (peer && (cb === "voice" || cb === "video")) setCallbackAsk(cb);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const callOpen = useRef(false);
   const shotSrc = useCallback((key: string) => mediaSrc(key, info.capabilityMedia), [info.capabilityMedia]);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -304,14 +315,6 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       ws.current = s;
       s.onopen = () => {
         setStatus("");
-        // โทรกลับจากแจ้งเตือนพลาดสาย (?callback=voice|video · #call-ring-max ⑤) = เริ่มโทรทันทีครั้งเดียว
-        const cb = new URLSearchParams(location.search).get("callback");
-        if (cb === "voice" || cb === "video") {
-          const q = new URLSearchParams(location.search);
-          q.delete("callback");
-          history.replaceState(history.state, "", location.pathname + (q.size ? `?${q}` : "") + location.hash);
-          setTimeout(() => call.current?.start(cb === "video"), 300);
-        }
         delay = 1000;
         clearInterval(pinger);
         pinger = setInterval(() => {
@@ -773,6 +776,23 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           </span>
         )}
       </header>
+      {callbackAsk && info.kind === "dm" && !info.isGroup && (
+        <div className="callback-ask" role="dialog" aria-label={u.callBackTo.replace("{name}", info.title)} data-testid="callback-ask">
+          <button
+            type="button"
+            className="btn btn-primary"
+            data-testid="callback-confirm"
+            onClick={() => {
+              const v = callbackAsk === "video";
+              setCallbackAsk(null);
+              call.current?.start(v);
+            }}
+          >
+            {u.callBackTo.replace("{name}", info.title)}
+          </button>
+          <button type="button" className="btn" onClick={() => setCallbackAsk(null)}>{u.cancel}</button>
+        </div>
+      )}
       {info.kind === "dm" && !info.isGroup && (
         <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} />
       )}

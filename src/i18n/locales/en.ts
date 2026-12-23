@@ -544,6 +544,7 @@ export const u: UI = {
   callDeclinedOut: "Call declined",
   callDeclinedIn: "You declined the call",
   callBack: "Call back",
+  callBackTo: "Call {name} back",
   onlineNow: "Online",
   lastSeenAgo: "Last seen {t}",
   incomingCallFrom: "{name} is calling you",

@@ -546,6 +546,7 @@ export const u: UI = {
   callDeclinedOut: "ອີກຝ່າຍປະຕິເສດສາຍ",
   callDeclinedIn: "ທ່ານປະຕິເສດສາຍ",
   callBack: "ໂທກັບ",
+  callBackTo: "ໂທກັບຫາ {name}",
   onlineNow: "ອອນລາຍ",
   lastSeenAgo: "ເຫັນລ່າສຸດ {t}",
   incomingCallFrom: "{name} ກຳລັງໂທຫາທ່ານ",

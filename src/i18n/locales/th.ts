@@ -545,6 +545,7 @@ export const u = {
   callDeclinedOut: "อีกฝ่ายปฏิเสธสาย",
   callDeclinedIn: "คุณปฏิเสธสาย",
   callBack: "โทรกลับ",
+  callBackTo: "โทรกลับ {name}",
   onlineNow: "ออนไลน์",
   lastSeenAgo: "เห็นล่าสุด {t}",
   incomingCallFrom: "{name} กำลังโทรหาคุณ",

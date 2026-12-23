@@ -546,6 +546,7 @@ export const u: UI = {
   callDeclinedOut: "对方拒绝了通话",
   callDeclinedIn: "你拒绝了通话",
   callBack: "回拨",
+  callBackTo: "回拨给 {name}",
   onlineNow: "在线",
   lastSeenAgo: "最后在线 {t}",
   incomingCallFrom: "{name} 正在呼叫你",

@@ -1157,3 +1157,6 @@ html[data-arena-app] [data-premium-buy] { display: none !important; }
 .screen-viewer-bar .help { color: rgba(255, 255, 255, .8); }
 .screen-viewer-bar .ibtn { background: rgba(255, 255, 255, .14); color: var(--arena-white, #fff); border: 1px solid rgba(255, 255, 255, .25); }
 .voice .tiles video, .call-remote { cursor: zoom-in; }
+/* #call-ring-max: ยืนยันก่อนโทรกลับจากลิงก์แจ้งเตือน (ไม่โทรเอง) */
+.callback-ask { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 60; display: flex; gap: 8px; padding: 10px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.18); max-width: calc(100vw - 24px); }
+.callback-ask .btn { min-height: 44px; }
