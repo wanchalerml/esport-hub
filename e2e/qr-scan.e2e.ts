@@ -41,7 +41,8 @@ async function open(b: Browser, qr: number[][] | null | "none") {
       w.__stopped++;
       return protoStop.call(this);
     };
-    navigator.mediaDevices.getUserMedia = async () => {
+    // แทนที่บน prototype (WebKit ไม่ใช้ค่าที่ตั้งบน navigator.mediaDevices ตรง ๆ — log CI: captureStream ใช้ได้ แต่ getUserMedia จริงถูกเรียก)
+    MediaDevices.prototype.getUserMedia = async function () {
       if (m === null) throw new DOMException("denied", "NotAllowedError");
       if (m === "none") throw new DOMException("no camera", "NotFoundError");
       const cell = 8;
@@ -118,8 +119,15 @@ test("เลือกรูป QR: ลิงก์เชิญ → /f/<token> ·
   const pick = page.getByTestId("scan-pick");
   await expect(pick).toHaveClass(/btn-primary/);
   await expect(page.getByTestId("scan-btn")).not.toHaveClass(/btn-primary/);
-  const [yp, yc] = [(await pick.boundingBox())!.y, (await page.getByTestId("scan-btn").boundingBox())!.y];
-  expect(yp).toBeLessThan(yc);
+  await expect(pick).toBeVisible();
+  // ปุ่มเลือกรูปมาก่อนปุ่มกล้องสดในหน้า (ลำดับ DOM = ลำดับที่เห็น/ที่โปรแกรมอ่านจออ่าน)
+  expect(
+    await page.evaluate(() => {
+      const a = document.querySelector('[data-testid="scan-pick"]')!;
+      const b = document.querySelector('[data-testid="scan-btn"]')!;
+      return !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }),
+  ).toBe(true);
   const file = page.getByTestId("scan-file");
   await file.setInputFiles({ name: "blank.png", mimeType: "image/png", buffer: await png(page, null) });
   await expect(page.getByTestId("scan-note")).toHaveText("ไม่พบ QR ในรูปนี้ ลองรูปที่ชัดขึ้น");
