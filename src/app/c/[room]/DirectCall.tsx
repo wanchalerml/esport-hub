@@ -3,6 +3,7 @@
  * โทร 1:1 ใน DM: WebRTC P2P ตรง · signaling ผ่าน WebSocket ของห้อง DM (ไม่มี polling)
  * ICE = STUN ของ Cloudflare + TURN (credential อายุสั้น) — ICE เลือก relay เฉพาะเมื่อต่อตรงไม่ได้
  */
+import { ScreenViewer } from "@/components/ScreenViewer";
 import { canShareScreen } from "@/lib/install";
 import { markCall } from "@/lib/call-presence";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import type { CallSignal, ServerMsg } from "@/realtime/protocol";
 import { Icon } from "@/components/Icon";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "@/components/SpeakerButton";
-import { attachOutput, startOutput } from "@/lib/audio-output";
+import { attachOutput, registerMic, startOutput } from "@/lib/audio-output";
 import {
   callSummary,
   createIdleGuard,
@@ -147,6 +148,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const [multiCam, setMultiCam] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const camSender = useRef<RTCRtpSender | null>(null);
+  const unregMic = useRef<(() => void) | null>(null);
   const [relay, setRelay] = useState<boolean | null>(null);
   const [usedMb, setUsedMb] = useState(0);
   const [note, setNote] = useState<string | null>(null);
@@ -160,6 +162,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const statsTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   // แชร์จอ (#esport-screenshare): 720p/15fps + เสียงจากแท็บ/จอถ้าเบราว์เซอร์ให้ · มือถือส่วนใหญ่ไม่มี getDisplayMedia
   const [sharing, setSharing] = useState(false);
+  /** ดูภาพอีกฝั่ง/จอที่แชร์เต็มจอ + ซูม (#screen-share-desktop-only ③) */
+  const [viewing, setViewing] = useState<MediaStream | null>(null);
   const [remoteVideoOn, setRemoteVideoOn] = useState(false);
   /** อีกฝั่งปิดกล้อง (สัญญาณ cam) หรือภาพหยุดส่ง (track mute) → โชว์รูป/ชื่อแทนกรอบดำ */
   const [remoteCamOff, setRemoteCamOff] = useState(false);
@@ -313,6 +317,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       await report();
       pc.current?.close();
       pc.current = null;
+      unregMic.current?.();
+      unregMic.current = null;
       local.current?.getTracks().forEach((t) => t.stop());
       local.current = null;
       callId.current = null;
@@ -342,6 +348,19 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const c = videoCaps({ relay: true, saver: saver.current });
     const cfg = withVideo ? { width: { ideal: c.width }, height: { ideal: c.height }, frameRate: { ideal: c.frameRate } } : false;
     local.current = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: cfg });
+    // ไมค์ของสายเปลี่ยนได้ (Android: เลือกไมค์ "อุปกรณ์สื่อสาร" = สลับลำโพง/หูฟังโทรศัพท์/บลูทูธ · #call-audio-output)
+    unregMic.current?.();
+    unregMic.current = registerMic({
+      track: () => local.current?.getAudioTracks()[0],
+      swap: async (t) => {
+        const s = local.current;
+        const old = s?.getAudioTracks()[0];
+        const sender = pc.current?.getSenders().find((x) => x.track === old || (!x.track && old === undefined));
+        if (sender) await sender.replaceTrack(t);
+        if (s && old) s.removeTrack(old);
+        s?.addTrack(t);
+      },
+    });
     // ผู้โทรเรียกตอนยังไม่มีจอสาย (phase idle) → <video> เล็กยังไม่ mount · ผูกซ้ำใน ref ตอน mount (bindLocal)
     bindLocal(localVideo.current);
     setCamOn(!!withVideo);
@@ -496,7 +515,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         if (want && want === m.callId) {
           history.replaceState(null, "", location.pathname);
           setTimeout(() => void acceptRef.current?.(), 0);
-        } else startRinging();
+        } else startRinging(u.incomingCallFrom.replace("{name}", peerName));
         return;
       }
       if (m.callId !== callId.current) return;
@@ -781,13 +800,14 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
 
   return (
     <div className="call-overlay" role="dialog" aria-label={u.callVideo}>
+      {viewing && showRemote && <ScreenViewer stream={viewing} title={u.viewerTitle} labels={{ close: u.viewerClose, hint: u.viewerZoomHint }} onClose={() => setViewing(null)} />}
       <video
         ref={remoteVideo}
         className="call-remote"
         autoPlay
         playsInline
         title={u.fullscreen}
-        onClick={(e) => void e.currentTarget.requestFullscreen?.().catch(() => {})}
+        onClick={(e) => e.currentTarget.srcObject instanceof MediaStream && setViewing(e.currentTarget.srcObject)}
         data-testid="call-remote"
         style={{ display: showRemote ? "block" : "none" }}
       />

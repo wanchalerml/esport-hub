@@ -180,6 +180,17 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   /** ส่งต่อข้อความ WebSocket ของการโทร/ห้องเสียงให้ component โทร (ใช้ socket เดียวกัน ไม่เปิดเพิ่ม) */
   const bus = useMemo(() => new EventTarget(), []);
   const call = useRef<DirectCallHandle | null>(null);
+  // โทรกลับจากแจ้งเตือนพลาดสาย (?callback=voice|video · #call-ring-max): ไม่โทรเองจากลิงก์ — ขึ้นปุ่ม "โทรกลับ <ชื่อ>" ให้แตะยืนยันก่อน
+  // (กันคนส่งลิงก์นี้ในแชทหลอกให้เปิดไมค์/กล้อง · #chat-pr-sweep-review)
+  const [callbackAsk, setCallbackAsk] = useState<"voice" | "video" | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const cb = q.get("callback");
+    if (cb === null) return;
+    q.delete("callback");
+    history.replaceState(history.state, "", location.pathname + (q.size ? `?${q}` : "") + location.hash);
+    if (peer && (cb === "voice" || cb === "video")) setCallbackAsk(cb);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const callOpen = useRef(false);
   const shotSrc = useCallback((key: string) => mediaSrc(key, info.capabilityMedia), [info.capabilityMedia]);
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -871,7 +882,25 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           </span>
         )}
       </header>
-      {callAsk && canCall && (
+      {callbackAsk && info.kind === "dm" && !info.isGroup && (
+        <div className="callback-ask" role="dialog" aria-label={u.callBackTo.replace("{name}", info.title)} data-testid="callback-ask">
+          <button
+            type="button"
+            className="btn btn-primary"
+            data-testid="callback-confirm"
+            onClick={() => {
+              const v = callbackAsk === "video";
+              setCallbackAsk(null);
+              call.current?.start(v);
+            }}
+          >
+            {u.callBackTo.replace("{name}", info.title)}
+          </button>
+          <button type="button" className="btn" onClick={() => setCallbackAsk(null)}>{u.cancel}</button>
+        </div>
+      )}
+      {/* ปุ่มยืนยันโทรแสดงครั้งละอันเดียว: โทรกลับจากแจ้งเตือน (#172) มาก่อน · โทรจากลิงก์ ?call= (#173) */}
+      {callAsk && canCall && !callbackAsk && (
         <div className="call-ask" role="dialog" aria-label={u.nameTap.callTo.replace("{name}", info.title)} data-testid="call-ask">
           <button
             type="button"
