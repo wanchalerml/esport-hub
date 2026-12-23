@@ -58,6 +58,46 @@
 7. อีเมล: Resend → Add domain `arena.aaiixz.com` → เพิ่มเฉพาะ record ที่ Resend ให้ (`resend._domainkey.arena`, `send.arena`) — ไม่แตะ MX/SPF ของ aaiixz.com
 8. ถอนการผูก: Worker → Settings → Domains & Routes → ลบ custom domain (Cloudflare ลบเฉพาะ record ของ arena)
 
+## ⏭️ งานค้าง ส่งต่อแชท DEV ใหม่ (2 ธ.ค. 2569 · context แชทเดิมเต็ม)
+สถานะ main = 33aeb99 (รวม #1–#11 + #13 โลโก้ #esport-merge-ok4 · 2 ธ.ค.) · **คิว: #esport-ui-icons (PR #14 รอ Kelvin) → #esport-anim-stickers (แพ็กฟรี Arena Hype + Vibes ~24 ตัว SVG+CSS ≤40 KB/ตัว · เล่นเมื่ออยู่บนจอ ~3 รอบ · reduced-motion นิ่ง · ≤3 กระพริบ/วิ · แท็บแพ็ก/ล่าสุด/ค้นหา 5 ภาษา · ห้ามตัวละคร/มีมมีเจ้าของ) → discordlike A..F → live-embed S → premium** · migration ล่าสุด 0010 · test 202 · ทุก PR แตกจาก main ล่าสุด migration ต่อ 0011 · ห้าม merge/deploy เอง (ต้อง #esport-merge-okN จาก Kelvin) · 5 ภาษา + 384px + test สิทธิ์/วัยรุ่น/บล็อก + E2E · Workers Free (วัด CPU/คำขอ) · อัปเดตไฟล์นี้ทุก PR · รายงาน items to "Esport Hub แผน" (วางที่: AaiixZ Arena แผน v5)
+
+**#esport-discordlike (Kelvin 2 ธ.ค. 00:01 "ทำทั้งหมด") — แยก PR ตามลำดับ รายงาน #esport-discordlike-rA..rF**
+- **PR-A Web Push**: VAPID (secret ใน Worker: `VAPID_PUBLIC_KEY` var + `VAPID_PRIVATE_KEY` secret + `VAPID_SUBJECT` mailto · บอก Kelvin วิธีสร้างด้วย `npx web-push generate-vapid-keys` ในเครื่องตัวเอง) · ขอสิทธิ์หลังผู้ใช้กดเท่านั้น · แจ้ง DM/กลุ่ม/@แท็ก/คำขอเพื่อน/สายเข้า · ห้องเซิร์ฟเวอร์ค่าเริ่มต้น = เฉพาะ @แท็ก · ปิดเสียงต่อแชท · ไม่แสดงรูป + ตั้งซ่อนข้อความบนจอล็อกได้ · ส่งรวบผ่าน DO alarm ≤ 50 subrequest/ครั้ง (ห้าม Queues) · ลบ subscription 404/410 · iPhone ต้องติดตั้งแอปก่อน (แจ้งใน UI)
+- **PR-B** ตอบกลับ (อ้างข้อความ) · reaction อีโมจิ · @แท็ก (สมาชิกห้อง + @everyone/@here เฉพาะแอดมิน) · ปักหมุด (แอดมิน/คู่ DM) + รายการหมุด · แท็กคนที่บล็อกเรา/วัยรุ่นคนแปลกหน้า = ไม่แจ้ง
+- **PR-C** ห้องเสียงเข้าออกได้ตลอด: รายชื่อใต้ชื่อห้อง (พูด/ปิดไมค์) · กดเข้าทันที · แถบค้างล่างจอ · เอาคนเงียบนานออก · SFU จริง (REALTIME_APP_* ตั้งแล้ว 2 ธ.ค. 00:06) · นับเพดาน GB เดิม · **เพิ่มสายในกลุ่ม DM ด้วย** (ตอนนี้กลุ่มยังโทรไม่ได้ · แชร์จอกลุ่ม DM ค้างมาจาก #esport-screenshare)
+- **PR-D** กระทู้แตกจากข้อความ + ห้องฟอรัม (โพสต์หัวข้อ + แท็ก) · สิทธิ์ตามห้องแม่ · เก็บใน DO
+- **PR-E** กิจกรรม: ปุ่ม "สนใจ" + จำนวน + แจ้งเตือนก่อนเริ่ม (cron รายชั่วโมงเดิม/DO alarm ไม่เพิ่ม trigger) · โพล 2–10 ตัวเลือก เดี่ยว/หลาย หมดเวลา ผลสด · ห้ามเงิน/รางวัลเงิน/พนัน
+- **PR-F** ยศตั้งเอง (ชื่อ/สี/ลำดับ) + สิทธิ์ต่อห้อง/หมวด (เห็น/โพสต์/จัดการ/เข้าห้องเสียง) — ยศข้าม teen-by-default/บล็อก/18+ ไม่ได้ · หน้ากฎกลุ่มก่อนเข้า (กดยอมรับ บันทึกเวอร์ชัน) · ค้นหาข้อความ (FTS ใน DO ต่อห้อง + ค้นทั้งเซิร์ฟเวอร์จำกัด subrequest · ไม่คืนข้อความซ่อน/ห้องไม่มีสิทธิ์) · หมวดพับได้ + ลากเรียง · slowmode 5 วิ–6 ชม.
+- เสร็จครบ: รัน `scripts/guide-shots.mjs` ใหม่ + เพิ่มหัวข้อคู่มือ (รวมแชร์จอ)
+
+**#esport-live-embed PR-S (ทำต่อจาก PR-A) รายงาน #esport-live-embed-r1**
+- เชื่อมช่อง: Twitch OAuth (ยืนยันเจ้าของ · ใช้ `TWITCH_CLIENT_ID/SECRET` ตัวเดียวกับหน้าเกม) · **YouTube: ห้ามขอ youtube.readonly** → ยืนยันเจ้าของด้วยรหัสสั้นในคำอธิบายช่องชั่วคราว ตรวจด้วย API key ฟรี (channels.list · secret `YOUTUBE_API_KEY`) · Google OAuth คง openid/email/profile เท่านั้น · TikTok = ลิงก์โปรไฟล์อย่างเดียว
+- สถานะไลฟ์: Twitch EventSub webhook (stream.online/offline) + ตรวจลายเซ็น (`TWITCH_EVENTSUB_SECRET`) · YouTube ห้าม search API → วิธีประหยัด (เช่น RSS/feeds ของช่อง หรือ videos.list เฉพาะช่องที่เชื่อม ผ่าน cron เดิม ≤ 40 ภายนอก/รอบ) อธิบายในรายงาน
+- ป้าย 🔴 ที่โปรไฟล์/รายชื่อสมาชิก/ห้องเซิร์ฟเวอร์ (แอดมินเลือกห้องประกาศ)/หน้าเกม · player ฝัง (parent=arena.aaiixz.com · CSP frame-src เฉพาะ player.twitch.tv + www.youtube-nocookie.com) · TikTok = ลิงก์ออก
+- ความปลอดภัย: ป้ายไลฟ์ของวัยรุ่นเห็นเฉพาะเพื่อน/เซิร์ฟเวอร์เดียวกัน · รายงานไลฟ์ได้ · ไม่โชว์ mature ให้วัยรุ่น · ยกเลิกเชื่อม = ลบโทเคนทันที · อัปเดตร่าง /privacy (Twitch/YouTube เป็นผู้รับข้อมูลเมื่อผู้ใช้เลือกเชื่อม · ข้อเท็จจริงเท่านั้น) + legal-pack
+- Premium/Go Live ในแอป → ดู #esport-premium ด้านล่าง
+
+**#esport-premium (เส้นเงิน · Kelvin #อนุญาต 2 ธ.ค. 00:13) — งานสุดท้ายของคิว ทำหลัง PR-S · PR แยก ห้ามรวม · รายงาน #esport-premium-r1**
+- สเปกเต็ม: แผน https://claude.ai/artifact/45wM5GYmCqfpsWNoUoMcwv หัวข้อ "Premium"
+- Arena Plus 59 บ/เดือน (ป้าย/กรอบ/แบนเนอร์/สีชื่อ/สถานะ · สติกเกอร์พิเศษ · กลุ่มแชท 25 คน · 1080p ในสาย โควตา 10 GB/เดือน = PREMIUM_VIDEO ต่อผู้ใช้) · Streamer Pack 299 บ = 100 ชม.-คนดู Go Live ในแอป ≤ 50 คนดู/ไลฟ์ (1080p นับ 2 เท่า · หมดแล้วหยุด ไม่ตัดเงินเพิ่ม) · Server Boost 99 บ/เดือน (ลิงก์เชิญสวย/แบนเนอร์/ห้องเสียงคุณภาพสูง · รูปเก็บ DO ไม่ใช้ R2) · ขายทั่วโลก ผู้ซื้อ ≥ 18
+- กฎเส้นเงิน: `PREMIUM_SALES_ENABLED=0` บน production (ปุ่มซื้อซ่อน) · ทดสอบ Stripe test mode บน preview เท่านั้น · เปิดสิทธิ์จาก webhook ที่ตรวจลายเซ็นแล้วเท่านั้น + idempotent (event id ไม่ซ้ำ) · ห้ามเก็บเลขบัตร · ไม่มีเหรียญ/โทเคนโอนได้/กาชา · < 18 ซื้อไม่ได้ (ตรวจฝั่ง server) · ยกเลิกต่ออายุเองได้ง่าย · Premium ข้ามกฎความปลอดภัยไม่ได้ (teen-by-default/บล็อก/18+/relay) · key/secret อยู่ใน Worker secrets เท่านั้น
+- **ทางรับเงิน (Kelvin ตัดสิน 2 ธ.ค. 00:22 "เชื่อมผ่าน Stripe" · KOOL #arena-premium-stripe) — แทนข้อความ "Managed Payments หรือ Bisedd" เดิม:**
+  1. Stripe ของ HASHBX ตรง แบบเดียวกับ /delivery ลาวใน repo rrevx (Stripe Checkout คิดสกุลท้องถิ่น · บัตร) · **ไม่ใช้ MoR/Managed Payments** · บัญชี Stripe เดียวกับ rrevx/Bisedd → webhook Arena รับเฉพาะ `metadata.kind = arena_premium` ทิ้ง kind อื่นโดยไม่บันทึก + กันซ้ำด้วย event id
+  2. ผู้ซื้อไทย: พร้อมเพย์ผ่าน Bisedd Pay API + บัตร Stripe · ใบกำกับ ABB ผ่าน Bisedd (HASHBX จด VAT แล้ว) · ต่างประเทศ: บัตร Stripe + ใบเสร็จ Stripe · **ยังไม่เปิด Stripe Tax** (เงิน = Kelvin ตัดสินก่อน)
+  3. คงเดิม: `PREMIUM_SALES_ENABLED=0` · Stripe test mode เท่านั้น · Stripe secret Kelvin ตั้งเองใน Worker (ห้ามลงแชท/repo) · ทุก PR เงิน KOOL `#review` ก่อน merge · ห้าม merge/deploy เอง
+  - test เพิ่ม: event ที่ kind ไม่ใช่ arena_premium ถูกทิ้ง (ไม่เปิดสิทธิ์/ไม่บันทึก)
+- **เอกสาร/บัญชีผ่าน Bisedd (#esport-premium-bisedd · Kelvin 2 ธ.ค. 00:44 "ใช้ระบบ Stripe ผ่าน bisedd ได้เลย เชื่อมไว้แล้ว")**
+  - Stripe ของ HASHBX เชื่อมกับ Bisedd org RREVX แล้วทั้งโหมดทดสอบและจริง → Bisedd ซิงก์การชำระเงินจาก Stripe แล้วออกเอกสารเอง · **Arena ไม่สร้างใบกำกับ/ใบเสร็จเอง และไม่เรียก API เอกสารของ Bisedd**
+  - Checkout ต้องมีข้อมูลพอให้ Bisedd ออกเอกสาร: line item ชื่อแพ็กชัด ราคารวม VAT · Stripe เก็บอีเมลผู้ซื้อ · metadata `kind=arena_premium` + `plan` + arena user id เท่านั้น (ไม่ใส่ข้อมูลส่วนตัวเกินจำเป็น)
+  - พร้อมเพย์ผ่าน Bisedd Pay API คงเดิม · ที่เหลือคงเดิม: `PREMIUM_SALES_ENABLED=0` · test mode · webhook กันซ้ำ event id + ทิ้ง kind อื่น (rrevx delivery ใช้บัญชีเดียวกัน) · KOOL `#review` + Kelvin สั่งก่อน merge
+  - ตอนทดสอบ test mode: ตรวจว่ารายการขึ้นใน Bisedd โหมดทดสอบ (แชทแผนช่วยตรวจ)
+- **ราคา/ชื่อรายการ/เลขเอกสาร (#esport-premium-bisedd-2 · Kelvin ตัดสิน 2 ธ.ค. 00:52) — แทนข้อ "สกุลท้องถิ่น/สกุลอื่น" ด้านบน:**
+  - ราคาเป็น **THB อย่างเดียว** ทั้งไทยและต่างประเทศ (บัตรต่างประเทศจ่าย THB) · ไม่มีตัวตั้งค่าสกุลอื่น · หน้าซื้อแสดงราคาบาท (ภาษาอื่นแสดง "THB" + หมายเหตุว่าธนาคารผู้ออกบัตรแปลงค่าเงิน)
+  - แยกรายได้ใน Bisedd ด้วยชื่อรายการ (แบบรายรับ Lumivara) → ชื่อ Stripe Product/line item ขึ้นต้น `AaiixZ Arena – ` ทุกตัว ชื่อคงที่ ไม่ใส่ชื่อผู้ใช้/เซิร์ฟเวอร์: `AaiixZ Arena – Arena Plus (1 เดือน)` · `AaiixZ Arena – Streamer Pack (100 ชม.-คนดู)` · `AaiixZ Arena – Server Boost (1 เดือน)` · พร้อมเพย์ผ่าน Bisedd Pay API ใช้ชื่อรายการเดียวกัน
+  - **เลขเอกสาร: Arena ไม่ออก/ไม่แตะเลขเอกสารใด ๆ** ผู้ทำบัญชีออกเลขเองใน Bisedd
+  - test เพิ่ม: ชื่อ line item ทุกแผนขึ้นต้น "AaiixZ Arena – " และไม่มีข้อมูลผู้ใช้ · currency = thb เสมอ · metadata มีแค่ kind/plan/user id
+- test เส้นเงินครบ: webhook ลายเซ็นปลอม · ซ้ำ · คืนเงิน (ถอนสิทธิ์) · หมดอายุ · โควตาหมด · < 18 · flag ปิด · ห้าม merge/deploy เอง — ต้อง `#review` ผ่าน KOOL + Kelvin สั่ง
+
 ## เฟส 1 เทียบแผนทีละข้อ (#esport-p1 · 1 ธ.ค. 2569)
 | # | ข้อในแผน | สถานะ | หน้า / ที่อยู่ |
 | --- | --- | --- | --- |
