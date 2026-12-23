@@ -32,9 +32,23 @@ export function showBanner(mode: InstallMode, dismissedAt: number | null, now: n
   return dismissedAt === null || now - dismissedAt >= BANNER_SNOOZE_MS;
 }
 
-/** แชร์จอได้ไหม (#esport-screenshare) — มือถือส่วนใหญ่ไม่มี getDisplayMedia */
+/** มือถือ/แท็บเล็ต (Android · iPhone/iPad · userAgentData.mobile) */
+export function isMobileDevice(ua: string, maxTouchPoints = 0, uaMobile?: boolean): boolean {
+  if (uaMobile) return true;
+  return /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|Opera Mini|IEMobile/i.test(ua) || isIos(ua, maxTouchPoints);
+}
+
+/**
+ * แชร์จอได้ไหม (#esport-screenshare · #screen-share-desktop-only Kelvin 8 ธ.ค. เลือก ค: คอมพิวเตอร์อย่างเดียว)
+ * - คอมพิวเตอร์ (Chrome/Edge/Firefox/Safari macOS) ที่มี getDisplayMedia = ได้
+ * - มือถือ/แท็บเล็ต = ไม่ได้เสมอ (Android มี API แต่ปฏิเสธทันที · iOS ไม่มี) → ไม่เรียก getDisplayMedia เลย
+ */
+export function screenShareSupported(o: { ua: string; maxTouchPoints?: number; uaMobile?: boolean; hasApi: boolean }): boolean {
+  return o.hasApi && !isMobileDevice(o.ua, o.maxTouchPoints ?? 0, o.uaMobile);
+}
+
 export function canShareScreen(): boolean {
   if (typeof navigator === "undefined") return false;
-  const md = (navigator as unknown as { mediaDevices?: { getDisplayMedia?: unknown } }).mediaDevices;
-  return typeof md?.getDisplayMedia === "function";
+  const n = navigator as unknown as { userAgent?: string; maxTouchPoints?: number; userAgentData?: { mobile?: boolean }; mediaDevices?: { getDisplayMedia?: unknown } };
+  return screenShareSupported({ ua: n.userAgent ?? "", maxTouchPoints: n.maxTouchPoints ?? 0, uaMobile: n.userAgentData?.mobile, hasApi: typeof n.mediaDevices?.getDisplayMedia === "function" });
 }

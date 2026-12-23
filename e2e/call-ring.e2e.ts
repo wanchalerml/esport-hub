@@ -19,7 +19,7 @@ test.beforeAll(async ({ browserName }) => {
 });
 test.afterAll(async () => browser?.close());
 
-async function open(who: "mint" | "ton", path: string, opts: { width?: number; locale?: string; bgMs?: number } = {}) {
+async function open(who: "mint" | "ton", path: string, opts: { width?: number; locale?: string; bgMs?: number; watch?: boolean } = {}) {
   const ctx = await browser.newContext({
     ignoreHTTPSErrors: true,
     serviceWorkers: "block",
@@ -29,6 +29,22 @@ async function open(who: "mint" | "ton", path: string, opts: { width?: number; l
   });
   await ctx.addCookies([{ name: "lang", value: opts.locale ?? "th", url: BASE }]);
   if (opts.bgMs) await ctx.addInitScript((ms) => ((window as unknown as { __bgCloseMs: number }).__bgCloseMs = ms), opts.bgMs);
+  // นับการขอไมค์/กล้อง + invite ที่ส่งทาง WebSocket ตั้งแต่ก่อนหน้าโหลด (#chat-pr-sweep-review)
+  if (opts.watch)
+    await ctx.addInitScript(() => {
+      const w = window as unknown as { __gum: number; __invites: number };
+      w.__gum = 0;
+      w.__invites = 0;
+      const md = navigator.mediaDevices;
+      const gum = md.getUserMedia.bind(md);
+      md.getUserMedia = (c) => (w.__gum++, gum(c));
+      const send = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (this: WebSocket, ...a: Parameters<WebSocket["send"]>) {
+        const d = a[0];
+        if (typeof d === "string" && d.includes('"invite"')) w.__invites++;
+        return send.apply(this, a);
+      };
+    });
   const page = await ctx.newPage();
   await page.goto(`${BASE}${path}`);
   return { ctx, page };
@@ -140,3 +156,53 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
     });
   }
 }
+
+test("#call-ring-max ④: สายเข้าตอนอยู่หน้าอื่น = จอรับสายเต็มจอ + ไตเติลกะพริบ '📞 …' → ปฏิเสธ = ไตเติลกลับเหมือนเดิม", async () => {
+  const callee = await open("mint", "/home", { width: 1280 });
+  await callee.page.waitForLoadState("domcontentloaded");
+  await callee.page.waitForTimeout(1500);
+  const before = (await callee.page.title()).replace(/^\(\d+\+?\)\s*/, "");
+  const caller = await open("ton", dmPath());
+  await inRoom(caller.page);
+  await callBtn(caller.page).click();
+  const ring = callee.page.locator(".ring-screen");
+  await expect(ring).toBeVisible({ timeout: 5000 });
+  const titles = new Set<string>();
+  for (let i = 0; i < 6; i++) {
+    titles.add(await callee.page.title());
+    await callee.page.waitForTimeout(400);
+  }
+  expect([...titles].some((t) => t.startsWith("📞 ") && t.includes("Ton"))).toBe(true);
+  expect([...titles].some((t) => !t.startsWith("📞"))).toBe(true); // สลับกับไตเติลเดิม = กะพริบ
+  await callee.page.screenshot({ path: `${SHOTS}/ring-desktop-1280.png` });
+  await ring.locator(".call-btn.end").click();
+  await expect(ring).toHaveCount(0);
+  await callee.page.waitForTimeout(1200);
+  expect((await callee.page.title()).replace(/^\(\d+\+?\)\s*/, "")).toBe(before);
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+test("#call-ring-max ⑤: ลิงก์ 'โทรกลับ' (?callback=voice) = ไม่โทรเอง · ไม่เปิดไมค์ · ไม่ส่ง invite · แตะ 'โทรกลับ <ชื่อ>' 1 ครั้งจึงโทร · URL สะอาด", async () => {
+  const callee = await open("mint", "/home");
+  await callee.page.waitForTimeout(1500);
+  const caller = await open("ton", `${dmPath()}?callback=voice`, { watch: true });
+  await inRoom(caller.page);
+  const ask = caller.page.locator("[data-testid=callback-ask]");
+  await expect(ask).toBeVisible({ timeout: 8000 });
+  await expect(caller.page).not.toHaveURL(/callback=/);
+  await caller.page.waitForTimeout(2000);
+  await expect(caller.page.locator(".call-overlay")).toHaveCount(0);
+  await expect(callee.page.locator(".ring-screen")).toHaveCount(0);
+  expect(await caller.page.evaluate(() => (window as unknown as { __gum: number; __invites: number }).__gum)).toBe(0);
+  expect(await caller.page.evaluate(() => (window as unknown as { __gum: number; __invites: number }).__invites)).toBe(0);
+  await expect(caller.page.locator("[data-testid=callback-confirm]")).toContainText("Mint");
+  await caller.page.locator("[data-testid=callback-confirm]").click();
+  await expect(ask).toHaveCount(0);
+  await expect(caller.page.locator(".call-overlay")).toBeVisible({ timeout: 8000 });
+  await expect(callee.page.locator(".ring-screen")).toContainText("Ton", { timeout: 8000 });
+  await caller.page.locator(".call-btn.end").click();
+  await expect(callee.page.locator(".ring-screen")).toHaveCount(0, { timeout: 8000 });
+  await caller.ctx.close();
+  await callee.ctx.close();
+});

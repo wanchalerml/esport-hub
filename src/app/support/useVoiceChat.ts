@@ -615,6 +615,7 @@ function echoCancelled(s: MediaStream | null): boolean {
 /** AudioContext.setSinkId (Chrome/Edge 110+) · เบราว์เซอร์อื่นไม่มี = ออกตามเครื่อง */
 function sinkCtx(ac: AudioContext) {
   const a = ac as AudioContext & { setSinkId?: (id: string) => Promise<void>; sinkId?: string };
-  const id = outputState().deviceId;
+  const st = outputState();
+  const id = st.via === "sink" ? st.deviceId : "";
   if (typeof a.setSinkId === "function" && a.sinkId !== id) void a.setSinkId(id).catch(() => {});
 }
