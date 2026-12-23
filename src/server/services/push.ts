@@ -196,7 +196,9 @@ export interface PushJob {
   /** tag ของแจ้งเตือน (ค่าเริ่มต้น = ห้อง) · สาย = call-<id> */
   tag?: string;
   /** ข้อความตามภาษาผู้รับ (title/body/ปุ่ม) */
-  text?: (L: PushText) => { title?: string; body?: string; answer?: string; decline?: string; caller?: string };
+  text?: (L: PushText) => { title?: string; body?: string; answer?: string; decline?: string; caller?: string; callBack?: string };
+  /** call_end พลาดสาย: ลิงก์ปุ่ม "โทรกลับ" (#call-ring-max) */
+  callback?: string;
   /** สายเข้า: ข้อมูลให้ปุ่มปฏิเสธในแจ้งเตือน */
   call?: { room: string; id: string };
   /** call_end: รับแล้ว/ไม่ได้รับ */
@@ -370,7 +372,8 @@ async function deliverWeb(env: Env, keys: NonNullable<ReturnType<typeof pushKeys
       // #icon-badge-count-chat: แอป/SW แสดง 1 แจ้งเตือนต่อข้อความ (tag ต่อห้อง + mid) สูงสุด 5/ห้อง · เปิดห้อง = ปิดของห้องนั้น
       room: job.kind ? undefined : job.room,
       mid: job.kind ? undefined : job.mid,
-      actions: job.kind === "call" ? { answer: L.answer ?? "✅", decline: L.decline ?? "❌" } : undefined,
+      actions: job.kind === "call" ? { answer: L.answer ?? "✅", decline: L.decline ?? "❌" } : job.callback ? { callback: L.callBack ?? "📞" } : undefined,
+      callback: job.callback ? pushUrl(env, s.origin, job.callback, job.site) : undefined,
       call: job.call,
       ended: job.ended,
       test: job.test || undefined,

@@ -1,9 +1,14 @@
 /**
  * #esport-call-speaker: ปุ่มลำโพงในจอสายทุกแบบ · 384px · Chromium + กล้อง/ไมค์จำลอง
- * อุปกรณ์เสียงจำลอง 3 แบบ (เบราว์เซอร์จริงในเครื่อง dev ไม่มีลำโพงหู/บลูทูธ):
- * - phone   = มี setSinkId + แจ้ง ลำโพง/ลำโพงหู/บลูทูธ → สลับได้จริง
- * - desktop = มี setSinkId + ลำโพง/หูฟัง USB (ไม่มีลำโพงหู) → เมนูเลือกอุปกรณ์
- * - ios     = ไม่มี setSinkId (แบบ iPhone Safari) → ปุ่มยังอยู่ แตะ = คำแนะนำ
+ * อุปกรณ์เสียงจำลอง (เบราว์เซอร์จริงในเครื่อง dev ไม่มีหูฟังโทรศัพท์/บลูทูธ):
+ * - phone      = มี setSinkId + แจ้ง ลำโพง/หูฟังโทรศัพท์ → แตะสลับ
+ * - phone-bt   = + หูฟังบลูทูธ → เริ่มที่บลูทูธ · แตะสลับ · ลูกศร = รายการ
+ * - desktop    = มี setSinkId + ลำโพง/หูฟัง USB → แตะสลับ ลำโพง ↔ หูฟัง
+ * - android    = Chrome Android จริง: ไม่มี setSinkId · audiooutput มีแค่ default · ไมค์ "อุปกรณ์สื่อสาร" Speakerphone/Headset earpiece
+ *                (#call-audio-output: เลือกไมค์ = สลับเสียงออก — ดู src/lib/audio-output.ts)
+ * - android-bt = + Bluetooth headset
+ * - ios-session = iPhone Safari 16.4+: navigator.audioSession → แตะสลับ playback ↔ play-and-record
+ * - ios        = ไม่มีทางสลับ → ไม่มีปุ่ม (ไม่มีแผ่นทางตัน)
  */
 import { readFileSync } from "node:fs";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
@@ -15,7 +20,8 @@ test.describe.configure({ mode: "serial" });
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { speakerDm: string; speakerGroup: string };
 const roomPath = (r: string) => `/c/${encodeURIComponent(r)}`;
 
-type Mode = "phone" | "phone-bt" | "desktop" | "ios";
+type Mode = "phone" | "phone-bt" | "desktop" | "android" | "android-bt" | "ios" | "ios-session";
+const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
 
 let browser: Browser;
@@ -32,7 +38,8 @@ async function open(who: "sa" | "sb", path: string, mode: Mode, locale = "th", w
     viewport: { width, height: width > 800 ? 800 : 830 },
     storageState: `${STATE}/${who}.json`,
     permissions: ["camera", "microphone"],
-    userAgent: mode === "ios" ? IPHONE_UA : undefined,
+    userAgent: mode.startsWith("ios") ? IPHONE_UA : mode.startsWith("android") ? ANDROID_UA : undefined,
+    hasTouch: mode.startsWith("android") || undefined,
   });
   await ctx.addCookies([{ name: "lang", value: locale, url: BASE }]);
   await ctx.addInitScript((m: Mode) => {
@@ -42,7 +49,14 @@ async function open(who: "sa" | "sb", path: string, mode: Mode, locale = "th", w
     const real = md.enumerateDevices.bind(md);
     const mobile = m !== "desktop";
     // มือถือ = ไม่มี getDisplayMedia (แชร์จอไม่ได้) + กล้องหน้า/หลัง 2 ตัว · คอม = แชร์จอได้ (จอจำลองจาก canvas 720p/15fps)
-    if (mobile) Reflect.deleteProperty(MediaDevices.prototype, "getDisplayMedia");
+    // android = มี API แต่ปฏิเสธทันทีแบบ Chrome/Samsung Android จริง · นับว่าถูกเรียกกี่ครั้ง (ต้อง 0)
+    if (m === "android") {
+      (window as unknown as { __gdm: number }).__gdm = 0;
+      md.getDisplayMedia = async () => {
+        (window as unknown as { __gdm: number }).__gdm++;
+        throw new DOMException("Not supported", "NotAllowedError");
+      };
+    } else if (mobile) Reflect.deleteProperty(MediaDevices.prototype, "getDisplayMedia");
     else
       md.getDisplayMedia = async () => {
         const c = document.createElement("canvas");
@@ -60,9 +74,38 @@ async function open(who: "sa" | "sb", path: string, mode: Mode, locale = "th", w
       if (!mobile) return all;
       return [...all, { deviceId: "back", label: "Back camera", kind: "videoinput", groupId: "b", toJSON() { return this; } } as MediaDeviceInfo];
     };
-    if (m === "ios") {
+    if (m === "ios" || m === "ios-session") {
       md.enumerateDevices = cams;
       Reflect.deleteProperty(HTMLMediaElement.prototype, "setSinkId"); // "setSinkId" in prototype = false แบบ iPhone Safari
+      if (m === "ios-session") {
+        const ses = { type: "auto" };
+        (w as unknown as { __session: typeof ses }).__session = ses;
+        Object.defineProperty(navigator, "audioSession", { configurable: true, get: () => ses });
+      }
+      return;
+    }
+    if (m === "android" || m === "android-bt") {
+      // Chrome Android: ไม่มี setSinkId · ออกมีแค่ default · ไมค์สื่อสาร (ชื่อคงที่จาก Chromium) · เลือกไมค์ = บันทึกใน __routes
+      Reflect.deleteProperty(HTMLMediaElement.prototype, "setSinkId");
+      const ww = w as unknown as { __routes: string[]; __ins: string[][] };
+      ww.__routes = [];
+      ww.__ins = [["default", "Default"], ["sp", "Speakerphone"], ["ep", "Headset earpiece"], ...(m === "android-bt" ? [["bt", "Bluetooth headset"]] : [])];
+      const gum = md.getUserMedia.bind(md);
+      md.getUserMedia = async (c?: MediaStreamConstraints) => {
+        if (c && typeof c.audio === "object" && c.audio.deviceId) {
+          const d = c.audio.deviceId as { exact?: string } | string;
+          ww.__routes.push(typeof d === "string" ? d : (d.exact ?? ""));
+          const rest = { ...c.audio };
+          delete rest.deviceId;
+          c = { ...c, audio: rest };
+        }
+        return gum(c);
+      };
+      md.enumerateDevices = async () => [
+        ...(await cams()).filter((d) => d.kind !== "audiooutput" && d.kind !== "audioinput"),
+        ...ww.__ins.map(([deviceId, label]) => ({ deviceId, label, kind: "audioinput", groupId: "g", toJSON() { return this; } }) as MediaDeviceInfo),
+        { deviceId: "default", label: "", kind: "audiooutput", groupId: "", toJSON() { return this; } } as MediaDeviceInfo,
+      ];
       return;
     }
     Object.defineProperty(HTMLMediaElement.prototype, "setSinkId", {
@@ -94,6 +137,7 @@ const inRoom = async (p: Page) => {
   await p.waitForFunction(() => !document.querySelector(".composer p.help")?.textContent?.startsWith("…")).catch(() => {});
 };
 const sinks = (p: Page) => p.evaluate(() => (window as unknown as { __sinks: string[] }).__sinks);
+const routes = (p: Page) => p.evaluate(() => (window as unknown as { __routes: string[] }).__routes);
 /** ปุ่มแถวล่าง: ≥44px · อยู่ในจอ 384 ทั้งหมด · ไม่ล้นแนวนอน */
 async function barFits(p: Page, sel = ".call-actions") {
   const boxes = await p.locator(`${sel} button`).evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right, h: r.height, w: r.width })));
@@ -109,7 +153,7 @@ async function barFits(p: Page, sel = ".call-actions") {
 }
 const labels = (p: Page) => p.locator(".call-overlay .call-actions > button").evaluateAll((bs) => bs.map((b) => b.getAttribute("data-testid") ?? b.textContent?.trim()));
 
-test("โทรเสียง 1:1 (มือถือที่สลับได้): โทรออก/รับสาย/ระหว่างคุย มีลำโพง · เริ่มที่ลำโพงหู · แตะ = ลำโพง", async () => {
+test("โทรเสียง 1:1 (มือถือที่สลับได้): โทรออก/รับสาย/ระหว่างคุย มีลำโพง · เริ่มที่หูฟังโทรศัพท์ · แตะ = ลำโพง", async () => {
   const callee = await open("sb", "/home", "phone");
   await callee.page.waitForTimeout(1500); // realtime ต่อแล้ว
   const caller = await open("sa", roomPath(data().speakerDm), "phone");
@@ -117,7 +161,7 @@ test("โทรเสียง 1:1 (มือถือที่สลับไ�
   await caller.page.locator(".app-top button.ibtn-accent").first().click(); // โทรเสียง
   const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
   await expect(cs).toBeVisible();
-  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพงหู");
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
   await expect(cs).toHaveAttribute("aria-pressed", "false");
   expect(await labels(caller.page)).toEqual(["call-speaker", "call-mute", "call-cam", "call-share", "วางสาย"]);
   await expect(caller.page.locator("[data-testid=call-cam]")).toHaveAttribute("aria-pressed", "false"); // โทรเสียง = กล้องปิด
@@ -139,7 +183,7 @@ test("โทรเสียง 1:1 (มือถือที่สลับไ�
   await expect(callee.page.locator(".call-overlay [data-testid=speaker-status]")).toHaveText("ลำโพง", { timeout: 10_000 });
   expect((await sinks(callee.page)).at(-1)).toBe("spk");
 
-  // ฝั่งโทร: เสียงสายออกลำโพงหู → แตะ = ลำโพง
+  // ฝั่งโทร: เสียงสายออกหูฟังโทรศัพท์ → แตะ = ลำโพง
   await expect.poll(async () => (await sinks(caller.page)).at(-1)).toBe("ear");
   await caller.page.screenshot({ path: `${SHOTS}/active-voice-earpiece-384.png` });
   await cs.click();
@@ -153,21 +197,121 @@ test("โทรเสียง 1:1 (มือถือที่สลับไ�
   await callee.ctx.close();
 });
 
-test("มือถือ + หูฟังบลูทูธ: แตะลำโพง = รายการ ลำโพง/ลำโพงหู/บลูทูธ → เลือกบลูทูธ", async () => {
+test("มือถือ + หูฟังบลูทูธ: เริ่มที่บลูทูธ · แตะ = ลำโพง ↔ บลูทูธ · ลูกศร = รายการ 4 ตัว → เลือกหูฟังโทรศัพท์", async () => {
   const caller = await open("sa", roomPath(data().speakerDm), "phone-bt");
   await inRoom(caller.page);
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
   const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
-  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพงหู");
-  await expect(cs).toHaveAttribute("data-toggle", "0");
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังบลูทูธ");
+  await expect(cs).toHaveAttribute("data-toggle", "1");
+  await expect.poll(async () => (await sinks(caller.page)).at(-1)).toBe("bt");
   await cs.click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  expect((await sinks(caller.page)).at(-1)).toBe("spk");
+  await cs.click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังบลูทูธ");
+  await caller.page.locator("[data-testid=audio-more]").click();
   const menu = caller.page.locator("[data-testid=audio-menu]");
   await expect(menu.locator(".audio-dev")).toHaveCount(4);
   await caller.page.screenshot({ path: `${SHOTS}/device-menu-384.png` });
-  await menu.locator(".audio-dev[data-kind=bluetooth]").click();
+  await menu.locator(".audio-dev[data-kind=earpiece]").click();
   await expect(menu).toHaveCount(0);
-  expect((await sinks(caller.page)).at(-1)).toBe("bt");
+  expect((await sinks(caller.page)).at(-1)).toBe("ear");
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
+  // กดค้าง = รายการ (ไม่สลับ)
+  const box = (await cs.boundingBox())!;
+  await caller.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await caller.page.mouse.down();
+  await caller.page.waitForTimeout(700);
+  await caller.page.mouse.up();
+  await expect(menu).toBeVisible();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
+  await caller.page.keyboard.press("Escape");
+  await menu.locator(".btn").last().click().catch(() => {});
+  await barFits(caller.page);
+  await caller.page.locator(".call-btn.end").click();
+  await caller.ctx.close();
+});
+
+test("Android Chrome (ไม่มี setSinkId): สายเสียงเริ่มหูฟังโทรศัพท์ (ไมค์ Headset earpiece) · แตะ = ลำโพง (ไมค์ Speakerphone) · ปิดไมค์ยังได้ · จำค่าต่อเครื่อง", async () => {
+  const caller = await open("sa", roomPath(data().speakerDm), "android");
+  await inRoom(caller.page);
+  await caller.page.locator(".app-top button.ibtn-accent").first().click();
+  const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
+  await expect(cs).toHaveAttribute("data-support", "route");
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
+  await expect.poll(() => routes(caller.page)).toEqual(["ep"]);
+  await caller.page.screenshot({ path: `${SHOTS}/android-earpiece-384.png` });
+  await cs.click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await expect(cs).toHaveAttribute("aria-pressed", "true");
+  expect((await routes(caller.page)).at(-1)).toBe("sp");
+  await caller.page.screenshot({ path: `${SHOTS}/android-speaker-384.png` });
+  // ปิดไมค์หลังสลับ = ปิดแทร็กใหม่ (ไม่ใช่ตัวเก่า) · สลับกลับยังปิดไมค์อยู่
+  await caller.page.locator("[data-testid=call-mute]").click();
+  await cs.click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
+  await expect(caller.page.locator("[data-testid=call-mute]")).toHaveAttribute("aria-pressed", "true");
+  await cs.click(); // เลือกลำโพงไว้ → สายถัดไปเริ่มที่ลำโพง
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await barFits(caller.page);
+  await caller.page.locator(".call-btn.end").click();
+  await expect(caller.page.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
+  await caller.page.evaluate(() => ((window as unknown as { __routes: string[] }).__routes.length = 0));
+  await caller.page.locator(".app-top button.ibtn-accent").first().click();
+  await expect(caller.page.locator(".call-overlay [data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await expect.poll(() => routes(caller.page)).toEqual(["sp"]);
+  await caller.page.locator(".call-btn.end").click();
+  await caller.ctx.close();
+});
+
+test("Android + ต่อบลูทูธระหว่างสาย: devicechange → ย้ายไปบลูทูธเอง · ลูกศร = ลำโพง/หูฟังโทรศัพท์/บลูทูธ", async () => {
+  const caller = await open("sa", roomPath(data().speakerDm), "android");
+  await inRoom(caller.page);
+  await caller.page.locator(".app-top button.ibtn-accent").nth(1).click(); // วิดีโอคอล = ลำโพง
+  await expect(caller.page.locator(".call-overlay [data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await expect.poll(async () => (await routes(caller.page)).at(-1)).toBe("sp");
+  await caller.page.evaluate(() => {
+    (window as unknown as { __ins: string[][] }).__ins.push(["bt", "Bluetooth headset"]);
+    navigator.mediaDevices.dispatchEvent(new Event("devicechange"));
+  });
   await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังบลูทูธ");
+  expect((await routes(caller.page)).at(-1)).toBe("bt");
+  await caller.page.locator("[data-testid=audio-more]").click();
+  const menu = caller.page.locator("[data-testid=audio-menu]");
+  await expect(menu.locator(".audio-dev")).toHaveCount(3);
+  await caller.page.screenshot({ path: `${SHOTS}/android-bt-menu-384.png` });
+  await menu.locator(".audio-dev[data-kind=speaker]").click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await caller.page.locator(".call-btn.end").click();
+  await caller.ctx.close();
+});
+
+test("iPhone Safari (audioSession): แตะ = ลำโพง (playback) ↔ หูฟังโทรศัพท์ (play-and-record) · ไมค์ยังทำงาน", async () => {
+  const caller = await open("sa", roomPath(data().speakerDm), "ios-session");
+  await inRoom(caller.page);
+  await caller.page.locator(".app-top button.ibtn-accent").first().click();
+  const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
+  await expect(cs).toHaveAttribute("data-support", "session");
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
+  const ses = () => caller.page.evaluate(() => (window as unknown as { __session: { type: string } }).__session.type);
+  await expect.poll(ses).toBe("play-and-record");
+  await cs.click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  expect(await ses()).toBe("playback");
+  await caller.page.screenshot({ path: `${SHOTS}/ios-session-speaker-384.png` });
+  await caller.page.locator(".call-btn.end").click();
+  await expect.poll(ses).toBe("auto"); // วางสาย = คืนค่าเดิม
+  await caller.ctx.close();
+});
+
+test("เบราว์เซอร์ที่สลับไม่ได้ (iPhone เก่า/เบราว์เซอร์ในแอป): ไม่มีปุ่มลำโพง · ไม่มีแผ่นทางตัน", async () => {
+  const caller = await open("sa", roomPath(data().speakerDm), "ios");
+  await inRoom(caller.page);
+  await caller.page.locator(".app-top button.ibtn-accent").first().click();
+  await expect(caller.page.locator(".call-overlay [data-testid=call-mute]")).toBeVisible();
+  await expect(caller.page.locator(".call-overlay [data-testid=call-speaker]")).toHaveCount(0);
+  expect(await labels(caller.page)).toEqual(["call-mute", "call-cam", "call-share", "วางสาย"]);
   await barFits(caller.page);
   await caller.page.locator(".call-btn.end").click();
   await caller.ctx.close();
@@ -233,6 +377,21 @@ test("คอม 1366px: แชร์จอระหว่างโทรเส�
   await expect.poll(() => callee.page.locator(".call-remote").evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
   await caller.page.screenshot({ path: `${SHOTS}/share-sharing-1366.png` });
   await callee.page.screenshot({ path: `${SHOTS}/share-callee-384.png` });
+  // ③ อีกฝั่งกดภาพ = ดูเต็มจอ + ซูม (ล้อเมาส์/ดับเบิลคลิก) · ปิดกลับมาสายเดิม
+  await callee.page.locator(".call-remote").click();
+  const viewer = callee.page.locator("[data-testid=screen-viewer]");
+  await expect(viewer).toBeVisible();
+  await expect.poll(() => callee.page.locator("[data-testid=screen-viewer-video]").evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+  const vb = (await viewer.boundingBox())!;
+  expect(vb.width).toBe(callee.page.viewportSize()!.width); // ทับเต็มหน้า
+  await viewer.dblclick({ position: { x: vb.width / 2, y: vb.height / 2 } });
+  await expect(viewer).toHaveAttribute("data-zoom", "2.50");
+  await callee.page.mouse.wheel(0, -200);
+  await expect.poll(async () => Number(await viewer.getAttribute("data-zoom"))).toBeGreaterThan(2.5);
+  await callee.page.screenshot({ path: `${SHOTS}/share-viewer-zoom-desktop.png` });
+  await callee.page.locator("[data-testid=screen-viewer-close]").click();
+  await expect(viewer).toHaveCount(0);
+  await expect(callee.page.locator(".call-overlay")).toBeVisible();
   await share.click();
   await expect(share).toHaveAttribute("aria-pressed", "false");
   await caller.page.locator("[data-testid=call-cam]").click();
@@ -314,40 +473,26 @@ for (const w of [360, 412]) {
   });
 }
 
-test("iPhone Safari (สลับจากเว็บไม่ได้): ปุ่มลำโพงไม่หาย · แตะ = คำแนะนำศูนย์ควบคุม/AirPlay", async () => {
-  const caller = await open("sa", roomPath(data().speakerDm), "ios");
-  await inRoom(caller.page);
-  await caller.page.locator(".app-top button.ibtn-accent").first().click();
-  const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
-  await expect(cs).toBeVisible();
-  await expect(cs).toHaveAttribute("data-support", "none");
-  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("อัตโนมัติ");
-  await cs.click();
-  await expect(caller.page.locator("[data-testid=audio-hint]")).toContainText("AirPlay");
-  await caller.page.screenshot({ path: `${SHOTS}/ios-hint-384.png` });
-  await caller.page.getByRole("button", { name: "ปิด", exact: true }).click();
-  await caller.page.locator(".call-btn.end").click();
-  await caller.ctx.close();
-});
-
-test("คอม (ไม่มีลำโพงหู): แตะลำโพง = เมนูเลือก ลำโพง/หูฟัง USB", async () => {
+test("คอม: ลำโพง + หูฟัง USB → เริ่มที่หูฟัง · แตะ = ลำโพง ↔ หูฟัง", async () => {
   const caller = await open("sa", roomPath(data().speakerDm), "desktop");
   await inRoom(caller.page);
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
   const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
-  await expect(cs).toHaveAttribute("data-toggle", "0");
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังมีสาย");
+  await expect.poll(async () => (await sinks(caller.page)).at(-1)).toBe("usb");
   await cs.click();
-  const menu = caller.page.locator("[data-testid=audio-menu]");
-  await expect(menu.locator(".audio-dev")).toHaveCount(3);
-  await menu.locator(".audio-dev[data-kind=wired]").click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  expect((await sinks(caller.page)).at(-1)).toBe("spk");
+  await expect(caller.page.locator("[data-testid=audio-more]")).toHaveCount(0); // 2 อุปกรณ์ = ปุ่มเดียวพอ ไม่มีรายการ
+  await cs.click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังมีสาย");
   expect((await sinks(caller.page)).at(-1)).toBe("usb");
-  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังสาย");
   await caller.page.screenshot({ path: `${SHOTS}/desktop-wired-384.png` });
   await caller.page.locator(".call-btn.end").click();
   await caller.ctx.close();
 });
 
-test("ห้องเสียง/โทรกลุ่ม: ลำโพง · ไมค์ · กล้อง · แชร์ · ออก — ลำโพงหู → ลำโพง (SFU จำลอง)", async () => {
+test("ห้องเสียง/โทรกลุ่ม: ลำโพง · ไมค์ · กล้อง · แชร์ · ออก — หูฟังโทรศัพท์ → ลำโพง (SFU จำลอง)", async () => {
   const s = await open("sa", roomPath(data().speakerGroup), "phone");
   // SFU จำลอง: publish คืน answer ปลอม → ข้าม setRemoteDescription ของ answer ปลอม
   await s.page.route("**/api/calls/voice/publish", (r) => r.fulfill({ json: { answer: { type: "answer", sdp: "MOCK" } } }));
@@ -378,21 +523,76 @@ test("ห้องเสียง/โทรกลุ่ม: ลำโพง · �
   await s.ctx.close();
 });
 
-for (const locale of ["en", "zh-Hans", "ko", "lo"]) {
-  test(`ปุ่มลำโพง + คำแนะนำ 384px ${locale}`, async () => {
-    const caller = await open("sa", roomPath(data().speakerDm), "ios", locale);
+for (const locale of ["en", "zh-Hans", "ko", "lo", "vi"]) {
+  test(`ปุ่มลำโพง + รายการอุปกรณ์ 384px ${locale}`, async () => {
+    const caller = await open("sa", roomPath(data().speakerDm), "android-bt", locale);
     await inRoom(caller.page);
     await caller.page.locator(".app-top button.ibtn-accent").first().click();
-    const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
-    await cs.click();
-    await expect(caller.page.locator("[data-testid=audio-hint]")).toBeVisible();
-    await barFits(caller.page);
-    await caller.page.screenshot({ path: `${SHOTS}/ios-hint-${locale}-384.png` });
+    await expect(caller.page.locator(".call-overlay [data-testid=call-speaker]")).toBeVisible();
+    await caller.page.locator("[data-testid=audio-more]").click();
+    await expect(caller.page.locator("[data-testid=audio-menu] .audio-dev")).toHaveCount(3);
+    expect(await caller.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await caller.page.screenshot({ path: `${SHOTS}/audio-menu-${locale}-384.png` });
     await caller.page.locator("[data-testid=audio-menu] .btn").last().click();
-    await caller.page.locator("[data-testid=call-share]").click(); // แชร์จอบนมือถือ: บอกชัด 5 ภาษา
+    await barFits(caller.page);
+    await caller.page.locator("[data-testid=call-share]").click(); // แชร์จอบนมือถือ: บอกชัดทุกภาษา
     await expect(caller.page.locator("[data-testid=call-hint]")).not.toBeEmpty();
     await caller.page.screenshot({ path: `${SHOTS}/share-hint-${locale}-384.png` });
     await caller.page.locator(".call-btn.end").click();
     await caller.ctx.close();
   });
 }
+
+test("#screen-share-desktop-only: Android (มี API แต่ปฏิเสธ) = ไม่เรียก getDisplayMedia · บอกวิธีที่ทำได้ · ดูจอที่คอมแชร์ได้เต็มจอ + ซูมสองนิ้ว/แตะสองครั้ง", async () => {
+  const phone = await open("sb", roomPath(data().speakerDm), "android");
+  await inRoom(phone.page);
+  const pc = await open("sa", roomPath(data().speakerDm), "desktop", "th", 1366);
+  await inRoom(pc.page);
+  await pc.page.locator(".app-top button.ibtn-accent").first().click(); // คอมโทรเสียง
+  await phone.page.locator(".call-overlay").getByRole("button", { name: "รับสาย" }).click();
+  await expect(pc.page.locator(".call-overlay .call-status")).toContainText("เชื่อมต่อแล้ว", { timeout: 15_000 });
+  const share = phone.page.locator("[data-testid=call-share]");
+  await expect(share).toHaveAttribute("data-support", "0"); // ปุ่มไม่ซ่อน ไม่จาง (main: บอกวิธีที่ทำได้จริงแทน · shotHint)
+  await share.click();
+  await expect(phone.page.locator("[data-testid=call-hint]")).toContainText("คอมพิวเตอร์");
+  expect(await phone.page.evaluate(() => (window as unknown as { __gdm: number }).__gdm)).toBe(0);
+  await expect(share).toHaveAttribute("aria-pressed", "false");
+  await phone.page.screenshot({ path: `${SHOTS}/share-android-dim-384.png` });
+  // คอมแชร์จอ → มือถือเห็น → แตะ = เต็มจอ
+  await pc.page.locator("[data-testid=call-share]").click();
+  await expect(pc.page.locator("[data-testid=call-share]")).toHaveAttribute("aria-pressed", "true");
+  const remote = phone.page.locator(".call-remote");
+  await expect.poll(() => remote.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+  await remote.tap();
+  const viewer = phone.page.locator("[data-testid=screen-viewer]");
+  await expect(viewer).toBeVisible();
+  const vb = (await viewer.boundingBox())!;
+  expect(vb.width).toBe(384);
+  expect(vb.height).toBeGreaterThanOrEqual(800);
+  // แตะสองครั้ง = 2.5×
+  await viewer.evaluate((el) => {
+    for (const id of [11, 12]) {
+      el.dispatchEvent(new PointerEvent("pointerdown", { pointerId: id, pointerType: "touch", clientX: 190, clientY: 400, bubbles: true, isPrimary: true }));
+      el.dispatchEvent(new PointerEvent("pointerup", { pointerId: id, pointerType: "touch", clientX: 190, clientY: 400, bubbles: true, isPrimary: true }));
+    }
+  });
+  await expect(viewer).toHaveAttribute("data-zoom", "2.50");
+  // สองนิ้วถ่างออก = ซูมเพิ่ม (pointer events แบบ touch)
+  await viewer.evaluate((el) => {
+    const ev = (type: string, id: number, x: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", clientX: x, clientY: 400, bubbles: true, isPrimary: id === 1 }));
+    ev("pointerdown", 1, 150);
+    ev("pointerdown", 2, 230);
+    ev("pointermove", 1, 110);
+    ev("pointermove", 2, 270);
+    ev("pointerup", 1, 110);
+    ev("pointerup", 2, 270);
+  });
+  await expect.poll(async () => Number(await viewer.getAttribute("data-zoom"))).toBeGreaterThan(4);
+  await phone.page.screenshot({ path: `${SHOTS}/share-viewer-zoom-android-384.png` });
+  await phone.page.locator("[data-testid=screen-viewer-close]").tap();
+  await expect(viewer).toHaveCount(0);
+  await pc.page.locator(".call-btn.end").click();
+  await pc.ctx.close();
+  await phone.ctx.close();
+});
+
