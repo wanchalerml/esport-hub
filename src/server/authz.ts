@@ -163,21 +163,35 @@ export async function areFriends(db: D1Database, a: string, b: string): Promise<
  * teen-by-default:
  * - บล็อกกันฝั่งใดฝั่งหนึ่ง → ไม่ได้
  * - เป็นเพื่อนกัน (#esport-friends · ผู้เยาว์เป็นเพื่อนได้เฉพาะผ่านลิงก์/QR ของตัวเองหรือเซิร์ฟเวอร์เดียวกัน) → ได้
- * - อยู่เซิร์ฟเวอร์เดียวกัน → ได้
+ * - อยู่เซิร์ฟเวอร์เดียวกัน → ได้เฉพาะผู้ใหญ่ทั้งคู่ (ผู้เยาว์/ไม่รู้อายุ = ต้องเป็นเพื่อนก่อน · #chat-pr-sweep-review)
  * - ไม่รู้จักกัน → ได้เฉพาะ ผู้ใหญ่ → ผู้ใหญ่ที่เปิดรับ DM คนแปลกหน้า (teen ไม่มีทางเปิดได้ และ teen ทักคนแปลกหน้าไม่ได้)
  */
 export async function canDm(db: D1Database, from: string, to: string, now: number): Promise<boolean> {
   if (from === to) return false;
   if (await isBlockedBetween(db, from, to)) return false;
   if (await areFriends(db, from, to)) return true;
-  if (await sharesServer(db, from, to)) return true;
+  // ไม่ใช่เพื่อน = คนแปลกหน้า: ผู้เยาว์/ไม่รู้อายุ ปิดเสมอ แม้อยู่เซิร์ฟเวอร์เดียวกัน (CLAUDE.md · #chat-pr-sweep-review 23 ธ.ค.)
   const [a, b] = await Promise.all([safetyOf(db, from), safetyOf(db, to)]);
   if (!a || !b) return false;
-  return (
-    ageGroupOf(a.birth_date, now) === "adult" &&
-    ageGroupOf(b.birth_date, now) === "adult" &&
-    b.allow_stranger_dm === 1
-  );
+  if (ageGroupOf(a.birth_date, now) !== "adult" || ageGroupOf(b.birth_date, now) !== "adult") return false;
+  // ผู้ใหญ่ทั้งคู่: เซิร์ฟเวอร์เดียวกัน = ได้ · นอกนั้นต้องเปิดรับคนแปลกหน้า
+  if (await sharesServer(db, from, to)) return true;
+  return b.allow_stranger_dm === 1;
+}
+
+/**
+ * #name-tap-dm: แตะชื่อผู้ส่งในห้องกลุ่ม/ช่อง → เปิด DM ได้ไหม (เข้มกว่า canDm — ไม่เปิดช่องทางใหม่ให้คนแปลกหน้าทักเด็ก)
+ * - canDm ต้องผ่านก่อน (บล็อก/สถานะบัญชี)
+ * - เป็นเพื่อนกัน → ได้
+ * - ไม่ใช่เพื่อน: ทั้งสองฝั่งต้องเป็นผู้ใหญ่ (ไม่รู้อายุ = ผู้เยาว์) และปลายทางเปิดรับ DM คนแปลกหน้า
+ *   (อยู่เซิร์ฟเวอร์เดียวกันอย่างเดียวไม่พอ — คนที่ปิดรับ DM จะไปหน้าโปรไฟล์แทน)
+ */
+export async function canDmFromName(db: D1Database, from: string, to: string, now: number): Promise<boolean> {
+  if (!(await canDm(db, from, to, now))) return false;
+  if (await areFriends(db, from, to)) return true;
+  const [a, b] = await Promise.all([safetyOf(db, from), safetyOf(db, to)]);
+  if (!a || !b) return false;
+  return ageGroupOf(a.birth_date, now) === "adult" && ageGroupOf(b.birth_date, now) === "adult" && b.allow_stranger_dm === 1;
 }
 
 export async function isDmMember(db: D1Database, threadId: string, userId: string | null): Promise<boolean> {
