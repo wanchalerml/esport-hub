@@ -2,6 +2,7 @@
 # smoke production (ใช้ทั้งหลัง deploy และหลัง rollback) · เขียนผลลง $GITHUB_STEP_SUMMARY ถ้ามี
 # แดง (exit ≠ 0) เมื่อ: ล็อกอินทดสอบไม่ใช่ 404 · ข้อความเสียงไม่ผ่าน (เหมือนเดิม) · หน้า /chat/* 4xx/5xx = ⚠️ ในสรุป (ไม่แดง เหมือนเดิม)
 #   · HSTS/X-Frame-Options หาย (#smoke-hsts) — หลัง rollback (SMOKE_MODE=rollback) หมวดนี้เตือนอย่างเดียว (รุ่นก่อน #177 ไม่มี header)
+#   · http:// ไม่เด้งไป https (#smoke-http) — แดงทั้งหลัง deploy และหลัง rollback (การเด้งอยู่ที่ Cloudflare ไม่ขึ้นกับรุ่นโค้ด)
 # APP_BASE = โดเมนแอป (route /chat* เดียวกัน) · ค่าเริ่ม https://app.aaiixz.com
 set -uo pipefail
 BASE="${1:-https://arena.aaiixz.com}"
@@ -53,6 +54,17 @@ done
 if [ "$hsts_bad" = 1 ]; then
   if [ "${SMOKE_MODE:-}" = rollback ]; then say "- ⚠️ หลัง rollback: header ไม่ครบ (รุ่นก่อน #177 ไม่มี HSTS) → เตือนอย่างเดียว ไม่แดง"; else fail=1; fi
 fi
+
+# #smoke-http (Kelvin ac5 25 ธ.ค.): http:// ต้องเด้งไป https (Cloudflare Always Use HTTPS) · ไม่ตาม redirect · ไม่มีโหมดเตือน (rollback ก็แดง)
+HTTP_URL="${HTTP_URL:-http://arena.aaiixz.com/chat/home}"
+HTTPS_PREFIX="${HTTPS_PREFIX:-https://arena.aaiixz.com/}"
+say "### http → https (#smoke-http)"
+h=$(curl -s -o /dev/null -D - --max-time 20 "$HTTP_URL" | tr -d '\r' || true)
+code=$(echo "$h" | awk 'NR==1{print $2}')
+loc=$(echo "$h" | grep -i '^location:' | head -1 | cut -d: -f2- | sed 's/^ *//')
+case "$code" in 301|308) ok_code=1;; *) ok_code=0;; esac
+if [ "$ok_code" = 1 ] && [ "${loc#"$HTTPS_PREFIX"}" != "$loc" ]; then say "- $HTTP_URL → $code $loc ✅"
+else say "- $HTTP_URL → ${code:-ERR} ${loc:-(ไม่มี location)} ❌ ต้องเป็น 301/308 ไป ${HTTPS_PREFIX}…"; fail=1; fi
 
 say "### Smoke ข้อความเสียง"
 bash "$(dirname "$0")/smoke-voice.sh" "$BASE" | tee -a "$SUM" || fail=1
