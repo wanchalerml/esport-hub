@@ -58,4 +58,7 @@ jobs:
           { echo '```'; cat after.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           grep -q "$VERSION_ID" after.txt || { echo "::error::deployment ปัจจุบันไม่ใช่ $VERSION_ID"; exit 1; }
       - name: Smoke หลัง rollback
+        # #smoke-hsts: รุ่นเก่าก่อน #177 ไม่มี HSTS → หมวด header เตือนอย่างเดียว
+        env:
+          SMOKE_MODE: rollback
         run: bash scripts/smoke-production.sh https://arena.aaiixz.com
