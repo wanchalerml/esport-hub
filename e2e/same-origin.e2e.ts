@@ -60,6 +60,9 @@ async function openApp(browser: Browser, w: number, h: number, standalone = fals
         // → ตอบหน้าเล็กที่ไปต่อด้วย location.replace (คุกกี้จาก Set-Cookie ติดเหมือนเดิม) · เฉพาะในเทส
         if (res.status() >= 300 && res.status() < 400 && r.request().isNavigationRequest() && out.location) {
           const { location, ...rest } = out;
+          // #arena-hsts: 302 ของ worker มี CSP แบบ API (default-src 'none'; sandbox) → หน้าเล็กของเทสต์นี้ไม่ใช่ response ของแอป ห้ามพก CSP นั้นไป (บล็อกสคริปต์ไปต่อ)
+          // header อื่นยังส่งต่อ (Set-Cookie ฯลฯ) · ตัว 302 เองตรวจ header ครบแล้วในเทสต์ "arena.aaiixz.com เดิมยังใช้ได้"
+          delete rest["content-security-policy"];
           return await r.fulfill({ status: 200, headers: { ...rest, "content-type": "text/html" }, body: `<!doctype html><script>location.replace(${JSON.stringify(location)})</script>` });
         }
         return await r.fulfill({ response: res, headers: out });
@@ -147,6 +150,24 @@ test("arena.aaiixz.com เดิมยังใช้ได้: รากเด�
   const r = await page.request.get("/friends?x=1", { maxRedirects: 0 });
   expect(r.status()).toBe(308);
   expect(r.headers().location).toBe("/chat/friends?x=1");
+  // #arena-hsts: redirect ที่ worker สร้างเอง (/ และหน้าเดิม) + หน้า /chat + API ต้องมี HSTS 1 วัน + header ความปลอดภัยครบ
+  const secure = (h: Record<string, string>) => {
+    expect(h["strict-transport-security"]).toBe("max-age=86400");
+    expect(h["x-frame-options"]).toBe("DENY");
+    expect(h["x-content-type-options"]).toBe("nosniff");
+    expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+  };
+  secure(r.headers());
+  const root = await page.request.get("/", { maxRedirects: 0 });
+  expect(root.status()).toBe(308);
+  expect(root.headers().location).toBe("/chat");
+  secure(root.headers());
+  const chat = await page.request.get("/chat/home");
+  expect(chat.status()).toBe(200);
+  secure(chat.headers());
+  const zones = await page.request.get("/chat/api/zones");
+  expect(zones.status()).toBe(200);
+  secure(zones.headers());
   await ctx.unrouteAll({ behavior: "ignoreErrors" });
   await ctx.close();
 });

@@ -7,7 +7,7 @@
 // @ts-expect-error: สร้างโดย `opennextjs-cloudflare build`
 import { default as nextHandler } from "./.open-next/worker.js";
 import { handleApi } from "./src/server/router";
-import { withSecurity } from "./src/server/security";
+import { withBaseHeaders, withSecurity } from "./src/server/security";
 import { countRequest } from "./src/server/usage";
 import { runScheduled } from "./src/server/scheduled";
 import type { Env } from "./src/server/env";
@@ -68,22 +68,22 @@ export default {
     // #invite-to-superapp: ลิงก์เพิ่มเพื่อนเก่า (arena.aaiixz.com/chat/f/… · /f/…) → Super Apps (FRIEND_LINK_ORIGIN) · พา query เดิมไปด้วย
     if (request.method === "GET" || request.method === "HEAD") {
       const inv = inviteRedirect(url0, env);
-      if (inv) return new Response(null, { status: 302, headers: { Location: inv, "Cache-Control": "no-store" } });
+      if (inv) return withBaseHeaders(new Response(null, { status: 302, headers: { Location: inv, "Cache-Control": "no-store" } }));
     }
     if (!underBase) {
       // รากเดิม (arena.aaiixz.com เท่านั้น — app.aaiixz.com ส่งมาเฉพาะ /chat*)
       if (p0.startsWith("/api/") || p0.startsWith("/m/")) {
-        if (env.ROOT_API === "0") return new Response("not found", { status: 404 }); // E2E: จับ URL ที่ลืมใส่ /chat
+        if (env.ROOT_API === "0") return withBaseHeaders(new Response("not found", { status: 404 })); // E2E: จับ URL ที่ลืมใส่ /chat
       } else if (request.method === "GET" || request.method === "HEAD") {
-        return new Response(null, { status: 308, headers: { Location: BASE_PATH + (p0 === "/" ? "" : p0) + url0.search, "Cache-Control": "no-store" } });
-      } else return new Response("not found", { status: 404 });
+        return withBaseHeaders(new Response(null, { status: 308, headers: { Location: BASE_PATH + (p0 === "/" ? "" : p0) + url0.search, "Cache-Control": "no-store" } }));
+      } else return withBaseHeaders(new Response("not found", { status: 404 }));
     }
     // router ของ API ใช้เส้นทางแบบไม่มี /chat (/api/...) — WebSocket/body ส่งต่อเหมือนเดิม
     const apiReq = p0.startsWith(`${BASE_PATH}/api/`) || p0.startsWith(`${BASE_PATH}/m/`) ? new Request(new URL(stripBase(p0) + url0.search, url0), request) : request;
     // ?lang=vi (ฯลฯ) บนหน้าเว็บ → ตั้ง cookie ภาษาแล้วพากลับ URL เดิม (#arena-lang-vi)
     if (request.method === "GET" && !/^\/(api|m)\//.test(stripBase(p0))) {
       const q = langFromQuery(new URL(request.url));
-      if (q) return new Response(null, { status: 302, headers: { Location: q.clean, "Set-Cookie": langCookie(q.locale, url0.origin === shellOrigin(env)), "Cache-Control": "no-store" } });
+      if (q) return withBaseHeaders(new Response(null, { status: 302, headers: { Location: q.clean, "Set-Cookie": langCookie(q.locale, url0.origin === shellOrigin(env)), "Cache-Control": "no-store" } }));
     }
     const api = await handleApi(apiReq, env);
     const res = api ?? withSecurity(keepAppMode(request, await nextHandler.fetch(request, env, ctx)), env, request, "page");

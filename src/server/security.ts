@@ -85,7 +85,16 @@ export const BASE_HEADERS: Record<string, string> = {
   // แชร์ตำแหน่ง (#chat-composer-plus): ขอสิทธิ์ตอนกดปุ่มเท่านั้น · เฉพาะเว็บเราเอง
   "Permissions-Policy": "camera=(self), microphone=(self), display-capture=(self), geolocation=(self)",
   "Cross-Origin-Opener-Policy": "same-origin",
+  // #arena-hsts (แผน v44): บังคับ HTTPS 1 วันก่อน (ค่อยเสนอ 1 ปีภายหลัง) · ห้าม includeSubDomains/preload — โดเมนอื่นของ aaiixz.com ไม่ใช่ของแชท
+  "Strict-Transport-Security": "max-age=86400",
 };
+
+/** #arena-hsts: response ที่ worker สร้างเองก่อนถึง router/Next (redirect 302/308 · 404) → ได้ BASE_HEADERS + CSP แบบ API (ไม่มี body ที่เป็น HTML) */
+export function withBaseHeaders(res: Response): Response {
+  for (const [k, v] of Object.entries(BASE_HEADERS)) if (!res.headers.has(k)) res.headers.set(k, v);
+  if (!res.headers.has("Content-Security-Policy")) res.headers.set("Content-Security-Policy", API_CSP);
+  return res;
+}
 
 /** ใส่ security headers + CORS (ACAO เฉพาะ origin ที่อนุญาต) */
 export function withSecurity(res: Response, env: Env, req: Request, kind: "page" | "api"): Response {
