@@ -60,6 +60,9 @@ async function openApp(browser: Browser, w: number, h: number, standalone = fals
         // → ตอบหน้าเล็กที่ไปต่อด้วย location.replace (คุกกี้จาก Set-Cookie ติดเหมือนเดิม) · เฉพาะในเทส
         if (res.status() >= 300 && res.status() < 400 && r.request().isNavigationRequest() && out.location) {
           const { location, ...rest } = out;
+          // #arena-hsts: 302 ของ worker มี CSP แบบ API (default-src 'none'; sandbox) → หน้าเล็กของเทสต์นี้ไม่ใช่ response ของแอป ห้ามพก CSP นั้นไป (บล็อกสคริปต์ไปต่อ)
+          // header อื่นยังส่งต่อ (Set-Cookie ฯลฯ) · ตัว 302 เองตรวจ header ครบแล้วในเทสต์ "arena.aaiixz.com เดิมยังใช้ได้"
+          delete rest["content-security-policy"];
           return await r.fulfill({ status: 200, headers: { ...rest, "content-type": "text/html" }, body: `<!doctype html><script>location.replace(${JSON.stringify(location)})</script>` });
         }
         return await r.fulfill({ response: res, headers: out });
