@@ -25,3 +25,19 @@ describe("#smoke-hsts", () => {
     expect(deployWf).not.toContain("SMOKE_MODE");
   });
 });
+
+// #smoke-http: http:// ต้องเด้ง 301/308 ไป https://arena.aaiixz.com/ · ไม่ตรง = แดงเสมอ (รวม rollback)
+describe("#smoke-http", () => {
+  const http = smoke.slice(smoke.indexOf("# #smoke-http"), smoke.indexOf('say "### Smoke ข้อความเสียง"'));
+  it("GET http://arena.aaiixz.com/chat/home ไม่ตาม redirect · 301|308 · location ขึ้นต้น https://arena.aaiixz.com/", () => {
+    expect(http).toContain('HTTP_URL="${HTTP_URL:-http://arena.aaiixz.com/chat/home}"');
+    expect(http).toContain('HTTPS_PREFIX="${HTTPS_PREFIX:-https://arena.aaiixz.com/}"');
+    expect(http).not.toMatch(/curl[^\n]*(-L\b|--location|-I\b|--head)/);
+    expect(http).toContain("301|308) ok_code=1");
+    expect(http).toContain('"${loc#"$HTTPS_PREFIX"}" != "$loc"');
+  });
+  it("ไม่ผ่าน = fail=1 ไม่ขึ้นกับ SMOKE_MODE (rollback ก็แดง)", () => {
+    expect(http).toContain("fail=1");
+    expect(http).not.toContain("SMOKE_MODE");
+  });
+});
