@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # smoke production (ใช้ทั้งหลัง deploy และหลัง rollback) · เขียนผลลง $GITHUB_STEP_SUMMARY ถ้ามี
 # แดง (exit ≠ 0) เมื่อ: ล็อกอินทดสอบไม่ใช่ 404 · ข้อความเสียงไม่ผ่าน (เหมือนเดิม) · หน้า /chat/* 4xx/5xx = ⚠️ ในสรุป (ไม่แดง เหมือนเดิม)
+#   · HSTS/X-Frame-Options หาย (#smoke-hsts) — หลัง rollback (SMOKE_MODE=rollback) หมวดนี้เตือนอย่างเดียว (รุ่นก่อน #177 ไม่มี header)
+# APP_BASE = โดเมนแอป (route /chat* เดียวกัน) · ค่าเริ่ม https://app.aaiixz.com
 set -uo pipefail
 BASE="${1:-https://arena.aaiixz.com}"
 SUM="${GITHUB_STEP_SUMMARY:-/dev/null}"
@@ -32,6 +34,25 @@ for p in /chat/account/delete /chat/privacy /chat/terms; do
   if [ "$r" = 200 ]; then say "- $p → 200 ✅"; play=$((play + 1)); else say "- $p → $r ❌ ต้องเป็น 200"; fail=1; fi
 done
 echo "DS_PLAY=$play/3" >> "${GITHUB_ENV:-/dev/null}" # #deploy-summary-api
+
+# #smoke-hsts (Kelvin ac5 25 ธ.ค.): #177 ใส่ HSTS 1 วัน → ห้ามหลุดหาย · ใช้ GET (HEAD ตอบ 404) · ไม่ตามredirect (ดู header ของ 308 เอง)
+APP_BASE="${APP_BASE:-https://app.aaiixz.com}"
+say "### HSTS + X-Frame-Options (#smoke-hsts)$([ "${SMOKE_MODE:-}" = rollback ] && echo " · หลัง rollback = เตือนอย่างเดียว")"
+hsts_bad=0
+for url in "$BASE/" "$BASE/chat" "$BASE/chat/home" "$BASE/chat/api/zones" "$APP_BASE/chat/home"; do
+  h=$(curl -s -o /dev/null -D - --max-time 20 "$url" | tr -d '\r' || true)
+  code=$(echo "$h" | awk 'NR==1{print $2}')
+  sts=$(echo "$h" | grep -i '^strict-transport-security:' | head -1 | cut -d: -f2- | sed 's/^ *//')
+  xfo=$(echo "$h" | grep -i '^x-frame-options:' | head -1 | cut -d: -f2- | sed 's/^ *//')
+  why=""
+  [ "$sts" = "max-age=86400" ] || why="$why HSTS='${sts:-ไม่มี}' ต้องเป็น max-age=86400 พอดี (ไม่มี includeSubDomains/preload)"
+  [ "$xfo" = "DENY" ] || why="$why X-Frame-Options='${xfo:-ไม่มี}' ต้องเป็น DENY"
+  if [ "$url" = "$BASE/" ] && [ "$code" != 308 ]; then why="$why สถานะ ${code:-ERR} ต้องเป็น 308"; fi
+  if [ -z "$why" ]; then say "- $url → ${code} ✅"; else say "- $url → ${code:-ERR} ❌$why"; hsts_bad=1; fi
+done
+if [ "$hsts_bad" = 1 ]; then
+  if [ "${SMOKE_MODE:-}" = rollback ]; then say "- ⚠️ หลัง rollback: header ไม่ครบ (รุ่นก่อน #177 ไม่มี HSTS) → เตือนอย่างเดียว ไม่แดง"; else fail=1; fi
+fi
 
 say "### Smoke ข้อความเสียง"
 bash "$(dirname "$0")/smoke-voice.sh" "$BASE" | tee -a "$SUM" || fail=1
