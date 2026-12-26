@@ -60,7 +60,7 @@ describe("#chat-text-size", () => {
     expect(sizeOf(".msg .meta")).toBe(13);
     expect(sizeOf(".msg .stamp")).toBe(13);
     const list = tsx["../src/app/home/ChatList.tsx"];
-    expect(list).toMatch(/<Avatar name=\{c\.title\} size=\{48\} \/>/);
+    expect(list).toMatch(/<Avatar name=\{c\.title\} src=\{c\.avatar_url\} size=\{48\} \/>/);
     expect(list).toMatch(/<RobotHead size=\{48\} \/>/);
   });
 
