@@ -2,6 +2,7 @@
 # smoke production (ใช้ทั้งหลัง deploy และหลัง rollback) · เขียนผลลง $GITHUB_STEP_SUMMARY ถ้ามี
 # แดง (exit ≠ 0) เมื่อ: ล็อกอินทดสอบไม่ใช่ 404 · ข้อความเสียงไม่ผ่าน (เหมือนเดิม) · หน้า /chat/* 4xx/5xx = ⚠️ ในสรุป (ไม่แดง เหมือนเดิม)
 #   · HSTS/X-Frame-Options หาย (#smoke-hsts) — หลัง rollback (SMOKE_MODE=rollback) หมวดนี้เตือนอย่างเดียว (รุ่นก่อน #177 ไม่มี header)
+#   · /chat/home ไม่มี cookie ไม่ใช่ 307 ไป login (#login-307-guard) — หลัง rollback เตือนอย่างเดียว (รุ่นก่อน #180 ตอบ 200)
 #   · http:// ไม่เด้งไป https (#smoke-http) — แดงทั้งหลัง deploy และหลัง rollback (การเด้งอยู่ที่ Cloudflare ไม่ขึ้นกับรุ่นโค้ด)
 # APP_BASE = โดเมนแอป (route /chat* เดียวกัน) · ค่าเริ่ม https://app.aaiixz.com
 set -uo pipefail
@@ -35,6 +36,19 @@ for p in /chat/account/delete /chat/privacy /chat/terms; do
   if [ "$r" = 200 ]; then say "- $p → 200 ✅"; play=$((play + 1)); else say "- $p → $r ❌ ต้องเป็น 200"; fail=1; fi
 done
 echo "DS_PLAY=$play/3" >> "${GITHUB_ENV:-/dev/null}" # #deploy-summary-api
+
+# #login-307-guard (#180): /chat/home ไม่มี cookie = 307 ไป /chat/login?next=%2Fhome ก่อน stream · ไม่ตาม redirect
+# หลัง rollback (SMOKE_MODE=rollback) เตือนอย่างเดียว (รุ่นก่อน #180 ตอบ 200 + meta เด้ง)
+say "### หน้าแอปไม่มี cookie = 307 ไป login (#login-307-guard)$([ "${SMOKE_MODE:-}" = rollback ] && echo " · หลัง rollback = เตือนอย่างเดียว")"
+h=$(curl -s -o /dev/null -D - --max-time 20 "$BASE/chat/home" | tr -d '\r' || true)
+code=$(echo "$h" | awk 'NR==1{print $2}')
+loc=$(echo "$h" | grep -i '^location:' | head -1 | cut -d: -f2- | sed 's/^ *//')
+case "$loc" in "/chat/login?next=%2Fhome"|"$BASE/chat/login?next=%2Fhome") ok_loc=1;; *) ok_loc=0;; esac
+if [ "$code" = 307 ] && [ "$ok_loc" = 1 ]; then say "- $BASE/chat/home → 307 $loc ✅"
+else
+  say "- $BASE/chat/home → ${code:-ERR} ${loc:-(ไม่มี location)} ❌ ต้องเป็น 307 ไป /chat/login?next=%2Fhome"
+  if [ "${SMOKE_MODE:-}" = rollback ]; then say "- ⚠️ หลัง rollback: รุ่นก่อน #180 ยังไม่ตอบ 307 → เตือนอย่างเดียว ไม่แดง"; else fail=1; fi
+fi
 
 # #smoke-hsts (Kelvin ac5 25 ธ.ค.): #177 ใส่ HSTS 1 วัน → ห้ามหลุดหาย · ใช้ GET (HEAD ตอบ 404) · ไม่ตามredirect (ดู header ของ 308 เอง)
 APP_BASE="${APP_BASE:-https://app.aaiixz.com}"
