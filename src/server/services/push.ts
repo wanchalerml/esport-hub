@@ -311,7 +311,7 @@ export async function sendTestPush(ctx: Ctx, endpoint: string, f: typeof fetch =
   if (s.last_test_at && now - s.last_test_at < PUSH_TEST_GAP_MS) throw new AppError("rate_limited", 429);
   await run(ctx.db, "UPDATE push_subscriptions SET last_test_at = ? WHERE id = ?", now, s.id);
   const L = await textFor(s.locale);
-  const payload = { title: "AaiixZ Arena", body: L.test ?? "✓", url: pushUrl(ctx.env, s.origin, "/home", ctx.env.SITE_URL ? new URL(ctx.env.SITE_URL).origin : undefined), tag: "push-test", kind: "test", hidden: false };
+  const payload = { title: "AaiixZ Chat", body: L.test ?? "✓", url: pushUrl(ctx.env, s.origin, "/home", ctx.env.SITE_URL ? new URL(ctx.env.SITE_URL).origin : undefined), tag: "push-test", kind: "test", hidden: false };
   const st = await sendPush(f, s, payload, keys, { ttl: 60, urgency: "high" });
   if (st === 404 || st === 410) {
     await run(ctx.db, "DELETE FROM push_subscriptions WHERE id = ?", s.id);
@@ -363,7 +363,7 @@ async function deliverWeb(env: Env, keys: NonNullable<ReturnType<typeof pushKeys
     const body = snippet(job.room, L.body ?? job.body);
     const url = pushUrl(env, s.origin, job.url, job.site);
     const payload = {
-      title: s.hide ? "AaiixZ Arena" : title,
+      title: s.hide ? "AaiixZ Chat" : title,
       body: s.hide ? (job.kind === "call" ? (L.title ?? "") : "") : body,
       url,
       tag: job.tag ?? job.room ?? job.url,
@@ -507,7 +507,7 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
     const hide = !!r.hide;
     const data: Record<string, string> = {
       t: job.kind ?? "message",
-      title: hide ? "AaiixZ Arena" : title,
+      title: hide ? "AaiixZ Chat" : title,
       body: hide ? (job.kind === "call" ? (L.title ?? "") : "") : body,
       url,
       tag: job.tag ?? job.room ?? job.url,

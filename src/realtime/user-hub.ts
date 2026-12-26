@@ -252,7 +252,7 @@ export class UserHub extends DurableObject<Env> {
       const stats: PushStats = { web: 0, fcm: 0, ok: 0, errors: {} };
       await deliver(this.env, {
         users: [r.uid],
-        title: "AaiixZ Arena",
+        title: "AaiixZ Chat",
         body: "📞",
         text: (L) => ({ title: L.callFrom.replace("{name}", L.testCaller), body: L.tap, answer: L.answer, decline: L.decline, caller: L.testCaller }),
         url: `/settings/notifications?testcall=${encodeURIComponent(r.id)}`,
@@ -261,7 +261,7 @@ export class UserHub extends DurableObject<Env> {
         call: { room: TEST_CALL_ROOM, id: r.id },
         urgent: true,
         ttl: TEST_CALL_RING_MS / 1000,
-        from: { id: "test", name: "AaiixZ Arena", avatar: null },
+        from: { id: "test", name: "AaiixZ Chat", avatar: null },
         callKind: "audio",
         exp: r.ring_at + TEST_CALL_RING_MS,
         test: true,
@@ -279,7 +279,7 @@ export class UserHub extends DurableObject<Env> {
   private async testCallEnd(r: TestRow, reason: "answered" | "declined" | "timeout") {
     await deliver(this.env, {
       users: [r.uid],
-      title: "AaiixZ Arena",
+      title: "AaiixZ Chat",
       body: reason === "answered" ? "✅" : "📵",
       text: (L) => (reason === "answered" ? { title: L.answered, body: L.testCaller } : { title: L.missedFrom.replace("{name}", L.testCaller), body: "📵" }),
       url: `/settings/notifications?testcall=${encodeURIComponent(r.id)}`,

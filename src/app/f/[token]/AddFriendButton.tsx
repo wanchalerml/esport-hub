@@ -73,7 +73,7 @@ export function ShareOwnLink({ u, url }: { u: UI; url: string }) {
       data-testid="invite-share"
       onClick={async () => {
         const nav = navigator as Navigator & { share?: (d: { url: string; title?: string }) => Promise<void> };
-        if (nav.share) return void (await nav.share({ url, title: "AaiixZ Arena" }).catch(() => {}));
+        if (nav.share) return void (await nav.share({ url, title: "AaiixZ Chat" }).catch(() => {}));
         await navigator.clipboard?.writeText(url).catch(() => {});
         setCopied(true);
       }}

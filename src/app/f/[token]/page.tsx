@@ -4,6 +4,7 @@ import { L } from "@/components/L";
 import { AgeConfirmLine } from "@/components/AgeConfirmLine";
 import { headers } from "next/headers";
 import { getDict } from "@/i18n/server";
+import { APP_NAME } from "@/lib/logo";
 import { pageCtx } from "@/lib/page-ctx";
 import { friendLinkInfo } from "@/server/services/friends";
 import { AddFriendButton, ShareOwnLink } from "./AddFriendButton";
@@ -26,12 +27,12 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   const h = await headers();
   const origin = friendLinkOrigin(ctx.env, ctx.env.SITE_URL ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`);
   const name = info ? (info.person.display_name ?? info.person.username ?? "") : "";
-  const title = name ? u.inviteOg.title.replace("{name}", name) : "Arena";
+  const title = name ? u.inviteOg.title.replace("{name}", name) : APP_NAME;
   const image = new URL(iconUrl("/chat/icons/og.png"), origin).href;
   return {
     title,
     description: u.inviteOg.desc,
-    openGraph: { type: "website", siteName: "Arena", title, description: u.inviteOg.desc, url: friendLinkUrl(origin, token), images: [{ url: image, width: 1200, height: 630, alt: "Arena" }] },
+    openGraph: { type: "website", siteName: APP_NAME, title, description: u.inviteOg.desc, url: friendLinkUrl(origin, token), images: [{ url: image, width: 1200, height: 630, alt: APP_NAME }] },
     twitter: { card: "summary_large_image", title, description: u.inviteOg.desc, images: [image] },
   };
 }

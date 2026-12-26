@@ -362,7 +362,7 @@ self.addEventListener("push", (e) => {
           if (self.navigator.setAppBadge) await self.navigator.setAppBadge(st.total).catch(() => {});
         }
       }
-      await self.registration.showNotification(d.title || "AaiixZ Arena", opts);
+      await self.registration.showNotification(d.title || "AaiixZ Chat", opts);
     })(),
   );
 });

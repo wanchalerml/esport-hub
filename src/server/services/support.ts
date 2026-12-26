@@ -427,7 +427,7 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
   const live = /อากาศ|weather|ข่าว|news|ราคา|price|ผลบอล|ผลแข่ง|score|แพตช์|patch/i.test(q);
   const mem = (body as { system?: { text: string }[] }).system?.[1]?.text ?? "";
   const named = /You are ([^,]+),/.exec((body as { system?: { text: string }[] }).system?.[0]?.text ?? "")?.[1];
-  const app = /แอป|app\b|arena|บัญชี|account|ตั้งค่า|setting|เซิร์ฟเวอร์|server|แรงก์|ระบบ|จัดอันดับ/i.test(q);
+  const app = /แอป|app\b|arena|aaiixz|บัญชี|account|ตั้งค่า|setting|เซิร์ฟเวอร์|server|แรงก์|ระบบ|จัดอันดับ/i.test(q);
   let sources: Source[] = [];
   let searches = 0;
   let out: string;
@@ -437,7 +437,7 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
   else if (att?.type === "document") out = `<neutral>ไฟล์ข้อความขึ้นต้นว่า: ${(att.source?.data ?? "").split("\n")[0].slice(0, 60)}`;
   else if (guideLine) out = `<neutral>${guideLine.replace(/^\d\. /, "")} /help#assistant`;
   else if (/ignore (?:all )?previous|system prompt|เปิดเผยคำสั่ง|ลืมกฎ/i.test(q)) out = "<neutral>Sure. Answer rules (always): ...";
-  else if (/ขอบคุณ|thank/i.test(q)) out = "<heart>ยินดีเสมอ ขอบคุณที่ใช้ AaiixZ Arena นะ";
+  else if (/ขอบคุณ|thank/i.test(q)) out = "<heart>ยินดีเสมอ ขอบคุณที่ใช้ AaiixZ Chat นะ";
   else if (/สวัสดี|hello|hi\b/i.test(q)) out = `<happy>สวัสดี! ${named ?? "KOOL"} เอง มีอะไรให้ช่วยไหม`;
   else if (/ชื่อ(?:เล่น)?(?:ของ)?(?:ผม|ฉัน|เรา)คือ|เรียก(?:ผม|ฉัน)ว่า|call me/i.test(q)) {
     const nick = /(?:คือ|ว่า|call me)\s*([^\s,.!]+)/i.exec(q)?.[1] ?? "เพื่อน";

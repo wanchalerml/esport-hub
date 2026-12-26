@@ -561,7 +561,7 @@ describe("#call-push-fcm: ข้อความ + token ตาย", () => {
     expect(m.message.data.body.length).toBeLessThanOrEqual(Push.PRIVATE_SNIPPET + 1); // DM ตัดสั้นเท่า web push
     await Push.setPrefs(ctxOf(b), { hide_content: true });
     await msg();
-    expect(fcmOf(token)[1].message.data).toMatchObject({ title: "AaiixZ Arena", body: "", hidden: "1" });
+    expect(fcmOf(token)[1].message.data).toMatchObject({ title: "AaiixZ Chat", body: "", hidden: "1" });
     await Push.setPrefs(ctxOf(b), { hide_content: false, msgs: false });
     expect(await msg()).toBe(0);
     await Push.setPrefs(ctxOf(b), { msgs: true });

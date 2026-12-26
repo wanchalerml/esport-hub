@@ -86,7 +86,7 @@ export async function gh(env: Env, f: Fetch, path: string, body: unknown): Promi
 async function pushAdmins(env: Env, f: Fetch, area: string, code: string, n: number) {
   const admins = (await all<{ user_id: string }>(env.DB, "SELECT user_id FROM app_admins")).map((r) => r.user_id);
   if (!admins.length) return;
-  await deliver(env, { users: admins, title: "⚠️ Arena error", body: `${area} · ${code} · ${n}× / 10 min`, url: "/admin", tag: `error-alert-${area}-${code}`.slice(0, 64) }, 5, f).catch(() => 0);
+  await deliver(env, { users: admins, title: "⚠️ AaiixZ Chat error", body: `${area} · ${code} · ${n}× / 10 min`, url: "/admin", tag: `error-alert-${area}-${code}`.slice(0, 64) }, 5, f).catch(() => 0);
 }
 
 /**

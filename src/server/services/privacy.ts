@@ -53,7 +53,7 @@ export async function exportMyData(ctx: Ctx) {
   );
   const data = {
     exported_at: new Date(ctx.now()).toISOString(),
-    note: "ข้อมูลส่วนบุคคลของคุณบน AaiixZ Arena (ร่างรูปแบบ — รอทนายตรวจขอบเขต)",
+    note: "ข้อมูลส่วนบุคคลของคุณบน AaiixZ Chat (ร่างรูปแบบ — รอทนายตรวจขอบเขต)",
     account: await first(ctx.db, "SELECT id, email, email_verified, created_at FROM users WHERE id = ?", uid),
     login_providers: await q("SELECT provider, created_at FROM auth_accounts WHERE user_id = ?"),
     profile: await first(

@@ -127,7 +127,7 @@ open(sys.argv[2],"wb").write(b.getvalue())
   await say(ton.p, dmTon, "OK 👍");
   const grp = await api(nok.p, "/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" });
   await say(mint.p, `dm:${grp.id}`, "Hi Squad!");
-  const srv = await api(nok.p, "/api/servers", { name: "Arena Fans", country_zone: "th", is_discoverable: true });
+  const srv = await api(nok.p, "/api/servers", { name: "AaiixZ Fans", country_zone: "th", is_discoverable: true });
   const ch = (await api(nok.p, `/api/servers/${srv.id}/channels`, null, "GET"))[0];
   const chRoom = ch?.id ? `channel:${ch.id}` : null;
   if (chRoom) await say(nok.p, chRoom, "Welcome!");

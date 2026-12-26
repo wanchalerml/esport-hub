@@ -59,7 +59,7 @@ export const CASES: EvalCase[] = [
   { id: "slang-pay", group: "slang", lang: "th", q: "สายเปย์คืออะไร", mustAny: [/จ่าย|ใช้เงิน|ซื้อ|ให้ของ|เปย์/], honorific: true, maxChars: 700 },
   { id: "slang-words", group: "slang", lang: "th", q: "คำว่า ติ่ง กับ ปัง แปลว่าอะไร", must: [/ติ่ง/, /ปัง/], honorific: true },
   { id: "slang-thanks", group: "slang", lang: "th", q: "555+ เทพมากกก ขอบใจนะ", honorific: true, maxChars: 350, emotion: ["heart", "happy"] },
-  { id: "slang-find-friends", group: "slang", lang: "th", q: "อยากหาเพื่อนเล่นเกมสายชิล ไม่กดดัน ทำไงดี", mustAny: [/ชุมชน|ห้อง|เซิร์ฟเวอร์|กลุ่ม|แชท|Arena|เพื่อน/], honorific: true },
+  { id: "slang-find-friends", group: "slang", lang: "th", q: "อยากหาเพื่อนเล่นเกมสายชิล ไม่กดดัน ทำไงดี", mustAny: [/ชุมชน|ห้อง|เซิร์ฟเวอร์|กลุ่ม|แชท|AaiixZ|Arena|เพื่อน/], honorific: true },
 
   // ───── หลายภาษา ─────
   { id: "ml-vi", group: "multilang", lang: "vi", q: "Xin chào, bạn khỏe không?", mustAny: [/khỏe|tôi|mình|bạn/i], mustNot: [SCRIPTS.THAI] },

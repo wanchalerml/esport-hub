@@ -5,6 +5,8 @@
  */
 import { ScreenViewer } from "@/components/ScreenViewer";
 import { canShareScreen } from "@/lib/install";
+import { isArenaApp } from "@/lib/arena-app";
+import { APP_SHARE_NAME } from "@/lib/logo";
 import { markCall } from "@/lib/call-presence";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { startRingback, startRinging, stopRinging } from "@/lib/ring";
@@ -989,5 +991,8 @@ export function shotHint(u: UI): string {
   }
   if (!files) return u.shareUnsupported;
   const installed = typeof matchMedia !== "undefined" && matchMedia("(display-mode: standalone)").matches;
-  return installed ? u.shareShotHint : `${u.shareShotHint} · ${u.shareShotInstall}`;
+  // #brand-aaiixz-chat: ชื่อในเมนูแชร์ = ชื่อที่เครื่องแสดงจริง · แอป Android = AaiixZ · PWA จากเว็บแชท = AaiixZ Chat
+  const app = isArenaApp(navigator.userAgent) ? APP_SHARE_NAME.android : APP_SHARE_NAME.pwa;
+  const hint = u.shareShotHint.replace("{app}", app);
+  return installed || isArenaApp(navigator.userAgent) ? hint : `${hint} · ${u.shareShotInstall.replace("{app}", app)}`;
 }

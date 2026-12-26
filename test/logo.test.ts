@@ -8,12 +8,12 @@ const src = import.meta.glob(["../src/app/**/*.tsx", "../src/components/**/*.tsx
 const code = import.meta.glob(["../src/**/*.ts", "../src/app/globals.css", "../public/sw.js", "../scripts/*.{py,mjs}"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const svgs = import.meta.glob("../public/icons/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
-describe("โลโก้ AaiixZ Arena", () => {
+describe("โลโก้ AaiixZ Chat", () => {
   it("โลโก้ v3 ชุดกลาง (#arena-logo-v3-chat): ไฟล์ตรงกับ arena-superapp e2ff3ea ทุกไบต์ + ?v= + alt AaiixZ Arena", async () => {
     expect(ICON_V).toMatch(/^[0-9a-f]{8}$/);
     expect(LOGO_SRC).toBe(`/chat/icons/arena-icon.svg?v=${ICON_V}`);
     expect(logoSrc()).toBe(LOGO_SRC); // เวกเตอร์ไฟล์เดียว คมทุกขนาด
-    expect(LOGO_ALT).toBe("AaiixZ Arena");
+    expect(LOGO_ALT).toBe("AaiixZ Chat");
     const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
     // = public/_shell/icon.svg และ arena-mark.svg ของ wanchalerml/arena-superapp (PR #29 claude/arena-logo-v3-dev e2ff3ea) · ห้ามวาดใหม่/แก้เอง
     expect(await sha(svgs["../public/icons/arena-icon.svg"])).toBe("16d459a4bd46077ce299cd822acfc5748d7682a185927eebd6ffa346b29149b0");
@@ -50,7 +50,7 @@ describe("โลโก้ AaiixZ Arena", () => {
     const html = loginEmailHtml("https://arena.aaiixz.com/api/auth/email/verify?token=a&b=\"x\"", "https://arena.aaiixz.com");
     const imgs = [...html.matchAll(/<img[^>]*src="([^"]+)"/g)].map((m) => m[1]);
     expect(imgs).toEqual([`https://arena.aaiixz.com/chat/icons/logo-email.png?v=${ICON_V}`]);
-    expect(html).toContain('alt="AaiixZ Arena"');
+    expect(html).toContain('alt="AaiixZ Chat"');
     expect(html).not.toMatch(/https?:\/\/(?!arena\.aaiixz\.com)[a-z]/i);
     expect(html).toContain("token=a&amp;b=&quot;x&quot;");
   });

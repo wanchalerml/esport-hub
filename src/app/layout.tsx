@@ -14,6 +14,7 @@ import { getDict, getLocale } from "@/i18n/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { headers } from "next/headers";
 import { isArenaApp } from "@/lib/arena-app";
+import { APP_NAME } from "@/lib/logo";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -27,10 +28,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const metadata: Metadata = {
   metadataBase: new URL("https://arena.aaiixz.com"),
-  title: "AaiixZ Arena",
-  applicationName: "AaiixZ Arena",
+  title: APP_NAME,
+  applicationName: APP_NAME,
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "AaiixZ Arena", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent" },
   icons: {
     icon: [
       { url: iconUrl("/chat/favicon.ico"), sizes: "16x16 32x32 48x48" },
@@ -40,7 +41,7 @@ const metadata: Metadata = {
     apple: { url: iconUrl("/chat/icons/apple-touch-icon.png"), sizes: "180x180" },
   },
   // รูปตอนแชร์ลิงก์ (#arena-logo-v3-chat): โลโก้ v3 บนพื้น navy 1200×630 · ทุกไอคอนต่อ ?v= (เปลี่ยนโลโก้ = URL ใหม่)
-  openGraph: { title: "AaiixZ Arena", siteName: "AaiixZ Arena", images: [{ url: iconUrl("/chat/icons/og.png"), width: 1200, height: 630, alt: "AaiixZ Arena" }] },
+  openGraph: { title: APP_NAME, siteName: APP_NAME, images: [{ url: iconUrl("/chat/icons/og.png"), width: 1200, height: 630, alt: APP_NAME }] },
   twitter: { card: "summary_large_image", images: [iconUrl("/chat/icons/og.png")] },
   // ยังเป็นช่วงทดสอบ: ไม่ให้ search engine เก็บ
   robots: { index: false, follow: false },
