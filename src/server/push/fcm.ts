@@ -92,11 +92,35 @@ export interface FcmOutcome {
   http?: number;
   /** รหัสข้อผิดพลาดที่ปลอดภัยจะแสดง (error.details[].errorCode / error.status · เฉพาะ A–Z 0-9 _ · ไม่มีข้อความดิบจาก Google) */
   code?: string;
+  /** #call-fcm-reserved-key: INVALID_ARGUMENT ที่ไม่ใช่เรื่อง token → ชื่อ field/key ที่ Google ชี้ (เฉพาะชื่อ · ไม่มี token/ข้อความเต็ม) สำหรับ log */
+  detail?: string;
 }
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,39}$/;
 
+/**
+ * #call-fcm-reserved-key: key ที่ FCM สงวนไว้ใน data (เอกสาร FCM HTTP v1 Message.data:
+ * "from", "message_type", ขึ้นต้น "google." / "gcm.notification.") · กันกว้างกว่า: ขึ้นต้น google / gcm ทุกแบบ
+ * ใช้ key สงวน = Google ตอบ 400 INVALID_ARGUMENT → ข้อความนั้นไม่ถึงเครื่อง
+ */
+export function fcmReservedKeys(data: Record<string, string>): string[] {
+  return Object.keys(data).filter((k) => k === "from" || k === "message_type" || /^(google|gcm)/i.test(k));
+}
+
+const SAFE_NAME = /^[A-Za-z0-9_.[\]-]{1,80}$/;
+/** ดึงเฉพาะชื่อ field (BadRequest.fieldViolations[].field) หรือชื่อ key ที่ข้อความ Google อ้าง · ไม่คืนข้อความเต็ม */
+export function safeFcmDetail(err: { message?: string; details?: { fieldViolations?: { field?: string }[] }[] } | undefined): string | undefined {
+  const names = new Set<string>();
+  for (const d of err?.details ?? []) for (const v of d.fieldViolations ?? []) if (v.field && SAFE_NAME.test(v.field)) names.add(v.field);
+  const m = (err?.message ?? "").match(/(?:payload key|data key|reserved (?:key|word))\W{0,3}([A-Za-z0-9_.-]{1,40})/i);
+  if (m) names.add(`key=${m[1]}`);
+  return names.size ? [...names].slice(0, 3).join(",") : undefined;
+}
+
 /** #fcm-send-error-visible: ส่ง 1 เครื่อง + บอกเหตุผลที่ไม่ ok (รหัสอย่างเดียว) · gone = token ตาย (ผู้เรียกลบ — พฤติกรรมเดิม) */
 export async function sendFcmDetailed(f: typeof fetch, sa: ServiceAccount, access: string, token: string, m: FcmMessage, validateOnly = false): Promise<FcmOutcome> {
+  // key สงวน = Google ปฏิเสธแน่นอน → ไม่ยิง · บอกชื่อ key (ของเราเอง ไม่ใช่ข้อมูลผู้ใช้)
+  const reserved = fcmReservedKeys(m.data);
+  if (reserved.length) return { result: "error", code: "RESERVED_KEY", detail: `key=${reserved.join(",")}` };
   const res = await f(fcmSendUrl(sa.project_id), {
     method: "POST",
     headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
@@ -110,13 +134,18 @@ export async function sendFcmDetailed(f: typeof fetch, sa: ServiceAccount, acces
     }),
   });
   if (res.ok) return { result: "ok", http: res.status };
-  const err = ((await res.json().catch(() => ({}))) as { error?: { status?: string; message?: string; details?: { errorCode?: string }[] } }).error;
+  const err = ((await res.json().catch(() => ({}))) as { error?: { status?: string; message?: string; details?: { errorCode?: string; fieldViolations?: { field?: string }[] }[] } }).error;
   const raw = err?.details?.find((d) => d.errorCode)?.errorCode ?? err?.status;
   const code = raw && SAFE_CODE.test(raw) ? raw : `HTTP_${res.status}`;
   const base = { http: res.status, code };
   if (res.status === 404 || raw === "UNREGISTERED") return { result: "gone", ...base };
   // INVALID_ARGUMENT ลบเฉพาะที่ FCM บอกว่า token ผิด (payload ผิดของเราเองต้องไม่ลบ token ทุกเครื่อง)
   if (raw === "INVALID_ARGUMENT" && /registration token/i.test(err?.message ?? "")) return { result: "gone", ...base };
+  // INVALID_ARGUMENT อื่น = payload ของเราผิด → บอกชื่อ field/key ที่ Google ชี้ (log เท่านั้น)
+  if (raw === "INVALID_ARGUMENT") {
+    const detail = safeFcmDetail(err);
+    if (detail) return { result: "error", ...base, detail };
+  }
   return { result: "error", ...base };
 }
 

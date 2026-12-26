@@ -83,6 +83,13 @@ let fcmReply = new Map<string, () => Response>();
 const APP = { app: "com.aaiixz.arena", ver: "1.4.0" };
 const fcmToken = (tag: string) => `${tag}:APA91b${"x".repeat(140)}`;
 
+/**
+ * #call-fcm-reserved-key: key สงวนของ FCM data (เอกสาร FCM HTTP v1 Message.data) — ตรวจแยกจากโค้ดจริง
+ * ทุก FCM ที่ส่งในไฟล์นี้ (ข้อความ · สาย · call_end · สายทดสอบ) ต้องไม่มี · ถูกกันก่อนส่ง (RESERVED_KEY ใน log) ก็นับเป็นแดง
+ */
+const RESERVED = (k: string) => k === "from" || k === "message_type" || /^(google|gcm)/i.test(k);
+let reservedSeen: string[] = [];
+const kindsSeen = new Set<string>();
 /** push ที่ส่งออก (ดักที่ fetch) → ถอดตามอุปกรณ์ */
 let sent: { url: string; body: Uint8Array; headers: Headers }[] = [];
 let gone = new Set<string>();
@@ -95,6 +102,8 @@ beforeEach(async () => {
   oauth = [];
   fcmReply = new Map();
   resetFcmCache();
+  reservedSeen = [];
+  vi.spyOn(console, "log"); // ยังพิมพ์ตามเดิม · ดู "[fcm] send_error RESERVED_KEY" ใน afterEach
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
     if (url.startsWith("https://oauth2.googleapis.com/") || url.startsWith("https://evil.example/")) {
@@ -104,6 +113,11 @@ beforeEach(async () => {
     if (url.startsWith("https://fcm.googleapis.com/v1/")) {
       const m = JSON.parse(String(init!.body)).message as FcmSent["message"];
       fcmSent.push({ url, auth: new Headers(init!.headers).get("authorization"), message: m });
+      const bad = Object.keys(m.data).filter(RESERVED);
+      if (bad.length) reservedSeen.push(`${m.data.t}: ${bad.join(",")}`);
+      kindsSeen.add(m.data.test === "true" ? `${m.data.t}+test` : m.data.t);
+      // แบบ Google จริง: key สงวน = 400 INVALID_ARGUMENT
+      if (bad.length) return Response.json({ error: { code: 400, status: "INVALID_ARGUMENT", message: `Invalid data payload key: ${bad[0]}` } }, { status: 400 });
       return fcmReply.get(m.token)?.() ?? Response.json({ name: "projects/arena-test/messages/1" });
     }
     if (url.startsWith("https://fcm.googleapis.com/")) {
@@ -121,7 +135,9 @@ const used: DurableObjectStub[] = [];
 const track = <T extends DurableObjectStub>(stub: T) => (used.push(stub), stub);
 afterEach(async () => {
   for (const stub of used.splice(0)) await runInDurableObject(stub, (_i, state) => state.storage.deleteAlarm());
+  const blocked = (vi.mocked(console.log).mock?.calls ?? []).map((c) => c.map(String).join(" ")).filter((l) => l.includes("RESERVED_KEY"));
   vi.restoreAllMocks();
+  expect([...reservedSeen, ...blocked], "data ของ FCM มี key สงวนของ FCM").toEqual([]);
 });
 const got = (d: Dev) => Promise.all(sent.filter((s) => s.url === d.endpoint).map((s) => d.decrypt(s.body)));
 
@@ -460,7 +476,8 @@ describe("#call-push-fcm: สายเข้า", () => {
     const d = m.message.data;
     expect(Object.values(d).every((x) => typeof x === "string")).toBe(true);
     expect(d).toMatchObject({ t: "call", callId: "f1", room, kind: "video", url: `https://app.aaiixz.com/chat/c/${encodeURIComponent(room)}?answer=f1`, tag: "call-f1", hidden: "0" });
-    expect(JSON.parse(d.from)).toEqual({ id: a, name: "Nok", avatar: "https://app.aaiixz.com/api/avatars/nok.png" });
+    expect(JSON.parse(d.caller)).toEqual({ id: a, name: "Nok", avatar: "https://app.aaiixz.com/api/avatars/nok.png" });
+    expect(d).not.toHaveProperty("from"); // #call-fcm-reserved-key
     expect(d.title).toMatch(/^วิดีโอคอลเข้าจาก Nok/);
     const exp = Number(d.exp);
     expect(exp - Date.now()).toBeGreaterThan(40_000);
@@ -603,7 +620,8 @@ describe("#call-push-fcm: ทดสอบสายเข้า", () => {
     const [f] = fcmOf(token);
     expect(f.message.android).toEqual({ priority: "HIGH", ttl: "45s", collapse_key: `call-${s1.id}` });
     expect(f.message.data).toMatchObject({ t: "call", test: "true", callId: s1.id, room: TestCall.TEST_CALL_ROOM, kind: "audio", url: `https://app.aaiixz.com/chat/settings/notifications?testcall=${s1.id}` });
-    expect(JSON.parse(f.message.data.from)).toEqual({ id: "test", name: "ทดสอบสายเข้า", avatar: null });
+    expect(JSON.parse(f.message.data.caller)).toEqual({ id: "test", name: "ทดสอบสายเข้า", avatar: null });
+    expect(f.message.data).not.toHaveProperty("from"); // #call-fcm-reserved-key
     expect(Number(f.message.data.exp)).toBe((await TestCall.testCallStatus(makeCtx(E, b), s1.id))!.end_at);
     expect(await TestCall.testCallStatus(makeCtx(E, b), s1.id)).toMatchObject({ state: "ringing", devices: 2, sent: 2, web: 1, fcm: 1 });
     // ③ กดรับ (เปิดหน้าผล) → call_end answered ทุกเครื่อง
@@ -802,5 +820,12 @@ describe("#push-skip-reason: lastCallPush", () => {
     const rb = await SELF.fetch(`${ORIGIN}/api/push`, { headers: await headers(b) });
     expect(((await rb.json()) as { lastCallPush: { callId: string } }).lastCallPush.callId).toBe("sk5");
     ca.ws.close();
+  });
+});
+
+// #call-fcm-reserved-key: ไฟล์นี้ส่ง FCM ครบทุกแบบ (ตรวจ key สงวนใน afterEach ทุกเทสต์) — ยืนยันว่าครอบคลุมจริง (อยู่ท้ายไฟล์)
+describe("#call-fcm-reserved-key: ครอบคลุม FCM ทุกแบบ", () => {
+  it("ข้อความ · สาย · call_end · สายทดสอบ ถูกส่ง (และตรวจ key สงวนแล้ว) ในไฟล์นี้", () => {
+    expect([...kindsSeen]).toEqual(expect.arrayContaining(["message", "call", "call_end", "call+test"]));
   });
 });
