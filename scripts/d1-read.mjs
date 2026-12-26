@@ -2,7 +2,7 @@
 /**
  * #d1-read-token (Kelvin ac5 15 ธ.ค.): อ่าน D1 prod อย่างเดียวจาก workflow_dispatch "D1 read" — ให้ DEV/แผน query ตาราง prod ตรง ไม่พึ่ง log
  *   SQL='SELECT count(*) AS n FROM profiles' node scripts/d1-read.mjs
- * env: CF_D1_READ_TOKEN (token สิทธิ์ Account › D1 › Read เท่านั้น · Kelvin สร้างเอง) · CLOUDFLARE_ACCOUNT_ID · SQL · D1_NAME (aaiixz-arena = prod)
+ * env: CF_D1_READ_TOKEN (token สิทธิ์ Account › D1 › Read เท่านั้น · Kelvin สร้างเอง) · CLOUDFLARE_ACCOUNT_ID · SQL · D1_ENV (production|preview · ชื่อ DB มาจาก scripts/d1-names.mjs ที่เดียวกับ deploy: ย้าย APAC แล้ว = <ชื่อ>-apac)
  * API ที่ใช้ (ตาม OpenAPI ของ Cloudflare รับ "D1 Read" ได้ทั้งคู่): GET /accounts/{id}/d1/database?name= · POST /accounts/{id}/d1/database/{uuid}/query
  *
  * กันสองชั้น: (1) token อ่านอย่างเดียว (2) ตัวกรองนี้รับเฉพาะ SELECT/WITH/PRAGMA ที่อ่านอย่างเดียว 1 คำสั่ง
@@ -10,6 +10,7 @@
  * ตาราง meta (sqlite_master / d1_migrations / PRAGMA) พิมพ์ได้ทั้งหมด (โครงสร้าง ไม่ใช่ข้อมูลผู้ใช้)
  */
 import { appendFileSync } from "node:fs";
+import { apacName, baseName, pickD1Name } from "./d1-names.mjs";
 
 export const MAX_SQL = 2000;
 export const MAX_ROWS = 100;
@@ -83,6 +84,27 @@ async function cf(path, init) {
   return j.result;
 }
 
+/**
+ * เลือกชื่อ DB เหมือน deploy (ci-wrangler-config): มี `<ชื่อ>-apac` และตาราง _d1_cutover แถวล่าสุด state = done → ใช้ -apac · ไม่งั้นตัวเดิม
+ * คืน { name, note } · note = บรรทัดอธิบายเหตุผลลง Summary (ไม่พิมพ์ uuid) · cfFn ฉีดได้ในเทสต์
+ */
+export async function resolveD1(env, cfFn = cf) {
+  const base = baseName(env);
+  const apac = apacName(base);
+  const hit = async (n) => ((await cfFn(`/d1/database?name=${encodeURIComponent(n)}`)) ?? []).find((d) => d.name === n);
+  const apacDb = await hit(apac);
+  if (!apacDb) return { name: base, db: await hit(base), note: `ไม่มี ${apac} → ใช้ ${base}` };
+  let state = "?";
+  try {
+    const res = await cfFn(`/d1/database/${apacDb.uuid}/query`, { method: "POST", body: JSON.stringify({ sql: "SELECT state FROM _d1_cutover ORDER BY at DESC LIMIT 1" }) });
+    state = (Array.isArray(res) ? res[0] : res)?.results?.[0]?.state ?? "ไม่มีแถว";
+  } catch (e) {
+    state = `อ่านไม่ได้ (${String(e.message).slice(0, 60)})`;
+  }
+  const name = pickD1Name(base, state === "done");
+  return { name, db: name === apac ? apacDb : await hit(base), note: `มี ${apac} · cutover = ${state} → ใช้ ${name}` };
+}
+
 async function main() {
   const summary = (s) => {
     console.log(s);
@@ -92,15 +114,15 @@ async function main() {
     summary("### D1 read\n- ❌ ยังไม่มี secret `CF_D1_READ_TOKEN` (Kelvin สร้างตาม docs/d1-read-token.md)");
     process.exit(1);
   }
-  const name = process.env.D1_NAME || "aaiixz-arena";
   const chk = checkSql(process.env.SQL);
-  summary(`### D1 read · \`${name}\``);
   if (!chk.ok) {
-    summary(`- ❌ ไม่รัน: ${chk.reason}`);
+    summary(`### D1 read\n- ❌ ไม่รัน: ${chk.reason}`);
     process.exit(1);
   }
-  const dbs = await cf(`/d1/database?name=${encodeURIComponent(name)}`);
-  const db = (dbs ?? []).find((d) => d.name === name);
+  const env = process.env.D1_ENV === "preview" ? "preview" : "production";
+  const { name, db, note } = await resolveD1(env);
+  summary(`### D1 read · \`${name}\` (${env})`);
+  summary(`- DB: ${note}`);
   if (!db) {
     summary(`- ❌ ไม่พบ D1 ชื่อ ${name}`);
     process.exit(1);

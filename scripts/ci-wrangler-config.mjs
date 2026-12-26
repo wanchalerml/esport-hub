@@ -5,9 +5,10 @@
 // ไม่มี secret ในไฟล์นี้: wrangler อ่าน CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID จาก env ของ Actions
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { D1_PREVIEW, D1_PROD, apacName, pickD1Name } from "./d1-names.mjs"; // #d1-read-apac: ชื่อ D1 ที่เดียวร่วมกับ d1-read
 
 const prod = process.argv.includes("production");
-const DB_NAME = prod ? "aaiixz-arena" : "esport-hub";
+const DB_NAME = prod ? D1_PROD : D1_PREVIEW;
 const BUCKET = prod ? "aaiixz-arena-media" : "esport-hub-media";
 // #91-r2 (Kelvin 15:42): bucket แยกเฉพาะรูปแจ้งปัญหา · private (ไม่เปิด public/r2.dev) · lifecycle ลบ 30 วัน
 // CI สร้างเองถ้ายังไม่มี (R2 เปิดอยู่แล้วบนบัญชี · ฟรี) · ห้ามใช้ bucket อื่นปน (เช่น aaiixz-arena-voice)
@@ -32,9 +33,9 @@ function cutoverDone(name) {
     return false; // ยังไม่มีตาราง = ยังไม่ย้าย
   }
 }
-const APAC = `${DB_NAME}-apac`;
+const APAC = apacName(DB_NAME);
 const apac = findDb(APAC);
-const useName = apac && cutoverDone(APAC) ? APAC : DB_NAME;
+const useName = pickD1Name(DB_NAME, !!apac && cutoverDone(APAC));
 let db = findDb(useName);
 if (!db) {
   // สร้างใหม่ = APAC เสมอ (ผู้ใช้หลักอยู่ไทย/ลาว)
