@@ -61,6 +61,39 @@ async function notify(msg) {
   for (const w of await self.clients.matchAll({ type: "window" })) w.postMessage(msg);
 }
 
+/**
+ * #sw-expired-wipe: ส่งถึงหน้าที่เพิ่งเปิดจากเครื่อง (resultingClientId) — ตอนนั้นแอปอาจยังไม่ติดตัวฟัง (ข้อความหาย = ค้างหน้าเก่า)
+ * จึงส่งตรง + เก็บไว้ให้หน้าเดิมมาถามเองตอนพร้อม ("hello" จาก RegisterSW) · เก็บไม่เกิน 20 รายการ
+ */
+async function tellPage(id, msg) {
+  if (!id) return notify(msg);
+  const box = (await metaGet("pending", {})) || {};
+  box[id] = msg;
+  const ids = Object.keys(box);
+  for (const k of ids.slice(0, Math.max(0, ids.length - 20))) delete box[k];
+  await metaSet("pending", box);
+  const w = await self.clients.get(id);
+  if (w) w.postMessage(msg);
+}
+
+/**
+ * #sw-expired-wipe: Next redirect หลังเริ่ม stream (loading.tsx) = หน้า 200 ที่มี <meta id="__next-page-redirect" http-equiv="refresh" content="N;url=…">
+ * คืน pathname ปลายทาง ("" = อ่านไม่ได้) · ไม่มีแท็ก = null
+ * จับจากแท็ก meta จริงเท่านั้น — ข้อความผู้ใช้ใน HTML ถูก escape เป็น &lt; และใน payload ของ RSC เป็น \u003c เสมอ จึงไม่กลายเป็นแท็ก
+ * (ห้ามค้น NEXT_REDIRECT หรือ /login ลอย ๆ: ข้อความแชทมีคำนั้นได้ → ล้าง cache ผิด)
+ */
+function pageRedirect(html) {
+  const tag = html.match(/<meta\b[^>]*\bid="__next-page-redirect"[^>]*>/);
+  if (!tag) return null;
+  const to = tag[0].match(/\bcontent="[^"]*?url=([^"]*)"/i);
+  if (!to) return "";
+  try {
+    return new URL(to[1].replace(/&amp;/g, "&"), self.location.origin).pathname;
+  } catch (_) {
+    return "";
+  }
+}
+
 /** โหลดหน้าจากเซิร์ฟเวอร์แล้วเก็บไว้ (ถ้าเป็นผู้ใช้คนเดิม) · คืน response จริง */
 async function fetchPage(req, key) {
   const res = await fetch(req);
@@ -71,7 +104,18 @@ async function fetchPage(req, key) {
     await wipeUser();
     return { res, changed: true, gone: true };
   }
-  if (!res.ok || !tag || !ctype.includes("text/html")) return { res, changed: false };
+  if (!res.ok || !ctype.includes("text/html")) return { res, changed: false };
+  const body = await res.clone().text();
+  // #sw-expired-wipe: cookie ยังอยู่แต่ session หมด → requirePage() เด้งหลัง stream (200 + meta) · ใช้ทั้งเปิดหน้าและ warm
+  const to = pageRedirect(body);
+  if (to !== null) {
+    if (to === B + "/login") {
+      await wipeUser(); // ไป login = ไม่มีผู้ใช้ในเครื่อง (เหมือน redirected)
+      return { res, changed: true, gone: true };
+    }
+    return { res, changed: false }; // /onboarding /consent ฯลฯ = แค่ไม่เก็บหน้าเด้ง
+  }
+  if (!tag) return { res, changed: false };
   const cur = await metaGet("user", null);
   if (cur !== tag) {
     await caches.delete(PAGES);
@@ -79,7 +123,6 @@ async function fetchPage(req, key) {
   }
   const c = await caches.open(PAGES);
   const old = await c.match(key);
-  const body = await res.clone().text();
   const prev = old ? await old.text() : null;
   await c.delete(key); // ย้ายไปท้าย = ใช้ล่าสุด
   await c.put(key, new Response(body, { headers: { "Content-Type": ctype, "x-arena-u": tag, "x-arena-at": String(Date.now()) } }));
@@ -166,11 +209,12 @@ self.addEventListener("fetch", (e) => {
       const net = fetchPage(req, key);
       if (hit && hit.headers.get("x-arena-u") === user) {
         // เห็นทันทีจากเครื่อง → ของใหม่มาแล้วบอกแอป (เปลี่ยน = refresh ข้อมูล · ผู้ใช้หมด = โหลดใหม่ไป login)
+        const page = e.resultingClientId;
         e.waitUntil(
           net
             .then((r) => {
-              if (r.gone) return notify({ t: "sw-reload" });
-              if (r.changed) return notify({ t: "sw-fresh", path: url.pathname });
+              if (r.gone) return tellPage(page, { t: "sw-reload" });
+              if (r.changed) return tellPage(page, { t: "sw-fresh", path: url.pathname });
             })
             .catch(() => {}),
         );
@@ -193,6 +237,20 @@ function offline() {
 self.addEventListener("message", (e) => {
   const m = e.data || {};
   if (m.t === "wipe") e.waitUntil(wipeUser());
+  // แอปพร้อมฟังแล้ว → ส่งข้อความที่ค้างของหน้านี้ (ถ้ามี) แล้วลบทิ้ง
+  if (m.t === "hello" && e.source && e.source.id) {
+    const src = e.source;
+    e.waitUntil(
+      (async () => {
+        const box = (await metaGet("pending", {})) || {};
+        const msg = box[src.id];
+        if (!msg) return;
+        delete box[src.id];
+        await metaSet("pending", box);
+        src.postMessage(msg);
+      })(),
+    );
+  }
   if (m.t === "warm" && Array.isArray(m.paths)) {
     e.waitUntil(
       (async () => {

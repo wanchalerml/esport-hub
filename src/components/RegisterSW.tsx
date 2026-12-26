@@ -42,6 +42,8 @@ export function RegisterSW({ newVersion, reloadNow }: { newVersion?: string; rel
     };
     sw.addEventListener("controllerchange", onChange);
     sw.addEventListener("message", onMsg);
+    // #sw-expired-wipe: บอก SW ว่าพร้อมฟังแล้ว → รับข้อความที่ส่งมาก่อนแอปติดตัวฟัง (เช่น session หมด → โหลดใหม่ไป login)
+    sw.controller?.postMessage({ t: "hello" });
     return () => {
       sw.removeEventListener("controllerchange", onChange);
       sw.removeEventListener("message", onMsg);

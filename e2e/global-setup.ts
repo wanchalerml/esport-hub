@@ -252,6 +252,14 @@ export default async function setup() {
   const fresh = await login(b, "e2e_new");
   await fresh.waitForURL("**/onboarding**");
   await fresh.context().storageState({ path: `${STATE}/new.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, sttRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  // #sw-expired-wipe: บัญชีแยก 3 บัญชี (ทำ session หมด/ส่งข้อความทดสอบ) — ใช้ session จากตอนสมัคร ไม่ล็อกอินอีเมลซ้ำ (เพดาน 5 ครั้ง/ชม.) · ไม่ชนเทสอื่น
+  const sw1 = await signup(b, "e2e_sw1", "SW1");
+  const sw2 = await signup(b, "e2e_sw2", "SW2");
+  const sw3 = await signup(b, "e2e_sw3", "SW3");
+  await api(sw3, "/chat/api/friends/requests", { token: (await api(sw2, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(sw2, "/chat/api/friends", null, "GET")).requests.incoming) await api(sw2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const swDm = `dm:${(await api(sw2, "/chat/api/dms", { user_id: (await api(sw3, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, n] of [[sw1, "sw1"], [sw2, "sw2"], [sw3, "sw3"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, sttRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }
