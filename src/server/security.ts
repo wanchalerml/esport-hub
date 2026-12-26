@@ -20,6 +20,8 @@ export const SHELL_CORS: Record<string, readonly string[]> = {
   // ทดสอบสายเข้า + รายงานผลจากแอป (shell /me ลิงก์มา)
   "/api/push/test-call": ["GET", "POST"],
   "/api/push/test-call/result": ["POST"],
+  // #call-decline-path: ปุ่มปฏิเสธสายของแอป Android (ChatApi.decline · ไม่มี csrf token)
+  "/api/call/decline": ["POST"],
   // #fcm-project-endpoint: /me ของ shell + callreport ของแอปอ่านว่า FCM ใช้โปรเจกต์ถูกไหม
   "/api/push/fcm-project": ["GET"],
 };

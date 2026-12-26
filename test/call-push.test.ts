@@ -823,6 +823,77 @@ describe("#push-skip-reason: lastCallPush", () => {
   });
 });
 
+// ═════════════════════ #call-decline-path: ปุ่มปฏิเสธของแอป Android (POST /api/call/decline {callId}) ═════════════════════
+
+describe("#call-decline-path: แอป Android ปฏิเสธสาย", () => {
+  const SHELL = "https://app.aaiixz.com";
+  /** รูปเดียวกับที่ arena-calls ChatApi.decline ส่งจริง: cookie session ของ WebView + origin shell + JSON · ไม่มี x-csrf-token */
+  async function appDecline(uid: string | null, callId: unknown) {
+    const h: Record<string, string> = { Origin: SHELL, "content-type": "application/json" };
+    if (uid) h.Cookie = `__Host-eh_sid=${(await createSession(ctxOf(uid), uid)).token}`;
+    return SELF.fetch(`${ORIGIN}/api/call/decline`, { method: "POST", headers: h, body: JSON.stringify({ callId }) });
+  }
+
+  it("callId อย่างเดียว ไม่มี csrf → 200 ok:true · ผู้โทรได้ decline · ทุกเครื่องได้ call_end declined · คนอื่นปฏิเสธแทนไม่ได้ · ไม่มี session = 401", async () => {
+    const { a, b, room, dev, stub, token } = await setup({ fcm: true });
+    const c = await mkUser();
+    const ca = await connect(a, room);
+    ca.send({ t: "call", action: "invite", callId: "dp1", video: false });
+    await ca.waitFor("call", (m) => m.action === "ringing");
+    await alarmFor(stub, dev, 1);
+    await fcmFor(stub, token, 1);
+
+    // ไม่มี session = 401 · คนอื่น (ไม่ใช่ผู้ถูกเรียก) / ผู้โทรเอง = ok:false ไม่ใช่ 500 · callId ว่าง/ไม่มีจริง = ok:false
+    expect((await appDecline(null, "dp1")).status).toBe(401);
+    for (const [u, id] of [[c, "dp1"], [a, "dp1"], [b, ""], [b, "nope"], [b, 42]] as const) {
+      const r = await appDecline(u, id);
+      expect(r.status).toBe(200);
+      expect(await r.json()).toEqual({ ok: false });
+    }
+    expect(ca.msgs.some((m) => m.t === "call" && (m as { action?: string }).action === "decline")).toBe(false);
+
+    // ผู้ถูกเรียกกดปฏิเสธในแอป → ok:true
+    const r = await appDecline(b, "dp1");
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true });
+    await ca.waitFor("call", (x) => x.action === "decline");
+    await alarmFor(stub, dev, 2);
+    await fcmFor(stub, token, 2);
+    expect((await got(dev)).at(-1)).toMatchObject({ kind: "call_end", tag: "call-dp1" });
+    expect(fcmOf(token).at(-1)!.message.data).toMatchObject({ t: "call_end", callId: "dp1", reason: "declined" });
+    // กดซ้ำหลังจบ = ok:false (call_invites ถูกลบแล้ว)
+    expect(await (await appDecline(b, "dp1")).json()).toEqual({ ok: false });
+    ca.ws.close();
+  });
+
+  it("Origin อื่น (ไม่ใช่ shell) + ไม่มี csrf = ถูกปฏิเสธ · route เดิม /api/calls/decline ยังต้องมี room + csrf", async () => {
+    const { b } = await setup({ fcm: true });
+    const s = await createSession(ctxOf(b), b);
+    const evil = await SELF.fetch(`${ORIGIN}/api/call/decline`, { method: "POST", headers: { Origin: "https://evil.example", Cookie: `__Host-eh_sid=${s.token}`, "content-type": "application/json" }, body: JSON.stringify({ callId: "x" }) });
+    expect(evil.status).toBe(403);
+    const old = await SELF.fetch(`${ORIGIN}/api/calls/decline`, { method: "POST", headers: { Origin: SHELL, Cookie: `__Host-eh_sid=${s.token}`, "content-type": "application/json" }, body: JSON.stringify({ room: "dm:x", callId: "x" }) });
+    expect(old.status).toBe(403); // ไม่อยู่ใน SHELL_CORS = ต้องมี x-csrf-token เหมือนเดิม
+  });
+
+  it("callId ของสายทดสอบ = จบสายทดสอบแบบ declined (call_end declined ทุกเครื่อง)", async () => {
+    const { b, token } = await setup({ fcm: true });
+    const E = { ...env, ...VK, FCM_SERVICE_ACCOUNT: SA.json } as Env;
+    const hub = track(env.USER_HUB.get(env.USER_HUB.idFromName(b)));
+    await runInDurableObject(hub, (inst) => {
+      const x = inst as unknown as { env: Env };
+      x.env = { ...x.env, ...VK, FCM_SERVICE_ACCOUNT: SA.json };
+    });
+    const s1 = await TestCall.startTestCall(makeCtx(E, b));
+    await runInDurableObject(hub, (_i, state) => state.storage.sql.exec("UPDATE test_calls SET ring_at = ? WHERE id = ?", Date.now(), s1.id));
+    await runDurableObjectAlarm(hub);
+    expect(fcmOf(token).at(-1)!.message.data).toMatchObject({ t: "call", test: "true", callId: s1.id });
+    const r = await appDecline(b, s1.id);
+    expect(await r.json()).toEqual({ ok: true });
+    expect(await TestCall.testCallStatus(makeCtx(E, b), s1.id)).toMatchObject({ state: "ended", ended: "declined" });
+    expect(fcmOf(token).at(-1)!.message.data).toMatchObject({ t: "call_end", callId: s1.id, reason: "declined", test: "true" });
+  });
+});
+
 // #call-fcm-reserved-key: ไฟล์นี้ส่ง FCM ครบทุกแบบ (ตรวจ key สงวนใน afterEach ทุกเทสต์) — ยืนยันว่าครอบคลุมจริง (อยู่ท้ายไฟล์)
 describe("#call-fcm-reserved-key: ครอบคลุม FCM ทุกแบบ", () => {
   it("ข้อความ · สาย · call_end · สายทดสอบ ถูกส่ง (และตรวจ key สงวนแล้ว) ในไฟล์นี้", () => {
