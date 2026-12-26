@@ -2,6 +2,7 @@
 # smoke production (ใช้ทั้งหลัง deploy และหลัง rollback) · เขียนผลลง $GITHUB_STEP_SUMMARY ถ้ามี
 # แดง (exit ≠ 0) เมื่อ: ล็อกอินทดสอบไม่ใช่ 404 · ข้อความเสียงไม่ผ่าน (เหมือนเดิม) · หน้า /chat/* 4xx/5xx = ⚠️ ในสรุป (ไม่แดง เหมือนเดิม)
 #   · HSTS/X-Frame-Options หาย (#smoke-hsts) — หลัง rollback (SMOKE_MODE=rollback) หมวดนี้เตือนอย่างเดียว (รุ่นก่อน #177 ไม่มี header)
+#   · /chat/home ที่มี cookie หมดอายุ (ปลอม) ไม่ใช่ 200 + meta เด้งไป login (#smoke-expired-cookie) — หลัง rollback เตือนอย่างเดียว
 #   · /chat/home ไม่มี cookie ไม่ใช่ 307 ไป login (#login-307-guard) — หลัง rollback เตือนอย่างเดียว (รุ่นก่อน #180 ตอบ 200)
 #   · http:// ไม่เด้งไป https (#smoke-http) — แดงทั้งหลัง deploy และหลัง rollback (การเด้งอยู่ที่ Cloudflare ไม่ขึ้นกับรุ่นโค้ด)
 # APP_BASE = โดเมนแอป (route /chat* เดียวกัน) · ค่าเริ่ม https://app.aaiixz.com
@@ -36,6 +37,27 @@ for p in /chat/account/delete /chat/privacy /chat/terms; do
   if [ "$r" = 200 ]; then say "- $p → 200 ✅"; play=$((play + 1)); else say "- $p → $r ❌ ต้องเป็น 200"; fail=1; fi
 done
 echo "DS_PLAY=$play/3" >> "${GITHUB_ENV:-/dev/null}" # #deploy-summary-api
+
+# #smoke-expired-cookie (แผน v48): คนที่ session หมดแต่ cookie ยังอยู่ → /chat/home ต้องตอบ 200 + แท็ก <meta id="__next-page-redirect" … url=/chat/login…>
+# (แท็กนี้คือสิ่งที่ sw.js ใช้ล้าง cache ผู้ใช้ · #sw-expired-wipe) · cookie ปลอมค่าคงที่ ไม่ใช่ session จริง/secret · ไม่ตาม redirect
+# ไม่พิมพ์เนื้อหน้า (บอกแค่สถานะ/มีแท็กไหม/ปลายทาง path) · หลัง rollback (SMOKE_MODE=rollback) เตือนอย่างเดียว
+FAKE_SID="smoke-expired-cookie-fake-not-a-session"
+say "### cookie หมดอายุ → หน้าเด้งไป login ที่ SW จับได้ (#smoke-expired-cookie)$([ "${SMOKE_MODE:-}" = rollback ] && echo " · หลัง rollback = เตือนอย่างเดียว")"
+xc_hdr=$(mktemp); xc_body=$(mktemp)
+xc_code=$(curl -s -o "$xc_body" -D "$xc_hdr" -w "%{http_code}" --max-time 20 -H "Cookie: __Host-eh_sid=$FAKE_SID" "$BASE/chat/home" || true)
+case "$xc_code" in ""|000) xc_code=ERR;; esac
+xc_tag=$(grep -o '<meta[^>]*[[:space:]]id="__next-page-redirect"[^>]*>' "$xc_body" | head -1)
+xc_to=$(printf '%s' "$xc_tag" | sed -n 's/.*content="[^"]*url=\([^"?]*\).*/\1/p')
+xc_loc=$(tr -d '\r' < "$xc_hdr" | grep -i '^location:' | head -1 | cut -d: -f2- | sed 's/^ *//; s/?.*//')
+rm -f "$xc_hdr" "$xc_body"
+if [ "$xc_code" = 200 ] && [ "$xc_to" = /chat/login ]; then say "- $BASE/chat/home (cookie ปลอม) → 200 + meta ไป /chat/login ✅"
+else
+  if [ "$xc_code" = 200 ] && [ -z "$xc_tag" ]; then xc_why="200 แต่ไม่มีแท็ก meta id=\"__next-page-redirect\" (SW จะไม่ล้าง cache)"
+  elif [ "$xc_code" = 200 ]; then xc_why="200 + meta แต่ปลายทาง '${xc_to:-อ่านไม่ได้}' ไม่ใช่ /chat/login"
+  else xc_why="สถานะ ${xc_code:-ERR}${xc_loc:+ location $xc_loc}"; fi
+  say "- $BASE/chat/home (cookie ปลอม) → ❌ $xc_why · ต้องเป็น 200 + meta ไป /chat/login"
+  if [ "${SMOKE_MODE:-}" = rollback ]; then say "- ⚠️ หลัง rollback: เตือนอย่างเดียว ไม่แดง"; else fail=1; fi
+fi
 
 # #login-307-guard (#180): /chat/home ไม่มี cookie = 307 ไป /chat/login?next=%2Fhome ก่อน stream · ไม่ตาม redirect
 # หลัง rollback (SMOKE_MODE=rollback) เตือนอย่างเดียว (รุ่นก่อน #180 ตอบ 200 + meta เด้ง)
