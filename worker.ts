@@ -52,6 +52,25 @@ function keepAppMode(req: Request, res: Response): Response {
   return out;
 }
 
+/**
+ * #login-307 (แผน v47): หน้าที่มี loading.tsx + requirePage — ไม่มี cookie session เลย → 307 ไป /login ก่อนเริ่ม stream
+ * (เดิม loading.tsx stream ไปก่อน → 200 + meta refresh/NEXT_REDIRECT = เห็นหน้าโหลดแวบ และ SW ไม่รู้ว่า session หมด)
+ * ทำที่ worker (ไม่ใช่ middleware ของ Next): ไม่มี middleware อยู่เดิม · worker มี stripBase/keepAppMode/withBaseHeaders อยู่แล้ว
+ * · ไม่ต้องบูท Next ทั้งก้อนเพื่อตอบ redirect · ไม่เพิ่มงานให้ทุกคำขอของ Next
+ * ดูแค่ "มี cookie ไหม" — ห้ามใช้อนุญาตใคร · มี cookie (จริง/ปลอม/หมดอายุ) = ส่งต่อให้ requirePage() ตรวจจริงเหมือนเดิม
+ * ข้าม: POST ฯลฯ · คำขอ RSC/prefetch ของ router (Next จัดการ redirect ใน payload เอง)
+ */
+const LOGIN_GATED = /^\/(home|games|servers|friends(\/[^/]+)?|settings(\/[^/]+)?|c\/[^/]+)\/?$/;
+function loginGate(req: Request, url: URL): Response | null {
+  if (req.method !== "GET" && req.method !== "HEAD") return null;
+  if (req.headers.has("RSC") || req.headers.has("Next-Router-Prefetch") || url.searchParams.has("_rsc")) return null;
+  const p = stripBase(url.pathname);
+  if (p === url.pathname || !LOGIN_GATED.test(p)) return null;
+  if (/(?:^|;\s*)__Host-eh_sid=[^;]+/.test(req.headers.get("cookie") ?? "")) return null;
+  // next = เส้นทางใต้ /chat + query เดิม (เช่น ?answer= ของสายเข้า) · login ตรวจด้วย safeNext() เหมือนเดิม
+  return new Response(null, { status: 307, headers: { Location: `${BASE_PATH}/login?next=${encodeURIComponent(p + url.search)}`, "Cache-Control": "no-store" } });
+}
+
 export default {
   async fetch(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
     const t0 = performance.now();
@@ -85,6 +104,8 @@ export default {
       const q = langFromQuery(new URL(request.url));
       if (q) return withBaseHeaders(new Response(null, { status: 302, headers: { Location: q.clean, "Set-Cookie": langCookie(q.locale, url0.origin === shellOrigin(env)), "Cache-Control": "no-store" } }));
     }
+    const gate = loginGate(request, url0);
+    if (gate) return withBaseHeaders(keepAppMode(request, gate)); // ?app=superapp → /login?…&app=superapp (SSO ของ shell เหมือนเดิม)
     const api = await handleApi(apiReq, env);
     const res = api ?? withSecurity(keepAppMode(request, await nextHandler.fetch(request, env, ctx)), env, request, "page");
     if (res.status === 101 || res.webSocket) return res;
