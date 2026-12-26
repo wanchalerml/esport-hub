@@ -226,8 +226,9 @@ export interface PushJob {
 }
 export type PushStats = { web: number; fcm: number; ok: number; /** #fcm-send-error-visible: รหัสผลที่ไม่ ok → จำนวนเครื่อง (รหัสอย่างเดียว) */ errors?: Record<string, number> };
 /** นับรหัสข้อผิดพลาดของ FCM + log เฉพาะรหัส (ไม่มี token/ข้อความเต็ม/access token) */
-function noteFcmError(stats: PushStats | undefined, code: string, n = 1) {
-  console.log(`[fcm] send_error ${code} x${n}`);
+function noteFcmError(stats: PushStats | undefined, code: string, n = 1, detail?: string) {
+  // detail = ชื่อ field/key ที่ Google ชี้ (ผ่าน safeFcmDetail แล้ว) · log เท่านั้น ไม่เก็บใน stats
+  console.log(`[fcm] send_error ${code} x${n}${detail ? ` ${detail}` : ""}`);
   if (stats) {
     const e = (stats.errors ??= {});
     e[code] = (e[code] ?? 0) + n;
@@ -517,7 +518,8 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
         callId: job.call.id,
         room: job.call.room,
         // ชื่อคนโทรเห็นบนจอล็อกเท่ากับ web push (หัวข้อ "สายเข้าจาก ...") · รูปโปรไฟล์ส่งเฉพาะคนที่ไม่ได้ซ่อนข้อความ
-        from: JSON.stringify({ id: job.from?.id ?? "", name: L.caller ?? job.from?.name ?? "", avatar: hide ? null : avatar }),
+        // #call-fcm-reserved-key: ห้ามใช้ key "from" (คำสงวนของ FCM → 400 INVALID_ARGUMENT ทุกสาย) → "caller"
+        caller: JSON.stringify({ id: job.from?.id ?? "", name: L.caller ?? job.from?.name ?? "", avatar: hide ? null : avatar }),
         kind: job.callKind ?? "audio",
         exp: String(job.exp ?? now + FCM_CALL_TTL_S * 1000),
         answer: L.answer ?? "✅",
@@ -542,7 +544,7 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
       });
       if (out.result === "gone") gone.push(r.id);
       else if (out.result === "ok") ok.push(r.id);
-      if (out.result !== "ok") noteFcmError(job.stats, out.code ?? "error");
+      if (out.result !== "ok") noteFcmError(job.stats, out.code ?? "error", 1, out.detail);
     } catch {
       // FCM ล่ม = ข้าม (แต่นับรหัส fetch_failed ให้เห็น)
       noteFcmError(job.stats, "fetch_failed");

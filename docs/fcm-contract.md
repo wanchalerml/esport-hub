@@ -22,12 +22,13 @@
 **สายเข้า** — android `priority HIGH` · `ttl 45s` · `collapse_key call-<callId>` · ส่งครั้งเดียวต่อสาย (แอปดังเองจนถึง `exp`)
 ```json
 { "t": "call", "callId": "c-123", "room": "dm:…", "kind": "audio|video",
-  "from": "{\"id\":\"…\",\"name\":\"Nok\",\"avatar\":\"https://…|null\"}",
+  "caller": "{\"id\":\"…\",\"name\":\"Nok\",\"avatar\":\"https://…|null\"}",
   "url": "https://app.aaiixz.com/chat/c/dm%3A…?answer=c-123", "exp": "1765612345000",
   "title": "สายเข้าจาก Nok", "body": "แตะเพื่อรับสาย", "answer": "รับ", "decline": "ปฏิเสธ", "tag": "call-c-123", "hidden": "0" }
 ```
 - `exp` = เวลาเริ่มดัง + 45 วิ (ms) ตรง RING_TIMEOUT_MS ของ ChatRoom และ MAX_RING_MS ของหน้าแชท (#73)
-- `from` เป็น JSON string · `avatar` = null เมื่อ `hidden = "1"`
+- `caller` เป็น JSON string · `avatar` = null เมื่อ `hidden = "1"`
+- **#call-fcm-reserved-key (26 ธ.ค. 2569)**: เดิมชื่อ `from` = key สงวนของ FCM → Google ตอบ 400 `INVALID_ARGUMENT` ทุกสาย (ปิดแอปแล้วสายไม่ดัง) · เปลี่ยนเป็น `caller` · แอปรุ่นที่ยังอ่าน `from` จะไม่เห็นชื่อคนโทร (ขึ้น "Arena") แต่ยังดัง · แอปควรอ่าน `caller` (#call-caller-key)
 - ปุ่มปฏิเสธ: `POST /chat/api/calls/decline {"room", "callId"}` · รับ: เปิด `url`
 
 **หยุดดัง** — `priority HIGH` · `collapse_key call-<callId>` (แทนสายเข้าที่ยังไม่ถึงเครื่อง)
@@ -41,11 +42,18 @@
 { "t": "message", "room": "dm:…", "mid": "<id ข้อความ>", "badge": "3", "title": "Nok", "body": "สวัสดี", "url": "https://app.aaiixz.com/chat/c/dm%3A…", "tag": "dm:…", "hidden": "0" }
 ```
 
+### key ที่ห้ามใช้ใน data (#call-fcm-reserved-key)
+
+เอกสาร FCM HTTP v1 (`Message.data`): ห้าม `from`, `message_type`, key ที่ขึ้นต้น `google.` / `gcm.notification.` — เซิร์ฟเวอร์กันกว้างกว่า: ขึ้นต้น `google` / `gcm` ทุกแบบ
+- `sendFcmDetailed` เจอ key สงวน = **ไม่ยิง Google** · ผล `RESERVED_KEY` (เห็นใน log `[fcm] send_error RESERVED_KEY x1 key=<ชื่อ>` และสถานะสายล่าสุด `fail-RESERVED_KEY`)
+- เทสต์ `test/call-push.test.ts` ตรวจ data ของ FCM ทุกแบบ (ข้อความ · สาย · call_end · สายทดสอบ) ว่าไม่มี key สงวน · มี = แดงพร้อมชื่อ key
+
 ## ฝั่งเซิร์ฟเวอร์
 
 - secret `FCM_SERVICE_ACCOUNT` = JSON ของ service account (Firebase › Project settings › Service accounts › Generate new private key) ทั้งก้อน — Cloudflare dashboard › Workers › aaiixz-arena › Settings › Variables and Secrets › Add (Secret) · ไม่ตั้ง/ผิดรูป = ข้าม FCM เงียบ ๆ
 - access token: JWT RS256 (WebCrypto) → `oauth2.googleapis.com/token` · cache ใน isolate ~1 ชม.
 - token ตาย (404 `UNREGISTERED` · 400 `INVALID_ARGUMENT` ที่บอกว่า registration token ผิด) = ลบ · error อื่นเก็บไว้
+- 400 `INVALID_ARGUMENT` อื่น (payload ของเราผิด) = log ชื่อ field ที่ Google ชี้ (`fieldViolations[].field`) หรือชื่อ key ที่ข้อความอ้าง เท่านั้น เช่น `[fcm] send_error INVALID_ARGUMENT x1 message.data[0].value` · ไม่มี token / ข้อความเต็มของ Google
 - นับเข้างบ subrequest ต่อรอบเดียวกับ web push (`PUSH_BUDGET` 40)
 
 ## ทดสอบสายเข้า (โทรหาตัวเอง · Kelvin 15:35)
@@ -60,7 +68,7 @@
 | `POST /chat/api/calls/decline {room:"push-test", callId}` | ปฏิเสธสายทดสอบ (ใช้ API เดียวกับสายจริง) |
 
 - รอ 10 วิ (alarm ใน UserHub ของผู้ใช้) แล้วส่งสายทดสอบไป **ทุกเครื่องของผู้ใช้คนนั้นเท่านั้น** (web push + FCM) · ไม่มีช่องระบุผู้รับ = ใช้โทรหาคนอื่นไม่ได้
-- payload เหมือนสายจริง + `test: "true"` (FCM) / `test: true` (web push) · `room = "push-test"` · `from = {"id":"test","name":"ทดสอบสายเข้า" (ตามภาษา),"avatar":null}`
+- payload เหมือนสายจริง + `test: "true"` (FCM) / `test: true` (web push) · `room = "push-test"` · `caller = {"id":"test","name":"ทดสอบสายเข้า" (ตามภาษา),"avatar":null}`
 - `url` = `https://app.aaiixz.com/chat/settings/notifications?testcall=<id>` → กดรับ = หน้าผลทดสอบ (ไม่เปิด WebRTC)
 - ครบ 45 วิไม่รับ = `call_end` reason `timeout` · error: 422 `no_devices` / `calls_off` / `push_disabled`
 
