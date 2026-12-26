@@ -260,6 +260,15 @@ export default async function setup() {
   for (const r of (await api(sw2, "/chat/api/friends", null, "GET")).requests.incoming) await api(sw2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const swDm = `dm:${(await api(sw2, "/chat/api/dms", { user_id: (await api(sw3, "/chat/api/me", null, "GET")).id })).id}`;
   for (const [x, n] of [[sw1, "sw1"], [sw2, "sw2"], [sw3, "sw3"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, sttRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  // #chat-text-size: บัญชีแยก 2 บัญชี (ชื่อไทยมีสระบน/ล่าง + ข้อความไทย/ลาว) — ภาพรายการแชท/ในห้อง/สายเข้า 360px · ไม่ชนเทสอื่น
+  const tz1 = await signup(b, "e2e_tz1", "น้ำผึ้ง ฟ้าใส");
+  const tz2 = await signup(b, "e2e_tz2", "ญาญ่า ปู่ทึ่ง");
+  await api(tz2, "/chat/api/friends/requests", { token: (await api(tz1, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(tz1, "/chat/api/friends", null, "GET")).requests.incoming) await api(tz1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const tzDm = `dm:${(await api(tz1, "/chat/api/dms", { user_id: (await api(tz2, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, t] of [[tz2, "สวัสดีครับ คืนนี้ตี้กันไหม ฟ้าผ่าก็ไม่หยุด 🎮"], [tz1, "ได้เลย ปู่ทึ่งญาญ่า เดี๋ยวเปิดห้องให้ ร่วมด้วยช่วยกัน"], [tz2, "ສະບາຍດີ ມື້ນີ້ຫຼິ້ນເກມບໍ່"], [tz1, "ข้อความยาวเพื่อดูการตัดบรรทัดของสระบนล่าง ฎีกา ฏิมา ปฏิทิน ฤๅษี ผู้ใหญ่ ที่นี่ ".repeat(2)]] as const)
+    await api(x, `/chat/api/rooms/${encodeURIComponent(tzDm)}/messages`, { content: t, nonce: crypto.randomUUID() });
+  for (const [x, n] of [[tz1, "tz1"], [tz2, "tz2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, sttRoom, tzDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }

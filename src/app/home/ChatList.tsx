@@ -179,7 +179,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
         <section className="chatlist">
           {/* แชทแอดมิน AI ปักหมุดบนสุด (#esport-ai-admin) */}
           <L href="/support" className={active === "support" ? "chatrow pinned-ai on" : "chatrow pinned-ai"} data-testid="support-row">
-            <RobotHead size={44} />
+            <RobotHead size={48} />
             <span className="grow">
               <span className="line1">
                 <strong className="title">{u.sup.title} <span className="ai-chip">AI</span></strong>
@@ -217,7 +217,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
                 setSheet(c);
               }}
             >
-              <Avatar name={c.title} />
+              <Avatar name={c.title} size={48} />
               <span className="grow">
                 <span className="line1">
                   <strong className="title">
