@@ -22,6 +22,7 @@ import { vocabFor } from "@/server/services/stt-pairs";
 import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
 import { hasPushDevice } from "@/server/services/presence";
 import { receiptsOn } from "@/server/services/chats";
+import { avatarSql } from "@/server/services/avatar-url";
 import { timeDb } from "@/server/timing";
 import { MAX_FANOUT, notifyUsers, notifyUsersEach, pulseUsers, visibleTabs } from "@/server/hub";
 import { blockedHost, loadSafetyLists, maskProfanity } from "@/server/safety/filter";
@@ -1128,8 +1129,15 @@ export class ChatRoom extends DurableObject<Env> {
         // ช่วงย้าย D1 (อ่านอย่างเดียว) เขียนไม่ได้ = ข้ามแถบสายเข้าหน้าอื่น แต่สาย/push ยังทำงาน
       }
       // สายเข้าวิ่งตรงถึงทุกหน้า/ทุกแท็บของคนรับผ่าน UserHub (#esport-realtime) — คืนจำนวนแท็บที่ "เห็นอยู่"
-      const caller = await this.env.DB.prepare("SELECT coalesce(display_name, username) AS name FROM profiles WHERE id = ?").bind(userId).first<{ name: string | null }>();
-      const hubs = await notifyUsers(this.env, [peer], { t: "call", action: "ring", room: this.room!, callId: msg.callId, from: userId, name: caller?.name ?? null, video, group: false });
+      // #avatar-all-pages: รูปผู้โทรบนจอสายเข้า = avatarSql (letter = null) · บล็อกกันทางใดทางหนึ่ง = ไม่ส่งรูป
+      const caller = await this.env.DB.prepare(
+        `SELECT coalesce(p.display_name, p.username) AS name,
+           CASE WHEN EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?2 AND b.blocked_id = p.id) OR (b.blocker_id = p.id AND b.blocked_id = ?2)) THEN NULL ELSE ${avatarSql("p")} END AS avatar
+         FROM profiles p WHERE p.id = ?1`,
+      )
+        .bind(userId, peer)
+        .first<{ name: string | null; avatar: string | null }>();
+      const hubs = await notifyUsers(this.env, [peer], { t: "call", action: "ring", room: this.room!, callId: msg.callId, from: userId, name: caller?.name ?? null, avatar: caller?.avatar ?? null, video, group: false });
       // ไม่มีหน้าไหนของคนรับแสดงอยู่ (จอดับ/ปิดแอป/อยู่แอปอื่น) → push สายเข้า (web + FCM)
       // #call-push-always (ac5 Kelvin 20 ธ.ค. 23:51): มีหน้าแชทเปิดอยู่ (เช่น แท็บค้างในคอม) → ยังส่ง FCM ไปทุกเครื่อง Android เสมอ (web push ไม่ส่ง · หน้านั้นเด้งเองแล้ว)
       // รับที่ไหนก่อน = call_end (callId เดิม) ให้เครื่องอื่นหยุดดัง (pushed = true)
