@@ -29,7 +29,9 @@
 - `exp` = เวลาเริ่มดัง + 45 วิ (ms) ตรง RING_TIMEOUT_MS ของ ChatRoom และ MAX_RING_MS ของหน้าแชท (#73)
 - `caller` เป็น JSON string · `avatar` = null เมื่อ `hidden = "1"`
 - **#call-fcm-reserved-key (26 ธ.ค. 2569)**: เดิมชื่อ `from` = key สงวนของ FCM → Google ตอบ 400 `INVALID_ARGUMENT` ทุกสาย (ปิดแอปแล้วสายไม่ดัง) · เปลี่ยนเป็น `caller` · แอปรุ่นที่ยังอ่าน `from` จะไม่เห็นชื่อคนโทร (ขึ้น "Arena") แต่ยังดัง · แอปควรอ่าน `caller` (#call-caller-key)
-- ปุ่มปฏิเสธ: `POST /chat/api/calls/decline {"room", "callId"}` · รับ: เปิด `url`
+- ปุ่มปฏิเสธ มี 2 path (ผลเหมือนกัน: ผู้โทรได้ decline + `call_end` reason `declined` ทุกเครื่อง) · รับ: เปิด `url`
+  - **แอป Android** (#call-decline-path · arena-calls `ChatApi.decline`): `POST /chat/api/call/decline {"callId"}` · cookie session ของ WebView + `Origin` ของ shell + `content-type: application/json` · **ไม่ต้องมี `x-csrf-token`** (`shellWriteOk` · อยู่ใน `SHELL_CORS` เหมือน `/api/push/fcm`) · เซิร์ฟเวอร์หา room จาก `call_invites` ที่ callee = ผู้ใช้คนนั้นเอง · ไม่ใช่สายห้อง = ลองเป็นสายทดสอบ (จบแบบ declined) · ไม่พบ/ไม่ใช่สายของตัวเอง/จบไปแล้ว = `200 {ok:false}` · ไม่มี session = 401
+  - **หน้าเว็บ / service worker**: `POST /chat/api/calls/decline {"room", "callId"}` · same-origin + `x-csrf-token` (ไม่เปลี่ยน)
 
 **หยุดดัง** — `priority HIGH` · `collapse_key call-<callId>` (แทนสายเข้าที่ยังไม่ถึงเครื่อง)
 ```json
@@ -65,7 +67,7 @@
 | `POST /chat/api/push/test-call` | ต้องล็อกอิน · ≤ 3 ครั้ง/10 นาที/ผู้ใช้ (เกิน = 429 `rate_limited`) → `{id, state:"waiting", ring_at, end_at, devices, sent, web, fcm, ended, answered_at, remaining, registered}` |
 | `GET /chat/api/push/test-call?id=<id>` | ผล: `state` waiting → ringing → ended · `devices` = เครื่องที่ส่ง · `sent` = ส่งสำเร็จ · `web`/`fcm` แยกช่องทาง · `ended` answered/declined/timeout |
 | `POST /chat/api/push/test-call/answer {id}` | หน้าผลเรียกเมื่อกดรับ → call_end answered ทุกเครื่อง |
-| `POST /chat/api/calls/decline {room:"push-test", callId}` | ปฏิเสธสายทดสอบ (ใช้ API เดียวกับสายจริง) |
+| `POST /chat/api/calls/decline {room:"push-test", callId}` · แอป: `POST /chat/api/call/decline {callId}` | ปฏิเสธสายทดสอบ (ใช้ API เดียวกับสายจริง) |
 
 - รอ 10 วิ (alarm ใน UserHub ของผู้ใช้) แล้วส่งสายทดสอบไป **ทุกเครื่องของผู้ใช้คนนั้นเท่านั้น** (web push + FCM) · ไม่มีช่องระบุผู้รับ = ใช้โทรหาคนอื่นไม่ได้
 - payload เหมือนสายจริง + `test: "true"` (FCM) / `test: true` (web push) · `room = "push-test"` · `caller = {"id":"test","name":"ทดสอบสายเข้า" (ตามภาษา),"avatar":null}`

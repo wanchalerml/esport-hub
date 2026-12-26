@@ -366,6 +366,19 @@ on("POST", "/api/calls/decline", async (st, req, _p, env) => {
   const a = await requireRoom(st.ctx, String(b.room ?? ""));
   return json({ ok: await viaDo(stub(env, a.room).declineCall(a.room, uid, String(b.callId ?? "").slice(0, 64))) });
 });
+// #call-decline-path: แอป Android (APK ≤ 1.0.67 · arena-calls ChatApi.decline) ยิง POST /chat/api/call/decline {callId}
+// จาก shell (Origin app.aaiixz.com · ไม่มี x-csrf-token → shellWriteOk) · หา room จาก call_invites ของตัวเอง แล้ว declineCall เดิม
+// ไม่ใช่สายห้อง = ลองเป็นสายทดสอบ · ไม่พบ/ไม่ใช่ของตัวเอง = ok:false (ไม่ใช่ 500)
+on("POST", "/api/call/decline", async (st, req, _p, env) => {
+  const uid = requireUser(st.ctx);
+  const callId = String((await body<{ callId?: unknown }>(req)).callId ?? "").slice(0, 64);
+  if (!callId) return json({ ok: false });
+  const room = await Presence.myInviteRoom(st.ctx, callId);
+  if (!room) return json({ ok: !!(await TestCall.endTestCall(st.ctx, callId, "declined").catch(() => null)) });
+  const a = await requireRoom(st.ctx, room).catch(() => null);
+  if (!a) return json({ ok: false });
+  return json({ ok: await viaDo(stub(env, a.room).declineCall(a.room, uid, callId)).catch(() => false) });
+});
 // สายเข้าจากหน้าอื่นในแอป (#esport-call-offline) — เฉพาะสายที่โทรหาตัวเอง
 on("GET", "/api/calls/incoming", async (st) => json({ calls: await Presence.incomingCalls(st.ctx) }));
 on("GET", "/api/calls/config", async (st) => json(await Calls.getCallConfig(st.ctx)));

@@ -33,6 +33,17 @@ export async function incomingCalls(ctx: Ctx) {
   );
 }
 
+/**
+ * #call-decline-path: ห้องของสายที่โทรหา "ตัวเอง" จาก callId (แอป Android ส่งมาแค่ callId)
+ * เฉพาะแถวที่ callee = ผู้ใช้คนนี้ · ไม่พบ = null (ไม่ใช่สายของเรา / จบไปแล้ว / สายทดสอบ)
+ */
+export async function myInviteRoom(ctx: Ctx, callId: string): Promise<string | null> {
+  const uid = requireUser(ctx);
+  if (!callId) return null;
+  const r = await first<{ room: string }>(ctx.db, "SELECT room FROM call_invites WHERE callee_id = ? AND call_id = ? LIMIT 1", uid, callId);
+  return r?.room ?? null;
+}
+
 /** มีอุปกรณ์รับ push ไหม (บอกฝั่งโทรว่า "ส่งแจ้งเตือนแล้ว" หรือ "ยังไม่เปิดแจ้งเตือน") */
 export async function hasPushDevice(db: D1Database, uid: string, ways: { web: boolean; fcm: boolean } = { web: true, fcm: false }): Promise<boolean> {
   // #call-push-fcm: แอป Android ลงทะเบียน token FCM แทน subscription web push
