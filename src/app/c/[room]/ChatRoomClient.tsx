@@ -195,6 +195,10 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   // #call-bg-keep: กำลังโทร (กดโทร/สายเข้า → วาง) หรืออยู่ในห้องเสียง = ห้ามปิด socket เพราะอยู่พื้นหลัง
   const callBusy = useRef(false);
   const voiceBusy = useRef(false);
+  // #call-bg-keep-fix1: กดวาง/ปฏิเสธตอน socket หลุด = เก็บไว้ ส่งทันทีที่ต่อใหม่ได้ (อีกฝั่งไม่ต้องรอ 30 วิ) ·
+  // ออกจากหน้าไปแล้ว = หายไปกับหน้า → server จบเองเมื่อครบช่วงรอ
+  const endQueue = useRef<unknown[]>([]);
+  const inCall = () => callBusy.current || voiceBusy.current || endQueue.current.length > 0;
   const busyChanged = useRef<() => void>(() => {});
   const setCallBusy = useCallback((v: boolean) => {
     callBusy.current = v;
@@ -326,7 +330,9 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   }, [pending, me, info.room]);
 
   const sendWs = (m: unknown) => {
-    if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify(m));
+    if (ws.current?.readyState === WebSocket.OPEN) return ws.current.send(JSON.stringify(m));
+    const c = m as { t?: string; action?: string };
+    if (c.t === "call" && (c.action === "hangup" || c.action === "decline")) endQueue.current.push(m);
   };
   const markRead = useCallback(() => {
     if (document.visibilityState !== "visible" || Date.now() - lastRead.current < READ_EVERY_MS) return;
@@ -338,6 +344,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     let stop = false;
     let retry: ReturnType<typeof setTimeout>;
     let delay = 1000;
+    let callDelay = 300;
     // heartbeat + แอปพักหลัง (#esport-call-offline): ping ทุก 25 วิ (server ตอบเองไม่ปลุก DO) ·
     // ซ่อนแอปเกิน 60 วิ = ปิด socket (ไม่นับออนไลน์ สายเข้าไปทาง push) · กลับมา = ต่อใหม่ทันที
     let pinger: ReturnType<typeof setInterval> | undefined;
@@ -352,6 +359,12 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       s.onopen = () => {
         setStatus("");
         delay = 1000;
+        callDelay = 300;
+        // คำสั่งวางที่ค้างตอนหลุด → ส่งก่อนอย่างอื่น แล้วนับเวลาปิดตอนอยู่พื้นหลังใหม่
+        if (endQueue.current.length) {
+          for (const m of endQueue.current.splice(0)) s.send(JSON.stringify(m));
+          busyChanged.current();
+        }
         clearInterval(pinger);
         pinger = setInterval(() => {
           if (s.readyState === WebSocket.OPEN) s.send(JSON.stringify({ t: "ping" }));
@@ -365,9 +378,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         if (stop || asleep || ws.current !== s) return;
         if (e.code === 4003) return setStatus("access revoked");
         setStatus("reconnecting…");
-        // #call-bg-keep: หลุดระหว่างสาย = ต่อใหม่ทันทีแม้อยู่พื้นหลัง (server รอ 30 วิ) · นอกสาย = ถอยเวลาเหมือนเดิม
-        if (callBusy.current || voiceBusy.current) {
-          retry = setTimeout(open, 300);
+        // #call-bg-keep: หลุดระหว่างสาย (หรือมีคำสั่งวางค้าง) = ต่อใหม่เร็วแม้อยู่พื้นหลัง (server รอ 30 วิ) 300 ms → ถอยถึง 2 วิ ·
+        // นอกสาย = ถอยเวลาเหมือนเดิม
+        if (inCall()) {
+          retry = setTimeout(open, callDelay);
+          callDelay = Math.min(callDelay * 2, 2000);
           return;
         }
         retry = setTimeout(open, delay);
@@ -427,9 +442,9 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     // อยู่พื้นหลังครบเวลา = ปิด socket · กำลังโทร/อยู่ห้องเสียง = ไม่ปิด (#call-bg-keep) · สายจบขณะยังอยู่พื้นหลัง = เริ่มนับใหม่
     const armSleep = () => {
       clearTimeout(sleepTimer);
-      if (document.visibilityState !== "hidden" || callBusy.current || voiceBusy.current) return;
+      if (document.visibilityState !== "hidden" || inCall()) return;
       sleepTimer = setTimeout(() => {
-        if (callBusy.current || voiceBusy.current) return;
+        if (inCall()) return;
         asleep = true;
         clearInterval(pinger);
         ws.current?.close(1000, "background");
