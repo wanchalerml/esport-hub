@@ -40,7 +40,7 @@ const metadata: Metadata = {
     ],
     apple: { url: iconUrl("/chat/icons/apple-touch-icon.png"), sizes: "180x180" },
   },
-  // รูปตอนแชร์ลิงก์ (#arena-logo-v3-chat): โลโก้ v3 บนพื้น navy 1200×630 · ทุกไอคอนต่อ ?v= (เปลี่ยนโลโก้ = URL ใหม่)
+  // รูปตอนแชร์ลิงก์ (#chat-logo): Social/aaiixz-og 1200×630 ของชุดแบรนด์ · ทุกไอคอนต่อ ?v= (เปลี่ยนโลโก้ = URL ใหม่)
   openGraph: { title: APP_NAME, siteName: APP_NAME, images: [{ url: iconUrl("/chat/icons/og.png"), width: 1200, height: 630, alt: APP_NAME }] },
   twitter: { card: "summary_large_image", images: [iconUrl("/chat/icons/og.png")] },
   // ยังเป็นช่วงทดสอบ: ไม่ให้ search engine เก็บ

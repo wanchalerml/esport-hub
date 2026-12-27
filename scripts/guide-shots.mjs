@@ -29,15 +29,19 @@ async function signup(b, who, name) {
   await p.fill("input[type=email]", `${who}@example.com`);
   await p.click("form button.btn-primary");
   await p.goto(await p.locator('a[href*="/api/auth/email/verify"]').getAttribute("href"));
-  await p.fill("input[name=birth_date]", "1998-04-10");
+  // #arena-no-age-step-ก: ฟอร์มไม่มีวันเกิด/ช่องติ๊กแล้ว (บรรทัดยืนยันอายุใต้ปุ่ม) — เหมือน e2e/global-setup.ts
+  await p.waitForSelector("input[name=username]");
   await p.fill("input[name=username]", who);
   const dn = p.locator("input[name=display_name]");
   if (await dn.count()) await dn.fill(name);
-  await p.check("input[name=accept_legal]");
   await p.click("form button.btn-primary");
   await p.waitForURL("**/home");
+  // บัญชีสมมติเป็นผู้ใหญ่ (DM/กลุ่ม/ค้นหา) → วันเกิดผ่าน API เดิม (ไม่มีวันเกิด = ผู้เยาว์ ทำกลุ่มกับคนแปลกหน้าไม่ได้)
+  await api(p, "/api/me/onboarding", { birth_date: "1998-04-10", country_zone: "th", username: who });
   return { ctx, p };
 }
+// basePath (/chat): GUIDE_BASE=http://localhost:8787/chat → API อยู่ใต้ /chat/api เดียวกัน
+const API_PREFIX = new URL(BASE).pathname.replace(/\/$/, "");
 const api = (p, path, body, method = "POST") =>
   p.evaluate(
     async ([path, body, method]) => {
@@ -45,11 +49,15 @@ const api = (p, path, body, method = "POST") =>
       const r = await fetch(path, { method, headers: { "Content-Type": "application/json", "x-csrf-token": m ? decodeURIComponent(m[1]) : "" }, body: body ? JSON.stringify(body) : undefined });
       return r.json();
     },
-    [path, body, method],
+    [API_PREFIX + path, body, method],
   );
 async function say(p, room, text) {
   await p.goto(`${BASE}/c/${encodeURIComponent(room)}`);
-  await p.waitForSelector(".composer textarea");
+  await p.waitForSelector(".composer textarea").catch(async (e) => {
+    await p.screenshot({ path: process.env.DBG_SHOT ?? "/dev/null" });
+    console.log("DBG-URL", p.url());
+    throw e;
+  });
   await p.fill(".composer textarea", text);
   await p.keyboard.press("Enter");
   await p.waitForSelector(`.bubble:has-text("${text}")`);
@@ -68,7 +76,10 @@ async function assistantShots(p, L) {
   await p.goto(`${BASE}/home?guide=${L}`);
   await shot(p, L, "assistant-1", "[data-testid=support-row]");
   await p.goto(`${BASE}/support?guide=${L}`);
-  await p.waitForSelector("[data-testid=attach-toggle]");
+  // #ai-composer-same: ห้อง AI ใช้ช่องพิมพ์เดียวกับแชท (ไม่มี attach-toggle) · แจ้งเตือนครั้งแรก = กดรับทราบ
+  const notice = p.locator('[data-testid="support-notice"] button.btn-primary');
+  if (await notice.count()) await notice.click();
+  await p.waitForSelector(".composer textarea");
   await shot(p, L, "assistant-2", ".composer form");
   await shot(p, L, "assistant-3", "[data-testid=asst-call]");
 }
@@ -147,7 +158,7 @@ open(sys.argv[2],"wb").write(b.getvalue())
     }
     // สมัคร / ล็อกอิน
     await anon.goto(`${BASE}/login`);
-    await shot(anon, L, "login-1", 'a[href^="/api/auth/google/start"]');
+    await shot(anon, L, "login-1", 'a[href*="/api/auth/google/start"]');
     await anon.fill("input[type=email]", "you@example.com");
     await shot(anon, L, "login-2", "form button.btn-primary");
     // ติดตั้งแอป
@@ -179,7 +190,7 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await shot(p, L, "chat-2", ".stk-grid");
     // กลุ่ม
     await p.goto(`${BASE}/new`);
-    await shot(p, L, "group-1", 'a[href="/new/group"]');
+    await shot(p, L, "group-1", 'a[href$="/new/group"]');
     await p.goto(`${BASE}/new/group`);
     await p.fill('input[maxlength="60"]', "Squad");
     for (const box of (await p.locator("input[type=checkbox]").all()).slice(0, 2)) await box.check();
@@ -196,7 +207,7 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await shot(p, L, "calls-2", '.chat header button:has(svg[data-icon=volume-2])');
     // เกม
     await p.goto(`${BASE}/games`);
-    await shot(p, L, "games-1", 'nav.tabbar a[href="/games"]');
+    await shot(p, L, "games-1", 'nav.tabbar a[href$="/games"]');
     await p.goto(`${BASE}/g/valorant`);
     await shot(p, L, "games-2", "[data-guide=lfg]");
     // ภาษา/โซน

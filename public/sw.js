@@ -17,7 +17,7 @@ const SHARE_MAX_BYTES = 25 * 1024 * 1024;
 // #arena-chat-same-origin: แชททั้งแอปอยู่ใต้ /chat (arena.aaiixz.com/chat/* · app.aaiixz.com/chat/*)
 const B = "/chat";
 // hash ไอคอน (scripts/make-icons.py เขียนให้) → ลิงก์ไอคอนแจ้งเตือนใหม่ทุกครั้งที่เปลี่ยนโลโก้
-const ICON_V = "530dcb3f";
+const ICON_V = "f503d634";
 const TAB_PATHS = ["/home", "/friends", "/servers", "/games", "/settings"].map((p) => B + p);
 const OFFLINE_HTML =
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
