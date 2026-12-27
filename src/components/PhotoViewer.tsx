@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "./Icon";
 import { useZoomPan } from "./useZoomPan";
 import { useBackLayer } from "@/lib/use-back-layer";
+import { onIncomingCall } from "@/lib/back-layers";
 
 export type PhotoLabels = {
   title: string;
@@ -48,9 +49,12 @@ export function PhotoViewer({
     const onKey = (e: KeyboardEvent) =>
       e.key === "Escape" && (e.stopPropagation(), closeRef.current());
     window.addEventListener("keydown", onKey, true);
+    // สายเข้า = ปิดรูปทันที ให้จอรับสายอยู่บนสุด (#photo-viewer-fix1)
+    const offRing = onIncomingCall(() => closeRef.current());
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      offRing();
       window.removeEventListener("keydown", onKey, true);
       document.body.style.overflow = prev;
     };

@@ -202,6 +202,15 @@ export default async function setup() {
     photoRooms[br] = `channel:${(await api(x, `/chat/api/servers/${s.id}/channels`, null, "GET"))[0].id}`;
     await x.context().storageState({ path: `${STATE}/pv-${br}.json` });
   }
+  // #photo-viewer-fix1: สายเข้าตอนเปิดรูปอยู่ — คู่โทรแยก (pc1 โทร → pc2 ดูรูป) ไม่ชนคู่โทรอื่น · pc2 มีห้องของตัวเองไว้ส่งรูป
+  const pc1 = await signup(b, "e2e_pc1", "Caller PC");
+  const pc2 = await signup(b, "e2e_pc2", "Viewer PC");
+  await api(pc1, "/chat/api/friends/requests", { token: (await api(pc2, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(pc2, "/chat/api/friends", null, "GET")).requests.incoming) await api(pc2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const pcDm = `dm:${(await api(pc1, "/chat/api/dms", { user_id: (await api(pc2, "/chat/api/me", null, "GET")).id })).id}`;
+  const pcSrv = await api(pc2, "/chat/api/servers", { name: "PC photos", country_zone: "la", is_discoverable: false });
+  const pcChannel = `channel:${(await api(pc2, `/chat/api/servers/${pcSrv.id}/channels`, null, "GET"))[0].id}`;
+  for (const [x, n] of [[pc1, "pc1"], [pc2, "pc2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // #stt-correct: บัญชีแยก (ห้องของตัวเอง) — แก้คำถอดเสียง/ยินยอมเก็บคู่ ไม่ชนห้องเสียงของ nok/ton
   const stc = await signup(b, "e2e_stc", "STC");
   const stcSrv = await api(stc, "/chat/api/servers", { name: "STC", country_zone: "la", is_discoverable: false });
@@ -277,6 +286,6 @@ export default async function setup() {
   for (const [x, t] of [[tz2, "สวัสดีครับ คืนนี้ตี้กันไหม ฟ้าผ่าก็ไม่หยุด 🎮"], [tz1, "ได้เลย ปู่ทึ่งญาญ่า เดี๋ยวเปิดห้องให้ ร่วมด้วยช่วยกัน"], [tz2, "ສະບາຍດີ ມື້ນີ້ຫຼິ້ນເກມບໍ່"], [tz1, "ข้อความยาวเพื่อดูการตัดบรรทัดของสระบนล่าง ฎีกา ฏิมา ปฏิทิน ฤๅษี ผู้ใหญ่ ที่นี่ ".repeat(2)]] as const)
     await api(x, `/chat/api/rooms/${encodeURIComponent(tzDm)}/messages`, { content: t, nonce: crypto.randomUUID() });
   for (const [x, n] of [[tz1, "tz1"], [tz2, "tz2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, aiComposerRoom, sttRoom, tzDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }
