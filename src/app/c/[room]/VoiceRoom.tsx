@@ -19,6 +19,8 @@ import { attachOutput, registerMic, startOutput } from "@/lib/audio-output";
 import { VIDEO_ICON } from "@/lib/icon-style";
 import { errorCode, reportClientError } from "@/lib/client-errors";
 import { nativeCallState, onNativeHangup } from "@/lib/native-call";
+import { useCallBackGuard } from "@/lib/use-call-back-guard";
+import { markInCall } from "@/lib/back-layers";
 
 const STATS_EVERY_MS = 5 * 60_000;
 
@@ -35,9 +37,10 @@ interface Props {
   onBusy?: (busy: boolean) => void;
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function post<T>(path: string, body: unknown, keepalive = false): Promise<T> {
   const res = await fetch(`/chat/api/calls/voice/${path}`, {
     method: "POST",
+    keepalive,
     headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
     body: JSON.stringify(body),
   });
@@ -59,6 +62,8 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin, onBusy }
     onBusy?.(joined);
   }, [joined, onBusy]);
   useEffect(() => () => onBusy?.(false), [onBusy]);
+  // #photo-viewer ข้อ 2: อยู่ในห้องเสียง = ปุ่มย้อนกลับของแอปพับไปพื้นหลัง ไม่ออกจากสาย
+  useEffect(() => (joined ? markInCall() : undefined), [joined]);
   const autoDone = useRef(false);
   const [state, setState] = useState<VoiceState | null>(null);
   const [tiles, setTiles] = useState<Tile[]>([]);
@@ -287,6 +292,20 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin, onBusy }
   }, []);
   // แอปกดวางจากแจ้งเตือน = ออกจากห้องเสียง
   useEffect(() => onNativeHangup(() => void leave(true)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // #call-bg-keep-fix2: ปิดหน้า (ไม่ใช่ bfcache) = ออกจากห้องทันที (keepalive ส่งได้แม้หน้ากำลังปิด) · ไม่ต้องรอช่วงรอ 30 วิ
+  useEffect(() => {
+    const hide = (e: PageTransitionEvent) => {
+      if (!e.persisted && session.current) void post("leave", { room }, true).catch(() => {});
+    };
+    window.addEventListener("pagehide", hide);
+    return () => window.removeEventListener("pagehide", hide);
+  }, [room]);
+  // กดย้อนกลับระหว่างอยู่ในห้องเสียง = อยู่หน้าเดิม + ข้อความสั้น
+  const [backNote, setBackNote] = useState(false);
+  useCallBackGuard(joined, () => {
+    setBackNote(true);
+    setTimeout(() => setBackNote(false), 3000);
+  });
 
   async function toggleCam() {
     setErr(null);
@@ -420,6 +439,11 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin, onBusy }
           </>
         )}
       </div>
+      {backNote && (
+        <p className="help" data-testid="voice-back-note" role="status" style={{ margin: "6px 0 0" }}>
+          {u.callBackBlocked}
+        </p>
+      )}
       {err && <p className="err" style={{ margin: "6px 0 0" }}>{err}</p>}
     </section>
   );

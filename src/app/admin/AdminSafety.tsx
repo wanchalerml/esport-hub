@@ -4,6 +4,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import type { ClientErrorDay } from "@/server/services/client-errors";
+import { PhotoThumb } from "@/components/PhotoViewer";
 
 interface Props {
   u: UI;
@@ -54,9 +55,7 @@ export function AdminSafety({ u, feedback, errors, clientErrors, lists, codes, w
               {!!f.images && (
                 <span className="feedback-images" aria-label={u.reportProblem.adminImages}>
                   {Array.from({ length: f.images }, (_, i) => (
-                    <a key={i} href={`/chat/api/admin/feedback/${f.id}/images/${i + 1}`} target="_blank" rel="noopener noreferrer">
-                      <img src={`/chat/api/admin/feedback/${f.id}/images/${i + 1}`} alt={`${u.reportProblem.adminImages} ${i + 1}`} loading="lazy" />
-                    </a>
+                    <PhotoThumb key={i} src={`/chat/api/admin/feedback/${f.id}/images/${i + 1}`} alt={`${u.reportProblem.adminImages} ${i + 1}`} labels={u.photoView} />
                   ))}
                 </span>
               )}

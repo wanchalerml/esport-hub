@@ -21,7 +21,7 @@ test.afterAll(async () => browser?.close());
 
 type W = { __rtLog: string[]; __blockRt: boolean; __rt: WebSocket[] };
 
-async function open(who: "bg1" | "bg2") {
+async function open(who: "bg1" | "bg2", from?: string) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/${who}.json`, permissions: ["camera", "microphone"] });
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
   // พื้นหลัง 800ms = ปิด socket (ของจริง 60 วิ) · บันทึกเปิด/ปิด socket ของห้อง · __blockRt = จำลองเน็ตหลุด (ต่อห้องไม่ได้)
@@ -46,6 +46,7 @@ async function open(who: "bg1" | "bg2") {
     };
   });
   const page = await ctx.newPage();
+  if (from) await page.goto(`${BASE}${from}`);
   await page.goto(`${BASE}${dmPath()}`);
   await page.waitForSelector(".composer textarea");
   await page.waitForFunction(() => (window as unknown as W).__rtLog.includes("open"));
@@ -59,9 +60,9 @@ const setVis = (p: Page, v: "hidden" | "visible") =>
 const log = (p: Page) => p.evaluate(() => (window as unknown as W).__rtLog.join(","));
 const connected = (p: Page) => expect(p.locator(".call-overlay .call-status")).toContainText("เชื่อมต่อแล้ว", { timeout: 20_000 });
 
-async function startCall() {
-  const callee = await open("bg2");
-  const caller = await open("bg1");
+async function startCall(from?: string) {
+  const callee = await open("bg2", from);
+  const caller = await open("bg1", from);
   await expect(caller.page.locator(".peer-status")).toHaveText("ออนไลน์", { timeout: 10_000 });
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
   await expect(callee.page.locator(".call-overlay")).toContainText("สายเรียกเข้า", { timeout: 10_000 });
@@ -154,6 +155,139 @@ test("socket หลุดเกิน 30 วิ = จบทั้งสองฝ
   await expect(caller.page.locator(".call-overlay")).toHaveCount(0, { timeout: 15_000 });
   await restoreNet(callee.page);
   await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 15_000 });
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+// ---- #call-bg-keep-fix2: กดย้อนกลับระหว่างสาย / ออกจากหน้าโดยตั้งใจ ----
+const inRoom = (p: Page) => expect.poll(() => decodeURIComponent(new URL(p.url()).pathname)).toContain("/c/dm:");
+
+test("ในสาย กดย้อนกลับ 1 ครั้งและ 3 ครั้งติด = อยู่หน้าเดิม สายยังอยู่ทั้งสองฝั่ง · ขึ้น 'กำลังโทรอยู่' · วางแล้วย้อนกลับ = กลับรายการแชทครั้งเดียว", async () => {
+  test.setTimeout(90_000);
+  const { caller, callee } = await startCall("/home");
+  await callee.page.goBack();
+  await expect(callee.page.getByTestId("call-back-note")).toHaveText("กำลังโทรอยู่ กดวางสายเพื่อจบ");
+  await inRoom(callee.page);
+  // กดติดกัน 3 ครั้ง: แต่ละครั้งรอสัญญาณจริงว่าหน้ารับย้อนกลับครั้งก่อนแล้ว (ขั้นของสายกลับมาอยู่บนสุด) —
+  // goBack ของ Playwright คืนตอน commit ก่อนหน้าได้ประมวล popstate ซึ่งปุ่มจริงไม่เกิด
+  const guarded = (p: Page) => p.waitForFunction(() => !!(history.state as { __arenaCall?: string } | null)?.__arenaCall);
+  await guarded(caller.page);
+  for (let i = 0; i < 3; i++) {
+    await caller.page.goBack();
+    await guarded(caller.page);
+  }
+  await inRoom(caller.page);
+  await callee.page.waitForTimeout(1500);
+  await connected(caller.page);
+  await connected(callee.page);
+  await expect(caller.page.getByTestId("call-peer-away")).toHaveCount(0);
+  await expect(callee.page.getByTestId("call-peer-away")).toHaveCount(0);
+  // วาง → ขั้นที่เพิ่มถูกถอยออก → ย้อนกลับครั้งเดียว = รายการแชท
+  await caller.page.locator(".call-btn.end").click();
+  await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
+  await caller.page.waitForTimeout(500);
+  await caller.page.goBack();
+  await expect.poll(() => new URL(caller.page.url()).pathname).toMatch(/\/home$/);
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+test("ในสาย เปลี่ยนหน้าในแอป (ปุ่ม ← ของหัวห้อง) = วางสายทันที · อีกฝั่งจบ ≤ 3 วิ (ไม่รอ 30 วิ)", async () => {
+  test.setTimeout(90_000);
+  const { caller, callee } = await startCall();
+  const t = Date.now();
+  // ปุ่ม ← อยู่ใต้จอสาย → กดผ่าน DOM (เหมือนแตะ ← ตอนย่อจอสาย)
+  await callee.page.evaluate(() => (document.querySelector(".app-top a.back") as HTMLAnchorElement).click());
+  await expect.poll(() => callee.page.url()).not.toContain("/c/");
+  await expect(caller.page.locator(".call-overlay")).toHaveCount(0, { timeout: 3000 });
+  expect(Date.now() - t).toBeLessThan(3500);
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+test("ในสาย ปิดหน้า = วางสายก่อนปิด · อีกฝั่งจบ ≤ 3 วิ", async () => {
+  test.setTimeout(90_000);
+  const { caller, callee } = await startCall();
+  const t = Date.now();
+  await callee.page.close({ runBeforeUnload: true });
+  await expect(caller.page.locator(".call-overlay")).toHaveCount(0, { timeout: 3000 });
+  expect(Date.now() - t).toBeLessThan(3500);
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+test("รับสายจากจอสายเข้าหน้าอื่น (?answer=) แล้วกดย้อนกลับ = สายยังอยู่", async () => {
+  test.setTimeout(90_000);
+  const ctxC = await open("bg2");
+  await ctxC.page.goto(`${BASE}/home`);
+  await ctxC.page.waitForTimeout(1500); // realtime (UserHub) ต่อแล้ว
+  const caller = await open("bg1");
+  await caller.page.locator(".app-top button.ibtn-accent").first().click();
+  const ring = ctxC.page.locator(".ring-screen");
+  await expect(ring).toBeVisible({ timeout: 10_000 });
+  await ring.locator(".call-btn.ok").click();
+  await connected(caller.page);
+  await connected(ctxC.page);
+  await ctxC.page.goBack();
+  await expect(ctxC.page.getByTestId("call-back-note")).toBeVisible();
+  await inRoom(ctxC.page);
+  await ctxC.page.waitForTimeout(1500);
+  await connected(caller.page);
+  await connected(ctxC.page);
+  await caller.page.locator(".call-btn.end").click();
+  await caller.ctx.close();
+  await ctxC.ctx.close();
+});
+
+const arenaBack = (p: Page) => p.evaluate(() => (window as unknown as { __arenaBack?: () => string }).__arenaBack?.() ?? "missing");
+
+test("ระหว่างสาย __arenaBack() = background (แอปพับ) · เปิดรูประหว่างสาย = handled (ปิดรูป) แล้วครั้งถัดไป background · ย้อนกลับของเบราว์เซอร์ปิดรูปก่อน สายอยู่ต่อ", async () => {
+  test.setTimeout(120_000);
+  // รูปในห้อง (ครั้งแรกเท่านั้น)
+  const prep = await open("bg2");
+  if ((await prep.page.locator(".msg img.att").count()) === 0) {
+    const png = Buffer.from(
+      await prep.page.evaluate(() => {
+        const c = document.createElement("canvas");
+        c.width = 400;
+        c.height = 300;
+        const g = c.getContext("2d")!;
+        g.fillStyle = "#36a";
+        g.fillRect(0, 0, 400, 300);
+        return c.toDataURL("image/png").split(",")[1];
+      }),
+      "base64",
+    );
+    const up = prep.page.waitForResponse((r) => r.url().includes("/chat/api/upload"));
+    await prep.page.locator('input[type=file][accept^="image/jpeg"]').setInputFiles({ name: "bg.png", mimeType: "image/png", buffer: png });
+    expect((await up).status()).toBe(201);
+    await expect(prep.page.locator(".msg img.att").first()).toBeVisible({ timeout: 10_000 });
+  }
+  await prep.ctx.close();
+  const { caller, callee } = await startCall();
+  expect(await arenaBack(callee.page)).toBe("background");
+  expect(await arenaBack(caller.page)).toBe("background");
+  // แตะรูปในแชท (อยู่ใต้จอสาย → กดผ่าน DOM)
+  const openPhoto = () => callee.page.evaluate(() => (document.querySelectorAll('[data-testid="photo-thumb"]')[0] as HTMLElement).click());
+  await openPhoto();
+  await expect(callee.page.getByTestId("photo-viewer")).toBeVisible();
+  expect(await arenaBack(callee.page)).toBe("handled");
+  await expect(callee.page.getByTestId("photo-viewer")).toHaveCount(0);
+  expect(await arenaBack(callee.page)).toBe("background");
+  // ย้อนกลับของเบราว์เซอร์: รูปปิดก่อน · ครั้งถัดไป = ขึ้น "กำลังโทรอยู่" · สายอยู่ต่อ
+  await callee.page.waitForTimeout(500);
+  await openPhoto();
+  await expect(callee.page.getByTestId("photo-viewer")).toBeVisible();
+  await callee.page.goBack();
+  await expect(callee.page.getByTestId("photo-viewer")).toHaveCount(0);
+  await expect(callee.page.getByTestId("call-back-note")).toHaveCount(0);
+  await callee.page.goBack();
+  await expect(callee.page.getByTestId("call-back-note")).toBeVisible();
+  await inRoom(callee.page);
+  await connected(callee.page);
+  await connected(caller.page);
+  await caller.page.locator(".call-btn.end").click();
+  await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
   await caller.ctx.close();
   await callee.ctx.close();
 });
