@@ -30,6 +30,7 @@ import {
   ATTACHMENT_MIME,
   MAX_FALLBACK_BYTES,
   type CallCard,
+  type CallLog,
   type GeoPoint,
   type CallSignal,
   type ClientMsg,
@@ -87,6 +88,8 @@ interface SocketState {
   at?: number;
   /** หน้าซ่อนอยู่ (จอดับ/สลับแอป · #arena-call-push) — socket ยังไม่ปิดแต่ไม่นับว่า "เห็นห้อง" */
   away?: boolean;
+  /** #call-history: หน้ารู้จักการ์ดสายที่คุยจบ (callLog) · หน้าเก่าก่อน deploy = ไม่ได้รับการ์ดนี้เลย */
+  cl?: boolean;
 }
 /** push สายเข้า: ส่งซ้ำทุก ~5 วิ จนครบ 30 วิ (หรือรับ/ปฏิเสธ/วาง) */
 export const CALL_PUSH_EVERY_MS = 5_000;
@@ -112,6 +115,24 @@ interface Row {
 }
 
 /** ตรวจ + ปัดพิกัด 5 ตำแหน่ง · ความแม่นเป็นเมตรจำนวนเต็ม (1–100 กม.) */
+/** #call-history: การ์ดสายที่คุยจบเก็บในคอลัมน์ call เดิม (JSON · ไม่มี migration) แต่ส่งออกเป็นช่อง callLog */
+type StoredLog = CallLog & { status: "answered"; cid?: string };
+/** การ์ดสายในไฟล์ดาวน์โหลดข้อมูล (PDPA) */
+export interface ExportCall {
+  kind: "voice" | "video";
+  status: CallCard["status"] | "answered";
+  dur: number | null;
+  group: boolean;
+}
+function exportCall(v: CallCard | StoredLog): ExportCall {
+  const answered = v.status === "answered";
+  return { kind: v.video ? "video" : "voice", status: v.status, dur: answered ? (v as StoredLog).dur : null, group: answered ? !!(v as StoredLog).group : false };
+}
+function callField(v: CallCard | StoredLog): { call: CallCard } | { callLog: CallLog } {
+  if (v.status === "answered") return { callLog: { video: !!v.video, dur: Math.max(0, Math.floor(Number(v.dur) || 0)), ...(v.group ? { group: true } : {}) } };
+  return { call: v };
+}
+
 export function cleanLocation(l: unknown): GeoPoint {
   const o = (l ?? {}) as Record<string, unknown>;
   const lat = Number(o.lat);
@@ -208,7 +229,7 @@ export class ChatRoom extends DurableObject<Env> {
       edited_at: r.edited_at,
       deleted_at: r.deleted_at,
       created_at: r.created_at,
-      ...(r.call ? { call: JSON.parse(String(r.call)) as CallCard } : {}),
+      ...(r.call ? callField(JSON.parse(String(r.call)) as CallCard | StoredLog) : {}),
       ...(r.location ? { location: hidden ? null : (JSON.parse(String(r.location)) as GeoPoint) } : {}),
     };
   }
@@ -229,8 +250,8 @@ export class ChatRoom extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server, [userId]);
-    server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1", hidden: request.headers.get("x-eh-hidden") === "1", away: request.headers.get("x-eh-away") === "1", at: Date.now() } satisfies SocketState);
-    this.send(server, { t: "hello", room, history: this.history(null), online: this.online() });
+    server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1", hidden: request.headers.get("x-eh-hidden") === "1", away: request.headers.get("x-eh-away") === "1", cl: request.headers.get("x-eh-cl") === "1", at: Date.now() } satisfies SocketState);
+    this.send(server, { t: "hello", room, history: this.history(null, HISTORY_PAGE, request.headers.get("x-eh-cl") === "1"), online: this.online() });
     this.broadcast({ t: "presence", online: this.online() });
     // #call-ghost-resume: หน้าใหม่บอกว่ายังถือสาย/ห้องเสียงอยู่ไหม (ไม่มี header = หน้าเก่าก่อน deploy → ถือว่ายังถืออยู่)
     const holdH = request.headers.get("x-eh-hold");
@@ -273,7 +294,7 @@ export class ChatRoom extends DurableObject<Env> {
           return this.typingToHubs(st.userId, kind);
         }
         case "history":
-          return this.send(ws, { t: "history", messages: this.history(msg.before ?? null) });
+          return this.send(ws, { t: "history", messages: this.history(msg.before ?? null, HISTORY_PAGE, !!st.cl) });
         case "read": {
           const at = Date.now();
           await this.markRead(st.userId, at);
@@ -339,10 +360,11 @@ export class ChatRoom extends DurableObject<Env> {
     }
   }
 
-  private broadcast(msg: ServerMsg, except?: WebSocket) {
+  private broadcast(msg: ServerMsg, except?: WebSocket, onlyCl = false) {
     const data = JSON.stringify(msg);
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except) continue;
+      if (onlyCl && !(ws.deserializeAttachment() as SocketState | null)?.cl) continue;
       try {
         ws.send(data);
       } catch {
@@ -564,17 +586,19 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** ประวัติข้อความ (ผู้เรียกตรวจสิทธิ์แล้ว) */
-  history(before: number | null, limit = HISTORY_PAGE): Message[] {
+  history(before: number | null, limit = HISTORY_PAGE, cl = true): Message[] {
+    // #call-history: หน้าเก่า (ไม่บอก cl) ไม่ได้รับการ์ดสายที่คุยจบ — กันขึ้นว่า "สายที่ไม่ได้รับ"/ฟองว่าง
+    const w = cl ? "1" : `(call IS NULL OR coalesce(json_extract(call, '$.status'), '') <> 'answered')`;
     const rows = before
-      ? this.sql.exec<Row>("SELECT * FROM messages WHERE seq < ? ORDER BY seq DESC LIMIT ?", before, limit).toArray()
-      : this.sql.exec<Row>("SELECT * FROM messages ORDER BY seq DESC LIMIT ?", limit).toArray();
+      ? this.sql.exec<Row>(`SELECT * FROM messages WHERE seq < ? AND ${w} ORDER BY seq DESC LIMIT ?`, before, limit).toArray()
+      : this.sql.exec<Row>(`SELECT * FROM messages WHERE ${w} ORDER BY seq DESC LIMIT ?`, limit).toArray();
     return rows.reverse().map((r) => this.toMessage(r));
   }
 
-  async historyFor(room: string, userId: string, before: number | null): Promise<Message[]> {
+  async historyFor(room: string, userId: string, before: number | null, cl = false): Promise<Message[]> {
     this.ensureRoom(room);
     await this.authorize(userId);
-    return this.history(before);
+    return this.history(before, HISTORY_PAGE, cl);
   }
 
   /** จำนวนข้อความหลังเวลาที่อ่านล่าสุด (ไม่นับของตัวเอง) */
@@ -582,7 +606,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.ensureRoom(room);
     await this.authorize(userId);
     const r = this.sql
-      .exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE created_at > ? AND author_id <> ? AND deleted_at IS NULL", since, userId)
+      .exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE created_at > ? AND author_id <> ? AND deleted_at IS NULL AND (call IS NULL OR coalesce(json_extract(call, '$.status'), '') <> 'answered')", since, userId)
       .toArray()[0];
     return r?.n ?? 0;
   }
@@ -701,7 +725,7 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** ข้อความของผู้ใช้ในห้องนี้ (ส่งออกข้อมูลตาม PDPA · ผู้เรียกตรวจสิทธิ์แล้ว) */
-  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
+  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; call: ExportCall | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
     return this.sql
       .exec<Row>("SELECT * FROM messages WHERE author_id = ? ORDER BY seq LIMIT 5000", userId)
       .toArray()
@@ -713,6 +737,8 @@ export class ChatRoom extends DurableObject<Env> {
         files: this.fileMetas(JSON.parse(r.attachments) as string[]).map((f) => ({ ...f, download: f.gone ? null : withBase(`/api/files/${f.key}`) })),
         sticker_id: r.sticker_id,
         location: r.location ? String(r.location) : null,
+        // การ์ดสาย (#call-history-legal): ชนิด · สถานะ · ความยาว (วินาที) · กลุ่ม — ไม่ส่ง cid (รหัสภายใน)
+        call: r.call ? exportCall(JSON.parse(String(r.call)) as CallCard | StoredLog) : null,
         created_at: r.created_at,
         edited_at: r.edited_at,
         deleted_at: r.deleted_at,
@@ -930,6 +956,31 @@ export class ChatRoom extends DurableObject<Env> {
     this.ctx.waitUntil(this.scheduleFlush());
   }
 
+  /**
+   * #call-history: การ์ด "สายที่คุยจบ" 1 ใบต่อสาย (ผู้เขียน = คนโทร/คนเริ่มสายกลุ่ม) · ความยาวคิดที่ server
+   * ไม่นับยังไม่อ่าน ไม่ส่ง push ไม่แตะตัวอย่าง/เวลาในรายการแชท (ต่างจากสายไม่ได้รับ) · ส่งเฉพาะหน้าที่บอก cl=1
+   */
+  private callLog(cid: string, author: string, from: number, to: number, video: boolean, group = false) {
+    if (this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call_logged'").toArray()[0]?.value === cid) return; // กันซ้ำ
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('call_logged', ?)", cid);
+    const id = crypto.randomUUID();
+    const dur = Math.max(0, Math.floor((to - from) / 1000));
+    this.sql.exec(
+      "INSERT INTO messages (id, author_id, content, attachments, call, created_at) VALUES (?, ?, NULL, '[]', ?, ?)",
+      id,
+      author,
+      JSON.stringify({ status: "answered", video, dur, ...(group ? { group: true } : {}), cid } satisfies StoredLog),
+      Date.now(),
+    );
+    this.broadcast({ t: "message", message: this.toMessage(this.row(id)!) }, undefined, true);
+  }
+
+  /** สายที่รับแล้วจบ: เวลาจบ = ตอนนี้ หรือตอนที่คู่สายเริ่มหลุด (ยังอยู่ในช่วงรอ 30 วิ) ถ้าเร็วกว่า */
+  private talkEnd(c: ActiveCall, now = Date.now()): number {
+    const g = this.graces();
+    return Math.min(now, ...[c.caller, c.callee].filter((u) => u in g).map((u) => g[u] - CALL_GRACE_MS));
+  }
+
   private sendTo(userId: string, msg: ServerMsg) {
     for (const ws of this.ctx.getWebSockets(userId)) this.send(ws, msg);
   }
@@ -966,12 +1017,15 @@ export class ChatRoom extends DurableObject<Env> {
       .catch(() => {});
   }
 
-  private endCall(reason: string) {
+  /** at = เวลาที่การคุยจบจริง (เช่นตอนเริ่มหลุด) · ไม่ส่ง = ตอนนี้/ตอนเริ่มหลุดของคู่สายที่ยังรอต่อกลับ */
+  private endCall(reason: string, at?: number) {
     const c = this.getCall();
     if (!c) return;
+    const end = at ?? this.talkEnd(c);
     this.rememberEnded(c);
     this.setCall(null);
     if (c.state === "ringing") this.missedCall(c, "no_answer");
+    else this.callLog(c.id, c.caller, c.at, end, c.video);
     const m: ServerMsg = { t: "call", action: "end", callId: c.id, reason };
     this.sendTo(c.caller, m);
     this.sendTo(c.callee, m);
@@ -1016,6 +1070,7 @@ export class ChatRoom extends DurableObject<Env> {
   private resumeFromGrace(ws: WebSocket, userId: string, hold?: string | null, voice?: boolean): boolean {
     const g = this.graces();
     const had = userId in g;
+    const awayAt = had ? g[userId] - CALL_GRACE_MS : Date.now();
     if (had) {
       delete g[userId];
       this.setGraces(g);
@@ -1024,7 +1079,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (c && c.state === "active" && (c.caller === userId || c.callee === userId)) {
       // #call-ghost-resume: อยู่ในช่วงรอ (ไม่มี socket อื่นของคนนี้) แต่หน้าที่ต่อเข้ามาไม่ได้ถือสายนี้ (แอปถูกฆ่าแล้วเปิดใหม่) =
       // สายเดิมไม่มีใครถือแล้ว → จบทันที (อีกฝั่งได้ end · โทรใหม่ไม่ติด busy) · ไม่อยู่ในช่วงรอ = อีกแท็บถือสายอยู่ ไม่แตะ
-      if (had && hold !== undefined && hold !== c.id) this.endCall("disconnected");
+      if (had && hold !== undefined && hold !== c.id) this.endCall("disconnected", awayAt);
       else if (had) this.sendTo(c.caller === userId ? c.callee : c.caller, { t: "call", action: "back", callId: c.id, from: userId });
     } else {
       const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call_last'").toArray()[0];
@@ -1047,26 +1102,28 @@ export class ChatRoom extends DurableObject<Env> {
     const g = this.graces();
     const due = Object.keys(g).filter((uid) => g[uid] <= now + 50);
     if (!due.length) return false;
+    const awayAt = Object.fromEntries(due.map((uid) => [uid, g[uid] - CALL_GRACE_MS]));
     for (const uid of due) delete g[uid];
     this.setGraces(g);
     const online = this.online(undefined, true);
-    for (const uid of due) if (!online.includes(uid)) this.dropUserFromCalls(uid, "disconnected");
+    for (const uid of due) if (!online.includes(uid)) this.dropUserFromCalls(uid, "disconnected", awayAt[uid]);
     return true;
   }
 
-  private dropUserFromCalls(userId: string, reason: string) {
+  /** at = เวลาที่เริ่มหลุด (หมดเวลารอต่อกลับ) → ความยาวสายไม่รวมช่วงรอ */
+  private dropUserFromCalls(userId: string, reason: string, at?: number) {
     const c = this.getCall();
     // คนรับที่ยังไม่รับสายปิดแอป = สายยังเรียกต่อ (รอ push/เปิดแอปใหม่) · ยกเว้นถูกถอนสิทธิ์
     const ringingCallee = c?.state === "ringing" && c.callee === userId && reason === "disconnected";
-    if (c && (c.caller === userId || c.callee === userId) && !ringingCallee) this.endCall(reason);
-    if (this.inVoice(userId)) this.leaveVoiceRow(userId);
+    if (c && (c.caller === userId || c.callee === userId) && !ringingCallee) this.endCall(reason, at);
+    if (this.inVoice(userId)) this.leaveVoiceRow(userId, at);
   }
 
-  private leaveVoiceRow(userId: string) {
+  private leaveVoiceRow(userId: string, at?: number) {
     this.rememberVoiceLeft(userId);
     this.sql.exec("DELETE FROM voice WHERE user_id = ?", userId);
     this.broadcast({ t: "voice", state: this.voiceState() });
-    this.groupCallMaybeEnded();
+    this.groupCallMaybeEnded(at);
   }
 
   /**
@@ -1266,10 +1323,12 @@ export class ChatRoom extends DurableObject<Env> {
       return;
     }
     if (msg.action === "decline" || msg.action === "hangup") {
+      const end = this.talkEnd(c);
       this.rememberEnded(c);
       this.setCall(null);
-      // ยังไม่ได้รับสาย: คนโทรวาง/หมดเวลา = ไม่มีผู้รับ · คนรับกดปฏิเสธ = ปฏิเสธ
+      // ยังไม่ได้รับสาย: คนโทรวาง/หมดเวลา = ไม่มีผู้รับ · คนรับกดปฏิเสธ = ปฏิเสธ · รับแล้ว = การ์ดสายที่คุยจบ (#call-history)
       if (c.state === "ringing") this.missedCall(c, msg.action === "decline" ? "declined" : "no_answer");
+      else this.callLog(c.id, c.caller, c.at, end, c.video);
       this.sendTo(other, { t: "call", action: msg.action, callId: c.id, from: userId });
       return;
     }
@@ -1401,7 +1460,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (pushOn(this.env)) for (const uid of ids) await this.queuePush("call", starter, uid, `audio|${callId}|${Date.now()}`);
   }
 
-  private groupCall(): { id: string; starter: string; at: number; answered: boolean } | null {
+  private groupCall(): { id: string; starter: string; at: number; answered: boolean; answeredAt?: number } | null {
     const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'gcall'").toArray()[0];
     return r ? JSON.parse(r.value) : null;
   }
@@ -1409,11 +1468,11 @@ export class ChatRoom extends DurableObject<Env> {
   private markGroupAnswered(userId: string) {
     const g = this.groupCall();
     if (!g || g.answered || g.starter === userId) return;
-    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('gcall', ?)", JSON.stringify({ ...g, answered: true }));
+    this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('gcall', ?)", JSON.stringify({ ...g, answered: true, answeredAt: Date.now() }));
   }
 
   /** ห้องเสียงกลุ่มว่าง = จบสาย: หยุดเสียงเรียกทุกคน · ไม่มีใครรับ = การ์ด "สายที่ไม่ได้รับ" ในแชทกลุ่ม */
-  private groupCallMaybeEnded() {
+  private groupCallMaybeEnded(at = Date.now()) {
     const room = this.room;
     if (!room?.startsWith("dm:") || this.voiceState().participants.length > 0) return;
     const g = this.groupCall();
@@ -1427,6 +1486,8 @@ export class ChatRoom extends DurableObject<Env> {
       })().catch(() => {}),
     );
     if (!g.answered) this.missedCall({ id: g.id, caller: g.starter, callee: "", video: false, state: "ringing", at: g.at }, "no_answer");
+    // #call-history: มีคนรับ = การ์ด "สายกลุ่ม" + ความยาวจากคนแรกที่รับถึงคนสุดท้ายออก (ห้องเสียงของเซิร์ฟเวอร์ไม่มี gcall = ไม่ทำ)
+    else this.callLog(g.id, g.starter, g.answeredAt ?? g.at, Math.min(at, Date.now()), false, true);
   }
 
   /** track ที่ขอดึงต้องเป็นของคนในห้องนี้จริง (กันดึงสื่อข้ามห้อง) */
@@ -1712,7 +1773,7 @@ export class ChatRoom extends DurableObject<Env> {
         site,
         mid: j.target ?? undefined,
         // #icon-badge-count-chat: ห้องนี้นับจำนวนข้อความจริง (SQLite ของ DO) · ห้องอื่นห้องละ 1
-        roomUnread: (uid, since) => this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE created_at > ? AND author_id <> ? AND deleted_at IS NULL", since, uid).toArray()[0]?.n ?? 0,
+        roomUnread: (uid, since) => this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM messages WHERE created_at > ? AND author_id <> ? AND deleted_at IS NULL AND (call IS NULL OR coalesce(json_extract(call, '$.status'), '') <> 'answered')", since, uid).toArray()[0]?.n ?? 0,
       }, budget);
     }
   }

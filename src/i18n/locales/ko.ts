@@ -557,6 +557,7 @@ export const u: UI = {
   callDeclinedOut: "상대가 통화를 거절했어요",
   callDeclinedIn: "통화를 거절했어요",
   callBack: "다시 걸기",
+  callLog: { out: "발신 전화", in: "수신 전화", videoOut: "발신 영상 통화", videoIn: "수신 영상 통화", group: "그룹 통화", dur: "통화 시간" },
   callBackTo: "{name}님에게 다시 걸기",
   onlineNow: "온라인",
   lastSeenAgo: "마지막 접속 {t}",

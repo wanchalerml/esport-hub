@@ -557,6 +557,7 @@ export const u: UI = {
   callDeclinedOut: "对方拒绝了通话",
   callDeclinedIn: "你拒绝了通话",
   callBack: "回拨",
+  callLog: { out: "呼出电话", in: "来电", videoOut: "视频通话（呼出）", videoIn: "视频通话（来电）", group: "群组通话", dur: "时长" },
   callBackTo: "回拨给 {name}",
   onlineNow: "在线",
   lastSeenAgo: "最后在线 {t}",

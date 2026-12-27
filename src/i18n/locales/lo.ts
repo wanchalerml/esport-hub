@@ -557,6 +557,7 @@ export const u: UI = {
   callDeclinedOut: "ອີກຝ່າຍປະຕິເສດສາຍ",
   callDeclinedIn: "ທ່ານປະຕິເສດສາຍ",
   callBack: "ໂທກັບ",
+  callLog: { out: "ໂທອອກ", in: "ສາຍເຂົ້າ", videoOut: "ວິດີໂອຄອລອອກ", videoIn: "ວິດີໂອຄອລເຂົ້າ", group: "ສາຍກຸ່ມ", dur: "ໄລຍະເວລາ" },
   callBackTo: "ໂທກັບຫາ {name}",
   onlineNow: "ອອນລາຍ",
   lastSeenAgo: "ເຫັນລ່າສຸດ {t}",

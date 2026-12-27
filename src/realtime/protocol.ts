@@ -29,6 +29,11 @@ export interface Message {
   created_at: number;
   /** การ์ดสายที่ไม่ได้รับ (#esport-call-offline) · ผู้เขียน = คนโทร */
   call?: CallCard;
+  /**
+   * #call-history: การ์ดสายที่รับแล้วคุยจบ (ผู้เขียน = คนโทร/คนเริ่มสายกลุ่ม) · ช่องแยกจาก call
+   * เพราะหน้าเก่าแสดง call ทุกแบบเป็น "สายที่ไม่ได้รับ" · ส่งเฉพาะหน้าที่บอกรุ่น (cl=1)
+   */
+  callLog?: CallLog;
   /** แชร์ตำแหน่งครั้งเดียว (#chat-composer-plus) · ไม่ติดตามสด · null เมื่อถูกลบ */
   location?: GeoPoint | null;
 }
@@ -44,6 +49,13 @@ export interface CallCard {
   /** no_answer = ไม่มีคนรับ/คนโทรวางก่อน · declined = ปฏิเสธ */
   status: "no_answer" | "declined";
   video: boolean;
+}
+
+/** #call-history: dur = วินาทีที่คุย (server คิดจากเวลารับสายถึงเวลาจบ/เริ่มหลุด) · group = สายกลุ่ม */
+export interface CallLog {
+  video: boolean;
+  dur: number;
+  group?: boolean;
 }
 
 export type ClientMsg =

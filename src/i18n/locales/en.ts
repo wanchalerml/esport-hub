@@ -555,6 +555,7 @@ export const u: UI = {
   callDeclinedOut: "Call declined",
   callDeclinedIn: "You declined the call",
   callBack: "Call back",
+  callLog: { out: "Outgoing call", in: "Incoming call", videoOut: "Outgoing video call", videoIn: "Incoming video call", group: "Group call", dur: "Duration" },
   callBackTo: "Call {name} back",
   onlineNow: "Online",
   lastSeenAgo: "Last seen {t}",

@@ -556,6 +556,7 @@ export const u = {
   callDeclinedOut: "อีกฝ่ายปฏิเสธสาย",
   callDeclinedIn: "คุณปฏิเสธสาย",
   callBack: "โทรกลับ",
+  callLog: { out: "โทรออก", in: "สายเข้า", videoOut: "วิดีโอคอลออก", videoIn: "วิดีโอคอลเข้า", group: "สายกลุ่ม", dur: "ความยาว" },
   callBackTo: "โทรกลับ {name}",
   onlineNow: "ออนไลน์",
   lastSeenAgo: "เห็นล่าสุด {t}",
