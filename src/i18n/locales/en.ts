@@ -580,6 +580,8 @@ export const u: UI = {
   voiceRecord: "Record voice message",
   voiceHold: "Hold to record, release to send",
   voiceSlideCancel: "Slide left to cancel",
+  voiceCancelled: "Cancelled",
+  voiceCancelRec: "Cancel recording",
   voiceSlideLock: "Slide up to lock",
   voiceTooShort: "Too short — keep holding while you talk",
   voiceMicWhy: "The app uses your microphone only while you hold the mic button to record a voice message. It's sent to people in this chat and deleted automatically after 90 days.",
