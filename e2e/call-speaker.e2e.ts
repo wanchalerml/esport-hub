@@ -191,6 +191,11 @@ test("โทรเสียง 1:1 (มือถือที่สลับไ�
   await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
   expect((await sinks(caller.page)).at(-1)).toBe("spk");
   await caller.page.screenshot({ path: `${SHOTS}/active-voice-speaker-384.png` });
+  // #photo-viewer ข้อ 2: ปุ่มย้อนกลับของแอประหว่างสาย = "background" (แอปพับไปพื้นหลัง) · สายไม่หลุดทั้งสองฝั่ง
+  for (const x of [caller.page, callee.page]) expect(await x.evaluate(() => (window as unknown as { __arenaBack?: () => string }).__arenaBack?.())).toBe("background");
+  await caller.page.waitForTimeout(1000);
+  await expect(caller.page.locator(".call-overlay .call-btn.end")).toBeVisible();
+  await expect(callee.page.locator(".call-overlay")).toBeVisible();
   await caller.page.locator(".call-btn.end").click();
   await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
   await caller.ctx.close();

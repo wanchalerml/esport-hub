@@ -194,6 +194,14 @@ export default async function setup() {
     const g = await signup(b, `e2e_gp_${br.slice(0, 2)}`, `GP ${br}`);
     await g.context().storageState({ path: `${STATE}/gp-${br}.json` });
   }
+  // #photo-viewer: บัญชีแยกต่อเบราว์เซอร์ + ห้องของตัวเอง (ส่งรูปแล้วนับข้อความ ไม่ชนเทสต์อื่น)
+  const photoRooms: Record<string, string> = {};
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const x = await signup(b, `e2e_pv_${br.slice(0, 2)}`, `PV ${br}`);
+    const s = await api(x, "/chat/api/servers", { name: `PV ${br}`, country_zone: "la", is_discoverable: false });
+    photoRooms[br] = `channel:${(await api(x, `/chat/api/servers/${s.id}/channels`, null, "GET"))[0].id}`;
+    await x.context().storageState({ path: `${STATE}/pv-${br}.json` });
+  }
   // #stt-correct: บัญชีแยก (ห้องของตัวเอง) — แก้คำถอดเสียง/ยินยอมเก็บคู่ ไม่ชนห้องเสียงของ nok/ton
   const stc = await signup(b, "e2e_stc", "STC");
   const stcSrv = await api(stc, "/chat/api/servers", { name: "STC", country_zone: "la", is_discoverable: false });
@@ -260,6 +268,6 @@ export default async function setup() {
   for (const r of (await api(sw2, "/chat/api/friends", null, "GET")).requests.incoming) await api(sw2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const swDm = `dm:${(await api(sw2, "/chat/api/dms", { user_id: (await api(sw3, "/chat/api/me", null, "GET")).id })).id}`;
   for (const [x, n] of [[sw1, "sw1"], [sw2, "sw2"], [sw3, "sw3"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, sttRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, aiComposerRoom, sttRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }

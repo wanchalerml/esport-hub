@@ -1173,3 +1173,7 @@ html[data-arena-app] [data-premium-buy] { display: none !important; }
 .name-menu button:hover, .name-menu button:focus-visible { background: var(--glass, rgba(0,0,0,.05)); }
 .dm-draft-hint { text-align: center; margin: auto 16px; }
 .dm-draft-send { flex: none; }
+
+/* #photo-viewer: ดูรูปเต็มจอทับหน้าเดิม (ใช้กรอบเดียวกับ .screen-viewer) · ปุ่มปิด ≥44px เห็นชัดบนรูปทุกสี · ไม่ชนแถบสถานะ */
+.photo-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; will-change: transform; -webkit-user-drag: none; }
+.photo-viewer .photo-close { min-width: 48px; min-height: 48px; background: rgba(0, 0, 0, .55); box-shadow: 0 0 0 2px rgba(255, 255, 255, .35); }

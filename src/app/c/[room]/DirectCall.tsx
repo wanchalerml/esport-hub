@@ -42,6 +42,7 @@ import {
   type SaverLevel,
 } from "@/lib/call-quality";
 import { errorCode, reportClientError } from "@/lib/client-errors";
+import { markInCall } from "@/lib/back-layers";
 
 const QUALITY_EVERY_MS = 2000;
 /** E2E เท่านั้น: วัดตัวเลข "ก่อน" (ค่าเดิม) เทียบกับ "หลัง" ในเบราว์เซอร์เดียวกัน */
@@ -129,6 +130,8 @@ export const RING_MS = 30_000;
 
 export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
+  // #photo-viewer ข้อ 2: อยู่ในสาย = ปุ่มย้อนกลับของแอปพับไปพื้นหลัง ไม่วางสาย
+  useEffect(() => (phase === "idle" ? undefined : markInCall()), [phase]);
   const [shot, closeShot] = useShot(bus, phase === "active", peerId, shotSrc);
   // หน้าแชร์ถามได้ว่ากำลังโทรห้องไหน (ภาพหน้าจอจากเมนูแชร์ → ห้องนี้ทันที)
   useEffect(() => {

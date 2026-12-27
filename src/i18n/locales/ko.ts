@@ -199,6 +199,7 @@ export const u: UI = {
   viewerTitle: "공유 화면",
   viewerClose: "닫기",
   viewerZoomHint: "확대: 두 손가락 또는 두 번 탭",
+  photoView: { title: "사진", close: "사진 닫기", hint: "확대: 두 손가락 또는 두 번 탭 · 아래로 밀어 닫기", open: "사진 전체 화면으로 보기" },
   shareAfterConnect: "상대가 전화를 받은 뒤 화면을 공유할 수 있어요",
   camFailed: "카메라를 켤 수 없어요 — 브라우저 설정에서 카메라 권한을 확인하세요",
   speaker: "스피커",
