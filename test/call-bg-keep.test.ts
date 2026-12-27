@@ -42,8 +42,9 @@ class Client {
   }
 }
 
-async function connect(uid: string, room: string) {
-  const res = await SELF.fetch(`${ORIGIN}/api/rt/${encodeURIComponent(room)}`, { headers: { ...(await headers(uid)), Upgrade: "websocket" } });
+/** q = query ที่หน้าใหม่ส่ง (#call-ghost-resume: hold=<callId>|- · v=1|0) · ไม่ใส่ = หน้าเก่าก่อน deploy */
+async function connect(uid: string, room: string, q = "") {
+  const res = await SELF.fetch(`${ORIGIN}/api/rt/${encodeURIComponent(room)}${q}`, { headers: { ...(await headers(uid)), Upgrade: "websocket" } });
   if (!res.webSocket) throw new Error(`ws ${res.status}`);
   const c = new Client(res.webSocket);
   await c.waitFor("hello");
@@ -213,5 +214,76 @@ describe("#call-bg-keep: ห้องเสียงกลุ่ม", () => {
     await expire(room);
     await until(async () => (await stubOf(room).voiceState()).participants.length === 1);
     expect((await stubOf(room).voiceState()).participants[0].user_id).toBe(owner);
+  });
+});
+
+describe("#call-ghost-resume: แอปถูกฆ่ากลางสายแล้วเปิดใหม่ใน 30 วิ", () => {
+  it("หน้าใหม่ไม่ถือสาย (hold=-) → สายเดิมจบทันที อีกฝั่งได้ end · โทรใหม่ไม่ติด call_busy", async () => {
+    const { b, room, ca, cb } = await activeCall();
+    cb.ws.close(1001, "killed"); // ไม่มี hangup / pagehide
+    await ca.waitFor("call", (m) => m.action === "away");
+    const cb2 = await connect(b, room, "?hold=-&v=0");
+    expect(((await ca.waitFor("call", (m) => m.action === "end")) as { reason: string }).reason).toBe("disconnected");
+    expect(ca.has((m) => m.t === "call" && m.action === "back")).toBe(false);
+    expect(await callOf(room)).toBeNull();
+    expect(await graces(room)).toEqual({});
+    cb2.send({ t: "call", action: "invite", callId: "k2", video: false });
+    await ca.waitFor("call", (m) => m.action === "invite" && m.callId === "k2");
+    expect(cb2.has((m) => m.t === "error")).toBe(false);
+  });
+
+  it("หน้าที่ถือสายอยู่ต่อใหม่ (hold=k1) → back สายอยู่", async () => {
+    const { b, room, ca, cb } = await activeCall();
+    cb.ws.close(1001, "net");
+    await ca.waitFor("call", (m) => m.action === "away");
+    await connect(b, room, "?hold=k1&v=0");
+    expect(await ca.waitFor("call", (m) => m.action === "back")).toMatchObject({ callId: "k1", from: b });
+    expect(await callOf(room)).toContain('"state":"active"');
+  });
+
+  it("หน้าเก่า (ไม่ส่ง hold) ต่อใหม่ = ถือว่ายังถือสาย → back (ไม่ตัดสายข้าม deploy)", async () => {
+    const { b, room, ca, cb } = await activeCall();
+    cb.ws.close(1001, "net");
+    await ca.waitFor("call", (m) => m.action === "away");
+    await connect(b, room);
+    await ca.waitFor("call", (m) => m.action === "back");
+    expect(await callOf(room)).toContain('"state":"active"');
+  });
+
+  it("เปิดแท็บที่สองระหว่างสาย (แท็บแรกยังต่ออยู่) = สายอยู่ ไม่มี end", async () => {
+    const { b, room, ca } = await activeCall();
+    const tab2 = await connect(b, room, "?hold=-&v=0");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await callOf(room)).toContain('"state":"active"');
+    expect(ca.has((m) => m.t === "call" && m.action === "end")).toBe(false);
+    expect(tab2.has((m) => m.t === "call" && m.action === "end")).toBe(false);
+  });
+
+  it("ห้องเสียง: แอปถูกฆ่าแล้วเปิดห้องใหม่ไม่ได้อยู่ในห้องเสียง (v=0) → ออกจากห้องทันที · v=1 = อยู่ต่อ", async () => {
+    const owner = await mkUser();
+    const server = await S.createServer(ctxOf(owner), { name: "Voice ghost", country_zone: "th", is_discoverable: true });
+    const room = `channel:${(await S.listChannels(ctxOf(owner), server))[0].id}`;
+    const other = await mkUser();
+    await S.joinDiscoverableServer(ctxOf(other), server);
+    const post = async (uid: string, path: string, body: unknown) =>
+      handleApi(new Request(`${ORIGIN}/api/calls/voice/${path}`, { method: "POST", headers: await headers(uid), body: JSON.stringify(body) }), RT);
+    const co = await connect(owner, room);
+    let cx = await connect(other, room, "?hold=-&v=1");
+    expect((await post(owner, "join", { room }))!.status).toBe(200);
+    expect((await post(other, "join", { room }))!.status).toBe(200);
+    // ต่อใหม่จากหน้าเดิมที่ยังอยู่ในห้องเสียง = อยู่ต่อ
+    cx.ws.close(1001, "net");
+    await until(async () => Object.keys(await graces(room)).length === 1);
+    cx = await connect(other, room, "?hold=-&v=1");
+    await until(async () => Object.keys(await graces(room)).length === 0);
+    expect((await stubOf(room).voiceState()).participants.length).toBe(2);
+    // แอปถูกฆ่า → เปิดใหม่ (ยังไม่ได้เข้าห้องเสียง) = ออกทันที
+    cx.ws.close(1001, "killed");
+    await until(async () => Object.keys(await graces(room)).length === 1);
+    await connect(other, room, "?hold=-&v=0");
+    await until(async () => (await stubOf(room).voiceState()).participants.length === 1);
+    expect((await stubOf(room).voiceState()).participants[0].user_id).toBe(owner);
+    expect(await graces(room)).toEqual({});
+    expect(co.has((m) => m.t === "error")).toBe(false);
   });
 });

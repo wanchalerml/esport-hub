@@ -983,6 +983,12 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
   await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {}); // เห็นล่าสุด (≤ 1 ครั้ง/5 นาที · ช่วงย้าย D1 ข้าม)
   const away = new URL(req.url).searchParams.get("away") === "1" ? "1" : "0"; // เปิด socket ตอนหน้าซ่อน (#arena-call-push)
   const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0", "x-eh-hidden": hidden ? "1" : "0", "x-eh-away": away });
+  // #call-ghost-resume: สายที่หน้านี้ถืออยู่ (hold=<callId> · "-" = ไม่มี) + อยู่ในห้องเสียงไหม · ไม่ส่งมา = หน้าเก่า ไม่ตั้ง header
+  const q = new URL(req.url).searchParams;
+  const hold = q.get("hold");
+  if (hold !== null) headers.set("x-eh-hold", /^[\w-]{1,64}$/.test(hold) && hold !== "-" ? hold : "");
+  const voice = q.get("v");
+  if (voice !== null) headers.set("x-eh-voice", voice === "1" ? "1" : "0");
   return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
 }
 

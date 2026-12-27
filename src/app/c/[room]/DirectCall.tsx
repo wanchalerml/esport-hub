@@ -42,6 +42,7 @@ import {
   type SaverLevel,
 } from "@/lib/call-quality";
 import { errorCode, reportClientError } from "@/lib/client-errors";
+import { nativeCallState, onNativeHangup } from "@/lib/native-call";
 import { useCallBackGuard } from "@/lib/use-call-back-guard";
 import { announceIncomingCall, markInCall } from "@/lib/back-layers";
 
@@ -72,6 +73,8 @@ interface Props {
   onBusy?: (busy: boolean) => void;
   /** #call-bg-keep-fix2: ออกจากหน้าโดยตั้งใจ (เปลี่ยนหน้า/ปิดหน้า) → หน้าห้องเรียกเพื่อเอาคำสั่งวาง (ครั้งเดียว) ส่งก่อนปิด socket */
   leaveRef?: { current: (() => unknown) | null };
+  /** #call-ghost-resume: callId ที่หน้านี้ถืออยู่ (โทรออก/กำลังต่อ/คุยอยู่) · ไม่มี = null */
+  holdRef?: { current: string | null };
 }
 
 const SHOT_EXT = /\.(png|jpe?g|webp|gif|avif)$/i;
@@ -133,7 +136,7 @@ export async function readStats(pc: RTCPeerConnection): Promise<{ received: numb
 /** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
 export const RING_MS = 30_000;
 
-export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive, onBusy, leaveRef }, ref) {
+export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive, onBusy, leaveRef, holdRef }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
   useEffect(() => {
     onBusy?.(phase !== "idle");
@@ -151,9 +154,11 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   // ออกจากหน้าโดยตั้งใจระหว่างโทรออก/คุยอยู่ = วางสายทันที (อีกฝั่งไม่ต้องรอ 30 วิ · ช่วงรอไว้ใช้กับหลุดจริงเท่านั้น)
   // สายเข้ายังไม่รับ = ไม่ปฏิเสธ (ปิดแอปตอนเรียก = ยังเรียกต่อ ตามกติกาเดิม)
   useEffect(() => {
-    if (!leaveRef) return;
     const id = callId.current;
-    if (phase === "idle" || phase === "incoming" || !id) {
+    const held = phase === "idle" || phase === "incoming" || !id ? null : id;
+    if (holdRef) holdRef.current = held;
+    if (!leaveRef) return;
+    if (!held) {
       leaveRef.current = null;
       return;
     }
@@ -163,7 +168,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       done = true;
       return { t: "call", action: "hangup", callId: id };
     };
-  }, [phase, leaveRef]);
+  }, [phase, leaveRef, holdRef]);
   useEffect(
     () => () => {
       const m = leaveRef?.current?.();
@@ -194,6 +199,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const [statusFull, setStatusFull] = useState(false);
   // กล้อง (#esport-call-cam-share): เปิด/ปิดได้ตลอดสาย · โทรเสียงแล้วเปิดกล้อง = กลายเป็นวิดีโอทันที (renegotiate) ไม่ต้องวางสาย
   const [camOn, setCamOn] = useState(false);
+  // #call-native-state: ได้ไมค์ของสายแล้ว (โทรออก/รับสาย) → บอกแอป Android ให้เปิด foreground service
+  const [micLive, setMicLive] = useState(false);
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [multiCam, setMultiCam] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
@@ -381,6 +388,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       reported.current = 0;
       setPhase("idle");
       setCamOn(false);
+      setMicLive(false);
       setHint(null);
       camSender.current = null;
       setRelay(null);
@@ -419,6 +427,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     // ผู้โทรเรียกตอนยังไม่มีจอสาย (phase idle) → <video> เล็กยังไม่ mount · ผูกซ้ำใน ref ตอน mount (bindLocal)
     bindLocal(localVideo.current);
     setCamOn(!!withVideo);
+    setMicLive(true);
     if (withVideo) hadVideo.current = true;
     if (withVideo) void countCams();
     // เสียงออก: โทรเสียง = ลำโพงหู · วิดีโอ = ลำโพง (เครื่องที่สลับได้) — หลังได้สิทธิ์ไมค์ ชื่ออุปกรณ์จึงอ่านได้
@@ -822,6 +831,29 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const t = setTimeout(() => setHint(null), 8000);
     return () => clearTimeout(t);
   }, [hint]);
+
+  // #call-native-state: active (กล้องเปิด = video) / ended · เปิด-ปิดกล้องกลางสาย = ส่งใหม่ · ออกจากหน้า = ended
+  useEffect(() => {
+    nativeCallState(micLive ? "active" : "ended", micLive && camOn);
+  }, [micLive, camOn]);
+  useEffect(() => {
+    const leave = () => nativeCallState("ended");
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, []);
+  // แอปกดวางจากแจ้งเตือน = เหมือนกดปุ่มวาง (สายเข้ายังไม่รับ = ปฏิเสธ)
+  useEffect(
+    () =>
+      onNativeHangup(() => {
+        if (!callId.current) return;
+        sendWs({ t: "call", action: phase === "incoming" ? "decline" : "hangup", callId: callId.current });
+        void cleanup(u.callEnded);
+      }),
+    [phase, sendWs, cleanup, u.callEnded],
+  );
 
   const accept = async () => {
     stopRinging();

@@ -293,6 +293,13 @@ export default async function setup() {
   for (const r of (await api(bg2, "/chat/api/friends", null, "GET")).requests.incoming) await api(bg2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const bgDm = `dm:${(await api(bg1, "/chat/api/dms", { user_id: (await api(bg2, "/chat/api/me", null, "GET")).id })).id}`;
   for (const [x, n] of [[bg1, "bg1"], [bg2, "bg2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #call-native-state: คู่ของตัวเอง (ns1 → ns2) — ไม่ชนคู่ bg ที่ call-bg-keep ใช้พร้อมกันคนละ worker
+  const ns1 = await signup(b, "e2e_ns1", "NS Caller");
+  const ns2 = await signup(b, "e2e_ns2", "NS Callee");
+  await api(ns1, "/chat/api/friends/requests", { token: (await api(ns2, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(ns2, "/chat/api/friends", null, "GET")).requests.incoming) await api(ns2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const nsDm = `dm:${(await api(ns1, "/chat/api/dms", { user_id: (await api(ns2, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, n] of [[ns1, "ns1"], [ns2, "ns2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // #chat-room-fit: คู่ชื่อยาว + DM (มีการ์ดสาย) + ห้องเซิร์ฟเวอร์ชื่อยาว — ไม่ชนเทสอื่น
   const fit1 = await signup(b, "e2e_fit1", "Maximiliano Fernández");
   const fit2 = await signup(b, "e2e_fit2", "Bartholomew Nakamura-Lee");
@@ -303,6 +310,6 @@ export default async function setup() {
   const fitSrv = await api(fit1, "/chat/api/servers", { name: "Weekend Tournament Squad", country_zone: "th", is_discoverable: false });
   const fitChannel = `channel:${(await api(fit1, `/chat/api/servers/${fitSrv.id}/channels`, null, "GET"))[0].id}`;
   for (const [x, n] of [[fit1, "fit1"], [fit2, "fit2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ bgDm, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ bgDm, nsDm, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }
