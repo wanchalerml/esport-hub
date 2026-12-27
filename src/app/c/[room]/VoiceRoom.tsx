@@ -18,6 +18,7 @@ import { SpeakerButton } from "@/components/SpeakerButton";
 import { attachOutput, registerMic, startOutput } from "@/lib/audio-output";
 import { VIDEO_ICON } from "@/lib/icon-style";
 import { errorCode, reportClientError } from "@/lib/client-errors";
+import { nativeCallState, onNativeHangup } from "@/lib/native-call";
 
 const STATS_EVERY_MS = 5 * 60_000;
 
@@ -272,6 +273,20 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin, onBusy }
   }
 
   useEffect(() => () => void leave(true), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // #call-native-state: อยู่ในห้องเสียง (ได้ไมค์แล้ว) = active · กล้องเปิด = video · ออก/ปิดหน้า = ended
+  useEffect(() => {
+    nativeCallState(joined ? "active" : "ended", joined && cam);
+  }, [joined, cam]);
+  useEffect(() => {
+    const end = () => nativeCallState("ended");
+    window.addEventListener("pagehide", end);
+    return () => {
+      window.removeEventListener("pagehide", end);
+      end();
+    };
+  }, []);
+  // แอปกดวางจากแจ้งเตือน = ออกจากห้องเสียง
+  useEffect(() => onNativeHangup(() => void leave(true)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function toggleCam() {
     setErr(null);
