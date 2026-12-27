@@ -583,6 +583,8 @@ export const u: UI = {
   voiceRecord: "음성 메시지 녹음",
   voiceHold: "길게 눌러 녹음, 떼면 전송",
   voiceSlideCancel: "왼쪽으로 밀어 취소",
+  voiceCancelled: "취소됨",
+  voiceCancelRec: "녹음 취소",
   voiceSlideLock: "위로 밀어 고정",
   voiceTooShort: "너무 짧아요 — 말하는 동안 계속 누르세요",
   voiceMicWhy: "마이크 버튼을 누르고 있는 동안에만 음성 메시지 녹음을 위해 마이크를 사용해요. 이 채팅의 사람들에게 전송되며 90일 후 자동 삭제돼요.",

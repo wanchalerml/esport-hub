@@ -583,6 +583,8 @@ export const u: UI = {
   voiceRecord: "录制语音消息",
   voiceHold: "按住录音，松开发送",
   voiceSlideCancel: "左滑取消",
+  voiceCancelled: "已取消",
+  voiceCancelRec: "取消录音",
   voiceSlideLock: "上滑锁定",
   voiceTooShort: "太短了——说话时请按住",
   voiceMicWhy: "仅在你按住麦克风按钮录制语音消息时使用麦克风。语音会发送给此聊天中的人，并在 90 天后自动删除。",

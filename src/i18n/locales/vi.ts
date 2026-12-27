@@ -581,6 +581,8 @@ export const u: UI = {
   voiceRecord: "Ghi tin nhắn thoại",
   voiceHold: "Giữ để ghi, thả để gửi",
   voiceSlideCancel: "Vuốt trái để hủy",
+  voiceCancelled: "Đã hủy",
+  voiceCancelRec: "Hủy ghi âm",
   voiceSlideLock: "Vuốt lên để khóa",
   voiceTooShort: "Quá ngắn — hãy giữ nút trong lúc nói",
   voiceMicWhy: "App chỉ dùng micro khi bạn giữ nút mic để ghi tin nhắn thoại. Tin nhắn được gửi đến người trong chat này và tự động xóa sau 90 ngày.",

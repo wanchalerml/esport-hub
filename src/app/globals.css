@@ -549,7 +549,15 @@ input[type=range] { padding: 0; min-height: 32px; }
 .voice-hint { font-size: 13px; color: var(--muted); white-space: nowrap; flex: none; }
 .voice-hint.lock { display: inline-flex; align-items: center; gap: 2px; }
 .voice-hint.on { color: var(--accent); font-weight: 700; }
-@media (max-width: 420px) { .voice-hint.lock { display: none; } .voice-live { max-width: 30%; } }
+/* #voice-cancel: ปุ่มยกเลิก (ถังขยะ + คำ) ซ้ายสุด ≥ 48px · จอแคบ/ตัวหนังสือใหญ่ = คลื่นเสียงหดก่อน แล้วคำใบ้ตัดท้าย · ห้ามซ่อนปุ่มยกเลิก เวลา ปุ่มส่ง */
+.voice-cancel { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 48px; min-width: 48px; padding: 0 10px; margin-left: -4px; border: 0; border-radius: 24px; background: transparent; color: var(--danger); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.voice-cancel.on { background: var(--danger); color: var(--accent-fg); }
+.voice-hold .voice-live, .voice-panel .voice-live { flex: 1 1 0; }
+.voice-hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.voice-panel > .ibtn, .voice-hold > .voice-time, .voice-panel > .voice-time { flex: none; }
+.voice-toast { position: absolute; right: 12px; bottom: calc(100% + 8px); z-index: 6; padding: 6px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+/* จอแคบ: มีปุ่มยกเลิกแล้ว → ซ่อนคำใบ้ "เลื่อนซ้าย" แทน ให้คำใบ้ล็อกยังเห็น */
+@media (max-width: 420px) { .voice-hint.slide { display: none; } }
 .voice-explain { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 6; padding: 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.18); }
 .voice-explain p { margin: 0 0 10px; font-size: 14px; }
 .voice-explain .row { display: flex; gap: 8px; justify-content: flex-end; }
@@ -559,8 +567,10 @@ input[type=range] { padding: 0; min-height: 32px; }
 /* #esport-voice-play-bug: ข้อความเหตุผล + ลองใหม่ ขึ้นบรรทัดของตัวเอง (เดิมทับคลื่นเสียง/ปุ่ม 1x ที่ 384) */
 .voice-err { flex: 1 0 100%; margin: 2px 0 0; font-size: 13px; color: var(--danger); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .voice-err .tr-link { font-size: 13px; }
-.voice-wave { flex: 1; min-width: 80px; height: 32px; display: flex; align-items: center; gap: 2px; cursor: pointer; touch-action: none; }
-.voice-wave i { flex: 1; width: auto; min-width: 2px; max-width: 4px; }
+/* #voice-cancel ข้อ 5: แท่งหดได้ถึง 1px และตัดส่วนเกิน → คลื่นไม่ล้นช่องตัวเอง ไม่ทับเวลา/ปุ่ม 1x ตอนตัวหนังสือใหญ่ */
+.voice-wave { flex: 1 1 96px; min-width: 96px; height: 32px; display: flex; align-items: center; gap: 1px; overflow: hidden; cursor: pointer; touch-action: none; }
+.voice-wave i { flex: 1 1 0; width: auto; min-width: 1px; max-width: 4px; }
+.voice-player > .voice-time, .voice-player > .voice-speed { flex: none; }
 .voice-wave i.on { background: var(--accent); }
 .voice-speed { flex: none; min-width: 40px; min-height: 32px; border-radius: 16px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 .voice-unheard { position: absolute; top: 2px; right: -6px; }
