@@ -73,6 +73,8 @@ interface Props {
   onBusy?: (busy: boolean) => void;
   /** #call-bg-keep-fix2: ออกจากหน้าโดยตั้งใจ (เปลี่ยนหน้า/ปิดหน้า) → หน้าห้องเรียกเพื่อเอาคำสั่งวาง (ครั้งเดียว) ส่งก่อนปิด socket */
   leaveRef?: { current: (() => unknown) | null };
+  /** #call-ghost-resume: callId ที่หน้านี้ถืออยู่ (โทรออก/กำลังต่อ/คุยอยู่) · ไม่มี = null */
+  holdRef?: { current: string | null };
 }
 
 const SHOT_EXT = /\.(png|jpe?g|webp|gif|avif)$/i;
@@ -134,7 +136,7 @@ export async function readStats(pc: RTCPeerConnection): Promise<{ received: numb
 /** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
 export const RING_MS = 30_000;
 
-export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive, onBusy, leaveRef }, ref) {
+export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive, onBusy, leaveRef, holdRef }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
   useEffect(() => {
     onBusy?.(phase !== "idle");
@@ -152,9 +154,11 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   // ออกจากหน้าโดยตั้งใจระหว่างโทรออก/คุยอยู่ = วางสายทันที (อีกฝั่งไม่ต้องรอ 30 วิ · ช่วงรอไว้ใช้กับหลุดจริงเท่านั้น)
   // สายเข้ายังไม่รับ = ไม่ปฏิเสธ (ปิดแอปตอนเรียก = ยังเรียกต่อ ตามกติกาเดิม)
   useEffect(() => {
-    if (!leaveRef) return;
     const id = callId.current;
-    if (phase === "idle" || phase === "incoming" || !id) {
+    const held = phase === "idle" || phase === "incoming" || !id ? null : id;
+    if (holdRef) holdRef.current = held;
+    if (!leaveRef) return;
+    if (!held) {
       leaveRef.current = null;
       return;
     }
@@ -164,7 +168,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       done = true;
       return { t: "call", action: "hangup", callId: id };
     };
-  }, [phase, leaveRef]);
+  }, [phase, leaveRef, holdRef]);
   useEffect(
     () => () => {
       const m = leaveRef?.current?.();

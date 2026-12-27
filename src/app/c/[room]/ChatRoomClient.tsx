@@ -205,6 +205,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const busyChanged = useRef<() => void>(() => {});
   // #call-bg-keep-fix2: คำสั่งวางของสายที่คุยอยู่ (DirectCall ใส่ให้) → ส่งก่อนปิด socket ตอนออกจากหน้า/ปิดหน้า
   const callLeave = useRef<(() => unknown) | null>(null);
+  // #call-ghost-resume: สายที่หน้านี้ถืออยู่ (DirectCall ใส่ให้) → บอก server ตอนต่อ socket ใหม่ ว่ายังถือสายไหน
+  const callHold = useRef<string | null>(null);
   const sendLeave = (s: WebSocket | null) => {
     const m = callLeave.current?.();
     if (m && s?.readyState === WebSocket.OPEN) s.send(JSON.stringify(m));
@@ -419,8 +421,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     const open = () => {
       clearTimeout(retry);
       // หน้าซ่อนอยู่ตอนต่อ (#arena-call-push) = บอก server ว่า "ไม่ได้ดูห้อง" → สาย/ข้อความไป push
-      const away = document.visibilityState === "hidden" ? "?away=1" : "";
-      const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/chat/api/rt/${encodeURIComponent(info.room)}${away}`);
+      const q = new URLSearchParams({ hold: callHold.current ?? "-", v: voiceBusy.current ? "1" : "0" });
+      if (document.visibilityState === "hidden") q.set("away", "1");
+      const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/chat/api/rt/${encodeURIComponent(info.room)}?${q}`);
       ws.current = s;
       s.onopen = () => {
         setStatus("");
@@ -1070,7 +1073,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         </div>
       )}
       {info.kind === "dm" && !info.isGroup && (
-        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} onBusy={setCallBusy} leaveRef={callLeave} />
+        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} onBusy={setCallBusy} leaveRef={callLeave} holdRef={callHold} />
       )}
       {hasVoice && !voiceOpen && voiceCount > 0 && (
         <button type="button" className="voice-live-bar" onClick={startGroupCall}>

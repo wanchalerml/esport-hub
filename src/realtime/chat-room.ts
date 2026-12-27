@@ -232,7 +232,10 @@ export class ChatRoom extends DurableObject<Env> {
     server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1", hidden: request.headers.get("x-eh-hidden") === "1", away: request.headers.get("x-eh-away") === "1", at: Date.now() } satisfies SocketState);
     this.send(server, { t: "hello", room, history: this.history(null), online: this.online() });
     this.broadcast({ t: "presence", online: this.online() });
-    const hadGrace = this.resumeFromGrace(server, userId);
+    // #call-ghost-resume: หน้าใหม่บอกว่ายังถือสาย/ห้องเสียงอยู่ไหม (ไม่มี header = หน้าเก่าก่อน deploy → ถือว่ายังถืออยู่)
+    const holdH = request.headers.get("x-eh-hold");
+    const voiceH = request.headers.get("x-eh-voice");
+    const hadGrace = this.resumeFromGrace(server, userId, holdH === null ? undefined : holdH || null, voiceH === null ? undefined : voiceH === "1");
     // ห้องเสียง/สายกลุ่มกำลังคุย → แถบ "แตะเพื่อเข้า" ขึ้นทันทีที่เปิดห้อง
     const vs = this.voiceState();
     if (vs.participants.length || hadGrace) this.send(server, { t: "voice", state: vs });
@@ -1010,7 +1013,7 @@ export class ChatRoom extends DurableObject<Env> {
    * ต่อกลับเข้าห้อง: อยู่ในช่วงรอ = สายเดิมต่อ (บอกอีกฝั่ง back) · สายจบระหว่างหลุด (อีกฝั่งวาง/หมดเวลารอ) = บอก end
    * คืน true ถ้าคนนี้อยู่ในช่วงรอ (ส่งสถานะห้องเสียงให้เสมอ)
    */
-  private resumeFromGrace(ws: WebSocket, userId: string): boolean {
+  private resumeFromGrace(ws: WebSocket, userId: string, hold?: string | null, voice?: boolean): boolean {
     const g = this.graces();
     const had = userId in g;
     if (had) {
@@ -1019,7 +1022,10 @@ export class ChatRoom extends DurableObject<Env> {
     }
     const c = this.getCall();
     if (c && c.state === "active" && (c.caller === userId || c.callee === userId)) {
-      if (had) this.sendTo(c.caller === userId ? c.callee : c.caller, { t: "call", action: "back", callId: c.id, from: userId });
+      // #call-ghost-resume: อยู่ในช่วงรอ (ไม่มี socket อื่นของคนนี้) แต่หน้าที่ต่อเข้ามาไม่ได้ถือสายนี้ (แอปถูกฆ่าแล้วเปิดใหม่) =
+      // สายเดิมไม่มีใครถือแล้ว → จบทันที (อีกฝั่งได้ end · โทรใหม่ไม่ติด busy) · ไม่อยู่ในช่วงรอ = อีกแท็บถือสายอยู่ ไม่แตะ
+      if (had && hold !== undefined && hold !== c.id) this.endCall("disconnected");
+      else if (had) this.sendTo(c.caller === userId ? c.callee : c.caller, { t: "call", action: "back", callId: c.id, from: userId });
     } else {
       const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call_last'").toArray()[0];
       const last = r ? (JSON.parse(r.value) as { id: string; caller: string; callee: string; endedAt: number }) : null;
@@ -1028,7 +1034,11 @@ export class ChatRoom extends DurableObject<Env> {
         this.send(ws, { t: "call", action: "end", callId: last.id, reason: "ended" });
       }
     }
-    if (had && this.inVoice(userId)) this.broadcast({ t: "voice", state: this.voiceState() });
+    if (had && this.inVoice(userId)) {
+      // หน้าใหม่ไม่ได้อยู่ในห้องเสียง = ออกจากห้องเสียงเดิมทันที (ไม่ค้างเป็นผีในรายชื่อ)
+      if (voice === false) this.leaveVoiceRow(userId);
+      else this.broadcast({ t: "voice", state: this.voiceState() });
+    }
     return had;
   }
 
@@ -1049,12 +1059,14 @@ export class ChatRoom extends DurableObject<Env> {
     // คนรับที่ยังไม่รับสายปิดแอป = สายยังเรียกต่อ (รอ push/เปิดแอปใหม่) · ยกเว้นถูกถอนสิทธิ์
     const ringingCallee = c?.state === "ringing" && c.callee === userId && reason === "disconnected";
     if (c && (c.caller === userId || c.callee === userId) && !ringingCallee) this.endCall(reason);
-    if (this.sql.exec("SELECT 1 FROM voice WHERE user_id = ?", userId).toArray().length) {
-      this.rememberVoiceLeft(userId);
-      this.sql.exec("DELETE FROM voice WHERE user_id = ?", userId);
-      this.broadcast({ t: "voice", state: this.voiceState() });
-      this.groupCallMaybeEnded();
-    }
+    if (this.inVoice(userId)) this.leaveVoiceRow(userId);
+  }
+
+  private leaveVoiceRow(userId: string) {
+    this.rememberVoiceLeft(userId);
+    this.sql.exec("DELETE FROM voice WHERE user_id = ?", userId);
+    this.broadcast({ t: "voice", state: this.voiceState() });
+    this.groupCallMaybeEnded();
   }
 
   /**

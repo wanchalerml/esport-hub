@@ -1,7 +1,7 @@
 /**
  * #call-native-state (issue #197 PR B): บอกแอป Android ว่าอยู่ในสาย (foreground service กันเสียงหายตอนจอดับ)
  * window.ArenaAndroid.callState(JSON {state, video}) จำลองด้วยตัวเก็บค่า · แอปกดวางจากแจ้งเตือน = event "arena-call-hangup"
- * Chromium + ไมค์/กล้องจำลอง · คู่ bg1 → bg2 (serial)
+ * Chromium + ไมค์/กล้องจำลอง · คู่ ns1 → ns2 (serial · แยกจากคู่ bg ของ call-bg-keep)
  */
 import { readFileSync } from "node:fs";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
@@ -9,7 +9,7 @@ import { chromium, expect, test, type Browser, type Page } from "@playwright/tes
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
 test.describe.configure({ mode: "serial" });
-const dmPath = () => `/c/${encodeURIComponent((JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { bgDm: string }).bgDm)}`;
+const dmPath = () => `/c/${encodeURIComponent((JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { nsDm: string }).nsDm)}`;
 
 let browser: Browser;
 test.beforeAll(async ({ browserName }) => {
@@ -19,7 +19,7 @@ test.beforeAll(async ({ browserName }) => {
 test.afterAll(async () => browser?.close());
 
 type W = { __ncs: string[] };
-async function open(who: "bg1" | "bg2", bridge = true) {
+async function open(who: "ns1" | "ns2", bridge = true) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/${who}.json`, permissions: ["camera", "microphone"] });
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
   if (bridge)
@@ -45,8 +45,8 @@ const connected = (p: Page) => expect(p.locator(".call-overlay .call-status")).t
 
 test("โทรออก/รับสาย = active หลังได้ไมค์ · เปิดกล้องกลางสาย = active+video · กดวางจากแจ้งเตือน = วางสายจริง + ended ทั้งสองฝั่ง", async () => {
   test.setTimeout(90_000);
-  const callee = await open("bg2");
-  const caller = await open("bg1");
+  const callee = await open("ns2");
+  const caller = await open("ns1");
   await expect(caller.page.locator(".peer-status")).toHaveText("ออนไลน์", { timeout: 10_000 });
   expect(await ncs(caller.page)).toEqual([]); // เปิดหน้าเฉย ๆ = ไม่ส่งอะไร
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
@@ -78,8 +78,8 @@ test("โทรออก/รับสาย = active หลังได้ไม
 
 test("ได้ไมค์ตอนหน้าซ่อน = รอส่ง active จนหน้ากลับมา (Android ห้ามเริ่มไมค์จากพื้นหลัง) · ออกจากหน้าระหว่างสาย = ended", async () => {
   test.setTimeout(90_000);
-  const callee = await open("bg2");
-  const caller = await open("bg1");
+  const callee = await open("ns2");
+  const caller = await open("ns1");
   await expect(caller.page.locator(".peer-status")).toHaveText("ออนไลน์", { timeout: 10_000 });
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
   await expect(callee.page.locator(".call-overlay")).toContainText("สายเรียกเข้า", { timeout: 10_000 });
@@ -101,8 +101,8 @@ test("ได้ไมค์ตอนหน้าซ่อน = รอส่ง a
 
 test("ไม่มี ArenaAndroid (เว็บ/APK เก่า) = โทรได้ตามปกติ ไม่มี error", async () => {
   test.setTimeout(60_000);
-  const callee = await open("bg2", false);
-  const caller = await open("bg1", false);
+  const callee = await open("ns2", false);
+  const caller = await open("ns1", false);
   await expect(caller.page.locator(".peer-status")).toHaveText("ออนไลน์", { timeout: 10_000 });
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
   await callee.page.getByRole("button", { name: "รับสาย" }).click();
@@ -118,7 +118,7 @@ const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36
 
 test("earpiece: Android สายเสียงเริ่มหูฟังแนบหู = earpiece true · แตะลำโพง = ส่งใหม่ earpiece false · __arenaShellBack ได้ก่อน (handled = จบ) · ไม่ handled = ในสาย background", async () => {
   test.setTimeout(90_000);
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/bg1.json`, permissions: ["camera", "microphone"], userAgent: ANDROID_UA, hasTouch: true });
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/ns1.json`, permissions: ["camera", "microphone"], userAgent: ANDROID_UA, hasTouch: true });
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
   await ctx.addInitScript(() => {
     const w = window as unknown as W & { ArenaAndroid: { callState: (j: string) => void } };
