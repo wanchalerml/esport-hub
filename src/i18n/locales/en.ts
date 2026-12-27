@@ -197,6 +197,7 @@ export const u: UI = {
   viewerTitle: "Shared screen",
   viewerClose: "Close",
   viewerZoomHint: "Zoom: pinch or double-tap",
+  photoView: { title: "Photo", close: "Close photo", hint: "Zoom: pinch or double-tap · swipe down to close", open: "View photo full screen" },
   shareAfterConnect: "You can share your screen once the call is answered",
   camFailed: "Couldn't turn on the camera — check camera permission in your browser settings",
   speaker: "Speaker",
