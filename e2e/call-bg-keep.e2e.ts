@@ -126,6 +126,24 @@ test("socket หลุด 10 วิแล้วกลับ = สายเดิ
   await callee.ctx.close();
 });
 
+test("กดวางตอน socket หลุด = ส่งคำสั่งวางทันทีที่เน็ตกลับ · อีกฝั่งจบภายใน 3 วิ (ไม่รอ 30 วิ)", async () => {
+  test.setTimeout(90_000);
+  const { caller, callee } = await startCall();
+  await dropNet(callee.page);
+  await expect(caller.page.getByTestId("call-peer-away")).toBeVisible({ timeout: 5000 });
+  await callee.page.waitForTimeout(1500);
+  await callee.page.locator(".call-btn.end").click();
+  await expect(callee.page.locator(".call-overlay")).toHaveCount(0);
+  await callee.page.waitForTimeout(2000);
+  await expect(caller.page.locator(".call-overlay")).toBeVisible(); // ยังไม่มีทางรู้ (เน็ตคนวางยังหลุด)
+  const back = Date.now();
+  await restoreNet(callee.page);
+  await expect(caller.page.locator(".call-overlay")).toHaveCount(0, { timeout: 3000 });
+  expect(Date.now() - back).toBeLessThan(3000);
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
 test("socket หลุดเกิน 30 วิ = จบทั้งสองฝั่ง (ฝั่งที่หลุดต่อกลับมาแล้วปิดสายตาม)", async () => {
   test.setTimeout(120_000);
   const { caller, callee } = await startCall();
