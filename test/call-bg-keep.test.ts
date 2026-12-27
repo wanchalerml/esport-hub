@@ -201,11 +201,15 @@ describe("#call-bg-keep: ห้องเสียงกลุ่ม", () => {
     cx.ws.close(1000, "background");
     const st = await co.waitFor("voice", (m) => m.state.participants.some((p) => p.user_id === other && p.away));
     expect(st.state.participants.length).toBe(2);
+    const back = co.msgs.length;
     const cx2 = await connect(other, room);
-    await co.waitFor("voice", (m) => m.state.participants.length === 2 && !m.state.participants.some((p) => p.away));
+    await until(async () => co.msgs.slice(back).some((m) => m.t === "voice" && m.state.participants.length === 2 && !m.state.participants.some((p) => p.away)));
     expect((await stubOf(room).voiceState()).participants.map((p) => p.user_id).sort()).toEqual([owner, other].sort());
+    const seen = co.msgs.length;
     cx2.ws.close(1000, "background");
-    await co.waitFor("voice", (m) => m.state.participants.some((p) => p.user_id === other && p.away) && co.msgs.filter((x) => x.t === "voice").length > 2);
+    // รอข้อความ away รอบใหม่ (หลังปิดครั้งที่ 2) — ไม่นับ away รอบแรกที่ค้างอยู่ใน msgs
+    await until(async () => co.msgs.slice(seen).some((m) => m.t === "voice" && m.state.participants.some((p) => p.user_id === other && p.away)));
+    expect(Object.keys(await graces(room))).toEqual([other]);
     await expire(room);
     await until(async () => (await stubOf(room).voiceState()).participants.length === 1);
     expect((await stubOf(room).voiceState()).participants[0].user_id).toBe(owner);
