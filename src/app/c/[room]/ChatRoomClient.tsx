@@ -200,6 +200,12 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const endQueue = useRef<unknown[]>([]);
   const inCall = () => callBusy.current || voiceBusy.current || endQueue.current.length > 0;
   const busyChanged = useRef<() => void>(() => {});
+  // #call-bg-keep-fix2: คำสั่งวางของสายที่คุยอยู่ (DirectCall ใส่ให้) → ส่งก่อนปิด socket ตอนออกจากหน้า/ปิดหน้า
+  const callLeave = useRef<(() => unknown) | null>(null);
+  const sendLeave = (s: WebSocket | null) => {
+    const m = callLeave.current?.();
+    if (m && s?.readyState === WebSocket.OPEN) s.send(JSON.stringify(m));
+  };
   const setCallBusy = useCallback((v: boolean) => {
     callBusy.current = v;
     busyChanged.current();
@@ -466,6 +472,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       markRead();
     };
     const back = () => vis();
+    // ปิดหน้า/ออกจากเว็บ (ไม่ใช่เก็บเข้า bfcache) = วางสายก่อน socket ปิด
+    const hide = (e: PageTransitionEvent) => {
+      if (!e.persisted) sendLeave(ws.current);
+    };
+    window.addEventListener("pagehide", hide);
     document.addEventListener("visibilitychange", vis);
     window.addEventListener("online", back);
     window.addEventListener("pageshow", back);
@@ -478,6 +489,8 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       document.removeEventListener("visibilitychange", vis);
       window.removeEventListener("online", back);
       window.removeEventListener("pageshow", back);
+      window.removeEventListener("pagehide", hide);
+      sendLeave(ws.current);
       ws.current?.close();
     };
   }, [info.room, markRead, bus]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -956,7 +969,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         </div>
       )}
       {info.kind === "dm" && !info.isGroup && (
-        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} onBusy={setCallBusy} />
+        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} onBusy={setCallBusy} leaveRef={callLeave} />
       )}
       {hasVoice && !voiceOpen && voiceCount > 0 && (
         <button type="button" className="voice-live-bar" onClick={startGroupCall}>

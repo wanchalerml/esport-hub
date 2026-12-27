@@ -217,6 +217,7 @@ export const u: UI = {
   direct: "ໂດຍກົງ",
   callEnded: "ວາງສາຍແລ້ວ",
   callPeerReconnecting: "ກຳລັງເຊື່ອມຕໍ່ໃໝ່…",
+  callBackBlocked: "ກຳລັງໂທຢູ່ ກົດວາງສາຍເພື່ອຈົບ",
   dataUsed: "ຂໍ້ມູນ",
   voiceRoom: "ຫ້ອງສຽງ",
   joinVoice: "ເຂົ້າຫ້ອງສຽງ",

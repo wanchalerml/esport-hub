@@ -42,6 +42,7 @@ import {
   type SaverLevel,
 } from "@/lib/call-quality";
 import { errorCode, reportClientError } from "@/lib/client-errors";
+import { useCallBackGuard } from "@/lib/use-call-back-guard";
 
 const QUALITY_EVERY_MS = 2000;
 /** E2E เท่านั้น: วัดตัวเลข "ก่อน" (ค่าเดิม) เทียบกับ "หลัง" ในเบราว์เซอร์เดียวกัน */
@@ -68,6 +69,8 @@ interface Props {
   onLive?: (live: boolean) => void;
   /** #call-bg-keep: กดโทร/สายเข้า → วาง = true (หน้าห้องไม่ปิด socket ตอนอยู่พื้นหลัง) */
   onBusy?: (busy: boolean) => void;
+  /** #call-bg-keep-fix2: ออกจากหน้าโดยตั้งใจ (เปลี่ยนหน้า/ปิดหน้า) → หน้าห้องเรียกเพื่อเอาคำสั่งวาง (ครั้งเดียว) ส่งก่อนปิด socket */
+  leaveRef?: { current: (() => unknown) | null };
 }
 
 const SHOT_EXT = /\.(png|jpe?g|webp|gif|avif)$/i;
@@ -129,12 +132,44 @@ export async function readStats(pc: RTCPeerConnection): Promise<{ received: numb
 /** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
 export const RING_MS = 30_000;
 
-export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive, onBusy }, ref) {
+export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive, onBusy, leaveRef }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
   useEffect(() => {
     onBusy?.(phase !== "idle");
   }, [phase, onBusy]);
   useEffect(() => () => onBusy?.(false), [onBusy]);
+  // #call-bg-keep-fix2: กดย้อนกลับระหว่างสาย = อยู่หน้าเดิม + ข้อความสั้น
+  const [backNote, setBackNote] = useState(false);
+  const backNoteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useCallBackGuard(phase !== "idle", () => {
+    setBackNote(true);
+    clearTimeout(backNoteTimer.current);
+    backNoteTimer.current = setTimeout(() => setBackNote(false), 3000);
+  });
+  useEffect(() => () => clearTimeout(backNoteTimer.current), []);
+  // ออกจากหน้าโดยตั้งใจระหว่างโทรออก/คุยอยู่ = วางสายทันที (อีกฝั่งไม่ต้องรอ 30 วิ · ช่วงรอไว้ใช้กับหลุดจริงเท่านั้น)
+  // สายเข้ายังไม่รับ = ไม่ปฏิเสธ (ปิดแอปตอนเรียก = ยังเรียกต่อ ตามกติกาเดิม)
+  useEffect(() => {
+    if (!leaveRef) return;
+    const id = callId.current;
+    if (phase === "idle" || phase === "incoming" || !id) {
+      leaveRef.current = null;
+      return;
+    }
+    let done = false;
+    leaveRef.current = () => {
+      if (done) return null;
+      done = true;
+      return { t: "call", action: "hangup", callId: id };
+    };
+  }, [phase, leaveRef]);
+  useEffect(
+    () => () => {
+      const m = leaveRef?.current?.();
+      if (m) sendWs(m);
+    },
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   // #call-bg-keep: คู่สาย socket หลุด (จอดับ/สลับแอป/เปลี่ยนเน็ต) = "กำลังเชื่อมต่อใหม่" ไม่ใช่สายจบ (server รอ 30 วิ)
   const [peerAway, setPeerAway] = useState(false);
   // ICE restart ได้ 1 ครั้ง/สาย (WebRTC failed เช่น สลับ Wi-Fi ↔ เน็ตมือถือ) · คนโทร = คนส่ง offer ใหม่
@@ -938,6 +973,11 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         )}
         {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
         {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
+        {backNote && (
+          <span className="call-ring-note" data-testid="call-back-note" role="status">
+            {u.callBackBlocked}
+          </span>
+        )}
         {peerAway && (
           <span className="call-ring-note" data-testid="call-peer-away" role="status">
             {u.callPeerReconnecting}
