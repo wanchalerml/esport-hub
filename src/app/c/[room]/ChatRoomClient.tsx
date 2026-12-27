@@ -192,6 +192,18 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     if (peer && (cb === "voice" || cb === "video")) setCallbackAsk(cb);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const callOpen = useRef(false);
+  // #call-bg-keep: กำลังโทร (กดโทร/สายเข้า → วาง) หรืออยู่ในห้องเสียง = ห้ามปิด socket เพราะอยู่พื้นหลัง
+  const callBusy = useRef(false);
+  const voiceBusy = useRef(false);
+  const busyChanged = useRef<() => void>(() => {});
+  const setCallBusy = useCallback((v: boolean) => {
+    callBusy.current = v;
+    busyChanged.current();
+  }, []);
+  const setVoiceBusy = useCallback((v: boolean) => {
+    voiceBusy.current = v;
+    busyChanged.current();
+  }, []);
   const shotSrc = useCallback((key: string) => mediaSrc(key, info.capabilityMedia), [info.capabilityMedia]);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const canCall = info.kind === "dm" && !info.isGroup && info.canPost;
@@ -353,6 +365,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         if (stop || asleep || ws.current !== s) return;
         if (e.code === 4003) return setStatus("access revoked");
         setStatus("reconnecting…");
+        // #call-bg-keep: หลุดระหว่างสาย = ต่อใหม่ทันทีแม้อยู่พื้นหลัง (server รอ 30 วิ) · นอกสาย = ถอยเวลาเหมือนเดิม
+        if (callBusy.current || voiceBusy.current) {
+          retry = setTimeout(open, 300);
+          return;
+        }
         retry = setTimeout(open, delay);
         delay = Math.min(delay * 2, 30_000); // ไม่ reconnect รัว
       };
@@ -407,19 +424,24 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
       };
     };
     open();
+    // อยู่พื้นหลังครบเวลา = ปิด socket · กำลังโทร/อยู่ห้องเสียง = ไม่ปิด (#call-bg-keep) · สายจบขณะยังอยู่พื้นหลัง = เริ่มนับใหม่
+    const armSleep = () => {
+      clearTimeout(sleepTimer);
+      if (document.visibilityState !== "hidden" || callBusy.current || voiceBusy.current) return;
+      sleepTimer = setTimeout(() => {
+        if (callBusy.current || voiceBusy.current) return;
+        asleep = true;
+        clearInterval(pinger);
+        ws.current?.close(1000, "background");
+      }, (globalThis as { __bgCloseMs?: number }).__bgCloseMs ?? BACKGROUND_CLOSE_MS); // E2E ย่นเวลาได้
+    };
+    busyChanged.current = armSleep;
     const vis = () => {
       clearTimeout(sleepTimer);
       const hidden = document.visibilityState === "hidden";
       // จอดับ/สลับแอป → บอก server ทันที (ไม่ต้องรอ socket ปิด 60–75 วิ) · กลับมา = นับว่าดูห้องอีกครั้ง
       if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify({ t: "vis", hidden }));
-      if (hidden) {
-        sleepTimer = setTimeout(() => {
-          asleep = true;
-          clearInterval(pinger);
-          ws.current?.close(1000, "background");
-        }, (globalThis as { __bgCloseMs?: number }).__bgCloseMs ?? BACKGROUND_CLOSE_MS); // E2E ย่นเวลาได้
-        return;
-      }
+      if (hidden) return armSleep();
       const cur = ws.current;
       if (asleep || !cur || cur.readyState === WebSocket.CLOSED || cur.readyState === WebSocket.CLOSING) {
         asleep = false;
@@ -434,6 +456,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     window.addEventListener("pageshow", back);
     return () => {
       stop = true;
+      busyChanged.current = () => {};
       clearTimeout(retry);
       clearTimeout(sleepTimer);
       clearInterval(pinger);
@@ -918,14 +941,14 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
         </div>
       )}
       {info.kind === "dm" && !info.isGroup && (
-        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} />
+        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} onBusy={setCallBusy} />
       )}
       {hasVoice && !voiceOpen && voiceCount > 0 && (
         <button type="button" className="voice-live-bar" onClick={startGroupCall}>
           <Icon name="volume-2" size={18} /> {(canGroupCall ? u.groupCallLive : u.voiceLive).replace("{n}", String(voiceCount))}
         </button>
       )}
-      {hasVoice && voiceOpen && <VoiceRoom u={u} me={me} room={info.room} people={people} sendWs={sendWs} bus={bus} autoJoin={autoJoin} />}
+      {hasVoice && voiceOpen && <VoiceRoom u={u} me={me} room={info.room} people={people} sendWs={sendWs} bus={bus} autoJoin={autoJoin} onBusy={setVoiceBusy} />}
       <div
         className="msgs"
         ref={list}

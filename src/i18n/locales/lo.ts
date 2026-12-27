@@ -216,6 +216,7 @@ export const u: UI = {
   viaTurn: "ຜ່ານ TURN",
   direct: "ໂດຍກົງ",
   callEnded: "ວາງສາຍແລ້ວ",
+  callPeerReconnecting: "ກຳລັງເຊື່ອມຕໍ່ໃໝ່…",
   dataUsed: "ຂໍ້ມູນ",
   voiceRoom: "ຫ້ອງສຽງ",
   joinVoice: "ເຂົ້າຫ້ອງສຽງ",

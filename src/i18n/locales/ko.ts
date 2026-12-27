@@ -216,6 +216,7 @@ export const u: UI = {
   viaTurn: "TURN 경유",
   direct: "직접 연결",
   callEnded: "통화 종료",
+  callPeerReconnecting: "다시 연결하는 중…",
   dataUsed: "데이터",
   voiceRoom: "음성 채널",
   joinVoice: "음성 참여",

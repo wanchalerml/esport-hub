@@ -84,6 +84,8 @@ export interface VoiceParticipant {
   session_id: string;
   joined_at: number;
   tracks: VoiceTrack[];
+  /** #call-bg-keep: socket หลุด รอต่อกลับ ≤ 30 วิ (ยังอยู่ในห้องเสียง) */
+  away?: boolean;
 }
 export interface VoiceState {
   participants: VoiceParticipant[];
@@ -107,6 +109,8 @@ export type ServerMsg =
   | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string; from: string }
   | { t: "call"; action: "signal"; callId: string; from: string; data: CallSignal }
   | { t: "call"; action: "end"; callId: string; reason: string }
+  // #call-bg-keep: คู่สาย socket หลุด (away) รอต่อกลับ ≤ 30 วิ · ต่อกลับแล้ว (back)
+  | { t: "call"; action: "away" | "back"; callId: string; from: string }
   // สายที่มีผู้เยาว์: relay เท่านั้น · video=false = ถึงเพดานข้อมูลวันนี้ เหลือเสียง (#esport-teen-relay)
   | { t: "call"; action: "limits"; callId: string; relay: boolean; video: boolean }
   // คู่สายไม่ได้เปิดห้องนี้: here=false · push=true ส่งแจ้งเตือนสายเข้าแล้ว (#esport-call-offline)

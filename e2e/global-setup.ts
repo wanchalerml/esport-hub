@@ -269,6 +269,13 @@ export default async function setup() {
   for (const [x, t] of [[tz2, "สวัสดีครับ คืนนี้ตี้กันไหม ฟ้าผ่าก็ไม่หยุด 🎮"], [tz1, "ได้เลย ปู่ทึ่งญาญ่า เดี๋ยวเปิดห้องให้ ร่วมด้วยช่วยกัน"], [tz2, "ສະບາຍດີ ມື້ນີ້ຫຼິ້ນເກມບໍ່"], [tz1, "ข้อความยาวเพื่อดูการตัดบรรทัดของสระบนล่าง ฎีกา ฏิมา ปฏิทิน ฤๅษี ผู้ใหญ่ ที่นี่ ".repeat(2)]] as const)
     await api(x, `/chat/api/rooms/${encodeURIComponent(tzDm)}/messages`, { content: t, nonce: crypto.randomUUID() });
   for (const [x, n] of [[tz1, "tz1"], [tz2, "tz2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, sttRoom, tzDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  // #call-bg-keep: คู่โทรแยก (bg1 → bg2) — จอดับ/สลับแอประหว่างสาย ไม่ชนคู่ ton↔mint
+  const bg1 = await signup(b, "e2e_bg1", "BG Caller");
+  const bg2 = await signup(b, "e2e_bg2", "BG Callee");
+  await api(bg1, "/chat/api/friends/requests", { token: (await api(bg2, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(bg2, "/chat/api/friends", null, "GET")).requests.incoming) await api(bg2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const bgDm = `dm:${(await api(bg1, "/chat/api/dms", { user_id: (await api(bg2, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, n] of [[bg1, "bg1"], [bg2, "bg2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ bgDm, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, sttRoom, tzDm, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }

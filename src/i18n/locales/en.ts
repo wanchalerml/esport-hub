@@ -214,6 +214,7 @@ export const u: UI = {
   viaTurn: "via TURN",
   direct: "direct",
   callEnded: "Call ended",
+  callPeerReconnecting: "Reconnecting…",
   dataUsed: "Data",
   voiceRoom: "Voice room",
   joinVoice: "Join voice",

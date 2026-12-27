@@ -53,6 +53,8 @@ interface ActiveCall {
   pushed?: boolean;
 }
 const RING_TIMEOUT_MS = 45_000;
+/** #call-bg-keep: socket หลุดระหว่างสายที่รับแล้ว/ห้องเสียง = รอต่อกลับก่อนจบสาย (กดวาง/ถอนสิทธิ์/บล็อก = จบทันที) */
+export const CALL_GRACE_MS = 30_000;
 /** socket ที่ไม่ ping เกินนี้ (แอปพักหลัง/มือถือหลับ แต่ TCP ยังไม่ขาด) = ไม่นับออนไลน์ (#esport-call-offline) */
 export const STALE_SOCKET_MS = 75_000;
 const PING = JSON.stringify({ t: "ping" });
@@ -230,9 +232,10 @@ export class ChatRoom extends DurableObject<Env> {
     server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1", hidden: request.headers.get("x-eh-hidden") === "1", away: request.headers.get("x-eh-away") === "1", at: Date.now() } satisfies SocketState);
     this.send(server, { t: "hello", room, history: this.history(null), online: this.online() });
     this.broadcast({ t: "presence", online: this.online() });
+    const hadGrace = this.resumeFromGrace(server, userId);
     // ห้องเสียง/สายกลุ่มกำลังคุย → แถบ "แตะเพื่อเข้า" ขึ้นทันทีที่เปิดห้อง
     const vs = this.voiceState();
-    if (vs.participants.length) this.send(server, { t: "voice", state: vs });
+    if (vs.participants.length || hadGrace) this.send(server, { t: "voice", state: vs });
     // เปิดแอปจากแจ้งเตือนสายเข้า → เด้งหน้ารับสายทันที
     const c = this.getCall();
     if (c && c.state === "ringing" && c.callee === userId) {
@@ -316,9 +319,9 @@ export class ChatRoom extends DurableObject<Env> {
       // ปิดแล้ว
     }
     this.broadcast({ t: "presence", online: this.online(ws) });
-    // หลุดครบทุก socket → ออกจากสาย/ห้องเสียง
+    // หลุดครบทุก socket → ออกจากสาย/ห้องเสียง · อยู่ในสายที่รับแล้ว/ห้องเสียง = รอต่อกลับ CALL_GRACE_MS ก่อน (#call-bg-keep)
     const uid = (ws.deserializeAttachment() as SocketState | null)?.userId;
-    if (uid && !this.online(ws, true).includes(uid)) this.dropUserFromCalls(uid, "disconnected");
+    if (uid && !this.online(ws, true).includes(uid)) await this.graceOrDrop(uid);
   }
 
   async webSocketError(ws: WebSocket) {
@@ -877,6 +880,19 @@ export class ChatRoom extends DurableObject<Env> {
     const prev = c ? null : this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call'").toArray()[0];
     if (c) this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('call', ?)", JSON.stringify(c));
     else this.sql.exec("DELETE FROM meta WHERE key = 'call'");
+    // #call-bg-keep: สายจบ = เลิกรอต่อกลับของคู่สาย (ยกเว้นยังอยู่ในห้องเสียง)
+    if (prev) {
+      const was = JSON.parse(prev.value) as ActiveCall;
+      const g = this.graces();
+      let changed = false;
+      for (const uid of [was.caller, was.callee]) {
+        if (uid in g && !this.inVoice(uid)) {
+          delete g[uid];
+          changed = true;
+        }
+      }
+      if (changed) this.setGraces(g);
+    }
     // สายเรียกเข้าหน้าอื่น: รับ/จบ = ลบแถว (ไม่รอให้หมดอายุ)
     const done = c && c.state === "active" ? c : prev ? (JSON.parse(prev.value) as ActiveCall) : null;
     if (done) this.ctx.waitUntil(this.env.DB.prepare("DELETE FROM call_invites WHERE callee_id = ? AND room = ?").bind(done.callee, this.room ?? "").run().catch(() => {}));
@@ -956,6 +972,76 @@ export class ChatRoom extends DurableObject<Env> {
     const m: ServerMsg = { t: "call", action: "end", callId: c.id, reason };
     this.sendTo(c.caller, m);
     this.sendTo(c.callee, m);
+  }
+
+  // ───────── #call-bg-keep: หลุดชั่วคราวระหว่างสาย (จอดับ/สลับแอป/เปลี่ยนเน็ต) ─────────
+
+  private graces(): Record<string, number> {
+    const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call_grace'").toArray()[0];
+    return r ? (JSON.parse(r.value) as Record<string, number>) : {};
+  }
+
+  private setGraces(g: Record<string, number>) {
+    if (Object.keys(g).length) this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('call_grace', ?)", JSON.stringify(g));
+    else this.sql.exec("DELETE FROM meta WHERE key = 'call_grace'");
+  }
+
+  private inVoice(userId: string): boolean {
+    return this.sql.exec("SELECT 1 FROM voice WHERE user_id = ?", userId).toArray().length > 0;
+  }
+
+  /** socket สุดท้ายของคนนี้ปิด: อยู่ในสายที่รับแล้ว/ห้องเสียง = รอต่อกลับ (อีกฝั่งเห็น "กำลังเชื่อมต่อใหม่") · นอกนั้น = เหมือนเดิม */
+  private async graceOrDrop(userId: string) {
+    const c = this.getCall();
+    const inCall = !!c && c.state === "active" && (c.caller === userId || c.callee === userId);
+    const voice = this.inVoice(userId);
+    if (!inCall && !voice) return this.dropUserFromCalls(userId, "disconnected");
+    // ยังเรียกอยู่ (ไม่ใช่สายที่รับแล้ว) = กติกาเดิม: คนโทรหลุด = จบ · คนรับหลุด = เรียกต่อ
+    if (!inCall && c?.state === "ringing" && c.caller === userId) this.endCall("disconnected");
+    const g = this.graces();
+    g[userId] = Date.now() + CALL_GRACE_MS;
+    this.setGraces(g);
+    if (inCall) this.sendTo(c.caller === userId ? c.callee : c.caller, { t: "call", action: "away", callId: c.id, from: userId });
+    if (voice) this.broadcast({ t: "voice", state: this.voiceState() });
+    await this.armAlarm();
+  }
+
+  /**
+   * ต่อกลับเข้าห้อง: อยู่ในช่วงรอ = สายเดิมต่อ (บอกอีกฝั่ง back) · สายจบระหว่างหลุด (อีกฝั่งวาง/หมดเวลารอ) = บอก end
+   * คืน true ถ้าคนนี้อยู่ในช่วงรอ (ส่งสถานะห้องเสียงให้เสมอ)
+   */
+  private resumeFromGrace(ws: WebSocket, userId: string): boolean {
+    const g = this.graces();
+    const had = userId in g;
+    if (had) {
+      delete g[userId];
+      this.setGraces(g);
+    }
+    const c = this.getCall();
+    if (c && c.state === "active" && (c.caller === userId || c.callee === userId)) {
+      if (had) this.sendTo(c.caller === userId ? c.callee : c.caller, { t: "call", action: "back", callId: c.id, from: userId });
+    } else {
+      const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call_last'").toArray()[0];
+      const last = r ? (JSON.parse(r.value) as { id: string; caller: string; callee: string; endedAt: number }) : null;
+      // หน้าที่ยังคิดว่าอยู่ในสายนี้ปิดสายตาม (callId ไม่ตรงสายที่หน้าเปิดอยู่ = หน้าไม่สนใจ)
+      if (last && (last.caller === userId || last.callee === userId) && Date.now() - last.endedAt < 10 * 60_000) {
+        this.send(ws, { t: "call", action: "end", callId: last.id, reason: "ended" });
+      }
+    }
+    if (had && this.inVoice(userId)) this.broadcast({ t: "voice", state: this.voiceState() });
+    return had;
+  }
+
+  /** หมดเวลารอต่อกลับ = ออกจากสาย/ห้องเสียง (ถ้ายังไม่มี socket ที่มีชีวิต) */
+  private expireGraces(now = Date.now()): boolean {
+    const g = this.graces();
+    const due = Object.keys(g).filter((uid) => g[uid] <= now + 50);
+    if (!due.length) return false;
+    for (const uid of due) delete g[uid];
+    this.setGraces(g);
+    const online = this.online(undefined, true);
+    for (const uid of due) if (!online.includes(uid)) this.dropUserFromCalls(uid, "disconnected");
+    return true;
   }
 
   private dropUserFromCalls(userId: string, reason: string) {
@@ -1206,7 +1292,8 @@ export class ChatRoom extends DurableObject<Env> {
     const rows = this.sql
       .exec<{ user_id: string; session_id: string; joined_at: number; tracks: string }>("SELECT * FROM voice ORDER BY joined_at")
       .toArray();
-    const participants = rows.map((r) => ({ ...r, tracks: JSON.parse(r.tracks) as VoiceTrack[] }));
+    const g = this.graces();
+    const participants = rows.map((r) => ({ ...r, tracks: JSON.parse(r.tracks) as VoiceTrack[], ...(r.user_id in g ? { away: true } : {}) }));
     const videoTiles = participants.reduce((n, p) => n + p.tracks.filter((t) => t.kind !== "audio").length, 0);
     return { participants, videoTiles, maxVideoTiles: MAX_VIDEO_TILES };
   }
@@ -1460,7 +1547,8 @@ export class ChatRoom extends DurableObject<Env> {
     const due = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'flush_due'").toArray()[0]?.value ?? 0);
     // สายเข้า = ส่งทันที · ข้อความ = รวบ ~1.5 วิ
     const push = this.sql.exec<{ t: number | null }>(`SELECT min(CASE kind WHEN 'call' THEN created_at - ${PUSH_DELAY_MS} ELSE created_at END) AS t FROM push_outbox`).toArray()[0]?.t;
-    const times = [due || Infinity, push ? push + PUSH_DELAY_MS : Infinity];
+    const graceAt = Math.min(Infinity, ...Object.values(this.graces()));
+    const times = [due || Infinity, push ? push + PUSH_DELAY_MS : Infinity, graceAt];
     const next = Math.min(...times);
     if (next === Infinity) return;
     const cur = await this.ctx.storage.getAlarm();
@@ -1468,6 +1556,8 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   async alarm() {
+    // #call-bg-keep: หมดเวลารอต่อกลับ (ไม่ต้องเขียน D1 · ทำก่อนเช็กช่วงย้าย D1)
+    const graceFired = this.expireGraces();
     // ช่วงย้าย D1 (อ่านอย่างเดียว · #esport-d1-apac): เลื่อนการเขียน D1 ออกไป 30 วิ (ข้อความในห้องยังส่ง/รับได้ตามปกติ)
     if (this.env.D1_READONLY === "1") {
       await this.ctx.storage.setAlarm(Date.now() + 30_000);
@@ -1476,8 +1566,8 @@ export class ChatRoom extends DurableObject<Env> {
     const hadPush = (this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM push_outbox").toArray()[0]?.n ?? 0) > 0;
     await this.sendPushes();
     const due = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'flush_due'").toArray()[0]?.value ?? 0);
-    // alarm นี้ตั้งไว้เพื่อ flush (ไม่มี push ค้าง) หรือถึงเวลา flush แล้ว
-    if (due && (!hadPush || due <= Date.now() + 100)) {
+    // alarm นี้ตั้งไว้เพื่อ flush (ไม่มี push ค้าง และไม่ได้ตื่นมาเพราะหมดเวลารอต่อกลับ) หรือถึงเวลา flush แล้ว
+    if (due && ((!hadPush && !graceFired) || due <= Date.now() + 100)) {
       this.sql.exec("DELETE FROM meta WHERE key = 'flush_due'");
       await this.flushNow();
     }

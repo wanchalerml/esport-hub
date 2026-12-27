@@ -214,6 +214,7 @@ export const u: UI = {
   viaTurn: "qua TURN",
   direct: "trực tiếp",
   callEnded: "Cuộc gọi đã kết thúc",
+  callPeerReconnecting: "Đang kết nối lại…",
   dataUsed: "Dữ liệu",
   voiceRoom: "Phòng thoại",
   joinVoice: "Vào phòng thoại",

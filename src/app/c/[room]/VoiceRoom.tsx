@@ -30,6 +30,8 @@ interface Props {
   bus: EventTarget;
   /** เปิดมาแล้วเข้าห้องเลย (กดโทรกลุ่ม/รับสายกลุ่ม) */
   autoJoin?: boolean;
+  /** #call-bg-keep: อยู่ในห้องเสียง = true (หน้าห้องไม่ปิด socket ตอนอยู่พื้นหลัง) */
+  onBusy?: (busy: boolean) => void;
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
@@ -50,8 +52,12 @@ interface Tile {
   stream: MediaStream;
 }
 
-export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props) {
+export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin, onBusy }: Props) {
   const [joined, setJoined] = useState(false);
+  useEffect(() => {
+    onBusy?.(joined);
+  }, [joined, onBusy]);
+  useEffect(() => () => onBusy?.(false), [onBusy]);
   const autoDone = useRef(false);
   const [state, setState] = useState<VoiceState | null>(null);
   const [tiles, setTiles] = useState<Tile[]>([]);
@@ -337,6 +343,11 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin }: Props)
             <span key={p.user_id} className="inline" style={{ gap: 4 }}>
               <Avatar name={nameOf(people.get(p.user_id), "?")} src={people.get(p.user_id)?.avatar_url} size={22} />
               <span className="help">{p.user_id === me ? u.you : nameOf(people.get(p.user_id), "?")}</span>
+              {p.away && p.user_id !== me && (
+                <span className="help" data-testid="voice-away" role="status">
+                  · {u.callPeerReconnecting}
+                </span>
+              )}
             </span>
           ))}
         </div>
