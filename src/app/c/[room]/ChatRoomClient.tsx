@@ -1,4 +1,5 @@
 "use client";
+import { callDur } from "@/lib/call-dur";
 import { iconUrl } from "@/lib/icon-version";
 import { useWaMode } from "@/lib/use-wa-mode";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
@@ -421,7 +422,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     const open = () => {
       clearTimeout(retry);
       // หน้าซ่อนอยู่ตอนต่อ (#arena-call-push) = บอก server ว่า "ไม่ได้ดูห้อง" → สาย/ข้อความไป push
-      const q = new URLSearchParams({ hold: callHold.current ?? "-", v: voiceBusy.current ? "1" : "0" });
+      const q = new URLSearchParams({ hold: callHold.current ?? "-", v: voiceBusy.current ? "1" : "0", cl: "1" });
       if (document.visibilityState === "hidden") q.set("away", "1");
       const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/chat/api/rt/${encodeURIComponent(info.room)}?${q}`);
       ws.current = s;
@@ -1173,6 +1174,20 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                         {canCall && (
                           <button type="button" className="btn-sm" onClick={(e) => (e.stopPropagation(), call.current?.start(m.call!.video))}>
                             <Icon name={m.call.video ? VIDEO_ICON : PHONE_ICON} size={16} /> {u.callBack}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {m.callLog && (
+                      <div className="call-card log" data-testid="call-log">
+                        <Icon name={m.callLog.video ? VIDEO_ICON : PHONE_ICON} size={22} />
+                        <span className="grow">
+                          {m.callLog.group ? u.callLog.group : m.callLog.video ? (mine ? u.callLog.videoOut : u.callLog.videoIn) : mine ? u.callLog.out : u.callLog.in}
+                          <span className="help" aria-label={`${u.callLog.dur} ${callDur(m.callLog.dur)}`}> · {callDur(m.callLog.dur)}</span>
+                        </span>
+                        {canCall && !m.callLog.group && (
+                          <button type="button" className="btn-sm" onClick={(e) => (e.stopPropagation(), call.current?.start(m.callLog!.video))}>
+                            <Icon name={m.callLog.video ? VIDEO_ICON : PHONE_ICON} size={16} /> {u.callBack}
                           </button>
                         )}
                       </div>

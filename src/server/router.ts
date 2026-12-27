@@ -667,8 +667,9 @@ on("GET", "/api/unread", async (st) => json(await unreadRooms(st.ctx)));
 on("POST", "/api/rooms/:room/read", async (st, _r, p) => (await markRead(st.ctx, p.room), ok()));
 on("GET", "/api/rooms/:room/messages", async (st, req, p, env) => {
   const a = await requireRoom(st.ctx, p.room);
-  const before = Number(new URL(req.url).searchParams.get("before")) || null;
-  return json(await viaDo(stub(env, a.room).historyFor(a.room, st.ctx.userId!, before)));
+  const sp = new URL(req.url).searchParams;
+  const before = Number(sp.get("before")) || null;
+  return json(await viaDo(stub(env, a.room).historyFor(a.room, st.ctx.userId!, before, sp.get("cl") === "1")));
 });
 on("POST", "/api/rooms/:room/messages", async (st, req, p, env) => {
   const a = await requireRoom(st.ctx, p.room);
@@ -989,6 +990,7 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
   if (hold !== null) headers.set("x-eh-hold", /^[\w-]{1,64}$/.test(hold) && hold !== "-" ? hold : "");
   const voice = q.get("v");
   if (voice !== null) headers.set("x-eh-voice", voice === "1" ? "1" : "0");
+  if (q.get("cl") === "1") headers.set("x-eh-cl", "1"); // #call-history: หน้ารู้จักการ์ดสายที่คุยจบ
   return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
 }
 

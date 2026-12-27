@@ -555,6 +555,7 @@ export const u: UI = {
   callDeclinedOut: "Cuộc gọi bị từ chối",
   callDeclinedIn: "Bạn đã từ chối cuộc gọi",
   callBack: "Gọi lại",
+  callLog: { out: "Cuộc gọi đi", in: "Cuộc gọi đến", videoOut: "Cuộc gọi video đi", videoIn: "Cuộc gọi video đến", group: "Cuộc gọi nhóm", dur: "Thời lượng" },
   callBackTo: "Gọi lại cho {name}",
   onlineNow: "Trực tuyến",
   lastSeenAgo: "Hoạt động {t}",
