@@ -111,7 +111,8 @@ function measure(): Fit {
   return {
     overflow: document.documentElement.scrollWidth - vw,
     small,
-    placeholder: { need: Math.ceil(ctx.measureText(ta.placeholder).width), have: Math.floor(have), text: ta.placeholder },
+    // คำใน placeholder ต้องอ่านครบ (ไม่นับ … ท้ายประโยค · #195 ทาง ก)
+    placeholder: { need: Math.ceil(ctx.measureText(ta.placeholder.replace(/\s*(?:…|\.\.\.)\s*$/u, "")).width), have: Math.floor(have), text: ta.placeholder },
     quick,
     title: { name: nameText, shown: Math.round(Math.min(nb.right, tb.right) - Math.max(nb.left, tb.left)), full: Math.round(ctx2.measureText(nameText).width) },
     card,
@@ -135,6 +136,37 @@ test("เตรียมการ์ดสาย: fit1 โทรวิดีโ�
   await expect(caller.page.locator(".call-card")).toHaveCount(1);
   await caller.ctx.close();
   await callee.ctx.close();
+});
+
+test("#195 ทาง ก: 384px en 100% = ปุ่มสติกเกอร์+กล้องยังอยู่ข้างช่องพิมพ์ · 344px 130% = คำใน placeholder อ่านครบบรรทัดเดียว", async () => {
+  test.setTimeout(120_000);
+  for (const room of [data().fitDm, data().fitChannel]) {
+    const { ctx, page } = await open("fit1", room, "en", 100, 384);
+    await page.waitForTimeout(300);
+    const form = page.locator(".composer form");
+    await expect(form).toHaveAttribute("data-fit", "full");
+    const ta = (await page.locator(".composer textarea").boundingBox())!;
+    for (const q of ["quick-sticker", "attach-btn"]) {
+      const b = page.getByTestId(q);
+      await expect(b, `${room} ${q}`).toBeVisible();
+      const r = (await b.boundingBox())!;
+      // ข้างช่องพิมพ์ = แถวเดียวกัน (กลางปุ่มอยู่ในช่วงสูงของช่องพิมพ์) และอยู่ทางซ้ายของช่อง
+      expect(r.y + r.height / 2).toBeGreaterThan(ta.y);
+      expect(r.y + r.height / 2).toBeLessThan(ta.y + ta.height);
+      expect(r.x + r.width).toBeLessThanOrEqual(ta.x + 1);
+    }
+    const m = await page.evaluate(measure);
+    expect(m.placeholder.need, `384 en: "${m.placeholder.text}"`).toBeLessThanOrEqual(m.placeholder.have + 1);
+    await ctx.close();
+    const z = await open("fit1", room, "en", 130, 344);
+    await z.page.waitForTimeout(300);
+    const m2 = await z.page.evaluate(measure);
+    expect(m2.placeholder.need, `344 130%: "${m2.placeholder.text}" ต้อง ${m2.placeholder.need}px มี ${m2.placeholder.have}px`).toBeLessThanOrEqual(m2.placeholder.have + 1);
+    // บรรทัดเดียว: ช่องพิมพ์ยังสูงเท่าบรรทัดเดียว (ไม่ขึ้นบรรทัดใหม่เพราะ placeholder)
+    const lines = await z.page.locator(".composer textarea").evaluate((el) => Math.round((el.scrollHeight - parseFloat(getComputedStyle(el).paddingTop) - parseFloat(getComputedStyle(el).paddingBottom)) / parseFloat(getComputedStyle(el).lineHeight)));
+    expect(lines).toBe(1);
+    await z.ctx.close();
+  }
 });
 
 for (const [kind, who] of [["dm", "fit1"], ["dm-callee", "fit2"], ["channel", "fit1"]] as const) {

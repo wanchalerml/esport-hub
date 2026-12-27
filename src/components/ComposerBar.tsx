@@ -39,6 +39,9 @@ export type ComposerFit = "full" | "compact" | "short";
  * วัดจริงจากฟอนต์ของช่องพิมพ์ · full = ปุ่มใช้บ่อยครบ · compact = ปุ่มใช้บ่อยเข้าเมนู + (ทุกอย่างอยู่ในแผ่น + แล้ว) · short = compact + placeholder สั้น
  * คำนวณจากความกว้างช่องพิมพ์ + ปุ่มใช้บ่อยที่แสดงอยู่ (ค่าเดียวกันทุกโหมด) → ไม่สลับไปมา
  */
+/** placeholder ไม่รวม … / ... ท้ายประโยค (ใช้วัดว่าคำอ่านครบไหม) */
+export const placeholderWords = (t: string) => t.replace(/\s*(?:…|\.\.\.)\s*$/u, "");
+
 function useComposerFit(form: React.RefObject<HTMLFormElement | null>, quickCount: number, placeholder: string, placeholderShort?: string): ComposerFit {
   const [fit, setFit] = useState<ComposerFit>("full");
   useEffect(() => {
@@ -56,7 +59,8 @@ function useComposerFit(form: React.RefObject<HTMLFormElement | null>, quickCoun
       const shown = [...f.querySelectorAll<HTMLElement>(".quick-btn")].reduce((n, b) => n + (b.getBoundingClientRect().width ? b.getBoundingClientRect().width + gap : 0), 0);
       const roomAll = ta.clientWidth + shown - pad; // ช่องพิมพ์เมื่อไม่มีปุ่มใช้บ่อย
       const roomFull = roomAll - quickCount * (plus + gap);
-      const need = (t: string) => canvas.measureText(t).width;
+      // #195 ทาง ก (แผน v52): วัดเฉพาะคำ ไม่นับ "…" ท้ายประโยค — คำอ่านครบ จุดท้ายโดนตัดได้
+      const need = (t: string) => canvas.measureText(placeholderWords(t)).width;
       const next: ComposerFit = need(placeholder) <= roomFull ? "full" : need(placeholder) <= roomAll || !placeholderShort ? "compact" : "short";
       setFit((x) => (x === next ? x : next));
     };
