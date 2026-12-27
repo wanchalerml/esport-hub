@@ -195,6 +195,28 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     if (peer && (cb === "voice" || cb === "video")) setCallbackAsk(cb);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const callOpen = useRef(false);
+  // #call-bg-keep: กำลังโทร (กดโทร/สายเข้า → วาง) หรืออยู่ในห้องเสียง = ห้ามปิด socket เพราะอยู่พื้นหลัง
+  const callBusy = useRef(false);
+  const voiceBusy = useRef(false);
+  // #call-bg-keep-fix1: กดวาง/ปฏิเสธตอน socket หลุด = เก็บไว้ ส่งทันทีที่ต่อใหม่ได้ (อีกฝั่งไม่ต้องรอ 30 วิ) ·
+  // ออกจากหน้าไปแล้ว = หายไปกับหน้า → server จบเองเมื่อครบช่วงรอ
+  const endQueue = useRef<unknown[]>([]);
+  const inCall = () => callBusy.current || voiceBusy.current || endQueue.current.length > 0;
+  const busyChanged = useRef<() => void>(() => {});
+  // #call-bg-keep-fix2: คำสั่งวางของสายที่คุยอยู่ (DirectCall ใส่ให้) → ส่งก่อนปิด socket ตอนออกจากหน้า/ปิดหน้า
+  const callLeave = useRef<(() => unknown) | null>(null);
+  const sendLeave = (s: WebSocket | null) => {
+    const m = callLeave.current?.();
+    if (m && s?.readyState === WebSocket.OPEN) s.send(JSON.stringify(m));
+  };
+  const setCallBusy = useCallback((v: boolean) => {
+    callBusy.current = v;
+    busyChanged.current();
+  }, []);
+  const setVoiceBusy = useCallback((v: boolean) => {
+    voiceBusy.current = v;
+    busyChanged.current();
+  }, []);
   const shotSrc = useCallback((key: string) => mediaSrc(key, info.capabilityMedia), [info.capabilityMedia]);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const canCall = info.kind === "dm" && !info.isGroup && info.canPost;
@@ -374,7 +396,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   }, [pending, me, info.room]);
 
   const sendWs = (m: unknown) => {
-    if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify(m));
+    if (ws.current?.readyState === WebSocket.OPEN) return ws.current.send(JSON.stringify(m));
+    const c = m as { t?: string; action?: string };
+    if (c.t === "call" && (c.action === "hangup" || c.action === "decline")) endQueue.current.push(m);
   };
   const markRead = useCallback(() => {
     if (document.visibilityState !== "visible" || Date.now() - lastRead.current < READ_EVERY_MS) return;
@@ -386,6 +410,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     let stop = false;
     let retry: ReturnType<typeof setTimeout>;
     let delay = 1000;
+    let callDelay = 300;
     // heartbeat + แอปพักหลัง (#esport-call-offline): ping ทุก 25 วิ (server ตอบเองไม่ปลุก DO) ·
     // ซ่อนแอปเกิน 60 วิ = ปิด socket (ไม่นับออนไลน์ สายเข้าไปทาง push) · กลับมา = ต่อใหม่ทันที
     let pinger: ReturnType<typeof setInterval> | undefined;
@@ -400,6 +425,12 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       s.onopen = () => {
         setStatus("");
         delay = 1000;
+        callDelay = 300;
+        // คำสั่งวางที่ค้างตอนหลุด → ส่งก่อนอย่างอื่น แล้วนับเวลาปิดตอนอยู่พื้นหลังใหม่
+        if (endQueue.current.length) {
+          for (const m of endQueue.current.splice(0)) s.send(JSON.stringify(m));
+          busyChanged.current();
+        }
         clearInterval(pinger);
         pinger = setInterval(() => {
           if (s.readyState === WebSocket.OPEN) s.send(JSON.stringify({ t: "ping" }));
@@ -413,6 +444,13 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         if (stop || asleep || ws.current !== s) return;
         if (e.code === 4003) return setStatus("access revoked");
         setStatus("reconnecting…");
+        // #call-bg-keep: หลุดระหว่างสาย (หรือมีคำสั่งวางค้าง) = ต่อใหม่เร็วแม้อยู่พื้นหลัง (server รอ 30 วิ) 300 ms → ถอยถึง 2 วิ ·
+        // นอกสาย = ถอยเวลาเหมือนเดิม
+        if (inCall()) {
+          retry = setTimeout(open, callDelay);
+          callDelay = Math.min(callDelay * 2, 2000);
+          return;
+        }
         retry = setTimeout(open, delay);
         delay = Math.min(delay * 2, 30_000); // ไม่ reconnect รัว
       };
@@ -467,19 +505,24 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       };
     };
     open();
+    // อยู่พื้นหลังครบเวลา = ปิด socket · กำลังโทร/อยู่ห้องเสียง = ไม่ปิด (#call-bg-keep) · สายจบขณะยังอยู่พื้นหลัง = เริ่มนับใหม่
+    const armSleep = () => {
+      clearTimeout(sleepTimer);
+      if (document.visibilityState !== "hidden" || inCall()) return;
+      sleepTimer = setTimeout(() => {
+        if (inCall()) return;
+        asleep = true;
+        clearInterval(pinger);
+        ws.current?.close(1000, "background");
+      }, (globalThis as { __bgCloseMs?: number }).__bgCloseMs ?? BACKGROUND_CLOSE_MS); // E2E ย่นเวลาได้
+    };
+    busyChanged.current = armSleep;
     const vis = () => {
       clearTimeout(sleepTimer);
       const hidden = document.visibilityState === "hidden";
       // จอดับ/สลับแอป → บอก server ทันที (ไม่ต้องรอ socket ปิด 60–75 วิ) · กลับมา = นับว่าดูห้องอีกครั้ง
       if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify({ t: "vis", hidden }));
-      if (hidden) {
-        sleepTimer = setTimeout(() => {
-          asleep = true;
-          clearInterval(pinger);
-          ws.current?.close(1000, "background");
-        }, (globalThis as { __bgCloseMs?: number }).__bgCloseMs ?? BACKGROUND_CLOSE_MS); // E2E ย่นเวลาได้
-        return;
-      }
+      if (hidden) return armSleep();
       const cur = ws.current;
       if (asleep || !cur || cur.readyState === WebSocket.CLOSED || cur.readyState === WebSocket.CLOSING) {
         asleep = false;
@@ -489,17 +532,25 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       markRead();
     };
     const back = () => vis();
+    // ปิดหน้า/ออกจากเว็บ (ไม่ใช่เก็บเข้า bfcache) = วางสายก่อน socket ปิด
+    const hide = (e: PageTransitionEvent) => {
+      if (!e.persisted) sendLeave(ws.current);
+    };
+    window.addEventListener("pagehide", hide);
     document.addEventListener("visibilitychange", vis);
     window.addEventListener("online", back);
     window.addEventListener("pageshow", back);
     return () => {
       stop = true;
+      busyChanged.current = () => {};
       clearTimeout(retry);
       clearTimeout(sleepTimer);
       clearInterval(pinger);
       document.removeEventListener("visibilitychange", vis);
       window.removeEventListener("online", back);
       window.removeEventListener("pageshow", back);
+      window.removeEventListener("pagehide", hide);
+      sendLeave(ws.current);
       ws.current?.close();
     };
   }, [info.room, markRead, bus]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1019,14 +1070,14 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         </div>
       )}
       {info.kind === "dm" && !info.isGroup && (
-        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} />
+        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} onBusy={setCallBusy} leaveRef={callLeave} />
       )}
       {hasVoice && !voiceOpen && voiceCount > 0 && (
         <button type="button" className="voice-live-bar" onClick={startGroupCall}>
           <Icon name="volume-2" size={18} /> {(canGroupCall ? u.groupCallLive : u.voiceLive).replace("{n}", String(voiceCount))}
         </button>
       )}
-      {hasVoice && voiceOpen && <VoiceRoom u={u} me={me} room={info.room} people={people} sendWs={sendWs} bus={bus} autoJoin={autoJoin} />}
+      {hasVoice && voiceOpen && <VoiceRoom u={u} me={me} room={info.room} people={people} sendWs={sendWs} bus={bus} autoJoin={autoJoin} onBusy={setVoiceBusy} />}
       <div
         className="msgs"
         ref={list}

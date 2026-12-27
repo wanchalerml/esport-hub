@@ -218,6 +218,8 @@ export const u: UI = {
   viaTurn: "经由 TURN",
   direct: "直连",
   callEnded: "通话已结束",
+  callPeerReconnecting: "正在重新连接…",
+  callBackBlocked: "正在通话中，点“挂断”结束",
   dataUsed: "流量",
   voiceRoom: "语音房间",
   joinVoice: "加入语音",

@@ -216,6 +216,8 @@ export const u: UI = {
   viaTurn: "qua TURN",
   direct: "trực tiếp",
   callEnded: "Cuộc gọi đã kết thúc",
+  callPeerReconnecting: "Đang kết nối lại…",
+  callBackBlocked: "Đang trong cuộc gọi. Nhấn Gác máy để kết thúc",
   dataUsed: "Dữ liệu",
   voiceRoom: "Phòng thoại",
   joinVoice: "Vào phòng thoại",

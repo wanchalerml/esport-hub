@@ -42,6 +42,7 @@ import {
   type SaverLevel,
 } from "@/lib/call-quality";
 import { errorCode, reportClientError } from "@/lib/client-errors";
+import { useCallBackGuard } from "@/lib/use-call-back-guard";
 import { announceIncomingCall, markInCall } from "@/lib/back-layers";
 
 const QUALITY_EVERY_MS = 2000;
@@ -67,6 +68,10 @@ interface Props {
   peerId?: string;
   shotSrc?: (key: string) => string;
   onLive?: (live: boolean) => void;
+  /** #call-bg-keep: กดโทร/สายเข้า → วาง = true (หน้าห้องไม่ปิด socket ตอนอยู่พื้นหลัง) */
+  onBusy?: (busy: boolean) => void;
+  /** #call-bg-keep-fix2: ออกจากหน้าโดยตั้งใจ (เปลี่ยนหน้า/ปิดหน้า) → หน้าห้องเรียกเพื่อเอาคำสั่งวาง (ครั้งเดียว) ส่งก่อนปิด socket */
+  leaveRef?: { current: (() => unknown) | null };
 }
 
 const SHOT_EXT = /\.(png|jpe?g|webp|gif|avif)$/i;
@@ -128,8 +133,50 @@ export async function readStats(pc: RTCPeerConnection): Promise<{ received: numb
 /** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
 export const RING_MS = 30_000;
 
-export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive }, ref) {
+export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive, onBusy, leaveRef }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
+  useEffect(() => {
+    onBusy?.(phase !== "idle");
+  }, [phase, onBusy]);
+  useEffect(() => () => onBusy?.(false), [onBusy]);
+  // #call-bg-keep-fix2: กดย้อนกลับระหว่างสาย = อยู่หน้าเดิม + ข้อความสั้น
+  const [backNote, setBackNote] = useState(false);
+  const backNoteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useCallBackGuard(phase !== "idle", () => {
+    setBackNote(true);
+    clearTimeout(backNoteTimer.current);
+    backNoteTimer.current = setTimeout(() => setBackNote(false), 3000);
+  });
+  useEffect(() => () => clearTimeout(backNoteTimer.current), []);
+  // ออกจากหน้าโดยตั้งใจระหว่างโทรออก/คุยอยู่ = วางสายทันที (อีกฝั่งไม่ต้องรอ 30 วิ · ช่วงรอไว้ใช้กับหลุดจริงเท่านั้น)
+  // สายเข้ายังไม่รับ = ไม่ปฏิเสธ (ปิดแอปตอนเรียก = ยังเรียกต่อ ตามกติกาเดิม)
+  useEffect(() => {
+    if (!leaveRef) return;
+    const id = callId.current;
+    if (phase === "idle" || phase === "incoming" || !id) {
+      leaveRef.current = null;
+      return;
+    }
+    let done = false;
+    leaveRef.current = () => {
+      if (done) return null;
+      done = true;
+      return { t: "call", action: "hangup", callId: id };
+    };
+  }, [phase, leaveRef]);
+  useEffect(
+    () => () => {
+      const m = leaveRef?.current?.();
+      if (m) sendWs(m);
+    },
+    [], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  // #call-bg-keep: คู่สาย socket หลุด (จอดับ/สลับแอป/เปลี่ยนเน็ต) = "กำลังเชื่อมต่อใหม่" ไม่ใช่สายจบ (server รอ 30 วิ)
+  const [peerAway, setPeerAway] = useState(false);
+  // ICE restart ได้ 1 ครั้ง/สาย (WebRTC failed เช่น สลับ Wi-Fi ↔ เน็ตมือถือ) · คนโทร = คนส่ง offer ใหม่
+  const offerer = useRef(false);
+  const iceRestarted = useRef(false);
+  const restartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // #photo-viewer ข้อ 2: อยู่ในสาย = ปุ่มย้อนกลับของแอปพับไปพื้นหลัง ไม่วางสาย
   useEffect(() => (phase === "idle" ? undefined : markInCall()), [phase]);
   const [shot, closeShot] = useShot(bus, phase === "active", peerId, shotSrc);
@@ -326,6 +373,11 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       local.current = null;
       callId.current = null;
       pending.current = [];
+      setPeerAway(false);
+      offerer.current = false;
+      iceRestarted.current = false;
+      if (restartTimer.current) clearTimeout(restartTimer.current);
+      restartTimer.current = null;
       reported.current = 0;
       setPhase("idle");
       setCamOn(false);
@@ -407,6 +459,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     };
     p.onconnectionstatechange = () => {
       if (p.connectionState === "connected") {
+        if (restartTimer.current) clearTimeout(restartTimer.current);
+        restartTimer.current = null;
         setPhase("active");
         if (!startedAt.current) startedAt.current = Date.now();
         void report();
@@ -438,6 +492,26 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         }
       }
       if (p.connectionState === "failed") {
+        // #call-bg-keep: ลอง ICE restart 1 ครั้งก่อนจบ · pc เดิม (iceTransportPolicy relay ของผู้เยาว์คงเดิม + server ทิ้ง candidate ที่ไม่ใช่ relay)
+        if (!iceRestarted.current && callId.current && pc.current === p) {
+          iceRestarted.current = true;
+          reportClientError({ area: "call", code: "ice_restart" });
+          p.restartIce();
+          if (offerer.current) {
+            void (async () => {
+              const offer = await p.createOffer({ iceRestart: true });
+              await p.setLocalDescription(offer);
+              sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "offer", sdp: wire(offer.sdp) } } });
+            })().catch(() => {});
+          }
+          const id = callId.current;
+          restartTimer.current = setTimeout(() => {
+            if (callId.current !== id || p.connectionState === "connected") return;
+            reportClientError({ area: "call", code: "ice_failed" });
+            void cleanup(u.callEnded);
+          }, (window as unknown as { __iceRestartMs?: number }).__iceRestartMs ?? 15_000);
+          return;
+        }
         reportClientError({ area: "call", code: "ice_failed" });
         void cleanup(u.callEnded);
       }
@@ -562,6 +636,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           sendWs({ t: "call", action: "signal", callId: callId.current, data: { sdp: { type: "offer", sdp: wire(offer.sdp) } } });
         })();
       } else if (m.action === "signal") void onSignal(m.data);
+      else if (m.action === "away") setPeerAway(true);
+      else if (m.action === "back") setPeerAway(false);
       else if (m.action === "decline" || m.action === "hangup") void cleanup(u.callEnded);
       else if (m.action === "end") void cleanup(u.callErrors[m.reason] ?? u.callEnded);
     };
@@ -579,6 +655,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           setVideo(withVideo);
           await getMedia(withVideo);
           callId.current = crypto.randomUUID();
+          offerer.current = true;
           setPhase("outgoing");
           startRingback(); // เสียงรอสาย
           sendWs({ t: "call", action: "invite", callId: callId.current, video: withVideo });
@@ -900,6 +977,16 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         )}
         {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
         {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
+        {backNote && (
+          <span className="call-ring-note" data-testid="call-back-note" role="status">
+            {u.callBackBlocked}
+          </span>
+        )}
+        {peerAway && (
+          <span className="call-ring-note" data-testid="call-peer-away" role="status">
+            {u.callPeerReconnecting}
+          </span>
+        )}
       </p>
       {hint && (
         <p className="call-hint" role="status" data-testid="call-hint" onClick={() => setHint(null)}>

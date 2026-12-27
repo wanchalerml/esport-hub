@@ -217,6 +217,8 @@ export const u = {
   viaTurn: "ผ่าน TURN",
   direct: "ต่อตรง",
   callEnded: "จบการโทร",
+  callPeerReconnecting: "กำลังเชื่อมต่อใหม่…",
+  callBackBlocked: "กำลังโทรอยู่ กดวางสายเพื่อจบ",
   dataUsed: "ข้อมูล",
   voiceRoom: "ห้องเสียง",
   joinVoice: "เข้าห้องเสียง",
