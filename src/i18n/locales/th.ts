@@ -37,6 +37,7 @@ export const t = {
   discover: "Discover (โซนของฉัน)",
   createInvite: "สร้างลิงก์เชิญ",
   messagePlaceholder: "พิมพ์ข้อความ…",
+  messagePlaceholderShort: "ข้อความ",
   send: "ส่ง",
   typing: "กำลังพิมพ์…",
   online: "ออนไลน์",

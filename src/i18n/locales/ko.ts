@@ -38,6 +38,7 @@ export const t: Dict = {
   discover: "탐색 (내 지역)",
   createInvite: "초대 만들기",
   messagePlaceholder: "메시지 입력…",
+  messagePlaceholderShort: "메시지",
   send: "보내기",
   typing: "입력 중…",
   online: "온라인",

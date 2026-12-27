@@ -38,6 +38,7 @@ export const t: Dict = {
   discover: "发现（我的区域）",
   createInvite: "创建邀请",
   messagePlaceholder: "输入消息…",
+  messagePlaceholderShort: "消息",
   send: "发送",
   typing: "正在输入…",
   online: "在线",
