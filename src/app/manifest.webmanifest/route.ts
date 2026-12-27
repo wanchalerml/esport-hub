@@ -1,5 +1,6 @@
 import { getDict } from "@/i18n/server";
 import { iconUrl } from "@/lib/icon-version";
+import { APP_NAME } from "@/lib/logo";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,7 @@ export async function GET() {
   const { locale, t } = await getDict();
   const body = {
     name: t.appName,
-    short_name: "Arena",
+    short_name: APP_NAME, // #brand-aaiixz-chat · id/start_url/scope ห้ามเปลี่ยน
     description: t.manifestDescription,
     lang: locale,
     // #arena-chat-same-origin: แอปอยู่ใต้ /chat · id คงค่าเดิม ("/home" = start_url เดิม) → เครื่องที่ติดตั้งไว้ยังเป็นแอปเดิม

@@ -205,7 +205,7 @@ export default async function setup() {
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
-  const srv = await api(nok, "/chat/api/servers", { name: "Arena Fans", country_zone: "th", is_discoverable: true });
+  const srv = await api(nok, "/chat/api/servers", { name: "AaiixZ Fans", country_zone: "th", is_discoverable: true });
   const ch = (await api(nok, `/chat/api/servers/${srv.id}/channels`, null, "GET"))[0];
   // ข้อความยาวไว้ทดสอบการตัดบรรทัด
   await nok.goto(`${BASE}/c/${encodeURIComponent(dm)}`);

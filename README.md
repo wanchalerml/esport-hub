@@ -1,4 +1,6 @@
-# AaiixZ Arena
+# AaiixZ Chat
+
+(formerly AaiixZ Arena · renamed 27 Dec 2026 #brand-aaiixz-chat · domain, cookies, file and binding names keep "arena")
 
 Repo `esport-hub` · production domain `arena.aaiixz.com` (not bound yet).
 

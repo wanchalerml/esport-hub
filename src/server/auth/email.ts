@@ -50,14 +50,14 @@ export async function sendEmail(ctx: Ctx, to: string, subject: string, text: str
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: ctx.env.EMAIL_FROM ?? "AaiixZ Arena <login@example.com>", to: [to], subject, text, ...(html ? { html } : {}) }),
+    body: JSON.stringify({ from: ctx.env.EMAIL_FROM ?? "AaiixZ Chat <login@example.com>", to: [to], subject, text, ...(html ? { html } : {}) }),
   });
   if (!res.ok) throw new AppError("email_send_failed", 502);
 }
 
 type Mail = { subject: string; body: string; button: string; ignore: string };
-const TH: Mail = { subject: "ลิงก์เข้าสู่ระบบ AaiixZ Arena", body: "กดปุ่มเพื่อเข้าสู่ระบบ (ใช้ได้ 15 นาที ครั้งเดียว)", button: "เข้าสู่ระบบ", ignore: "ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร" };
-const EN: Mail = { subject: "Your AaiixZ Arena login link", body: "Tap the button to log in (valid 15 minutes, once).", button: "Log in", ignore: "If you didn't request this, ignore this email." };
+const TH: Mail = { subject: "ลิงก์เข้าสู่ระบบ AaiixZ Chat", body: "กดปุ่มเพื่อเข้าสู่ระบบ (ใช้ได้ 15 นาที ครั้งเดียว)", button: "เข้าสู่ระบบ", ignore: "ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร" };
+const EN: Mail = { subject: "Your AaiixZ Chat login link", body: "Tap the button to log in (valid 15 minutes, once).", button: "Log in", ignore: "If you didn't request this, ignore this email." };
 
 /** อีเมลล็อกอิน 2 ภาษา: ไทย + อังกฤษ (เดิม) · ผู้ใช้ภาษาอื่น (zh/ko/lo/vi · #arena-lang-vi) = ภาษานั้น + อังกฤษ */
 export async function loginMail(locale: Locale): Promise<[Mail, Mail]> {
@@ -79,7 +79,7 @@ export function loginEmailHtml(link: string, origin: string, [a, b]: [Mail, Mail
   const logo = `${origin}${iconUrl("/chat/icons/logo-email.png")}`;
   return `<!doctype html><html><body style="margin:0;padding:24px;background:#F5F6F1;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#14213D">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#FFFFFF;border:1px solid #DEE2D9;border-radius:16px">
-<tr><td style="padding:24px;text-align:center;background:#0A1020;border-radius:16px 16px 0 0"><img src="${esc(logo)}" alt="AaiixZ Arena" width="72" height="72" style="border-radius:16px;display:inline-block"></td></tr>
+<tr><td style="padding:24px;text-align:center;background:#0A1020;border-radius:16px 16px 0 0"><img src="${esc(logo)}" alt="AaiixZ Chat" width="72" height="72" style="border-radius:16px;display:inline-block"></td></tr>
 <tr><td style="padding:20px 24px 8px;font-size:16px;line-height:1.6">${esc(a.body)}<br>${esc(b.body)}</td></tr>
 <tr><td style="padding:16px 24px;text-align:center"><a href="${esc(link)}" style="display:inline-block;background:#7DF0C0;background-image:linear-gradient(92deg,#22D3EE 0%,#7DF0C0 55%,#A3E635 100%);color:#0A1020;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px">${esc(a.button)} / ${esc(b.button)}</a></td></tr>
 <tr><td style="padding:0 24px 24px;font-size:13px;color:#4F586C">${esc(a.ignore)} / ${esc(b.ignore)}</td></tr>

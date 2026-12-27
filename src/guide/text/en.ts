@@ -3,7 +3,7 @@ import type { GuideText } from "../topics";
 
 export const guide: GuideText = {
   title: "User guide",
-  intro: "Get started with AaiixZ Arena step by step, with screenshots (screenshots show sample data)",
+  intro: "Get started with AaiixZ Chat step by step, with screenshots (screenshots show sample data)",
   toc: "Contents",
   legalNote: "For details on personal data, terms and community guidelines, see the pages below",
   topics: {

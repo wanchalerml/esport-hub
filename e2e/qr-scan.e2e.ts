@@ -100,7 +100,7 @@ test("หน้าสแกน 384px: วิดีโอ playsinline/muted/autop
   await expect(v).toBeVisible();
   // Firefox ไม่มี property playsInline → ตรวจ attribute (iPhone อ่านจาก attribute)
   expect(await v.evaluate((e: HTMLVideoElement) => [e.hasAttribute("playsinline"), e.muted, e.autoplay])).toEqual([true, true, true]);
-  await expect(page.getByTestId("scan-note")).toHaveText("QR นี้ไม่ใช่ลิงก์เพิ่มเพื่อน Arena");
+  await expect(page.getByTestId("scan-note")).toHaveText("QR นี้ไม่ใช่ลิงก์เพิ่มเพื่อน AaiixZ Chat");
   expect(page.url()).toContain("/friends/add");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await expect(v).toBeInViewport({ ratio: 0.6 }); // เลื่อนมาให้เห็นกรอบสแกนเอง
@@ -132,7 +132,7 @@ test("เลือกรูป QR: ลิงก์เชิญ → /f/<token> ·
   await file.setInputFiles({ name: "blank.png", mimeType: "image/png", buffer: await png(page, null) });
   await expect(page.getByTestId("scan-note")).toHaveText("ไม่พบ QR ในรูปนี้ ลองรูปที่ชัดขึ้น");
   await file.setInputFiles({ name: "other.png", mimeType: "image/png", buffer: await png(page, matrix("https://example.com/f/AbCdEfGh12345678")) });
-  await expect(page.getByTestId("scan-note")).toHaveText("QR นี้ไม่ใช่ลิงก์เพิ่มเพื่อน Arena");
+  await expect(page.getByTestId("scan-note")).toHaveText("QR นี้ไม่ใช่ลิงก์เพิ่มเพื่อน AaiixZ Chat");
   await file.setInputFiles({ name: "friend.png", mimeType: "image/png", buffer: await png(page, matrix(`https://app.aaiixz.com/chat/f/${token}`)) });
   await page.waitForURL(`**/chat/f/${token}`, { timeout: 15_000 });
   await ctx.close();

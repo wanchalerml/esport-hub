@@ -191,7 +191,7 @@ describe("#notify-contract-v2", () => {
     const ctx = { ...ctxOf(u), env: E };
     expect(await Push.sendTestPush(ctx, d.endpoint, ps.f)).toEqual({ sent: true });
     const p = await d.decrypt(ps.sent[0].body);
-    expect(p).toMatchObject({ title: "AaiixZ Arena", tag: "push-test", kind: "test", url: `${SHELL}/chat/home` });
+    expect(p).toMatchObject({ title: "AaiixZ Chat", tag: "push-test", kind: "test", url: `${SHELL}/chat/home` });
     expect(String(p.body)).toContain("ทดสอบ");
     await expect(Push.sendTestPush(ctx, d.endpoint, ps.f)).rejects.toEqual(code("rate_limited"));
     await env.DB.prepare("UPDATE push_subscriptions SET last_test_at = 0 WHERE endpoint = ?").bind(d.endpoint).run();

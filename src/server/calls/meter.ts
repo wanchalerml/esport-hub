@@ -142,7 +142,7 @@ export async function checkMediaAlerts(ctx: Ctx): Promise<{ pct: number; raised:
         ? `ข้อมูลโทรวันนี้ ${gb} GB ถึงเพดาน ${cap / GB} GB แล้ว — ปิดวิดีโอกลุ่มใหม่ชั่วคราวถึงรอบวันถัดไป (เสียงยังใช้ได้)`
         : `ข้อมูลโทรวันนี้ ${gb} GB เกิน ${level}% ของเพดาน ${cap / GB} GB`;
     for (const a of admins) {
-      await sendEmail(ctx, a.email, `AaiixZ Arena: เตือนข้อมูลโทร ${level}%`, text).catch(() => {});
+      await sendEmail(ctx, a.email, `AaiixZ Chat: เตือนข้อมูลโทร ${level}%`, text).catch(() => {});
     }
   }
   return { pct, raised };
