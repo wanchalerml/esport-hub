@@ -26,14 +26,12 @@ function strings(o: unknown, path = ""): [string, string][] {
 }
 
 /**
- * ไฟล์ที่ยังมีสตริง "Arena" ได้ พร้อมเหตุผล — ไฟล์กฎหมาย = รอ PR B (Kelvin ตัดสิน · เพิ่มเวอร์ชันใหม่ ห้ามแก้ของเดิม)
+ * ไฟล์ที่ยังมีสตริง "Arena" ได้ พร้อมเหตุผล — ไฟล์ยินยอม = ฉบับเดิมเก็บเป็นหลักฐาน (เพิ่มเวอร์ชันใหม่ ห้ามแก้ของเดิม)
  * ที่เหลือ = ไม่ใช่ข้อความที่ผู้ใช้เห็น
  */
 const ALLOW: Record<string, string> = {
-  "../src/legal/docs.ts": "ข้อความกฎหมาย → PR B",
-  "../src/consent/texts.ts": "ข้อความกฎหมาย → PR B",
-  "../src/consent/emails.ts": "ข้อความกฎหมาย → PR B",
-  "../src/consent/stt-pairs.ts": "ข้อความกฎหมาย → PR B",
+  "../src/consent/texts.ts": "ข้อความยินยอมฉบับเดิม (AaiixZ Arena) เก็บไว้เป็นหลักฐาน",
+  "../src/consent/stt-pairs.ts": "ข้อความยินยอมฉบับเดิม (AaiixZ Arena) เก็บไว้เป็นหลักฐาน",
   "../src/server/auth/reviewer-login.ts": "บัญชีผู้ตรวจ Google Play (ชื่อตามสัญญา docs/reviewer-login-contract.md · ไม่ใช่ผู้ใช้จริง)",
   "../src/server/services/support-voice.ts": "คำศัพท์ช่วยถอดเสียง (ผู้ใช้ยังพูดคำว่า Arena ได้)",
 };
