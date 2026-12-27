@@ -221,6 +221,31 @@ describe("#call-history: สาย 1:1 ที่รับแล้วจบ", ()
   });
 });
 
+describe("#call-history-legal: ดาวน์โหลดข้อมูลของคุณ", () => {
+  it("การ์ดสายส่งออกเป็น ชนิด · สถานะ · ความยาว · กลุ่ม (ไม่มี cid) · ข้อความปกติ call = null", async () => {
+    const { a, room, ca, cb } = await activeCall(true);
+    await talked(room, 75);
+    ca.send({ t: "call", action: "hangup", callId: "h1" });
+    await cb.waitFor("message", (x) => !!x.message.callLog);
+    ca.send({ t: "call", action: "invite", callId: "h2", video: false });
+    await cb.waitFor("call", (m) => m.action === "invite" && m.callId === "h2");
+    cb.send({ t: "call", action: "decline", callId: "h2" });
+    await ca.waitFor("message", (x) => !!x.message.call);
+    await stubOf(room).sendMessage(room, a, { content: "สวัสดี" });
+    const out = await stubOf(room).exportAuthor(a);
+    const calls = out.filter((m) => m.call).map((m) => m.call);
+    expect(calls).toHaveLength(2);
+    const ans = calls.find((c) => c!.status === "answered")!;
+    expect(ans).toMatchObject({ kind: "video", status: "answered", group: false });
+    expect(ans.dur).toBeGreaterThanOrEqual(75);
+    expect(ans.dur).toBeLessThan(85);
+    expect(calls.find((c) => c!.status !== "answered")).toEqual({ kind: "voice", status: "declined", dur: null, group: false });
+    expect(JSON.stringify(out)).not.toContain("cid");
+    expect(JSON.stringify(out)).not.toContain('"h1"');
+    expect(out.find((m) => m.content === "สวัสดี")!.call).toBeNull();
+  });
+});
+
 describe("#call-history: สายกลุ่ม", () => {
   it("มีคนรับ → การ์ด สายกลุ่ม + ความยาว (ผู้เขียน = คนเริ่ม) · ไม่มีใครรับ = การ์ดไม่ได้รับเดิม", async () => {
     const [a, b, c] = [await mkUser(), await mkUser(), await mkUser()];

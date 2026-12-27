@@ -117,6 +117,17 @@ interface Row {
 /** ตรวจ + ปัดพิกัด 5 ตำแหน่ง · ความแม่นเป็นเมตรจำนวนเต็ม (1–100 กม.) */
 /** #call-history: การ์ดสายที่คุยจบเก็บในคอลัมน์ call เดิม (JSON · ไม่มี migration) แต่ส่งออกเป็นช่อง callLog */
 type StoredLog = CallLog & { status: "answered"; cid?: string };
+/** การ์ดสายในไฟล์ดาวน์โหลดข้อมูล (PDPA) */
+export interface ExportCall {
+  kind: "voice" | "video";
+  status: CallCard["status"] | "answered";
+  dur: number | null;
+  group: boolean;
+}
+function exportCall(v: CallCard | StoredLog): ExportCall {
+  const answered = v.status === "answered";
+  return { kind: v.video ? "video" : "voice", status: v.status, dur: answered ? (v as StoredLog).dur : null, group: answered ? !!(v as StoredLog).group : false };
+}
 function callField(v: CallCard | StoredLog): { call: CallCard } | { callLog: CallLog } {
   if (v.status === "answered") return { callLog: { video: !!v.video, dur: Math.max(0, Math.floor(Number(v.dur) || 0)), ...(v.group ? { group: true } : {}) } };
   return { call: v };
@@ -714,7 +725,7 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** ข้อความของผู้ใช้ในห้องนี้ (ส่งออกข้อมูลตาม PDPA · ผู้เรียกตรวจสิทธิ์แล้ว) */
-  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
+  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; call: ExportCall | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
     return this.sql
       .exec<Row>("SELECT * FROM messages WHERE author_id = ? ORDER BY seq LIMIT 5000", userId)
       .toArray()
@@ -726,6 +737,8 @@ export class ChatRoom extends DurableObject<Env> {
         files: this.fileMetas(JSON.parse(r.attachments) as string[]).map((f) => ({ ...f, download: f.gone ? null : withBase(`/api/files/${f.key}`) })),
         sticker_id: r.sticker_id,
         location: r.location ? String(r.location) : null,
+        // การ์ดสาย (#call-history-legal): ชนิด · สถานะ · ความยาว (วินาที) · กลุ่ม — ไม่ส่ง cid (รหัสภายใน)
+        call: r.call ? exportCall(JSON.parse(String(r.call)) as CallCard | StoredLog) : null,
         created_at: r.created_at,
         edited_at: r.edited_at,
         deleted_at: r.deleted_at,
