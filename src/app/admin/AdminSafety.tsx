@@ -72,7 +72,7 @@ export function AdminSafety({ u, feedback, errors, clientErrors, lists, codes, w
           <div key={e.day + e.key} className="row" style={{ alignItems: "flex-start" }}>
             <span className="badge">{e.count}</span>
             <span className="grow" style={{ whiteSpace: "normal" }}>
-              <code style={{ fontSize: 12 }}>{e.key}</code>
+              <code style={{ fontSize: 13 }}>{e.key}</code>
               <br />
               <span className="help">{e.day} · {e.last_message}</span>
             </span>

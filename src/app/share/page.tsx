@@ -25,7 +25,7 @@ export default async function SharePage({ searchParams }: { searchParams: Promis
   const chats = share.url || inbox ? await listChats(ctx) : [];
   return (
     <AppShell title={inbox ? u.shareImages : u.shareTitle} tab="chats" back="/home" isAdmin={me.is_app_admin}>
-      <ShareClient u={u} share={share} inbox={inbox} lost={one("shareErr") === "1"} chats={chats.map((c) => ({ room: c.room, kind: c.kind, title: c.title, subtitle: c.subtitle }))} />
+      <ShareClient u={u} share={share} inbox={inbox} lost={one("shareErr") === "1"} chats={chats.map((c) => ({ room: c.room, kind: c.kind, title: c.title, subtitle: c.subtitle, avatar_url: c.avatar_url }))} />
     </AppShell>
   );
 }

@@ -15,6 +15,7 @@ export default defineConfig(async () => {
         },
       }),
     ],
-    test: { setupFiles: ["./test/apply-migrations.ts"] },
+    // css.include: ให้ ?raw ของ globals.css ได้ข้อความจริง (ค่าเริ่มต้นของ vitest = สตริงว่าง) — test/text-size, test/logo
+    test: { setupFiles: ["./test/apply-migrations.ts"], css: { include: [/globals\.css/] } },
   };
 });

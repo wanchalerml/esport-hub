@@ -10,7 +10,7 @@ import { shrinkImage } from "@/lib/image-shrink";
 import { shareCard, type ShareParsed } from "@/lib/share";
 import type { ChatRow } from "@/server/services/chats";
 
-type Chat = Pick<ChatRow, "room" | "kind" | "title" | "subtitle">;
+type Chat = Pick<ChatRow, "room" | "kind" | "title" | "subtitle" | "avatar_url">;
 type Shot = { blob: Blob; url: string };
 
 const INBOX = "arena-share-inbox";
@@ -155,7 +155,7 @@ export function ShareClient({ u, share, chats, inbox = null, lost = false }: { u
             {list.map((c) => (
               <label key={c.room} className="row share-row" data-room={c.room}>
                 <input type="radio" name="share-room" value={c.room} checked={room === c.room} onChange={() => setRoom(c.room)} />
-                <Avatar name={c.title} size={36} />
+                <Avatar name={c.title} src={c.avatar_url} size={36} />
                 <span className="grow">
                   {c.title}
                   {c.subtitle && <span className="help"> · {c.subtitle}</span>}
