@@ -4,20 +4,36 @@
  * ไม่มี window.ArenaAndroid.callState (APK เก่า/เว็บ) = ไม่ทำอะไร
  * Android ห้ามเริ่มใช้ไมค์ใน foreground service จากพื้นหลัง → ส่ง active เฉพาะตอนหน้าแสดงอยู่ (ซ่อน = รอจนกลับมา)
  */
+import { outputEarpiece, subscribeOutput } from "./audio-output";
+
 type Bridge = { callState?: (json: string) => void };
-export type NativeCallState = { state: "active" | "ended"; video: boolean };
+/** earpiece = เสียงออกหูฟังแนบหู · ไม่รู้แน่ = ไม่มีช่องนี้ */
+export type NativeCallState = { state: "active" | "ended"; video: boolean; earpiece?: boolean };
 
 let sent: string | null = null;
 let waiting: NativeCallState | null = null;
+/** active ล่าสุดที่ส่งแล้ว → ผู้ใช้สลับเสียงออก = ส่งใหม่ */
+let live: { video: boolean } | null = null;
+let unsubOut: (() => void) | null = null;
 
 const bridge = (): Bridge | undefined => (globalThis as { ArenaAndroid?: Bridge }).ArenaAndroid;
 
 function push(s: NativeCallState) {
-  const key = s.state === "ended" ? "ended" : `active:${s.video}`;
+  if (s.state === "active") {
+    const e = outputEarpiece();
+    s = e === null ? { state: "active", video: s.video } : { ...s, earpiece: e };
+  }
+  const key = s.state === "ended" ? "ended" : `active:${s.video}:${s.earpiece ?? "-"}`;
   if (key === sent) return;
   // ended ส่งเฉพาะหลังเคยส่ง active (ไม่ส่งตอนเปิดหน้าครั้งแรก)
   if (s.state === "ended" && sent === null) return;
   sent = key;
+  live = s.state === "active" ? { video: s.video } : null;
+  if (live && !unsubOut) unsubOut = subscribeOutput(() => live && push({ state: "active", video: live.video }));
+  if (!live && unsubOut) {
+    unsubOut();
+    unsubOut = null;
+  }
   try {
     bridge()?.callState?.(JSON.stringify(s));
   } catch {
@@ -56,4 +72,7 @@ export function onNativeHangup(fn: () => void): () => void {
 export function resetNativeCall() {
   sent = null;
   waiting = null;
+  live = null;
+  unsubOut?.();
+  unsubOut = null;
 }

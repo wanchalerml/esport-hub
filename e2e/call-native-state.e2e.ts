@@ -93,7 +93,8 @@ test("ได้ไมค์ตอนหน้าซ่อน = รอส่ง a
   // ออกจากหน้า (ไปรายการแชท) ระหว่างสาย = ended
   await callee.page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   expect((await ncs(callee.page)).at(-1)).toEqual({ state: "ended", video: false });
-  await caller.page.locator(".call-btn.end").click();
+  // #call-bg-keep-fix2: ปิดหน้า (pagehide ไม่ใช่ bfcache) = วางสายด้วย → อีกฝั่งจบ
+  await expect(caller.page.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
   await caller.ctx.close();
   await callee.ctx.close();
 });
@@ -111,4 +112,58 @@ test("ไม่มี ArenaAndroid (เว็บ/APK เก่า) = โทร�
   expect(caller.errors.concat(callee.errors)).toEqual([]);
   await caller.ctx.close();
   await callee.ctx.close();
+});
+
+const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+
+test("earpiece: Android สายเสียงเริ่มหูฟังแนบหู = earpiece true · แตะลำโพง = ส่งใหม่ earpiece false · __arenaShellBack ได้ก่อน (handled = จบ) · ไม่ handled = ในสาย background", async () => {
+  test.setTimeout(90_000);
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/bg1.json`, permissions: ["camera", "microphone"], userAgent: ANDROID_UA, hasTouch: true });
+  await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  await ctx.addInitScript(() => {
+    const w = window as unknown as W & { ArenaAndroid: { callState: (j: string) => void } };
+    w.__ncs = [];
+    w.ArenaAndroid = { callState: (j) => w.__ncs.push(j) };
+    // Chrome Android: ไม่มี setSinkId · ไมค์ "อุปกรณ์สื่อสาร" Speakerphone / Headset earpiece (เหมือน call-speaker.e2e)
+    Reflect.deleteProperty(HTMLMediaElement.prototype, "setSinkId");
+    const md = navigator.mediaDevices;
+    const real = md.enumerateDevices.bind(md);
+    const gum = md.getUserMedia.bind(md);
+    md.getUserMedia = async (c?: MediaStreamConstraints) => {
+      if (c && typeof c.audio === "object" && c.audio.deviceId) {
+        const rest = { ...c.audio };
+        delete rest.deviceId;
+        c = { ...c, audio: rest };
+      }
+      return gum(c);
+    };
+    const dev = (deviceId: string, label: string, kind: MediaDeviceKind) => ({ deviceId, label, kind, groupId: "g", toJSON() { return this; } }) as MediaDeviceInfo;
+    md.enumerateDevices = async () => [
+      ...(await real()).filter((d) => d.kind === "videoinput"),
+      dev("default", "Default", "audioinput"),
+      dev("sp", "Speakerphone", "audioinput"),
+      dev("ep", "Headset earpiece", "audioinput"),
+      dev("default", "", "audiooutput"),
+    ];
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}${dmPath()}`);
+  await page.waitForSelector(".composer textarea");
+  await page.locator(".app-top button.ibtn-accent").first().click();
+  await expect(page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
+  await expect.poll(async () => (await ncs(page)).at(-1)).toEqual({ state: "active", video: false, earpiece: true });
+  await page.locator(".call-overlay [data-testid=call-speaker]").click();
+  await expect(page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await expect.poll(async () => (await ncs(page)).at(-1)).toEqual({ state: "active", video: false, earpiece: false });
+  // ปุ่มย้อนกลับของแอป: shell ปิดของตัวเอง = handled · ไม่ได้ปิด = หน้าแชท (ในสาย = background)
+  const back = () => page.evaluate(() => (window as unknown as { __arenaBack?: () => string }).__arenaBack?.() ?? "missing");
+  await page.evaluate(() => ((window as unknown as { __arenaShellBack: () => string }).__arenaShellBack = () => "handled"));
+  expect(await back()).toBe("handled");
+  await page.evaluate(() => ((window as unknown as { __arenaShellBack: () => string }).__arenaShellBack = () => ""));
+  expect(await back()).toBe("background");
+  await page.locator(".call-btn.end").click();
+  await expect(page.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
+  expect((await ncs(page)).at(-1)).toEqual({ state: "ended", video: false });
+  expect(await back()).toBe("");
+  await ctx.close();
 });
