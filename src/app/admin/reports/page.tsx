@@ -8,6 +8,7 @@ import { listReports, REPORT_STATES } from "@/server/services/admin-reports";
 import { ReportState } from "./ReportState";
 import { ReportReply } from "./ReportReply";
 import { ReportGroup } from "./ReportGroup";
+import { PhotoThumb } from "@/components/PhotoViewer";
 
 export const dynamic = "force-dynamic";
 
@@ -55,9 +56,7 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
               {r.images > 0 && (
                 <div className="feedback-images" aria-label={t.images}>
                   {Array.from({ length: r.images }, (_, i) => (
-                    <a key={i} href={`/chat/api/admin/feedback/${r.id}/images/${i + 1}`} target="_blank" rel="noopener noreferrer">
-                      <img src={`/chat/api/admin/feedback/${r.id}/images/${i + 1}`} alt={`${t.images} ${i + 1}`} loading="lazy" />
-                    </a>
+                    <PhotoThumb key={i} src={`/chat/api/admin/feedback/${r.id}/images/${i + 1}`} alt={`${t.images} ${i + 1}`} labels={u.photoView} />
                   ))}
                 </div>
               )}
@@ -102,9 +101,7 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
                       {f.images > 0 && (
                         <div className="feedback-images">
                           {Array.from({ length: f.images }, (_, i) => (
-                            <a key={i} href={`/chat/api/admin/report-followups/${f.id}/images/${i + 1}`} target="_blank" rel="noopener noreferrer">
-                              <img src={`/chat/api/admin/report-followups/${f.id}/images/${i + 1}`} alt={`${t.images} ${i + 1}`} loading="lazy" />
-                            </a>
+                            <PhotoThumb key={i} src={`/chat/api/admin/report-followups/${f.id}/images/${i + 1}`} alt={`${t.images} ${i + 1}`} labels={u.photoView} />
                           ))}
                         </div>
                       )}

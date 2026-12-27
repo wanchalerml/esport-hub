@@ -44,6 +44,14 @@ for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", {
       await sel.selectOption("moba");
       await expect(panel.locator(".gp-list .gp-row", { hasText: "Arena of Valor" })).toHaveCount(1);
       expect(await sel.locator("option").count()).toBeGreaterThan(5);
+      // #195: บันทึกเรียงคิวทีละคำขอ → ระหว่างคำขอมีช่วง inflight = 0 สั้น ๆ ก่อนตัวถัดไปออก
+      // (โพรบ: PUT จบแล้วตัวถัดไปออกใน 0–1ms · สูงสุด 3 ช่วง/รอบ) · reload ตกช่วงนั้น = ตัดคำขอที่มีเกมครบทิ้ง
+      // → รอ response ของ PUT ที่มีเกมครบ 2 ตัวจริงก่อน reload (สัญญาณจริง ไม่ใช่รอเวลา)
+      const savedBoth = page.waitForResponse((r) => {
+        const q = r.request();
+        if (q.method() !== "PUT" || !/\/api\/me\/favorites/.test(q.url()) || !r.ok()) return false;
+        return (JSON.parse(q.postData() ?? "{}") as { game_ids?: string[] }).game_ids?.length === 2;
+      });
       // ค้นชื่อย่อ
       await panel.locator("input[type=search]").fill("ff");
       await panel.locator(".gp-row", { hasText: "Free Fire" }).click();
@@ -55,6 +63,7 @@ for (const [size, viewport] of [["375", { width: 375, height: 812 }], ["1366", {
       await expect(fav.locator(".gp-chip")).toHaveCount(2);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       // บันทึกแล้ว (โหลดใหม่ยังอยู่) — ทุกเบราว์เซอร์ (บัญชีของตัวเอง)
+      await savedBoth;
       await expect.poll(() => inflight).toBe(0);
       expect(maxInflight).toBe(1);
       await page.reload();

@@ -16,6 +16,8 @@ import { loadQueue, loadRoom, saveQueue, saveRoom } from "@/lib/local-store";
 import type { Message, ServerMsg } from "@/realtime/protocol";
 import type { RoomInfo } from "@/server/services/directory";
 import type { StickerPack } from "@/server/services/stickers";
+import { PhotoThumb } from "@/components/PhotoViewer";
+import { pushLayer } from "@/lib/back-layers";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { StickerImg } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
@@ -537,6 +539,18 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // #photo-viewer ข้อ 3: รูป/สติกเกอร์โหลดเสร็จหลังเลื่อนลงล่างแล้ว = ความสูงเพิ่ม → ค้างห่างจากล่าง
+  // เลื่อนตามเฉพาะตอนอยู่ท้ายแชท (stick) · คนที่เลื่อนอ่านของเก่าอยู่ไม่กระโดด · load ไม่ bubble → ฟังแบบ capture
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const onLoad = (e: Event) => {
+      if (stick.current && e.target instanceof HTMLImageElement) el.scrollTop = el.scrollHeight;
+    };
+    el.addEventListener("load", onLoad, true);
+    return () => el.removeEventListener("load", onLoad, true);
+  }, []);
+
   // คีย์บอร์ดมือถือ (iOS ไม่ย่อ dvh): ใช้ความสูง visualViewport จริง ช่องพิมพ์ไม่ถูกบัง
   useEffect(() => {
     const vv = window.visualViewport;
@@ -559,6 +573,20 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   // #name-tap-dm: แตะชื่อ/รูปผู้ส่ง (ห้องกลุ่ม/ช่อง) = แชทส่วนตัวกับคนนั้น · กดค้าง/คลิกขวา = เมนู ดูโปรไฟล์/โทร/@กล่าวถึง
   const router = useRouter();
   const [nameMenu, setNameMenu] = useState<{ user: string; msg: string } | null>(null);
+  // #photo-viewer ข้อ 2: ปุ่มย้อนกลับของแอป (window.__arenaBack) ปิดแผ่น/เมนูที่เปิดอยู่ก่อน ไม่ออกจากห้อง
+  const sheets = useRef({ open: false, close: () => {} });
+  sheets.current.open = menu || picker || !!selected || !!nameMenu || attachMenu || locOpen || !!callAsk || !!callbackAsk;
+  sheets.current.close = () => {
+    setMenu(false);
+    setPicker(false);
+    setSelected(null);
+    setNameMenu(null);
+    setAttachMenu(false);
+    setLocOpen(false);
+    setCallAsk(null);
+    setCallbackAsk(null);
+  };
+  useEffect(() => pushLayer(() => (sheets.current.open ? (sheets.current.close(), true) : false)), []);
   const press = useRef<{ timer: ReturnType<typeof setTimeout> | null; long: boolean }>({ timer: null, long: false });
   const keepPlace = (msgId: string) => {
     const el = list.current?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(msgId)}"]`);
@@ -1114,9 +1142,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                           <span>{u.tapToView}</span>
                         </button>
                       ) : (
-                        <a key={k} href={src} target="_blank" rel="noreferrer">
+                        <PhotoThumb key={k} src={src} labels={u.photoView}>
                           <img className="att" src={src} alt="" loading="lazy" />
-                        </a>
+                        </PhotoThumb>
                       );
                     })}
                   </>
