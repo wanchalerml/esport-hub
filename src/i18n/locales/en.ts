@@ -36,6 +36,7 @@ export const t: Dict = {
   discover: "Discover (my zone)",
   createInvite: "Create invite",
   messagePlaceholder: "Type a message…",
+  messagePlaceholderShort: "Message",
   send: "Send",
   typing: "typing…",
   online: "online",

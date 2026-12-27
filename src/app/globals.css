@@ -367,6 +367,9 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
   .app-top { gap: 4px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
   .chat .app-top > .badge { display: none; }
 }
+/* #chat-room-fit: ชื่อห้องวางไม่พอ (ตัวหนังสือใหญ่/ภาษายาว) = แบบเดียวกับจอแคบมาก · ChatRoomClient วัดจากฟอนต์จริง */
+.app-top.hdr-tight { gap: 4px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+.chat .app-top.hdr-tight > .badge { display: none; }
 
 /* ───── #esport-anim-stickers ───── */
 .stk-play { display: block; padding: 0; margin-top: 4px; border: 0; background: none; cursor: pointer; border-radius: 12px; }
@@ -496,8 +499,11 @@ input[type=range] { padding: 0; min-height: 32px; }
   border: 2px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--bg) 85%, transparent); pointer-events: none; }
 /* ───── #esport-call-offline: สถานะคู่สนทนา · การ์ดสายที่ไม่ได้รับ · สายเข้าจากหน้าอื่น ───── */
 .app-title .peer-status { display: block; font-size: 13px; font-weight: 400; color: var(--muted); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.call-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 2px; }
-.call-card > svg { flex: none; color: var(--danger); }
+/* #chat-room-fit: ไอคอนอยู่บรรทัดเดียวกับบรรทัดแรกของข้อความเสมอ (ข้อความยาว = ตัดบรรทัดใต้ตัวเอง) · ปุ่มโทรกลับแถวล่าง ≥ 44 */
+.call-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 10px; row-gap: 8px; padding: 4px 2px; }
+.call-card > svg { color: var(--danger); margin-top: max(0px, calc((1lh - 22px) / 2)); }
+.call-card > .grow { overflow-wrap: anywhere; }
+.call-card > .btn-sm { grid-column: 2; justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
 .call-ring-note { display: block; font-size: 14px; margin-top: 6px; max-width: 34ch; margin-inline: auto; }
 .incoming-call { position: fixed; z-index: 60; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px); max-width: 480px; margin: 0 auto;
   display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line);
@@ -932,6 +938,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
   .composer form { gap: 4px; }
   .composer form.is-typing .quick-btn { display: none; }
 }
+/* #chat-room-fit: placeholder วางไม่พอ = ปุ่มใช้บ่อยเข้าเมนู + (ComposerBar วัดจากฟอนต์จริง) */
+.composer form[data-fit="compact"] .quick-btn, .composer form[data-fit="short"] .quick-btn { display: none; }
 /* #84-plus-menu: + = เมนูแถว (ไอคอนสี + ชื่อ) · คอม ≥ 600 = กล่องลอยเหนือปุ่ม · มือถือ = แผ่นล่าง · + หมุนเป็น × ตอนเปิด */
 .composer { position: relative; }
 .composer form .plus-btn svg { transition: transform .18s ease; }

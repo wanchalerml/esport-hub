@@ -36,6 +36,7 @@ export const t: Dict = {
   discover: "Khám phá (khu vực của tôi)",
   createInvite: "Tạo lời mời",
   messagePlaceholder: "Nhập tin nhắn…",
+  messagePlaceholderShort: "Tin nhắn",
   send: "Gửi",
   typing: "đang nhập…",
   online: "trực tuyến",

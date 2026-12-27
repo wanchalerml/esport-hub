@@ -38,6 +38,7 @@ export const t: Dict = {
   discover: "ສຳຫຼວດ (ໂຊນຂອງຂ້ອຍ)",
   createInvite: "ສ້າງຄຳເຊີນ",
   messagePlaceholder: "ພິມຂໍ້ຄວາມ…",
+  messagePlaceholderShort: "ຂໍ້ຄວາມ",
   send: "ສົ່ງ",
   typing: "ກຳລັງພິມ…",
   online: "ອອນລາຍ",
