@@ -1,16 +1,15 @@
 "use client";
 import { iconUrl } from "@/lib/icon-version";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { Avatar } from "@/components/Avatar";
+import { useEffect, useState } from "react";
+import { ChatPicker, type PickChat } from "@/components/ChatPicker";
 import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
 import { findCallRoom } from "@/lib/call-presence";
 import { shrinkImage } from "@/lib/image-shrink";
 import { shareCard, type ShareParsed } from "@/lib/share";
-import type { ChatRow } from "@/server/services/chats";
 
-type Chat = Pick<ChatRow, "room" | "kind" | "title" | "subtitle" | "avatar_url">;
+type Chat = PickChat;
 type Shot = { blob: Blob; url: string };
 
 const INBOX = "arena-share-inbox";
@@ -32,7 +31,6 @@ async function readInbox(id: string): Promise<Shot[]> {
 export function ShareClient({ u, share, chats, inbox = null, lost = false }: { u: UI; share: ShareParsed; chats: Chat[]; inbox?: string | null; lost?: boolean }) {
   const router = useRouter();
   const [text, setText] = useState(share.text);
-  const [q, setQ] = useState("");
   const [room, setRoom] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(lost ? u.shareImgLost : null);
@@ -59,10 +57,6 @@ export function ShareClient({ u, share, chats, inbox = null, lost = false }: { u
       gone = true;
     };
   }, [inbox, chats, u.shareImgLost]);
-  const list = useMemo(() => {
-    const k = q.trim().toLowerCase();
-    return k ? chats.filter((c) => `${c.title} ${c.subtitle ?? ""}`.toLowerCase().includes(k)) : chats;
-  }, [q, chats]);
 
   const hasShots = !!shots?.length;
   if (!share.url && !inbox) {
@@ -149,21 +143,7 @@ export function ShareClient({ u, share, chats, inbox = null, lost = false }: { u
       {chats.length === 0 ? (
         <p className="help">{u.shareNoChats}</p>
       ) : (
-        <>
-          <input type="search" className="search" placeholder={u.shareSearch} aria-label={u.shareSearch} value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="list share-list" role="radiogroup" aria-label={u.shareTo}>
-            {list.map((c) => (
-              <label key={c.room} className="row share-row" data-room={c.room}>
-                <input type="radio" name="share-room" value={c.room} checked={room === c.room} onChange={() => setRoom(c.room)} />
-                <Avatar name={c.title} src={c.avatar_url} size={36} />
-                <span className="grow">
-                  {c.title}
-                  {c.subtitle && <span className="help"> · {c.subtitle}</span>}
-                </span>
-              </label>
-            ))}
-          </div>
-        </>
+        <ChatPicker chats={chats} value={room ? [room] : []} onChange={(v) => setRoom(v[0] ?? null)} label={u.shareTo} searchLabel={u.shareSearch} />
       )}
       {err && <p className="err" role="alert">{err}</p>}
       <button type="button" className="btn btn-primary" disabled={busy || chats.length === 0 || (!!inbox && !hasShots && !share.url)} onClick={send} data-testid="share-send">

@@ -140,7 +140,9 @@ describe("#avatar-all-pages: กวาด <Avatar> ไม่มี src", () => {
   it("4 จุดที่แก้ส่ง src จริง", () => {
     expect(tsx["../src/app/new/page.tsx"]).toContain("<Avatar name={f.display_name ?? f.username} src={f.avatar_url} />");
     expect(tsx["../src/app/new/group/NewGroupForm.tsx"]).toContain("<Avatar name={f.name} src={f.avatar_url} />");
-    expect(tsx["../src/app/share/ShareClient.tsx"]).toContain("<Avatar name={c.title} src={c.avatar_url} size={36} />");
+    // /share ใช้ตัวเลือกห้องร่วม (#msg-forward) → Avatar อยู่ใน ChatPicker
+    expect(tsx["../src/app/share/ShareClient.tsx"]).toContain("<ChatPicker");
+    expect(tsx["../src/components/ChatPicker.tsx"]).toContain("<Avatar name={c.title} src={c.avatar_url} size={36} />");
     expect(tsx["../src/components/IncomingCall.tsx"]).toContain('<Avatar name={ring.name ?? "?"} src={ring.group ? null : ring.avatar} size={112} />');
   });
 });

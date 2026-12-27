@@ -1201,3 +1201,23 @@ html[data-arena-app] [data-premium-buy] { display: none !important; }
 /* #photo-viewer: ดูรูปเต็มจอทับหน้าเดิม (ใช้กรอบเดียวกับ .screen-viewer) · ปุ่มปิด ≥44px เห็นชัดบนรูปทุกสี · ไม่ชนแถบสถานะ */
 .photo-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; will-change: transform; -webkit-user-drag: none; }
 .photo-viewer .photo-close { min-width: 48px; min-height: 48px; background: rgba(0, 0, 0, .55); box-shadow: 0 0 0 2px rgba(255, 255, 255, .35); }
+
+/* #msg-forward: แผ่นล่างของข้อความ (กดค้าง/คลิกขวา/Enter) · ปุ่ม ≥ 48px · ป้าย "ส่งต่อ" · แผ่นเลือกห้อง */
+.acts-sheet { gap: 0; }
+.sheet-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sheet-item:hover, .sheet-item:focus-visible { background: var(--line); }
+.sheet-item.danger { color: var(--danger); }
+.sheet-report > button.btn-sm { display: flex; align-items: center; justify-content: flex-start; min-height: 48px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 10px; color: var(--danger); font: inherit; padding: 8px 12px 8px 42px; }
+.sheet-report > button.btn-sm:hover, .sheet-report > button.btn-sm:focus-visible { background: var(--line); }
+.fwd-tag { display: flex; align-items: center; gap: 4px; font-size: 13px; font-style: italic; color: var(--muted); margin-bottom: 2px; }
+.fwd-sheet .share-list { max-height: 45vh; }
+.share-row input[type=checkbox] { width: 22px; height: 22px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.share-row[aria-disabled=true] { opacity: .5; cursor: default; }
+.fwd-failed { margin: 0; padding-left: 18px; }
+.fwd-done { display: flex; align-items: center; gap: 8px; margin: 0 12px; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.fwd-done .btn-sm { min-height: 44px; }
+/* มือถือ: กดค้างที่ฟอง = แผ่นของเรา (ไม่ใช่เมนูเลือกข้อความ/บันทึกรูปของ Android) · คัดลอกผ่านแผ่น */
+@media (pointer: coarse) {
+  .msgs .msg .bubble { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .msgs .msg img { -webkit-touch-callout: none; -webkit-user-drag: none; }
+}

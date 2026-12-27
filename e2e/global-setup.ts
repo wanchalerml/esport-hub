@@ -300,6 +300,18 @@ export default async function setup() {
   for (const r of (await api(ch2, "/chat/api/friends", null, "GET")).requests.incoming) await api(ch2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const chDm = `dm:${(await api(ch1, "/chat/api/dms", { user_id: (await api(ch2, "/chat/api/me", null, "GET")).id })).id}`;
   for (const [x, n] of [[ch1, "ch1"], [ch2, "ch2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #msg-forward: fw1 ส่งต่อจากห้องกับ fw2 (ต้นทาง) ไปห้องกับ fw3 (ปลายทาง) · ไม่ชนคู่อื่น
+  const fw1 = await signup(b, "e2e_fw1", "FW Forwarder");
+  const fw2 = await signup(b, "e2e_fw2", "FW Source");
+  const fw3 = await signup(b, "e2e_fw3", "FW Dest");
+  const fwMe = (await api(fw1, "/chat/api/me", null, "GET")).id;
+  for (const x of [fw2, fw3]) {
+    await api(x, "/chat/api/friends/requests", { token: (await api(fw1, "/chat/api/friends", null, "GET")).link.token });
+  }
+  for (const r of (await api(fw1, "/chat/api/friends", null, "GET")).requests.incoming) await api(fw1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const fwSrc = `dm:${(await api(fw2, "/chat/api/dms", { user_id: fwMe })).id}`;
+  const fwDst = `dm:${(await api(fw3, "/chat/api/dms", { user_id: fwMe })).id}`;
+  for (const [x, n] of [[fw1, "fw1"], [fw2, "fw2"], [fw3, "fw3"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // #call-native-state: คู่ของตัวเอง (ns1 → ns2) — ไม่ชนคู่ bg ที่ call-bg-keep ใช้พร้อมกันคนละ worker
   const ns1 = await signup(b, "e2e_ns1", "NS Caller");
   const ns2 = await signup(b, "e2e_ns2", "NS Callee");
@@ -317,6 +329,6 @@ export default async function setup() {
   const fitSrv = await api(fit1, "/chat/api/servers", { name: "Weekend Tournament Squad", country_zone: "th", is_discoverable: false });
   const fitChannel = `channel:${(await api(fit1, `/chat/api/servers/${fitSrv.id}/channels`, null, "GET"))[0].id}`;
   for (const [x, n] of [[fit1, "fit1"], [fit2, "fit2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ bgDm, nsDm, chDm, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ bgDm, nsDm, chDm, fwSrc, fwDst, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }

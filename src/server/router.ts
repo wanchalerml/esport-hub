@@ -61,6 +61,7 @@ import * as Push from "./services/push";
 import * as TestCall from "./services/test-call";
 import * as TestCallResults from "./services/test-call-results";
 import * as Files from "./services/files";
+import * as Forward from "./services/forward";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
@@ -676,6 +677,9 @@ on("POST", "/api/rooms/:room/messages", async (st, req, p, env) => {
   await requireActive(st.ctx);
   return json(await viaDo(stub(env, a.room).sendMessage(a.room, st.ctx.userId!, await body(req))), 201);
 });
+
+// #msg-forward: ส่งต่อข้อความ (อ่านต้นทางจาก DO เอง · คัดลอกไฟล์ฝั่ง server) · ผลแยกต่อห้อง
+on("POST", "/api/forward", async (st, req) => json(await Forward.forwardMessage(st.ctx, await body(req))));
 
 // ───────── สติกเกอร์ / รายงาน / คิวรีวิว ─────────
 on("GET", "/api/stickers", async (st) => json(await listStickerPacks(st.ctx)));
