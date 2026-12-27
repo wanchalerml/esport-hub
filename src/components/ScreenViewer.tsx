@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "./Icon";
 import { useZoomPan } from "./useZoomPan";
+import { onIncomingCall } from "@/lib/back-layers";
 
 export { MAX_ZOOM } from "./useZoomPan";
 
@@ -31,7 +32,10 @@ export function ScreenViewer({ stream, title, labels, onClose }: { stream: Media
     };
     document.addEventListener("fullscreenchange", onFs);
     window.addEventListener("keydown", onKey);
+    // มีสายซ้อนเข้ามา = ออกจากหน้าดูจอ (Fullscreen อยู่ชั้นบนสุด จะบังปุ่มรับ/ปฏิเสธ) · สายเดิมยังอยู่ (#photo-viewer-fix1)
+    const offRing = onIncomingCall(onClose);
     return () => {
+      offRing();
       document.removeEventListener("fullscreenchange", onFs);
       window.removeEventListener("keydown", onKey);
       if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});

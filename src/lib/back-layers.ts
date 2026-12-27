@@ -37,8 +37,36 @@ export function arenaBack(): BackResult {
   return calls > 0 ? "background" : "";
 }
 
+/**
+ * สายเข้า (#photo-viewer-fix1): หน้าดูรูป/ดูจอแชร์ทับทั้งหน้า (z-index 1000 · Fullscreen API อยู่ชั้นบนสุดของเบราว์เซอร์)
+ * → สายเข้ามาเมื่อไร ตัวดูทุกตัวต้องปิดตัวเอง ให้จอรับสายอยู่บนสุด · ปิดตัวดูจอแชร์ไม่ตัดสายเดิม
+ */
+const CALL_RING = "arena:call-ring";
+// ไฟล์นี้ใช้ทั้งในเบราว์เซอร์และเทสต์ (workerd ไม่มี window) → ใช้ globalThis ที่เป็น EventTarget
+const bus = () => globalThis as unknown as EventTarget;
+export function announceIncomingCall() {
+  bus().dispatchEvent(new Event(CALL_RING));
+}
+export function onIncomingCall(fn: () => void): () => void {
+  bus().addEventListener(CALL_RING, fn);
+  return () => bus().removeEventListener(CALL_RING, fn);
+}
+
+/** ขั้น history ที่ตัวทับกำลังถอย (history.back() ทำงานแบบ async) · ต้องรอให้จบก่อนเปลี่ยนหน้า ไม่งั้น back ไปดึงหน้าที่เพิ่งเปิดทิ้ง */
+let pendingBack: Promise<void> | null = null;
+export function trackBack(p: Promise<void>) {
+  const mine = p.finally(() => {
+    if (pendingBack === mine) pendingBack = null;
+  });
+  pendingBack = mine;
+}
+export function backSettled(): Promise<void> {
+  return pendingBack ?? Promise.resolve();
+}
+
 /** เทสต์เท่านั้น */
 export function resetBackLayers() {
   layers.length = 0;
   calls = 0;
+  pendingBack = null;
 }

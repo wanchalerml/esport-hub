@@ -42,7 +42,7 @@ import {
   type SaverLevel,
 } from "@/lib/call-quality";
 import { errorCode, reportClientError } from "@/lib/client-errors";
-import { markInCall } from "@/lib/back-layers";
+import { announceIncomingCall, markInCall } from "@/lib/back-layers";
 
 const QUALITY_EVERY_MS = 2000;
 /** E2E เท่านั้น: วัดตัวเลข "ก่อน" (ค่าเดิม) เทียบกับ "หลัง" ในเบราว์เซอร์เดียวกัน */
@@ -513,6 +513,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         setNote(null);
         setSummary(null);
         setPhase("incoming");
+        announceIncomingCall(); // #photo-viewer-fix1: ปิดรูป/ตัวดูที่ทับอยู่ ให้เห็นปุ่มรับ/ปฏิเสธ
         // กดรับจากจอสายเข้าหน้าอื่นมาแล้ว (?answer=) = รับเลย ไม่ต้องกดซ้ำ
         const want = new URLSearchParams(location.search).get("answer");
         if (want && want === m.callId) {

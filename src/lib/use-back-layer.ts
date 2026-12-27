@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { pushLayer } from "./back-layers";
+import { pushLayer, trackBack } from "./back-layers";
 
 /**
  * หน้าทับ (รูป/แผ่น) ที่ปิดได้ด้วยปุ่มย้อนกลับ (#photo-viewer)
@@ -27,7 +27,17 @@ export function useBackLayer(open: boolean, close: () => void) {
       window.removeEventListener("popstate", onPop);
       unlayer();
       // ปิดด้วยวิธีอื่นที่ไม่ใช่ย้อนกลับ → ถอยขั้นของเราเอง (ถ้ายังเป็นขั้นบนสุด)
-      if (!popped && window.history.state?.__arenaLayer === marker) window.history.back();
+      if (!popped && window.history.state?.__arenaLayer === marker) {
+        // จดไว้ว่ากำลังถอย → ผู้ที่จะเปลี่ยนหน้าต่อ (เช่น กดรับสาย) รอ backSettled() ก่อน
+        trackBack(
+          new Promise<void>((res) => {
+            const done = () => (window.removeEventListener("popstate", done), clearTimeout(t), res());
+            const t = setTimeout(done, 1000);
+            window.addEventListener("popstate", done);
+          }),
+        );
+        window.history.back();
+      }
     };
   }, [open]);
 }

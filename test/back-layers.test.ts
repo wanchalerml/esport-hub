@@ -1,6 +1,6 @@
 // #photo-viewer ข้อ 2: window.__arenaBack ที่แอป Android เรียกตอนกดปุ่มย้อนกลับ
 import { beforeEach, describe, expect, it } from "vitest";
-import { arenaBack, markInCall, pushLayer, resetBackLayers } from "../src/lib/back-layers";
+import { announceIncomingCall, arenaBack, backSettled, markInCall, onIncomingCall, pushLayer, resetBackLayers, trackBack } from "../src/lib/back-layers";
 
 describe("__arenaBack", () => {
   beforeEach(() => resetBackLayers());
@@ -34,5 +34,28 @@ describe("__arenaBack", () => {
   it("ตัวที่ไม่ได้ปิดอะไร (คืน false) ถูกข้าม", () => {
     pushLayer(() => false);
     expect(arenaBack()).toBe("");
+  });
+
+  it("#photo-viewer-fix1: สายเข้า = แจ้งตัวดูทุกตัวให้ปิด · ถอนแล้วไม่โดนเรียก", () => {
+    let n = 0;
+    const off = onIncomingCall(() => n++);
+    announceIncomingCall();
+    expect(n).toBe(1);
+    off();
+    announceIncomingCall();
+    expect(n).toBe(1);
+  });
+
+  it("#photo-viewer-fix1: backSettled รอขั้น history ที่กำลังถอยให้จบก่อน (กดรับสายแล้วไม่โดน back ดึงกลับ)", async () => {
+    await backSettled(); // ไม่มีอะไรค้าง = จบทันที
+    let done!: () => void;
+    trackBack(new Promise<void>((r) => (done = r)));
+    let settled = false;
+    const wait = backSettled().then(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    done();
+    await wait;
+    expect(settled).toBe(true);
   });
 });
