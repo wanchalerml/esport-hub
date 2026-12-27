@@ -168,7 +168,14 @@ test("ในสาย กดย้อนกลับ 1 ครั้งและ 
   await callee.page.goBack();
   await expect(callee.page.getByTestId("call-back-note")).toHaveText("กำลังโทรอยู่ กดวางสายเพื่อจบ");
   await inRoom(callee.page);
-  for (let i = 0; i < 3; i++) await caller.page.goBack();
+  // กดติดกัน 3 ครั้ง: แต่ละครั้งรอสัญญาณจริงว่าหน้ารับย้อนกลับครั้งก่อนแล้ว (ขั้นของสายกลับมาอยู่บนสุด) —
+  // goBack ของ Playwright คืนตอน commit ก่อนหน้าได้ประมวล popstate ซึ่งปุ่มจริงไม่เกิด
+  const guarded = (p: Page) => p.waitForFunction(() => !!(history.state as { __arenaCall?: string } | null)?.__arenaCall);
+  await guarded(caller.page);
+  for (let i = 0; i < 3; i++) {
+    await caller.page.goBack();
+    await guarded(caller.page);
+  }
   await inRoom(caller.page);
   await callee.page.waitForTimeout(1500);
   await connected(caller.page);
@@ -230,4 +237,57 @@ test("รับสายจากจอสายเข้าหน้าอื�
   await caller.page.locator(".call-btn.end").click();
   await caller.ctx.close();
   await ctxC.ctx.close();
+});
+
+const arenaBack = (p: Page) => p.evaluate(() => (window as unknown as { __arenaBack?: () => string }).__arenaBack?.() ?? "missing");
+
+test("ระหว่างสาย __arenaBack() = background (แอปพับ) · เปิดรูประหว่างสาย = handled (ปิดรูป) แล้วครั้งถัดไป background · ย้อนกลับของเบราว์เซอร์ปิดรูปก่อน สายอยู่ต่อ", async () => {
+  test.setTimeout(120_000);
+  // รูปในห้อง (ครั้งแรกเท่านั้น)
+  const prep = await open("bg2");
+  if ((await prep.page.locator(".msg img.att").count()) === 0) {
+    const png = Buffer.from(
+      await prep.page.evaluate(() => {
+        const c = document.createElement("canvas");
+        c.width = 400;
+        c.height = 300;
+        const g = c.getContext("2d")!;
+        g.fillStyle = "#36a";
+        g.fillRect(0, 0, 400, 300);
+        return c.toDataURL("image/png").split(",")[1];
+      }),
+      "base64",
+    );
+    const up = prep.page.waitForResponse((r) => r.url().includes("/chat/api/upload"));
+    await prep.page.locator('input[type=file][accept^="image/jpeg"]').setInputFiles({ name: "bg.png", mimeType: "image/png", buffer: png });
+    expect((await up).status()).toBe(201);
+    await expect(prep.page.locator(".msg img.att").first()).toBeVisible({ timeout: 10_000 });
+  }
+  await prep.ctx.close();
+  const { caller, callee } = await startCall();
+  expect(await arenaBack(callee.page)).toBe("background");
+  expect(await arenaBack(caller.page)).toBe("background");
+  // แตะรูปในแชท (อยู่ใต้จอสาย → กดผ่าน DOM)
+  const openPhoto = () => callee.page.evaluate(() => (document.querySelectorAll('[data-testid="photo-thumb"]')[0] as HTMLElement).click());
+  await openPhoto();
+  await expect(callee.page.getByTestId("photo-viewer")).toBeVisible();
+  expect(await arenaBack(callee.page)).toBe("handled");
+  await expect(callee.page.getByTestId("photo-viewer")).toHaveCount(0);
+  expect(await arenaBack(callee.page)).toBe("background");
+  // ย้อนกลับของเบราว์เซอร์: รูปปิดก่อน · ครั้งถัดไป = ขึ้น "กำลังโทรอยู่" · สายอยู่ต่อ
+  await callee.page.waitForTimeout(500);
+  await openPhoto();
+  await expect(callee.page.getByTestId("photo-viewer")).toBeVisible();
+  await callee.page.goBack();
+  await expect(callee.page.getByTestId("photo-viewer")).toHaveCount(0);
+  await expect(callee.page.getByTestId("call-back-note")).toHaveCount(0);
+  await callee.page.goBack();
+  await expect(callee.page.getByTestId("call-back-note")).toBeVisible();
+  await inRoom(callee.page);
+  await connected(callee.page);
+  await connected(caller.page);
+  await caller.page.locator(".call-btn.end").click();
+  await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
+  await caller.ctx.close();
+  await callee.ctx.close();
 });

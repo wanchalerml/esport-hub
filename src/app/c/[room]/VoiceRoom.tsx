@@ -19,6 +19,7 @@ import { attachOutput, registerMic, startOutput } from "@/lib/audio-output";
 import { VIDEO_ICON } from "@/lib/icon-style";
 import { errorCode, reportClientError } from "@/lib/client-errors";
 import { useCallBackGuard } from "@/lib/use-call-back-guard";
+import { markInCall } from "@/lib/back-layers";
 
 const STATS_EVERY_MS = 5 * 60_000;
 
@@ -60,6 +61,8 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin, onBusy }
     onBusy?.(joined);
   }, [joined, onBusy]);
   useEffect(() => () => onBusy?.(false), [onBusy]);
+  // #photo-viewer ข้อ 2: อยู่ในห้องเสียง = ปุ่มย้อนกลับของแอปพับไปพื้นหลัง ไม่ออกจากสาย
+  useEffect(() => (joined ? markInCall() : undefined), [joined]);
   const autoDone = useRef(false);
   const [state, setState] = useState<VoiceState | null>(null);
   const [tiles, setTiles] = useState<Tile[]>([]);

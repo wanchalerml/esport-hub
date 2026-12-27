@@ -11,6 +11,7 @@ import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "./SpeakerButton";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
 import { withBase } from "@/lib/base-path";
+import { announceIncomingCall, backSettled } from "@/lib/back-layers";
 
 type Ring = { room: string; callId: string; name: string | null; avatar: string | null; video: boolean; group: boolean };
 const POLL_MS = 15_000;
@@ -44,6 +45,10 @@ export function IncomingCall({ u }: { u: UI }) {
   }, [ring]); // eslint-disable-line react-hooks/exhaustive-deps
   // #arena-nav-chat: จอสายเข้าเต็มจอ = ซ่อนแถบล่าง Super Apps
   useEffect(() => (ring ? hideArenaNav() : undefined), [ring]);
+  // #photo-viewer-fix1: ปิดหน้าดูรูป/ดูจอที่ทับอยู่ ให้จอนี้อยู่บนสุด
+  useEffect(() => {
+    if (ring) announceIncomingCall();
+  }, [ring?.callId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useHub((ev) => {
     if (ev.t !== "call") return;
@@ -91,9 +96,11 @@ export function IncomingCall({ u }: { u: UI }) {
       body: JSON.stringify({ room: r.room, callId: r.callId }),
     }).catch(() => {});
   };
-  const accept = () => {
+  const accept = async () => {
     const r = ring;
     setRing(null);
+    // รอขั้น history ของรูปที่เพิ่งปิดถอยให้จบก่อน ไม่งั้น back มาดึงหน้าสายที่เพิ่งเปิดทิ้ง
+    await backSettled();
     router.push(r.group ? `/c/${encodeURIComponent(r.room)}?join=voice` : `/c/${encodeURIComponent(r.room)}?answer=${encodeURIComponent(r.callId)}`);
   };
   if (quiet) {
@@ -101,7 +108,7 @@ export function IncomingCall({ u }: { u: UI }) {
       <div className="incoming-call" role="alertdialog" aria-label={u.incomingCall}>
         <Icon name={ring.video ? VIDEO_ICON : PHONE_ICON} size={24} />
         <span className="grow">{u.incomingCallFrom.replace("{name}", ring.name ?? "?")}</span>
-        <button type="button" className="btn btn-primary" onClick={accept}>{u.openToAnswer}</button>
+        <button type="button" className="btn btn-primary" onClick={() => void accept()}>{u.openToAnswer}</button>
       </div>
     );
   }
@@ -120,7 +127,7 @@ export function IncomingCall({ u }: { u: UI }) {
           <Icon name="phone-off" />
           {u.decline}
         </button>
-        <button type="button" className="call-btn ok" onClick={accept}>
+        <button type="button" className="call-btn ok" onClick={() => void accept()}>
           <Icon name={ring.video ? VIDEO_ICON : PHONE_ICON} />
           {u.accept}
         </button>

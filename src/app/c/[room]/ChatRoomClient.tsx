@@ -16,6 +16,8 @@ import { loadQueue, loadRoom, saveQueue, saveRoom } from "@/lib/local-store";
 import type { Message, ServerMsg } from "@/realtime/protocol";
 import type { RoomInfo } from "@/server/services/directory";
 import type { StickerPack } from "@/server/services/stickers";
+import { PhotoThumb } from "@/components/PhotoViewer";
+import { pushLayer } from "@/lib/back-layers";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { StickerImg } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
@@ -48,6 +50,7 @@ const BACKGROUND_CLOSE_MS = 60_000;
 interface Props {
   u: UI;
   placeholder: string;
+  placeholderShort?: string;
   deletedText: string;
   sendText: string;
   me: string;
@@ -69,9 +72,9 @@ interface Props {
 }
 
 /** "10 นาทีที่แล้ว" ตามภาษา UI (Intl ไม่ต้อง hardcode ข้อความ) */
-function relTime(at: number, locale: string): string {
+function relTime(at: number, locale: string, style: "long" | "narrow" = "long"): string {
   const diff = Math.round((at - Date.now()) / 1000);
-  const f = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  const f = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style });
   const abs = Math.abs(diff);
   if (abs < 60) return f.format(Math.min(-1, Math.round(diff / 60)), "minute");
   if (abs < 3600) return f.format(Math.round(diff / 60), "minute");
@@ -114,7 +117,7 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
   );
 }
 
-export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit }: Props) {
+export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit }: Props) {
   const [autoTr, setAutoTr] = useState(false);
   useEffect(() => setAutoTr(readRoomAuto(info.room)), [info.room]);
   const [muted, setMuted] = useState(!!mutedInit);
@@ -297,6 +300,63 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     return () => clearInterval(t);
   }, []);
   const peerStatus = peerOn ? u.onlineNow : peerSeen ? u.lastSeenAgo.replace("{t}", relTime(peerSeen, locale)) : null;
+  // #chat-room-fit: สถานะสั้น (เวลาแบบย่อ ไม่มีคำนำหน้า) ใช้เมื่อบรรทัดสถานะวางไม่พอ · ข้อความเต็มอยู่ใน title
+  // ขั้น 1 = คำนำหน้า + เวลาแบบย่อ · ขั้น 2 = เวลาแบบย่ออย่างเดียว
+  const peerStatusMid = peerOn ? u.onlineNow : peerSeen ? u.lastSeenAgo.replace("{t}", relTime(peerSeen, locale, "narrow")) : null;
+  const peerStatusShort = peerOn ? u.onlineNow : peerSeen ? relTime(peerSeen, locale, "narrow") : null;
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  const [hdrFit, setHdrFit] = useState<{ video: boolean; shortStatus: 0 | 1 | 2; tight: boolean }>({ video: true, shortStatus: 0, tight: false });
+  const tightAt = useRef(0);
+  const hasMenu = oneToOne && !!peer;
+  /**
+   * #chat-room-fit: หัวห้องจอแคบ — ชื่อมาก่อน · สถานะไม่พอ = แบบสั้น · ชื่อยังไม่พอ = ปุ่มวิดีโอเข้าเมนู …
+   * วัดจากฟอนต์จริง (ขนาดตัวหนังสือของแอป/ภาษา) · คิดจากความกว้างเมื่อมีปุ่มวิดีโอเสมอ → ไม่สลับไปมา
+   */
+  useEffect(() => {
+    const h = header;
+    if (!h || typeof ResizeObserver === "undefined") return;
+    const canvas = document.createElement("canvas").getContext("2d");
+    const width = (el: Element | null, text: string | null) => {
+      if (!el || !text || !canvas) return 0;
+      const cs = getComputedStyle(el);
+      canvas.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      return canvas.measureText(text).width;
+    };
+    const decide = () => {
+      const title = h.querySelector<HTMLElement>(".app-title");
+      if (!title || !h.clientWidth) return;
+      const hs = getComputedStyle(h);
+      const gap = parseFloat(hs.columnGap) || 0;
+      const videoBtn = h.querySelector<HTMLElement>("[data-testid=hdr-video]");
+      const videoSpace = canCall && hasMenu ? (videoBtn?.getBoundingClientRect().width || 44) + gap : 0;
+      // ที่ว่างของชื่อ = หัวห้อง − ปุ่ม/โลโก้อื่นที่แสดงอยู่ (ไม่ใช้ความกว้าง h1 ที่ยืด/หดตามเนื้อหา)
+      const others = [...h.children].filter((c) => c !== title && c.getBoundingClientRect().width > 0);
+      const used = others.reduce((n, c) => n + c.getBoundingClientRect().width + gap, 0);
+      const withVideo = h.clientWidth - parseFloat(hs.paddingLeft) - parseFloat(hs.paddingRight) - used - (videoBtn ? 0 : videoSpace);
+      const name = width(title.querySelector(".room-name"), info.title);
+      const video = !videoSpace || name <= withVideo + 1;
+      const room = video ? withVideo : withVideo + videoSpace;
+      const stEl = title.querySelector(".peer-status") ?? title;
+      const shortStatus: 0 | 1 | 2 = !peerStatus || width(stEl, peerStatus) <= room + 1 ? 0 : width(stEl, peerStatusMid) <= room + 1 ? 1 : 2;
+      // ยังไม่พอ (ชื่อเห็นไม่ถึง ~6 ตัวอักษร) = หัวห้องแบบแน่น (ช่องว่างแคบ ซ่อนป้ายจำนวนออนไลน์ ดูได้ในแผงสมาชิก) · ค้างไว้จนจอกว้างขึ้นชัดเจน
+      const nameEl = title.querySelector(".room-name");
+      const needName = Math.min(name, 6 * (nameEl ? parseFloat(getComputedStyle(nameEl).fontSize) : 17));
+      setHdrFit((x) => {
+        let tight = x.tight;
+        if (!tight && room < needName - 1) {
+          tight = true;
+          tightAt.current = h.clientWidth;
+        } else if (tight && h.clientWidth > tightAt.current + 80) tight = false;
+        return x.video === video && x.shortStatus === shortStatus && x.tight === tight ? x : { video, shortStatus, tight };
+      });
+    };
+    const ro = new ResizeObserver(decide);
+    // border-box: 344→360 ช่องว่างข้างเปลี่ยนพร้อมกัน (content-box เท่าเดิม = ไม่แจ้ง)
+    ro.observe(h, { box: "border-box" });
+    decide();
+    void document.fonts?.ready.then(decide);
+    return () => ro.disconnect();
+  }, [header, canCall, hasMenu, info.title, peerStatus, peerStatusMid]);
 
   const people = useMemo(() => new Map(info.people.map((p) => [p.id, p])), [info.people]);
   const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s] as const))), [packs]);
@@ -530,6 +590,18 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // #photo-viewer ข้อ 3: รูป/สติกเกอร์โหลดเสร็จหลังเลื่อนลงล่างแล้ว = ความสูงเพิ่ม → ค้างห่างจากล่าง
+  // เลื่อนตามเฉพาะตอนอยู่ท้ายแชท (stick) · คนที่เลื่อนอ่านของเก่าอยู่ไม่กระโดด · load ไม่ bubble → ฟังแบบ capture
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const onLoad = (e: Event) => {
+      if (stick.current && e.target instanceof HTMLImageElement) el.scrollTop = el.scrollHeight;
+    };
+    el.addEventListener("load", onLoad, true);
+    return () => el.removeEventListener("load", onLoad, true);
+  }, []);
+
   // คีย์บอร์ดมือถือ (iOS ไม่ย่อ dvh): ใช้ความสูง visualViewport จริง ช่องพิมพ์ไม่ถูกบัง
   useEffect(() => {
     const vv = window.visualViewport;
@@ -552,6 +624,20 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   // #name-tap-dm: แตะชื่อ/รูปผู้ส่ง (ห้องกลุ่ม/ช่อง) = แชทส่วนตัวกับคนนั้น · กดค้าง/คลิกขวา = เมนู ดูโปรไฟล์/โทร/@กล่าวถึง
   const router = useRouter();
   const [nameMenu, setNameMenu] = useState<{ user: string; msg: string } | null>(null);
+  // #photo-viewer ข้อ 2: ปุ่มย้อนกลับของแอป (window.__arenaBack) ปิดแผ่น/เมนูที่เปิดอยู่ก่อน ไม่ออกจากห้อง
+  const sheets = useRef({ open: false, close: () => {} });
+  sheets.current.open = menu || picker || !!selected || !!nameMenu || attachMenu || locOpen || !!callAsk || !!callbackAsk;
+  sheets.current.close = () => {
+    setMenu(false);
+    setPicker(false);
+    setSelected(null);
+    setNameMenu(null);
+    setAttachMenu(false);
+    setLocOpen(false);
+    setCallAsk(null);
+    setCallbackAsk(null);
+  };
+  useEffect(() => pushLayer(() => (sheets.current.open ? (sheets.current.close(), true) : false)), []);
   const press = useRef<{ timer: ReturnType<typeof setTimeout> | null; long: boolean }>({ timer: null, long: false });
   const keepPlace = (msgId: string) => {
     const el = list.current?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(msgId)}"]`);
@@ -822,23 +908,33 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
           <span>{u.fileTypesHelp.replace("{mb}", String(Math.round(info.files.maxBytes / 1024 / 1024))).replace("{days}", String(info.files.ttlDays))}</span>
         </div>
       )}
-      <header className="app-top">
+      <header className={hdrFit.tight ? "app-top hdr-tight" : "app-top"} ref={setHeader}>
         <BackLink href={back} label={u.back} />
         <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
         <h1 className="app-title">
-          {oneToOne && peer ? <L href={`/u/${peer.id}`} style={{ color: "inherit", textDecoration: "none" }}>{info.title}</L> : info.title}
+          {oneToOne && peer ? (
+            <L href={`/u/${peer.id}`} className="room-name" style={{ color: "inherit", textDecoration: "none" }}>
+              {info.title}
+            </L>
+          ) : (
+            <span className="room-name">{info.title}</span>
+          )}
           {info.serverName && <span className="help"> · {info.serverName}</span>}
           {typingLine ? (
             <span className="peer-status typing-now" data-testid="room-typing">{typingLine}</span>
           ) : (
-            oneToOne && peer && peerStatus && <span className="peer-status">{peerStatus}</span>
+            oneToOne && peer && peerStatus && (
+              <span className="peer-status" title={hdrFit.shortStatus ? peerStatus : undefined} data-testid="peer-status">
+                {(hdrFit.shortStatus === 2 ? peerStatusShort : hdrFit.shortStatus === 1 ? peerStatusMid : peerStatus) ?? peerStatus}
+              </span>
+            )
           )}
         </h1>
         {canGroupCall && <IconButton name={PHONE_ICON} label={u.groupCall} variant="accent" onClick={startGroupCall} />}
         {canCall && (
           <>
             <IconButton name={PHONE_ICON} label={u.callAudio} variant="accent" onClick={() => call.current?.start(false)} />
-            <IconButton name={VIDEO_ICON} label={u.callVideo} variant="accent" onClick={() => call.current?.start(true)} />
+            {(hdrFit.video || !hasMenu) && <IconButton name={VIDEO_ICON} label={u.callVideo} variant="accent" data-testid="hdr-video" onClick={() => call.current?.start(true)} />}
           </>
         )}
         {info.kind === "channel" && (
@@ -883,6 +979,11 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
             <IconButton name="ellipsis" label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)} />
             {menu && (
               <span className="menu-pop" role="menu">
+                {canCall && !hdrFit.video && (
+                  <button role="menuitem" data-testid="menu-video" onClick={() => (setMenu(false), call.current?.start(true))}>
+                    {u.callVideo}
+                  </button>
+                )}
                 <L href={`/u/${peer.id}`} role="menuitem">{u.viewProfile}</L>
                 <button
                   role="menuitem"
@@ -1092,9 +1193,9 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                           <span>{u.tapToView}</span>
                         </button>
                       ) : (
-                        <a key={k} href={src} target="_blank" rel="noreferrer">
+                        <PhotoThumb key={k} src={src} labels={u.photoView}>
                           <img className="att" src={src} alt="" loading="lazy" />
-                        </a>
+                        </PhotoThumb>
                       );
                     })}
                   </>
@@ -1269,6 +1370,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
               text={text}
               onText={onType}
               placeholder={placeholder}
+              placeholderShort={placeholderShort}
               maxLength={4000}
               sendLabel={sendText}
               canSend={!!text.trim()}

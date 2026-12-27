@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { PhotoThumb } from "@/components/PhotoViewer";
 
 interface Report {
   id: string;
@@ -143,7 +144,11 @@ export function AdminClient({ u, reports, usage, media }: { u: UI; reports: Repo
               <blockquote style={{ margin: 0, padding: "6px 10px", borderLeft: "3px solid var(--line)" }}>
                 <span className="help">{snap.author_id?.slice(0, 8)}{snap.deleted_at ? " · deleted" : ""}</span>
                 <div className="text">{snap.content}</div>
-                {snap.attachments?.map((k) => <img key={k} src={`/chat/api/media/${k}`} alt="" loading="lazy" style={{ maxWidth: "100%", maxHeight: 200 }} />)}
+                {snap.attachments?.map((k) => (
+                  <PhotoThumb key={k} src={`/chat/api/media/${k}`} labels={u.photoView}>
+                    <img src={`/chat/api/media/${k}`} alt="" loading="lazy" style={{ maxWidth: "100%", maxHeight: 200 }} />
+                  </PhotoThumb>
+                ))}
               </blockquote>
             )}
             <input placeholder={u.note} value={notes[r.id] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))} />
