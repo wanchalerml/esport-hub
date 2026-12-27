@@ -16,7 +16,7 @@ import { loadQueue, loadRoom, saveQueue, saveRoom } from "@/lib/local-store";
 import type { Message, ServerMsg } from "@/realtime/protocol";
 import type { RoomInfo } from "@/server/services/directory";
 import type { StickerPack } from "@/server/services/stickers";
-import { PhotoThumb } from "@/components/PhotoViewer";
+import { PhotoThumb, type PhotoItem } from "@/components/PhotoViewer";
 import { pushLayer } from "@/lib/back-layers";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { StickerImg } from "./Stickers";
@@ -68,6 +68,8 @@ interface Props {
   locale?: string;
   /** #chat-composer-plus: 2 ปุ่มใช้บ่อยข้าง + (คำนวณตอนเปิดห้อง · ไม่สลับระหว่างใช้) */
   quick?: ComposerAction[];
+  /** #photo-swipe: คนที่ฉันบล็อก — รูปของคนเหล่านี้ไม่โผล่จากการปัดดูรูป */
+  blockedIds?: string[];
 }
 
 /** "10 นาทีที่แล้ว" ตามภาษา UI (Intl ไม่ต้อง hardcode ข้อความ) */
@@ -116,7 +118,7 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
   );
 }
 
-export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit }: Props) {
+export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit, blockedIds }: Props) {
   const [autoTr, setAutoTr] = useState(false);
   useEffect(() => setAutoTr(readRoomAuto(info.room)), [info.room]);
   const [muted, setMuted] = useState(!!mutedInit);
@@ -137,6 +139,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
   const oneToOne = info.kind === "dm" && !info.isGroup;
   const trusted = useMemo(() => new Set(info.trusted), [info.trusted]);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const blocked = useMemo(() => new Set([...(blockedIds ?? []), ...(peer?.iBlocked ? [peer.id] : [])]), [blockedIds, peer?.iBlocked, peer?.id]);
   const [nsfwOk, setNsfwOk] = useState(() => {
     if (!info.nsfw || typeof window === "undefined") return true;
     try {
@@ -194,6 +197,20 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
     if (peer && (cb === "voice" || cb === "video")) setCallbackAsk(cb);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const callOpen = useRef(false);
+  // #photo-swipe: รูปที่ปัดดูได้ในห้องนี้ เรียงตามเวลา — เฉพาะข้อความที่โหลดมาแล้ว (ไม่ยิงคำขอเพิ่ม)
+  // ไม่รวม: ข้อความที่ถูกลบ · รูปจากคนที่บล็อก · รูปที่ยังเบลอสำหรับผู้เยาว์ (จนกว่าจะกดเปิดในห้อง)
+  const gallery = useMemo<PhotoItem[]>(() => {
+    const out: PhotoItem[] = [];
+    for (const m of msgs) {
+      if (m.deleted_at || blocked.has(m.author_id)) continue;
+      for (const k of m.attachments) {
+        if (k.startsWith("file/")) continue;
+        if (info.viewerTeen && !trusted.has(m.author_id) && !revealed.has(k)) continue;
+        out.push({ key: k, src: mediaSrc(k, info.capabilityMedia) });
+      }
+    }
+    return out;
+  }, [msgs, blocked, info.viewerTeen, info.capabilityMedia, trusted, revealed]);
   const shotSrc = useCallback((key: string) => mediaSrc(key, info.capabilityMedia), [info.capabilityMedia]);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const canCall = info.kind === "dm" && !info.isGroup && info.canPost;
@@ -1069,7 +1086,7 @@ export function ChatRoomClient({ u, placeholder, deletedText, sendText, me, info
                           <span>{u.tapToView}</span>
                         </button>
                       ) : (
-                        <PhotoThumb key={k} src={src} labels={u.photoView}>
+                        <PhotoThumb key={k} src={src} labels={u.photoView} gallery={gallery} galleryKey={k}>
                           <img className="att" src={src} alt="" loading="lazy" />
                         </PhotoThumb>
                       );
