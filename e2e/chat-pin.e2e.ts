@@ -29,6 +29,7 @@ async function clearPins(page: Page) {
 
 /** กดค้าง 650ms ด้วยนิ้ว (pointer events แบบ touch) */
 async function longPress(page: Page, sel: ReturnType<typeof row>) {
+  await expect(sel).toBeVisible(); // หน้าแชท stream มาในกล่องซ่อนก่อนสลับเข้าที่ (loading.tsx) → ตอนนั้นวัดกล่องไม่ได้
   const box = (await sel.boundingBox())!;
   const at = { clientX: box.x + box.width / 3, clientY: box.y + box.height / 2, pointerType: "touch", isPrimary: true, pointerId: 7, bubbles: true };
   const a = sel.locator(".chatrow");
