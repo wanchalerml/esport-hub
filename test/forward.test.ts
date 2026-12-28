@@ -9,14 +9,14 @@ import { exportMyData } from "../src/server/services/privacy";
 import * as S from "../src/server/services/servers";
 import type { Message } from "../src/realtime/protocol";
 import { ChatRoom } from "../src/realtime/chat-room";
-import { ctxOf, mkUser } from "./helpers";
+import { ctxOf, mkUser, PNG_1PX } from "./helpers";
 
 const ORIGIN = "https://example.com";
 const enc = (s: string) => new TextEncoder().encode(s);
 const cat = (...p: (Uint8Array | number[])[]) => Uint8Array.from(p.flatMap((x) => [...x]));
 const OGG = cat(enc("OggS"), new Uint8Array(24), enc("OpusHead"), new Uint8Array(64));
 const PDF = enc("%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n");
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 1]);
+const PNG = PNG_1PX;
 
 async function headers(uid: string) {
   const s = await createSession(ctxOf(uid), uid);
