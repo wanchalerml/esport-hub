@@ -284,3 +284,33 @@ export async function requireRoom(ctx: Ctx, room: string): Promise<RoomAccess> {
   if (!a) throw forbidden("room_forbidden");
   return a;
 }
+
+// ───────── ไทม์ไลน์ (#timeline · issue #213) ─────────
+
+/**
+ * กติกาเดียวของ "ใครเห็นโพสต์" — ฟีด โพสต์เดี่ยว รายงาน (และรูป/ถูกใจ/คอมเมนต์ในอนาคต) ต้องผ่านที่นี่ ตรวจสดทุกครั้ง ไม่แคช
+ * เจ้าของเห็นของตัวเอง · คนอื่น: เป็นเพื่อนกันตอนนี้ + ไม่บล็อกกัน + ผู้เขียนใช้งานได้ + ตรงกลุ่มผู้ชม · ไม่มีสาธารณะ (ทุกวัย)
+ */
+export async function visiblePosts(db: D1Database, viewer: string, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const r = await db
+    .prepare(
+      `SELECT p.id FROM json_each(?2) j CROSS JOIN posts p ON p.id = j.value
+       WHERE p.deleted_at IS NULL AND (p.author_id = ?1 OR (
+         p.audience <> 'me'
+         AND EXISTS (SELECT 1 FROM friendships f WHERE f.user_a = min(?1, p.author_id) AND f.user_b = max(?1, p.author_id))
+         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ?1 AND b.blocked_id = p.author_id)
+         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = p.author_id AND b.blocked_id = ?1)
+         AND EXISTS (SELECT 1 FROM profiles a WHERE a.id = p.author_id AND a.onboarded_at IS NOT NULL AND a.suspended_at IS NULL AND a.parental_consent <> 'required')
+         AND CASE p.audience
+           WHEN 'friends' THEN 1
+           WHEN 'only' THEN EXISTS (SELECT 1 FROM post_people x WHERE x.post_id = p.id AND x.user_id = ?1)
+           WHEN 'except' THEN NOT EXISTS (SELECT 1 FROM post_people x WHERE x.post_id = p.id AND x.user_id = ?1)
+           ELSE 0 END
+       ))`,
+    )
+    .bind(viewer, JSON.stringify(ids))
+    .all<{ id: string }>();
+  return new Set(r.results.map((x) => x.id));
+}
+export const canSeePost = async (db: D1Database, viewer: string, id: string) => (await visiblePosts(db, viewer, [id])).has(id);
