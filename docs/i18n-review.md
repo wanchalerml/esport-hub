@@ -145,3 +145,6 @@
 
 ## #msg-reply + #msg-react (issue #207 PR 1) — คีย์ใหม่ (zh-Hans / ko / lo / vi = machine draft)
 `u.msgReply.*` (ตอบกลับ) · `u.react.*` (อีโมจิ) · `pushN.reacted` / `pushN.reactedMany` (แจ้งเตือนเจ้าของข้อความ) — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `u.react.count` (ตัวอ่านหน้าจอ) และ `pushN.reactedMany`
+
+## #chat-search (issue #207 PR 2) — คีย์ใหม่ (zh-Hans / ko / lo / vi = machine draft)
+`u.roomSearch.*` (แถบค้นหาในห้อง) — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `count` ({i} จาก {n}) และ `limit`
