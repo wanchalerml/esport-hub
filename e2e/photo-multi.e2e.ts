@@ -348,6 +348,13 @@ for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
       await settled(p); // รูปอื่นอัปโหลดจบแล้วด้วย
       await fits("ล้ม");
       await p.screenshot({ path: `${SHOTS}/fail-${tag}.png` });
+      if (width === 320 && zoom > 1) {
+        // จอเตี้ย/ฟอนต์กว้าง (เนื้อหาสูงกว่าจอ): ปุ่มส่งยังอยู่ในจอเสมอ ส่วนบนเลื่อนได้
+        await p.setViewportSize({ width, height: 520 });
+        await fits("ล้ม จอเตี้ย");
+        await p.screenshot({ path: `${SHOTS}/short-${tag}.png` });
+        await p.setViewportSize({ width, height: 760 });
+      }
       if (width === 360 && zoom === 1) {
         await sheet(p).locator("textarea").fill(lang === "th" ? "ทริปวังเวียงสุดสัปดาห์นี้" : "Weekend trip");
         await p.getByTestId("photo-send").tap();
