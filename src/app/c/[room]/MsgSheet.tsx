@@ -7,6 +7,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { useBackLayer } from "@/lib/use-back-layer";
 import { useEscape } from "@/lib/use-escape";
+import { MORE_REACTIONS, QUICK_REACTIONS } from "@/lib/reactions";
 import type { Message } from "@/realtime/protocol";
 
 /** ส่งต่อได้สูงสุดกี่ห้องต่อครั้ง (ตรงกับ FORWARD_MAX_ROOMS ฝั่ง server) */
@@ -19,22 +20,37 @@ export function canForward(m: Message, me: string): boolean {
   return true;
 }
 
+/** ตอบกลับ/กดอีโมจิได้ไหม (#207): ข้อความที่ลบแล้ว/การ์ดสาย = ไม่ได้ · server ตรวจซ้ำทุกครั้ง */
+export const canReply = (m: Message) => !m.deleted_at && !m.call && !m.callLog;
+
 export const LONG_PRESS_MS = 450;
+/** #msg-reply: ปัดขวาเกินนี้ = ตอบกลับ · เริ่มใกล้ขอบซ้าย = ท่าย้อนกลับของเครื่อง ไม่ใช่ของเรา */
+const SWIPE_REPLY_PX = 56;
+const SWIPE_MAX_PX = 72;
+const EDGE_PX = 28;
 
 /** กดค้าง ~450 ms (ขยับเกิน 10 px = ยกเลิก ไม่ชนการเลื่อน) · ปล่อยนิ้วหลังกดค้างแล้วต้องไม่เปิดรูป/ลิงก์/เล่นเสียง */
-export function useLongPress(open: (id: string) => void) {
+export function useLongPress(open: (id: string) => void, onSwipe?: (id: string) => void) {
   const st = useRef<{ timer: ReturnType<typeof setTimeout> | null; x: number; y: number; fired: boolean }>({ timer: null, x: 0, y: 0, fired: false });
+  // #msg-reply: ปัดฟองไปทางขวา (CSS touch-action: pan-y → แนวตั้งเป็นของการเลื่อนจอ เบราว์เซอร์ส่ง pointercancel มาเอง)
+  const sw = useRef<{ on: boolean; ok: boolean; dx: number }>({ on: false, ok: false, dx: 0 });
+  const settle = (el: HTMLElement) => {
+    sw.current = { on: false, ok: false, dx: 0 };
+    el.style.transform = "";
+    el.classList.remove("swiping", "swipe-ready");
+  };
   const clear = () => {
     if (st.current.timer) clearTimeout(st.current.timer);
     st.current.timer = null;
   };
   useEffect(() => clear, []);
-  return (id: string) => ({
+  return (id: string, swipeable = false) => ({
     onPointerDown: (e: React.PointerEvent) => {
       if (e.pointerType === "mouse" || !e.isPrimary) return;
       // ปุ่มชื่อ/รูปผู้ส่งมีเมนูกดค้างของตัวเอง (#name-tap-dm)
       if ((e.target as HTMLElement).closest(".msg-author, .msg-avatar-btn, .name-menu")) return;
       clear();
+      sw.current = { on: false, ok: swipeable && !!onSwipe && e.clientX >= EDGE_PX && !(e.target as HTMLElement).closest("input, audio, video, [role=slider]"), dx: 0 };
       st.current = { timer: null, x: e.clientX, y: e.clientY, fired: false };
       st.current.timer = setTimeout(() => {
         st.current.fired = true;
@@ -71,10 +87,39 @@ export function useLongPress(open: (id: string) => void) {
       }, LONG_PRESS_MS);
     },
     onPointerMove: (e: React.PointerEvent) => {
-      if (st.current.timer && Math.hypot(e.clientX - st.current.x, e.clientY - st.current.y) > 10) clear();
+      const dx = e.clientX - st.current.x;
+      const dy = e.clientY - st.current.y;
+      if (st.current.timer && Math.hypot(dx, dy) > 10) clear();
+      const s = sw.current;
+      if (!s.ok || st.current.fired || !e.isPrimary) return;
+      if (!s.on) {
+        if (Math.hypot(dx, dy) <= 10) return;
+        if (dx < 1.5 * Math.abs(dy)) return void (s.ok = false); // ไม่ใช่ปัดขวาชัด ๆ = เลิกดูทั้งครั้งนี้
+        s.on = true;
+      }
+      const el = e.currentTarget as HTMLElement;
+      s.dx = Math.max(0, Math.min(SWIPE_MAX_PX, dx));
+      el.style.transform = `translateX(${s.dx}px)`;
+      el.classList.add("swiping");
+      const ready = s.dx >= SWIPE_REPLY_PX;
+      if (ready && !el.classList.contains("swipe-ready")) {
+        try {
+          navigator.vibrate?.(8);
+        } catch {}
+      }
+      el.classList.toggle("swipe-ready", ready);
     },
-    onPointerUp: clear,
-    onPointerCancel: clear,
+    onPointerUp: (e: React.PointerEvent) => {
+      clear();
+      if (!sw.current.on) return;
+      const go = sw.current.dx >= SWIPE_REPLY_PX;
+      settle(e.currentTarget as HTMLElement);
+      if (go) onSwipe?.(id);
+    },
+    onPointerCancel: (e: React.PointerEvent) => {
+      clear();
+      if (sw.current.on) settle(e.currentTarget as HTMLElement);
+    },
     // กันเมนูของเบราว์เซอร์/WebView (บันทึกรูป/เปิดลิงก์/เลือกข้อความ) · คลิกขวา (เมาส์) = เปิดแผ่น
     onContextMenu: (e: React.MouseEvent) => {
       if ((e.target as HTMLElement).closest(".msg-author, .msg-avatar-btn, .name-menu, .acts-sheet")) return;
@@ -87,13 +132,16 @@ export function useLongPress(open: (id: string) => void) {
   });
 }
 
-/** แผ่นล่างของข้อความ: ส่งต่อ · คัดลอก · แก้ไข · ลบ · รายงาน (สิทธิ์ตามเดิม) */
+/** แผ่นล่างของข้อความ: แถวอีโมจิ · ตอบกลับ · ส่งต่อ · คัดลอก · แก้ไข · ลบ · รายงาน (สิทธิ์ตามเดิม) */
 export function MsgSheet({
   u,
   m,
   me,
   room,
   canDelete,
+  canRespond,
+  onReply,
+  onReact,
   onClose,
   onForward,
   onEdit,
@@ -105,6 +153,11 @@ export function MsgSheet({
   me: string;
   room: string;
   canDelete: boolean;
+  /** ส่งข้อความในห้องนี้ได้ = ตอบกลับ/กดอีโมจิได้ (#207) */
+  canRespond: boolean;
+  onReply: () => void;
+  /** null = เอาของตัวเองออก */
+  onReact: (emoji: string | null) => void;
   onClose: () => void;
   onForward: () => void;
   onEdit: () => void;
@@ -115,9 +168,48 @@ export function MsgSheet({
   useEscape(true, onClose);
   const mine = m.author_id === me;
   const expired = (m.files ?? []).some((f) => f.gone);
+  const respond = canRespond && canReply(m);
+  const [more, setMore] = useState(false);
+  const mineEmoji = m.reactions?.me;
+  // ของฉันอยู่นอกแถวแรก = โชว์แทนตัวสุดท้าย ให้เห็นและเอาออกได้ทันที
+  const quick: string[] = mineEmoji && !(QUICK_REACTIONS as readonly string[]).includes(mineEmoji) ? [...QUICK_REACTIONS.slice(0, 5), mineEmoji] : [...QUICK_REACTIONS];
+  const emojiBtn = (e: string) => (
+    <button key={e} type="button" className="react-btn" aria-pressed={e === mineEmoji} onClick={() => onReact(e === mineEmoji ? null : e)}>
+      {e}
+    </button>
+  );
+  // เปิดด้วยคีย์บอร์ด/กดค้าง: โฟกัสเข้าแผ่น (Tab ต่อได้เลย) · ปิดแล้วกลับไปที่เดิม
+  const panel = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    panel.current?.focus({ preventScroll: true });
+    return () => {
+      if (document.activeElement === document.body || !document.activeElement) prev?.focus?.({ preventScroll: true });
+    };
+  }, []);
   return (
     <div className="install-sheet" role="dialog" aria-modal="true" aria-label={u.fwd.sheet} onClick={onClose}>
-      <div className="card stack sheet-panel acts-sheet" data-testid="msg-sheet" onClick={(e) => e.stopPropagation()}>
+      <div className="card stack sheet-panel acts-sheet" data-testid="msg-sheet" ref={panel} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
+        {respond && (
+          <div role="group" aria-label={u.react.bar} data-testid="react-bar">
+            <div className="react-bar">
+              {quick.map(emojiBtn)}
+              <button type="button" className="react-btn more" aria-label={u.react.more} aria-expanded={more} onClick={() => setMore((x) => !x)} data-testid="react-more">
+                <Icon name="plus" size={22} />
+              </button>
+            </div>
+            {more && (
+              <div className="react-bar react-all" data-testid="react-all">
+                {MORE_REACTIONS.map(emojiBtn)}
+              </div>
+            )}
+          </div>
+        )}
+        {respond && (
+          <button type="button" className="sheet-item" onClick={onReply} data-testid="sheet-reply">
+            <Icon name="reply" size={20} /> {u.msgReply.reply}
+          </button>
+        )}
         {canForward(m, me) && (
           <button type="button" className="sheet-item" onClick={() => (expired ? (onClose(), onNote(u.fwd.expired)) : onForward())}>
             <Icon name="share" size={20} /> {u.fwd.forward}

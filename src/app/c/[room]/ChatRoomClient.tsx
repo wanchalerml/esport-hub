@@ -14,12 +14,14 @@ import { csrfToken } from "@/lib/api";
 import { shrinkImage } from "@/lib/image-shrink";
 import { shareCard } from "@/lib/share";
 import { loadQueue, loadRoom, saveQueue, saveRoom } from "@/lib/local-store";
-import type { Message, ServerMsg } from "@/realtime/protocol";
+import { replyPreview } from "@/lib/reply-preview";
+import type { Message, ReplyPreview, ServerMsg } from "@/realtime/protocol";
 import type { RoomInfo } from "@/server/services/directory";
 import type { StickerPack } from "@/server/services/stickers";
 import { PhotoThumb } from "@/components/PhotoViewer";
 import { pushLayer } from "@/lib/back-layers";
-import { ForwardSheet, MsgSheet, useLongPress } from "./MsgSheet";
+import { canReply, ForwardSheet, MsgSheet, useLongPress } from "./MsgSheet";
+import { Quote, ReactPill, ReactSheet, ReplyBar, type QuoteRules } from "./ReplyReact";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { StickerImg } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
@@ -44,6 +46,8 @@ import { useRouter } from "next/navigation";
 import { anchorKey } from "@/lib/room-from";
 
 const PAGE = 50;
+/** #msg-reply: แตะตัวอย่าง → โหลดประวัติหาต้นฉบับได้ไม่เกินกี่รอบ (รอบละ ≤ 200 ข้อความ) */
+const JUMP_ROUNDS = 10;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
 const READ_EVERY_MS = 5000;
 const PING_EVERY_MS = 25_000;
@@ -150,7 +154,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     }
   });
   const [msgs, setMsgs] = useState<Message[]>([]);
-  const [pending, setPending] = useState<{ nonce: string; content: string; failed: boolean; at: number; queued?: boolean }[]>([]);
+  const [pending, setPending] = useState<{ nonce: string; content: string; failed: boolean; at: number; queued?: boolean; reply?: ReplyPreview }[]>([]);
   // ข้อมูลในเครื่อง (#esport-instant): เปิดห้องเห็นข้อความล่าสุดทันที (แม้ออฟไลน์) → hello จาก server แทนที่ทั้งชุด (ไม่ซ้ำ/ข้อความที่ถูกลบหายด้วย)
   const [fromCache, setFromCache] = useState(false);
   const [live, setLive] = useState(false);
@@ -169,7 +173,18 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const [contactOpen, setContactOpen] = useState(false);
   const [fwdDone, setFwdDone] = useState<string[] | null>(null);
   const fwdT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const longPress = useLongPress((id) => setSelected(id));
+  // #msg-reply: กำลังตอบกลับข้อความไหน (แถบเหนือช่องพิมพ์) · whoFor = แผ่น "ใครกดอีโมจิ" (#msg-react)
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [whoFor, setWhoFor] = useState<string | null>(null);
+  const jump = useRef<{ id: string; seq: number; rounds: number; before: number } | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const startReply = (id: string) => {
+    const m = msgs.find((x) => x.id === id);
+    if (!m || !info.canPost || !canReply(m)) return;
+    setReplyTo(m);
+    requestAnimationFrame(() => input.current?.focus());
+  };
+  const longPress = useLongPress((id) => setSelected(id), startReply);
   const [busy, setBusy] = useState(false);
   const ws = useRef<WebSocket | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
@@ -392,7 +407,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     void loadQueue(me, info.room).then((q) => {
       if (!alive || !q.length) return;
       setPending((p) => [...p, ...q.filter((x) => !p.some((y) => y.nonce === x.nonce)).map((x) => ({ ...x, failed: false, queued: true }))]);
-      if (synced.current && ws.current?.readyState === WebSocket.OPEN) for (const x of q) ws.current.send(JSON.stringify({ t: "send", nonce: x.nonce, content: x.content }));
+      if (synced.current && ws.current?.readyState === WebSocket.OPEN) for (const x of q) ws.current.send(wire(x));
     });
     return () => {
       alive = false;
@@ -406,7 +421,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   }, [msgs, me, info.room]);
   // คิวส่งตอนออฟไลน์: เก็บไว้ในเครื่อง → เปิดแอปใหม่ก็ยังส่งต่อ (nonce เดิม = server ไม่ลงซ้ำ)
   useEffect(() => {
-    void saveQueue(me, info.room, pending.filter((p) => p.queued && !p.failed).map(({ nonce, content, at }) => ({ nonce, content, at })));
+    void saveQueue(me, info.room, pending.filter((p) => p.queued && !p.failed).map(({ nonce, content, at, reply }) => ({ nonce, content, at, ...(reply ? { reply } : {}) })));
   }, [pending, me, info.room]);
 
   const sendWs = (m: unknown) => {
@@ -485,7 +500,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           setMsgs(m.history);
           // ส่งข้อความที่ค้างในคิว (ออฟไลน์/ต่อใหม่) — nonce เดิม server ไม่ลงซ้ำ
           setPending((p) => {
-            for (const x of p) if (x.queued && !x.failed) s.send(JSON.stringify({ t: "send", nonce: x.nonce, content: x.content }));
+            for (const x of p) if (x.queued && !x.failed) s.send(wire(x));
             return p;
           });
           setMore(m.history.length >= PAGE);
@@ -496,8 +511,20 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           setMsgs((x) => (x.some((y) => y.id === m.message.id) ? x : [...x, m.message]));
           setTyping((t) => (t?.user === m.message.author_id ? null : t)); // ส่งแล้ว = เลิกแสดงกำลังพิมพ์
           markRead();
-        } else if (m.t === "update") setMsgs((x) => x.map((y) => (y.id === m.message.id ? m.message : y)));
+        } else if (m.t === "update") {
+          // reactions ไม่มากับ update (ยอดของแต่ละคนไม่เท่ากัน) → คงของเดิม · ลบแล้ว = ไม่มี
+          setMsgs((x) => x.map((y) => (y.id === m.message.id ? { ...m.message, reactions: m.message.deleted_at ? undefined : y.reactions } : y)));
+          if (m.message.deleted_at) setWhoFor((w) => (w === m.message.id ? null : w));
+        } else if (m.t === "reply_src") {
+          setMsgs((x) => x.map((y) => (y.reply_to === m.reply.id && !y.deleted_at ? { ...y, reply: m.reply } : y)));
+          setPending((p) => p.map((y) => (y.reply?.id === m.reply.id ? { ...y, reply: m.reply } : y)));
+        } else if (m.t === "react") setMsgs((x) => x.map((y) => (y.id === m.id ? { ...y, reactions: m.reactions } : y)));
         else if (m.t === "history") {
+          const j = jump.current;
+          if (j && m.messages.length === 0) {
+            jump.current = null;
+            setStatus(u.msgReply.tooFar);
+          }
           setMsgs((x) => [...m.messages.filter((y) => !x.some((z) => z.id === y.id)), ...x]);
           setMore(m.messages.length >= PAGE);
         } else if (m.t === "presence") setOnline(m.online);
@@ -513,9 +540,10 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           typingTimer.current = setTimeout(() => setTyping((t) => (t?.user === m.user_id ? null : t)), 4000);
         } else if (m.t === "ack") setPending((p) => p.filter((x) => x.nonce !== m.nonce));
         else if (m.t === "error") {
-          if (m.nonce) setPending((p) => p.map((x) => (x.nonce === m.nonce ? { ...x, failed: true, queued: false } : x)));
+          // #msg-reply: ต้นฉบับไม่อยู่แล้ว → แตะส่งใหม่ = ส่งเป็นข้อความธรรมดา
+          if (m.nonce) setPending((p) => p.map((x) => (x.nonce === m.nonce ? { ...x, failed: true, queued: false, ...(m.code === "invalid_reply" ? { reply: undefined } : {}) } : x)));
           reportClientError({ area: "message", code: errorCode(m.code, "send_error") });
-          setStatus(u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
+          setStatus(m.code === "invalid_reply" ? u.msgReply.gone : /^(not_reactable|invalid_emoji|announcements_only)$/.test(m.code) ? u.react.denied : u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
         }
       };
     };
@@ -575,6 +603,16 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   useLayoutEffect(() => {
     if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
   }, [msgs]);
+  // #msg-reply: ช่องข้อความเตี้ยลง (แถบตอบกลับ/อัปโหลด/คีย์บอร์ด) → อยู่ท้ายแชท = ยังเห็นข้อความล่าสุด
+  useEffect(() => {
+    const el = list.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   // #name-tap-dm: กลับจาก DM → เลื่อนไปตำแหน่งเดิม (ข้อความที่แตะชื่อ อยู่ระยะเดิมจากขอบบน) · ไม่เจอในที่โหลดมา = ล่างสุดตามปกติ
   useEffect(() => {
     if (!msgs.length || !list.current) return;
@@ -591,6 +629,50 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       sessionStorage.removeItem(anchorKey(info.room));
     } catch {}
   }, [msgs, info.room]);
+
+  /** #msg-reply: ไปที่ต้นฉบับ + ไฮไลต์ · ยังไม่โหลด = ขอประวัติย้อนไปจนเจอ (มีเพดานรอบ) */
+  const showOriginal = (id: string) => {
+    const el = list.current?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`);
+    if (!el) return false;
+    stick.current = false;
+    el.scrollIntoView({ block: "center" });
+    el.focus({ preventScroll: true });
+    setFlash(id);
+    return true;
+  };
+  const jumpTo = (p: ReplyPreview) => {
+    if (showOriginal(p.id) || jump.current || !p.seq || !msgs.length) return;
+    if (ws.current?.readyState !== WebSocket.OPEN || p.seq >= msgs[0].seq) return setStatus(u.msgReply.tooFar);
+    jump.current = { id: p.id, seq: p.seq, rounds: 1, before: msgs[0].seq };
+    stick.current = false;
+    setStatus(u.msgReply.finding);
+    sendWs({ t: "history", before: msgs[0].seq, to: p.seq });
+  };
+  useEffect(() => {
+    const j = jump.current;
+    if (!j || !msgs.length) return;
+    if (showOriginal(j.id)) {
+      jump.current = null;
+      setStatus("");
+    } else if (msgs[0].seq < j.before) {
+      if (msgs[0].seq <= j.seq || j.rounds >= JUMP_ROUNDS) {
+        jump.current = null;
+        setStatus(u.msgReply.tooFar);
+        return;
+      }
+      jump.current = { ...j, rounds: j.rounds + 1, before: msgs[0].seq };
+      sendWs({ t: "history", before: msgs[0].seq, to: j.seq });
+    }
+  }, [msgs]); // eslint-disable-line react-hooks/exhaustive-deps
+  // หลุดกลางทาง = เลิกหา (กดใหม่ได้)
+  useEffect(() => {
+    if (!live) jump.current = null;
+  }, [live]);
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 2000);
+    return () => clearTimeout(t);
+  }, [flash]);
 
   // Esc ปิดเมนู/ตัวเลือกสติกเกอร์/เมนูข้อความ (#esport-responsive)
   useEffect(() => {
@@ -722,12 +804,12 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
 
   /** คอม (เมาส์/คีย์บอร์ด): Enter ส่ง · Shift+Enter ขึ้นบรรทัด · จอสัมผัส: Enter ขึ้นบรรทัด กดปุ่มส่ง · ไม่ส่งระหว่างพิมพ์ IME */
   /** ส่งแบบ optimistic (#esport-realtime): ขึ้นทันที → ยืนยันเมื่อ server ตอบ · ไม่ได้คำตอบ 10 วิ/ถูกปฏิเสธ = ส่งไม่สำเร็จ แตะเพื่อส่งใหม่ */
-  function sendOptimistic(content: string, nonce = crypto.randomUUID()) {
+  function sendOptimistic(content: string, nonce = crypto.randomUUID(), reply?: ReplyPreview) {
     const ok = ws.current?.readyState === WebSocket.OPEN && synced.current;
     // ออฟไลน์ = เข้าคิว ส่งเองเมื่อเน็ตกลับ (ไม่ขึ้น "ส่งไม่สำเร็จ") · ออนไลน์แต่ server ไม่ตอบ 10 วิ = ส่งไม่สำเร็จ แตะส่งใหม่
-    setPending((p) => [...p.filter((x) => x.nonce !== nonce), { nonce, content, failed: false, at: Date.now(), queued: true }]);
+    setPending((p) => [...p.filter((x) => x.nonce !== nonce), { nonce, content, failed: false, at: Date.now(), queued: true, reply }]);
     if (ok) {
-      ws.current!.send(JSON.stringify({ t: "send", nonce, content }));
+      ws.current!.send(wire({ nonce, content, reply }));
       setTimeout(
         () =>
           setPending((p) =>
@@ -742,10 +824,32 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     }
     stick.current = true;
   }
+  /** #msg-reply: ใช้การตอบกลับที่ค้างอยู่กับข้อความที่กำลังส่ง (ทุกชนิด) แล้วปิดแถบ */
+  function takeReply(): { reply_to?: string } {
+    if (!replyTo) return {};
+    setReplyTo(null);
+    return { reply_to: replyTo.id };
+  }
+  const replyNow = replyTo ? (msgs.find((x) => x.id === replyTo.id) ?? replyTo) : null; // แก้/ลบระหว่างพิมพ์ = แถบเปลี่ยนตาม
+  const rulesFor = (author: string | undefined): QuoteRules => ({
+    guard: info.viewerTeen && !!author && !trusted.has(author),
+    hideFile: !!author && hiddenFiles.has(author),
+    src: (k) => mediaSrc(k, info.capabilityMedia),
+    sticker: (id) => {
+      const st = stickers.get(id);
+      return st ? (st.animated ? st.still : st.url) ?? undefined : undefined;
+    },
+    deletedText,
+  });
+  const reactTo = (id: string, emoji: string | null) => {
+    if (ws.current?.readyState !== WebSocket.OPEN) return setStatus(u.react.offline);
+    sendWs({ t: "react", id, emoji });
+  };
   function send(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
-    sendOptimistic(text);
+    sendOptimistic(text, undefined, replyNow ? replyPreview(replyNow) : undefined);
+    setReplyTo(null);
     setText("");
   }
   function onType(v: string) {
@@ -763,6 +867,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     recordingTimer.current = setInterval(() => sendWs({ t: "typing", kind: "voice" }), TYPING_EVERY_MS);
   }
   async function attach(file: File) {
+    const re = takeReply();
     setBusy(true);
     setStatus(u.uploading);
     try {
@@ -777,7 +882,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         reportClientError({ area: "image", code: r.error ?? "upload_failed", mime: blob.type || file.type, size: blob.size, status: res.status });
         throw new Error(u.safetyErrors[r.error ?? ""] ?? r.error ?? "upload_failed");
       }
-      sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [r.key] });
+      sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [r.key], ...re });
       setStatus("");
     } catch (e) {
       if (!(e instanceof Error && e.message)) reportClientError({ area: "image", code: "upload_network", mime: file.type, size: file.size });
@@ -789,11 +894,14 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   /** ข้อความเสียง (#esport-voice-msg): อัปโหลดผ่านระบบไฟล์ → ส่งเป็นข้อความ · ล้มเหลว = เก็บคลิปไว้ในเครื่องให้กดส่งซ้ำ */
   const [voiceSending, setVoiceSending] = useState(false);
   const [voiceFailed, setVoiceFailed] = useState<VoiceClip[]>([]);
+  const voiceReply = useRef(new WeakMap<VoiceClip, { reply_to?: string }>()); // ส่งซ้ำ = ยังตอบกลับข้อความเดิม
   async function sendVoice(c: VoiceClip) {
+    const re = voiceReply.current.get(c) ?? takeReply();
+    voiceReply.current.set(c, re);
     setVoiceSending(true);
     try {
       const key = await uploadVoice(info.room, c.blob, c.dur, c.wave);
-      sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [key] });
+      sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [key], ...re });
       stick.current = true;
       setStatus("");
     } catch (e) {
@@ -843,6 +951,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       setStatus(`${u.error}: ${u.safetyErrors.file_too_large}`);
       return;
     }
+    const re = takeReply();
     try {
       const key = await uploadFile(
         info.room,
@@ -850,7 +959,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         (loaded, total) => setUpload((x) => (x ? { ...x, loaded, total } : x)),
         (xhr) => setUpload({ name: file.name, loaded: 0, total: file.size, xhr }),
       );
-      sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [key] });
+      sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [key], ...re });
       setStatus("");
       stick.current = true;
     } catch (e) {
@@ -1112,12 +1221,12 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             <div
               key={m.id}
               data-mid={m.id}
-              className={mine ? "msg mine" : "msg"}
+              className={`${mine ? "msg mine" : "msg"}${flash === m.id ? " flash" : ""}`}
               style={{ opacity: m.deleted_at ? 0.55 : 1 }}
               tabIndex={0}
               aria-haspopup="dialog"
               aria-label={m.forwarded ? u.fwd.label : undefined}
-              {...longPress(m.id)}
+              {...longPress(m.id, info.canPost && canReply(m))}
               onKeyDown={(e) => {
                 if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
                 e.preventDefault();
@@ -1158,6 +1267,16 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                     <Icon name="share" size={14} /> {u.fwd.label}
                   </div>
                 )}
+                {m.reply && !m.deleted_at &&
+                  (m.reply.deleted ? (
+                    <div className="quote" data-testid="quote">
+                      <Quote u={u} p={m.reply} name={m.reply.author_id ? who(m.reply.author_id) : ""} rules={rulesFor(m.reply.author_id)} />
+                    </div>
+                  ) : (
+                    <button type="button" className="quote" data-testid="quote" title={u.msgReply.jump} onClick={(e) => (e.stopPropagation(), jumpTo(m.reply!))}>
+                      <Quote u={u} p={m.reply} name={m.reply.author_id ? who(m.reply.author_id) : ""} rules={rulesFor(m.reply.author_id)} />
+                    </button>
+                  ))}
                 {m.deleted_at ? (
                   <em className="help">{deletedText}</em>
                 ) : (
@@ -1232,6 +1351,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                   </>
                 )}
                 </div>
+                {m.reactions && !m.deleted_at && <ReactPill u={u} r={m.reactions} onOpen={() => setWhoFor(m.id)} />}
                 <div className="stamp">
                   {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   {m.edited_at && !m.deleted_at && ` · ${u.edited}`}
@@ -1247,11 +1367,16 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           <div key={p.nonce} className="msg mine pending" data-state={p.failed ? "failed" : p.queued && !live ? "queued" : "sending"}>
             <div className="body">
               <div className="bubble">
+                {p.reply && (
+                  <div className="quote">
+                    <Quote u={u} p={p.reply} name={p.reply.author_id ? who(p.reply.author_id) : ""} rules={rulesFor(p.reply.author_id)} />
+                  </div>
+                )}
                 <div className="text">{p.content}</div>
               </div>
               <div className="stamp">
                 {p.failed ? (
-                  <button type="button" className="tr-link" onClick={() => sendOptimistic(p.content, p.nonce)}>
+                  <button type="button" className="tr-link" onClick={() => sendOptimistic(p.content, p.nonce, p.reply)}>
                     {u.sendFailedRetry}
                   </button>
                 ) : p.queued && !live ? (
@@ -1273,6 +1398,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             me={me}
             room={info.room}
             canDelete={!m.deleted_at && (m.author_id === me || info.canModerate)}
+            canRespond={info.canPost}
+            onReply={() => (setSelected(null), startReply(m.id))}
+            onReact={(e) => (setSelected(null), reactTo(m.id, e))}
             onClose={() => setSelected(null)}
             onForward={() => (setSelected(null), setFwd(m.id))}
             onEdit={() => {
@@ -1288,6 +1416,17 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           />
         );
       })()}
+      {whoFor && (
+        <ReactSheet
+          u={u}
+          room={info.room}
+          id={whoFor}
+          me={me}
+          version={JSON.stringify(msgs.find((x) => x.id === whoFor)?.reactions ?? null)}
+          onRemove={() => (setWhoFor(null), reactTo(whoFor, null))}
+          onClose={() => setWhoFor(null)}
+        />
+      )}
       {contactOpen && (
         <ContactPicker
           u={u}
@@ -1345,6 +1484,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           <p className="help">{u.cannotPost}</p>
         ) : (
           <>
+            {replyNow && <ReplyBar u={u} p={replyPreview(replyNow)} name={who(replyNow.author_id)} rules={rulesFor(replyNow.author_id)} onCancel={() => setReplyTo(null)} />}
             {upload && <UploadBar u={u} up={upload} />}
             {voiceFailed.map((c, i) => (
               <button key={i} type="button" className="voice-retry" onClick={() => (setVoiceFailed((x) => x.filter((y) => y !== c)), void sendVoice(c))}>
@@ -1356,7 +1496,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                 u={u}
                 packs={packs}
                 onPick={(s) => {
-                  sendWs({ t: "send", nonce: crypto.randomUUID(), sticker_id: s.id });
+                  sendWs({ t: "send", nonce: crypto.randomUUID(), sticker_id: s.id, ...takeReply() });
                   setPicker(false);
                   stick.current = true;
                 }}
@@ -1378,7 +1518,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                 onClose={() => setLocOpen(false)}
                 onSend={(p) => {
                   setLocOpen(false);
-                  sendWs({ t: "send", nonce: crypto.randomUUID(), location: p });
+                  sendWs({ t: "send", nonce: crypto.randomUUID(), location: p, ...takeReply() });
                   stick.current = true;
                 }}
               />
@@ -1484,6 +1624,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     </div>
   );
 }
+
+/** ข้อความในคิว → สิ่งที่ส่งจริง (ตอบกลับ = id ต้นฉบับเท่านั้น · ตัวอย่างในฟองจริงมาจาก server) */
+const wire = (x: { nonce: string; content: string; reply?: ReplyPreview }) => JSON.stringify({ t: "send", nonce: x.nonce, content: x.content, ...(x.reply ? { reply_to: x.reply.id } : {}) });
 
 /** ติ๊กแบบ WhatsApp: ✓ ส่งแล้ว · ✓✓ ถึงแล้ว (เทา) · ✓✓ อ่านแล้ว (สี) */
 function Tick({ u, state }: { u: UI; state: "sent" | "delivered" | "read" }) {

@@ -287,7 +287,7 @@ test("ภาพ 360px ไทย/อังกฤษ ตัวหนังสื�
         expect(bb.x + bb.width, tag).toBeLessThanOrEqual(361);
       }
       await p.screenshot({ path: `${SHOTS}/sheet-${tag}.png` });
-      await sheet.locator("button").first().click(); // ส่งต่อ
+      await sheet.getByRole("button", { name: lang === "th" ? "ส่งต่อ" : "Forward" }).click(); // แถวแรก = อีโมจิ/ตอบกลับ (#msg-react)
       const fs = p.getByTestId("forward-sheet");
       await expect(fs.locator(".share-row").first()).toBeVisible();
       await fits();

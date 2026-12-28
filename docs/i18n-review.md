@@ -142,3 +142,6 @@
 | t.legalFallbackNote |  | Trang này chưa có tiếng Việt nên được hiển thị bằng tiếng Anh bên dưới. Bản có hiệu lực là |
 
 จุดที่ไม่แน่ใจ: follow/unfollow = Ghim vào chat · timeout = Cấm chat (ไม่ใช่ "Tắt tiếng") · lastSeenAgo = "Hoạt động {t}" · ชื่อเมนูเบราว์เซอร์/iOS ใน installManual / installIosStep2 ("Thêm vào Màn hình chính") ควรเทียบกับเครื่องจริง · สายด่วนเด็กในข้อความผู้ช่วย AI = 111 (ฉุกเฉิน 113/115) · **ยังไม่มีรายการคำหยาบภาษาเวียดนาม** (safety_words CHECK lang ต้องสร้างตารางใหม่ + ต้องมีรายการคำจากผู้ตรวจ)
+
+## #msg-reply + #msg-react (issue #207 PR 1) — คีย์ใหม่ (zh-Hans / ko / lo / vi = machine draft)
+`u.msgReply.*` (ตอบกลับ) · `u.react.*` (อีโมจิ) · `pushN.reacted` / `pushN.reactedMany` (แจ้งเตือนเจ้าของข้อความ) — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `u.react.count` (ตัวอ่านหน้าจอ) และ `pushN.reactedMany`

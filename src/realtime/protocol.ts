@@ -24,6 +24,10 @@ export interface Message {
   files?: FileMeta[];
   sticker_id: string | null;
   reply_to: string | null;
+  /** #msg-reply: ตัวอย่างต้นฉบับ (server สร้างจากแถวปัจจุบันทุกครั้ง) · หน้าเก่าไม่รู้จัก = แสดงเหมือนข้อความปกติ */
+  reply?: ReplyPreview;
+  /** #msg-react: ยอดรวม "ในสายตาของผู้ดูคนนี้" (คนที่บล็อกกันไม่นับ) · ไม่มีช่องนี้ใน t:"message"/"update" → คงค่าเดิม */
+  reactions?: Reactions;
   edited_at: number | null;
   deleted_at: number | null;
   created_at: number;
@@ -41,6 +45,27 @@ export interface Message {
   contact?: { id: string } | null;
   /** แชร์ตำแหน่งครั้งเดียว (#chat-composer-plus) · ไม่ติดตามสด · null เมื่อถูกลบ */
   location?: GeoPoint | null;
+}
+
+/** #msg-reply: deleted = ต้นฉบับถูกลบ (ไม่ส่งเนื้อหา) · seq ไว้โหลดประวัติไปหาต้นฉบับ (ไม่มี = ต้นฉบับไม่อยู่แล้ว) */
+export interface ReplyPreview {
+  id: string;
+  seq?: number;
+  author_id?: string;
+  kind: "text" | "photo" | "voice" | "file" | "sticker" | "location" | "contact";
+  text?: string;
+  /** รูปแรก (เปิดผ่านสิทธิ์รูปเดิม) */
+  key?: string;
+  sticker_id?: string;
+  dur?: number;
+  deleted?: true;
+}
+
+/** #msg-react: n = คนกดทั้งหมด · top = อีโมจิที่มากสุด ≤ 3 · me = ของฉัน */
+export interface Reactions {
+  n: number;
+  top: string[];
+  me?: string;
 }
 
 /** พิกัด 5 ตำแหน่ง (≈ 1 m) + ความแม่น ±m · เก็บในข้อความเท่านั้น (ไม่มีที่อื่น) */
@@ -70,7 +95,10 @@ export type ClientMsg =
   /** #typing-status: kind "voice" = กำลังอัดเสียง */
   | { t: "typing"; kind?: "voice" }
   | { t: "read" }
-  | { t: "history"; before?: number | null }
+  /** to (#msg-reply): seq ต้นฉบับที่กำลังหา → server ส่งช่วงใหญ่ขึ้น (≤ 200) · server เก่าไม่รู้จัก = หน้าละ 50 ตามเดิม */
+  | { t: "history"; before?: number | null; to?: number | null }
+  /** #msg-react: emoji = null → เอาออก */
+  | { t: "react"; id: string; emoji: string | null }
   | { t: "send"; nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null }
   | { t: "edit"; id: string; content: string }
   | { t: "delete"; id: string }
@@ -116,6 +144,9 @@ export type ServerMsg =
   | { t: "history"; messages: Message[] }
   | { t: "message"; message: Message }
   | { t: "update"; message: Message }
+  /** #msg-reply: ต้นฉบับถูกแก้/ลบ → ตัวอย่างในทุกข้อความที่ตอบกลับมัน */
+  | { t: "reply_src"; reply: ReplyPreview }
+  | { t: "react"; id: string; reactions: Reactions }
   | { t: "typing"; user_id: string; kind?: "voice" }
   | { t: "read"; user_id: string; at: number }
   | { t: "delivered"; user_id: string; at: number }
