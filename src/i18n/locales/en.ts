@@ -581,6 +581,23 @@ export const u: UI = {
     cancel: "Cancel",
   },
   /** #msg-reply · #msg-react (issue #207) */
+  roomMedia: {
+    title: "Photos, files, links",
+    photo: "Photos",
+    file: "Files",
+    link: "Links",
+    nonePhoto: "No photos in this chat yet",
+    noneFile: "No files in this chat yet",
+    noneLink: "No links in this chat yet",
+    more: "Show older",
+    loading: "Loading…",
+    failed: "Couldn't load. Try again.",
+    retry: "Try again",
+    go: "Go to the message from {name} · {date}",
+    open: "Open link",
+    photoGone: "Photo no longer available",
+    fileGone: "File expired or deleted",
+  },
   msgPin: {
     pin: "Pin in chat (everyone sees)",
     unpin: "Unpin for everyone",

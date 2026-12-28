@@ -216,7 +216,7 @@ test("ห้องเซิร์ฟเวอร์: จอแคบ = เมน
   const narrow = await open("fit1", { room: channel, width: 320 });
   await expect(narrow.page.locator("header .hdr-wide:visible")).toHaveCount(0);
   await narrow.page.locator("header .menu > button").tap();
-  await expect(narrow.page.locator("header .menu-pop > *")).toHaveCount(2);
+  await expect(narrow.page.locator("header .menu-pop > *")).toHaveCount(3); // ค้นหา · รูปรวม (#room-media) · ติดตาม
   await narrow.page.getByTestId("menu-search").tap();
   await expect(narrow.page.getByTestId("chat-search").locator("input")).toBeFocused();
   await narrow.ctx.close();

@@ -14,7 +14,7 @@ type Friend = { id: string; username: string | null; display_name: string | null
 const nm = (p: { display_name: string | null; username: string | null }) => p.display_name ?? p.username ?? "?";
 
 /** เมนู ⋯ ของกลุ่มสนทนา (#esport-group-chat): สมาชิก · เพิ่มเพื่อน · เปลี่ยนชื่อ · ออก · รายงาน · คนสร้างเอาคนออกได้ */
-export function GroupMenu({ u, threadId, me, pinned, onTogglePin, onSearch }: { u: UI; threadId: string; me: string; pinned: boolean; onTogglePin: () => Promise<void>; onSearch: () => void }) {
+export function GroupMenu({ u, threadId, me, pinned, onTogglePin, onSearch, onMedia }: { u: UI; threadId: string; me: string; pinned: boolean; onTogglePin: () => Promise<void>; onSearch: () => void; onMedia: () => void }) {
   const [open, setOpen] = useState<null | "menu" | "members" | "add">(null);
   const [members, setMembers] = useState<{ creator: string; members: Member[] } | null>(null);
   const [friends, setFriends] = useState<Friend[] | null>(null);
@@ -30,6 +30,7 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin, onSearch }: { 
       {open === "menu" && (
         <span className="menu-pop" role="menu">
           <button role="menuitem" data-testid="menu-search" onClick={() => (setOpen(null), onSearch())}>{u.roomSearch.open}</button>
+          <button role="menuitem" data-testid="menu-media" onClick={() => (setOpen(null), onMedia())}>{u.roomMedia.title}</button>
           <button role="menuitem" onClick={async () => (await loadMembers(), setOpen("members"))}>{u.groupMembers}</button>
           {/* #chat-pin: ปักหมุดกลุ่มอยู่ในเมนู ⋯ (หัวห้องจอ 360 ไม่มีที่พอสำหรับปุ่มเพิ่ม) */}
           <button role="menuitemcheckbox" aria-checked={pinned} data-testid="room-pin" onClick={async () => (setOpen(null), await onTogglePin())}>
