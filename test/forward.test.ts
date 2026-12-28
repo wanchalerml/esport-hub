@@ -8,6 +8,7 @@ import { storageCapBytes } from "../src/server/services/files";
 import { exportMyData } from "../src/server/services/privacy";
 import * as S from "../src/server/services/servers";
 import type { Message } from "../src/realtime/protocol";
+import { ChatRoom } from "../src/realtime/chat-room";
 import { ctxOf, mkUser } from "./helpers";
 
 const ORIGIN = "https://example.com";
@@ -226,6 +227,44 @@ describe("#msg-forward: ส่งต่อไม่ได้", () => {
       err = (e as Error).message;
     }
     expect(err).toBe("invalid_attachment");
+  });
+
+  it("#msg-forward-fix1: DO บันทึกแล้วแต่คำตอบ RPC หาย → นับว่าสำเร็จ ไม่ undo (รูปยังเปิดได้ · ตัวนับไม่คืน)", async () => {
+    const a = await mkUser();
+    const me = await mkUser();
+    const c = await mkUser();
+    const src = await dm(a, me);
+    const dst = await dm(me, c);
+    const m = await stubOf(src).sendMessage(src, a, { content: "รูป", attachments: [await putImage(a, src), await putPdf(a, src)] });
+    const before = await used();
+    // ห้องปลายทาง: บันทึกจริงแล้วโยน error แทนคำตอบ (เหมือน RPC หลุดหลังเขียน)
+    // (RPC หาเมธอดจาก prototype → ห่อที่ prototype เฉพาะห้องนี้ แล้วคืนของเดิม)
+    const proto = ChatRoom.prototype as unknown as { sendMessage: (this: unknown, room: string, ...x: unknown[]) => Promise<unknown> };
+    const orig = proto.sendMessage;
+    proto.sendMessage = async function (this: unknown, room: string, ...x: unknown[]) {
+      const out = await orig.call(this, room, ...x);
+      if (room === dst) throw new Error("rpc_lost");
+      return out;
+    };
+    let r: Awaited<ReturnType<typeof forward>>;
+    try {
+      r = await forward(me, src, m.id, [dst]);
+    } finally {
+      proto.sendMessage = orig;
+    }
+    expect(r.status).toBe(200);
+    const res = r.body.results[0];
+    expect(res.ok).toBe(true);
+    const got = (await history(c, dst)).filter((x) => x.forwarded);
+    expect(got).toHaveLength(1);
+    expect(res.ok && res.id).toBe(got[0].id);
+    // ไฟล์ยังอยู่ + ผู้รับเปิดได้ + ตัวนับพื้นที่ไม่ถูกคืน
+    expect((await used()).files).toBe(before.files + 1);
+    for (const k of got[0].attachments ?? []) {
+      const path = k.startsWith("file/") ? "files" : "media";
+      const o = await SELF.fetch(`${ORIGIN}/api/${path}/${k}`, { headers: await headers(c) });
+      expect(o.status, k).toBe(200);
+    }
   });
 
   it("พื้นที่เต็มกลางทาง = ห้องนั้น storage_full · ไม่มีไฟล์กำพร้า · ตัวนับพื้นที่/ต่อวันกลับเท่าเดิม", async () => {

@@ -1207,7 +1207,7 @@ html[data-arena-app] [data-premium-buy] { display: none !important; }
 .sheet-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sheet-item:hover, .sheet-item:focus-visible { background: var(--line); }
 .sheet-item.danger { color: var(--danger); }
-.sheet-report > button.btn-sm { display: flex; align-items: center; justify-content: flex-start; min-height: 48px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 10px; color: var(--danger); font: inherit; padding: 8px 12px 8px 42px; }
+.sheet-report > button.btn-sm { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 48px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 10px; color: var(--danger); font: inherit; padding: 8px 12px; }
 .sheet-report > button.btn-sm:hover, .sheet-report > button.btn-sm:focus-visible { background: var(--line); }
 .fwd-tag { display: flex; align-items: center; gap: 4px; font-size: 13px; font-style: italic; color: var(--muted); margin-bottom: 2px; }
 .fwd-sheet .share-list { max-height: 45vh; }

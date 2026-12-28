@@ -43,18 +43,30 @@ export function useLongPress(open: (id: string) => void) {
           navigator.vibrate?.(12);
         } catch {}
         // click ที่ตามมาตอนยกนิ้ว ตกที่พื้นหลังของแผ่นที่เพิ่งเปิด (ไม่ใช่ที่ฟอง) → กลืนทั้งหน้า 1 ครั้ง
+        // #msg-forward-fix1: กลืนเฉพาะ click ของนิ้วเดิม — ค้างไว้จนยกนิ้ว (กดค้างนานแค่ไหนแผ่นก็ไม่ปิดเอง)
+        // แล้วรอ click อีกไม่เกิน 400 ms · มี pointerdown ใหม่ (แตะครั้งแรกบนแผ่น) = เลิกกลืนทันที
+        let t: ReturnType<typeof setTimeout> | undefined;
         const swallow = (ev: Event) => {
           ev.preventDefault();
           ev.stopPropagation();
           done();
         };
+        const lifted = () => {
+          clearTimeout(t);
+          t = setTimeout(done, 400);
+        };
         const done = () => {
           document.removeEventListener("click", swallow, true);
+          document.removeEventListener("pointerup", lifted, true);
+          document.removeEventListener("pointercancel", lifted, true);
+          document.removeEventListener("pointerdown", done, true);
           clearTimeout(t);
           st.current.fired = false;
         };
-        const t = setTimeout(done, 800);
         document.addEventListener("click", swallow, true);
+        document.addEventListener("pointerup", lifted, true);
+        document.addEventListener("pointercancel", lifted, true);
+        document.addEventListener("pointerdown", done, true);
         open(id);
       }, LONG_PRESS_MS);
     },
@@ -107,7 +119,7 @@ export function MsgSheet({
     <div className="install-sheet" role="dialog" aria-modal="true" aria-label={u.fwd.sheet} onClick={onClose}>
       <div className="card stack sheet-panel acts-sheet" data-testid="msg-sheet" onClick={(e) => e.stopPropagation()}>
         {canForward(m, me) && (
-          <button type="button" className="sheet-item" onClick={() => (expired ? onNote(u.fwd.expired) : onForward())}>
+          <button type="button" className="sheet-item" onClick={() => (expired ? (onClose(), onNote(u.fwd.expired)) : onForward())}>
             <Icon name="share" size={20} /> {u.fwd.forward}
           </button>
         )}
@@ -140,7 +152,7 @@ export function MsgSheet({
         )}
         {!mine && (
           <div className="sheet-report">
-            <ReportButton u={u} targetType="message" targetId={m.id} room={room} />
+            <ReportButton u={u} targetType="message" targetId={m.id} room={room} icon="shield" />
           </div>
         )}
         <button type="button" className="sheet-item" onClick={onClose}>

@@ -203,6 +203,70 @@ test("กดค้าง รูป/เสียง/ตัวหนังสื�
   await dst.ctx.close();
 });
 
+test("#msg-forward-fix1: กดค้างนาน 1.5 วิ แผ่นไม่ปิดเอง · เครื่องไม่ส่ง click ตอนยกนิ้ว แตะ 'ส่งต่อ' ครั้งแรกยังทำงาน · ไฟล์หมดอายุ = ปิดแผ่น + บอกเหตุ", async () => {
+  test.setTimeout(120_000);
+  const { fwSrc } = data();
+  const src = await open("fw2", fwSrc); // ข้อมูลของตัวเอง (รันเดี่ยวได้)
+  await seed(src.page, fwSrc, `f${Date.now().toString(36)}`);
+  await src.ctx.close();
+  const me = await open("fw1", fwSrc);
+  const p = me.page;
+  const text = p.locator(".msg .bubble", { hasText: "ข้อความทดสอบส่งต่อ" }).last();
+  await expect(text).toBeVisible({ timeout: 10_000 });
+
+  // กดค้างนาน (เกินเวลากลืนเดิม 800 ms) แล้วยกนิ้ว → แผ่นต้องยังอยู่
+  await touchHold(p, text, 1500);
+  const sheet = p.getByTestId("msg-sheet");
+  await expect(sheet).toBeVisible();
+  await p.waitForTimeout(600);
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("button", { name: "ปิด" }).click();
+  await expect(sheet).toHaveCount(0);
+
+  // เครื่องที่ไม่ส่ง click หลังกดค้าง: ตัด click ตอนยกนิ้วทิ้งที่ window (ไม่ถึง document) → แตะ "ส่งต่อ" ทันทีต้องเปิดแผ่นเลือกห้อง
+  await p.evaluate(() => {
+    const kill = (e: Event) => e.stopImmediatePropagation();
+    window.addEventListener("click", kill, true);
+    (window as unknown as { __unkill: () => void }).__unkill = () => window.removeEventListener("click", kill, true);
+  });
+  await touchHold(p, text, 700);
+  await expect(sheet).toBeVisible();
+  await p.evaluate(() => (window as unknown as { __unkill: () => void }).__unkill());
+  await sheet.getByRole("button", { name: "ส่งต่อ" }).tap();
+  await expect(p.getByTestId("forward-sheet")).toBeVisible();
+  await p.getByTestId("forward-sheet").getByRole("button", { name: "ยกเลิก" }).click();
+  await me.ctx.close();
+
+  // ไฟล์หมดอายุ (เซิร์ฟเวอร์ส่ง gone มา) → กดส่งต่อ = แผ่นปิด + ข้อความเตือนอยู่บนจอ ไม่ซ่อนหลังแผ่น
+  const ex = await open("fw1", fwSrc);
+  await ex.page.close();
+  const q = await ex.ctx.newPage();
+  await q.routeWebSocket(/\/api\/rt\//, (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((msg) => {
+      try {
+        const m = JSON.parse(String(msg)) as { t: string; history?: { files?: { gone?: boolean }[] }[] };
+        if (m.t === "hello" && m.history) {
+          for (const h of m.history) for (const f of h.files ?? []) f.gone = true;
+          return ws.send(JSON.stringify(m));
+        }
+      } catch {}
+      ws.send(msg);
+    });
+  });
+  await q.goto(`${BASE}${path(fwSrc)}`);
+  await q.waitForSelector(".composer textarea");
+  const gone = q.locator(".msg", { has: q.locator(".voice-bubble, .file-card, .voice-player") }).last();
+  await expect(gone).toBeVisible({ timeout: 10_000 });
+  await touchHold(q, gone, 700);
+  await expect(q.getByTestId("msg-sheet")).toBeVisible();
+  await q.getByTestId("msg-sheet").getByRole("button", { name: "ส่งต่อ" }).click();
+  await expect(q.getByTestId("msg-sheet")).toHaveCount(0);
+  await expect(q.getByTestId("forward-sheet")).toHaveCount(0);
+  await expect(q.locator(".composer-top .help")).toHaveText("ไฟล์หมดอายุแล้ว ส่งต่อไม่ได้");
+  await ex.ctx.close();
+});
+
 test("ภาพ 360px ไทย/อังกฤษ ตัวหนังสือ 100% / 150%: แผ่นข้อความ · แผ่นเลือกห้อง · ฟองที่ส่งต่อ ไม่ล้นจอ", async () => {
   test.setTimeout(180_000);
   const { fwSrc, fwDst } = data();

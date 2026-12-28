@@ -118,6 +118,10 @@ async function forwardOne(ctx: Ctx, uid: string, src: ForwardSource, t: ForwardT
       { forwarded: true },
     );
   } catch (e) {
+    // #msg-forward-fix1: DO อาจบันทึกแล้วแต่คำตอบ RPC หาย → มีข้อความ nonce นี้แล้ว = สำเร็จ ห้าม undo
+    // (undo จะลบ media_tokens/คืนตัวนับ ทั้งที่ข้อความอ้างไฟล์อยู่ = รูปเปิดไม่ได้)
+    const sent = await dest.messageByNonce(uid, t.nonce).catch(() => null);
+    if (sent) return sent;
     await undo(ctx, uid, a.room, keys, { blobBytes, daily, dailyFiles }).catch(() => {});
     throw e;
   }
