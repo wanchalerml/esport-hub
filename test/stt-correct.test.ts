@@ -93,6 +93,22 @@ describe("แก้คำถอดเสียง", () => {
     expect((await (await call(a, "/api/stt-pairs/consent", "GET")).json()) as { consented: boolean }).toMatchObject({ consented: false });
   });
 
+  it("#brand-aaiixz-chat: เคยยินยอมฉบับชื่อเดิม = ยังใช้ได้ ไม่ถามซ้ำ · คู่บันทึกเลขฉบับที่กดจริง · ฉบับที่ไม่รู้จัก = ถามใหม่", async () => {
+    await reset();
+    const { a, room } = await pair();
+    expect((await consent(a, true)).status).toBe(200);
+    const set = (v: string) => env.DB.prepare("UPDATE stt_pair_consent SET consent_version = ? WHERE user_id = ?").bind(v, a).run();
+    await set("draft-2026-12-12-stt");
+    expect(await (await call(a, "/api/stt-pairs/consent", "GET")).json()).toMatchObject({ consented: true });
+    const key = await voice(a, room);
+    await transcribe(a, room, key);
+    expect(await (await correct(a, room, key, "ໄປຕະຫຼາດ")).json()).toMatchObject({ stored: true, ask_consent: false });
+    expect((await env.DB.prepare("SELECT consent_version AS v FROM stt_pairs WHERE user_id = ?").bind(a).all()).results).toEqual([{ v: "draft-2026-12-12-stt" }]);
+    await set("draft-older");
+    expect(await (await correct(a, room, key, "ໄປ")).json()).toMatchObject({ stored: false, ask_consent: true });
+    await consent(a, false);
+  });
+
   it("ผู้เยาว์/ไม่ทราบอายุ/ไทย <20 = ไม่ถาม ไม่เก็บ ยินยอมไม่ได้ (แก้คำยังได้)", async () => {
     await reset();
     for (const birth of [birthForAge(16), birthForAge(17)]) {

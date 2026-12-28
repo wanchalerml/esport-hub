@@ -19,6 +19,7 @@ import { allowedEndpoint, sendPush } from "../push/webpush";
 import { fcmAccessToken, sendFcmDetailed, serviceAccount } from "../push/fcm";
 import { safeEqual, sha256 } from "../auth/crypto";
 import type { UI } from "@/i18n/ui";
+import { APP_NAME } from "@/lib/logo";
 import { withBase } from "@/lib/base-path";
 import { navConfig } from "@/lib/shell-nav";
 
@@ -196,7 +197,7 @@ export async function reactionNotifiers(db: D1Database, room: string, owner: str
     owner,
     guarded ? 1 : 0,
   );
-  for (const r of rows) out.set(r.id, r.display_name || (r.username ? `@${r.username}` : "AaiixZ Arena"));
+  for (const r of rows) out.set(r.id, r.display_name || (r.username ? `@${r.username}` : APP_NAME));
   return out;
 }
 

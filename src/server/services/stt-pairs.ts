@@ -13,7 +13,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run, uuid } from "../db";
 import { AppError, forbidden, invalid, notFound } from "../errors";
 import { audit } from "../safety/traffic";
-import { STT_PAIR_CONSENT_VERSION, STT_PAIR_RETENTION_DAYS } from "@/consent/stt-pairs";
+import { sttPairConsentOk, STT_PAIR_CONSENT_VERSION, STT_PAIR_RETENTION_DAYS } from "@/consent/stt-pairs";
 
 const DAY = 86_400_000;
 export const STT_PAIR_MAX_BYTES = 10 * 1024 * 1024;
@@ -38,7 +38,7 @@ export async function myPairStatus(ctx: Ctx) {
     enabled: pairsEnabled(ctx),
     minor,
     available: pairsEnabled(ctx) && !minor,
-    consented: !!c && c.consent_version === STT_PAIR_CONSENT_VERSION,
+    consented: sttPairConsentOk(c?.consent_version),
     consent_version: STT_PAIR_CONSENT_VERSION,
     pairs: n?.n ?? 0,
   };
@@ -71,7 +71,7 @@ export async function setPairConsent(ctx: Ctx, input: { on?: boolean; consent_ve
 export async function shouldAsk(ctx: Ctx, uid: string): Promise<boolean> {
   if (!pairsEnabled(ctx)) return false;
   const c = await consentOf(ctx, uid);
-  if (c?.consent_version === STT_PAIR_CONSENT_VERSION) return false;
+  if (sttPairConsentOk(c?.consent_version)) return false;
   return !(await isMinorForCalls(ctx.db, uid, ctx.now()));
 }
 
@@ -79,7 +79,7 @@ export async function shouldAsk(ctx: Ctx, uid: string): Promise<boolean> {
 export async function canStore(ctx: Ctx, uid: string): Promise<boolean> {
   if (!pairsEnabled(ctx)) return false;
   const c = await consentOf(ctx, uid);
-  if (c?.consent_version !== STT_PAIR_CONSENT_VERSION) return false;
+  if (!sttPairConsentOk(c?.consent_version)) return false;
   return !(await isMinorForCalls(ctx.db, uid, ctx.now()));
 }
 
@@ -116,7 +116,7 @@ export async function storePair(
     ctx.db,
     `INSERT INTO stt_pairs (id, user_id, src_hash, lang, r2_key, mime, bytes, dur_ms, orig, fixed, consent_version, created_at, updated_at, delete_after)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    id, uid, src, p.lang, key, type, file.data.byteLength, Math.max(0, Math.round(p.durMs)), p.orig, p.fixed, STT_PAIR_CONSENT_VERSION, now, now, now + STT_PAIR_RETENTION_DAYS * DAY,
+    id, uid, src, p.lang, key, type, file.data.byteLength, Math.max(0, Math.round(p.durMs)), p.orig, p.fixed, (await consentOf(ctx, uid))?.consent_version ?? STT_PAIR_CONSENT_VERSION, now, now, now + STT_PAIR_RETENTION_DAYS * DAY,
   );
   return { stored: true };
 }
