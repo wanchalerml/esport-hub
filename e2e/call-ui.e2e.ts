@@ -549,3 +549,29 @@ for (const lang of ["th", "en"]) {
     await end();
   });
 }
+
+test("ย่อจอพร้อมแถบหมุด (#msg-pin-star): สองแถบไม่ทับกัน ช่องพิมพ์อยู่ในจอ แม้แป้นพิมพ์เปิด", async () => {
+  const { caller, callee, end } = await connected();
+  const p = caller.page;
+  await p.getByTestId("call-minimize").click();
+  const text = `ปักระหว่างคุย ${Date.now()}`;
+  await p.locator(".composer textarea").fill(text);
+  await p.locator(".composer button[type=submit]").click();
+  await expect(callee.page.locator(".msgs .msg").filter({ hasText: text })).toHaveCount(1);
+  await expect(p.locator(".msgs .msg").filter({ hasText: text })).toHaveCount(1);
+  await p.locator(".msg[data-mid]", { hasText: text }).locator(".bubble").click({ button: "right" });
+  await p.getByTestId("sheet-pin").click();
+  await expect(p.getByTestId("pin-bar")).toBeVisible();
+  for (const [width, height] of [[360, 740], [320, 568], [360, 420]]) {
+    await p.setViewportSize({ width, height });
+    await settle(p);
+    expect(await miniFaults(p), `${width}×${height}`).toEqual([]);
+    expect((await p.getByTestId("pin-bar").boundingBox())!.y + (await p.getByTestId("pin-bar").boundingBox())!.height).toBeLessThanOrEqual((await p.getByTestId("call-mini").boundingBox())!.y + 1);
+  }
+  await p.setViewportSize({ width: 360, height: 740 });
+  await p.getByTestId("pin-more").click();
+  await p.getByTestId("pin-remove").first().click();
+  await expect(p.getByTestId("pin-bar")).toHaveCount(0);
+  await p.getByTestId("call-expand").click();
+  await end();
+});
