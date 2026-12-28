@@ -329,6 +329,17 @@ export default async function setup() {
   const fwSrc = `dm:${(await api(fw2, "/chat/api/dms", { user_id: fwMe })).id}`;
   const fwDst = `dm:${(await api(fw3, "/chat/api/dms", { user_id: fwMe })).id}`;
   for (const [x, n] of [[fw1, "fw1"], [fw2, "fw2"], [fw3, "fw3"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #contact-card: cc1 เป็นเพื่อนกับ cc2 และ cc3 (cc2 กับ cc3 ไม่รู้จักกัน) · ห้อง cc1–cc3 (ส่งการ์ด) และ cc1–cc2 (ส่งต่อการ์ด)
+  const cc1 = await signup(b, "e2e_cc1", "CC Sharer");
+  const cc2 = await signup(b, "e2e_cc2", "CC Friend");
+  const cc3 = await signup(b, "e2e_cc3", "CC Viewer");
+  const ccMe = (await api(cc1, "/chat/api/me", null, "GET")).id;
+  for (const x of [cc2, cc3]) await api(x, "/chat/api/friends/requests", { token: (await api(cc1, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(cc1, "/chat/api/friends", null, "GET")).requests.incoming) await api(cc1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const ccView = `dm:${(await api(cc3, "/chat/api/dms", { user_id: ccMe })).id}`;
+  const ccFriend = `dm:${(await api(cc2, "/chat/api/dms", { user_id: ccMe })).id}`;
+  const ccFriendId = (await api(cc2, "/chat/api/me", null, "GET")).id;
+  for (const [x, n] of [[cc1, "cc1"], [cc2, "cc2"], [cc3, "cc3"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // #call-native-state: คู่ของตัวเอง (ns1 → ns2) — ไม่ชนคู่ bg ที่ call-bg-keep ใช้พร้อมกันคนละ worker
   const ns1 = await signup(b, "e2e_ns1", "NS Caller");
   const ns2 = await signup(b, "e2e_ns2", "NS Callee");
@@ -346,6 +357,6 @@ export default async function setup() {
   const fitSrv = await api(fit1, "/chat/api/servers", { name: "Weekend Tournament Squad", country_zone: "th", is_discoverable: false });
   const fitChannel = `channel:${(await api(fit1, `/chat/api/servers/${fitSrv.id}/channels`, null, "GET"))[0].id}`;
   for (const [x, n] of [[fit1, "fit1"], [fit2, "fit2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, ccView, ccFriend, ccFriendId, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }

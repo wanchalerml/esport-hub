@@ -1151,6 +1151,20 @@ html[data-arena-app] [data-premium-buy] { display: none !important; }
   .msgs .msg img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 }
 
+/* #contact-card: การ์ดคอนแทคในฟอง · แผ่นเลือกคอนแทค (แถว ≥ 48px · ส่งไม่ได้ = จาง) */
+.contact-card { display: flex; flex-direction: column; gap: 8px; min-width: 200px; max-width: 100%; padding: 4px 0; }
+.contact-card.gone, .contact-card.loading { flex-direction: row; align-items: center; gap: 8px; }
+.contact-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.contact-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.contact-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.contact-actions .btn-sm { min-height: 44px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.contact-list { list-style: none; margin: 0; padding: 0; max-height: 45vh; overflow-y: auto; }
+.contact-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.contact-row:hover, .contact-row:focus-visible { background: var(--line); }
+.contact-row[aria-disabled=true] { opacity: .55; }
+.contact-row-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+[data-testid=share-contact][aria-disabled=true] { opacity: .55; }
+
 /* ───── #call-ui (issue #212): หน้าสาย 1:1 แบบ ข "เพื่อนใส่หูฟัง" — .call-ui = จอสายในห้อง (.call-overlay) + จอสายเข้า (.ring-screen) ─────
    บน = .call-main (สัญญาณ · ตัวละคร+ชื่อ · เวลา/สถานะ/หมายเหตุ) ยุบได้ เลื่อนได้ · ล่าง = .call-bottom (แผงขาว) ไม่ยุบ → ปุ่มวางสายอยู่ในจอเสมอ
    ขนาดตัวหนังสือ 4 ระดับ = --t ที่ [data-text] · ทุกขนาดข้างในเป็น em (ขั้นต่ำ 13px) · แบบ/ตัวละครอยู่ที่ .scene-* อย่างเดียว */

@@ -89,7 +89,7 @@ function Post({ u, locale, p, onGone }: { u: UI; locale: string; p: PostItem; on
         <Avatar name={who} src={p.author.avatar_url} size={46} />
         <div className="tl-who">
           <h2><L href={`/u/${p.author.id}`}>{who}</L></h2>
-          <p><time dateTime={new Date(p.created_at).toISOString()}>{relTime(p.created_at, locale)}</time> · {seen}</p>
+          <p><time dateTime={new Date(p.created_at).toISOString()}>{relTime(p.created_at, Date.now(), locale)}</time> · {seen}</p>
         </div>
         <button type="button" className="tl-dots" aria-label={t.menu} title={t.menu} aria-expanded={menu} onClick={() => (setMenu(!menu), setAsk(false))} data-testid="post-menu"><Icon name="ellipsis" size={24} /></button>
       </header>

@@ -123,7 +123,7 @@ export function MsgSheet({
             <Icon name="share" size={20} /> {u.fwd.forward}
           </button>
         )}
-        {m.content && (
+        {m.content && !m.contact && (
           <button
             type="button"
             className="sheet-item"
@@ -140,7 +140,7 @@ export function MsgSheet({
             <Icon name="file-text" size={20} /> {u.fwd.copy}
           </button>
         )}
-        {mine && m.content !== null && (
+        {mine && m.content !== null && !m.contact && (
           <button type="button" className="sheet-item" onClick={onEdit}>
             <Icon name="square-pen" size={20} /> {u.edit}
           </button>
@@ -163,19 +163,24 @@ export function MsgSheet({
   );
 }
 
-type Result = { room: string; ok: true; id: string } | { room: string; ok: false; error: string };
+export type Result = { room: string; ok: true; id: string } | { room: string; ok: false; error: string };
 
 /** ส่งต่อ: เลือกห้อง (สูงสุด 5) → server คัดลอก/ส่ง · ห้องที่ล้มบอกชื่อ + ลองใหม่เฉพาะห้องนั้น (nonce เดิม = ไม่ส่งซ้ำ) */
 export function ForwardSheet({
   u,
   from,
   id,
+  title: heading,
+  post,
   onClose,
   onDone,
 }: {
   u: UI;
-  from: string;
-  id: string;
+  from?: string;
+  id?: string;
+  /** #contact-card: ใช้แผ่นเดียวกันส่งคอนแทคจากหน้าโปรไฟล์ (หัวข้อ + ปลายทาง API ต่างกัน) */
+  title?: string;
+  post?: (to: { room: string; nonce: string }[]) => Promise<{ results: Result[] }>;
   onClose: () => void;
   onDone: (rooms: string[]) => void;
 }) {
@@ -209,7 +214,7 @@ export function ForwardSheet({
         if (!nonces.current.has(room)) nonces.current.set(room, crypto.randomUUID());
         return { room, nonce: nonces.current.get(room)! };
       });
-      const r = await api<{ results: Result[] }>("/chat/api/forward", { method: "POST", body: JSON.stringify({ from, id, to }) });
+      const r = post ? await post(to) : await api<{ results: Result[] }>("/chat/api/forward", { method: "POST", body: JSON.stringify({ from, id, to }) });
       done.current.push(...r.results.filter((x) => x.ok).map((x) => x.room));
       const bad = r.results.flatMap((x) => (x.ok ? [] : [{ room: x.room, error: x.error }]));
       setFailed(bad);
@@ -222,9 +227,9 @@ export function ForwardSheet({
   }
 
   return (
-    <div className="install-sheet" role="dialog" aria-modal="true" aria-label={u.fwd.title} onClick={onClose}>
+    <div className="install-sheet" role="dialog" aria-modal="true" aria-label={heading ?? u.fwd.title} onClick={onClose}>
       <div className="card stack sheet-panel fwd-sheet" data-testid="forward-sheet" onClick={(e) => e.stopPropagation()}>
-        <strong>{u.fwd.title}</strong>
+        <strong>{heading ?? u.fwd.title}</strong>
         {failed.length > 0 ? (
           <>
             <ul className="fwd-failed" role="alert">
