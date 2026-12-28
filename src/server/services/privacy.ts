@@ -35,16 +35,20 @@ export async function exportMyData(ctx: Ctx) {
   // ข้อความของเราเท่านั้น (ค้นตาม author ในทุกห้องที่เคยอยู่ รวมห้องที่ออก/ถูกเตะ/ถูกแบน/ออกกลุ่ม DM) + ชื่อห้อง/เวลา
   const messages: { room: string; room_name: string; items: unknown[] }[] = [];
   const found: [string, unknown[]][] = [];
+  const reacted: [string, unknown[]][] = []; // #msg-react: อีโมจิที่เรากด (id ข้อความ + อีโมจิ + เวลา ไม่มีเนื้อหาของคนอื่น)
   for (const room of rooms.slice(0, 500)) {
     try {
       const ns = ctx.env.CHAT_ROOM;
-      const list = await ns.get(ns.idFromName(room)).exportAuthor(uid);
+      const stub = ns.get(ns.idFromName(room));
+      const list = await stub.exportAuthor(uid);
       if (list.length) found.push([room, list]);
+      const mine = await stub.exportReactions(uid);
+      if (mine.length) reacted.push([room, mine]);
     } catch {
       // ห้องที่ไม่เคยเปิด
     }
   }
-  const labels = await roomLabels(ctx, found.map(([r]) => r));
+  const labels = await roomLabels(ctx, [...found, ...reacted].map(([r]) => r));
   for (const [room, items] of found) messages.push({ room, room_name: labels[room], items });
   const consent = await first<Record<string, unknown>>(
     ctx.db,
@@ -66,6 +70,7 @@ export async function exportMyData(ctx: Ctx) {
     servers: await q("SELECT s.id, s.name, m.role, m.nickname, m.joined_at FROM members m JOIN servers s ON s.id = m.server_id WHERE m.user_id = ?"),
     dm_threads: await q("SELECT thread_id, joined_at FROM dm_members WHERE user_id = ?"),
     messages,
+    reactions: reacted.map(([room, items]) => ({ room, room_name: labels[room], items })),
     lfg_posts: await q("SELECT id, game_id, zone, rank, language, play_time, note, created_at, expires_at FROM lfg_posts WHERE author_id = ?"),
     // #timeline: โพสต์ของเรา + จำนวนคนที่เลือก (ไม่ใส่ชื่อ/ไอดีคนอื่น)
     timeline_posts: await q("SELECT p.id, p.body, p.audience, (SELECT count(*) FROM post_people x WHERE x.post_id = p.id) AS people_count, p.created_at, p.deleted_at FROM posts p WHERE p.author_id = ? ORDER BY p.created_at"),

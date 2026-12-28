@@ -4,7 +4,7 @@
  * route ใน src/app/** ห้าม query D1 ตรง (ESLint no-restricted-imports)
  */
 import type { Ctx } from "./ctx";
-import { first } from "./db";
+import { all, first } from "./db";
 import { forbidden, invalid, unauthenticated } from "./errors";
 
 export type ServerRole = "owner" | "admin" | "member";
@@ -152,6 +152,24 @@ export async function isBlockedBetween(db: D1Database, a: string, b: string): Pr
     b,
     a,
   ));
+}
+
+/** คู่ที่บล็อกกัน (ฝั่งใดก็ได้) ที่มีคนใดคนหนึ่งใน ids → id → คนที่ต้องไม่เห็นกัน (#msg-react) */
+export async function blockedMap(db: D1Database, ids: string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
+  if (!ids.length) return out;
+  const add = (a: string, b: string) => (out.get(a) ?? out.set(a, new Set()).get(a)!).add(b);
+  const rows = await all<{ a: string; b: string }>(
+    db,
+    `SELECT blocker_id AS a, blocked_id AS b FROM blocks WHERE blocker_id IN (SELECT value FROM json_each(?1))
+     UNION SELECT blocker_id, blocked_id FROM blocks WHERE blocked_id IN (SELECT value FROM json_each(?1))`,
+    JSON.stringify(ids),
+  );
+  for (const r of rows) {
+    add(r.a, r.b);
+    add(r.b, r.a);
+  }
+  return out;
 }
 
 export async function areFriends(db: D1Database, a: string, b: string): Promise<boolean> {

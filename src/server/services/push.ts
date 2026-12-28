@@ -181,6 +181,25 @@ export async function messageRecipients(db: D1Database, room: string, authorId: 
   return out;
 }
 
+/** #msg-react: คนกดที่แจ้งเจ้าของข้อความได้ → id → ชื่อ (กติกาเดียวกับ messageRecipients: บล็อก · ผู้เยาว์กับคนแปลกหน้าในห้องเซิร์ฟเวอร์ · เจ้าของต้องยังเข้าห้องได้) */
+export async function reactionNotifiers(db: D1Database, room: string, owner: string, from: string[], now = Date.now()): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!(await roomAccess(db, owner, room))) return out;
+  const o = await first<{ birth_date: string | null }>(db, "SELECT birth_date FROM profiles WHERE id = ?", owner);
+  const guarded = room.startsWith("channel:") && ageGroupOf(o?.birth_date ?? null, now) !== "adult";
+  const rows = await all<{ id: string; display_name: string | null; username: string | null }>(
+    db,
+    `SELECT p.id, p.display_name, p.username FROM profiles p WHERE p.id IN (SELECT value FROM json_each(?1)) AND p.id <> ?2
+       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?2 AND b.blocked_id = p.id) OR (b.blocker_id = p.id AND b.blocked_id = ?2))
+       AND (?3 = 0 OR EXISTS (SELECT 1 FROM friendships f WHERE f.user_a = min(p.id, ?2) AND f.user_b = max(p.id, ?2)))`,
+    JSON.stringify(from),
+    owner,
+    guarded ? 1 : 0,
+  );
+  for (const r of rows) out.set(r.id, r.display_name || (r.username ? `@${r.username}` : "AaiixZ Arena"));
+  return out;
+}
+
 export type PushText = UI["pushN"];
 export interface PushJob {
   users: string[];
@@ -209,6 +228,8 @@ export interface PushJob {
   mid?: string;
   /** จำนวนข้อความยังไม่อ่านของห้องนี้ของผู้รับ (DO นับจาก SQLite) · ไม่ส่ง = ห้องนี้นับ 1 */
   roomUnread?: (uid: string, since: number) => number;
+  /** #msg-react: ไม่ใช่ข้อความใหม่ → เลขบนไอคอน = ยอดค้างจริง (ไม่บังคับ ≥ 1) · topic/collapse แยกจากห้อง (ไม่ไปแทนที่ push ข้อความที่ยังส่งไม่ถึง) */
+  noUnread?: boolean;
   /** #call-push-fcm (สาย): คนโทร · ชนิดสาย · หมดเวลาดัง (ms) — ใช้ใน data ของ FCM */
   from?: { id: string; name: string; avatar?: string | null };
   callKind?: "audio" | "video";
@@ -267,6 +288,7 @@ export async function unreadBadges(
   room: string,
   now: number,
   roomUnread?: (uid: string, since: number) => number,
+  noUnread = false,
 ): Promise<Map<string, number>> {
   if (!users.length) return new Map();
   const muted = (r: string) => `EXISTS (SELECT 1 FROM chat_mutes m WHERE m.user_id = u.id AND m.room = ${r} AND (m.until IS NULL OR m.until > ?2))`;
@@ -289,7 +311,7 @@ export async function unreadBadges(
     now,
     ...users,
   );
-  const here = (r: { id: string; since: number | null }) => (!room ? 0 : roomUnread ? Math.max(1, roomUnread(r.id, r.since ?? 0)) : 1);
+  const here = (r: { id: string; since: number | null }) => (!room ? 0 : roomUnread ? Math.max(noUnread ? 0 : 1, roomUnread(r.id, r.since ?? 0)) : 1);
   return new Map(rows.map((r) => [r.id, Math.min(999, r.n + here(r))]));
 }
 
@@ -353,7 +375,7 @@ async function deliverWeb(env: Env, keys: NonNullable<ReturnType<typeof pushKeys
     budget,
   );
   // #notify-contract-v2 ข้อ 5 + #icon-badge-count-chat: เลขบนไอคอน = ยอดค้างจริง (ไม่นับห้องที่ปิดเสียง) — ข้อความเท่านั้น · query เดียวต่อรอบ
-  const badges = job.kind || !subs.length ? new Map<string, number>() : await unreadBadges(env.DB, [...new Set(subs.map((s) => s.user_id))], job.room ?? "", now, job.roomUnread);
+  const badges = job.kind || !subs.length ? new Map<string, number>() : await unreadBadges(env.DB, [...new Set(subs.map((s) => s.user_id))], job.room ?? "", now, job.roomUnread, job.noUnread);
   const gone: string[] = [];
   const ok: string[] = [];
   for (const s of subs) {
@@ -380,7 +402,7 @@ async function deliverWeb(env: Env, keys: NonNullable<ReturnType<typeof pushKeys
       test: job.test || undefined,
     };
     try {
-      const st = await sendPush(f, s, payload, keys, { ttl: job.ttl, urgency: job.urgent ? "high" : "normal", topic: job.room?.replace(/[^A-Za-z0-9]/g, "") });
+      const st = await sendPush(f, s, payload, keys, { ttl: job.ttl, urgency: job.urgent ? "high" : "normal", topic: job.noUnread ? job.mid?.replace(/[^A-Za-z0-9]/g, "").slice(0, 32) : job.room?.replace(/[^A-Za-z0-9]/g, "") });
       if (st === 404 || st === 410) gone.push(s.id);
       else if (st >= 200 && st < 300) ok.push(s.id);
     } catch {
@@ -493,7 +515,7 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
     noteFcmError(job.stats, "no_access_token", rows.length);
     return 1;
   }
-  const badges = job.kind ? new Map<string, number>() : await unreadBadges(env.DB, [...new Set(rows.map((r) => r.user_id))], job.room ?? "", now, job.roomUnread);
+  const badges = job.kind ? new Map<string, number>() : await unreadBadges(env.DB, [...new Set(rows.map((r) => r.user_id))], job.room ?? "", now, job.roomUnread, job.noUnread);
   // แอป Android เปิดหน้าแชทใต้ shell (app.aaiixz.com/chat/...) เหมือน subscription ที่สมัครจากแอป
   const shell = navConfig(env).shell;
   const url = pushUrl(env, shell, job.url, job.site);
@@ -539,7 +561,7 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
       const out = await sendFcmDetailed(f, sa, access, r.token, {
         data,
         ttl: job.kind === "call" ? FCM_CALL_TTL_S : (job.ttl ?? 86400),
-        collapseKey: isCall ? job.tag : job.room?.replace(/[^A-Za-z0-9:_-]/g, ""),
+        collapseKey: isCall ? job.tag : job.noUnread ? job.mid : job.room?.replace(/[^A-Za-z0-9:_-]/g, ""),
         high: isCall || !!job.urgent,
       });
       if (out.result === "gone") gone.push(r.id);
