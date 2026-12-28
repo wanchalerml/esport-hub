@@ -9,7 +9,7 @@ const BASE = "https://localhost:8790";
 const SHELL = "https://app.aaiixz.com";
 const STATE = ".e2e/state";
 const SHOTS = "docs/review/responsive-chat/after";
-const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string; group: string; speakerDm: string };
+const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string; group: string; rcDm: string };
 const room = (r: string) => `/c/${encodeURIComponent(r)}`;
 
 /** nav.js v3 ตัวจริง (superapp #27): ARENA_NAV_JS (global-setup ดึงครั้งเดียวต่อรอบ · #e2e-timing-fix) · ไม่มี = null */
@@ -187,6 +187,8 @@ test("standalone (แอปติดตั้ง): ห้องแชทเต�
 });
 
 test.describe("จอโทร: พอดีทุกจอ · แนวนอนได้", () => {
+  // คู่เดียวกันโทรในห้องเดียวกัน → ทีละข้อ (รันขนาน = สายชนกันเอง ปุ่มหาย)
+  test.describe.configure({ mode: "default" });
   let media: Browser;
   test.beforeAll(async ({ browserName }) => {
     test.skip(browserName !== "chromium", "กล้อง/ไมค์จำลอง — Chromium");
@@ -195,9 +197,9 @@ test.describe("จอโทร: พอดีทุกจอ · แนวนอ�
   test.afterAll(async () => media?.close());
   for (const [w, h] of [[844, 390], [280, 653], [390, 844], [1920, 1080], [1024, 768]] as const) {
     test(`${w}×${h}: ปุ่ม ≥44 อยู่ในจอ · ชื่อ/สถานะไม่ทับปุ่ม`, async () => {
-      const ctx: BrowserContext = await media.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: w, height: h }, storageState: `${STATE}/sa.json`, permissions: ["camera", "microphone"] });
+      const ctx: BrowserContext = await media.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: w, height: h }, storageState: `${STATE}/rc1.json`, permissions: ["camera", "microphone"] });
       const page = await ctx.newPage();
-      await page.goto(`${BASE}${room(data().speakerDm)}`);
+      await page.goto(`${BASE}${room(data().rcDm)}`);
       await page.waitForSelector(".composer textarea");
       await page.locator(".app-top button.ibtn-accent").first().click(); // โทรเสียง
       const ov = page.locator(".call-overlay");
