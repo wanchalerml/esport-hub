@@ -86,7 +86,7 @@ test("เพื่อนรายงานโพสต์ได้ · โหล�
 test("จอ 320/360 · ตัวหนังสือ 100/150% · 6 ภาษา: ไม่ล้น ปุ่มแตะ ≥ 44px", async ({ browser }, info) => {
   const br = info.project.name;
   const a = await open(browser, "tl", br);
-  await write(a, "ข้อความยาวที่ไม่ใช่ตัวใหญ่ ".repeat(8) + "https://example.com/" + "a".repeat(60));
+  await write(a, `${Date.now()} ` + "ข้อความยาวที่ไม่ใช่ตัวใหญ่ ".repeat(8) + "https://example.com/" + "a".repeat(60));
   for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
     await a.context().addCookies([{ name: "lang", value: locale, domain: new URL(a.url()).hostname, path: "/", secure: true, sameSite: "Lax" }]);
     for (const path of ["/chat/timeline", "/chat/timeline/new"]) {
@@ -113,7 +113,7 @@ test("จอ 320/360 · ตัวหนังสือ 100/150% · 6 ภาษ�
 test("ภาพหน้าจอ", async ({ browser }, info) => {
   test.skip(info.project.name !== "chromium", "ถ่ายครั้งเดียว");
   const a = await open(browser, "tl", "chromium");
-  await write(a, "ตี้ใคร ตี้มัน แต่ขอขิงข้าว 😆");
+  await write(a, `ตี้ใคร ตี้มัน แต่ขอขิงข้าว 😆 ${Date.now() % 1000}`);
   for (const scheme of ["light", "dark"] as const) {
     const b = await open(browser, "tm", "chromium", "/chat/timeline", { deviceScaleFactor: 2, colorScheme: scheme });
     await expect(b.getByTestId("post").first()).toBeVisible();
