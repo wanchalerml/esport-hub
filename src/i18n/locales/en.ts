@@ -976,6 +976,7 @@ export const u: UI = {
   callSummaryEnabled: "Data saver on for your next calls",
   idleFpsNote: "Still picture, fewer frames to save data",
   callStatusMore: "Tap for details",
+  callUi: { more: "More", textSize: "Text size", smaller: "Smaller text", larger: "Larger text", glyph: "A", s0: "Small", s1: "Normal", s2: "Large", s3: "Extra large", mutedNote: "Your mic is off" },
   dataSaverSetting: "Data saver for calls",
   dataSaverHelp: "Slightly lowers video and audio quality to use less data · Auto = turns on with mobile data or Data Saver",
   dataSaverOpts: { auto: "Auto", on: "On", off: "Off" },

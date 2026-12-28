@@ -154,9 +154,9 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
   const btn =
     variant === "call" ? (
       <button {...common} className={speaker && toggles ? "call-btn on" : "call-btn"} aria-label={label} title={label}>
-        {icon}
-        <span>{u.speaker}</span>
-        <small className="call-btn-sub" data-testid="speaker-status">{status}</small>
+        <span className="cb-ic">{icon}</span>
+        <span className="cb-tx">{u.speaker}</span>
+        <small className="call-btn-sub sr-only" data-testid="speaker-status">{status}</small>
       </button>
     ) : (
       <button {...common} className={speaker && toggles ? "ibtn ibtn-accent" : "ibtn ibtn-glass"} aria-label={`${label} (${status})`} title={`${label} (${status})`}>
