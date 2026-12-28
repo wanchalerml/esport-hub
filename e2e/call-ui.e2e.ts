@@ -232,7 +232,10 @@ test("แผ่นเพิ่มเติม: ย้อนกลับ/Esc/ป�
   await openMore(p);
   expect(await p.evaluate(() => (window as unknown as { __arenaBack: () => string }).__arenaBack())).toBe("handled");
   await expect(sheet).toHaveCount(0);
-  expect(await p.evaluate(() => (window as unknown as { __arenaBack: () => string }).__arenaBack())).toBe("background"); // ในสาย = พับแอป
+  expect(await p.evaluate(() => (window as unknown as { __arenaBack: () => string }).__arenaBack())).toBe("handled"); // จอโทรเต็ม = ย่อจอ (#call-minimize)
+  await expect(p.getByTestId("call-mini")).toBeVisible();
+  expect(await p.evaluate(() => (window as unknown as { __arenaBack: () => string }).__arenaBack())).toBe("background"); // ย่อแล้ว = พับแอป
+  await p.getByTestId("call-expand").click();
   await expect(callee.page.getByTestId("call-timer")).toBeVisible();
   // อีกฝั่งวางตอนแผ่นเปิด → แผ่นปิด · history กลับมาขั้นของห้อง (ไม่มีขั้นของสาย/แผ่นค้าง)
   await openMore(p);
@@ -330,5 +333,219 @@ for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
       void callee;
     }
     expect(bad).toEqual([]);
+  });
+}
+
+// ---- #call-minimize (issue #222): ย่อจอโทร อ่าน/พิมพ์แชทระหว่างคุยได้ สายไม่หลุด ----
+type Media = HTMLVideoElement & { __same?: boolean };
+/** ทำเครื่องหมาย element + stream เดิม (ถอด/ต่อใหม่ = เครื่องหมายหาย) · คืนเวลาที่เล่นถึง */
+const mark = (p: Page) => p.getByTestId("call-remote").evaluate((v: Media) => ((v.__same = true), (((window as unknown as { __s: unknown }).__s = v.srcObject)), v.currentTime));
+const same = (p: Page) => p.getByTestId("call-remote").evaluate((v: Media) => ({ same: !!v.__same && v.srcObject === (window as unknown as { __s: unknown }).__s && !v.paused, t: v.currentTime }));
+const secs = async (p: Page, id: string) => (await p.getByTestId(id).innerText()).split(":").reduce((a, x) => a * 60 + Number(x), 0);
+
+/** แถบสาย + ปุ่มย่อ: ในจอ · ≥ 48 · กดโดนจริง · เวลาไม่ถูกตัด · ไม่ทับหัวห้อง/ช่องพิมพ์ — ว่าง = ผ่าน */
+const miniFaults = (p: Page) =>
+  p.evaluate(() => {
+    const out: string[] = [];
+    const q = (s: string) => document.querySelector<HTMLElement>(s);
+    if (document.documentElement.scrollWidth > innerWidth + 1) out.push("หน้าเลื่อนแนวนอน");
+    const bar = q('[data-testid="call-mini"]')!.getBoundingClientRect();
+    for (const id of ["call-expand", "call-mini-mute", "call-mini-end"]) {
+      const e = q(`[data-testid="${id}"]`)!;
+      const r = e.getBoundingClientRect();
+      if (r.left < 0 || r.right > innerWidth + 0.5 || r.top < 0 || r.bottom > innerHeight) out.push(`${id}: นอกจอ`);
+      if (r.width < 48 || r.height < 48) out.push(`${id}: เล็ก ${r.width}×${r.height}`);
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!hit || !e.contains(hit)) out.push(`${id}: ถูกทับโดย ${hit?.className}`);
+    }
+    const st = q('[data-testid="call-mini-status"]')!;
+    if (st.scrollWidth > st.clientWidth + 1) out.push(`เวลาถูกตัด ${st.scrollWidth}>${st.clientWidth}`);
+    const head = q("header.app-top")!.getBoundingClientRect();
+    const comp = q(".composer")!.getBoundingClientRect();
+    if (bar.top < head.bottom - 1) out.push("ทับหัวห้อง");
+    if (bar.bottom > comp.top + 1) out.push("ทับช่องพิมพ์");
+    if (comp.bottom > innerHeight + 1) out.push("ช่องพิมพ์ตกจอ");
+    const v = q('[data-testid="call-remote"]')!;
+    const f = v.getBoundingClientRect();
+    if (getComputedStyle(v).display !== "none" && getComputedStyle(v).opacity !== "0" && (f.top < bar.bottom || f.bottom > comp.top || f.left < 0 || f.right > innerWidth)) out.push(`ภาพลอยออกนอกช่อง ${Math.round(f.top)}–${Math.round(f.bottom)} / ${Math.round(bar.bottom)}–${Math.round(comp.top)}`);
+    return out;
+  });
+/** ปุ่มย่อบนจอเต็ม: ≥ 48 กดโดนจริง ไม่ทับป้ายสัญญาณ/ภาพตัวเอง */
+const minBtnFaults = (p: Page) =>
+  p.evaluate(() => {
+    const out: string[] = [];
+    const b = document.querySelector<HTMLElement>('[data-testid="call-minimize"]')!;
+    const r = b.getBoundingClientRect();
+    if (r.width < 48 || r.height < 48 || r.left < 0 || r.top < 0) out.push("เล็ก/นอกจอ");
+    if (!b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) out.push("ถูกทับ");
+    for (const s of [".call-quality", ".call-local", ".call-center h2", ".call-flip"]) {
+      const o = document.querySelector(s)?.getBoundingClientRect();
+      if (o?.width && r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top) out.push(`ทับ ${s}`);
+    }
+    const [q, l] = [".call-quality", ".call-local"].map((s) => document.querySelector(s)?.getBoundingClientRect());
+    if (q && l && q.right > l.left && q.bottom > l.top) out.push("ป้ายสัญญาณทับภาพตัวเอง");
+    return out;
+  });
+
+test("ย่อจอ: พิมพ์ส่งข้อความได้ · เสียงไม่หยุด เวลาเดินต่อ · ปิดไมค์จากแถบ = จอเต็มตรงกัน · ค้นหาพร้อมแถบสาย · วางจากแถบ", async () => {
+  const { caller, callee } = await connected();
+  const p = caller.page;
+  const t0 = await mark(p);
+  const s0 = await secs(p, "call-timer");
+  await p.getByTestId("call-minimize").click();
+  await expect(p.getByTestId("call-expand")).toBeFocused();
+  await expect(p.locator(".call-bottom")).toBeHidden();
+  const msg = `คุยไปพิมพ์ไป ${Date.now()}`;
+  await p.locator(".composer textarea").fill(msg);
+  await p.locator(".composer button[type=submit]").click();
+  await expect(p.locator(".msgs .msg").filter({ hasText: msg })).toHaveCount(1); // ค้างส่ง + ตัวจริง ซ้อนกันชั่วครู่ได้
+  await callee.page.getByTestId("call-minimize").click();
+  await expect(callee.page.locator(".msgs .msg").filter({ hasText: msg })).toBeVisible({ timeout: 10_000 });
+  await p.getByTestId("call-mini-mute").click();
+  await expect(p.getByTestId("call-mini-mute")).toHaveAttribute("aria-pressed", "true");
+  // แถบค้นหาอยู่ร่วมกับแถบสาย
+  await p.locator("header.app-top .menu > button[aria-expanded]").click();
+  await p.getByRole("menuitem", { name: "ค้นหาในห้อง" }).click();
+  await expect(p.getByTestId("call-mini")).toBeVisible();
+  expect(await miniFaults(p)).toEqual([]);
+  // ปุ่มโทรบนหัวห้องตอนย่อ = กลับจอเต็ม ไม่โทรซ้อน
+  await dial(p);
+  await expect(p.getByTestId("call-mini")).toHaveCount(0);
+  await expect(p.getByTestId("call-minimize")).toBeFocused();
+  await expect(p.getByTestId("call-mute")).toHaveAttribute("aria-pressed", "true");
+  await expect(p.getByTestId("call-muted-note")).toBeVisible();
+  await expect.poll(() => secs(p, "call-timer")).toBeGreaterThan(s0);
+  const now = await same(p);
+  expect(now.same).toBe(true);
+  expect(now.t).toBeGreaterThan(t0);
+  await callee.page.getByTestId("call-mini-end").click();
+  for (const x of [p, callee.page]) {
+    await expect(x.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
+    await expect(x.getByTestId("call-ended")).toBeVisible();
+  }
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+test("ปุ่มย้อนกลับ: จอเต็ม = ย่อ · ย่อแล้ว = เตือน ไม่วาง · ← บนหัวห้องตอนย่อ = ถามก่อน", async () => {
+  const { caller, callee } = await connected({}, {});
+  const p = caller.page;
+  const url = p.url();
+  await p.goBack({ waitUntil: "commit" }).catch(() => {});
+  await expect(p.getByTestId("call-mini")).toBeVisible();
+  await expect(p.getByTestId("call-back-note")).toHaveCount(0);
+  await p.waitForFunction(() => !!(history.state as { __arenaCall?: string } | null)?.__arenaCall);
+  await p.goBack({ waitUntil: "commit" }).catch(() => {});
+  await expect(p.getByTestId("call-back-note")).toBeVisible();
+  expect(p.url()).toBe(url);
+  let asked = "";
+  p.once("dialog", (d) => ((asked = d.message()), void d.dismiss()));
+  await p.locator(".app-top a.back").click();
+  expect(asked).toContain("วางสาย");
+  await expect(p.getByTestId("call-mini")).toBeVisible();
+  expect(p.url()).toBe(url);
+  await expect(callee.page.getByTestId("call-timer")).toBeVisible();
+  p.once("dialog", (d) => void d.accept());
+  await p.locator(".app-top a.back").click();
+  await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+test("ย่อได้ตั้งแต่โทรออก · สายเข้าไม่มีปุ่มย่อ · อีกฝั่งปฏิเสธตอนย่อ = จบสายตามเดิม · สายใหม่เริ่มเต็มจอ", async () => {
+  const callee = await open("cu2");
+  const caller = await open("cu1");
+  await dial(caller.page);
+  await expect(callee.page.locator(".call-overlay .call-btn.ok")).toBeVisible({ timeout: 15_000 });
+  await expect(callee.page.getByTestId("call-minimize")).toHaveCount(0);
+  await caller.page.getByTestId("call-minimize").click();
+  await expect(caller.page.getByTestId("call-mini-status")).not.toBeEmpty();
+  await callee.page.locator(".call-overlay .call-btn.end").click();
+  await expect(caller.page.getByTestId("call-ended")).toBeVisible({ timeout: 10_000 });
+  await dial(caller.page);
+  await expect(caller.page.getByTestId("call-minimize")).toBeVisible();
+  await hang(caller.page);
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+test("วิดีโอ: ย่อ = ภาพลอย ลากได้ ไม่บังช่องพิมพ์ (แป้นพิมพ์เปิดด้วย) · แตะ = เต็มจอ · ภาพไม่หยุด", async () => {
+  const { caller, end } = await connected({}, {}, true);
+  const p = caller.page;
+  const v = p.getByTestId("call-remote");
+  await expect(v).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => v.evaluate((x: HTMLVideoElement) => x.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+  expect(await minBtnFaults(p)).toEqual([]);
+  const t0 = await mark(p);
+  await p.getByTestId("call-minimize").click();
+  await expect.poll(async () => (await v.boundingBox())!.height).toBe(128);
+  expect(await miniFaults(p)).toEqual([]);
+  const a = (await v.boundingBox())!;
+  // ลากลงล่างซ้ายสุดเกินจอ = หยุดเหนือช่องพิมพ์ · ลาก ≠ แตะ (ไม่เปิดเต็มจอ)
+  await p.mouse.move(a.x + 20, a.y + 20);
+  await p.mouse.down();
+  await p.mouse.move(a.x - 100, a.y + 200, { steps: 4 });
+  await p.mouse.move(0, 739, { steps: 4 });
+  await p.mouse.up();
+  const b = (await v.boundingBox())!;
+  expect(b.x).toBeLessThan(a.x - 100);
+  expect(b.y).toBeGreaterThan(a.y + 100);
+  await expect(p.getByTestId("call-mini")).toBeVisible();
+  expect(await miniFaults(p)).toEqual([]);
+  for (const h of [420, 300]) {
+    await p.setViewportSize({ width: 360, height: h }); // แป้นพิมพ์เปิด
+    await settle(p);
+    await expect.poll(() => miniFaults(p)).toEqual([]);
+  }
+  await p.setViewportSize({ width: 360, height: 740 });
+  await settle(p);
+  await v.click();
+  await expect(p.getByTestId("call-mini")).toHaveCount(0);
+  await expect.poll(async () => (await v.boundingBox())!.width).toBe(360);
+  await expect(p.getByRole("dialog", { name: "ดูเต็มจอ" })).toHaveCount(0);
+  const now = await same(p);
+  expect(now.same).toBe(true);
+  expect(now.t).toBeGreaterThan(t0);
+  await end();
+});
+
+for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
+  test(`ย่อจอ ${lang}: 320/360/390 × textZoom 100/150% ไม่ล้น · ปุ่ม ≥ 48`, async () => {
+    // คนโทร = 100% · คนรับ = 150% ในสายเดียวกัน
+    const { caller, callee, end } = await connected({ lang, still: true }, { lang, zoom: 150, still: true });
+    for (const [z, p] of [[100, caller.page], [150, callee.page]] as const) {
+      await expect(p.locator(".call-quality")).toBeVisible({ timeout: 10_000 });
+      for (const w of [320, 360, 390]) {
+        await p.setViewportSize({ width: w, height: w === 320 ? 568 : 740 });
+        await settle(p);
+        expect(await minBtnFaults(p), `เต็มจอ ${w} ${z}%`).toEqual([]);
+        await p.getByTestId("call-minimize").click();
+        await settle(p);
+        expect(await miniFaults(p), `ย่อ ${w} ${z}%`).toEqual([]);
+        expect(await lowContrast(p)).toEqual([]);
+        await p.getByTestId("call-expand").click();
+      }
+    }
+    await end();
+  });
+}
+
+for (const lang of ["th", "en"]) {
+  test(`ภาพย่อจอ 360px ${lang}: เสียง + วิดีโอ`, async () => {
+    const shot = async (p: Page, n: string) => (await settle(p), await p.screenshot({ path: `${SHOTS}/${lang}-${n}.png` }));
+    const { caller, callee, end } = await connected({ lang }, { lang });
+    const p = caller.page;
+    await expect(p.locator(".call-quality")).toBeVisible({ timeout: 10_000 });
+    await shot(p, "mini-1-full-voice");
+    await p.getByTestId("call-minimize").click();
+    await p.locator(".composer textarea").fill(lang === "th" ? "เปิดแผนที่ดูอยู่นะ" : "Checking the map now");
+    await shot(p, "mini-2-voice");
+    await callee.page.getByTestId("call-cam").click();
+    await expect(p.getByTestId("call-remote")).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => p.getByTestId("call-remote").evaluate((x: HTMLVideoElement) => x.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
+    await shot(p, "mini-3-video");
+    await p.getByTestId("call-expand").click();
+    await shot(p, "mini-4-full-video");
+    await end();
   });
 }

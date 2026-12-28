@@ -193,7 +193,14 @@ test("โทรเสียง 1:1 (มือถือที่สลับไ�
   expect((await sinks(caller.page)).at(-1)).toBe("spk");
   await caller.page.screenshot({ path: `${SHOTS}/active-voice-speaker-384.png` });
   // #photo-viewer ข้อ 2: ปุ่มย้อนกลับของแอประหว่างสาย = "background" (แอปพับไปพื้นหลัง) · สายไม่หลุดทั้งสองฝั่ง
-  for (const x of [caller.page, callee.page]) expect(await x.evaluate(() => (window as unknown as { __arenaBack?: () => string }).__arenaBack?.())).toBe("background");
+  // #call-minimize: จอโทรเต็ม = ย่อจอก่อน (handled) แล้วครั้งถัดไป = background
+  for (const x of [caller.page, callee.page]) {
+    const back = () => x.evaluate(() => (window as unknown as { __arenaBack?: () => string }).__arenaBack?.());
+    expect(await back()).toBe("handled");
+    await expect(x.getByTestId("call-mini")).toBeVisible();
+    expect(await back()).toBe("background");
+    await x.getByTestId("call-expand").click();
+  }
   await caller.page.waitForTimeout(1000);
   await expect(caller.page.locator(".call-overlay .call-btn.end")).toBeVisible();
   await expect(callee.page.locator(".call-overlay")).toBeVisible();

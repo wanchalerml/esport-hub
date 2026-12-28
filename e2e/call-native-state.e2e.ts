@@ -160,8 +160,10 @@ test("earpiece: Android สายเสียงเริ่มหูฟัง�
   await page.evaluate(() => ((window as unknown as { __arenaShellBack: () => string }).__arenaShellBack = () => "handled"));
   expect(await back()).toBe("handled");
   await page.evaluate(() => ((window as unknown as { __arenaShellBack: () => string }).__arenaShellBack = () => ""));
+  expect(await back()).toBe("handled"); // จอโทรเต็ม = ย่อจอ (#call-minimize)
+  await expect(page.getByTestId("call-mini")).toBeVisible();
   expect(await back()).toBe("background");
-  await page.locator(".call-btn.end").click();
+  await page.getByTestId("call-mini-end").click();
   await expect(page.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
   expect((await ncs(page)).at(-1)).toEqual({ state: "ended", video: false });
   expect(await back()).toBe("");
