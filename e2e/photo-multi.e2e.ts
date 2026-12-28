@@ -81,7 +81,7 @@ async function finger(page: Page, loc: Locator, o: { ms?: number; dx?: number; d
     await page.waitForTimeout(16);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + ((o.dx ?? 0) * i) / 8, y: y + ((o.dy ?? 0) * i) / 8 }] });
   }
-  await page.waitForTimeout(o.ms ?? 30);
+  await page.evaluate((t) => new Promise((ok) => setTimeout(ok, t)), o.ms ?? 30); // จับเวลาในหน้าเว็บ (เครื่องหน่วง = แตะกับยกมาพร้อมกัน)
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
 }
@@ -109,6 +109,9 @@ async function pics(p: Page, n: number): Promise<F[]> {
 const pick = (p: Page, f: F[]) => p.getByTestId("image-input").setInputFiles(f);
 const sheet = (p: Page) => p.getByTestId("photo-sheet");
 const tiles = (p: Page) => sheet(p).locator(".photo-strip [data-state]");
+// อัปโหลดหลายรูปบนเครื่อง CI ที่หน่วง = รอผลจริง (ปุ่มกลับมากดได้ / แผ่นปิด) ไม่ใช่ 5 วิ
+const settled = (p: Page) => expect(p.getByTestId("photo-send")).toBeEnabled({ timeout: 30_000 });
+const closed = (p: Page) => expect(sheet(p)).toHaveCount(0, { timeout: 30_000 });
 const lastMsg = (p: Page) => p.locator(".msg[data-mid]").last();
 
 test("6 รูป: เอาออก · เรียง · คำบรรยาย → ข้อความเดียว ตาราง 4 + (+1) · อีกฝั่งเห็นลำดับเดียวกัน · +N แล้วเปิดตัวดูได้ทุกรูป", async () => {
@@ -136,7 +139,7 @@ test("6 รูป: เอาออก · เรียง · คำบรรย�
   const keys = ((await sent).postDataJSON() as { attachments: string[] }).attachments;
   expect(keys).toHaveLength(5);
   await expect.poll(() => [...ups].sort()).toEqual([...keys].sort());
-  await expect(sheet(p)).toHaveCount(0);
+  await closed(p);
   for (const q of [p, b.page]) {
     const m = q.locator(".msg[data-mid]", { hasText: cap });
     await expect(m).toHaveCount(1);
@@ -169,12 +172,13 @@ test("อัปโหลดล้ม 1 จาก 3: ไม่ส่งครึ�
   });
   await pick(p, await pics(p, 3));
   await p.getByTestId("photo-send").tap();
-  await expect(sheet(p).locator('[data-state="failed"]')).toHaveCount(1);
+  await expect(sheet(p).locator('[data-state="failed"]')).toHaveCount(1, { timeout: 30_000 });
+  await settled(p); // รูปอื่นอัปโหลดจบแล้วด้วย
   await expect(sheet(p)).toContainText("1 รูปอัปโหลดไม่สำเร็จ ยังไม่ได้ส่ง");
   await expect(p.getByTestId("photo-send")).toContainText("ลองใหม่ 1 รูป");
   expect([n, msgs]).toEqual([3, 0]);
   await p.getByTestId("photo-send").tap();
-  await expect(sheet(p)).toHaveCount(0);
+  await closed(p);
   expect([n, msgs]).toEqual([4, 1]);
   await expect(lastMsg(p).locator(".photo-cell")).toHaveCount(3);
 
@@ -187,10 +191,11 @@ test("อัปโหลดล้ม 1 จาก 3: ไม่ส่งครึ�
   await expect(tiles(p)).toHaveCount(2);
   n = 0;
   await p.getByTestId("photo-send").tap();
-  await expect(sheet(p).locator('[data-state="failed"]')).toHaveCount(1);
+  await expect(sheet(p).locator('[data-state="failed"]')).toHaveCount(1, { timeout: 30_000 });
+  await settled(p); // รูปอื่นอัปโหลดจบแล้วด้วย
   const gone = p.waitForResponse((r) => r.url().endsWith("/api/upload/discard"));
   await p.goBack();
-  await expect(sheet(p)).toHaveCount(0);
+  await closed(p);
   expect(await (await gone).json()).toEqual({ dropped: 1 });
   expect(p.url()).toContain(encodeURIComponent(room()));
   expect(msgs).toBe(1);
@@ -201,7 +206,7 @@ test("อัปโหลดล้ม 1 จาก 3: ไม่ส่งครึ�
   await p.getByTestId("photo-send").tap();
   await expect(sheet(p)).toContainText("ส่งไม่สำเร็จ ลองอีกครั้ง");
   await p.getByTestId("photo-send").tap();
-  await expect(sheet(p)).toHaveCount(0);
+  await closed(p);
   expect(n).toBe(12);
   expect(a.errors.filter((e) => !/507|Failed to load|ERR_FAILED/.test(e))).toEqual([]);
   await a.ctx.close();
@@ -225,13 +230,13 @@ test("วางจากคลิปบอร์ด · ลากวาง · ต
     );
   const f = { b64: png.buffer.toString("base64"), type: "image/png" };
   await give("paste", [f], "ตารางจาก Excel");
-  await expect(sheet(p)).toHaveCount(0);
+  await closed(p);
   await give("paste", [f]);
   await expect(tiles(p)).toHaveCount(1);
   await give("drop", [f, f]);
   await expect(tiles(p)).toHaveCount(3);
   await p.keyboard.press("Escape");
-  await expect(sheet(p)).toHaveCount(0);
+  await closed(p);
 
   const bin = (s: string) => Buffer.from(s, "latin1");
   const gif = Buffer.concat([bin("GIF89a"), Buffer.from([1, 0, 1, 0, 0x80, 0, 0, 255, 0, 0, 0, 0, 0]), Buffer.from([0x21, 0xfe, 9]), bin("GPS-17.97"), Buffer.from([0]), Buffer.from([0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3b])]);
@@ -249,7 +254,7 @@ test("วางจากคลิปบอร์ด · ลากวาง · ต
   });
   await pick(p, [{ name: "a.gif", mimeType: "image/gif", buffer: gif }, { name: "b.jpg", mimeType: "image/jpeg", buffer: odd }]);
   await p.getByTestId("photo-send").tap();
-  await expect(sheet(p)).toHaveCount(0);
+  await closed(p);
   const bodies = await p.evaluate(() => (window as unknown as { __up: string[] }).__up);
   expect(bodies).toHaveLength(2);
   for (const b of bodies) expect(b).not.toContain("GPS");
@@ -265,7 +270,7 @@ test("วางจากคลิปบอร์ด · ลากวาง · ต
   await p.getByTestId("sheet-reply").tap();
   await pick(p, [png]);
   await p.getByTestId("photo-send").tap();
-  await expect(sheet(p)).toHaveCount(0);
+  await closed(p);
   await expect(lastMsg(p).getByTestId("quote")).toContainText(tag);
   await expect(lastMsg(p).locator("img.att")).toHaveCount(1);
   await expect(p.getByTestId("reply-bar")).toHaveCount(0);
@@ -294,14 +299,14 @@ for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
       await fits("เลือก");
       await p.screenshot({ path: `${SHOTS}/pick-${tag}.png` });
       await p.getByTestId("photo-send").tap();
-      await expect(sheet(p).locator('[data-state="failed"]')).toHaveCount(1);
-      await expect(p.getByTestId("photo-send")).toBeEnabled();
+      await expect(sheet(p).locator('[data-state="failed"]')).toHaveCount(1, { timeout: 30_000 });
+      await settled(p); // รูปอื่นอัปโหลดจบแล้วด้วย
       await fits("ล้ม");
       await p.screenshot({ path: `${SHOTS}/fail-${tag}.png` });
       if (width === 360 && zoom === 1) {
         await sheet(p).locator("textarea").fill(lang === "th" ? "ทริปวังเวียงสุดสัปดาห์นี้" : "Weekend trip");
         await p.getByTestId("photo-send").tap();
-        await expect(sheet(p)).toHaveCount(0);
+        await closed(p);
         await expect(lastMsg(p).getByTestId("photo-more")).toHaveText("+2");
         await expect.poll(() => lastMsg(p).locator("img.att").evaluateAll((l) => l.every((x) => (x as HTMLImageElement).naturalWidth > 0))).toBe(true);
         await p.waitForTimeout(400);

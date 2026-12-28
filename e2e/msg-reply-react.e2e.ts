@@ -83,7 +83,7 @@ async function finger(page: Page, loc: Locator, o: { ms?: number; dx?: number; d
     await page.waitForTimeout(16);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + ((o.dx ?? 0) * i) / 8, y: y + ((o.dy ?? 0) * i) / 8 }] });
   }
-  await page.waitForTimeout(o.ms ?? 30);
+  await page.evaluate((t) => new Promise((ok) => setTimeout(ok, t)), o.ms ?? 30); // จับเวลาในหน้าเว็บ (เครื่องหน่วง = แตะกับยกมาพร้อมกัน)
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
 }

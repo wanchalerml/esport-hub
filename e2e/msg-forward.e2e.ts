@@ -81,7 +81,8 @@ async function touchHold(page: Page, loc: Locator, ms: number, move = 0) {
     await page.waitForTimeout(20);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - (move * i) / 6 }] });
   }
-  await page.waitForTimeout(ms);
+  // จับเวลาในหน้าเว็บ ไม่ใช่ในตัวเทสต์: เครื่อง CI หน่วง = หน้าเว็บได้รับ "แตะ" กับ "ยก" พร้อมกัน แล้วไม่นับเป็นกดค้าง
+  await page.evaluate((t) => new Promise((ok) => setTimeout(ok, t)), ms);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
 }
@@ -186,8 +187,11 @@ test("กดค้าง รูป/เสียง/ตัวหนังสื�
   // ปลายทาง: 3 ฟองมีป้าย "ส่งต่อ" ไม่มีชื่อคนส่งเดิม · เปิดรูปได้ · เล่นเสียงได้
   const dst = await open("fw3", fwDst);
   const d = dst.page;
-  const fwdMsgs = d.locator(".msg", { has: d.getByTestId("fwd-tag") });
-  await expect(fwdMsgs).toHaveCount(3, { timeout: 10_000 });
+  // 3 ข้อความล่าสุดเท่านั้น (ลองซ้ำใน CI = มีของรอบก่อนค้างในห้องแล้ว)
+  await expect(d.locator(".msg", { hasText: `ข้อความทดสอบส่งต่อ ${tag}` })).toHaveCount(1, { timeout: 10_000 });
+  const ids = await d.locator(".msg[data-mid]").evaluateAll((l) => l.slice(-3).map((x) => (x as HTMLElement).dataset.mid));
+  const fwdMsgs = d.locator(ids.map((i) => `.msg[data-mid="${i}"]`).join(", ")).filter({ has: d.getByTestId("fwd-tag") });
+  await expect(fwdMsgs).toHaveCount(3);
   await expect(fwdMsgs.first()).not.toContainText("FW Source");
   await expect(d.locator(".msg", { hasText: `ข้อความทดสอบส่งต่อ ${tag}` }).getByTestId("fwd-tag")).toBeVisible();
   const dImg = fwdMsgs.locator("img.att").last();
