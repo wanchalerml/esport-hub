@@ -1028,6 +1028,7 @@ export const u: UI = {
   callSummaryEnabled: "Đã bật tiết kiệm dữ liệu cho cuộc gọi sau",
   idleFpsNote: "Hình ảnh đứng yên, giảm khung hình để tiết kiệm dữ liệu",
   callStatusMore: "Chạm để xem chi tiết",
+  callUi: { more: "Thêm", textSize: "Cỡ chữ", smaller: "Chữ nhỏ hơn", larger: "Chữ lớn hơn", glyph: "A", s0: "Nhỏ", s1: "Thường", s2: "Lớn", s3: "Rất lớn", mutedNote: "Bạn đang tắt mic" },
   dataSaverSetting: "Tiết kiệm dữ liệu khi gọi",
   dataSaverHelp: "Giảm nhẹ chất lượng video và âm thanh để dùng ít dữ liệu hơn · Tự động = bật khi dùng dữ liệu di động hoặc Trình tiết kiệm dữ liệu",
   dataSaverOpts: { auto: "Tự động", on: "Bật", off: "Tắt" },

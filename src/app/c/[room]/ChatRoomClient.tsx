@@ -178,9 +178,11 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const [whoFor, setWhoFor] = useState<string | null>(null);
   const jump = useRef<{ id: string; seq: number; rounds: number; before: number } | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const replyTurn = useRef(0); // เริ่มตอบครั้งที่เท่าไร (อัปโหลดล้ม = คืนแถบเฉพาะเมื่อยังไม่ได้เริ่มตอบข้อความอื่น)
   const startReply = (id: string) => {
     const m = msgs.find((x) => x.id === id);
     if (!m || !info.canPost || !canReply(m)) return;
+    replyTurn.current++;
     setReplyTo(m);
     requestAnimationFrame(() => input.current?.focus());
   };
@@ -830,6 +832,11 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     setReplyTo(null);
     return { reply_to: replyTo.id };
   }
+  /** รูป/ไฟล์: อัปโหลดล้มหรือยกเลิก = คืนแถบตอบกลับเดิม (ไม่ทับการตอบที่เริ่มใหม่ระหว่างรอ) */
+  function holdReply() {
+    const [was, turn] = [replyTo, replyTurn.current];
+    return { re: takeReply(), giveBack: () => void (was && replyTurn.current === turn && setReplyTo(was)) };
+  }
   const replyNow = replyTo ? (msgs.find((x) => x.id === replyTo.id) ?? replyTo) : null; // แก้/ลบระหว่างพิมพ์ = แถบเปลี่ยนตาม
   const rulesFor = (author: string | undefined): QuoteRules => ({
     guard: info.viewerTeen && !!author && !trusted.has(author),
@@ -867,7 +874,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     recordingTimer.current = setInterval(() => sendWs({ t: "typing", kind: "voice" }), TYPING_EVERY_MS);
   }
   async function attach(file: File) {
-    const re = takeReply();
+    const { re, giveBack } = holdReply();
     setBusy(true);
     setStatus(u.uploading);
     try {
@@ -887,6 +894,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     } catch (e) {
       if (!(e instanceof Error && e.message)) reportClientError({ area: "image", code: "upload_network", mime: file.type, size: file.size });
       setStatus(`${u.error}: ${e instanceof Error ? e.message : ""}`);
+      giveBack();
     }
     setBusy(false);
   }
@@ -951,7 +959,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       setStatus(`${u.error}: ${u.safetyErrors.file_too_large}`);
       return;
     }
-    const re = takeReply();
+    const { re, giveBack } = holdReply();
     try {
       const key = await uploadFile(
         info.room,
@@ -966,6 +974,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       const code = e instanceof Error ? e.message : "";
       if (code !== "aborted") reportClientError({ area: "file", code: errorCode(e, "upload_failed"), mime: file.type || null, size: file.size });
       setStatus(code === "aborted" ? u.fileCancelled : `${u.error}: ${u.safetyErrors[code] ?? code}`);
+      giveBack();
     }
     setUpload(null);
   }

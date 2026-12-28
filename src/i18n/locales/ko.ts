@@ -1030,6 +1030,7 @@ export const u: UI = {
   callSummaryEnabled: "다음 통화부터 데이터 절약이 켜져요",
   idleFpsNote: "화면이 멈춰 있어 프레임을 줄여 데이터 절약 중",
   callStatusMore: "탭하여 자세히",
+  callUi: { more: "더보기", textSize: "글자 크기", smaller: "글자 작게", larger: "글자 크게", glyph: "가", s0: "작게", s1: "보통", s2: "크게", s3: "아주 크게", mutedNote: "마이크가 꺼져 있음" },
   dataSaverSetting: "통화 데이터 절약",
   dataSaverHelp: "영상·음성 품질을 조금 낮춰 데이터를 덜 써요 · 자동 = 모바일 데이터나 데이터 절약 모드일 때 켜짐",
   dataSaverOpts: { auto: "자동", on: "켜기", off: "끄기" },
