@@ -927,7 +927,8 @@ describe("#msg-react: push เฉพาะเจ้าของข้อคว�
     const p = await got(dev);
     expect(p).toHaveLength(1);
     expect(p[0]).toMatchObject({ body: "Nok และอีก 1 คนกดอีโมจิให้ข้อความของคุณ", mid: `react-${m.id}`, badge: 0, kind: "message", room });
-    expect(sent[0].headers.get("topic")).toBe(`react${m.id.replace(/-/g, "")}`.slice(0, 32));
+    // push ของข้อความ "hi" อาจมาถึงหลังล้าง sent (คนละเครื่อง) → หาอันของอีโมจิ ไม่ยึดลำดับ
+    expect(sent.map((x) => x.headers.get("topic"))).toContain(`react${m.id.replace(/-/g, "")}`.slice(0, 32));
     expect(fcmSent.filter((x) => x.message.token === token && x.message.data.mid === `react-${m.id}`)).toHaveLength(1);
     await stub.react(room, a, m.id, "😂");
     expect(await waiting(stub)).toBe(0);

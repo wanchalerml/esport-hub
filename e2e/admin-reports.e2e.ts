@@ -119,8 +119,9 @@ test("#report-reply: แอดมินตอบ 'แก้แล้ว' → ผ
 
   // แอดมิน: เรื่องกลับมาแท็บใหม่ บนสุด + อาการล่าสุด + รูป
   await ap.goto(`${BASE}/chat/admin/reports?s=new`);
-  const first = ap.getByTestId("admin-report").first();
-  await expect(first).toContainText(msg);
+  // เทสต์อื่นที่รันพร้อมกันอาจแจ้งเรื่องใหม่มาอยู่บนกว่า → หาเรื่องของเราในแท็บ "ใหม่" (ไม่ยึดว่าเป็นแถวแรก)
+  const first = ap.getByTestId("admin-report").filter({ hasText: msg });
+  await expect(first).toHaveCount(1);
   await expect(first.getByTestId("report-flow")).toContainText("ผู้ใช้บอกว่ายังไม่ได้");
   const fu = first.getByTestId("report-followups");
   await expect(fu).toContainText("ยังกดไม่ได้เหมือนเดิม");
