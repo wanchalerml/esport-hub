@@ -69,6 +69,7 @@ for (const app of [true, false]) {
       const n0 = await p.locator(".msg img.att").count();
       const up = p.waitForResponse((r) => r.url().includes("/chat/api/upload"));
       await p.locator('input[type=file][accept^="image/jpeg"]').setInputFiles({ name: "tall.png", mimeType: "image/png", buffer: await tallPng(p) });
+      await p.getByTestId("photo-send").click(); // #photo-multi: หน้าดูก่อนส่ง
       expect((await up).status()).toBe(201);
       await expect(p.locator(".msg img.att")).toHaveCount(n0 + 1, { timeout: 10_000 });
       for (const t of ["after photo 1", "after photo 2", "after photo 3"]) {
@@ -166,8 +167,12 @@ test("เปิดห้องที่มีรูปโหลดช้า 1.2 
   const n0 = await p.locator(".msg img.att").count();
   const up = p.waitForResponse((r) => r.url().includes("/chat/api/upload"));
   await p.locator('input[type=file][accept^="image/jpeg"]').setInputFiles({ name: "last.png", mimeType: "image/png", buffer: await tallPng(p) });
+  await p.getByTestId("photo-send").click(); // #photo-multi: หน้าดูก่อนส่ง
   expect((await up).status()).toBe(201);
   await expect(p.locator(".msg img.att")).toHaveCount(n0 + 1, { timeout: 10_000 });
+  // หน้าดูก่อนส่งปิดแล้วถอย history 1 ขั้น · รอให้จบก่อน ไม่งั้น reload โดนตัด
+  await expect(p.getByTestId("photo-sheet")).toHaveCount(0);
+  await p.waitForFunction(() => !(history.state as { __arenaLayer?: string } | null)?.__arenaLayer);
   await ctx.route(/\/chat\/(api\/media|m)\//, async (r) => {
     await new Promise((ok) => setTimeout(ok, 1200));
     await r.continue();
@@ -187,5 +192,45 @@ test("เปิดห้องที่มีรูปโหลดช้า 1.2 
     i.src = `${i.src.split("?")[0]}?r=${Date.now()}`;
   }));
   expect(await p.locator(".msgs").evaluate((el) => el.scrollTop)).toBeLessThanOrEqual(2);
+  await ctx.close();
+});
+
+test("#chat-bottom-stick: รูปขยายก่อน event เลื่อนมาถึง = ยังอยู่ล่างสุด · เลื่อนขึ้นแค่ 48px = รูปโหลดเสร็จไม่ดึงลง · เลื่อนกลับลง = ตามต่อ", async ({ browser, browserName }) => {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 344, height: 740 }, storageState: `${STATE}/pv-${browserName}.json`, baseURL: "https://localhost:8790" });
+  const p = await ctx.newPage();
+  await p.goto(room(browserName));
+  await p.waitForSelector(".msg img.att");
+  await p.waitForLoadState("networkidle");
+  await expect.poll(() => fromBottom(p)).toBeLessThanOrEqual(2);
+  const r = await p.locator(".msgs").evaluate(async (el) => {
+    const frames = () => new Promise<void>((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok())));
+    const last = el.querySelector<HTMLElement>(".msg:last-child")!;
+    const grow = (px: number) => (last.style.paddingBottom = `${px}px`);
+    const loaded = () => el.querySelector("img.att")!.dispatchEvent(new Event("load"));
+    const gap = () => Math.round(el.scrollHeight - el.scrollTop - el.clientHeight);
+    // รูปแรกเสร็จ → แอปเลื่อนลง · รูปที่สองขยายก่อน event scroll → แล้วจึงโหลดเสร็จ
+    grow(150);
+    loaded();
+    grow(450);
+    await frames();
+    loaded();
+    await frames();
+    const race = gap();
+    el.scrollTop -= 48;
+    await frames();
+    const top = el.scrollTop;
+    loaded();
+    await frames();
+    const moved = Math.round(el.scrollTop - top);
+    el.scrollTop = el.scrollHeight;
+    await frames();
+    grow(750);
+    loaded();
+    await frames();
+    return { race, moved, again: gap() };
+  });
+  expect(r.race).toBeLessThanOrEqual(2);
+  expect(r.moved).toBe(0);
+  expect(r.again).toBeLessThanOrEqual(2);
   await ctx.close();
 });

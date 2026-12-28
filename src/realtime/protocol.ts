@@ -24,13 +24,48 @@ export interface Message {
   files?: FileMeta[];
   sticker_id: string | null;
   reply_to: string | null;
+  /** #msg-reply: ตัวอย่างต้นฉบับ (server สร้างจากแถวปัจจุบันทุกครั้ง) · หน้าเก่าไม่รู้จัก = แสดงเหมือนข้อความปกติ */
+  reply?: ReplyPreview;
+  /** #msg-react: ยอดรวม "ในสายตาของผู้ดูคนนี้" (คนที่บล็อกกันไม่นับ) · ไม่มีช่องนี้ใน t:"message"/"update" → คงค่าเดิม */
+  reactions?: Reactions;
   edited_at: number | null;
   deleted_at: number | null;
   created_at: number;
   /** การ์ดสายที่ไม่ได้รับ (#esport-call-offline) · ผู้เขียน = คนโทร */
   call?: CallCard;
+  /**
+   * #call-history: การ์ดสายที่รับแล้วคุยจบ (ผู้เขียน = คนโทร/คนเริ่มสายกลุ่ม) · ช่องแยกจาก call
+   * เพราะหน้าเก่าแสดง call ทุกแบบเป็น "สายที่ไม่ได้รับ" · ส่งเฉพาะหน้าที่บอกรุ่น (cl=1)
+   */
+  callLog?: CallLog;
+  /** #msg-forward: ข้อความที่ส่งต่อมา (ไม่มีข้อมูลว่าใครส่งเดิม/มาจากห้องไหน) · หน้าเก่าไม่รู้จักช่องนี้ = แสดงเหมือนข้อความปกติ */
+  forwarded?: true;
+  /** #contact-card: คอนแทค = โปรไฟล์ใน AaiixZ (ชื่อ/รูปดึงสดผ่าน /api/rooms/:room/messages/:id/contact) · null เมื่อถูกลบ ·
+   *  content = ข้อความสำรอง ("👤 …") ให้หน้าเก่า/รายการแชท/push */
+  contact?: { id: string } | null;
   /** แชร์ตำแหน่งครั้งเดียว (#chat-composer-plus) · ไม่ติดตามสด · null เมื่อถูกลบ */
   location?: GeoPoint | null;
+}
+
+/** #msg-reply: deleted = ต้นฉบับถูกลบ (ไม่ส่งเนื้อหา) · seq ไว้โหลดประวัติไปหาต้นฉบับ (ไม่มี = ต้นฉบับไม่อยู่แล้ว) */
+export interface ReplyPreview {
+  id: string;
+  seq?: number;
+  author_id?: string;
+  kind: "text" | "photo" | "voice" | "file" | "sticker" | "location" | "contact";
+  text?: string;
+  /** รูปแรก (เปิดผ่านสิทธิ์รูปเดิม) */
+  key?: string;
+  sticker_id?: string;
+  dur?: number;
+  deleted?: true;
+}
+
+/** #msg-react: n = คนกดทั้งหมด · top = อีโมจิที่มากสุด ≤ 3 · me = ของฉัน */
+export interface Reactions {
+  n: number;
+  top: string[];
+  me?: string;
 }
 
 /** พิกัด 5 ตำแหน่ง (≈ 1 m) + ความแม่น ±m · เก็บในข้อความเท่านั้น (ไม่มีที่อื่น) */
@@ -46,6 +81,13 @@ export interface CallCard {
   video: boolean;
 }
 
+/** #call-history: dur = วินาทีที่คุย (server คิดจากเวลารับสายถึงเวลาจบ/เริ่มหลุด) · group = สายกลุ่ม */
+export interface CallLog {
+  video: boolean;
+  dur: number;
+  group?: boolean;
+}
+
 export type ClientMsg =
   | { t: "ping" }
   /** หน้าซ่อน/แสดง (#arena-call-push): ซ่อน = ไม่นับว่าเปิดห้องอยู่ → สาย/ข้อความไป push */
@@ -53,7 +95,14 @@ export type ClientMsg =
   /** #typing-status: kind "voice" = กำลังอัดเสียง */
   | { t: "typing"; kind?: "voice" }
   | { t: "read" }
-  | { t: "history"; before?: number | null }
+  /** to (#msg-reply): seq ต้นฉบับที่กำลังหา → server ส่งช่วงใหญ่ขึ้น (≤ 200) · server เก่าไม่รู้จัก = หน้าละ 50 ตามเดิม */
+  | { t: "history"; before?: number | null; to?: number | null }
+  /** #chat-search: ช่วงรอบ seq (around) · ถัดจากที่มี (after) · ไม่ใส่ทั้งคู่ = กลับมาล่าสุด */
+  | { t: "window"; around?: number; after?: number }
+  /** #msg-react: emoji = null → เอาออก */
+  | { t: "react"; id: string; emoji: string | null }
+  /** #msg-pin-star: ปัก/เลิกปักในห้อง (ทุกคนเห็น) */
+  | { t: "pin"; id: string; on: boolean }
   | { t: "send"; nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null }
   | { t: "edit"; id: string; content: string }
   | { t: "delete"; id: string }
@@ -84,6 +133,8 @@ export interface VoiceParticipant {
   session_id: string;
   joined_at: number;
   tracks: VoiceTrack[];
+  /** #call-bg-keep: socket หลุด รอต่อกลับ ≤ 30 วิ (ยังอยู่ในห้องเสียง) */
+  away?: boolean;
 }
 export interface VoiceState {
   participants: VoiceParticipant[];
@@ -91,12 +142,36 @@ export interface VoiceState {
   maxVideoTiles: number;
 }
 
+/** #chat-search: ผลค้นหา 1 ข้อความ · text = ช่วงที่ตรงคำ · file = ชื่อไฟล์ที่ตรงคำ */
+export interface SearchHit {
+  id: string;
+  seq: number;
+  author_id: string;
+  created_at: number;
+  text?: string;
+  file?: string;
+}
+/** next = ค้นข้อความเก่ากว่านี้ต่อได้ (null = หมดห้องแล้ว) */
+export interface SearchPage {
+  hits: SearchHit[];
+  next: number | null;
+}
+
 export type ServerMsg =
-  | { t: "hello"; room: string; history: Message[]; online: string[] }
+  /** pins (#msg-pin-star): ไม่มีช่องนี้ = ไม่มีหมุด */
+  | { t: "hello"; room: string; history: Message[]; online: string[]; pins?: ReplyPreview[] }
+  | { t: "pins"; pins: ReplyPreview[] }
+  /** ข้อความที่ฉันติดดาวในห้องนี้ (ส่งให้เจ้าของคนเดียว) */
+  | { t: "stars"; ids: string[] }
   | { t: "pong" }
   | { t: "history"; messages: Message[] }
+  /** #chat-search: append = ต่อท้ายที่มี · latest = ถึงข้อความล่าสุดแล้ว */
+  | { t: "window"; messages: Message[]; append: boolean; latest: boolean }
   | { t: "message"; message: Message }
   | { t: "update"; message: Message }
+  /** #msg-reply: ต้นฉบับถูกแก้/ลบ → ตัวอย่างในทุกข้อความที่ตอบกลับมัน */
+  | { t: "reply_src"; reply: ReplyPreview }
+  | { t: "react"; id: string; reactions: Reactions }
   | { t: "typing"; user_id: string; kind?: "voice" }
   | { t: "read"; user_id: string; at: number }
   | { t: "delivered"; user_id: string; at: number }
@@ -107,6 +182,8 @@ export type ServerMsg =
   | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string; from: string }
   | { t: "call"; action: "signal"; callId: string; from: string; data: CallSignal }
   | { t: "call"; action: "end"; callId: string; reason: string }
+  // #call-bg-keep: คู่สาย socket หลุด (away) รอต่อกลับ ≤ 30 วิ · ต่อกลับแล้ว (back)
+  | { t: "call"; action: "away" | "back"; callId: string; from: string }
   // สายที่มีผู้เยาว์: relay เท่านั้น · video=false = ถึงเพดานข้อมูลวันนี้ เหลือเสียง (#esport-teen-relay)
   | { t: "call"; action: "limits"; callId: string; relay: boolean; video: boolean }
   // คู่สายไม่ได้เปิดห้องนี้: here=false · push=true ส่งแจ้งเตือนสายเข้าแล้ว (#esport-call-offline)

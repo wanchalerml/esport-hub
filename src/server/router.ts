@@ -2,6 +2,7 @@
  * API ทั้งหมด (/api/*) — รันใน Worker ก่อนส่งต่อให้ Next.js
  * ทุก endpoint เรียก services/* (ซึ่งตรวจสิทธิ์ผ่าน authz) เท่านั้น ห้าม query D1 ตรงในไฟล์นี้
  */
+import { stripImage } from "@/lib/strip-image";
 import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireRoom, requireUser, roomAccess, type ServerRole } from "./authz";
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
 import { SSO_COOKIE, clearSsoCookie, consumeSsoState, finishSso, shellOrigin, ssoEnabled, ssoStateCookie, startSso } from "./auth/sso";
@@ -46,6 +47,7 @@ import * as Presence from "./services/presence";
 import { hubOf, kickUser } from "./hub";
 import * as Games from "./services/games";
 import * as Lfg from "./services/lfg";
+import * as Posts from "./services/posts";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
 import { addGroupMembers, createGroupDm, groupMembers, leaveGroupDm, removeGroupMember, listMyDms, renameGroupDm, startDm } from "./services/dm";
@@ -61,6 +63,11 @@ import * as Push from "./services/push";
 import * as TestCall from "./services/test-call";
 import * as TestCallResults from "./services/test-call-results";
 import * as Files from "./services/files";
+import * as Forward from "./services/forward";
+import * as Contacts from "./services/contacts";
+import { whoReacted } from "./services/reactions";
+import { listStars, setStar } from "./services/stars";
+import { searchRoom } from "./services/chat-search";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
@@ -111,7 +118,7 @@ const DO_ERRORS: Record<string, number> = {
   room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429, announcements_only: 403,
   timed_out: 403, blocked_link: 422,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
-  too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, message_deleted: 422, room_mismatch: 422,
+  too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, photo_expired: 422, search_too_short: 422, search_limit: 429, search_unavailable: 503, message_deleted: 422, room_mismatch: 422,
   not_voice_owner: 403, transcript_missing: 409, invalid_text: 422,
 };
 async function viaDo<T>(p: Promise<T>): Promise<T> {
@@ -667,14 +674,33 @@ on("GET", "/api/unread", async (st) => json(await unreadRooms(st.ctx)));
 on("POST", "/api/rooms/:room/read", async (st, _r, p) => (await markRead(st.ctx, p.room), ok()));
 on("GET", "/api/rooms/:room/messages", async (st, req, p, env) => {
   const a = await requireRoom(st.ctx, p.room);
-  const before = Number(new URL(req.url).searchParams.get("before")) || null;
-  return json(await viaDo(stub(env, a.room).historyFor(a.room, st.ctx.userId!, before)));
+  const sp = new URL(req.url).searchParams;
+  const before = Number(sp.get("before")) || null;
+  return json(await viaDo(stub(env, a.room).historyFor(a.room, st.ctx.userId!, before, sp.get("cl") === "1")));
 });
 on("POST", "/api/rooms/:room/messages", async (st, req, p, env) => {
   const a = await requireRoom(st.ctx, p.room);
   await requireActive(st.ctx);
   return json(await viaDo(stub(env, a.room).sendMessage(a.room, st.ctx.userId!, await body(req))), 201);
 });
+
+// #msg-react: ใครกดอีโมจิอะไร (กด/เอาออกผ่าน WebSocket ของห้อง)
+on("GET", "/api/rooms/:room/messages/:id/reactions", async (st, _req, p) => json({ people: await viaDo(whoReacted(st.ctx, p.room, p.id)) }));
+
+// #msg-pin-star: ติดดาว (เห็นคนเดียว) · รายการรวมทุกห้อง (ปักหมุดผ่าน WebSocket ของห้อง)
+on("PUT", "/api/rooms/:room/messages/:id/star", async (st, req, p) => json(await setStar(st.ctx, p.room, p.id, (await body<{ starred?: unknown }>(req)).starred === true)));
+on("GET", "/api/stars", async (st, req) => json(await listStars(st.ctx, Number(new URL(req.url).searchParams.get("before")) || null)));
+
+// #chat-search: POST เพื่อไม่ให้คำค้นอยู่ใน URL (log)
+on("POST", "/api/rooms/:room/search", async (st, req, p) => json(await viaDo(searchRoom(st.ctx, p.room, await body(req)))));
+
+// #msg-forward: ส่งต่อข้อความ (อ่านต้นทางจาก DO เอง · คัดลอกไฟล์ฝั่ง server) · ผลแยกต่อห้อง
+on("POST", "/api/forward", async (st, req) => json(await Forward.forwardMessage(st.ctx, await body(req))));
+// #contact-card: รายชื่อที่ส่งได้ · ส่งคอนแทค · ข้อมูลการ์ด (ดึงสดจากห้อง + id ข้อความ) · เพิ่มเพื่อนจากการ์ด
+on("GET", "/api/contacts/shareable", async (st) => json({ contacts: await Contacts.shareableContacts(st.ctx) }));
+on("POST", "/api/contacts/share", async (st, req) => json(await Contacts.shareContact(st.ctx, await body(req))));
+on("GET", "/api/rooms/:room/messages/:id/contact", async (st, _req, p) => json(await Contacts.contactCard(st.ctx, p.room, p.id)));
+on("POST", "/api/rooms/:room/messages/:id/contact/add", async (st, _req, p) => json(await Contacts.addFromContact(st.ctx, p.room, p.id)));
 
 // ───────── สติกเกอร์ / รายงาน / คิวรีวิว ─────────
 on("GET", "/api/stickers", async (st) => json(await listStickerPacks(st.ctx)));
@@ -688,6 +714,15 @@ on("GET", "/api/map/tile/:z/:x/:y", async (st, _req, p) => {
   await requireActive(st.ctx);
   return MapTiles.fetchTile(MapTiles.tilePath(p.z, p.x, p.y));
 });
+// #timeline (issue #213 T1): TIMELINE_ENABLED ไม่ใช่ "1" = 404 ทุกทาง
+on("GET", "/api/posts", async (st, req) => {
+  const q = new URL(req.url).searchParams;
+  return json(await Posts.listPosts(st.ctx, { before: q.get("before"), mine: q.get("mine") === "1" }));
+});
+on("POST", "/api/posts", async (st, req) => json(await Posts.createPost(st.ctx, await body(req)), 201));
+on("DELETE", "/api/posts/:id", async (st, _r, p) => (await Posts.deletePost(st.ctx, p.id), ok()));
+on("POST", "/api/admin/posts/:id/hide", async (st, _r, p) => (await Posts.adminHidePost(st.ctx, p.id), ok()));
+
 on("POST", "/api/reports", async (st, req) => json({ id: await submitReport(st.ctx, await body(req)) }, 201));
 on("GET", "/api/reports/mine", async (st) => json(await listMyReports(st.ctx)));
 on("GET", "/api/admin/reports", async (st, req) =>
@@ -710,26 +745,39 @@ on("POST", "/api/upload", async (st, req, _p, env) => {
   const a = await requireRoom(st.ctx, new URL(req.url).searchParams.get("room") ?? "");
   if (!a.canPost) throw forbidden("blocked");
   const type = (req.headers.get("Content-Type") ?? "").split(";")[0].trim();
-  const ext = ATTACHMENT_MIME[type];
-  if (!ext) throw new AppError("unsupported_type", 415);
+  if (!ATTACHMENT_MIME[type]) throw new AppError("unsupported_type", 415);
   // ไม่มี R2 → เก็บใน Durable Object ของห้อง (≤ 1 MB) ให้ทดสอบได้ก่อน Kelvin ตัดสินเรื่อง R2
   const max = env.MEDIA ? MAX_UPLOAD_BYTES : MAX_FALLBACK_BYTES;
   const len = Number(req.headers.get("Content-Length") ?? "0");
   if (len > max) throw new AppError("file_too_large", 413);
-  const buf = await req.arrayBuffer();
-  if (buf.byteLength === 0 || buf.byteLength > max) throw new AppError("file_too_large", 413);
-  const key = `att/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${ext}`;
-  if (env.MEDIA) await env.MEDIA.put(key, buf, { httpMetadata: { contentType: type } });
-  else {
+  const raw = await req.arrayBuffer();
+  if (raw.byteLength === 0 || raw.byteLength > max) throw new AppError("file_too_large", 413);
+  // #photo-multi: ตัด EXIF/พิกัดที่ server ทุกครั้ง (ไม่เชื่อว่าเครื่องตัดมาแล้ว) · ชนิด = ตามเนื้อไฟล์จริง
+  const clean = stripImage(new Uint8Array(raw));
+  if (!clean) throw new AppError("unsupported_type", 415);
+  const buf = clean.data.slice().buffer;
+  const key = `att/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${ATTACHMENT_MIME[clean.type]}`;
+  if (env.MEDIA) {
+    await env.MEDIA.put(key, buf, { httpMetadata: { contentType: clean.type } });
+    await viaDo(stub(env, a.room).trackUpload(a.room, key));
+  } else {
     // รูปใน DO นับรวมพื้นที่ไฟล์ด้วย (#arena-wa-mode ข้อ 3) · เต็ม = ปฏิเสธ ไม่มีทางเกินฟรี
     if (!(await Files.storageHasRoom(st.ctx, buf.byteLength))) throw new AppError("storage_full", 507);
-    await viaDo(stub(env, a.room).putBlob(a.room, key, type, buf));
+    await viaDo(stub(env, a.room).putBlob(a.room, key, clean.type, buf));
     await Files.countStorage(st.ctx, buf.byteLength);
   }
   // URL สุ่ม (UUID v4 = 122 บิต) สำหรับโหมด cache ได้ (CSAM Scanning Tool) — เก็บไว้ทุกครั้งเพื่อสลับโหมดได้ทันที
   const token = key.split("/").pop()!.split(".")[0];
   await registerMediaToken(st.ctx, token, key, a.room, uid);
   return json({ key, url: withBase(`/api/media/${key}`), storage: env.MEDIA ? "r2" : "fallback" }, 201);
+});
+// #photo-multi: ยกเลิก/เอารูปออกก่อนส่ง → ลบรูปที่อัปโหลดไว้ (ของตัวเอง + ยังไม่ถูกส่งเท่านั้น)
+on("POST", "/api/upload/discard", async (st, req, _p, env) => {
+  const uid = await requireActive(st.ctx);
+  const b = await body<{ room?: unknown; keys?: unknown }>(req);
+  const a = await requireRoom(st.ctx, String(b.room ?? ""));
+  const keys = (Array.isArray(b.keys) ? b.keys : []).filter((k): k is string => typeof k === "string").slice(0, 20);
+  return json({ dropped: await viaDo(stub(env, a.room).dropUploads(a.room, uid, keys)) });
 });
 // #esport-files: แนบไฟล์ทั่วไป — body = เนื้อไฟล์ · ?room=&name= · ตรวจชนิดจริง/ขนาด/ต่อวัน/ห้องปิดไฟล์ (ไม่ผูกอายุบัญชี · #no-24h-limit)
 on("POST", "/api/files", async (st, req, _p, env) => {
@@ -983,6 +1031,13 @@ async function realtime(st: RequestState, req: Request, room: string, env: Env):
   await Presence.touchSeen(st.ctx.db, st.ctx.userId, st.ctx.now()).catch(() => {}); // เห็นล่าสุด (≤ 1 ครั้ง/5 นาที · ช่วงย้าย D1 ข้าม)
   const away = new URL(req.url).searchParams.get("away") === "1" ? "1" : "0"; // เปิด socket ตอนหน้าซ่อน (#arena-call-push)
   const headers = new Headers({ Upgrade: "websocket", "x-eh-user": st.ctx.userId, "x-eh-room": a.room, "x-eh-mod": a.canModerate ? "1" : "0", "x-eh-hidden": hidden ? "1" : "0", "x-eh-away": away });
+  // #call-ghost-resume: สายที่หน้านี้ถืออยู่ (hold=<callId> · "-" = ไม่มี) + อยู่ในห้องเสียงไหม · ไม่ส่งมา = หน้าเก่า ไม่ตั้ง header
+  const q = new URL(req.url).searchParams;
+  const hold = q.get("hold");
+  if (hold !== null) headers.set("x-eh-hold", /^[\w-]{1,64}$/.test(hold) && hold !== "-" ? hold : "");
+  const voice = q.get("v");
+  if (voice !== null) headers.set("x-eh-voice", voice === "1" ? "1" : "0");
+  if (q.get("cl") === "1") headers.set("x-eh-cl", "1"); // #call-history: หน้ารู้จักการ์ดสายที่คุยจบ
   return stub(env, a.room).fetch(new Request("https://do/ws", { headers }));
 }
 

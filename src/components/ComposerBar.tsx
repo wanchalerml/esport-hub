@@ -4,7 +4,7 @@ import { Icon, IconButton, type IconName } from "@/components/Icon";
 import { SEND_ICON } from "@/lib/icon-style";
 
 /** แถวในแผ่น + (#84-plus-menu) · ห้องไหนมีแถวไหนให้ผู้เรียกเลือกเอง (ห้อง AI = เอกสาร/รูป/กล้อง/ไฟล์เสียง) */
-export type PlusKey = "file" | "library" | "camera" | "audio" | "location" | "sticker" | "screenshot";
+export type PlusKey = "file" | "library" | "camera" | "audio" | "location" | "sticker" | "screenshot" | "contact";
 export type PlusRow = { key: PlusKey; icon: IconName; label: string; disabled?: boolean; hidden?: boolean; title?: string };
 export type QuickButton = { key: string; icon: IconName; label: string; testid: string; disabled?: boolean; expanded?: boolean; haspopup?: boolean; onClick: () => void };
 
@@ -32,6 +32,47 @@ export function useComposerCan(): { camera: boolean; location: boolean } {
   return can;
 }
 
+export type ComposerFit = "full" | "compact" | "short";
+
+/**
+ * #chat-room-fit: placeholder ต้องอ่านได้ครบบรรทัดเดียว (จอแคบ/ตัวหนังสือใหญ่/ภาษายาว)
+ * วัดจริงจากฟอนต์ของช่องพิมพ์ · full = ปุ่มใช้บ่อยครบ · compact = ปุ่มใช้บ่อยเข้าเมนู + (ทุกอย่างอยู่ในแผ่น + แล้ว) · short = compact + placeholder สั้น
+ * คำนวณจากความกว้างช่องพิมพ์ + ปุ่มใช้บ่อยที่แสดงอยู่ (ค่าเดียวกันทุกโหมด) → ไม่สลับไปมา
+ */
+/** placeholder ไม่รวม … / ... ท้ายประโยค (ใช้วัดว่าคำอ่านครบไหม) */
+export const placeholderWords = (t: string) => t.replace(/\s*(?:…|\.\.\.)\s*$/u, "");
+
+function useComposerFit(form: React.RefObject<HTMLFormElement | null>, quickCount: number, placeholder: string, placeholderShort?: string): ComposerFit {
+  const [fit, setFit] = useState<ComposerFit>("full");
+  useEffect(() => {
+    const f = form.current;
+    const ta = f?.querySelector("textarea");
+    if (!f || !ta || typeof ResizeObserver === "undefined") return;
+    const canvas = document.createElement("canvas").getContext("2d");
+    const decide = () => {
+      if (!canvas || ta.clientWidth === 0) return;
+      const cs = getComputedStyle(ta);
+      canvas.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2;
+      const gap = parseFloat(getComputedStyle(f).columnGap) || 0;
+      const plus = f.querySelector<HTMLElement>(".plus-btn")?.getBoundingClientRect().width ?? 44;
+      const shown = [...f.querySelectorAll<HTMLElement>(".quick-btn")].reduce((n, b) => n + (b.getBoundingClientRect().width ? b.getBoundingClientRect().width + gap : 0), 0);
+      const roomAll = ta.clientWidth + shown - pad; // ช่องพิมพ์เมื่อไม่มีปุ่มใช้บ่อย
+      const roomFull = roomAll - quickCount * (plus + gap);
+      // #195 ทาง ก (แผน v52): วัดเฉพาะคำ ไม่นับ "…" ท้ายประโยค — คำอ่านครบ จุดท้ายโดนตัดได้
+      const need = (t: string) => canvas.measureText(placeholderWords(t)).width;
+      const next: ComposerFit = need(placeholder) <= roomFull ? "full" : need(placeholder) <= roomAll || !placeholderShort ? "compact" : "short";
+      setFit((x) => (x === next ? x : next));
+    };
+    const ro = new ResizeObserver(decide);
+    ro.observe(f, { box: "border-box" });
+    decide();
+    void document.fonts?.ready.then(decide);
+    return () => ro.disconnect();
+  }, [form, quickCount, placeholder, placeholderShort]);
+  return fit;
+}
+
 /**
  * #ai-composer-same: ช่องพิมพ์ชุดเดียวของทั้งแอป — แชทปกติ + ห้องผู้ช่วย AI ใช้ตัวนี้
  * (ปุ่ม + แผ่นเมนู · ปุ่มใช้บ่อย · ช่องพิมพ์ · ไมค์ (ไม่มีข้อความ) / ส่ง (มีข้อความ))
@@ -48,6 +89,7 @@ export function ComposerBar({
   onText,
   onKeyDown,
   placeholder,
+  placeholderShort,
   maxLength,
   sendLabel,
   canSend,
@@ -68,6 +110,8 @@ export function ComposerBar({
   onText: (v: string) => void;
   onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   placeholder: string;
+  /** #chat-room-fit: placeholder สั้น (ใช้เมื่อซ่อนปุ่มใช้บ่อยแล้วยังวางไม่พอ) */
+  placeholderShort?: string;
   maxLength: number;
   sendLabel: string;
   /** มีอะไรให้ส่ง (ข้อความ หรือไฟล์ที่แนบรอไว้) = แสดงปุ่มส่งแทนไมค์ */
@@ -84,6 +128,7 @@ export function ComposerBar({
   const menu = useRef<HTMLDivElement | null>(null);
   const form = useRef<HTMLFormElement | null>(null);
   const visible = rows.filter((r) => !r.hidden);
+  const fit = useComposerFit(form, quick.length, placeholder, placeholderShort);
 
   function toggle(next: boolean) {
     setOpen(next);
@@ -151,7 +196,7 @@ export function ComposerBar({
           {menuFooter}
         </div>
       )}
-      <form ref={form} onSubmit={onSubmit} className={text.trim() ? "is-typing" : undefined}>
+      <form ref={form} onSubmit={onSubmit} className={text.trim() ? "is-typing" : undefined} data-fit={fit}>
         <IconButton name="plus" label={plusLabel} aria-haspopup="menu" aria-expanded={open} className="plus-btn" data-testid="plus-btn" onClick={() => toggle(!open)} />
         {quick.map((q) => (
           <IconButton
@@ -167,7 +212,7 @@ export function ComposerBar({
             onClick={q.onClick}
           />
         ))}
-        <textarea ref={inputRef} rows={1} value={text} onChange={(e) => onText(e.target.value)} onKeyDown={onKeyDown ?? enterToSend} placeholder={placeholder} maxLength={maxLength} aria-label={placeholder} enterKeyHint="send" />
+        <textarea ref={inputRef} rows={1} value={text} onChange={(e) => onText(e.target.value)} onKeyDown={onKeyDown ?? enterToSend} placeholder={fit === "short" && placeholderShort ? placeholderShort : placeholder} maxLength={maxLength} aria-label={placeholder} enterKeyHint="send" />
         {canSend ? <IconButton name={SEND_ICON} label={sendLabel} variant="accent" type="submit" disabled={sendDisabled} data-testid="send-btn" /> : mic}
       </form>
     </>

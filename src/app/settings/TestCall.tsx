@@ -28,6 +28,7 @@ export function TestCall({ u }: { u: UI }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [ready, setReady] = useState(false); // หลัง hydrate = ปุ่มมี handler แล้ว (เทสต์รอสัญญาณนี้ก่อนคลิก)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stop = () => {
@@ -49,6 +50,7 @@ export function TestCall({ u }: { u: UI }) {
   };
 
   useEffect(() => {
+    setReady(true);
     // กดรับสายทดสอบ → มาที่หน้านี้ ?testcall=<id> → บันทึกว่ารับ (หยุดดังทุกเครื่อง) แล้วแสดงผล
     const id = new URLSearchParams(location.search).get("testcall");
     if (id) {
@@ -90,7 +92,7 @@ export function TestCall({ u }: { u: UI }) {
   const errCodes = st && st.state !== "waiting" ? Object.entries(st.fcmErrors ?? {}).map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)) : [];
 
   return (
-    <section className="card stack" id="test-call" data-testid="test-call" style={{ marginTop: 12 }}>
+    <section className="card stack" id="test-call" data-testid="test-call" data-ready={ready ? "1" : undefined} style={{ marginTop: 12 }}>
       <strong>{answered ? t.result : t.btn}</strong>
       <p className="help" style={{ margin: 0 }}>{t.help}</p>
       <button type="button" className="btn" data-testid="test-call-btn" disabled={busy || st?.state === "waiting" || st?.state === "ringing"} onClick={start}>

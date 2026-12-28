@@ -1203,6 +1203,45 @@ export const DATA_INVENTORY: InventoryTable[] = [
     "legacy": true
   },
   {
+    "name": "post_people",
+    "file": "0057_posts.sql",
+    "columns": [
+      "post_id",
+      "user_id"
+    ],
+    "userCols": [
+      "user_id"
+    ],
+    "timeCols": [],
+    "time": null,
+    "legacy": false
+  },
+  {
+    "name": "posts",
+    "file": "0057_posts.sql",
+    "columns": [
+      "id",
+      "author_id",
+      "body",
+      "audience",
+      "created_at",
+      "deleted_at"
+    ],
+    "userCols": [
+      "author_id"
+    ],
+    "timeCols": [
+      "created_at",
+      "deleted_at"
+    ],
+    "time": {
+      "mode": "exact",
+      "why": "เรียงฟีดตามเวลา + แสดง \"20 นาทีที่แล้ว\" · ลบจริง 7 วันหลังผู้ใช้กดลบ",
+      "file": "0057_posts.sql"
+    },
+    "legacy": false
+  },
+  {
     "name": "profiles",
     "file": "0001_init.sql",
     "columns": [
@@ -1236,7 +1275,8 @@ export const DATA_INVENTORY: InventoryTable[] = [
       "show_playing",
       "last_seen_at",
       "ui_locale",
-      "read_receipts"
+      "read_receipts",
+      "contact_share"
     ],
     "userCols": [],
     "timeCols": [

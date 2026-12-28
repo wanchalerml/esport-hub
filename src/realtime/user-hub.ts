@@ -7,6 +7,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "@/server/env";
+import { SEARCH_QUOTA_HUB, SearchQuota, type Grant } from "./search-quota";
 import { deliver, PUSH_BUDGET, type PushStats } from "@/server/services/push";
 import { TEST_CALL_DELAY_MS, TEST_CALL_LIMIT, TEST_CALL_RING_MS, TEST_CALL_ROOM, TEST_CALL_WINDOW_MS, type TestCallStatus } from "@/server/services/test-call";
 
@@ -40,6 +41,9 @@ export type HubServerMsg =
   | { t: "pulse"; ev: HubPulse }
   | { t: "pong" };
 
+/** #msg-pin-star */
+export type StarRef = { n: number; room: string; message_id: string; at: number };
+
 const KEEP = 200;
 const PING = JSON.stringify({ t: "ping" });
 const PONG = JSON.stringify({ t: "pong" });
@@ -52,6 +56,8 @@ export class UserHub extends DurableObject<Env> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, ev TEXT NOT NULL, at INTEGER NOT NULL)`);
     // ตัวเลขยังไม่อ่านต่อห้อง (#esport-app-badge) — นับเฉพาะ event ที่ผู้ส่งบอกว่านับ (DM/กลุ่ม/@แท็ก · ไม่ปิดเสียง)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS unread (room TEXT PRIMARY KEY, n INTEGER NOT NULL)`);
+    // #msg-pin-star: ข้อความที่เจ้าของ hub ติดดาว — เก็บแค่ห้อง + id + เวลา (ห้ามเก็บเนื้อหา)
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS stars (n INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL, message_id TEXT NOT NULL, at INTEGER NOT NULL, UNIQUE (room, message_id))`);
     // #call-push-fcm: สายทดสอบที่โทรหาตัวเอง (ผู้ใช้ของ hub นี้คนเดียว) · waiting → ringing → ended
     this.sql.exec(
       `CREATE TABLE IF NOT EXISTS test_calls (id TEXT PRIMARY KEY, uid TEXT NOT NULL, at INTEGER NOT NULL, ring_at INTEGER NOT NULL,
@@ -194,6 +200,29 @@ export class UserHub extends DurableObject<Env> {
   }
 
   /** ตัวเลขยังไม่อ่านรวม (ใส่ใน push ให้ไอคอนแอปตรงกับในแอป) */
+  // ═════════════════════ #msg-pin-star: ข้อความติดดาว (services/stars ตรวจสิทธิ์แล้ว) ═════════════════════
+
+  /** false = ครบ max แล้ว · ติดซ้ำ = เหมือนเดิม */
+  async starAdd(room: string, id: string, max: number): Promise<boolean> {
+    if (this.sql.exec("SELECT 1 FROM stars WHERE room = ? AND message_id = ?", room, id).toArray().length) return true;
+    if (this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM stars").one().n >= max) return false;
+    this.sql.exec("INSERT INTO stars (room, message_id, at) VALUES (?, ?, ?)", room, id, Date.now());
+    return true;
+  }
+  async starDrop(list: StarRef[]): Promise<void> {
+    for (const s of list) this.sql.exec("DELETE FROM stars WHERE room = ? AND message_id = ?", s.room, s.message_id);
+  }
+  async starsIn(room: string): Promise<string[]> {
+    return this.sql.exec<{ message_id: string }>("SELECT message_id FROM stars WHERE room = ?", room).toArray().map((r) => r.message_id);
+  }
+  /** ติดล่าสุดก่อน · before = n ของแถวสุดท้ายหน้าก่อน */
+  async starList(before: number | null, limit: number): Promise<StarRef[]> {
+    return this.sql.exec<StarRef>("SELECT n, room, message_id, at FROM stars WHERE n < ? ORDER BY n DESC LIMIT ?", before ?? Number.MAX_SAFE_INTEGER, limit).toArray();
+  }
+  async starClear(): Promise<void> {
+    this.sql.exec("DELETE FROM stars");
+  }
+
   // ═════════════════════ #call-push-fcm: ทดสอบสายเข้า (โทรหาตัวเอง) ═════════════════════
 
   /** เริ่มสายทดสอบ: ≤ 3 ครั้ง/10 นาที · ดังใน 10 วิ (alarm) · uid = เจ้าของ hub (Worker ตรวจ session แล้ว) */
@@ -246,7 +275,21 @@ export class UserHub extends DurableObject<Env> {
     return this.testCallStatus(uid, id);
   }
 
+  // ── #chat-search-cap: hub ชื่อ SEARCH_QUOTA_HUB เท่านั้น (ผู้ใช้จริงไม่มีตารางนี้) ──
+  private quotaHub: SearchQuota | null = null;
+  private quota(): SearchQuota {
+    if (!this.ctx.id.equals(this.env.USER_HUB.idFromName(SEARCH_QUOTA_HUB))) throw new Error("forbidden");
+    return (this.quotaHub ??= new SearchQuota(this.ctx.storage));
+  }
+  async searchReserve(user: string, want: number, min: number): Promise<Grant | null> {
+    return this.quota().reserve(user, want, min);
+  }
+  async searchSettle(user: string, g: Grant, read: number): Promise<void> {
+    this.quota().settle(user, g, read);
+  }
+
   async alarm() {
+    if (this.ctx.id.equals(this.env.USER_HUB.idFromName(SEARCH_QUOTA_HUB))) return this.quota().sweep();
     const now = Date.now();
     for (const r of this.sql.exec<TestRow>("SELECT * FROM test_calls WHERE state = 'waiting' AND ring_at <= ?", now + 100).toArray()) {
       const stats: PushStats = { web: 0, fcm: 0, ok: 0, errors: {} };

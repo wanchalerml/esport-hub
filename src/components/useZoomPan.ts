@@ -22,6 +22,8 @@ export function useZoomPan(opts: { onSwipeDown?: () => void; onTapEmpty?: () => 
   const lastTap = useRef(0);
   const [drag, setDrag] = useState(0);
   const [dragX, setDragX] = useState(0);
+  /** นิ้วอยู่บนจอ (ผู้เรียกใช้ปิด transition ระหว่างลาก) */
+  const [touching, setTouching] = useState(false);
 
   const zoomTo = (scale: number) => setView((v) => (clampScale(scale) === 1 ? { scale: 1, x: 0, y: 0 } : { ...v, scale: clampScale(scale) }));
   const dist = () => {
@@ -31,12 +33,14 @@ export function useZoomPan(opts: { onSwipeDown?: () => void; onTapEmpty?: () => 
   const end = (id: number) => {
     pts.current.delete(id);
     if (pts.current.size < 2) pinch.current = null;
+    if (pts.current.size === 0) setTouching(false);
   };
 
   const handlers = {
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
       if ((e.target as HTMLElement).closest("button")) return;
       pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      setTouching(true);
       try {
         e.currentTarget.setPointerCapture?.(e.pointerId);
       } catch {
@@ -98,5 +102,5 @@ export function useZoomPan(opts: { onSwipeDown?: () => void; onTapEmpty?: () => 
   };
   /** transform ของเนื้อหา (รวมระยะปัดลงตอนลาก) */
   const transform = `translate(${view.x + dragX}px, ${view.y + drag}px) scale(${view.scale})`;
-  return { view, zoomTo, handlers, transform, drag, dragX };
+  return { view, zoomTo, handlers, transform, drag, dragX, touching };
 }

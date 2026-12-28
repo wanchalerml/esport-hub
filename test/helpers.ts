@@ -36,3 +36,6 @@ export function birthForAge(years: number): string {
 export async function ageAccount(id: string) {
   await env.DB.prepare("UPDATE users SET created_at = ? WHERE id = ?").bind(Date.now() - 2 * 24 * 3600_000, id).run();
 }
+
+/** รูปจริง 1×1 — /api/upload อ่านโครงสร้างรูปเพื่อตัด EXIF (#photo-multi) ไฟล์ปลอมจึงไม่ผ่าน */
+export const PNG_1PX = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 207, 192, 240, 31, 0, 5, 0, 1, 255, 137, 153, 61, 29, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]);

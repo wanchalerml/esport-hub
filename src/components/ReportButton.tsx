@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { useEscape } from "@/lib/use-escape";
+import type { IconName } from "@/lib/icon-data";
+import { Icon } from "./Icon";
 
 const REASONS = ["spam", "harassment", "hate", "sexual", "minor_safety", "violence", "scam", "other"] as const;
 
@@ -13,12 +15,15 @@ export function ReportButton({
   targetId,
   room,
   small,
+  icon,
 }: {
   u: UI;
-  targetType: "message" | "user" | "server" | "lfg";
+  targetType: "message" | "user" | "server" | "lfg" | "post";
   targetId: string;
   room?: string;
   small?: boolean;
+  /** ไอคอนหน้าคำ (แผ่นตัวเลือกข้อความ #msg-forward-fix1) */
+  icon?: IconName;
 }) {
   const [open, setOpen] = useState(false);
   useEscape(open, () => setOpen(false));
@@ -29,6 +34,7 @@ export function ReportButton({
   if (!open)
     return (
       <button type="button" className={small ? undefined : "btn-sm danger"} onClick={() => setOpen(true)}>
+        {icon && <Icon name={icon} size={20} />}
         {u.report}
       </button>
     );

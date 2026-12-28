@@ -5,6 +5,7 @@ import { purgeExpiredConsents } from "./services/consent";
 import { checkMediaAlerts, refreshCloudflareMedia } from "./calls/meter";
 import { runGamesIngest, type IngestReport } from "./games/ingest";
 import { cleanupLfg } from "./services/lfg";
+import { cleanupPosts } from "./services/posts";
 import { cleanupTraffic } from "./safety/traffic";
 import { cleanupNonces } from "./services/guild";
 import { cleanupSignupIps } from "./safety/signup-cap";
@@ -31,6 +32,7 @@ export async function runScheduled(env: Env): Promise<{ purged: number; games: I
   const purged = await purgeExpiredConsents(ctx);
   await cleanupExpired(ctx);
   await cleanupLfg(ctx);
+  await cleanupPosts(ctx); // #timeline: โพสต์ที่ลบครบ 7 วัน
   // ข้อมูลจราจรเกินกำหนด (ค่าเริ่มต้น 90 วัน) + nonce ลิงก์กิลด์ที่หมดอายุ
   await cleanupTraffic(ctx);
   await cleanupNonces(ctx);

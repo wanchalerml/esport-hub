@@ -60,6 +60,9 @@ export function trackBack(p: Promise<void>) {
   });
   pendingBack = mine;
 }
+export function backPending(): boolean {
+  return pendingBack !== null;
+}
 export function backSettled(): Promise<void> {
   return pendingBack ?? Promise.resolve();
 }

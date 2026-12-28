@@ -5,10 +5,27 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { withBase } from "@/lib/base-path";
+import { ForwardSheet, type Result } from "@/app/c/[room]/MsgSheet";
 
-export function ProfileActions({ u, userId, iBlocked, friend, requestId }: { u: UI; userId: string; iBlocked: boolean; friend: string | null; requestId: string | null }) {
+export function ProfileActions({
+  u,
+  userId,
+  iBlocked,
+  friend,
+  requestId,
+  contactShareable,
+}: {
+  u: UI;
+  userId: string;
+  iBlocked: boolean;
+  friend: string | null;
+  requestId: string | null;
+  contactShareable: boolean;
+}) {
   const [err, setErr] = useState<string | null>(null);
   const [rel, setRel] = useState(friend);
+  const [sharing, setSharing] = useState(false);
+  const [shared, setShared] = useState(false);
   return (
     <div className="stack" style={{ marginTop: 12 }}>
       {/* เพื่อน (#esport-friends): ส่งคำขอ/รับ/ยกเลิก/เลิกเพื่อน */}
@@ -51,6 +68,31 @@ export function ProfileActions({ u, userId, iBlocked, friend, requestId }: { u: 
         >
           {u.sendDm}
         </button>
+      )}
+      {/* #contact-card: แชร์การ์ดโปรไฟล์ของเพื่อน (ส่งไม่ได้ = ปุ่มจาง + "ให้เขาส่งคอนแทคเอง" ไม่บอกเหตุผล) */}
+      {rel === "friends" && (
+        <>
+          <button
+            type="button"
+            className="btn"
+            data-testid="share-contact"
+            aria-disabled={!contactShareable}
+            onClick={() => (contactShareable ? setSharing(true) : setErr(u.contact.askThem))}
+          >
+            <Icon name="users" size={20} /> {u.contact.share}
+          </button>
+          {!contactShareable && <p className="help" style={{ margin: 0 }}>{u.contact.askThem}</p>}
+          {shared && <p className="help" role="status" style={{ margin: 0 }}>{u.contact.sent}</p>}
+        </>
+      )}
+      {sharing && (
+        <ForwardSheet
+          u={u}
+          title={u.contact.shareTo}
+          post={(to) => api<{ results: Result[] }>("/chat/api/contacts/share", { method: "POST", body: JSON.stringify({ contact_id: userId, to }) })}
+          onClose={() => setSharing(false)}
+          onDone={() => (setSharing(false), setShared(true))}
+        />
       )}
       {err && <p className="err">{err}</p>}
       <button

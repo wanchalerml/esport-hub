@@ -50,6 +50,7 @@ export default async function RoomPage({ params, searchParams }: { params: Promi
       <ChatRoomClient
         u={u}
         placeholder={t.messagePlaceholder}
+        placeholderShort={t.messagePlaceholderShort}
         deletedText={t.deleted}
         sendText={t.send}
         me={me.id}

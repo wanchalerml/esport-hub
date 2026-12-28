@@ -5,6 +5,8 @@ import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listChats } from "@/server/services/chats";
 import { Logo } from "@/components/Logo";
+import { Icon, iconButtonProps } from "@/components/Icon";
+import { L } from "@/components/L";
 import { ChatList } from "./ChatList";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +21,11 @@ export default async function HomePage() {
       title={u.navChats}
       tab="chats"
       isAdmin={me.is_app_admin}
+      actions={
+        <L href="/starred" {...iconButtonProps(u.msgStar.title)} data-testid="starred-link">
+          <Icon name="star" />
+        </L>
+      }
       split={
         <div className="stack" style={{ textAlign: "center" }}>
           <Logo size={88} decorative className="hero-logo" />

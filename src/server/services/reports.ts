@@ -4,12 +4,13 @@ import { all, first, run, uuid } from "../db";
 import { forbidden, invalid, notFound } from "../errors";
 import { getServer } from "./servers";
 import { lfgSnapshot } from "./lfg";
+import { postSnapshot } from "./posts";
 
 export const REPORT_REASONS = ["spam", "harassment", "hate", "sexual", "minor_safety", "violence", "scam", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
 export interface ReportInput {
-  target_type: "message" | "user" | "server" | "lfg";
+  target_type: "message" | "user" | "server" | "lfg" | "post";
   target_id: string;
   /** จำเป็นเมื่อ target_type = 'message' */
   room?: string;
@@ -37,6 +38,11 @@ export async function submitReport(ctx: Ctx, input: ReportInput): Promise<string
     // โพสต์หาทีม → บันทึกเป็นรายงานผู้ใช้ (เจ้าของโพสต์) พร้อม snapshot โพสต์
     const post = await lfgSnapshot(ctx, input.target_id);
     snapshot = JSON.stringify({ lfg: post });
+    input = { ...input, target_type: "user", target_id: post.author_id };
+  } else if (input.target_type === "post") {
+    // โพสต์ไทม์ไลน์ (#timeline) → รายงานผู้ใช้ (ผู้เขียน) พร้อมสำเนาข้อความ
+    const post = await postSnapshot(ctx, input.target_id);
+    snapshot = JSON.stringify({ post });
     input = { ...input, target_type: "user", target_id: post.author_id };
   } else if (input.target_type === "user") {
     // snapshot โปรไฟล์ ณ ตอนรายงาน (#esport-profile) — ทีมรีวิวเห็นชื่อ/แนะนำตัว/สถานะ/รูปที่ถูกรายงาน แม้เจ้าตัวแก้ทีหลัง

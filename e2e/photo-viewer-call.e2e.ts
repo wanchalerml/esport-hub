@@ -58,6 +58,7 @@ async function openPhoto(p: Page) {
     );
     const up = p.waitForResponse((r) => r.url().includes("/chat/api/upload"));
     await p.locator('input[type=file][accept^="image/jpeg"]').setInputFiles({ name: "pc.png", mimeType: "image/png", buffer: png });
+    await p.getByTestId("photo-send").click(); // #photo-multi: หน้าดูก่อนส่ง
     expect((await up).status()).toBe(201);
     await expect(p.locator(".msg img.att").first()).toBeVisible({ timeout: 10_000 });
   }

@@ -31,6 +31,8 @@ interface State {
   deviceId: string;
   /** ทางที่ใช้อยู่ */
   via: OutSupport;
+  /** ชนิดเสียงออกที่รู้แน่ (null = ไม่รู้ เช่น ค่าเริ่มของเครื่อง) — #call-native-state ส่ง earpiece ให้แอป */
+  kind?: OutKind | null;
 }
 export interface Mic {
   track: () => MediaStreamTrack | undefined;
@@ -137,12 +139,18 @@ export function registerMic(m: Mic): () => void {
     if (mic !== m) return;
     mic = null;
     if (state.via === "session") resetSession();
-    if (state.via === "route" || state.via === "session") state = { ...state, via: "none", deviceId: "" };
+    if (state.via === "route" || state.via === "session") state = { ...state, via: "none", deviceId: "", kind: null };
     emit();
   };
 }
 
 export const outputState = () => state;
+/** เสียงออกหูฟังแนบหู (ไม่ใช่ลำโพง/บลูทูธ/หูฟังสาย) · ไม่รู้แน่ = null */
+export function outputEarpiece(): boolean | null {
+  const k = state.kind;
+  if (k === "earpiece") return true;
+  return k === "speaker" || k === "bluetooth" || k === "wired" ? false : null;
+}
 export function subscribeOutput(f: () => void): () => void {
   subs.add(f);
   return () => subs.delete(f);
@@ -216,17 +224,17 @@ async function setSession(speaker: boolean): Promise<boolean> {
 export function chooseOutput(d: OutDevice, via: OutSupport, save = true): Promise<boolean> {
   const run = async (): Promise<boolean> => {
     if (via === "sink") {
-      state = { via, deviceId: d.kind === "default" ? "" : d.id, speaker: d.kind === "speaker" };
+      state = { via, deviceId: d.kind === "default" ? "" : d.id, speaker: d.kind === "speaker", kind: d.kind };
     } else if (via === "route") {
       if (!(state.via === "route" && state.deviceId === d.id)) await swapMic(d.id);
-      state = { via, deviceId: d.id, speaker: d.kind === "speaker" };
+      state = { via, deviceId: d.id, speaker: d.kind === "speaker", kind: d.kind };
     } else if (via === "session") {
       if (!(await setSession(d.kind === "speaker"))) {
-        state = { via: "none", deviceId: "", speaker: false };
+        state = { via: "none", deviceId: "", speaker: false, kind: null };
         emit();
         return false;
       }
-      state = { via, deviceId: d.id, speaker: d.kind === "speaker" };
+      state = { via, deviceId: d.id, speaker: d.kind === "speaker", kind: d.kind };
     } else return false;
     if (save) savePref(d.kind);
     emit();
@@ -264,7 +272,7 @@ export async function startOutput(video: boolean): Promise<void> {
   callVideo = video;
   const next = takeNext();
   const { via, devs } = await listChoices();
-  state = { via, deviceId: "", speaker: video };
+  state = { via, deviceId: "", speaker: video, kind: null };
   const d = pickStart(devs, video, next, loadPref(video));
   if (d && (via === "sink" || via === "route" || via === "session")) await chooseOutput(d, via, false);
   else emit();
@@ -292,7 +300,7 @@ export async function pickOutput(): Promise<OutDevice | null> {
   try {
     const d = await md.selectAudioOutput();
     const out = { id: d.deviceId, label: d.label, kind: classify(d) };
-    state = { via: "sink", deviceId: out.id, speaker: out.kind === "speaker" };
+    state = { via: "sink", deviceId: out.id, speaker: out.kind === "speaker", kind: out.kind };
     savePref(out.kind);
     emit();
     return out;
