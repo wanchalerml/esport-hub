@@ -69,22 +69,48 @@ async function open(who: "fw1" | "fw2" | "fw3", room: string, lang = "th", zoom 
   return { ctx, page, errors };
 }
 
-/** นิ้วจริง (CDP touch): กดค้าง ms · move = ลากแนวตั้ง (เลื่อนจอ) */
-async function touchHold(page: Page, loc: Locator, ms: number, move = 0) {
-  await loc.scrollIntoViewIfNeeded();
-  const b = (await loc.boundingBox())!;
+/**
+ * นิ้วจริง (CDP touch): กดค้าง ms นับจากตอนที่หน้าเว็บได้รับการแตะจริง (เครื่อง CI หน่วง = แตะกับยกมาพร้อมกันได้) · move = ลากแนวตั้ง (เลื่อนจอ)
+ * คืนลำดับเหตุการณ์ที่หน้าเว็บเห็น ไว้แนบกับ expect (แดงแล้วรู้ว่านิ้วลงที่ไหน/ถูกยกเลิกไหม)
+ */
+async function touchHold(page: Page, loc: Locator, ms: number, move = 0): Promise<string> {
+  // รูปที่ยังโหลดอยู่ดันฟองหนีหลังวัดตำแหน่ง (นิ้วไปลงช่องพิมพ์) → รอรูปครบ + ฟองนิ่งก่อน · จอไม่ตามล่างสุดเองมีเทสต์แยก (#chat-bottom-stick)
+  await loc.waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".msg img")].every((i) => i.complete), null, { timeout: 20_000 });
+  let b = { x: 0, y: -1, width: 0, height: 0 };
+  await expect
+    .poll(async () => {
+      const was = b.y;
+      await loc.scrollIntoViewIfNeeded();
+      b = (await loc.boundingBox())!;
+      return b.y === was;
+    }, { intervals: [100] })
+    .toBe(true);
   const x = b.x + b.width / 2;
   const y = b.y + b.height / 2;
+  await page.evaluate((t) => {
+    const log: string[] = [];
+    const t0 = performance.now();
+    const note = (e: Event) => {
+      const el = e.target as Partial<Element>;
+      log.push(`${Math.round(performance.now() - t0)}ms ${e.type} ${el.closest?.(".msg") ? "ฟอง" : (el.className ?? "document")}`);
+    };
+    for (const n of ["pointerdown", "pointerup", "pointercancel", "contextmenu"]) addEventListener(n, note, true);
+    (window as unknown as { __hold: Promise<string> }).__hold = new Promise((ok) => {
+      addEventListener("pointerdown", () => setTimeout(() => ok(log.join(" → ")), t), { capture: true, once: true });
+      setTimeout(() => ok(`หน้าเว็บไม่ได้รับการแตะ: ${log.join(" → ")}`), 10_000);
+    });
+  }, ms);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
   for (let i = 1; i <= 6 && move; i++) {
     await page.waitForTimeout(20);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - (move * i) / 6 }] });
   }
-  // จับเวลาในหน้าเว็บ ไม่ใช่ในตัวเทสต์: เครื่อง CI หน่วง = หน้าเว็บได้รับ "แตะ" กับ "ยก" พร้อมกัน แล้วไม่นับเป็นกดค้าง
-  await page.evaluate((t) => new Promise((ok) => setTimeout(ok, t)), ms);
+  const seen = await page.evaluate(() => (window as unknown as { __hold: Promise<string> }).__hold);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
+  return seen;
 }
 
 /** fw2 ส่งรูป + ข้อความเสียง (อัดจากเสียงสังเคราะห์ในเบราว์เซอร์) + ตัวหนังสือ เข้าห้องต้นทาง */
@@ -152,8 +178,7 @@ test("กดค้าง รูป/เสียง/ตัวหนังสื�
   await expect(p.getByTestId("msg-sheet")).toHaveCount(0);
 
   // กดค้างรูป → แผ่น · ปล่อยนิ้วแล้วไม่เปิดรูป
-  await touchHold(p, photo, 700);
-  await expect(p.getByTestId("msg-sheet")).toBeVisible();
+  await expect(p.getByTestId("msg-sheet"), await touchHold(p, photo, 700)).toBeVisible();
   await expect(p.getByTestId("photo-viewer")).toHaveCount(0);
   for (const b of await p.getByTestId("msg-sheet").locator("button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await p.screenshot({ path: `${SHOTS}/sheet-th-100.png` });
@@ -163,8 +188,7 @@ test("กดค้าง รูป/เสียง/ตัวหนังสื�
   expect(p.url()).toContain(path(fwSrc));
 
   // กดค้างเสียง → แผ่น · ไม่เล่นเสียง
-  await touchHold(p, voice.locator(".voice-wave"), 700);
-  await expect(p.getByTestId("msg-sheet")).toBeVisible();
+  await expect(p.getByTestId("msg-sheet"), await touchHold(p, voice.locator(".voice-wave"), 700)).toBeVisible();
   await expect(voice.locator(".voice-wave i.on")).toHaveCount(0);
   await p.getByTestId("msg-sheet").getByRole("button", { name: "ปิด" }).click();
 
@@ -187,12 +211,10 @@ test("กดค้าง รูป/เสียง/ตัวหนังสื�
   // ปลายทาง: 3 ฟองมีป้าย "ส่งต่อ" ไม่มีชื่อคนส่งเดิม · เปิดรูปได้ · เล่นเสียงได้
   const dst = await open("fw3", fwDst);
   const d = dst.page;
-  // 3 ข้อความล่าสุดเท่านั้น (ลองซ้ำใน CI = มีของรอบก่อนค้างในห้องแล้ว)
-  await expect(d.locator(".msg", { hasText: `ข้อความทดสอบส่งต่อ ${tag}` })).toHaveCount(1, { timeout: 10_000 });
-  const ids = await d.locator(".msg[data-mid]").evaluateAll((l) => l.slice(-3).map((x) => (x as HTMLElement).dataset.mid));
-  const fwdMsgs = d.locator(ids.map((i) => `.msg[data-mid="${i}"]`).join(", ")).filter({ has: d.getByTestId("fwd-tag") });
-  await expect(fwdMsgs).toHaveCount(3);
-  await expect(fwdMsgs.first()).not.toContainText("FW Source");
+  const fwdMsgs = d.locator(".msg", { has: d.getByTestId("fwd-tag") });
+  // นับจากข้อความของรอบนี้ (tag) — ลองซ้ำ/รันซ้ำแล้วของรอบก่อนยังอยู่ในห้อง
+  await expect.poll(() => fwdMsgs.evaluateAll((els, t) => els.length - els.findIndex((e) => e.textContent?.includes(t)), tag), { timeout: 10_000 }).toBe(3);
+  await expect(fwdMsgs.nth((await fwdMsgs.count()) - 3)).not.toContainText("FW Source");
   await expect(d.locator(".msg", { hasText: `ข้อความทดสอบส่งต่อ ${tag}` }).getByTestId("fwd-tag")).toBeVisible();
   const dImg = fwdMsgs.locator("img.att").last();
   await expect.poll(() => dImg.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(240);
@@ -280,9 +302,9 @@ test("ภาพ 360px ไทย/อังกฤษ ตัวหนังสื�
       const me = await open("fw1", fwSrc, lang, zoom);
       const p = me.page;
       const last = p.locator(".msg .bubble").last();
-      await touchHold(p, last, 700);
+      const seen = await touchHold(p, last, 700);
       const sheet = p.getByTestId("msg-sheet");
-      await expect(sheet).toBeVisible();
+      await expect(sheet, `${tag}: ${seen}`).toBeVisible();
       const fits = async () => expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       await fits();
       for (const b of await sheet.locator("button").all()) {
