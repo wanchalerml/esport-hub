@@ -218,6 +218,14 @@
 - **รอแผน/Kelvin**: (1) ต้องเป็นเพื่อนก่อนแชร์/ส่งต่อ (`requireFriendship`) ยืนยันหรือผ่อนให้คนในห้องกลุ่ม · (2) ประโยคนโยบายส่งต่อ + คอนแทค (ร่าง th/en อยู่ใน PR #211) — ยังไม่แก้ไฟล์กฎหมาย
 - test: `test/forward.test.ts` 11 · `test/contact-card.test.ts` 8 · e2e `msg-forward` 3 · `contact-card` 3 (มีข้อนาฬิกาเครื่องเร็ว 10 นาที กัน #418)
 
+## ตอบกลับ + อีโมจิ (issue #207 PR 1 · Chat DEV v3 · 28 ธ.ค. 2569)
+สาขา `claude/msg-reply-react` ซ้อนบน #211 · ไม่มี migration D1 (ตารางอยู่ใน DO `ChatRoom`: `reactions`, `react_push`)
+- **ตัวอย่างต้นฉบับ** สร้างฝั่ง server จากต้นฉบับจริงทุกครั้ง (`replyPreview` ใน `src/lib/reply-preview.ts`) ไม่เก็บสำเนา → แก้/ลบ/ลบบัญชี = ตัวอย่างเปลี่ยนทันที (event `reply_src`) · แตะ = `history` + `to` (≤ 200/รอบ ≤ 10 รอบ)
+- **อีโมจิ** 1 คน 1 ตัว · ส่งข้อความในห้องไม่ได้ = กดไม่ได้ (เอาของตัวเองออกได้เสมอ) · คนที่บล็อกกันไม่เห็นของกัน (`blockedMap`) · การ์ดสายกดไม่ได้ · ไม่ขยับรายการแชท/ยังไม่อ่าน/เลขบนไอคอน
+- **push** เฉพาะเจ้าของข้อความ: รวม 5 วิ เว้น 60 วิต่อข้อความ · ไม่ส่งเมื่อปิดเสียง/เปิดห้องอยู่/บล็อก · ผู้เยาว์ในห้องเซิร์ฟเวอร์ = เฉพาะจากเพื่อน (`reactionNotifiers`)
+- PDPA: ส่งออก `reactions` + `reply_to` · ลบบัญชี = ลบอีโมจิ
+- test: `test/reply-react.test.ts` · `test/call-push.test.ts` (#msg-react) · e2e `msg-reply-react`
+
 ## ตัดสินใจแทน (ให้ Kelvin ตรวจย้อนหลัง)
 - branch `claude/nifty-maxwell-qs9pwk-cf` + PR ซ้อนบน PR #1 (base = branch ของ PR #1)
 - API ทั้งหมดอยู่ใน Worker (`src/server/router.ts`) ไม่ใช่ Next route — test ได้ตรงบน workerd · หน้าเว็บ SSR เรียก services ผ่าน `pageCtx()`

@@ -63,6 +63,7 @@ import * as TestCallResults from "./services/test-call-results";
 import * as Files from "./services/files";
 import * as Forward from "./services/forward";
 import * as Contacts from "./services/contacts";
+import { whoReacted } from "./services/reactions";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
@@ -678,6 +679,9 @@ on("POST", "/api/rooms/:room/messages", async (st, req, p, env) => {
   await requireActive(st.ctx);
   return json(await viaDo(stub(env, a.room).sendMessage(a.room, st.ctx.userId!, await body(req))), 201);
 });
+
+// #msg-react: ใครกดอีโมจิอะไร (กด/เอาออกผ่าน WebSocket ของห้อง)
+on("GET", "/api/rooms/:room/messages/:id/reactions", async (st, _req, p) => json({ people: await viaDo(whoReacted(st.ctx, p.room, p.id)) }));
 
 // #msg-forward: ส่งต่อข้อความ (อ่านต้นทางจาก DO เอง · คัดลอกไฟล์ฝั่ง server) · ผลแยกต่อห้อง
 on("POST", "/api/forward", async (st, req) => json(await Forward.forwardMessage(st.ctx, await body(req))));
