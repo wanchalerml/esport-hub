@@ -225,6 +225,15 @@
 - PDPA: ส่งออก `reactions` + `reply_to` · ลบบัญชี = ลบอีโมจิ
 - test: `test/reply-react.test.ts` · `test/call-push.test.ts` (#msg-react) · e2e `msg-reply-react`
 
+## ค้นหาในห้อง (#chat-search · issue #207 PR 2 · Chat DEV v3 · 28 ธ.ค. 2569)
+สาขา `claude/chat-search` ซ้อนบน `claude/msg-reply-react` · ไม่มี migration
+- `POST /api/rooms/:room/search {q, before}` → `ChatRoom.search` (ใน DO ของห้องเดียว · ตรวจสิทธิ์ทุกครั้ง) · คำค้นไม่อยู่ใน URL/log/D1 · ไม่เจอข้อความที่ลบ การ์ดสาย คอนแทค · ค้นชื่อไฟล์ด้วย (ผู้เยาว์ไม่เห็นชื่อไฟล์จากคนแปลกหน้า = กติกาดาวน์โหลด)
+- ค้นแบบ "มีข้อความนี้อยู่ข้างใน" ด้วย `instr` (ไม่ใช่ LIKE → `%` `_` เป็นตัวอักษรธรรมดา) · กติกาคำค้น/ไฮไลต์ `src/lib/chat-search.ts` · ขั้นต่ำ 2 ตัวอักษร
+- **โควตา**: DO ฟรีอ่านได้ 5 ล้านแถว/วันทั้งระบบ → สแกนครั้งละ ≤ 10,000 ข้อความ (ที่เหลือกด "ค้นข้อความเก่ากว่านี้") · ≤ 30 ครั้ง/นาที/คน · ≤ 500,000 แถว/วัน/ห้อง
+- ไปที่ข้อความไกล = ws `window {around|after}` เปิดเฉพาะช่วงรอบข้อความ (ข้อความใหม่ไม่ต่อท้าย · ปุ่มโหลดถัดไป/ไปล่าสุด) — แตะตัวอย่างตอบกลับใช้ทางเดียวกัน แทนการโหลดย้อน ≤ 10 รอบเดิม
+- หัวห้องเซิร์ฟเวอร์ < 420px: ติดตาม + ค้นหา ย้ายไปเมนู ⋯
+- test: `test/chat-search.test.ts` (มีห้อง 50,000 ข้อความ) · e2e `chat-search`
+
 ## ตัดสินใจแทน (ให้ Kelvin ตรวจย้อนหลัง)
 - branch `claude/nifty-maxwell-qs9pwk-cf` + PR ซ้อนบน PR #1 (base = branch ของ PR #1)
 - API ทั้งหมดอยู่ใน Worker (`src/server/router.ts`) ไม่ใช่ Next route — test ได้ตรงบน workerd · หน้าเว็บ SSR เรียก services ผ่าน `pageCtx()`

@@ -97,6 +97,8 @@ export type ClientMsg =
   | { t: "read" }
   /** to (#msg-reply): seq ต้นฉบับที่กำลังหา → server ส่งช่วงใหญ่ขึ้น (≤ 200) · server เก่าไม่รู้จัก = หน้าละ 50 ตามเดิม */
   | { t: "history"; before?: number | null; to?: number | null }
+  /** #chat-search: ช่วงรอบ seq (around) · ถัดจากที่มี (after) · ไม่ใส่ทั้งคู่ = กลับมาล่าสุด */
+  | { t: "window"; around?: number; after?: number }
   /** #msg-react: emoji = null → เอาออก */
   | { t: "react"; id: string; emoji: string | null }
   | { t: "send"; nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null }
@@ -138,10 +140,27 @@ export interface VoiceState {
   maxVideoTiles: number;
 }
 
+/** #chat-search: ผลค้นหา 1 ข้อความ · text = ช่วงที่ตรงคำ · file = ชื่อไฟล์ที่ตรงคำ */
+export interface SearchHit {
+  id: string;
+  seq: number;
+  author_id: string;
+  created_at: number;
+  text?: string;
+  file?: string;
+}
+/** next = ค้นข้อความเก่ากว่านี้ต่อได้ (null = หมดห้องแล้ว) */
+export interface SearchPage {
+  hits: SearchHit[];
+  next: number | null;
+}
+
 export type ServerMsg =
   | { t: "hello"; room: string; history: Message[]; online: string[] }
   | { t: "pong" }
   | { t: "history"; messages: Message[] }
+  /** #chat-search: append = ต่อท้ายที่มี · latest = ถึงข้อความล่าสุดแล้ว */
+  | { t: "window"; messages: Message[]; append: boolean; latest: boolean }
   | { t: "message"; message: Message }
   | { t: "update"; message: Message }
   /** #msg-reply: ต้นฉบับถูกแก้/ลบ → ตัวอย่างในทุกข้อความที่ตอบกลับมัน */

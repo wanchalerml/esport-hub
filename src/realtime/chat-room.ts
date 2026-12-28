@@ -37,12 +37,15 @@ import {
   type Message,
   type Reactions,
   type ReplyPreview,
+  type SearchHit,
+  type SearchPage,
   type ServerMsg,
   type VoiceState,
   type VoiceTrack,
 } from "./protocol";
 import { withBase } from "@/lib/base-path";
 import { isOneEmoji } from "@/lib/reactions";
+import { cleanQuery, queryVariants, SEARCH_PAGE, snippet } from "@/lib/chat-search";
 import { replyPreview } from "@/lib/reply-preview";
 
 interface ActiveCall {
@@ -167,6 +170,12 @@ export function cleanLocation(l: unknown): GeoPoint {
   const r5 = (n: number) => Math.round(n * 1e5) / 1e5;
   return { lat: r5(lat), lng: r5(lng), acc: Math.min(100_000, Math.max(1, Math.round(Number.isFinite(acc) ? acc : 0))) };
 }
+
+const NOT_LOG = `(call IS NULL OR coalesce(json_extract(call, '$.status'), '') <> 'answered')`;
+/** #chat-search: เพดานโควตาอ่านของ DO (ดู ChatRoom.search) */
+export const SEARCH_SCAN = 10_000;
+export const SEARCH_DAY_ROWS = 500_000;
+const SEARCH_PER_MIN = 30;
 
 export class ChatRoom extends DurableObject<Env> {
   private sql: SqlStorage;
@@ -350,6 +359,8 @@ export class ChatRoom extends DurableObject<Env> {
         }
         case "history":
           return this.send(ws, { t: "history", messages: this.withReactions(this.jumpHistory(msg.before ?? null, msg.to ?? null, !!st.cl), st.userId, await this.reactHidden(st.userId)) });
+        case "window":
+          return this.send(ws, await this.windowOf(st.userId, msg.around, msg.after, !!st.cl));
         case "react":
           await this.react(this.room!, st.userId, msg.id, msg.emoji);
           return;
@@ -484,6 +495,7 @@ export class ChatRoom extends DurableObject<Env> {
     return filterOn ? maskProfanity(text, lists.words).text : text;
   }
 
+  private searches = new Map<string, number[]>();
   private rateLimit(userId: string) {
     const now = Date.now();
     const hits = (this.rate.get(userId) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
@@ -660,7 +672,7 @@ export class ChatRoom extends DurableObject<Env> {
   /** ประวัติข้อความ (ผู้เรียกตรวจสิทธิ์แล้ว) */
   history(before: number | null, limit = HISTORY_PAGE, cl = true): Message[] {
     // #call-history: หน้าเก่า (ไม่บอก cl) ไม่ได้รับการ์ดสายที่คุยจบ — กันขึ้นว่า "สายที่ไม่ได้รับ"/ฟองว่าง
-    const w = cl ? "1" : `(call IS NULL OR coalesce(json_extract(call, '$.status'), '') <> 'answered')`;
+    const w = cl ? "1" : NOT_LOG;
     const rows = before
       ? this.sql.exec<Row>(`SELECT * FROM messages WHERE seq < ? AND ${w} ORDER BY seq DESC LIMIT ?`, before, limit).toArray()
       : this.sql.exec<Row>(`SELECT * FROM messages WHERE ${w} ORDER BY seq DESC LIMIT ?`, limit).toArray();
@@ -683,6 +695,71 @@ export class ChatRoom extends DurableObject<Env> {
       if (bytes > JUMP_BYTES && list.length - i >= HISTORY_PAGE) return list.slice(i);
     }
     return list;
+  }
+
+  // ═════════════════════ ค้นหาในห้อง (#chat-search · issue #207) ═════════════════════
+
+  /** หน้าต่างข้อความรอบ seq ที่ค้นเจอ/ต้นฉบับ — ไม่ต้องโหลดทุกข้อความตั้งแต่ล่าสุดลงไป */
+  private async windowOf(userId: string, around: unknown, after: unknown, cl: boolean): Promise<ServerMsg> {
+    const n = (v: unknown) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null);
+    const [mid, from] = [n(around), n(after)];
+    const next = (seq: number, limit: number) =>
+      this.sql
+        .exec<Row>(`SELECT * FROM messages WHERE seq > ? AND ${cl ? "1" : NOT_LOG} ORDER BY seq LIMIT ?`, seq, limit)
+        .toArray()
+        .map((r) => this.toMessage(r));
+    let list: Message[];
+    if (from !== null) list = next(from, HISTORY_PAGE);
+    else if (mid !== null) list = [...this.history(mid + 1, HISTORY_PAGE / 2, cl), ...next(mid, HISTORY_PAGE / 2)];
+    else list = this.history(null, HISTORY_PAGE, cl);
+    const last = list.at(-1)?.seq ?? from ?? 0;
+    return { t: "window", messages: this.withReactions(list, userId, await this.reactHidden(userId)), append: from !== null, latest: !next(last, 1).length };
+  }
+
+  /**
+   * ค้นข้อความ + ชื่อไฟล์ (ไม่เจอข้อความที่ลบ · การ์ดสาย · คอนแทค) ใหม่ → เก่า
+   * ทุกแถวที่สแกนนับโควตาอ่านฟรีของ DO (5 ล้านแถว/วัน รวมทั้งระบบ) → ต่อครั้ง ≤ SEARCH_SCAN แล้วให้กดค้นต่อ · ต่อห้องต่อวัน ≤ SEARCH_DAY_ROWS
+   */
+  async search(room: string, userId: string, query: string, before: number | null): Promise<SearchPage> {
+    if (this.room !== room) this.ensureRoom(room);
+    await this.authorize(userId);
+    const q = cleanQuery(query);
+    if (!q) throw new Error("search_too_short");
+    const now = Date.now();
+    const recent = (this.searches.get(userId) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= SEARCH_PER_MIN) throw new Error("rate_limited");
+    this.searches.set(userId, [...recent, now]);
+    const day = new Date(now).toISOString().slice(0, 10);
+    const [d, n] = (this.meta("search_day") ?? "").split("|");
+    const used = d === day ? Number(n) || 0 : 0;
+    if (used >= SEARCH_DAY_ROWS) throw new Error("search_limit");
+
+    const top = before ?? (this.sql.exec<{ m: number | null }>("SELECT max(seq) AS m FROM messages").one().m ?? 0) + 1;
+    const from = Math.max(1, top - SEARCH_SCAN);
+    const words = queryVariants(q);
+    const has = (col: string) => `(${words.map((_, i) => `instr(lower(${col}), ?${i + 4}) > 0`).join(" OR ")})`;
+    const cur = this.sql.exec<{ seq: number; id: string; author_id: string; content: string | null; created_at: number; hit: number; file: string | null }>(
+      `SELECT * FROM (
+         SELECT m.seq, m.id, m.author_id, m.content, m.created_at, coalesce(${has("m.content")}, 0) AS hit,
+           CASE WHEN m.attachments <> '[]' THEN (SELECT f.name FROM json_each(m.attachments) j JOIN files f ON f.key = j.value WHERE f.dur IS NULL AND ${has("f.name")} LIMIT 1) END AS file
+         FROM messages m WHERE m.seq < ?1 AND m.seq >= ?2 AND m.deleted_at IS NULL AND m.call IS NULL AND m.contact IS NULL
+       ) WHERE hit OR file IS NOT NULL ORDER BY seq DESC LIMIT ?3`,
+      top,
+      from,
+      SEARCH_PAGE + 1,
+      ...words,
+    );
+    const rows = cur.toArray();
+    this.sql.exec("INSERT INTO meta (key, value) VALUES ('search_day', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", `${day}|${used + cur.rowsRead}`);
+    const hits: SearchHit[] = rows.slice(0, SEARCH_PAGE).map((r) => ({
+      id: r.id,
+      seq: r.seq,
+      author_id: r.author_id,
+      created_at: r.created_at,
+      ...(r.hit && r.content ? { text: snippet(r.content, q) } : {}),
+      ...(r.file ? { file: r.file } : {}),
+    }));
+    return { hits, next: rows.length > SEARCH_PAGE ? hits.at(-1)!.seq : from > 1 ? from : null };
   }
 
   // ═════════════════════ กดอีโมจิ (#msg-react · issue #207) ═════════════════════
