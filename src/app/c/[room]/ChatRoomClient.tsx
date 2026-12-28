@@ -11,7 +11,6 @@ import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
-import { shrinkImage } from "@/lib/image-shrink";
 import { shareCard } from "@/lib/share";
 import { loadQueue, loadRoom, saveQueue, saveRoom } from "@/lib/local-store";
 import { replyPreview } from "@/lib/reply-preview";
@@ -21,6 +20,7 @@ import type { StickerPack } from "@/server/services/stickers";
 import { PhotoThumb } from "@/components/PhotoViewer";
 import { pushLayer } from "@/lib/back-layers";
 import { canReply, ForwardSheet, MsgSheet, useLongPress } from "./MsgSheet";
+import { PhotoGrid, PhotoSheet } from "./PhotoSheet";
 import { ChatSearch, Marked } from "./ChatSearch";
 import { Quote, ReactPill, ReactSheet, ReplyBar, type QuoteRules } from "./ReplyReact";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
@@ -125,6 +125,8 @@ function Linkified({ text, hide, hiddenText, mark = null }: { text: string; hide
   );
 }
 
+const isPhoto = (f: File) => /^image\/(jpeg|png|webp|gif)$/.test(f.type);
+
 export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit }: Props) {
   const [autoTr, setAutoTr] = useState(false);
   useEffect(() => setAutoTr(readRoomAuto(info.room)), [info.room]);
@@ -196,7 +198,6 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     requestAnimationFrame(() => input.current?.focus());
   };
   const longPress = useLongPress((id) => setSelected(id), startReply);
-  const [busy, setBusy] = useState(false);
   const ws = useRef<WebSocket | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
   const lastTyping = useRef(0);
@@ -910,30 +911,14 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     sendWs({ t: "typing", kind: "voice" });
     recordingTimer.current = setInterval(() => sendWs({ t: "typing", kind: "voice" }), TYPING_EVERY_MS);
   }
-  async function attach(file: File) {
-    const re = takeReply();
-    setBusy(true);
-    setStatus(u.uploading);
-    try {
-      const blob = await shrinkImage(file);
-      const res = await fetch(`/chat/api/upload?room=${encodeURIComponent(info.room)}`, {
-        method: "POST",
-        headers: { "Content-Type": blob.type || file.type, "x-csrf-token": csrfToken() },
-        body: blob,
-      });
-      const r = (await res.json()) as { key?: string; error?: string };
-      if (!res.ok || !r.key) {
-        reportClientError({ area: "image", code: r.error ?? "upload_failed", mime: blob.type || file.type, size: blob.size, status: res.status });
-        throw new Error(u.safetyErrors[r.error ?? ""] ?? r.error ?? "upload_failed");
-      }
-      sendWs({ t: "send", nonce: crypto.randomUUID(), attachments: [r.key], ...re });
-      setStatus("");
-    } catch (e) {
-      if (!(e instanceof Error && e.message)) reportClientError({ area: "image", code: "upload_network", mime: file.type, size: file.size });
-      setStatus(`${u.error}: ${e instanceof Error ? e.message : ""}`);
-    }
-    setBusy(false);
-  }
+  /** #photo-multi: เลือก/ถ่าย/วาง/ลากวาง → หน้าดูก่อนส่ง (เปิดอยู่แล้ว = เพิ่มเข้าไป) */
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [photoAdd, setPhotoAdd] = useState<File[]>([]);
+  const addPhotos = (files: File[]) => {
+    if (!files.length || !info.canPost) return;
+    setPhotoAdd(files);
+    setPhotoOpen(true);
+  };
 
   /** ข้อความเสียง (#esport-voice-msg): อัปโหลดผ่านระบบไฟล์ → ส่งเป็นข้อความ · ล้มเหลว = เก็บคลิปไว้ในเครื่องให้กดส่งซ้ำ */
   const [voiceSending, setVoiceSending] = useState(false);
@@ -971,7 +956,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const fileOk = info.files.allowed && !upload;
   const QUICK: Record<ComposerAction, { icon: IconName; label: string; testid: string; disabled?: boolean; onClick: () => void; expanded?: boolean }> = {
     // กล้อง = เมนู ถ่ายรูป / เลือกจากคลัง ตาม #79 (นับตอนเลือกในเมนู)
-    camera: { icon: ATTACH_ICON, label: u.attach, testid: "attach-btn", disabled: busy, expanded: attachMenu, onClick: () => setAttachMenu((x) => !x) },
+    camera: { icon: ATTACH_ICON, label: u.attach, testid: "attach-btn", expanded: attachMenu, onClick: () => setAttachMenu((x) => !x) },
     file: { icon: "paperclip", label: info.files.allowed ? u.attachFile : u.filesDisabledHere, testid: "quick-file", disabled: !fileOk, onClick: () => doAction("file") },
     sticker: { icon: STICKER_ICON, label: u.stickers, testid: "quick-sticker", expanded: picker, onClick: () => doAction("sticker") },
     location: { icon: "map-pin", label: u.shareLocation, testid: "quick-location", onClick: () => doAction("location") },
@@ -980,8 +965,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   /** #84-plus-menu: แถวเมนู + (เฉพาะที่มีจริง · เครื่องไม่รองรับ = ซ่อน) */
   const PLUS_ROWS: PlusRow[] = [
     { key: "file", icon: "file-text", label: u.plusRows.file, disabled: !fileOk },
-    { key: "library", icon: "image-plus", label: u.plusRows.photos, disabled: busy },
-    { key: "camera", icon: ATTACH_ICON, label: u.plusRows.camera, disabled: busy, hidden: !can.camera },
+    { key: "library", icon: "image-plus", label: u.plusRows.photos },
+    { key: "camera", icon: ATTACH_ICON, label: u.plusRows.camera, hidden: !can.camera },
     { key: "audio", icon: "file-audio", label: u.plusRows.audio, disabled: !fileOk },
     { key: "location", icon: "map-pin", label: u.plusRows.location, hidden: !can.location },
     { key: "sticker", icon: STICKER_ICON, label: u.plusRows.sticker },
@@ -1013,9 +998,11 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     }
     setUpload(null);
   }
-  function pickDropped(f: File) {
-    if (/^image\/(jpeg|png|webp|gif)$/.test(f.type)) void attach(f);
-    else if (info.files.allowed) void attachDoc(f);
+  function pickDropped(files: File[]) {
+    const photos = files.filter(isPhoto);
+    if (photos.length) addPhotos(photos);
+    else if (photoOpen || !files[0]) return;
+    else if (info.files.allowed) void attachDoc(files[0]);
     else setStatus(u.filesDisabledHere);
   }
 
@@ -1065,10 +1052,32 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         if (!info.canPost) return;
         e.preventDefault();
         setDragging(false);
-        const f = e.dataTransfer.files?.[0];
-        if (f) pickDropped(f);
+        pickDropped([...(e.dataTransfer.files ?? [])]);
+      }}
+      onPaste={(e) => {
+        // วางรูปจากคลิปบอร์ด · มีข้อความมาด้วย (คัดลอกจาก Word/Excel) = วางเป็นข้อความตามเดิม
+        const photos = [...e.clipboardData.files].filter(isPhoto);
+        if (!info.canPost || !photos.length || e.clipboardData.getData("text/plain")) return;
+        e.preventDefault();
+        addPhotos(photos);
       }}
     >
+      {photoOpen && (
+        <PhotoSheet
+          u={u}
+          room={info.room}
+          add={photoAdd}
+          replyTo={replyTo?.id}
+          onAdded={() => setPhotoAdd([])}
+          onPick={() => fileInput.current?.click()}
+          onSent={() => {
+            setPhotoOpen(false);
+            setReplyTo(null);
+            stick.current = true;
+          }}
+          onClose={() => setPhotoOpen(false)}
+        />
+      )}
       {dragging && (
         <div className="drop-hint" aria-hidden>
           <Icon name="paperclip" size={32} />
@@ -1287,6 +1296,20 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         )}
         {msgs.map((m) => {
           const mine = m.author_id === me;
+          const photos = m.attachments.filter((k) => !k.startsWith("file/"));
+          // #photo-multi: คำบรรยายอยู่ใต้รูป · ข้อความอย่างเดียวอยู่ที่เดิม
+          const caption = m.content && !m.contact && (
+                      <TranslatableText
+                        u={u}
+                        room={info.room}
+                        messageId={m.id}
+                        text={m.content}
+                        mine={mine}
+                        locale={locale}
+                        auto={autoTr}
+                        render={(t) => <Linkified text={t} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} mark={mark} />}
+                      />
+                    );
           return (
             <div
               key={m.id}
@@ -1353,18 +1376,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                   <>
                     {/* #contact-card: การ์ดแทนข้อความสำรอง (content = "👤 …" ให้หน้าเก่า/รายการแชท) */}
                     {m.contact && <ContactCard u={u} room={info.room} id={m.id} />}
-                    {m.content && !m.contact && (
-                      <TranslatableText
-                        u={u}
-                        room={info.room}
-                        messageId={m.id}
-                        text={m.content}
-                        mine={mine}
-                        locale={locale}
-                        auto={autoTr}
-                        render={(t) => <Linkified text={t} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} mark={mark} />}
-                      />
-                    )}
+                    {photos.length === 0 && caption}
                     {m.call && (
                       <div className="call-card">
                         <Icon name={m.call.video ? VIDEO_ICON : "phone-off"} size={22} />
@@ -1403,7 +1415,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                         <FileCard key={f.key} u={u} f={f} mine={mine} hidden={hiddenFiles.has(m.author_id)} authorName={who(m.author_id)} />
                       ),
                     )}
-                    {m.attachments.filter((k) => !k.startsWith("file/")).map((k) => {
+                    <PhotoGrid u={u} keys={photos} render={(k) => {
                       const src = mediaSrc(k, info.capabilityMedia);
                       // วัยรุ่นเห็นรูปจากคนไม่รู้จักแบบเบลอ (แตะเพื่อดู)
                       const blur = info.viewerTeen && !trusted.has(m.author_id) && !revealed.has(k);
@@ -1417,7 +1429,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                           <img className="att" src={src} alt="" loading="lazy" />
                         </PhotoThumb>
                       );
-                    })}
+                    }} />
+                    {photos.length > 0 && caption}
                   </>
                 )}
                 </div>
@@ -1627,12 +1640,13 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
               ref={fileInput}
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
               hidden
               data-testid="image-input"
               onChange={(e) => {
-                const f = e.target.files?.[0];
+                const files = [...(e.target.files ?? [])];
                 e.target.value = "";
-                if (f) void attach(f);
+                addPhotos(files);
               }}
             />
             <input
@@ -1643,9 +1657,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
               hidden
               data-testid="camera-input"
               onChange={(e) => {
-                const f = e.target.files?.[0];
+                const files = [...(e.target.files ?? [])];
                 e.target.value = "";
-                if (f) void attach(f);
+                addPhotos(files);
               }}
             />
             <ComposerBar

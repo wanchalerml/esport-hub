@@ -28,6 +28,7 @@ test("บัญชีเพิ่งสมัคร: ส่งรูป/ไฟ�
   const imgs0 = await p.locator(".msg.mine img.att").count();
   const upImg = p.waitForResponse((r) => r.url().includes("/chat/api/upload"));
   await p.locator('input[type=file][accept^="image/jpeg"]').setInputFiles({ name: "a.png", mimeType: "image/png", buffer: PNG });
+  await p.getByTestId("photo-send").click(); // #photo-multi: หน้าดูก่อนส่ง
   expect((await upImg).status()).toBe(201);
   await expect.poll(() => p.locator(".msg.mine img.att").count(), { timeout: 10_000 }).toBe(imgs0 + 1);
   // ไฟล์

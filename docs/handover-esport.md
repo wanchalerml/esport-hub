@@ -234,6 +234,14 @@
 - หัวห้องเซิร์ฟเวอร์ < 420px: ติดตาม + ค้นหา ย้ายไปเมนู ⋯
 - test: `test/chat-search.test.ts` (มีห้อง 50,000 ข้อความ) · e2e `chat-search`
 
+## ส่งหลายรูป (#photo-multi · issue #207 PR 3 · Chat DEV v3 · 28 ธ.ค. 2569)
+สาขา `claude/photo-multi` ซ้อนบน `claude/chat-search` · ไม่มี migration D1 (ตาราง `uploads` อยู่ใน DO `ChatRoom`)
+- เลือก/ถ่าย/วาง/ลากวาง ≤ 10 รูป → `PhotoSheet.tsx` (เอาออก · เรียง · คำบรรยาย) → อัปโหลดทีละ 2 → ข้อความเดียวผ่าน `POST /api/rooms/:room/messages` (nonce กันซ้ำ) · รูปเดียวก็ผ่านหน้านี้
+- ล้มบางรูป = ยังไม่ส่ง ลองใหม่เฉพาะรูปนั้น · ในฟอง = `PhotoGrid` ≤ 4 ช่อง + "+N" (แตะ = กางครบในฟอง · เมื่อ #196 เข้า ปัดดูต่อกันได้)
+- **EXIF/พิกัด** ตัดที่ server ทุกการอัปโหลด (`src/lib/strip-image.ts` JPEG/PNG/WebP/GIF) + ในเครื่องก่อนส่ง + ตอนส่งต่อรูปเก่า · อ่านโครงสร้างรูปไม่ได้ = 415
+- **ไฟล์กำพร้า**: อัปโหลดแล้วไม่ส่ง → `POST /api/upload/discard` ทันที · ปิดหน้าไปเลย = alarm ของ DO ลบใน 24 ชม. · ลบบัญชีคืนตัวนับ `file_storage` ด้วย (เดิมไม่คืน)
+- test: `test/photo-multi.test.ts` · e2e `photo-multi` · เทสต์รูปเดิม 5 ไฟล์เพิ่มการกดส่งในหน้าดูก่อนส่ง
+
 ## ตัดสินใจแทน (ให้ Kelvin ตรวจย้อนหลัง)
 - branch `claude/nifty-maxwell-qs9pwk-cf` + PR ซ้อนบน PR #1 (base = branch ของ PR #1)
 - API ทั้งหมดอยู่ใน Worker (`src/server/router.ts`) ไม่ใช่ Next route — test ได้ตรงบน workerd · หน้าเว็บ SSR เรียก services ผ่าน `pageCtx()`

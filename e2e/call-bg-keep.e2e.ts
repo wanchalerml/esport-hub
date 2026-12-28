@@ -260,6 +260,7 @@ test("ระหว่างสาย __arenaBack() = background (แอปพั
     );
     const up = prep.page.waitForResponse((r) => r.url().includes("/chat/api/upload"));
     await prep.page.locator('input[type=file][accept^="image/jpeg"]').setInputFiles({ name: "bg.png", mimeType: "image/png", buffer: png });
+    await prep.page.getByTestId("photo-send").click(); // #photo-multi: หน้าดูก่อนส่ง
     expect((await up).status()).toBe(201);
     await expect(prep.page.locator(".msg img.att").first()).toBeVisible({ timeout: 10_000 });
   }

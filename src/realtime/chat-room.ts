@@ -176,6 +176,8 @@ const NOT_LOG = `(call IS NULL OR coalesce(json_extract(call, '$.status'), '') <
 export const SEARCH_SCAN = 10_000;
 export const SEARCH_DAY_ROWS = 500_000;
 const SEARCH_PER_MIN = 30;
+/** #photo-multi: รูปที่อัปโหลดแล้วไม่ได้ส่งเก็บนานแค่ไหน */
+export const UPLOAD_TTL_MS = 24 * 3600_000;
 
 export class ChatRoom extends DurableObject<Env> {
   private sql: SqlStorage;
@@ -217,6 +219,8 @@ export class ChatRoom extends DurableObject<Env> {
       -- รูปแนบสำรองเมื่อยังไม่เปิด R2 (#esport-p1) · key เดียวกับ R2
       -- ห้องเสียงกลุ่ม (channel): ผู้ร่วม + track ที่ส่งขึ้น SFU (#esport-p2)
       CREATE TABLE IF NOT EXISTS voice (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, joined_at INTEGER NOT NULL, tracks TEXT NOT NULL DEFAULT '[]');
+      -- #photo-multi: รูปที่อัปโหลดแล้วยังไม่ถูกส่ง · ส่งแล้ว = ลบแถว · ค้างเกิน UPLOAD_TTL_MS = ลบรูป (gone = 1 กันส่งรูปที่ลบไปแล้ว)
+      CREATE TABLE IF NOT EXISTS uploads (key TEXT PRIMARY KEY, created_at INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL);
     `);
     // ข้อความเสียง (#esport-voice-msg): ความยาว + คลื่นเสียง + ผลถอดความ (cache ต่อคลิป ลบพร้อมคลิป)
@@ -538,6 +542,7 @@ export class ChatRoom extends DurableObject<Env> {
       if (!key.startsWith(prefix)) throw new Error("invalid_attachment");
       const ext = key.split(".").pop() ?? "";
       if (!Object.values(ATTACHMENT_MIME).includes(ext)) throw new Error("invalid_attachment");
+      if (this.sql.exec("SELECT 1 FROM uploads WHERE key = ? AND gone = 1", key).toArray().length) throw new Error("photo_expired");
     }
     if (input.sticker_id && !(await isPublishedSticker(this.env.DB, input.sticker_id))) throw new Error("invalid_sticker");
     const location = input.location == null ? null : cleanLocation(input.location);
@@ -568,6 +573,7 @@ export class ChatRoom extends DurableObject<Env> {
       opts.forwarded ? 1 : null,
       opts.contact ?? null,
     );
+    for (const k of attachments) this.sql.exec("DELETE FROM uploads WHERE key = ?", k); // ส่งแล้ว = ไม่ใช่รูปค้าง
     const m = this.toMessage(this.row(id)!);
     this.broadcast({ t: "message", message: m });
     this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('last_message_at', ?)", String(now));
@@ -588,7 +594,7 @@ export class ChatRoom extends DurableObject<Env> {
         : fileName
           ? `📎 ${fileName.slice(0, 60)}`
           : attachments.length
-            ? "📷"
+            ? `📷${attachments.length > 1 ? ` ${attachments.length}` : ""}`
             : input.sticker_id
               ? "🙂"
               : "";
@@ -920,6 +926,45 @@ export class ChatRoom extends DurableObject<Env> {
       data.byteLength,
       Date.now(),
     );
+    await this.trackUpload(room, key);
+  }
+
+  // ───────── รูปที่อัปโหลดแล้วไม่ได้ส่ง (#photo-multi) ─────────
+
+  /** จดว่ารูปนี้ยังไม่ถูกส่ง (รูปใน R2 = router เรียกเอง) */
+  async trackUpload(room: string, key: string): Promise<void> {
+    this.ensureRoom(room);
+    this.sql.exec("INSERT OR IGNORE INTO uploads (key, created_at) VALUES (?, ?)", key, Date.now());
+    await this.armAlarm();
+  }
+
+  /** ผู้ส่งยกเลิก/เอารูปออก: ลบเฉพาะรูปของตัวเองที่ยังไม่ถูกส่ง */
+  async dropUploads(room: string, userId: string, keys: string[]): Promise<number> {
+    if (this.room !== room) return 0;
+    return this.removeUploads(keys.filter((k) => k.split("/")[3] === userId && this.sql.exec("SELECT 1 FROM uploads WHERE key = ? AND gone = 0", k).toArray().length > 0));
+  }
+
+  /** ปิดหน้ากลางทาง: รูปค้างเกิน 24 ชม. = ลบ (เรียกจาก alarm) */
+  private async sweepUploads() {
+    const now = Date.now();
+    this.sql.exec("DELETE FROM uploads WHERE gone = 1 AND created_at <= ?", now - UPLOAD_TTL_MS * 7);
+    await this.removeUploads(this.sql.exec<{ key: string }>("SELECT key FROM uploads WHERE gone = 0 AND created_at <= ? LIMIT 200", now - UPLOAD_TTL_MS).toArray().map((r) => r.key));
+  }
+
+  private async removeUploads(keys: string[]): Promise<number> {
+    if (!keys.length) return 0;
+    if (this.env.MEDIA) await this.env.MEDIA.delete(keys);
+    let bytes = 0;
+    for (const k of keys) {
+      bytes += this.sql.exec<{ size: number }>("SELECT size FROM blobs WHERE key = ?", k).toArray()[0]?.size ?? 0;
+      this.sql.exec("DELETE FROM blobs WHERE key = ?", k);
+      this.sql.exec("UPDATE uploads SET gone = 1 WHERE key = ?", k);
+    }
+    await this.env.DB.batch([
+      this.env.DB.prepare("DELETE FROM media_tokens WHERE r2_key IN (SELECT value FROM json_each(?))").bind(JSON.stringify(keys)),
+      this.env.DB.prepare("UPDATE file_storage SET bytes = max(0, bytes - ?) WHERE id = 1").bind(bytes),
+    ]);
+    return keys.length;
   }
 
   // ───────── ส่งต่อ (#msg-forward) — services/forward เป็นผู้เรียก ─────────
@@ -983,6 +1028,7 @@ export class ChatRoom extends DurableObject<Env> {
     for (const k of keys) {
       if (k.split("/")[3] !== userId) continue;
       if (this.sql.exec("SELECT 1 FROM messages WHERE attachments LIKE ?", `%${k}%`).toArray().length) continue;
+      this.sql.exec("DELETE FROM uploads WHERE key = ?", k);
       const b = this.sql.exec<{ size: number }>("SELECT size FROM blobs WHERE key = ?", k).toArray()[0];
       if (b) {
         this.sql.exec("DELETE FROM blobs WHERE key = ?", k);
@@ -1222,7 +1268,11 @@ export class ChatRoom extends DurableObject<Env> {
     this.sql.exec("DELETE FROM react_push WHERE message_id IN (SELECT id FROM messages WHERE author_id = ?)", userId);
     this.sql.exec("DELETE FROM messages WHERE author_id = ?", userId);
     await this.dropFiles(this.sql.exec<{ key: string }>("SELECT key FROM files WHERE author = ? AND gone = 0", userId).toArray().map((f) => f.key));
-    this.sql.exec("DELETE FROM blobs WHERE key LIKE ?", `att/%/%/${userId}/%`);
+    const mine = `att/%/%/${userId}/%`;
+    const photos = this.sql.exec<{ n: number | null }>("SELECT sum(size) AS n FROM blobs WHERE key LIKE ?", mine).one().n ?? 0;
+    this.sql.exec("DELETE FROM blobs WHERE key LIKE ?", mine);
+    if (photos) await this.env.DB.prepare("UPDATE file_storage SET bytes = max(0, bytes - ?) WHERE id = 1").bind(photos).run(); // คืนพื้นที่ (เดิมไม่คืน)
+    this.sql.exec("DELETE FROM uploads WHERE key LIKE ?", mine);
     await this.clearPreviewIf((p) => p.author === userId);
     await this.disconnect(userId);
     return n;
@@ -1984,7 +2034,8 @@ export class ChatRoom extends DurableObject<Env> {
     const push = this.sql.exec<{ t: number | null }>(`SELECT min(CASE kind WHEN 'call' THEN created_at - ${PUSH_DELAY_MS} ELSE created_at END) AS t FROM push_outbox`).toArray()[0]?.t;
     const graceAt = Math.min(Infinity, ...Object.values(this.graces()));
     const react = this.sql.exec<{ t: number | null }>("SELECT min(notify_at) AS t FROM reactions WHERE notify_at IS NOT NULL").toArray()[0]?.t;
-    const times = [due || Infinity, push ? push + PUSH_DELAY_MS : Infinity, graceAt, react || Infinity];
+    const up = this.sql.exec<{ t: number | null }>("SELECT min(created_at) AS t FROM uploads WHERE gone = 0").toArray()[0]?.t;
+    const times = [due || Infinity, push ? push + PUSH_DELAY_MS : Infinity, graceAt, react || Infinity, up ? up + UPLOAD_TTL_MS : Infinity];
     const next = Math.min(...times);
     if (next === Infinity) return;
     const cur = await this.ctx.storage.getAlarm();
@@ -2001,6 +2052,7 @@ export class ChatRoom extends DurableObject<Env> {
     }
     const hadPush = (this.sql.exec<{ n: number }>("SELECT (SELECT count(*) FROM push_outbox) + (SELECT count(*) FROM reactions WHERE notify_at IS NOT NULL) AS n").toArray()[0]?.n ?? 0) > 0;
     await this.sendReactPushes(await this.sendPushes());
+    await this.sweepUploads();
     const due = Number(this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'flush_due'").toArray()[0]?.value ?? 0);
     // alarm นี้ตั้งไว้เพื่อ flush (ไม่มี push ค้าง และไม่ได้ตื่นมาเพราะหมดเวลารอต่อกลับ) หรือถึงเวลา flush แล้ว
     if (due && ((!hadPush && !graceFired) || due <= Date.now() + 100)) {
