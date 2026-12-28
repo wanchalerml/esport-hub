@@ -214,6 +214,24 @@ describe("#chat-search-cap: โควตารวมทั้งระบบ + �
     expect(read).toBeLessThanOrEqual(300 * SEARCH_ROW_MAX);
   });
 
+  it("แนบไฟล์เต็มทุกข้อความ + โควตาเหลือน้อย: หยุดก่อนช่วงที่อาจเกิน อ่านไม่เกินที่จอง · ที่เหลือค้นต่อได้", async () => {
+    const { a, b, room } = await setup();
+    await runInDurableObject(stubOf(room), (_i, st) => {
+      for (let i = 0; i < 10; i++) st.storage.sql.exec("INSERT INTO files (key, author, name, ext, size, chunks, created_at, expires_at) VALUES (?, ?, 'other.pdf', 'pdf', 1, 1, 1, 1)", `k${i}`, a);
+      st.storage.sql.exec("DELETE FROM messages");
+      st.storage.sql.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT INTO messages (seq, id, author_id, content, attachments, created_at) SELECT i, 'f' || i, ?, NULL, ?, 1 FROM n", a, JSON.stringify(Array.from({ length: 10 }, (_, k) => `k${k}`)));
+    });
+    // พอสำหรับ 1 ช่วง (250 ข้อความ) เท่านั้น ห้องมี 4 ช่วง
+    const left = 250 * SEARCH_ROW_MAX;
+    await setUsed(b, SEARCH_USER_ROWS - left);
+    const r = await search(b, room, "ไม่มีคำนี้");
+    const read = await readIn(room);
+    expect(r.e).toBeNull();
+    expect(read).toBeGreaterThan(250);
+    expect(read).toBeLessThanOrEqual(left);
+    expect(r.next).toBe(751);
+  });
+
   it("หลายห้องหลายคนพร้อมกันตอนใกล้เต็ม: อ่านจริงรวมไม่เกินเพดาน · ที่เหลือ = search_limit · ส่งข้อความ/โหลดห้องได้ตามปกติ", async () => {
     const left = 40_000;
     const rooms = await Promise.all(Array.from({ length: 12 }, async () => {

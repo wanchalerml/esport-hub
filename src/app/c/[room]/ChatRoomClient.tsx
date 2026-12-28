@@ -45,8 +45,10 @@ import { ATTACH_ICON, PHONE_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-st
 import { errorCode, reportClientError } from "@/lib/client-errors";
 import { useRouter } from "next/navigation";
 import { anchorKey } from "@/lib/room-from";
+import { stickAfter, type ScrollAt } from "@/lib/chat-stick";
 
 const PAGE = 50;
+const scrollAt = (el: HTMLElement): ScrollAt => ({ top: el.scrollTop, full: el.scrollHeight, view: el.clientHeight });
 /** ต้นฉบับ/ผลค้นหาอยู่ใกล้กว่านี้ = โหลดต่อเนื่องจากที่มี · ไกลกว่า = เปิดเฉพาะช่วงรอบ ๆ (#chat-search) */
 const JUMP_NEAR = 180;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
@@ -203,7 +205,14 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const list = useRef<HTMLDivElement | null>(null);
   const lastTyping = useRef(0);
   const lastRead = useRef(0);
+  // #chat-bottom-stick: ยังอยู่ท้ายแชทไหม (กติกาใน lib/chat-stick) · lastAt = ตำแหน่งล่าสุดที่รู้ → แยกผู้ใช้เลื่อนออกจากรูปขยาย
   const stick = useRef(true);
+  const lastAt = useRef<ScrollAt>({ top: 0, full: 0, view: 0 });
+  const toEnd = useCallback(() => {
+    if (!list.current) return;
+    list.current.scrollTop = list.current.scrollHeight;
+    lastAt.current = scrollAt(list.current);
+  }, []);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const docInput = useRef<HTMLInputElement | null>(null);
   const audioInput = useRef<HTMLInputElement | null>(null);
@@ -635,18 +644,18 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   // ข้อความใหม่ + อยู่ท้ายแชท = เลื่อนลงก่อนวาดจอ (useLayoutEffect) — เดิม useEffect วาดข้อความใหม่ที่ตำแหน่งเก่า 1 เฟรมแล้วค่อยกระโดด
   // (ผู้ใช้เห็นกระตุก · ถ้าเลื่อนขึ้นในเฟรมนั้นจะโดนดึงกลับลงล่าง — ต้นเหตุ composer-plus flaky: ปุ่มเปิดแผนที่ "ถูกบัง")
   useLayoutEffect(() => {
-    if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [msgs]);
+    if (stick.current) toEnd();
+  }, [msgs, toEnd]);
   // #msg-reply: ช่องข้อความเตี้ยลง (แถบตอบกลับ/อัปโหลด/คีย์บอร์ด) → อยู่ท้ายแชท = ยังเห็นข้อความล่าสุด
   useEffect(() => {
     const el = list.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => {
-      if (stick.current) el.scrollTop = el.scrollHeight;
+      if (stick.current) toEnd();
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [toEnd]);
   // #name-tap-dm: กลับจาก DM → เลื่อนไปตำแหน่งเดิม (ข้อความที่แตะชื่อ อยู่ระยะเดิมจากขอบบน) · ไม่เจอในที่โหลดมา = ล่างสุดตามปกติ
   useEffect(() => {
     if (!msgs.length || !list.current) return;
@@ -739,11 +748,11 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     const el = list.current;
     if (!el) return;
     const onLoad = (e: Event) => {
-      if (stick.current && e.target instanceof HTMLImageElement) el.scrollTop = el.scrollHeight;
+      if (stick.current && e.target instanceof HTMLImageElement) toEnd();
     };
     el.addEventListener("load", onLoad, true);
     return () => el.removeEventListener("load", onLoad, true);
-  }, []);
+  }, [toEnd]);
 
   // คีย์บอร์ดมือถือ (iOS ไม่ย่อ dvh): ใช้ความสูง visualViewport จริง ช่องพิมพ์ไม่ถูกบัง
   useEffect(() => {
@@ -752,7 +761,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     const root = document.documentElement;
     const fit = () => {
       root.style.setProperty("--vvh", `${Math.round(vv.height)}px`);
-      if (stick.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+      if (stick.current) toEnd();
     };
     fit();
     vv.addEventListener("resize", fit);
@@ -760,7 +769,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       vv.removeEventListener("resize", fit);
       root.style.removeProperty("--vvh");
     };
-  }, []);
+  }, [toEnd]);
 
   const input = useRef<HTMLTextAreaElement | null>(null);
 
@@ -1285,8 +1294,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         className="msgs"
         ref={list}
         onScroll={(e) => {
-          const el = e.currentTarget;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          const now = scrollAt(e.currentTarget);
+          stick.current = stickAfter(stick.current, lastAt.current, now);
+          lastAt.current = now;
         }}
       >
         {more && msgs.length > 0 && (
