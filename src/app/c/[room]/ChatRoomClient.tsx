@@ -75,8 +75,8 @@ interface Props {
 }
 
 /** "10 นาทีที่แล้ว" ตามภาษา UI (Intl ไม่ต้อง hardcode ข้อความ) */
-function relTime(at: number, locale: string, style: "long" | "narrow" = "long"): string {
-  const diff = Math.round((at - Date.now()) / 1000);
+function relTime(at: number, now: number, locale: string, style: "long" | "narrow" = "long"): string {
+  const diff = Math.round((at - now) / 1000);
   const f = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style });
   const abs = Math.abs(diff);
   if (abs < 60) return f.format(Math.min(-1, Math.round(diff / 60)), "minute");
@@ -301,20 +301,23 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const peerOn = !!peer && online.includes(peer.id);
   const [peerSeen, setPeerSeen] = useState<number | null>(peer?.lastSeen ?? null);
   const wasOn = useRef(false);
-  const [, setClock] = useState(0);
+  // นาฬิกาเริ่มหลัง mount: render แรก (server + hydrate) ไม่มี "เห็นล่าสุด" → ข้อความไม่ต่างกันข้ามขอบนาที (React #418)
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (wasOn.current && !peerOn) setPeerSeen(Date.now());
     wasOn.current = peerOn;
   }, [peerOn]);
   useEffect(() => {
-    const t = setInterval(() => setClock((x) => x + 1), 60_000);
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, []);
-  const peerStatus = peerOn ? u.onlineNow : peerSeen ? u.lastSeenAgo.replace("{t}", relTime(peerSeen, locale)) : null;
+  const seenAt = peerSeen && now !== null ? peerSeen : null;
+  const peerStatus = peerOn ? u.onlineNow : seenAt ? u.lastSeenAgo.replace("{t}", relTime(seenAt, now!, locale)) : null;
   // #chat-room-fit: สถานะสั้น (เวลาแบบย่อ ไม่มีคำนำหน้า) ใช้เมื่อบรรทัดสถานะวางไม่พอ · ข้อความเต็มอยู่ใน title
   // ขั้น 1 = คำนำหน้า + เวลาแบบย่อ · ขั้น 2 = เวลาแบบย่ออย่างเดียว
-  const peerStatusMid = peerOn ? u.onlineNow : peerSeen ? u.lastSeenAgo.replace("{t}", relTime(peerSeen, locale, "narrow")) : null;
-  const peerStatusShort = peerOn ? u.onlineNow : peerSeen ? relTime(peerSeen, locale, "narrow") : null;
+  const peerStatusMid = peerOn ? u.onlineNow : seenAt ? u.lastSeenAgo.replace("{t}", relTime(seenAt, now!, locale, "narrow")) : null;
+  const peerStatusShort = peerOn ? u.onlineNow : seenAt ? relTime(seenAt, now!, locale, "narrow") : null;
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const [hdrFit, setHdrFit] = useState<{ video: boolean; shortStatus: 0 | 1 | 2; tight: boolean }>({ video: true, shortStatus: 0, tight: false });
   const tightAt = useRef(0);

@@ -165,3 +165,18 @@ test("หน้าโปรไฟล์เพื่อน: ปุ่มแชร
   expect(me.errors).toEqual([]);
   await me.ctx.close();
 });
+
+test("หัวห้อง 'เห็นล่าสุด': นาฬิกาเครื่องต่างจาก server ไม่ทำให้ hydration พัง (React #418) · ขึ้นเวลาตามเครื่องหลังโหลด", async () => {
+  const { ccView } = data();
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 360, height: 760 }, storageState: `${STATE}/cc3.json` });
+  await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.clock.install({ time: Date.now() + 10 * 60_000 }); // เครื่องเร็วกว่า server 10 นาที (ข้ามขอบนาทีแน่นอน)
+  await page.goto(`${BASE}${path(ccView)}`);
+  await page.waitForSelector(".composer textarea");
+  await expect(page.locator("header")).toContainText("นาที");
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
