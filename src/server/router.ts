@@ -2,6 +2,7 @@
  * API ทั้งหมด (/api/*) — รันใน Worker ก่อนส่งต่อให้ Next.js
  * ทุก endpoint เรียก services/* (ซึ่งตรวจสิทธิ์ผ่าน authz) เท่านั้น ห้าม query D1 ตรงในไฟล์นี้
  */
+import { stripImage } from "@/lib/strip-image";
 import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireRoom, requireUser, roomAccess, type ServerRole } from "./authz";
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
 import { SSO_COOKIE, clearSsoCookie, consumeSsoState, finishSso, shellOrigin, ssoEnabled, ssoStateCookie, startSso } from "./auth/sso";
@@ -115,7 +116,7 @@ const DO_ERRORS: Record<string, number> = {
   room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429, announcements_only: 403,
   timed_out: 403, blocked_link: 422,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
-  too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, search_too_short: 422, search_limit: 429, search_unavailable: 503, message_deleted: 422, room_mismatch: 422,
+  too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, photo_expired: 422, search_too_short: 422, search_limit: 429, search_unavailable: 503, message_deleted: 422, room_mismatch: 422,
   not_voice_owner: 403, transcript_missing: 409, invalid_text: 422,
 };
 async function viaDo<T>(p: Promise<T>): Promise<T> {
@@ -729,26 +730,39 @@ on("POST", "/api/upload", async (st, req, _p, env) => {
   const a = await requireRoom(st.ctx, new URL(req.url).searchParams.get("room") ?? "");
   if (!a.canPost) throw forbidden("blocked");
   const type = (req.headers.get("Content-Type") ?? "").split(";")[0].trim();
-  const ext = ATTACHMENT_MIME[type];
-  if (!ext) throw new AppError("unsupported_type", 415);
+  if (!ATTACHMENT_MIME[type]) throw new AppError("unsupported_type", 415);
   // ไม่มี R2 → เก็บใน Durable Object ของห้อง (≤ 1 MB) ให้ทดสอบได้ก่อน Kelvin ตัดสินเรื่อง R2
   const max = env.MEDIA ? MAX_UPLOAD_BYTES : MAX_FALLBACK_BYTES;
   const len = Number(req.headers.get("Content-Length") ?? "0");
   if (len > max) throw new AppError("file_too_large", 413);
-  const buf = await req.arrayBuffer();
-  if (buf.byteLength === 0 || buf.byteLength > max) throw new AppError("file_too_large", 413);
-  const key = `att/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${ext}`;
-  if (env.MEDIA) await env.MEDIA.put(key, buf, { httpMetadata: { contentType: type } });
-  else {
+  const raw = await req.arrayBuffer();
+  if (raw.byteLength === 0 || raw.byteLength > max) throw new AppError("file_too_large", 413);
+  // #photo-multi: ตัด EXIF/พิกัดที่ server ทุกครั้ง (ไม่เชื่อว่าเครื่องตัดมาแล้ว) · ชนิด = ตามเนื้อไฟล์จริง
+  const clean = stripImage(new Uint8Array(raw));
+  if (!clean) throw new AppError("unsupported_type", 415);
+  const buf = clean.data.slice().buffer;
+  const key = `att/${a.kind}/${a.id}/${uid}/${crypto.randomUUID()}.${ATTACHMENT_MIME[clean.type]}`;
+  if (env.MEDIA) {
+    await env.MEDIA.put(key, buf, { httpMetadata: { contentType: clean.type } });
+    await viaDo(stub(env, a.room).trackUpload(a.room, key));
+  } else {
     // รูปใน DO นับรวมพื้นที่ไฟล์ด้วย (#arena-wa-mode ข้อ 3) · เต็ม = ปฏิเสธ ไม่มีทางเกินฟรี
     if (!(await Files.storageHasRoom(st.ctx, buf.byteLength))) throw new AppError("storage_full", 507);
-    await viaDo(stub(env, a.room).putBlob(a.room, key, type, buf));
+    await viaDo(stub(env, a.room).putBlob(a.room, key, clean.type, buf));
     await Files.countStorage(st.ctx, buf.byteLength);
   }
   // URL สุ่ม (UUID v4 = 122 บิต) สำหรับโหมด cache ได้ (CSAM Scanning Tool) — เก็บไว้ทุกครั้งเพื่อสลับโหมดได้ทันที
   const token = key.split("/").pop()!.split(".")[0];
   await registerMediaToken(st.ctx, token, key, a.room, uid);
   return json({ key, url: withBase(`/api/media/${key}`), storage: env.MEDIA ? "r2" : "fallback" }, 201);
+});
+// #photo-multi: ยกเลิก/เอารูปออกก่อนส่ง → ลบรูปที่อัปโหลดไว้ (ของตัวเอง + ยังไม่ถูกส่งเท่านั้น)
+on("POST", "/api/upload/discard", async (st, req, _p, env) => {
+  const uid = await requireActive(st.ctx);
+  const b = await body<{ room?: unknown; keys?: unknown }>(req);
+  const a = await requireRoom(st.ctx, String(b.room ?? ""));
+  const keys = (Array.isArray(b.keys) ? b.keys : []).filter((k): k is string => typeof k === "string").slice(0, 20);
+  return json({ dropped: await viaDo(stub(env, a.room).dropUploads(a.room, uid, keys)) });
 });
 // #esport-files: แนบไฟล์ทั่วไป — body = เนื้อไฟล์ · ?room=&name= · ตรวจชนิดจริง/ขนาด/ต่อวัน/ห้องปิดไฟล์ (ไม่ผูกอายุบัญชี · #no-24h-limit)
 on("POST", "/api/files", async (st, req, _p, env) => {

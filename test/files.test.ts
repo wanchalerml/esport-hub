@@ -7,7 +7,7 @@ import { fileLimits, mayReceiveFile, storageCapBytes } from "../src/server/servi
 import { startDm } from "../src/server/services/dm";
 import { exportMyData } from "../src/server/services/privacy";
 import * as S from "../src/server/services/servers";
-import { birthForAge, ctxOf, mkUser } from "./helpers";
+import { birthForAge, ctxOf, mkUser, PNG_1PX } from "./helpers";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const ORIGIN = "https://example.com";
@@ -195,7 +195,7 @@ describe("กติกาผู้เยาว์ / เพดาน / ปิด�
     expect(storageCapBytes(env)).toBeLessThanOrEqual(4.5 * 1024 ** 3);
     expect(storageCapBytes({ ...env, FILE_STORAGE_CAP_GB: "99" })).toBe(4.5 * 1024 ** 3);
     const { a, room } = await dmPair();
-    const img = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const img = PNG_1PX;
     const putImg = async () =>
       SELF.fetch(`${ORIGIN}/api/upload?room=${encodeURIComponent(room)}`, { method: "POST", headers: { ...(await headers(a)), "Content-Type": "image/png" }, body: img });
     const used = async () => (await env.DB.prepare("SELECT bytes FROM file_storage WHERE id = 1").first<{ bytes: number }>())!.bytes;

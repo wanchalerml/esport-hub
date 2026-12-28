@@ -5,6 +5,7 @@
  * - นับพื้นที่/เพดานต่อวันเหมือนอัปโหลดเอง · ล้มกลางทาง = ลบสำเนา + คืนตัวนับ · nonce เดิม = ไม่ส่งซ้ำ
  * - ไม่มีข้อมูลว่าใครส่งเดิม/มาจากห้องไหนในข้อความปลายทาง (มีแค่ป้าย forwarded)
  */
+import { stripImage } from "@/lib/strip-image";
 import { requireActive, requireRoom } from "../authz";
 import type { Ctx } from "../ctx";
 import { run } from "../db";
@@ -88,6 +89,8 @@ async function forwardOne(ctx: Ctx, uid: string, src: ForwardSource, t: ForwardT
   try {
     const lim = Files.fileLimits(ctx.env);
     for (const it of src.items) {
+      // #photo-multi: รูปเก่าที่ส่งก่อนมีตัวตัด EXIF → ตัดตอนคัดลอก
+      if (it.kind === "att") it.data = stripImage(new Uint8Array(it.data))?.data.slice().buffer ?? it.data;
       const size = it.data.byteLength;
       if (!(await Files.storageHasRoom(ctx, size))) throw new AppError("storage_full", 507);
       const uuid = crypto.randomUUID();

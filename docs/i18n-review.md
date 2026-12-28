@@ -148,3 +148,6 @@
 
 ## #chat-search (issue #207 PR 2) — คีย์ใหม่ (zh-Hans / ko / lo / vi = machine draft)
 `u.roomSearch.*` (แถบค้นหาในห้อง) — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `count` ({i} จาก {n}) และ `limit`
+
+## #photo-multi (issue #207 PR 3) — คีย์ใหม่ (zh-Hans / ko / lo / vi = machine draft)
+`u.photoSend.*` · `u.safetyErrors.unsupported_type` · `u.safetyErrors.photo_expired` — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `failedSome` และ `pos`

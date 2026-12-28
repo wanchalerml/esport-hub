@@ -5,7 +5,7 @@ import { createSession } from "../src/server/auth/session";
 import { unreadRooms } from "../src/server/services/rooms";
 import * as S from "../src/server/services/servers";
 import type { ServerMsg } from "../src/realtime/protocol";
-import { ctxOf, mkUser } from "./helpers";
+import { ctxOf, mkUser, PNG_1PX } from "./helpers";
 
 const ORIGIN = "https://example.com";
 
@@ -178,7 +178,7 @@ describe("รูปแนบ (R2) / สติกเกอร์", () => {
     const up = await SELF.fetch(`${ORIGIN}/api/upload?room=${encodeURIComponent(room)}`, {
       method: "POST",
       headers: { ...(await auth(member)), "Content-Type": "image/png" },
-      body: new Uint8Array([137, 80, 78, 71, 1, 2, 3]),
+      body: PNG_1PX,
     });
     expect(up.status).toBe(201);
     const { key, url } = (await up.json()) as { key: string; url: string };

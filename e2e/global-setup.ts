@@ -319,7 +319,7 @@ export default async function setup() {
   const fwSrc = `dm:${(await api(fw2, "/chat/api/dms", { user_id: fwMe })).id}`;
   const fwDst = `dm:${(await api(fw3, "/chat/api/dms", { user_id: fwMe })).id}`;
   for (const [x, n] of [[fw1, "fw1"], [fw2, "fw2"], [fw3, "fw3"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  // #msg-reply (rr) · #chat-search (cs): คู่ของตัวเองต่อไฟล์เทสต์ (รันขนานกันใน CI ไม่ชนกัน)
+  // #msg-reply (rr) · #chat-search (cs) · #photo-multi (pm): คู่ของตัวเองต่อไฟล์เทสต์ (รันขนานกันใน CI ไม่ชนกัน)
   const pair = async (n: string, first: string, second: string) => {
     const x = await signup(b, `e2e_${n}1`, first);
     const y = await signup(b, `e2e_${n}2`, second);
@@ -333,6 +333,7 @@ export default async function setup() {
   const rrDm = await pair("rr", "Reply Nok", "Maximiliano Fernández");
   const csDm = await pair("cs", "Search Nok", "Maximiliano Fernández");
   const rcDm = await pair("rc", "Ring Nok", "Maximiliano Fernández"); // จอโทรใน responsive-chat (แยกจาก call-speaker ที่โทรพร้อมกัน)
+  const pmDm = await pair("pm", "Photo Nok", "Maximiliano Fernández");
   // #contact-card: cc1 เป็นเพื่อนกับ cc2 และ cc3 (cc2 กับ cc3 ไม่รู้จักกัน) · ห้อง cc1–cc3 (ส่งการ์ด) และ cc1–cc2 (ส่งต่อการ์ด)
   const cc1 = await signup(b, "e2e_cc1", "CC Sharer");
   const cc2 = await signup(b, "e2e_cc2", "CC Friend");
@@ -361,6 +362,6 @@ export default async function setup() {
   const fitSrv = await api(fit1, "/chat/api/servers", { name: "Weekend Tournament Squad", country_zone: "th", is_discoverable: false });
   const fitChannel = `channel:${(await api(fit1, `/chat/api/servers/${fitSrv.id}/channels`, null, "GET"))[0].id}`;
   for (const [x, n] of [[fit1, "fit1"], [fit2, "fit2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, rrDm, csDm, rcDm, ccView, ccFriend, ccFriendId, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, rrDm, csDm, rcDm, pmDm, ccView, ccFriend, ccFriendId, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }
