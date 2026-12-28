@@ -21,6 +21,7 @@ import type { StickerPack } from "@/server/services/stickers";
 import { PhotoThumb } from "@/components/PhotoViewer";
 import { pushLayer } from "@/lib/back-layers";
 import { canReply, ForwardSheet, MsgSheet, useLongPress } from "./MsgSheet";
+import { ChatSearch, Marked } from "./ChatSearch";
 import { Quote, ReactPill, ReactSheet, ReplyBar, type QuoteRules } from "./ReplyReact";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { StickerImg } from "./Stickers";
@@ -48,8 +49,8 @@ import { stickAfter, type ScrollAt } from "@/lib/chat-stick";
 
 const PAGE = 50;
 const scrollAt = (el: HTMLElement): ScrollAt => ({ top: el.scrollTop, full: el.scrollHeight, view: el.clientHeight });
-/** #msg-reply: แตะตัวอย่าง → โหลดประวัติหาต้นฉบับได้ไม่เกินกี่รอบ (รอบละ ≤ 200 ข้อความ) */
-const JUMP_ROUNDS = 10;
+/** ต้นฉบับ/ผลค้นหาอยู่ใกล้กว่านี้ = โหลดต่อเนื่องจากที่มี · ไกลกว่า = เปิดเฉพาะช่วงรอบ ๆ (#chat-search) */
+const JUMP_NEAR = 180;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
 const READ_EVERY_MS = 5000;
 const PING_EVERY_MS = 25_000;
@@ -95,7 +96,7 @@ const LINK_RE = /(https?:\/\/[^\s<>"']+)/g;
 const mediaSrc = (key: string, capability: boolean) => (capability ? `/chat/m/${key.split("/").pop()}` : `/chat/api/media/${key}`);
 
 /** ข้อความ + ลิงก์ (ผ่านหน้าเตือน /out) · วัยรุ่น: ลิงก์จากคนนอก trusted ถูกซ่อน */
-function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hiddenText: string }) {
+function Linkified({ text, hide, hiddenText, mark = null }: { text: string; hide: boolean; hiddenText: string; mark?: string | null }) {
   const parts = text.split(LINK_RE);
   // #arena-share-target: การ์ดตัวอย่างสำหรับลิงก์แรกที่มาจากเว็บในเครือ (SHARE_SITES) เท่านั้น
   const first = parts.find((p, i) => i % 2 === 1 && shareCard(p));
@@ -110,7 +111,7 @@ function Linkified({ text, hide, hiddenText }: { text: string; hide: boolean; hi
             <a key={i} href={`/chat/out?url=${encodeURIComponent(p)}`} rel="noopener noreferrer nofollow">{p}</a>
           )
         ) : (
-          <span key={i}>{p}</span>
+          <span key={i}><Marked text={p} q={mark} /></span>
         ),
       )}
       {!hide && card && (
@@ -178,7 +179,17 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   // #msg-reply: กำลังตอบกลับข้อความไหน (แถบเหนือช่องพิมพ์) · whoFor = แผ่น "ใครกดอีโมจิ" (#msg-react)
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [whoFor, setWhoFor] = useState<string | null>(null);
-  const jump = useRef<{ id: string; seq: number; rounds: number; before: number } | null>(null);
+  const jump = useRef<{ id: string; seq: number; step: "near" | "around"; answered: boolean } | null>(null);
+  // #chat-search: แถบค้นหา + คำที่ไฮไลต์ · windowed = กำลังดูช่วงเก่าที่ไม่ต่อกับข้อความล่าสุด (ข้อความใหม่ไม่ต่อท้าย · ไม่เก็บลงเครื่อง)
+  const [searching, setSearching] = useState(false);
+  const [mark, setMark] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<string | null>(null);
+  const [windowed, setWindowedState] = useState(false);
+  const windowedRef = useRef(false);
+  const setWindowed = (v: boolean) => {
+    windowedRef.current = v;
+    setWindowedState(v);
+  };
   const [flash, setFlash] = useState<string | null>(null);
   const replyTurn = useRef(0); // เริ่มตอบครั้งที่เท่าไร (อัปโหลดล้ม = คืนแถบเฉพาะเมื่อยังไม่ได้เริ่มตอบข้อความอื่น)
   const startReply = (id: string) => {
@@ -348,6 +359,11 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const [hdrFit, setHdrFit] = useState<{ video: boolean; shortStatus: 0 | 1 | 2; tight: boolean }>({ video: true, shortStatus: 0, tight: false });
   const tightAt = useRef(0);
   const hasMenu = oneToOne && !!peer;
+  const toggleFollow = async () => {
+    const next = !pinned;
+    setPinned(next);
+    await fetch("/chat/api/follows", { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ room: info.room, follow: next }) });
+  };
   /**
    * #chat-room-fit: หัวห้องจอแคบ — ชื่อมาก่อน · สถานะไม่พอ = แบบสั้น · ชื่อยังไม่พอ = ปุ่มวิดีโอเข้าเมนู …
    * วัดจากฟอนต์จริง (ขนาดตัวหนังสือของแอป/ภาษา) · คิดจากความกว้างเมื่อมีปุ่มวิดีโอเสมอ → ไม่สลับไปมา
@@ -426,7 +442,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   }, [me, info.room]);
   // เก็บข้อความล่าสุดลงเครื่อง (หลัง sync กับ server แล้วเท่านั้น)
   useEffect(() => {
-    if (!synced.current) return;
+    if (!synced.current || windowedRef.current) return;
     const t = setTimeout(() => void saveRoom(me, info.room, msgs), 400);
     return () => clearTimeout(t);
   }, [msgs, me, info.room]);
@@ -508,36 +524,52 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           synced.current = true;
           setFromCache(false);
           setLive(true);
-          setMsgs(m.history);
+          if (!windowedRef.current) {
+            setMsgs(m.history);
+            setMore(m.history.length >= PAGE);
+          }
           // ส่งข้อความที่ค้างในคิว (ออฟไลน์/ต่อใหม่) — nonce เดิม server ไม่ลงซ้ำ
           setPending((p) => {
             for (const x of p) if (x.queued && !x.failed) s.send(wire(x));
             return p;
           });
-          setMore(m.history.length >= PAGE);
           setOnline(m.online);
           lastRead.current = 0;
           markRead();
         } else if (m.t === "message") {
-          setMsgs((x) => (x.some((y) => y.id === m.message.id) ? x : [...x, m.message]));
+          if (!windowedRef.current) setMsgs((x) => (x.some((y) => y.id === m.message.id) ? x : [...x, m.message]));
+          else if (m.message.author_id === me) s.send(JSON.stringify({ t: "window" })); // ส่งเองระหว่างดูช่วงเก่า = กลับไปล่าสุด
           setTyping((t) => (t?.user === m.message.author_id ? null : t)); // ส่งแล้ว = เลิกแสดงกำลังพิมพ์
-          markRead();
+          if (!windowedRef.current) markRead();
         } else if (m.t === "update") {
           // reactions ไม่มากับ update (ยอดของแต่ละคนไม่เท่ากัน) → คงของเดิม · ลบแล้ว = ไม่มี
           setMsgs((x) => x.map((y) => (y.id === m.message.id ? { ...m.message, reactions: m.message.deleted_at ? undefined : y.reactions } : y)));
+          if (m.message.deleted_at) setRemoved(m.message.id);
           if (m.message.deleted_at) setWhoFor((w) => (w === m.message.id ? null : w));
         } else if (m.t === "reply_src") {
           setMsgs((x) => x.map((y) => (y.reply_to === m.reply.id && !y.deleted_at ? { ...y, reply: m.reply } : y)));
           setPending((p) => p.map((y) => (y.reply?.id === m.reply.id ? { ...y, reply: m.reply } : y)));
         } else if (m.t === "react") setMsgs((x) => x.map((y) => (y.id === m.id ? { ...y, reactions: m.reactions } : y)));
         else if (m.t === "history") {
-          const j = jump.current;
-          if (j && m.messages.length === 0) {
-            jump.current = null;
-            setStatus(u.msgReply.tooFar);
-          }
+          if (jump.current) jump.current.answered = true;
           setMsgs((x) => [...m.messages.filter((y) => !x.some((z) => z.id === y.id)), ...x]);
           setMore(m.messages.length >= PAGE);
+        } else if (m.t === "window") {
+          if (jump.current) jump.current.answered = true;
+          if (m.append) {
+            // ต่อท้ายเฉพาะตอนยังดูช่วงเก่าอยู่ (กดล่าสุดไปแล้ว = คำตอบเก่า ทิ้ง)
+            if (!windowedRef.current) return;
+            setMsgs((x) => [...x, ...m.messages.filter((y) => !x.some((z) => z.id === y.id))]);
+          } else {
+            setMsgs(m.messages);
+            setMore(m.messages.length > 0 && m.messages[0].seq > 1);
+          }
+          const latest = m.latest;
+          setWindowed(!latest);
+          if (latest) {
+            if (!m.append && !jump.current) stick.current = true;
+            markRead();
+          }
         } else if (m.t === "presence") setOnline(m.online);
         else if (m.t === "read") {
           if (m.user_id !== me) setPeerRead((x) => Math.max(x, m.at));
@@ -641,7 +673,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     } catch {}
   }, [msgs, info.room]);
 
-  /** #msg-reply: ไปที่ต้นฉบับ + ไฮไลต์ · ยังไม่โหลด = ขอประวัติย้อนไปจนเจอ (มีเพดานรอบ) */
+  /** #msg-reply/#chat-search: ไปที่ข้อความ + ไฮไลต์ · ยังไม่โหลด = ใกล้ → ขอต่อเนื่อง · ไกล → เปิดช่วงรอบ ๆ */
   const showOriginal = (id: string) => {
     const el = list.current?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`);
     if (!el) return false;
@@ -651,33 +683,45 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     setFlash(id);
     return true;
   };
-  const jumpTo = (p: ReplyPreview) => {
-    if (showOriginal(p.id) || jump.current || !p.seq || !msgs.length) return;
-    if (ws.current?.readyState !== WebSocket.OPEN || p.seq >= msgs[0].seq) return setStatus(u.msgReply.tooFar);
-    jump.current = { id: p.id, seq: p.seq, rounds: 1, before: msgs[0].seq };
+  const askAround = (id: string, seq: number) => {
+    jump.current = { id, seq, step: "around", answered: false };
+    sendWs({ t: "window", around: seq });
+  };
+  const jumpTo = (p: { id: string; seq?: number }) => {
+    if (showOriginal(p.id)) {
+      jump.current = null;
+      return;
+    }
+    if (!p.seq) return setStatus(u.msgReply.tooFar);
+    if (ws.current?.readyState !== WebSocket.OPEN) return setStatus(u.roomSearch.failed);
     stick.current = false;
     setStatus(u.msgReply.finding);
-    sendWs({ t: "history", before: msgs[0].seq, to: p.seq });
+    const first = msgs[0]?.seq ?? 0;
+    if (first > p.seq && first - p.seq <= JUMP_NEAR) {
+      jump.current = { id: p.id, seq: p.seq, step: "near", answered: false };
+      sendWs({ t: "history", before: first, to: p.seq });
+    } else askAround(p.id, p.seq);
   };
   useEffect(() => {
     const j = jump.current;
-    if (!j || !msgs.length) return;
+    if (!j) return;
     if (showOriginal(j.id)) {
       jump.current = null;
       setStatus("");
-    } else if (msgs[0].seq < j.before) {
-      if (msgs[0].seq <= j.seq || j.rounds >= JUMP_ROUNDS) {
-        jump.current = null;
-        setStatus(u.msgReply.tooFar);
-        return;
-      }
-      jump.current = { ...j, rounds: j.rounds + 1, before: msgs[0].seq };
-      sendWs({ t: "history", before: msgs[0].seq, to: j.seq });
+    } else if (j.answered) {
+      if (j.step === "near") return askAround(j.id, j.seq);
+      jump.current = null;
+      setStatus(u.msgReply.tooFar);
     }
   }, [msgs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goLatest = () => {
+    jump.current = null;
+    sendWs({ t: "window" });
+  };
   // หลุดกลางทาง = เลิกหา (กดใหม่ได้)
   useEffect(() => {
-    if (!live) jump.current = null;
+    if (live || !jump.current) return;
+    jump.current = null;
   }, [live]);
   useEffect(() => {
     if (!flash) return;
@@ -1080,21 +1124,31 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           </>
         )}
         {info.kind === "channel" && (
-          <button
-            type="button"
-            aria-pressed={pinned}
-            {...iconButtonProps(pinned ? u.unfollow : u.follow)}
-            onClick={async () => {
-              const next = !pinned;
-              setPinned(next);
-              await fetch("/chat/api/follows", { method: "PUT", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ room: info.room, follow: next }) });
-            }}
-          >
+          <button type="button" aria-pressed={pinned} {...iconButtonProps(pinned ? u.unfollow : u.follow, "glass", "hdr-wide")} onClick={toggleFollow}>
             <Icon name="bookmark" />
           </button>
         )}
         {info.kind === "channel" && (
           <IconButton name={chatPinned ? "pin-off" : "pin"} label={chatPinned ? u.unpinChat : u.pinChat} aria-pressed={chatPinned} data-testid="room-pin" className="hdr-pin" onClick={togglePin} />
+        )}
+        {info.kind === "channel" && (
+          <IconButton name="search" label={u.roomSearch.open} aria-pressed={searching} className="hdr-wide" onClick={() => setSearching((x) => !x)} />
+        )}
+        {/* #chat-search: หัวห้องเซิร์ฟเวอร์จอแคบไม่มีที่พอ → ติดตาม + ค้นหา อยู่ในเมนู ⋯ */}
+        {info.kind === "channel" && (
+          <span className="menu hdr-more">
+            <IconButton name="ellipsis" label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)} />
+            {menu && (
+              <span className="menu-pop" role="menu">
+                <button role="menuitem" data-testid="menu-search" onClick={() => (setMenu(false), setSearching(true))}>
+                  {u.roomSearch.open}
+                </button>
+                <button role="menuitemcheckbox" aria-checked={pinned} onClick={() => (setMenu(false), void toggleFollow())}>
+                  {pinned ? u.unfollow : u.follow}
+                </button>
+              </span>
+            )}
+          </span>
         )}
         {info.kind === "channel" && (
           <IconButton name="volume-2" label={u.voiceRoom} aria-pressed={voiceOpen} onClick={() => setVoiceOpen((x) => !x)} />
@@ -1115,7 +1169,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             {othersOnline} {u.online}
           </span>
         )}
-        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} pinned={chatPinned} onTogglePin={togglePin} />}
+        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} pinned={chatPinned} onTogglePin={togglePin} onSearch={() => setSearching(true)} />}
         {oneToOne && peer && (
           <span className="menu">
             <IconButton name="ellipsis" label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)} />
@@ -1126,6 +1180,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                     {u.callVideo}
                   </button>
                 )}
+                <button role="menuitem" data-testid="menu-search" onClick={() => (setMenu(false), setSearching(true))}>
+                  {u.roomSearch.open}
+                </button>
                 <L href={`/u/${peer.id}`} role="menuitem">{u.viewProfile}</L>
                 <button
                   role="menuitem"
@@ -1176,6 +1233,19 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           </span>
         )}
       </header>
+      {searching && (
+        <ChatSearch
+          u={u}
+          room={info.room}
+          locale={locale}
+          who={who}
+          guard={(a) => info.viewerTeen && !trusted.has(a)}
+          removed={removed}
+          onQuery={setMark}
+          onGo={jumpTo}
+          onClose={() => setSearching(false)}
+        />
+      )}
       {callbackAsk && info.kind === "dm" && !info.isGroup && (
         <div className="callback-ask" role="dialog" aria-label={u.callBackTo.replace("{name}", info.title)} data-testid="callback-ask">
           <button
@@ -1311,7 +1381,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                         mine={mine}
                         locale={locale}
                         auto={autoTr}
-                        render={(t) => <Linkified text={t} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} />}
+                        render={(t) => <Linkified text={t} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} mark={mark} />}
                       />
                     )}
                     {m.call && (
@@ -1382,6 +1452,12 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             </div>
           );
         })}
+        {windowed && (
+          <div className="window-nav" data-testid="window-nav">
+            <button type="button" className="btn-sm" onClick={() => sendWs({ t: "window", after: msgs.at(-1)?.seq ?? 0 })}>{u.roomSearch.nextMsgs}</button>
+            <button type="button" className="btn-sm" data-testid="go-latest" onClick={goLatest}>{u.roomSearch.latest}</button>
+          </div>
+        )}
         {pending.map((p) => (
           <div key={p.nonce} className="msg mine pending" data-state={p.failed ? "failed" : p.queued && !live ? "queued" : "sending"}>
             <div className="body">
