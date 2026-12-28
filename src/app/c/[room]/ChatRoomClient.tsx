@@ -19,6 +19,7 @@ import type { RoomInfo } from "@/server/services/directory";
 import type { StickerPack } from "@/server/services/stickers";
 import { PhotoThumb } from "@/components/PhotoViewer";
 import { pushLayer } from "@/lib/back-layers";
+import { ForwardSheet, MsgSheet, useLongPress } from "./MsgSheet";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { StickerImg } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
@@ -161,7 +162,12 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const [status, setStatus] = useState("…");
   const [more, setMore] = useState(true);
   const [picker, setPicker] = useState(false);
+  // #msg-forward: แผ่นล่างของข้อความ (กดค้าง/คลิกขวา/Enter) แทนแถวปุ่ม .acts เดิม · fwd = แผ่นเลือกห้องส่งต่อ
   const [selected, setSelected] = useState<string | null>(null);
+  const [fwd, setFwd] = useState<string | null>(null);
+  const [fwdDone, setFwdDone] = useState<string[] | null>(null);
+  const fwdT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const longPress = useLongPress((id) => setSelected(id));
   const [busy, setBusy] = useState(false);
   const ws = useRef<WebSocket | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
@@ -630,11 +636,10 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const [nameMenu, setNameMenu] = useState<{ user: string; msg: string } | null>(null);
   // #photo-viewer ข้อ 2: ปุ่มย้อนกลับของแอป (window.__arenaBack) ปิดแผ่น/เมนูที่เปิดอยู่ก่อน ไม่ออกจากห้อง
   const sheets = useRef({ open: false, close: () => {} });
-  sheets.current.open = menu || picker || !!selected || !!nameMenu || attachMenu || locOpen || !!callAsk || !!callbackAsk;
+  sheets.current.open = menu || picker || !!nameMenu || attachMenu || locOpen || !!callAsk || !!callbackAsk;
   sheets.current.close = () => {
     setMenu(false);
     setPicker(false);
-    setSelected(null);
     setNameMenu(null);
     setAttachMenu(false);
     setLocOpen(false);
@@ -1097,7 +1102,6 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         )}
         {msgs.map((m) => {
           const mine = m.author_id === me;
-          const canDelete = !m.deleted_at && (mine || info.canModerate);
           return (
             <div
               key={m.id}
@@ -1105,15 +1109,11 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
               className={mine ? "msg mine" : "msg"}
               style={{ opacity: m.deleted_at ? 0.55 : 1 }}
               tabIndex={0}
-              aria-expanded={selected === m.id}
-              onClick={() => setSelected((s) => (s === m.id ? null : m.id))}
+              aria-haspopup="dialog"
+              aria-label={m.forwarded ? u.fwd.label : undefined}
+              {...longPress(m.id)}
               onKeyDown={(e) => {
                 if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
-                e.preventDefault();
-                setSelected((s) => (s === m.id ? null : m.id));
-              }}
-              onContextMenu={(e) => {
-                if (!window.matchMedia("(pointer: fine)").matches) return;
                 e.preventDefault();
                 setSelected(m.id);
               }}
@@ -1147,6 +1147,11 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                   </div>
                 )}
                 <div className="bubble">
+                {m.forwarded && !m.deleted_at && (
+                  <div className="fwd-tag" data-testid="fwd-tag">
+                    <Icon name="share" size={14} /> {u.fwd.label}
+                  </div>
+                )}
                 {m.deleted_at ? (
                   <em className="help">{deletedText}</em>
                 ) : (
@@ -1226,24 +1231,6 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                     <Tick u={u} state={m.created_at <= peerRead ? "read" : wa && m.created_at <= peerDelivered ? "delivered" : "sent"} />
                   )}
                 </div>
-                {selected === m.id && !m.deleted_at && (
-                  <div className="acts" onClick={(e) => e.stopPropagation()}>
-                    {mine && m.content !== null && (
-                      <button
-                        onClick={() => {
-                          const c = prompt(u.edit, m.content ?? "");
-                          if (c !== null && c.trim()) sendWs({ t: "edit", id: m.id, content: c });
-                        }}
-                      >
-                        {u.edit}
-                      </button>
-                    )}
-                    {canDelete && (
-                      <button onClick={() => confirm(`${u.delete}?`) && sendWs({ t: "delete", id: m.id })}>{u.delete}</button>
-                    )}
-                    {!mine && <ReportButton u={u} small targetType="message" targetId={m.id} room={info.room} />}
-                  </div>
-                )}
               </div>
             </div>
           );
@@ -1269,6 +1256,54 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           </div>
         ))}
       </div>
+      {selected && msgs.find((x) => x.id === selected && !x.deleted_at) && (() => {
+        const m = msgs.find((x) => x.id === selected)!;
+        return (
+          <MsgSheet
+            u={u}
+            m={m}
+            me={me}
+            room={info.room}
+            canDelete={!m.deleted_at && (m.author_id === me || info.canModerate)}
+            onClose={() => setSelected(null)}
+            onForward={() => (setSelected(null), setFwd(m.id))}
+            onEdit={() => {
+              setSelected(null);
+              const c = prompt(u.edit, m.content ?? "");
+              if (c !== null && c.trim()) sendWs({ t: "edit", id: m.id, content: c });
+            }}
+            onDelete={() => {
+              setSelected(null);
+              if (confirm(`${u.delete}?`)) sendWs({ t: "delete", id: m.id });
+            }}
+            onNote={(t) => setStatus(t)}
+          />
+        );
+      })()}
+      {fwd && (
+        <ForwardSheet
+          u={u}
+          from={info.room}
+          id={fwd}
+          onClose={() => setFwd(null)}
+          onDone={(rooms) => {
+            setFwd(null);
+            setFwdDone(rooms);
+            clearTimeout(fwdT.current);
+            fwdT.current = setTimeout(() => setFwdDone(null), 6000);
+          }}
+        />
+      )}
+      {fwdDone && (
+        <div className="fwd-done" role="status" data-testid="fwd-done">
+          <span className="grow">{u.fwd.sent}</span>
+          {fwdDone.length === 1 && fwdDone[0] !== info.room && (
+            <button type="button" className="btn-sm" onClick={() => router.push(`/c/${encodeURIComponent(fwdDone[0])}`)}>
+              {u.fwd.openRoom}
+            </button>
+          )}
+        </div>
+      )}
       <div className="composer">
         <div className="composer-top">
           <p className="help" style={{ margin: 0, minHeight: 16 }}>

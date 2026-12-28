@@ -99,6 +99,19 @@ export const callPushTtl = (t0: number, now: number) => Math.max(1, Math.ceil((t
 /** คนที่เห็นแอปอยู่หน้าอื่น (จาก UserHub) ตอนข้อความเข้า → ไม่ push (แอปเล่นเสียงสั้นเอง) */
 const HUB_VISIBLE_MS = 15_000;
 
+export type ForwardItem =
+  | { kind: "att"; ext: string; type: string; data: ArrayBuffer }
+  | { kind: "file"; ext: string; name: string; voice?: { dur: number; wave: string }; data: ArrayBuffer };
+export interface ForwardSource {
+  author: string;
+  content: string | null;
+  sticker_id: string | null;
+  location: GeoPoint | null;
+  items: ForwardItem[];
+  /** ห้องต้นทางเป็น 18+ */
+  nsfw: boolean;
+}
+
 interface Row {
   id: string;
   seq: number;
@@ -196,6 +209,10 @@ export class ChatRoom extends DurableObject<Env> {
     if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "location")) {
       this.sql.exec("ALTER TABLE messages ADD COLUMN location TEXT");
     }
+    // #msg-forward: ป้าย "ส่งต่อ" (ไม่เก็บว่าใครส่งเดิม/มาจากห้องไหน)
+    if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "forwarded")) {
+      this.sql.exec("ALTER TABLE messages ADD COLUMN forwarded INTEGER");
+    }
     // heartbeat: ตอบ ping โดยไม่ปลุก DO (ไม่กินโควตา request ของ Free) · เวลาล่าสุดอ่านได้จาก getWebSocketAutoResponseTimestamp
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
   }
@@ -229,6 +246,7 @@ export class ChatRoom extends DurableObject<Env> {
       edited_at: r.edited_at,
       deleted_at: r.deleted_at,
       created_at: r.created_at,
+      ...(r.forwarded ? { forwarded: true } : {}),
       ...(r.call ? callField(JSON.parse(String(r.call)) as CallCard | StoredLog) : {}),
       ...(r.location ? { location: hidden ? null : (JSON.parse(String(r.location)) as GeoPoint) } : {}),
     };
@@ -440,6 +458,8 @@ export class ChatRoom extends DurableObject<Env> {
     room: string,
     userId: string,
     input: { nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null },
+    /** #msg-forward: ตั้งได้จาก services/forward เท่านั้น (HTTP/WebSocket ส่งแค่ input) */
+    opts: { forwarded?: boolean } = {},
   ): Promise<Message> {
     this.ensureRoom(room);
     const access = await this.authorize(userId);
@@ -477,8 +497,8 @@ export class ChatRoom extends DurableObject<Env> {
     const id = crypto.randomUUID();
     const now = Date.now();
     this.sql.exec(
-      `INSERT INTO messages (id, author_id, content, attachments, sticker_id, reply_to, nonce, created_at, location)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO messages (id, author_id, content, attachments, sticker_id, reply_to, nonce, created_at, location, forwarded)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       userId,
       safeContent,
@@ -488,6 +508,7 @@ export class ChatRoom extends DurableObject<Env> {
       input.nonce ?? null,
       now,
       location ? JSON.stringify(location) : null,
+      opts.forwarded ? 1 : null,
     );
     const m = this.toMessage(this.row(id)!);
     this.broadcast({ t: "message", message: m });
@@ -644,6 +665,75 @@ export class ChatRoom extends DurableObject<Env> {
     );
   }
 
+  // ───────── ส่งต่อ (#msg-forward) — services/forward เป็นผู้เรียก ─────────
+
+  /**
+   * อ่านข้อความต้นทางพร้อมเนื้อไฟล์ เพื่อคัดลอกเป็นไฟล์ใหม่ในห้องปลายทาง · ผู้ส่งต่อต้องอ่านห้องนี้ได้ตอนนี้
+   * ข้อความที่ลบแล้ว/การ์ดสาย = ส่งต่อไม่ได้ · ไฟล์หมดอายุ = file_expired · ไม่คืนผลถอดความ
+   */
+  async forwardSource(room: string, userId: string, id: string): Promise<ForwardSource> {
+    if (this.room !== room) throw new Error("room_forbidden");
+    const access = await this.authorize(userId);
+    const r = this.row(id);
+    if (!r || r.deleted_at !== null) throw new Error("message_deleted");
+    if (r.call) throw new Error("not_forwardable");
+    const items: ForwardItem[] = [];
+    for (const k of JSON.parse(r.attachments) as string[]) {
+      if (k.startsWith("file/")) {
+        const f = await this.getFile(k);
+        if (!f) throw new Error("file_expired");
+        items.push({ kind: "file", ext: f.meta.ext, name: f.meta.name, voice: f.meta.voice, data: f.data });
+      } else if (k.startsWith("att/")) {
+        const ext = k.split(".").pop() ?? "";
+        const type = Object.keys(ATTACHMENT_MIME).find((t) => ATTACHMENT_MIME[t] === ext);
+        if (!type) throw new Error("invalid_attachment");
+        const obj = this.env.MEDIA ? await this.env.MEDIA.get(k) : null;
+        const data = obj ? await obj.arrayBuffer() : (await this.getBlob(k))?.data;
+        if (!data) throw new Error("file_expired");
+        items.push({ kind: "att", ext, type, data });
+      }
+    }
+    return {
+      author: r.author_id,
+      content: r.content,
+      sticker_id: r.sticker_id,
+      location: r.location ? (JSON.parse(String(r.location)) as GeoPoint) : null,
+      items,
+      nsfw: !!access.nsfw,
+    };
+  }
+
+  /** nonce เดิมของผู้ส่ง = ข้อความที่ส่งไปแล้ว (ส่งต่อซ้ำไม่สร้างข้อความ/ไฟล์ใหม่) */
+  async messageByNonce(userId: string, nonce: string): Promise<Message | null> {
+    const r = this.sql.exec<Row>("SELECT * FROM messages WHERE author_id = ? AND nonce = ?", userId, nonce).toArray()[0];
+    return r ? this.toMessage(r) : null;
+  }
+
+  /** ล้างสำเนาที่คัดลอกแล้วแต่ส่งไม่สำเร็จ (ยังไม่มีข้อความอ้างถึง) · คืนขนาดให้ผู้เรียกคืนตัวนับพื้นที่ */
+  async discardCopies(room: string, userId: string, keys: string[]): Promise<{ blobBytes: number; fileBytes: number; files: number }> {
+    if (this.room !== room) return { blobBytes: 0, fileBytes: 0, files: 0 };
+    const out = { blobBytes: 0, fileBytes: 0, files: 0 };
+    for (const k of keys) {
+      if (k.split("/")[3] !== userId) continue;
+      if (this.sql.exec("SELECT 1 FROM messages WHERE attachments LIKE ?", `%${k}%`).toArray().length) continue;
+      const b = this.sql.exec<{ size: number }>("SELECT size FROM blobs WHERE key = ?", k).toArray()[0];
+      if (b) {
+        this.sql.exec("DELETE FROM blobs WHERE key = ?", k);
+        out.blobBytes += b.size;
+      }
+      const f = this.sql.exec<{ size: number; gone: number }>("SELECT size, gone FROM files WHERE key = ?", k).toArray()[0];
+      if (f) {
+        this.sql.exec("DELETE FROM file_chunks WHERE key = ?", k);
+        this.sql.exec("DELETE FROM files WHERE key = ?", k);
+        if (!f.gone) {
+          out.fileBytes += f.size;
+          out.files++;
+        }
+      }
+    }
+    return out;
+  }
+
   async getBlob(key: string): Promise<{ type: string; data: ArrayBuffer } | null> {
     const r = this.sql.exec<{ type: string; data: ArrayBuffer }>("SELECT type, data FROM blobs WHERE key = ?", key).toArray()[0];
     return r ? { type: r.type, data: r.data } : null;
@@ -725,7 +815,7 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** ข้อความของผู้ใช้ในห้องนี้ (ส่งออกข้อมูลตาม PDPA · ผู้เรียกตรวจสิทธิ์แล้ว) */
-  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; call: ExportCall | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
+  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; call: ExportCall | null; forwarded: boolean; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
     return this.sql
       .exec<Row>("SELECT * FROM messages WHERE author_id = ? ORDER BY seq LIMIT 5000", userId)
       .toArray()
@@ -739,6 +829,7 @@ export class ChatRoom extends DurableObject<Env> {
         location: r.location ? String(r.location) : null,
         // การ์ดสาย (#call-history-legal): ชนิด · สถานะ · ความยาว (วินาที) · กลุ่ม — ไม่ส่ง cid (รหัสภายใน)
         call: r.call ? exportCall(JSON.parse(String(r.call)) as CallCard | StoredLog) : null,
+        forwarded: !!r.forwarded,
         created_at: r.created_at,
         edited_at: r.edited_at,
         deleted_at: r.deleted_at,

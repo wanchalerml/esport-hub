@@ -12,6 +12,7 @@ import { reportClientError } from "@/lib/client-errors";
 import type { FileMeta } from "@/realtime/protocol";
 import { Icon, IconButton } from "@/components/Icon";
 import { askedRecently, SttPairAsk } from "@/components/SttPairConsent";
+import { LONG_PRESS_MS } from "./MsgSheet";
 
 export const VOICE_MAX_MS = 5 * 60_000;
 const MIN_MS = 1000;
@@ -732,6 +733,7 @@ function Player({ u, src, blob, load, onReset, dur, wave, id, ext = "", onPlayed
     if (clip.current && !clip.current.paused) return clip.current.pause();
     await start();
   };
+  const touch = useRef<{ t: number; x: number; drag: boolean } | null>(null);
   const seek = async (clientX: number, el: HTMLElement) => {
     const c = await ensure();
     if (!c) return;
@@ -756,9 +758,28 @@ function Player({ u, src, blob, load, onReset, dur, wave, id, ext = "", onPlayed
         tabIndex={0}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
+          // #msg-forward: นิ้ว = รอดูก่อน (แตะสั้น = เลื่อนตำแหน่งตอนยกนิ้ว · กดค้าง = แผ่นตัวเลือกข้อความ ไม่ขยับเสียง)
+          if (e.pointerType === "touch") {
+            touch.current = { t: performance.now(), x: e.clientX, drag: false };
+            return;
+          }
           void seek(e.clientX, e.currentTarget);
         }}
-        onPointerMove={(e) => e.buttons && void seek(e.clientX, e.currentTarget)}
+        onPointerMove={(e) => {
+          if (!e.buttons) return;
+          const d = touch.current;
+          if (d && !d.drag) {
+            if (Math.abs(e.clientX - d.x) <= 10) return;
+            d.drag = true;
+          }
+          void seek(e.clientX, e.currentTarget);
+        }}
+        onPointerUp={(e) => {
+          const d = touch.current;
+          touch.current = null;
+          if (d && !d.drag && performance.now() - d.t < LONG_PRESS_MS) void seek(e.clientX, e.currentTarget);
+        }}
+        onPointerCancel={() => (touch.current = null)}
         onKeyDown={async (e) => {
           const c = await ensure();
           if (!c) return;
