@@ -3,7 +3,8 @@ import { env, runInDurableObject, SELF } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 import { createSession } from "../src/server/auth/session";
 import { cleanQuery, matchRanges, queryVariants, snippet } from "../src/lib/chat-search";
-import { SEARCH_DAY_ROWS, SEARCH_SCAN, type ChatRoom } from "../src/realtime/chat-room";
+import { SEARCH_DAY_ROWS, SEARCH_ROW_MAX, SEARCH_SCAN, type ChatRoom } from "../src/realtime/chat-room";
+import { SEARCH_QUOTA_HUB, SEARCH_TOTAL_ROWS, SEARCH_USER_ROWS, SearchQuota } from "../src/realtime/search-quota";
 import type { SearchPage, ServerMsg } from "../src/realtime/protocol";
 import { startDm } from "../src/server/services/dm";
 import { ctxOf, mkUser } from "./helpers";
@@ -168,5 +169,132 @@ describe("ค้นใน DO", () => {
       st.storage.sql.exec("UPDATE meta SET value = ? WHERE key = 'search_day'", `${d}|${SEARCH_DAY_ROWS}`);
     });
     expect((await search(b, room, "คืนนี้")).e).toBe("search_limit");
+  });
+});
+
+describe("#chat-search-cap: โควตารวมทั้งระบบ + ต่อคน", () => {
+  const hub = () => env.USER_HUB.get(env.USER_HUB.idFromName(SEARCH_QUOTA_HUB));
+  const today = () => new Date().toISOString().slice(0, 10);
+  const rows = () => runInDurableObject(hub(), (_i, st) => Object.fromEntries(st.storage.sql.exec<{ who: string; n: number }>("SELECT who, n FROM search_quota WHERE day = ?", today()).toArray().map((r) => [r.who, r.n])));
+  const setUsed = async (who: string, n: number) => {
+    await hub().searchReserve("warm", 1, 1); // สร้างตาราง
+    await runInDurableObject(hub(), (_i, st) => st.storage.sql.exec("INSERT INTO search_quota VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET n = excluded.n", today(), who, n));
+  };
+  const fill = (room: string, author: string, n: number) =>
+    runInDurableObject(stubOf(room), (_i, st) => {
+      st.storage.sql.exec("DELETE FROM messages");
+      st.storage.sql.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${n}) INSERT INTO messages (seq, id, author_id, content, attachments, created_at) SELECT i, 'm' || i, ?, 'ข้อความ ' || i, '[]', i FROM n`, author);
+    });
+  /** แถวที่ห้องอ่านจริง (rowsRead) */
+  const readIn = (room: string) => runInDurableObject(stubOf(room), (_i, st) => Number(st.storage.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'search_day'").toArray()[0]?.value.split("|")[1] ?? 0));
+
+  it("คืนส่วนที่ไม่ใช้: นับเท่าที่อ่านจริง ทั้งรวมและต่อคน · เก็บแค่วัน/คน/จำนวน", async () => {
+    const { b, room } = await setup(["สวัสดี", "ลาก่อน"]);
+    await setUsed("", 0);
+    expect((await search(b, room, "สวัสดี")).hits).toHaveLength(1);
+    const [r, read] = [await rows(), await readIn(room)];
+    expect(read).toBeGreaterThan(0);
+    expect(read).toBeLessThan(20);
+    expect([r[""], r[b]]).toEqual([read, read]);
+    const cols = await runInDurableObject(hub(), (_i, st) => st.storage.sql.exec("SELECT * FROM search_quota LIMIT 1").columnNames);
+    expect(cols).toEqual(["day", "who", "n"]);
+  });
+
+  it("ข้อความแนบไฟล์เต็ม 10 ทุกข้อความ: อ่านจริงไม่เกินที่จองต่อแถว (SEARCH_ROW_MAX)", async () => {
+    const { a, b, room } = await setup();
+    await runInDurableObject(stubOf(room), (_i, st) => {
+      for (let i = 0; i < 3000; i++) st.storage.sql.exec("INSERT INTO files (key, author, name, ext, size, chunks, created_at, expires_at) VALUES (?, ?, 'other.pdf', 'pdf', 1, 1, 1, 1)", `k${i}`, a);
+      st.storage.sql.exec("DELETE FROM messages");
+      for (let i = 0; i < 300; i++) st.storage.sql.exec("INSERT INTO messages (seq, id, author_id, content, attachments, created_at) VALUES (?, ?, ?, NULL, ?, 1)", i + 1, `f${i}`, a, JSON.stringify(Array.from({ length: 10 }, (_, k) => `k${i * 10 + k}`)));
+    });
+    expect((await search(b, room, "ไม่มีคำนี้")).e).toBeNull();
+    const read = await readIn(room);
+    console.info(`[chat-search-cap] แนบ 10 ไฟล์ทุกข้อความ: ${(read / 300).toFixed(1)} แถว/ข้อความ`);
+    expect(read).toBeGreaterThan(300);
+    expect(read).toBeLessThanOrEqual(300 * SEARCH_ROW_MAX);
+  });
+
+  it("หลายห้องหลายคนพร้อมกันตอนใกล้เต็ม: อ่านจริงรวมไม่เกินเพดาน · ที่เหลือ = search_limit · ส่งข้อความ/โหลดห้องได้ตามปกติ", async () => {
+    const left = 40_000;
+    const rooms = await Promise.all(Array.from({ length: 12 }, async () => {
+      const x = await setup();
+      await fill(x.room, x.a, 9_000);
+      return x;
+    }));
+    await setUsed("", SEARCH_TOTAL_ROWS - left);
+    const res = await Promise.all(rooms.map((x) => search(x.b, x.room, "ไม่มีคำนี้")));
+    let read = 0;
+    for (const x of rooms) read += await readIn(x.room);
+    expect(read).toBeGreaterThan(9_000);
+    expect(read).toBeLessThanOrEqual(left);
+    expect((await rows())[""]).toBe(SEARCH_TOTAL_ROWS - left + read);
+    expect(new Set(res.map((r) => r.e))).toEqual(new Set([null, "search_limit"]));
+    // เต็มจริง → 429 · แชทยังใช้ได้
+    await setUsed("", SEARCH_TOTAL_ROWS);
+    const x = rooms[0];
+    const r = await http(x.b, x.room, { q: "ข้อความ" });
+    expect([r.status, r.body.error]).toEqual([429, "search_limit"]);
+    expect((await stubOf(x.room).sendMessage(x.room, x.a, { content: "ยังส่งได้" })).content).toBe("ยังส่งได้");
+    const w = await runInDurableObject(stubOf(x.room), (i) => (i as unknown as { windowOf(u: string, a: unknown, b: unknown, c: boolean): Promise<Extract<ServerMsg, { t: "window" }>> }).windowOf(x.b, undefined, undefined, true));
+    expect(w.messages.at(-1)!.content).toBe("ยังส่งได้");
+    await setUsed("", 0);
+  });
+
+  it("คนเดียวหลายห้องพร้อมกัน: รวมไม่เกินเพดานต่อคน · คนอื่นยังค้นได้", async () => {
+    const me = await mkUser();
+    const list = await Promise.all(Array.from({ length: 6 }, async () => {
+      const x = await mkUser();
+      const room = await dm(x, me);
+      await fill(room, x, 9_000);
+      return { x, room };
+    }));
+    await setUsed(me, SEARCH_USER_ROWS - 25_000);
+    const res = await Promise.all(list.map((l) => search(me, l.room, "ไม่มีคำนี้")));
+    let read = 0;
+    for (const l of list) read += await readIn(l.room);
+    expect(read).toBeGreaterThan(0);
+    expect(read).toBeLessThanOrEqual(25_000);
+    expect(res.some((r) => r.e === "search_limit")).toBe(true);
+    await setUsed(me, SEARCH_USER_ROWS);
+    expect((await search(me, list[0].room, "ข้อความ")).e).toBe("search_limit");
+    expect((await search(list[0].x, list[0].room, "ข้อความ")).e).toBeNull();
+  });
+
+  it("ถามโควตาไม่ได้ = งดค้น 503 ไม่อ่านสักแถว · คืนไม่ได้ = นับเต็มที่จอง", async () => {
+    const { b, room } = await setup(["สวัสดี"]);
+    const swap = (fake: unknown) =>
+      runInDurableObject(stubOf(room), (i) => {
+        const o = i as unknown as { env: Record<string, unknown> };
+        const was = o.env;
+        o.env = Object.create(was, { USER_HUB: { value: fake } }) as Record<string, unknown>;
+        return void ((globalThis as Record<string, unknown>).__was = was);
+      });
+    const back = () => runInDurableObject(stubOf(room), (i) => void ((i as unknown as { env: unknown }).env = (globalThis as Record<string, unknown>).__was));
+    await swap({ idFromName: () => "x", get: () => ({ searchReserve: async () => Promise.reject(new Error("overloaded")) }) });
+    expect((await search(b, room, "สวัสดี")).e).toBe("search_unavailable");
+    const r = await http(b, room, { q: "สวัสดี" });
+    expect([r.status, r.body.error]).toEqual([503, "search_unavailable"]);
+    expect(await readIn(room)).toBe(0);
+    await back();
+    expect((await search(b, room, "สวัสดี")).hits).toHaveLength(1);
+  });
+
+  it("ข้ามวัน (UTC) = เริ่มใหม่ + ลบของเก่า · hub ของผู้ใช้เรียกไม่ได้", async () => {
+    await runInDurableObject(env.USER_HUB.get(env.USER_HUB.idFromName("quota-test")), async (_i, st) => {
+      const q = new SearchQuota(st.storage);
+      const d1 = Date.UTC(2026, 11, 28, 23, 59);
+      const g = (await q.reserve("u", 500, 1, d1))!;
+      expect(g).toEqual({ day: "2026-12-28", rows: 500 });
+      expect(await st.storage.getAlarm()).toBe(Date.UTC(2026, 11, 29) + 1000);
+      expect(await q.reserve("u", SEARCH_USER_ROWS, SEARCH_USER_ROWS, d1)).toBeNull();
+      expect(await q.reserve("u", SEARCH_USER_ROWS, SEARCH_USER_ROWS, d1 + 120_000)).toEqual({ day: "2026-12-29", rows: SEARCH_USER_ROWS });
+      await q.sweep(d1 + 120_000);
+      const left = () => st.storage.sql.exec<{ day: string }>("SELECT DISTINCT day FROM search_quota").toArray().map((x) => x.day);
+      expect(left()).toEqual(["2026-12-29"]);
+      q.settle("u", g, 10); // ของเมื่อวานถูกลบแล้ว = ไม่สร้างแถวใหม่
+      expect(left()).toEqual(["2026-12-29"]);
+      await st.storage.deleteAlarm();
+    });
+    await expect(runInDurableObject(env.USER_HUB.get(env.USER_HUB.idFromName("someone")), (i) => i.searchReserve("u", 1, 1))).rejects.toThrow("forbidden");
   });
 });

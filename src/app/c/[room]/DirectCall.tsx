@@ -6,6 +6,11 @@
 import { ScreenViewer } from "@/components/ScreenViewer";
 import { canShareScreen } from "@/lib/install";
 import { markCall } from "@/lib/call-presence";
+import { CallActions } from "@/components/CallActions";
+import { CallMore } from "@/components/CallMore";
+import { CallScene } from "@/components/CallScene";
+import { callDur } from "@/lib/call-dur";
+import { useCallText } from "@/lib/call-text-size";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { startRingback, startRinging, stopRinging } from "@/lib/ring";
 import { Avatar } from "@/components/Avatar";
@@ -201,6 +206,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const [camOn, setCamOn] = useState(false);
   // #call-native-state: ได้ไมค์ของสายแล้ว (โทรออก/รับสาย) → บอกแอป Android ให้เปิด foreground service
   const [micLive, setMicLive] = useState(false);
+  /** #call-ui: แผ่น "เพิ่มเติม" */
+  const [more, setMore] = useState(false);
   const [facing, setFacing] = useState<"user" | "environment">("user");
   const [multiCam, setMultiCam] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
@@ -388,6 +395,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       reported.current = 0;
       setPhase("idle");
       setCamOn(false);
+      setMuted(false); // สายใหม่ = ไมค์ใหม่ เปิดเสมอ (เดิมป้าย "ไมค์ปิด" ค้างข้ามสายทั้งที่ไมค์เปิด)
       setMicLive(false);
       setHint(null);
       camSender.current = null;
@@ -737,6 +745,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       }
       if (needNego) await renegotiate(p);
       setSharing(true);
+      setMore(false); // #call-ui: แชร์แล้วกลับไปหน้าสาย
     } catch {
       setSharing(false);
     }
@@ -873,14 +882,29 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   acceptRef.current = accept;
 
   const live = phase !== "idle";
+  // แผ่น "เพิ่มเติม" (แชร์จอ · ประหยัดเน็ต · ขนาดตัวหนังสือ) · จบสาย = ปิดแผ่นด้วย
+  const moreBtn = useRef<HTMLButtonElement | null>(null);
+  const closeMore = useCallback(() => {
+    setMore(false);
+    setTimeout(() => moreBtn.current?.focus({ preventScroll: true }), 0);
+  }, []);
+  useEffect(() => {
+    if (!live) setMore(false);
+  }, [live]);
+  const [textSize, setTextSize] = useCallText();
   useEffect(() => (live ? attachOutput(remoteVideo.current) : undefined), [live]);
 
   const showRemote = (video || remoteVideoOn) && phase === "active" && !remoteCamOff && !remoteMuted;
 
   if (phase === "idle")
     return note || summary ? (
-      <>
-        {note && <p className="help" style={{ margin: "4px 16px" }} onClick={() => setNote(null)}>{note}</p>}
+      <div className="call-ended" data-text={textSize} data-testid="call-ended">
+        {note && (
+          <p className="call-ended-note" onClick={() => setNote(null)}>
+            <Icon name="phone-off" size={18} />
+            {note}
+          </p>
+        )}
         {summary && (
           // #call-data-saver-2: สรุปท้ายสาย (คำนวณในเครื่อง) · ผู้ใช้เลือกเปิดประหยัดเอง
           <p className="help call-summary" role="status" data-testid="call-summary">
@@ -908,11 +932,17 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
             </button>
           </p>
         )}
-      </>
+      </div>
     ) : null;
 
+  const media = showRemote || !!shot;
+  const hintEl = hint && (
+    <p className="call-hint" role="status" data-testid="call-hint" onClick={() => setHint(null)}>
+      {hint}
+    </p>
+  );
   return (
-    <div className="call-overlay" role="dialog" aria-label={u.callVideo}>
+    <div className="call-overlay call-ui" role="dialog" aria-label={u.callVideo} data-text={textSize} data-phase={phase} data-media={media ? "1" : undefined} data-shot={shot ? "1" : undefined} data-self={video ? "1" : undefined}>
       {viewing && showRemote && <ScreenViewer stream={viewing} title={u.viewerTitle} labels={{ close: u.viewerClose, hint: u.viewerZoomHint }} onClose={() => setViewing(null)} />}
       <video
         ref={remoteVideo}
@@ -924,12 +954,6 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         data-testid="call-remote"
         style={{ display: showRemote ? "block" : "none" }}
       />
-      {!showRemote && (
-        <div className="call-center">
-          <Avatar name={peerName} src={peerAvatar} size={96} />
-          <h2>{peerName}</h2>
-        </div>
-      )}
       {shot && (
         <div className="call-shot" data-testid="call-shot">
           <img src={shot.src} alt={u.callShotFrom.replace("{name}", peerName).replace("{ago}", "")} onClick={(e) => void e.currentTarget.requestFullscreen?.().catch(() => {})} />
@@ -973,130 +997,168 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           <Icon name="camera" />
         </button>
       )}
-      <div className="call-bottom">
-      {/* #call-ui-polish: 1 บรรทัดที่ 360–412px (คำสั้น · ขีดสัญญาณไม่มีคำ) · แตะ = ดูเต็ม */}
-      <p className={`call-status${statusFull ? " full" : ""}`} data-testid="call-status">
-        <button type="button" className="call-status-line" aria-expanded={phase === "active" ? statusFull : undefined} disabled={phase !== "active"} title={u.callStatusMore} onClick={() => setStatusFull((v) => !v)}>
-          {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
-          {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${statusFull ? `${u.dataUsed} ` : ""}${usedMb} MB`}
-          {phase === "active" && relay !== null && rateMb !== null && <span data-testid="call-rate"> · {rateMb} {u.mbPerMin}</span>}
-          {sharing && ` · ${u.sharingScreen}`}
-          {phase === "active" && quality && (
-            <span className={`call-quality q-${quality}`} data-quality={quality} title={u.callQuality[quality]}>
-              <span className="bars" aria-hidden><i /><i /><i /></span>
-              <span className={statusFull ? undefined : "sr-only"}>{u.callQuality[quality]}</span>
+      <div className="call-main">
+        {phase === "active" && quality && (
+          <span className={`call-quality q-${quality}`} data-quality={quality}>
+            <span className="bars" aria-hidden><i /><i /><i /></span>
+            <span>{u.callQuality[quality]}</span>
+          </span>
+        )}
+        {!showRemote && (
+          <div className="call-center">
+            <CallScene mood={phase === "incoming" ? "ring" : phase === "active" && !muted && !peerAway ? "live" : "still"}>
+              <Avatar name={peerName} src={peerAvatar} size={112} />
+            </CallScene>
+            <h2>{peerName}</h2>
+          </div>
+        )}
+        {/* #call-ui-polish: 1 บรรทัดที่ 360–412px (คำสั้น) · แตะ = ดูเต็ม */}
+        <div className={`call-status${statusFull ? " full" : ""}`} data-testid="call-status">
+          {(phase === "active" || muted) && (
+            <span className="call-time">
+              {phase === "active" && <CallTimer />}
+              {muted && <span className="call-muted" role="status" data-testid="call-muted-note">{u.callUi.mutedNote}</span>}
             </span>
           )}
-          {phase === "active" && saving && statusFull && <span className="help"> · {u.dataSaverOnNote}</span>}
-          {phase === "active" && idle && statusFull && <span className="help" data-testid="call-idle"> · {u.idleFpsNote}</span>}
-          {phase === "active" && statusFull && relay && relayMb > 0 && (
-            <span className="help" data-testid="call-relay-saving"> · {(saving ? u.relaySaved : u.relaySaveHint).replace("{mb}", String(relayMb))}</span>
-          )}
-        </button>
-        {phase === "active" && (
-          <button
-            type="button"
-            className={`call-saver${saving ? " on" : ""}`}
-            aria-pressed={saving}
-            title={saving ? u.dataSaverTurnOff : u.dataSaverTurnOn}
-            data-testid="call-saver"
-            data-level={saverUi}
-            onClick={toggleSaver}
-          >
-            <Icon name="leaf" size={16} />
-            {saving ? u.dataSaverShort : u.dataSaverOffShort}
+          <button type="button" className="call-status-line" aria-expanded={phase === "active" ? statusFull : undefined} disabled={phase !== "active"} title={u.callStatusMore} onClick={() => setStatusFull((v) => !v)}>
+            {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
+            {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${statusFull ? `${u.dataUsed} ` : ""}${usedMb} MB`}
+            {phase === "active" && relay !== null && rateMb !== null && <span data-testid="call-rate"> · {rateMb} {u.mbPerMin}</span>}
+            {sharing && ` · ${u.sharingScreen}`}
+            {phase === "active" && saving && statusFull && <span className="help"> · {u.dataSaverOnNote}</span>}
+            {phase === "active" && idle && statusFull && <span className="help" data-testid="call-idle"> · {u.idleFpsNote}</span>}
+            {phase === "active" && statusFull && relay && relayMb > 0 && (
+              <span className="help" data-testid="call-relay-saving"> · {(saving ? u.relaySaved : u.relaySaveHint).replace("{mb}", String(relayMb))}</span>
+            )}
           </button>
-        )}
-        {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
-        {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
-        {backNote && (
-          <span className="call-ring-note" data-testid="call-back-note" role="status">
-            {u.callBackBlocked}
-          </span>
-        )}
-        {peerAway && (
-          <span className="call-ring-note" data-testid="call-peer-away" role="status">
-            {u.callPeerReconnecting}
-          </span>
-        )}
-      </p>
-      {hint && (
-        <p className="call-hint" role="status" data-testid="call-hint" onClick={() => setHint(null)}>
-          {hint}
-        </p>
-      )}
-      <div className="call-actions">
-        {phase === "incoming" ? (
-          <>
-            <SpeakerButton u={u} ring defaultSpeaker={video} />
-            <button
-              className="call-btn end"
-              onClick={() => {
-                sendWs({ t: "call", action: "decline", callId: callId.current });
-                void cleanup();
-              }}
-            >
-              <Icon name="phone-off" />
-              {u.decline}
-            </button>
-            <button className="call-btn ok" onClick={() => void accept()}><Icon name={PHONE_ICON} />{u.accept}</button>
-          </>
-        ) : (
-          <>
-            <SpeakerButton u={u} defaultSpeaker={video} />
-            {/* #call-ui-polish: ป้าย = สถานะตอนนี้ (ไม่กำกวม) · ไมค์ปิด = ขีดคร่อม พื้นสว่าง · title = สิ่งที่จะเกิดเมื่อกด */}
-            <button
-              className={`call-btn${muted ? " on" : ""}`}
-              aria-pressed={muted}
-              title={muted ? u.unmute : u.mute}
-              data-testid="call-mute"
-              onClick={() => {
-                const a = local.current?.getAudioTracks()[0];
-                if (a) a.enabled = muted;
-                setMuted(!muted);
-              }}
-            >
-              <Icon name={muted ? "mic-off" : "mic"} />
-              {muted ? u.micState.off : u.micState.on}
-            </button>
-            <button
-              className={`call-btn${camOn ? " live" : ""}`}
-              aria-pressed={camOn}
-              title={camOn ? u.camOff : u.camOn}
-              data-testid="call-cam"
-              disabled={sharing}
-              onClick={() => void (camOn ? cameraOff() : cameraOn())}
-            >
-              <Icon name={camOn ? VIDEO_ICON : "video-off"} />
-              {camOn ? u.camState.on : u.camState.off}
-            </button>
-            <button
-              className="call-btn"
-              aria-pressed={sharing}
-              data-testid="call-share"
-              data-support={canShareScreen() ? "1" : "0"}
-              onClick={tapShare}
-            >
-              <Icon name="monitor-up" />
-              {sharing ? u.stopShare : u.shareScreen}
-            </button>
-            <button
-              className="call-btn end"
-              onClick={() => {
-                sendWs({ t: "call", action: "hangup", callId: callId.current });
-                void cleanup(u.callEnded);
-              }}
-            >
-              <Icon name="phone-off" />
-              {u.hangup}
-            </button>
-          </>
-        )}
+          {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
+          {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
+          {backNote && (
+            <span className="call-ring-note" data-testid="call-back-note" role="status">
+              {u.callBackBlocked}
+            </span>
+          )}
+          {peerAway && (
+            <span className="call-ring-note" data-testid="call-peer-away" role="status">
+              {u.callPeerReconnecting}
+            </span>
+          )}
+        </div>
+        {!more && hintEl}
       </div>
+      <div className={`call-bottom${more ? " more" : ""}`}>
+        {more && (
+          <CallMore u={u} size={textSize} onSize={setTextSize} onClose={closeMore}>
+            <button type="button" className="call-item" aria-pressed={sharing} data-testid="call-share" data-support={canShareScreen() ? "1" : "0"} onClick={tapShare}>
+              <Icon name="monitor-up" />
+              <span>{sharing ? u.stopShare : u.shareScreen}</span>
+            </button>
+            {hintEl}
+            {phase === "active" && (
+              <button
+                type="button"
+                className={`call-item save${saving ? " on" : ""}`}
+                aria-pressed={saving}
+                title={saving ? u.dataSaverTurnOff : u.dataSaverTurnOn}
+                data-testid="call-saver"
+                data-level={saverUi}
+                onClick={toggleSaver}
+              >
+                <Icon name="leaf" />
+                <span>{u.dataSaverOnNote}</span>
+                <b>{saving ? u.dataSaverOpts.on : u.dataSaverOpts.off}</b>
+              </button>
+            )}
+          </CallMore>
+        )}
+        <CallActions ringing={phase === "incoming"}>
+          {phase === "incoming" ? (
+            <>
+              <SpeakerButton u={u} ring defaultSpeaker={video} />
+              <button
+                type="button"
+                className="call-btn end"
+                onClick={() => {
+                  sendWs({ t: "call", action: "decline", callId: callId.current });
+                  void cleanup();
+                }}
+              >
+                <span className="cb-ic"><Icon name="phone-off" /></span>
+                <span className="cb-tx">{u.decline}</span>
+              </button>
+              <button type="button" className="call-btn ok" onClick={() => void accept()}>
+                <span className="cb-ic"><Icon name={PHONE_ICON} /></span>
+                <span className="cb-tx">{u.accept}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <SpeakerButton u={u} defaultSpeaker={video} />
+              {/* #call-ui-polish: ป้าย = สถานะตอนนี้ (ไม่กำกวม) · title = สิ่งที่จะเกิดเมื่อกด */}
+              <button
+                type="button"
+                className={`call-btn mic${muted ? " on" : ""}`}
+                aria-pressed={muted}
+                title={muted ? u.unmute : u.mute}
+                data-testid="call-mute"
+                onClick={() => {
+                  const a = local.current?.getAudioTracks()[0];
+                  if (a) a.enabled = muted;
+                  setMuted(!muted);
+                }}
+              >
+                <span className="cb-ic"><Icon name={muted ? "mic-off" : "mic"} /></span>
+                <span className="cb-tx">{muted ? u.micState.off : u.micState.on}</span>
+              </button>
+              <button
+                type="button"
+                className={`call-btn cam${camOn ? " live" : ""}`}
+                aria-pressed={camOn}
+                title={camOn ? u.camOff : u.camOn}
+                data-testid="call-cam"
+                disabled={sharing}
+                onClick={() => void (camOn ? cameraOff() : cameraOn())}
+              >
+                <span className="cb-ic"><Icon name={camOn ? VIDEO_ICON : "video-off"} /></span>
+                <span className="cb-tx">{camOn ? u.camState.on : u.camState.off}</span>
+              </button>
+              <button ref={moreBtn} type="button" className="call-btn" aria-expanded={more} aria-haspopup="dialog" data-testid="call-more" onClick={() => setMore(true)}>
+                <span className="cb-ic"><Icon name="ellipsis" /></span>
+                <span className="cb-tx">{u.callUi.more}</span>
+              </button>
+              <button
+                type="button"
+                className="call-btn end"
+                onClick={() => {
+                  sendWs({ t: "call", action: "hangup", callId: callId.current });
+                  void cleanup(u.callEnded);
+                }}
+              >
+                <span className="cb-ic"><Icon name="phone-off" /></span>
+                <span className="cb-tx">{u.hangup}</span>
+              </button>
+            </>
+          )}
+        </CallActions>
       </div>
     </div>
   );
 });
+
+/** #call-ui: เวลาคุย นับตั้งแต่สายต่อติดบนเครื่องนี้ (แสดงผลอย่างเดียว ไม่เกี่ยวกับตัวนับข้อมูล/ประวัติสาย) */
+function CallTimer() {
+  const [t0] = useState(() => Date.now());
+  const [now, setNow] = useState(t0);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <span className="call-timer" role="timer" aria-live="off" data-testid="call-timer">
+      {callDur(Math.max(0, Math.floor((now - t0) / 1000)))}
+    </span>
+  );
+}
 
 /**
  * คำแนะนำเมื่อเบราว์เซอร์แชร์จอสดไม่ได้ (feature detection เท่านั้น · ไม่ดู user-agent):

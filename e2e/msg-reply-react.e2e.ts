@@ -202,6 +202,64 @@ test("ตอบกลับ: แผ่น/ปัดขวา → แถบ → �
   await b.ctx.close();
 });
 
+test("ตอบกลับด้วยรูป/ไฟล์แล้วอัปโหลดล้ม: แถบกลับมา ส่งซ้ำยังตอบข้อความเดิม · เริ่มตอบข้อความอื่นระหว่างรอ = ไม่ทับ", async () => {
+  const a = await open("rr1");
+  const p = a.page;
+  const [t1, t2] = [`ล้ม 1 ${Date.now().toString(36)}`, `ล้ม 2 ${Date.now().toString(36)}`];
+  await post(p, { content: t1 });
+  await post(p, { content: t2 });
+  await expect(bubble(p, t2)).toBeVisible();
+  const reply = async (t: string) => {
+    await finger(p, p.locator(".msg", { hasText: t }).first().locator(".bubble"), { ms: 700 }); // first = ต้นฉบับ (ข้อความที่อ้างถึงก็มีคำนี้)
+    await p.getByTestId("sheet-reply").tap();
+    await expect(p.getByTestId("reply-bar")).toContainText(t);
+  };
+  const png = { name: "a.png", mimeType: "image/png", buffer: await p.screenshot({ clip: { x: 0, y: 0, width: 40, height: 40 } }) };
+  const pdf = { name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF") };
+  const full = { status: 507, json: { error: "storage_full" } };
+  // รูป (หน้าดูก่อนส่ง #photo-multi): ล้ม = แผ่นอยู่ต่อ ลองใหม่ยังตอบข้อความเดิม · ปิดแผ่น = แถบยังอยู่
+  const pick = p.locator('input[type=file][accept^="image/jpeg"]');
+  await p.route(/\/api\/upload\?/, (r) => r.fulfill(full), { times: 1 });
+  await reply(t1);
+  await pick.setInputFiles(png);
+  await p.getByTestId("photo-send").tap();
+  await expect(p.locator(".photo-tile[data-state=failed]")).toHaveCount(1);
+  await p.getByTestId("photo-cancel").tap();
+  await expect(p.getByTestId("photo-sheet")).toHaveCount(0);
+  await expect(p.getByTestId("reply-bar")).toContainText(t1);
+  await p.route(/\/api\/upload\?/, (r) => r.fulfill(full), { times: 1 });
+  await pick.setInputFiles(png);
+  await p.getByTestId("photo-send").tap();
+  await expect(p.locator(".photo-tile[data-state=failed]")).toHaveCount(1);
+  await p.getByTestId("photo-send").tap();
+  await expect(p.locator(".msg", { has: p.locator("img.att") }).last().getByTestId("quote")).toContainText(t1);
+  await expect(p.getByTestId("reply-bar")).toHaveCount(0);
+  // ไฟล์: ล้ม = คืน · เริ่มตอบข้อความอื่นระหว่างรอ = เก็บอันใหม่
+  let go = () => {};
+  await p.route(/\/api\/files\?/, async (r) => {
+    await new Promise<void>((ok) => (go = ok));
+    await r.fulfill(full);
+  });
+  await reply(t1);
+  await p.locator("[data-testid=file-input]").setInputFiles(pdf);
+  await expect(p.getByTestId("reply-bar")).toHaveCount(0);
+  await expect.poll(() => String(go)).toContain("native");
+  go();
+  await expect(p.getByTestId("reply-bar")).toContainText(t1);
+  go = () => {};
+  await p.locator("[data-testid=file-input]").setInputFiles(pdf);
+  await expect(p.getByTestId("reply-bar")).toHaveCount(0);
+  await reply(t2);
+  await expect.poll(() => String(go)).toContain("native");
+  const failed = p.waitForResponse(/\/api\/files\?/);
+  go();
+  await failed;
+  await expect(p.getByTestId("upload-bar").or(p.locator(".upload-bar"))).toHaveCount(0);
+  await expect(p.getByTestId("reply-bar")).toContainText(t2);
+  expect(a.errors).toEqual([]);
+  await a.ctx.close();
+});
+
 test("ต้นฉบับยังไม่โหลด: แตะตัวอย่าง = โหลดประวัติจนเจอ + ไฮไลต์ · หลุดกลางส่ง = ส่งซ้ำแล้วยังตอบกลับข้อความเดิม", async () => {
   const s = await open("rr2");
   const tag = Date.now().toString(36);
