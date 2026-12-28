@@ -41,7 +41,15 @@ export function useCallBackGuard(active: boolean, onBlocked: () => void) {
       alive = false;
       window.removeEventListener("popstate", onPop);
       const s = window.history.state as St;
-      if (pushed && s?.__arenaCall === marker && !s.__arenaLayer) window.history.back();
+      if (!pushed || s?.__arenaCall !== marker) return;
+      if (!s.__arenaLayer) return window.history.back();
+      // #call-ui: สายจบตอนแผ่นเพิ่มเติม/ตัวดูจอยังเปิด → แผ่นถอยขั้นของมันก่อน แล้วค่อยถอยขั้นของสาย (ไม่ทิ้งขั้นค้าง)
+      setTimeout(() => {
+        void backSettled().then(() => {
+          const now = window.history.state as St;
+          if (now?.__arenaCall === marker && !now.__arenaLayer) window.history.back();
+        });
+      }, 0);
     };
   }, [active]);
 }
