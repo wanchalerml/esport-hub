@@ -1198,6 +1198,24 @@ button.quote { cursor: pointer; }
 .msg .photo-cell img.att { width: 100%; height: 100%; max-height: none; margin: 0; border-radius: 0; object-fit: cover; }
 .photo-cell.more > button { position: absolute; inset: 0; border: 0; background: rgba(0, 0, 0, .55); color: var(--arena-white, #fff); font: inherit; font-size: 26px; font-weight: 700; cursor: pointer; }
 
+/* #msg-pin-star (issue #208): แถบหมุดใต้หัวห้อง · ดาว · หน้ารวม */
+.pin-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
+.pin-bar > .quote { flex: 1; width: auto; margin: 0; }
+.pin-bar > .quote > .icon { flex: none; color: var(--accent); }
+.pin-bar .quote-text { -webkit-line-clamp: 1; }
+.pin-more { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.pin-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.pin-list li { display: flex; align-items: center; gap: 6px; }
+.pin-list .quote { flex: 1; width: auto; margin: 0; }
+.pin-list .ibtn { flex: none; }
+.icon.star-on { color: var(--accent); fill: currentColor; }
+.star-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.star-list li { display: flex; align-items: flex-start; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.star-list li > a { flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.star-list .ibtn { flex: none; }
+.star-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-bottom: 6px; font-size: 14px; }
+.star-meta strong { min-width: 0; overflow-wrap: anywhere; }
+
 /* #chat-search (issue #207): แถบค้นหาใต้หัวห้อง · รายการทับข้อความ (ข้อความข้างหลังไม่ขยับ) */
 .chat-search { position: relative; z-index: 15; flex: none; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--card); }
 .search-row, .search-nav { display: flex; align-items: center; gap: 8px; max-width: 860px; margin: 0 auto; }

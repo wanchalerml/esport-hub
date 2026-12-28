@@ -140,6 +140,10 @@ export function MsgSheet({
   room,
   canDelete,
   canRespond,
+  pinned,
+  onPin,
+  starred,
+  onStar,
   onReply,
   onReact,
   onClose,
@@ -155,6 +159,11 @@ export function MsgSheet({
   canDelete: boolean;
   /** ส่งข้อความในห้องนี้ได้ = ตอบกลับ/กดอีโมจิได้ (#207) */
   canRespond: boolean;
+  /** #msg-pin-star: onPin ไม่มี = ไม่มีสิทธิ์ปักในห้องนี้ */
+  pinned: boolean;
+  onPin?: () => void;
+  starred: boolean;
+  onStar: () => void;
   onReply: () => void;
   /** null = เอาของตัวเองออก */
   onReact: (emoji: string | null) => void;
@@ -213,6 +222,16 @@ export function MsgSheet({
         {canForward(m, me) && (
           <button type="button" className="sheet-item" onClick={() => (expired ? (onClose(), onNote(u.fwd.expired)) : onForward())}>
             <Icon name="share" size={20} /> {u.fwd.forward}
+          </button>
+        )}
+        {canReply(m) && (
+          <button type="button" className="sheet-item" onClick={onStar} data-testid="sheet-star">
+            <Icon name="star" size={20} className={starred ? "star-on" : undefined} /> {starred ? u.msgStar.unstar : u.msgStar.star}
+          </button>
+        )}
+        {onPin && canReply(m) && (
+          <button type="button" className="sheet-item" onClick={onPin} data-testid="sheet-pin">
+            <Icon name={pinned ? "pin-off" : "pin"} size={20} /> {pinned ? u.msgPin.unpin : u.msgPin.pin}
           </button>
         )}
         {m.content && !m.contact && (
