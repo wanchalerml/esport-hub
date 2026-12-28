@@ -37,6 +37,7 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin, onSearch }: { 
           </button>
           <button
             role="menuitem"
+            data-testid="group-add-open"
             onClick={async () => {
               await loadMembers();
               const f = await api<{ friends: Friend[] }>("/chat/api/friends");
