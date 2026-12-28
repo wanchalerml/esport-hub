@@ -239,6 +239,8 @@ export interface RoomAccess {
   canModerate: boolean;
   /** ส่งข้อความได้ (DM 1:1 ที่บล็อกกัน = อ่านได้แต่ส่งไม่ได้) */
   canPost: boolean;
+  /** #msg-pin-star: ปักหมุดในห้องได้ — 1:1 ทั้งคู่ · กลุ่ม = ผู้สร้าง · ห้องเซิร์ฟเวอร์ = ผู้ดูแล */
+  canPin: boolean;
   /** ถูกปิดเสียงชั่วคราวถึงเวลานี้ (ms) */
   timeoutUntil?: number | null;
   /** ห้อง 18+ */
@@ -277,14 +279,15 @@ export async function roomAccess(db: D1Database, userId: string | null, room: st
       serverId: r.server_id,
       canModerate: r.role !== "member",
       canPost: !timedOut && (r.post_policy !== "admins" || r.role !== "member"),
+      canPin: !timedOut && r.role !== "member",
       timeoutUntil: timedOut ? r.timeout_until : null,
       nsfw: r.nsfw === 1,
       profanityFilter: r.profanity_filter === 1,
     };
   }
-  const t = await first<{ is_group: number; peer: string | null }>(
+  const t = await first<{ is_group: number; created_by: string | null; peer: string | null }>(
     db,
-    `SELECT t.is_group,
+    `SELECT t.is_group, t.created_by,
             (SELECT o.user_id FROM dm_members o WHERE o.thread_id = t.id AND o.user_id <> ? LIMIT 1) AS peer
      FROM dm_threads t JOIN dm_members me ON me.thread_id = t.id AND me.user_id = ?
      WHERE t.id = ?`,
@@ -294,7 +297,25 @@ export async function roomAccess(db: D1Database, userId: string | null, room: st
   );
   if (!t) return null;
   const blocked = t.is_group === 0 && t.peer ? await isBlockedBetween(db, userId, t.peer) : false;
-  return { room, kind, id, serverId: null, canModerate: false, canPost: !blocked, profanityFilter: true };
+  return { room, kind, id, serverId: null, canModerate: false, canPost: !blocked, canPin: t.is_group === 1 ? t.created_by === userId : !blocked, profanityFilter: true };
+}
+
+/**
+ * ห้องที่อ่านได้จากรายการ (กติกาเดียวกับ roomAccess แต่ถามครั้งเดียวทั้งชุด · test เทียบกันทุกกรณี) — ผู้เรียกตรวจ requireActive แล้ว
+ */
+export async function readableRooms(db: D1Database, userId: string, rooms: string[], now: number): Promise<Set<string>> {
+  if (!rooms.length) return new Set();
+  const p = await first<{ birth_date: string | null }>(db, "SELECT birth_date FROM profiles WHERE id = ?", userId);
+  const rows = await all<{ room: string }>(
+    db,
+    `SELECT 'dm:' || thread_id AS room FROM dm_members WHERE user_id = ?1 AND thread_id IN (SELECT substr(value, 4) FROM json_each(?2) WHERE value LIKE 'dm:%')
+     UNION ALL SELECT 'channel:' || c.id FROM channels c JOIN members m ON m.server_id = c.server_id AND m.user_id = ?1
+      WHERE (?3 = 1 OR c.nsfw = 0) AND c.id IN (SELECT substr(value, 9) FROM json_each(?2) WHERE value LIKE 'channel:%')`,
+    userId,
+    JSON.stringify(rooms),
+    ageGroupOf(p?.birth_date ?? null, now) === "adult" ? 1 : 0,
+  );
+  return new Set(rows.map((r) => r.room));
 }
 
 export async function requireRoom(ctx: Ctx, room: string): Promise<RoomAccess> {

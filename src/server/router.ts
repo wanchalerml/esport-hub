@@ -65,6 +65,7 @@ import * as Files from "./services/files";
 import * as Forward from "./services/forward";
 import * as Contacts from "./services/contacts";
 import { whoReacted } from "./services/reactions";
+import { listStars, setStar } from "./services/stars";
 import { searchRoom } from "./services/chat-search";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
@@ -684,6 +685,10 @@ on("POST", "/api/rooms/:room/messages", async (st, req, p, env) => {
 
 // #msg-react: ใครกดอีโมจิอะไร (กด/เอาออกผ่าน WebSocket ของห้อง)
 on("GET", "/api/rooms/:room/messages/:id/reactions", async (st, _req, p) => json({ people: await viaDo(whoReacted(st.ctx, p.room, p.id)) }));
+
+// #msg-pin-star: ติดดาว (เห็นคนเดียว) · รายการรวมทุกห้อง (ปักหมุดผ่าน WebSocket ของห้อง)
+on("PUT", "/api/rooms/:room/messages/:id/star", async (st, req, p) => json(await setStar(st.ctx, p.room, p.id, (await body<{ starred?: unknown }>(req)).starred === true)));
+on("GET", "/api/stars", async (st, req) => json(await listStars(st.ctx, Number(new URL(req.url).searchParams.get("before")) || null)));
 
 // #chat-search: POST เพื่อไม่ให้คำค้นอยู่ใน URL (log)
 on("POST", "/api/rooms/:room/search", async (st, req, p) => json(await viaDo(searchRoom(st.ctx, p.room, await body(req)))));

@@ -10,7 +10,7 @@ import { Avatar, nameOf } from "@/components/Avatar";
 import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
-import { csrfToken } from "@/lib/api";
+import { api, csrfToken } from "@/lib/api";
 import { shareCard } from "@/lib/share";
 import { loadQueue, loadRoom, saveQueue, saveRoom } from "@/lib/local-store";
 import { replyPreview } from "@/lib/reply-preview";
@@ -23,6 +23,7 @@ import { canReply, ForwardSheet, MsgSheet, useLongPress } from "./MsgSheet";
 import { PhotoGrid, PhotoSheet } from "./PhotoSheet";
 import { ChatSearch, Marked } from "./ChatSearch";
 import { Quote, ReactPill, ReactSheet, ReplyBar, type QuoteRules } from "./ReplyReact";
+import { PinBar } from "./PinBar";
 import { DirectCall, type DirectCallHandle } from "./DirectCall";
 import { StickerImg } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
@@ -51,6 +52,7 @@ const PAGE = 50;
 const scrollAt = (el: HTMLElement): ScrollAt => ({ top: el.scrollTop, full: el.scrollHeight, view: el.clientHeight });
 /** ต้นฉบับ/ผลค้นหาอยู่ใกล้กว่านี้ = โหลดต่อเนื่องจากที่มี · ไกลกว่า = เปิดเฉพาะช่วงรอบ ๆ (#chat-search) */
 const JUMP_NEAR = 180;
+const PIN_ERRORS = /^(room_pin_limit|pin_forbidden|not_pinnable)$/;
 const TYPING_EVERY_MS = 3000; // ลดข้อความ WebSocket
 const READ_EVERY_MS = 5000;
 const PING_EVERY_MS = 25_000;
@@ -193,6 +195,10 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     setWindowedState(v);
   };
   const [flash, setFlash] = useState<string | null>(null);
+  // #msg-pin-star: หมุดของห้อง (ทุกคนเห็น) · ดาวของฉัน (เห็นคนเดียว) · ดาวเปิดห้องจากหน้ารวม = ?at=<seq>&m=<id>
+  const [pins, setPins] = useState<ReplyPreview[]>([]);
+  const [stars, setStars] = useState<ReadonlySet<string>>(new Set());
+  const goAt = useRef<{ id: string; seq: number } | null>(null);
   const replyTurn = useRef(0); // เริ่มตอบครั้งที่เท่าไร (อัปโหลดล้ม = คืนแถบเฉพาะเมื่อยังไม่ได้เริ่มตอบข้อความอื่น)
   const startReply = (id: string) => {
     const m = msgs.find((x) => x.id === id);
@@ -535,6 +541,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             return p;
           });
           setOnline(m.online);
+          setPins(m.pins ?? []);
           lastRead.current = 0;
           markRead();
         } else if (m.t === "message") {
@@ -551,6 +558,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           setMsgs((x) => x.map((y) => (y.reply_to === m.reply.id && !y.deleted_at ? { ...y, reply: m.reply } : y)));
           setPending((p) => p.map((y) => (y.reply?.id === m.reply.id ? { ...y, reply: m.reply } : y)));
         } else if (m.t === "react") setMsgs((x) => x.map((y) => (y.id === m.id ? { ...y, reactions: m.reactions } : y)));
+        else if (m.t === "pins") setPins(m.pins);
+        else if (m.t === "stars") setStars(new Set(m.ids));
         else if (m.t === "history") {
           if (jump.current) jump.current.answered = true;
           setMsgs((x) => [...m.messages.filter((y) => !x.some((z) => z.id === y.id)), ...x]);
@@ -586,6 +595,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         else if (m.t === "error") {
           // #msg-reply: ต้นฉบับไม่อยู่แล้ว → แตะส่งใหม่ = ส่งเป็นข้อความธรรมดา
           if (m.nonce) setPending((p) => p.map((x) => (x.nonce === m.nonce ? { ...x, failed: true, queued: false, ...(m.code === "invalid_reply" ? { reply: undefined } : {}) } : x)));
+          if (PIN_ERRORS.test(m.code)) return setStatus(m.code === "room_pin_limit" ? u.msgPin.limit : u.msgPin.denied);
           reportClientError({ area: "message", code: errorCode(m.code, "send_error") });
           setStatus(m.code === "invalid_reply" ? u.msgReply.gone : /^(not_reactable|invalid_emoji|announcements_only)$/.test(m.code) ? u.react.denied : u.safetyErrors[m.code] ?? u.callErrors[m.code] ?? m.code);
         }
@@ -715,6 +725,22 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       setStatus(u.msgReply.tooFar);
     }
   }, [msgs]); // eslint-disable-line react-hooks/exhaustive-deps
+  // #msg-pin-star: เปิดจากหน้า "ข้อความติดดาว" → ไปที่ข้อความเมื่อเชื่อมต่อแล้ว (อ่านพารามิเตอร์ครั้งเดียว)
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const [seq, id] = [Number(q.get("at")), q.get("m")];
+    if (!q.has("at")) return;
+    q.delete("at");
+    q.delete("m");
+    history.replaceState(history.state, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
+    if (id && Number.isSafeInteger(seq) && seq > 0) goAt.current = { id, seq };
+  }, []);
+  useEffect(() => {
+    if (!live || !goAt.current) return;
+    const to = goAt.current;
+    goAt.current = null;
+    jumpTo(to);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   const goLatest = () => {
     jump.current = null;
     sendWs({ t: "window" });
@@ -905,6 +931,24 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const reactTo = (id: string, emoji: string | null) => {
     if (ws.current?.readyState !== WebSocket.OPEN) return setStatus(u.react.offline);
     sendWs({ t: "react", id, emoji });
+  };
+  const pinMsg = (id: string, on: boolean) => {
+    if (ws.current?.readyState !== WebSocket.OPEN) return setStatus(u.react.offline);
+    sendWs({ t: "pin", id, on });
+  };
+  const starMsg = async (id: string, on: boolean) => {
+    try {
+      await api(`/chat/api/rooms/${encodeURIComponent(info.room)}/messages/${encodeURIComponent(id)}/star`, { method: "PUT", body: JSON.stringify({ starred: on }) });
+      setStars((x) => {
+        const next = new Set(x);
+        if (on) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+      setStatus(on ? u.msgStar.added : u.msgStar.removed);
+    } catch (e) {
+      setStatus(e instanceof Error && e.message === "star_limit" ? u.msgStar.limit : u.msgStar.failed);
+    }
   };
   function send(e: React.FormEvent) {
     e.preventDefault();
@@ -1254,6 +1298,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           onClose={() => setSearching(false)}
         />
       )}
+      {!searching && <PinBar u={u} pins={pins} canPin={info.canPin} who={who} rulesFor={rulesFor} onGo={jumpTo} onUnpin={(id) => pinMsg(id, false)} />}
       {callbackAsk && info.kind === "dm" && !info.isGroup && (
         <div className="callback-ask" role="dialog" aria-label={u.callBackTo.replace("{name}", info.title)} data-testid="callback-ask">
           <button
@@ -1454,6 +1499,11 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                 </div>
                 {m.reactions && !m.deleted_at && <ReactPill u={u} r={m.reactions} onOpen={() => setWhoFor(m.id)} />}
                 <div className="stamp">
+                  {stars.has(m.id) && !m.deleted_at && (
+                    <span role="img" aria-label={u.msgStar.on} data-testid="msg-star">
+                      <Icon name="star" size={14} className="star-on icon-inline" />{" "}
+                    </span>
+                  )}
                   {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   {m.edited_at && !m.deleted_at && ` · ${u.edited}`}
                   {mine && oneToOne && !m.deleted_at && (
@@ -1506,6 +1556,10 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             room={info.room}
             canDelete={!m.deleted_at && (m.author_id === me || info.canModerate)}
             canRespond={info.canPost}
+            pinned={pins.some((p) => p.id === m.id)}
+            onPin={info.canPin ? () => (setSelected(null), pinMsg(m.id, !pins.some((p) => p.id === m.id))) : undefined}
+            starred={stars.has(m.id)}
+            onStar={() => (setSelected(null), void starMsg(m.id, !stars.has(m.id)))}
             onReply={() => (setSelected(null), startReply(m.id))}
             onReact={(e) => (setSelected(null), reactTo(m.id, e))}
             onClose={() => setSelected(null)}

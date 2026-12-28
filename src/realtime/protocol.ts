@@ -101,6 +101,8 @@ export type ClientMsg =
   | { t: "window"; around?: number; after?: number }
   /** #msg-react: emoji = null → เอาออก */
   | { t: "react"; id: string; emoji: string | null }
+  /** #msg-pin-star: ปัก/เลิกปักในห้อง (ทุกคนเห็น) */
+  | { t: "pin"; id: string; on: boolean }
   | { t: "send"; nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null }
   | { t: "edit"; id: string; content: string }
   | { t: "delete"; id: string }
@@ -156,7 +158,11 @@ export interface SearchPage {
 }
 
 export type ServerMsg =
-  | { t: "hello"; room: string; history: Message[]; online: string[] }
+  /** pins (#msg-pin-star): ไม่มีช่องนี้ = ไม่มีหมุด */
+  | { t: "hello"; room: string; history: Message[]; online: string[]; pins?: ReplyPreview[] }
+  | { t: "pins"; pins: ReplyPreview[] }
+  /** ข้อความที่ฉันติดดาวในห้องนี้ (ส่งให้เจ้าของคนเดียว) */
+  | { t: "stars"; ids: string[] }
   | { t: "pong" }
   | { t: "history"; messages: Message[] }
   /** #chat-search: append = ต่อท้ายที่มี · latest = ถึงข้อความล่าสุดแล้ว */
