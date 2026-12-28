@@ -13,6 +13,7 @@ import { utcDay } from "../usage";
 import type { ForwardSource } from "@/realtime/chat-room";
 import { MAX_FALLBACK_BYTES, type Message } from "@/realtime/protocol";
 import * as Files from "./files";
+import { assertForwardContact } from "./contacts";
 import { registerMediaToken } from "./media";
 
 /** ส่งต่อได้สูงสุดกี่ห้องต่อครั้ง */
@@ -73,6 +74,8 @@ async function forwardOne(ctx: Ctx, uid: string, src: ForwardSource, t: ForwardT
   const dest = stubOf(ctx, a.room);
   const dup = await dest.messageByNonce(uid, t.nonce);
   if (dup) return dup;
+  // #contact-card: ตรวจกติกาคอนแทคซ้ำในนามผู้ส่งต่อทุกครั้ง
+  if (src.contact) await assertForwardContact(ctx, uid, src.contact);
   // รูป/ไฟล์จากห้อง 18+ ห้ามออกไปห้องที่ไม่ใช่ 18+
   if (src.nsfw && src.items.length && !a.nsfw) throw forbidden("nsfw_media");
   // ไฟล์ทั่วไป (ไม่ใช่เสียง) ตามสวิตช์แนบไฟล์ของห้อง · เสียงส่งได้ทุกห้องที่พิมพ์ได้ (เหมือน /api/files)
@@ -115,7 +118,7 @@ async function forwardOne(ctx: Ctx, uid: string, src: ForwardSource, t: ForwardT
       a.room,
       uid,
       { nonce: t.nonce, content: src.content, attachments: keys, sticker_id: src.sticker_id, location: src.location },
-      { forwarded: true },
+      { forwarded: true, ...(src.contact ? { contact: src.contact } : {}) },
     );
   } catch (e) {
     // #msg-forward-fix1: DO อาจบันทึกแล้วแต่คำตอบ RPC หาย → มีข้อความ nonce นี้แล้ว = สำเร็จ ห้าม undo

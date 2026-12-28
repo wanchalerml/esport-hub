@@ -107,6 +107,8 @@ export interface ForwardSource {
   content: string | null;
   sticker_id: string | null;
   location: GeoPoint | null;
+  /** #contact-card: user id ของคอนแทค (ส่งต่อแล้วตรวจกติกาซ้ำ) */
+  contact: string | null;
   items: ForwardItem[];
   /** ห้องต้นทางเป็น 18+ */
   nsfw: boolean;
@@ -213,6 +215,10 @@ export class ChatRoom extends DurableObject<Env> {
     if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "forwarded")) {
       this.sql.exec("ALTER TABLE messages ADD COLUMN forwarded INTEGER");
     }
+    // #contact-card: คอนแทค = user id ของโปรไฟล์ใน AaiixZ เท่านั้น (ชื่อ/รูปดึงสดตอนแสดง)
+    if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "contact")) {
+      this.sql.exec("ALTER TABLE messages ADD COLUMN contact TEXT");
+    }
     // heartbeat: ตอบ ping โดยไม่ปลุก DO (ไม่กินโควตา request ของ Free) · เวลาล่าสุดอ่านได้จาก getWebSocketAutoResponseTimestamp
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
   }
@@ -247,6 +253,7 @@ export class ChatRoom extends DurableObject<Env> {
       deleted_at: r.deleted_at,
       created_at: r.created_at,
       ...(r.forwarded ? { forwarded: true } : {}),
+      ...(r.contact ? { contact: hidden ? null : { id: String(r.contact) } } : {}),
       ...(r.call ? callField(JSON.parse(String(r.call)) as CallCard | StoredLog) : {}),
       ...(r.location ? { location: hidden ? null : (JSON.parse(String(r.location)) as GeoPoint) } : {}),
     };
@@ -458,8 +465,8 @@ export class ChatRoom extends DurableObject<Env> {
     room: string,
     userId: string,
     input: { nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null },
-    /** #msg-forward: ตั้งได้จาก services/forward เท่านั้น (HTTP/WebSocket ส่งแค่ input) */
-    opts: { forwarded?: boolean } = {},
+    /** #msg-forward / #contact-card: ตั้งได้จาก services/forward · services/contacts เท่านั้น (HTTP/WebSocket ส่งแค่ input) */
+    opts: { forwarded?: boolean; contact?: string } = {},
   ): Promise<Message> {
     this.ensureRoom(room);
     const access = await this.authorize(userId);
@@ -490,6 +497,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (input.sticker_id && !(await isPublishedSticker(this.env.DB, input.sticker_id))) throw new Error("invalid_sticker");
     const location = input.location == null ? null : cleanLocation(input.location);
     if (location && (attachments.length || input.sticker_id)) throw new Error("invalid_location");
+    if (opts.contact && (attachments.length || input.sticker_id || location || !content)) throw new Error("invalid_contact");
     if (!content && attachments.length === 0 && !input.sticker_id && !location) throw new Error("empty_message");
     const safeContent = content ? await this.screen(content, access.profanityFilter !== false) : null;
     if (input.reply_to && !this.row(input.reply_to)) throw new Error("invalid_reply");
@@ -497,8 +505,8 @@ export class ChatRoom extends DurableObject<Env> {
     const id = crypto.randomUUID();
     const now = Date.now();
     this.sql.exec(
-      `INSERT INTO messages (id, author_id, content, attachments, sticker_id, reply_to, nonce, created_at, location, forwarded)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO messages (id, author_id, content, attachments, sticker_id, reply_to, nonce, created_at, location, forwarded, contact)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       userId,
       safeContent,
@@ -509,6 +517,7 @@ export class ChatRoom extends DurableObject<Env> {
       now,
       location ? JSON.stringify(location) : null,
       opts.forwarded ? 1 : null,
+      opts.contact ?? null,
     );
     const m = this.toMessage(this.row(id)!);
     this.broadcast({ t: "message", message: m });
@@ -550,6 +559,7 @@ export class ChatRoom extends DurableObject<Env> {
     const r = this.row(id);
     if (!r || r.author_id !== userId) throw new Error("forbidden");
     if (r.deleted_at !== null) throw new Error("message_deleted");
+    if (r.contact) throw new Error("forbidden"); // #contact-card: การ์ดแก้ไม่ได้ (ลบได้)
     const c = content?.trim();
     if (!c && JSON.parse(r.attachments).length === 0 && !r.sticker_id && !r.location) throw new Error("empty_message");
     if (c && c.length > MAX_CONTENT) throw new Error("content_too_long");
@@ -698,9 +708,19 @@ export class ChatRoom extends DurableObject<Env> {
       content: r.content,
       sticker_id: r.sticker_id,
       location: r.location ? (JSON.parse(String(r.location)) as GeoPoint) : null,
+      contact: r.contact ? String(r.contact) : null,
       items,
       nsfw: !!access.nsfw,
     };
+  }
+
+  /** #contact-card: ข้อความคอนแทคที่ผู้ดูอ่านห้องได้ → ใครส่ง + คอนแทคของใคร (ไม่เชื่อ user id จาก client) */
+  async contactOf(room: string, userId: string, id: string): Promise<{ author: string; contact: string }> {
+    if (this.room !== room) throw new Error("room_forbidden");
+    await this.authorize(userId);
+    const r = this.row(id);
+    if (!r || r.deleted_at !== null || !r.contact) throw new Error("contact_not_found");
+    return { author: r.author_id, contact: String(r.contact) };
   }
 
   /** nonce เดิมของผู้ส่ง = ข้อความที่ส่งไปแล้ว (ส่งต่อซ้ำไม่สร้างข้อความ/ไฟล์ใหม่) */
@@ -815,7 +835,7 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** ข้อความของผู้ใช้ในห้องนี้ (ส่งออกข้อมูลตาม PDPA · ผู้เรียกตรวจสิทธิ์แล้ว) */
-  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; call: ExportCall | null; forwarded: boolean; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
+  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; call: ExportCall | null; forwarded: boolean; contact: string | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
     return this.sql
       .exec<Row>("SELECT * FROM messages WHERE author_id = ? ORDER BY seq LIMIT 5000", userId)
       .toArray()
@@ -830,6 +850,7 @@ export class ChatRoom extends DurableObject<Env> {
         // การ์ดสาย (#call-history-legal): ชนิด · สถานะ · ความยาว (วินาที) · กลุ่ม — ไม่ส่ง cid (รหัสภายใน)
         call: r.call ? exportCall(JSON.parse(String(r.call)) as CallCard | StoredLog) : null,
         forwarded: !!r.forwarded,
+        contact: r.contact ? String(r.contact) : null,
         created_at: r.created_at,
         edited_at: r.edited_at,
         deleted_at: r.deleted_at,

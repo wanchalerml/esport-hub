@@ -36,6 +36,9 @@ export interface Message {
   callLog?: CallLog;
   /** #msg-forward: ข้อความที่ส่งต่อมา (ไม่มีข้อมูลว่าใครส่งเดิม/มาจากห้องไหน) · หน้าเก่าไม่รู้จักช่องนี้ = แสดงเหมือนข้อความปกติ */
   forwarded?: true;
+  /** #contact-card: คอนแทค = โปรไฟล์ใน AaiixZ (ชื่อ/รูปดึงสดผ่าน /api/rooms/:room/messages/:id/contact) · null เมื่อถูกลบ ·
+   *  content = ข้อความสำรอง ("👤 …") ให้หน้าเก่า/รายการแชท/push */
+  contact?: { id: string } | null;
   /** แชร์ตำแหน่งครั้งเดียว (#chat-composer-plus) · ไม่ติดตามสด · null เมื่อถูกลบ */
   location?: GeoPoint | null;
 }

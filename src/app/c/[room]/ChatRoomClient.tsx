@@ -27,6 +27,7 @@ import dynamic from "next/dynamic";
 import { clock, uploadVoice, VoiceBubble, VoiceRecorder, type VoiceClip } from "./Voice";
 import { FILE_ACCEPT, FileCard, uploadFile, UploadBar, type Upload } from "./Files";
 import { LocationCard } from "./Location";
+import { ContactCard, ContactPicker } from "./ContactCard";
 import type { ComposerAction } from "@/server/services/composer";
 // ห้องเสียง (WebRTC/SFU) โหลดเมื่อเปิดใช้เท่านั้น (#esport-speed) — DM/แชทปกติไม่ต้องโหลดโค้ดนี้
 const VoiceRoom = dynamic(() => import("./VoiceRoom").then((m) => m.VoiceRoom), { ssr: false });
@@ -76,8 +77,8 @@ interface Props {
 }
 
 /** "10 นาทีที่แล้ว" ตามภาษา UI (Intl ไม่ต้อง hardcode ข้อความ) */
-function relTime(at: number, locale: string, style: "long" | "narrow" = "long"): string {
-  const diff = Math.round((at - Date.now()) / 1000);
+function relTime(at: number, now: number, locale: string, style: "long" | "narrow" = "long"): string {
+  const diff = Math.round((at - now) / 1000);
   const f = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style });
   const abs = Math.abs(diff);
   if (abs < 60) return f.format(Math.min(-1, Math.round(diff / 60)), "minute");
@@ -167,6 +168,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   // #msg-forward: แผ่นล่างของข้อความ (กดค้าง/คลิกขวา/Enter) แทนแถวปุ่ม .acts เดิม · fwd = แผ่นเลือกห้องส่งต่อ
   const [selected, setSelected] = useState<string | null>(null);
   const [fwd, setFwd] = useState<string | null>(null);
+  const [contactOpen, setContactOpen] = useState(false);
   const [fwdDone, setFwdDone] = useState<string[] | null>(null);
   const fwdT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const longPress = useLongPress((id) => setSelected(id));
@@ -308,20 +310,23 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const peerOn = !!peer && online.includes(peer.id);
   const [peerSeen, setPeerSeen] = useState<number | null>(peer?.lastSeen ?? null);
   const wasOn = useRef(false);
-  const [, setClock] = useState(0);
+  // นาฬิกาเริ่มหลัง mount: render แรก (server + hydrate) ไม่มี "เห็นล่าสุด" → ข้อความไม่ต่างกันข้ามขอบนาที (React #418)
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (wasOn.current && !peerOn) setPeerSeen(Date.now());
     wasOn.current = peerOn;
   }, [peerOn]);
   useEffect(() => {
-    const t = setInterval(() => setClock((x) => x + 1), 60_000);
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, []);
-  const peerStatus = peerOn ? u.onlineNow : peerSeen ? u.lastSeenAgo.replace("{t}", relTime(peerSeen, locale)) : null;
+  const seenAt = peerSeen && now !== null ? peerSeen : null;
+  const peerStatus = peerOn ? u.onlineNow : seenAt ? u.lastSeenAgo.replace("{t}", relTime(seenAt, now!, locale)) : null;
   // #chat-room-fit: สถานะสั้น (เวลาแบบย่อ ไม่มีคำนำหน้า) ใช้เมื่อบรรทัดสถานะวางไม่พอ · ข้อความเต็มอยู่ใน title
   // ขั้น 1 = คำนำหน้า + เวลาแบบย่อ · ขั้น 2 = เวลาแบบย่ออย่างเดียว
-  const peerStatusMid = peerOn ? u.onlineNow : peerSeen ? u.lastSeenAgo.replace("{t}", relTime(peerSeen, locale, "narrow")) : null;
-  const peerStatusShort = peerOn ? u.onlineNow : peerSeen ? relTime(peerSeen, locale, "narrow") : null;
+  const peerStatusMid = peerOn ? u.onlineNow : seenAt ? u.lastSeenAgo.replace("{t}", relTime(seenAt, now!, locale, "narrow")) : null;
+  const peerStatusShort = peerOn ? u.onlineNow : seenAt ? relTime(seenAt, now!, locale, "narrow") : null;
   const [header, setHeader] = useState<HTMLElement | null>(null);
   const [hdrFit, setHdrFit] = useState<{ video: boolean; shortStatus: 0 | 1 | 2; tight: boolean }>({ video: true, shortStatus: 0, tight: false });
   const tightAt = useRef(0);
@@ -837,6 +842,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     { key: "audio", icon: "file-audio", label: u.plusRows.audio, disabled: !fileOk },
     { key: "location", icon: "map-pin", label: u.plusRows.location, hidden: !can.location },
     { key: "sticker", icon: STICKER_ICON, label: u.plusRows.sticker },
+    { key: "contact", icon: "users", label: u.contact.plus, disabled: !info.canPost },
   ];
 
   /** ไฟล์ทั่วไป (#esport-files): ตรวจขนาดก่อน · อัปโหลดมี progress/ยกเลิก · server ตรวจชนิดจริงอีกชั้น */
@@ -1166,7 +1172,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                   <em className="help">{deletedText}</em>
                 ) : (
                   <>
-                    {m.content && (
+                    {/* #contact-card: การ์ดแทนข้อความสำรอง (content = "👤 …" ให้หน้าเก่า/รายการแชท) */}
+                    {m.contact && <ContactCard u={u} room={info.room} id={m.id} />}
+                    {m.content && !m.contact && (
                       <TranslatableText
                         u={u}
                         room={info.room}
@@ -1290,6 +1298,18 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           />
         );
       })()}
+      {contactOpen && (
+        <ContactPicker
+          u={u}
+          room={info.room}
+          onClose={() => setContactOpen(false)}
+          onSent={() => {
+            setContactOpen(false);
+            setStatus(u.contact.sent);
+            stick.current = true;
+          }}
+        />
+      )}
       {fwd && (
         <ForwardSheet
           u={u}
@@ -1426,7 +1446,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
               plusLabel={u.plusMenu}
               plusTitle={u.plusTitle}
               rows={PLUS_ROWS}
-              onRow={(k) => k !== "screenshot" && doAction(k)}
+              onRow={(k) => (k === "contact" ? setContactOpen(true) : k !== "screenshot" && doAction(k))}
               rowTitle={(r) => ((r.key === "file" || r.key === "audio") && !info.files.allowed ? u.filesDisabledHere : undefined)}
               onPlusToggle={() => setAttachMenu(false)}
               quick={quick.map((a) => ({ key: a, ...QUICK[a], haspopup: a === "camera" }))}
