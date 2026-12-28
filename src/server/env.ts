@@ -28,6 +28,8 @@ export interface Env {
   ASSETS?: Fetcher;
   // vars
   SITE_URL?: string;
+  /** #timeline (issue #213): "1" = เปิดไทม์ไลน์เพื่อน · ค่าเริ่ม/production = ปิดจน Kelvin สั่งเปิด (รอประโยคนโยบาย) */
+  TIMELINE_ENABLED?: string;
   MIN_AGE?: string;
   PARENTAL_CONSENT_TH_UNDER20?: string;
   EMAIL_FROM?: string;

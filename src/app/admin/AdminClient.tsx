@@ -128,7 +128,7 @@ export function AdminClient({ u, reports, usage, media }: { u: UI; reports: Repo
       <h2 className="section-title">{u.reviewQueue} ({reports.length})</h2>
       {reports.length === 0 && <p className="help">{u.queueEmpty}</p>}
       {reports.map((r) => {
-        const snap = r.snapshot ? (JSON.parse(r.snapshot) as { content?: string | null; author_id?: string; attachments?: string[]; deleted_at?: number | null }) : null;
+        const snap = r.snapshot ? (JSON.parse(r.snapshot) as { content?: string | null; author_id?: string; attachments?: string[]; deleted_at?: number | null; post?: { id: string; author_id: string; body: string } }) : null;
         return (
           <section key={r.id} className="card stack" style={{ opacity: done[r.id] ? 0.5 : 1 }}>
             <div className="inline">
@@ -142,8 +142,8 @@ export function AdminClient({ u, reports, usage, media }: { u: UI; reports: Repo
             {r.details && <p style={{ margin: 0 }}>“{r.details}”</p>}
             {snap && (
               <blockquote style={{ margin: 0, padding: "6px 10px", borderLeft: "3px solid var(--line)" }}>
-                <span className="help">{snap.author_id?.slice(0, 8)}{snap.deleted_at ? " · deleted" : ""}</span>
-                <div className="text">{snap.content}</div>
+                <span className="help">{(snap.author_id ?? snap.post?.author_id)?.slice(0, 8)}{snap.deleted_at ? " · deleted" : ""}</span>
+                <div className="text" style={{ whiteSpace: "pre-wrap" }}>{snap.content ?? snap.post?.body}</div>
                 {snap.attachments?.map((k) => (
                   <PhotoThumb key={k} src={`/chat/api/media/${k}`} labels={u.photoView}>
                     <img src={`/chat/api/media/${k}`} alt="" loading="lazy" style={{ maxWidth: "100%", maxHeight: 200 }} />
@@ -165,6 +165,20 @@ export function AdminClient({ u, reports, usage, media }: { u: UI; reports: Repo
                   }}
                 >
                   {u.hideMessage}
+                </button>
+              )}
+              {snap?.post && (
+                <button
+                  className="btn-sm danger"
+                  data-testid="admin-hide-post"
+                  onClick={async () => {
+                    await api(`/chat/api/admin/posts/${snap.post!.id}/hide`, { method: "POST" }).catch((e: Error) => {
+                      if (e.message !== "not_found") throw e; // เจ้าของลบไปแล้ว = ซ่อนอยู่แล้ว
+                    });
+                    setDone((d) => ({ ...d, [r.id]: "hidden" }));
+                  }}
+                >
+                  {u.hidePost}
                 </button>
               )}
             </div>

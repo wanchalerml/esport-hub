@@ -14,6 +14,8 @@ export const DAILY_LIMITS = {
   friend_requests: { max: 20, sql: "SELECT count(*) AS n FROM friend_requests WHERE from_id = ? AND created_at > ?" },
   group_dms: { max: 10, sql: "SELECT count(*) AS n FROM dm_threads WHERE created_by = ? AND is_group = 1 AND created_at > ?" },
   feedback: { max: 10, sql: "SELECT count(*) AS n FROM feedback WHERE user_id = ? AND created_at > ?" },
+  // รวมที่ลบแล้ว (ลบแล้วโพสต์ใหม่วนไม่ได้)
+  posts: { max: 20, sql: "SELECT count(*) AS n FROM posts WHERE author_id = ? AND created_at > ?" },
 } as const;
 export async function assertDailyLimit(ctx: Ctx, uid: string, kind: keyof typeof DAILY_LIMITS) {
   const l = DAILY_LIMITS[kind];

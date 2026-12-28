@@ -47,6 +47,7 @@ import * as Presence from "./services/presence";
 import { hubOf, kickUser } from "./hub";
 import * as Games from "./services/games";
 import * as Lfg from "./services/lfg";
+import * as Posts from "./services/posts";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
 import { addGroupMembers, createGroupDm, groupMembers, leaveGroupDm, removeGroupMember, listMyDms, renameGroupDm, startDm } from "./services/dm";
@@ -708,6 +709,15 @@ on("GET", "/api/map/tile/:z/:x/:y", async (st, _req, p) => {
   await requireActive(st.ctx);
   return MapTiles.fetchTile(MapTiles.tilePath(p.z, p.x, p.y));
 });
+// #timeline (issue #213 T1): TIMELINE_ENABLED ไม่ใช่ "1" = 404 ทุกทาง
+on("GET", "/api/posts", async (st, req) => {
+  const q = new URL(req.url).searchParams;
+  return json(await Posts.listPosts(st.ctx, { before: q.get("before"), mine: q.get("mine") === "1" }));
+});
+on("POST", "/api/posts", async (st, req) => json(await Posts.createPost(st.ctx, await body(req)), 201));
+on("DELETE", "/api/posts/:id", async (st, _r, p) => (await Posts.deletePost(st.ctx, p.id), ok()));
+on("POST", "/api/admin/posts/:id/hide", async (st, _r, p) => (await Posts.adminHidePost(st.ctx, p.id), ok()));
+
 on("POST", "/api/reports", async (st, req) => json({ id: await submitReport(st.ctx, await body(req)) }, 201));
 on("GET", "/api/reports/mine", async (st) => json(await listMyReports(st.ctx)));
 on("GET", "/api/admin/reports", async (st, req) =>
