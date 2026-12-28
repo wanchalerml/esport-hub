@@ -9,7 +9,7 @@ import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
 import { errorCode, reportClientError } from "@/lib/client-errors";
 import { shrinkImage } from "@/lib/image-shrink";
-import { gridOf, movePhoto, PHOTO_MAX, takePhotos, toUpload, type Photo } from "@/lib/photo-send";
+import { gridOf, movePhoto, PHOTO_MAX, takePhotos, toUpload, UPLOAD_MAX_MS, type Photo } from "@/lib/photo-send";
 import { useBackLayer } from "@/lib/use-back-layer";
 import { useEscape } from "@/lib/use-escape";
 
@@ -99,22 +99,32 @@ export function PhotoSheet({
     setSel(next[Math.min(i, next.length - 1)].id);
   }
 
-  async function upload(p: Photo, signal: AbortSignal) {
+  async function upload(p: Photo, all: AbortSignal) {
     patch(p.id, { state: "up", error: undefined });
     let blob: Blob | null = null;
+    // หยุดเมื่อปิดแผ่น (all) หรือรูปนี้ช้าเกินกำหนด (เน็ตค้าง) — อย่างหลัง = ล้ม ให้ลองใหม่
+    const one = new AbortController();
+    const signal = one.signal;
+    const stop = () => one.abort();
+    all.addEventListener("abort", stop);
+    const timer = setTimeout(stop, UPLOAD_MAX_MS);
+    const late = new Promise<never>((_, no) => signal.addEventListener("abort", () => no(new Error("upload_timeout"))));
+    late.catch(() => {});
     try {
-      blob = await shrinkImage(p.file);
-      signal.throwIfAborted();
+      blob = await Promise.race([shrinkImage(p.file), late]);
       const res = await fetch(`/chat/api/upload?room=${encodeURIComponent(room)}`, { method: "POST", headers: { "Content-Type": blob.type || p.file.type, "x-csrf-token": csrfToken() }, body: blob, signal });
       const r = (await res.json().catch(() => ({}))) as { key?: string; error?: string };
       if (!res.ok || !r.key) throw Object.assign(new Error(r.error ?? "upload_failed"), { status: res.status });
-      if (signal.aborted) return discard([r.key]);
+      if (all.aborted) return discard([r.key]);
       patch(p.id, { state: "done", key: r.key });
     } catch (e) {
-      if (signal.aborted) return;
-      const code = errorCode(e, "upload_network");
+      if (all.aborted) return;
+      const code = signal.aborted ? "upload_timeout" : errorCode(e, "upload_network");
       reportClientError({ area: "image", code, mime: blob?.type || p.file.type, size: blob?.size ?? p.file.size, status: (e as { status?: number }).status ?? null });
       patch(p.id, { state: "failed", error: u.safetyErrors[e instanceof Error ? e.message : ""] ?? t.failedOne });
+    } finally {
+      clearTimeout(timer);
+      all.removeEventListener("abort", stop);
     }
   }
 

@@ -106,11 +106,39 @@ async function pics(p: Page, n: number): Promise<F[]> {
   }, n);
   return list.map((b, i) => ({ name: `${i + 1}.png`, mimeType: "image/png", buffer: Buffer.from(b, "base64") }));
 }
+/**
+ * ให้การอัปโหลดครั้งที่ระบุล้ม (507) หรือค้างไม่ตอบ — จำลองในหน้าเว็บ ไม่ดักผ่าน Playwright:
+ * บน CI การอัปโหลดขนานที่ถูกดักค้างไม่จบเกิน 30 วิ (ข้อที่ไม่ดักไม่เคยค้าง) · รูปอื่นจึงวิ่งตรงถึงเซิร์ฟเวอร์เหมือนผู้ใช้จริง
+ */
+type Up = { n: number; fail: number[]; hang: number[]; log: string[] };
+const uploads = (p: Page, o: Partial<Up>) =>
+  p.evaluate((v) => {
+    const w = window as unknown as { __up?: Up };
+    if (w.__up) return void Object.assign(w.__up, v);
+    const up = (w.__up = { n: 0, fail: [], hang: [], log: [], ...v });
+    const real = window.fetch.bind(window);
+    window.fetch = async (url, init) => {
+      if (!String(url).includes("/api/upload?")) return real(url, init);
+      const i = ++up.n;
+      const note = (x: string) => up.log.push(`${Math.round(performance.now())} #${i} ${x}`);
+      note("start");
+      if (up.hang.includes(i)) return new Promise<Response>((_, no) => init!.signal!.addEventListener("abort", () => (note("abort"), no(new DOMException("", "AbortError")))));
+      if (up.fail.includes(i)) return new Response(JSON.stringify({ error: "storage_full" }), { status: 507 });
+      const r = await real(url, init).catch((e: Error) => (note(e.name), Promise.reject(e)));
+      note(String(r.status));
+      return r;
+    };
+  }, o);
+const upCount = (p: Page) => p.evaluate(() => (window as unknown as { __up: Up }).__up.n);
 const pick = (p: Page, f: F[]) => p.getByTestId("image-input").setInputFiles(f);
 const sheet = (p: Page) => p.getByTestId("photo-sheet");
 const tiles = (p: Page) => sheet(p).locator(".photo-strip [data-state]");
 // อัปโหลดหลายรูปบนเครื่อง CI ที่หน่วง = รอผลจริง (ปุ่มกลับมากดได้ / แผ่นปิด) ไม่ใช่ 5 วิ
-const settled = (p: Page) => expect(p.getByTestId("photo-send")).toBeEnabled({ timeout: 30_000 });
+const settled = async (p: Page) => {
+  await p.getByTestId("photo-send").and(p.locator(":enabled")).waitFor({ timeout: 30_000 }).catch(() => {});
+  const log = await p.evaluate(() => (window as unknown as { __up?: Up }).__up?.log ?? []);
+  await expect(p.getByTestId("photo-send"), `ลำดับคำขอ: ${log.join(" · ")}`).toBeEnabled({ timeout: 1 });
+};
 const closed = (p: Page) => expect(sheet(p)).toHaveCount(0, { timeout: 30_000 });
 const lastMsg = (p: Page) => p.locator(".msg[data-mid]").last();
 
@@ -164,9 +192,8 @@ test("6 รูป: เอาออก · เรียง · คำบรรย�
 test("อัปโหลดล้ม 1 จาก 3: ไม่ส่งครึ่งเดียว · ลองใหม่ยิงเฉพาะรูปที่ล้ม · เกิน 10 รูปบอก · ยกเลิก = ลบรูปที่อัปโหลดแล้ว · ปุ่มย้อนกลับปิดแผ่น", async () => {
   const a = await open("pm1");
   const p = a.page;
-  let n = 0;
   let msgs = 0;
-  await p.route(/\/api\/upload\?/, (r) => (++n === 2 ? r.fulfill({ status: 507, json: { error: "storage_full" } }) : r.continue()));
+  await uploads(p, { fail: [2] });
   p.on("request", (r) => {
     if (r.url().endsWith("/messages") && r.method() === "POST") msgs++;
   });
@@ -176,10 +203,10 @@ test("อัปโหลดล้ม 1 จาก 3: ไม่ส่งครึ�
   await settled(p); // รูปอื่นอัปโหลดจบแล้วด้วย
   await expect(sheet(p)).toContainText("1 รูปอัปโหลดไม่สำเร็จ ยังไม่ได้ส่ง");
   await expect(p.getByTestId("photo-send")).toContainText("ลองใหม่ 1 รูป");
-  expect([n, msgs]).toEqual([3, 0]);
+  expect([await upCount(p), msgs]).toEqual([3, 0]);
   await p.getByTestId("photo-send").tap();
   await closed(p);
-  expect([n, msgs]).toEqual([4, 1]);
+  expect([await upCount(p), msgs]).toEqual([4, 1]);
   await expect(lastMsg(p).locator(".photo-cell")).toHaveCount(3);
 
   // เกิน 10 + ยกเลิกหลังอัปโหลดบางส่วน
@@ -189,7 +216,7 @@ test("อัปโหลดล้ม 1 จาก 3: ไม่ส่งครึ�
   await expect(p.getByTestId("photo-add")).toHaveCount(0);
   for (let i = 0; i < 8; i++) await p.getByTestId("photo-remove").tap();
   await expect(tiles(p)).toHaveCount(2);
-  n = 0;
+  await uploads(p, { n: 0 });
   await p.getByTestId("photo-send").tap();
   await expect(sheet(p).locator('[data-state="failed"]')).toHaveCount(1, { timeout: 30_000 });
   await settled(p); // รูปอื่นอัปโหลดจบแล้วด้วย
@@ -200,14 +227,14 @@ test("อัปโหลดล้ม 1 จาก 3: ไม่ส่งครึ�
   expect(p.url()).toContain(encodeURIComponent(room()));
   expect(msgs).toBe(1);
   // ส่งข้อความไม่ถึง (เน็ตหลุดหลังอัปโหลด) → กดอีกครั้ง ไม่อัปโหลดซ้ำ
-  n = 10;
+  await uploads(p, { n: 10 });
   await pick(p, await pics(p, 2));
   await p.route(/\/messages$/, (r) => r.abort(), { times: 1 });
   await p.getByTestId("photo-send").tap();
   await expect(sheet(p)).toContainText("ส่งไม่สำเร็จ ลองอีกครั้ง");
   await p.getByTestId("photo-send").tap();
   await closed(p);
-  expect(n).toBe(12);
+  expect(await upCount(p)).toBe(12);
   expect(a.errors.filter((e) => !/507|Failed to load|ERR_FAILED/.test(e))).toEqual([]);
   await a.ctx.close();
 });
@@ -278,13 +305,31 @@ test("วางจากคลิปบอร์ด · ลากวาง · ต
   await a.ctx.close();
 });
 
+test("อัปโหลดค้างไม่ตอบ: ครบ 60 วิ = ล้ม ลองใหม่ได้ ไม่ติดที่กำลังอัปโหลด", async () => {
+  const a = await open("pm1");
+  const p = a.page;
+  await p.clock.install();
+  await uploads(p, { hang: [1] });
+  await pick(p, await pics(p, 2));
+  await p.getByTestId("photo-send").tap();
+  await expect(sheet(p).locator('[data-state="done"]')).toHaveCount(1, { timeout: 30_000 });
+  await expect(p.getByTestId("photo-send")).toBeDisabled();
+  await p.clock.runFor(61_000);
+  await expect(sheet(p).locator('[data-state="failed"]')).toHaveCount(1);
+  await p.getByTestId("photo-send").tap();
+  await closed(p);
+  await expect(lastMsg(p).locator("img.att")).toHaveCount(2);
+  expect(await upCount(p)).toBe(3);
+  await a.ctx.close();
+});
+
 for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
   test(`หน้าจอส่งรูป ${lang}: 320/360 px × 100/150% ไม่ล้น · ปุ่ม ≥ 44px`, async () => {
     for (const [width, zoom] of [[320, 1], [320, 1.5], [360, 1], [360, 1.5]] as const) {
       const tag = `${lang}-${width}-${zoom * 100}`;
       const a = await open("pm1", { lang, zoom, width, dpr: 2 });
       const p = a.page;
-      await p.route(/\/api\/upload\?/, (r) => r.fulfill({ status: 507, json: { error: "storage_full" } }), { times: 1 });
+      await uploads(p, { fail: [1] });
       await pick(p, await pics(p, 6));
       await expect(tiles(p)).toHaveCount(6);
       const fits = async (what: string) => {

@@ -28,6 +28,9 @@ export function movePhoto<T extends { id: string }>(list: T[], id: string, by: -
   return out;
 }
 
+/** ย่อ + อัปโหลด 1 รูปนานสุดเท่านี้ (รูป ≤ 1 MB บนเน็ตช้า ~30 วิ) · เกิน = ล้ม ให้กดลองใหม่ ไม่ค้าง "กำลังอัปโหลด" ตลอดไป */
+export const UPLOAD_MAX_MS = 60_000;
+
 /** รูปที่ต้องอัปโหลดรอบนี้ (สำเร็จแล้ว = ไม่ส่งซ้ำ) */
 export const toUpload = (list: Photo[]) => list.filter((p) => p.state !== "done");
 
