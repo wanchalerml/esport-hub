@@ -27,6 +27,7 @@ import dynamic from "next/dynamic";
 import { clock, uploadVoice, VoiceBubble, VoiceRecorder, type VoiceClip } from "./Voice";
 import { FILE_ACCEPT, FileCard, uploadFile, UploadBar, type Upload } from "./Files";
 import { LocationCard } from "./Location";
+import { ContactCard, ContactPicker } from "./ContactCard";
 import type { ComposerAction } from "@/server/services/composer";
 // ห้องเสียง (WebRTC/SFU) โหลดเมื่อเปิดใช้เท่านั้น (#esport-speed) — DM/แชทปกติไม่ต้องโหลดโค้ดนี้
 const VoiceRoom = dynamic(() => import("./VoiceRoom").then((m) => m.VoiceRoom), { ssr: false });
@@ -165,6 +166,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   // #msg-forward: แผ่นล่างของข้อความ (กดค้าง/คลิกขวา/Enter) แทนแถวปุ่ม .acts เดิม · fwd = แผ่นเลือกห้องส่งต่อ
   const [selected, setSelected] = useState<string | null>(null);
   const [fwd, setFwd] = useState<string | null>(null);
+  const [contactOpen, setContactOpen] = useState(false);
   const [fwdDone, setFwdDone] = useState<string[] | null>(null);
   const fwdT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const longPress = useLongPress((id) => setSelected(id));
@@ -828,6 +830,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     { key: "audio", icon: "file-audio", label: u.plusRows.audio, disabled: !fileOk },
     { key: "location", icon: "map-pin", label: u.plusRows.location, hidden: !can.location },
     { key: "sticker", icon: STICKER_ICON, label: u.plusRows.sticker },
+    { key: "contact", icon: "users", label: u.contact.plus, disabled: !info.canPost },
   ];
 
   /** ไฟล์ทั่วไป (#esport-files): ตรวจขนาดก่อน · อัปโหลดมี progress/ยกเลิก · server ตรวจชนิดจริงอีกชั้น */
@@ -1156,7 +1159,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                   <em className="help">{deletedText}</em>
                 ) : (
                   <>
-                    {m.content && (
+                    {/* #contact-card: การ์ดแทนข้อความสำรอง (content = "👤 …" ให้หน้าเก่า/รายการแชท) */}
+                    {m.contact && <ContactCard u={u} room={info.room} id={m.id} />}
+                    {m.content && !m.contact && (
                       <TranslatableText
                         u={u}
                         room={info.room}
@@ -1280,6 +1285,18 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           />
         );
       })()}
+      {contactOpen && (
+        <ContactPicker
+          u={u}
+          room={info.room}
+          onClose={() => setContactOpen(false)}
+          onSent={() => {
+            setContactOpen(false);
+            setStatus(u.contact.sent);
+            stick.current = true;
+          }}
+        />
+      )}
       {fwd && (
         <ForwardSheet
           u={u}
@@ -1416,7 +1433,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
               plusLabel={u.plusMenu}
               plusTitle={u.plusTitle}
               rows={PLUS_ROWS}
-              onRow={(k) => k !== "screenshot" && doAction(k)}
+              onRow={(k) => (k === "contact" ? setContactOpen(true) : k !== "screenshot" && doAction(k))}
               rowTitle={(r) => ((r.key === "file" || r.key === "audio") && !info.files.allowed ? u.filesDisabledHere : undefined)}
               onPlusToggle={() => setAttachMenu(false)}
               quick={quick.map((a) => ({ key: a, ...QUICK[a], haspopup: a === "camera" }))}
