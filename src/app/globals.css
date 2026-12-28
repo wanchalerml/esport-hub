@@ -1151,6 +1151,42 @@ html[data-arena-app] [data-premium-buy] { display: none !important; }
   .msgs .msg img { -webkit-touch-callout: none; -webkit-user-drag: none; }
 }
 
+/* #msg-reply (issue #207): ตัวอย่างต้นฉบับในฟอง + แถบเหนือช่องพิมพ์ · ปัดขวา = ตอบกลับ (แนวตั้งเป็นของการเลื่อนจอ) */
+.msgs { overflow-x: hidden; }
+.msgs .msg { touch-action: pan-y pinch-zoom; }
+.msg.swiping::before { content: "↩"; position: absolute; inset-inline-start: -38px; top: 50%; translate: 0 -50%; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--card); border: 1px solid var(--line); font-size: 16px; opacity: .5; }
+.msg.swipe-ready::before { opacity: 1; border-color: var(--accent); }
+.quote { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 44px; margin: 0 0 6px; padding: 5px 8px; border: 0; border-inline-start: 3px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--fg) 7%, transparent); color: inherit; font: inherit; text-align: start; }
+button.quote { cursor: pointer; }
+.quote-body { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; line-height: 1.35; }
+.quote-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quote-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--fg); }
+.quote-text svg { vertical-align: -2px; }
+.quote-img { flex: none; width: 40px; height: 40px; object-fit: cover; border-radius: 6px; }
+.quote-img.blur { filter: blur(8px); }
+.quote:has(.blur) { overflow: hidden; }
+.reply-bar { display: flex; align-items: center; gap: 6px; max-width: 860px; margin: 0 auto 6px; }
+.reply-bar .quote { flex: 1; width: auto; margin: 0; background: var(--card); }
+.reply-bar .ibtn { flex: none; }
+.msg.flash .bubble { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* #msg-react (issue #207): แถวอีโมจิในแผ่นกดค้าง (≥ 44px) · ยอดรวมใต้ฟอง (พื้นที่แตะ 44px ไม่ดันเลย์เอาต์) */
+.acts-sheet:focus { outline: none; }
+.react-bar { display: grid; font-size: 26px; grid-template-columns: repeat(auto-fit, minmax(max(44px, 1.5em), 1fr)); gap: 0; margin: -4px -13px 6px; }
+@media (max-width: 356px) { .react-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.react-bar.react-all { grid-template-columns: repeat(auto-fill, minmax(max(44px, 1.6em), 1fr)); font-size: 26px; max-height: 210px; overflow-y: auto; overscroll-behavior: contain; }
+.react-btn { display: grid; place-items: center; min-width: 0; min-height: 48px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: inherit; font-family: inherit; font-size: 26px; line-height: 1; overflow: hidden; cursor: pointer; }
+.react-btn:focus-visible { background: var(--line); }
+@media (hover: hover) { .react-btn:hover { background: var(--line); } }
+.react-btn[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 24%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.react-pill { min-width: 44px; min-height: 44px; margin: -10px 4px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; display: grid; place-items: center; position: relative; }
+.react-pill .in { display: inline-flex; align-items: center; gap: 2px; padding: 2px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 15px; line-height: 1.35; }
+.react-pill .in.me { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--card)); }
+.react-pill .n { font-size: 13px; font-weight: 600; margin-inline-start: 2px; }
+.react-who { list-style: none; margin: 0; padding: 0; }
+.react-who .grow { min-width: 0; overflow-wrap: anywhere; }
+.react-who .big { flex: none; font-size: 24px; line-height: 1; }
+.sheet-item.static, .sheet-item.static:hover { background: transparent; cursor: default; }
+
 /* #contact-card: การ์ดคอนแทคในฟอง · แผ่นเลือกคอนแทค (แถว ≥ 48px · ส่งไม่ได้ = จาง) */
 .contact-card { display: flex; flex-direction: column; gap: 8px; min-width: 200px; max-width: 100%; padding: 4px 0; }
 .contact-card.gone, .contact-card.loading { flex-direction: row; align-items: center; gap: 8px; }

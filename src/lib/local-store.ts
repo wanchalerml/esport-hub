@@ -3,6 +3,8 @@
  * กติกา PDPA: key ขึ้นต้นด้วย user id · ออกจากระบบ/ถูกแบน/ลบบัญชี = ลบทั้งฐาน (wipeLocal)
  * ไม่เก็บไฟล์แนบ/เสียง (เก็บแค่ข้อมูลข้อความ) · ข้อความเกิน 90 วันไม่แสดง/ไม่เก็บ · เพดานขนาดต่อห้อง + จำนวนห้อง
  */
+import type { ReplyPreview } from "@/realtime/protocol";
+
 const DB = "arena-local";
 const STORE = "kv";
 export const LOCAL_MAX_MSGS = 60; // ต่อห้อง
@@ -75,7 +77,8 @@ export async function saveRoom<M extends Stamped>(me: string, room: string, msgs
   await localSet(`rooms:${me}`, next.slice(0, LOCAL_MAX_ROOMS));
 }
 
-export type Queued = { nonce: string; content: string; at: number };
+/** reply = ตัวอย่างของข้อความที่ตอบกลับ (#msg-reply) — ส่งจริงแค่ id */
+export type Queued = { nonce: string; content: string; at: number; reply?: ReplyPreview };
 export const loadQueue = async (me: string, room: string) => (await localGet<Queued[]>(`q:${me}:${room}`)) ?? [];
 export const saveQueue = (me: string, room: string, q: Queued[]) => (q.length ? localSet(`q:${me}:${room}`, q) : localDel(`q:${me}:${room}`));
 
