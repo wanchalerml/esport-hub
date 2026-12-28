@@ -6,6 +6,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { openMore } from "./call-more";
 
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
@@ -234,6 +235,7 @@ test("#call-data-saver: วิดีโอ 60 วิ ปกติ vs ประ�
   test.setTimeout(240_000);
   const { caller, callee } = await videoCall(false);
   // ปกติ (Wi-Fi/ไม่รู้เครือข่าย): เพดาน 800k 24fps
+  for (const p of [caller.page, callee.page]) await openMore(p);
   await expect(caller.page.locator('[data-testid="call-saver"]')).toHaveAttribute("data-level", "off");
   await expect.poll(async () => (await sendParams(caller.page)).find((s) => s.kind === "video")?.fps, { timeout: 10_000 }).toBe(24);
   const normal = await measure(caller.page, 60);
