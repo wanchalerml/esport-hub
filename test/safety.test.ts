@@ -15,7 +15,7 @@ import { deleteMyAccount, exportMyData } from "../src/server/services/privacy";
 import { completeOnboarding, needsBetaCode } from "../src/server/services/profiles";
 import * as Safety from "../src/server/services/safety-admin";
 import * as S from "../src/server/services/servers";
-import { ageAccount, birthForAge, ctxOf, mkUser } from "./helpers";
+import { ageAccount, birthForAge, ctxOf, mkUser, PNG_1PX } from "./helpers";
 import wranglerRaw from "../wrangler.jsonc?raw";
 
 const ORIGIN = "https://example.com";
@@ -148,7 +148,7 @@ describe("บัญชีใหม่ / rate limit / 18+", () => {
     const up = await SELF.fetch(`${ORIGIN}/api/upload?room=${encodeURIComponent(dm)}`, {
       method: "POST",
       headers: { ...(await headers(fresh)), "Content-Type": "image/png" },
-      body: new Uint8Array([1, 2, 3]),
+      body: PNG_1PX,
     });
     expect(up.status).toBe(201);
     const { key } = (await up.json()) as { key: string };
@@ -157,7 +157,7 @@ describe("บัญชีใหม่ / rate limit / 18+", () => {
     const ok = await SELF.fetch(`${ORIGIN}/api/upload?room=${encodeURIComponent(room)}`, {
       method: "POST",
       headers: { ...(await headers(fresh)), "Content-Type": "image/png" },
-      body: new Uint8Array([1, 2, 3]),
+      body: PNG_1PX,
     });
     expect(ok.status).toBe(201);
   });
@@ -470,7 +470,7 @@ describe("/games cache + รูปแนบ URL สุ่ม", () => {
     const up = await SELF.fetch(`${ORIGIN}/api/upload?room=${encodeURIComponent(room)}`, {
       method: "POST",
       headers: { ...(await headers(m)), "Content-Type": "image/png" },
-      body: new Uint8Array([137, 80, 78, 71]),
+      body: PNG_1PX,
     });
     const { key } = (await up.json()) as { key: string };
     const file = key.split("/").pop()!;

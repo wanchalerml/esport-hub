@@ -15,13 +15,56 @@ const roomPath = (r: string) => `/c/${encodeURIComponent(r)}`;
 let fakeMic: Browser | null = null;
 test.afterAll(async () => fakeMic?.close());
 
-async function open(b: Browser, who: "nok" | "ton" | "mint", path: string, opts: { locale?: string; explained?: boolean; maxMs?: number; onlyMime?: string } = {}) {
+/** WebView textZoom (ชุดเดียวกับ e2e/chat-room-fit): ขยายตัวอักษรที่คำนวณได้ โดยไม่ขยายกล่อง */
+function textZoom(f: number) {
+  if (f === 1) return;
+  const orig = new WeakMap<Element, number>();
+  const apply = (els: Element[]) => {
+    const sizes = els.map((el) => {
+      const own = parseFloat(getComputedStyle(el).fontSize);
+      const p = el.parentElement;
+      if (p && orig.has(p) && Math.abs(own - parseFloat(getComputedStyle(p).fontSize)) < 0.01) return orig.get(p)!;
+      return own;
+    });
+    els.forEach((el, i) => {
+      orig.set(el, sizes[i]);
+      (el as HTMLElement).style.setProperty("font-size", `${sizes[i] * f}px`, "important");
+    });
+  };
+  const all = (root: Element) => [root, ...root.querySelectorAll("*")].filter((el) => !orig.has(el));
+  const start = () => {
+    apply(all(document.documentElement));
+    new MutationObserver((ms) => {
+      const add: Element[] = [];
+      for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) add.push(...all(n));
+      if (add.length) apply(add);
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+}
+
+async function open(b: Browser, who: "nok" | "ton" | "mint", path: string, opts: { locale?: string; explained?: boolean; maxMs?: number; onlyMime?: string; gumDelay?: number; zoom?: number; width?: number } = {}) {
   // Firefox ไม่รู้จักสิทธิ์ชื่อ microphone (ไมค์จำลองใช้เฉพาะ Chromium อยู่แล้ว)
   const mic = b.browserType().name() === "chromium" ? ["microphone"] : [];
-  const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/${who}.json`, permissions: mic });
+  const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: opts.width ?? 384, height: 830 }, storageState: `${STATE}/${who}.json`, permissions: mic });
+  await ctx.addInitScript(textZoom, opts.zoom ?? 1);
   await ctx.addCookies([{ name: "lang", value: opts.locale ?? "th", url: BASE }]);
   await ctx.addInitScript(
-    ({ explained, maxMs, onlyMime }) => {
+    ({ explained, maxMs, onlyMime, gumDelay }) => {
+      // #voice-cancel: จำทุก stream ที่ขอไมค์ (ตรวจว่าไมค์ปิดจริง) · หน่วงไมค์พร้อม (แตะแล้วปล่อยก่อนไมค์พร้อม)
+      const w = window as unknown as { __streams: MediaStream[] };
+      w.__streams = [];
+      const md = navigator.mediaDevices;
+      if (md?.getUserMedia) {
+        const orig = md.getUserMedia.bind(md);
+        md.getUserMedia = async (c) => {
+          if (gumDelay) await new Promise((r) => setTimeout(r, gumDelay));
+          const st = await orig(c);
+          w.__streams.push(st);
+          return st;
+        };
+      }
       // #voice-msg-fail: บังคับชนิดไฟล์ที่ MediaRecorder ใช้ (จำลองเครื่องที่อัด MP4 ได้ เช่น Chrome Android)
       if (onlyMime && typeof MediaRecorder !== "undefined") MediaRecorder.isTypeSupported = (m: string) => m === onlyMime;
       try {
@@ -31,7 +74,7 @@ async function open(b: Browser, who: "nok" | "ton" | "mint", path: string, opts:
       }
       if (maxMs) (window as unknown as { __voiceMaxMs: number }).__voiceMaxMs = maxMs;
     },
-    { explained: opts.explained !== false, maxMs: opts.maxMs ?? 0, onlyMime: opts.onlyMime ?? "" },
+    { explained: opts.explained !== false, maxMs: opts.maxMs ?? 0, onlyMime: opts.onlyMime ?? "", gumDelay: opts.gumDelay ?? 0 },
   );
   const page = await ctx.newPage();
   await page.goto(`${BASE}${path}`);
@@ -53,6 +96,19 @@ async function hold(p: Page, ms: number, move?: { dx: number; dy: number }) {
   await p.mouse.up();
 }
 const bubbles = (p: Page) => p.locator(".msg.mine .voice-bubble").count();
+/** ไมค์ปิดจริง: ทุก track ที่เคยเปิด = ended */
+const micOff = (p: Page) => p.evaluate(() => (window as unknown as { __streams: MediaStream[] }).__streams.every((s) => s.getTracks().every((t) => t.readyState === "ended")));
+const micOpened = (p: Page) => p.evaluate(() => (window as unknown as { __streams: MediaStream[] }).__streams.length);
+/** นับคำขออัปโหลดเสียง */
+function uploads(p: Page) {
+  const n = { v: 0 };
+  p.on("request", (r) => r.method() === "POST" && r.url().includes("/api/files") && r.url().includes("voice=1") && n.v++);
+  return n;
+}
+async function micCenter(p: Page) {
+  const box = (await p.locator(".mic-btn").boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
 /** เสียงออกจริง: คลื่นเสียงเดินหน้า (timeupdate) และไม่มีข้อความผิดพลาด */
 async function playsForReal(b: import("@playwright/test").Locator) {
   await expect(b.locator(".voice-wave i.on").first()).toBeVisible({ timeout: 6000 });
@@ -145,16 +201,136 @@ test.describe("อัด/ส่ง (Chromium + ไมค์จำลอง)", ()
     });
   }
 
-  test("เลื่อนซ้าย = ยกเลิก · สั้นกว่า 1 วิ = ไม่ส่ง", async () => {
+  test("เลื่อนซ้าย = ยกเลิก · แตะสั้น = อัดแบบไม่ต้องกดค้าง (#voice-cancel แทน 'สั้นเกินไป')", async () => {
     const s = await open(fakeMic!, "nok", roomPath(data().dm));
     await inRoom(s.page);
+    const up = uploads(s.page);
     const before = await bubbles(s.page);
     await hold(s.page, 1500, { dx: -140, dy: 0 });
+    await expect(s.page.locator(".voice-toast")).toHaveText("ยกเลิกแล้ว");
+    expect(await micOff(s.page)).toBe(true);
     await hold(s.page, 300);
-    await expect(s.page.locator(".composer p.help")).toContainText("สั้นเกินไป");
+    await expect(s.page.locator(".voice-panel[data-mode=locked]")).toBeVisible();
+    await expect(s.page.locator(".composer p.help")).not.toContainText("สั้นเกินไป");
+    await s.page.locator(".voice-panel .voice-cancel").click();
+    await expect(s.page.locator(".voice-panel")).toHaveCount(0);
     await s.page.waitForTimeout(1500);
     expect(await bubbles(s.page)).toBe(before);
+    expect(up.v).toBe(0);
+    expect(await micOff(s.page)).toBe(true);
     await s.ctx.close();
+  });
+
+  test("#voice-cancel: กดค้าง + แตะ ยกเลิก ด้วยอีกนิ้ว · ลากนิ้วไปปล่อยบนปุ่ม = ทิ้งเสียง ไม่อัปโหลด ไมค์ปิด", async () => {
+    const s = await open(fakeMic!, "nok", roomPath(data().dm));
+    await inRoom(s.page);
+    const up = uploads(s.page);
+    const before = await bubbles(s.page);
+    const c = await micCenter(s.page);
+    // อีกนิ้วแตะปุ่มยกเลิกขณะนิ้วแรกยังกดไมค์
+    await s.page.mouse.move(c.x, c.y);
+    await s.page.mouse.down();
+    const btn = s.page.locator(".voice-hold .voice-cancel");
+    await expect(btn).toBeVisible();
+    await expect(btn).toContainText("ยกเลิก");
+    await expect(btn).toHaveAttribute("aria-label", "ยกเลิกการอัดเสียง");
+    const bb = (await btn.boundingBox())!;
+    expect(bb.height).toBeGreaterThanOrEqual(48);
+    expect(bb.width).toBeGreaterThanOrEqual(48);
+    await s.page.waitForTimeout(1200);
+    await btn.dispatchEvent("click");
+    await expect(s.page.locator(".voice-hold")).toHaveCount(0);
+    await s.page.mouse.up(); // นิ้วแรกปล่อยทีหลัง = ไม่ส่ง
+    await expect(s.page.locator(".voice-toast")).toHaveText("ยกเลิกแล้ว");
+    expect(await micOff(s.page)).toBe(true);
+    // ลากจากไมค์ไปปล่อยบนปุ่มยกเลิก
+    await s.page.mouse.move(c.x, c.y);
+    await s.page.mouse.down();
+    await expect(btn).toBeVisible();
+    await s.page.waitForTimeout(1200);
+    const b2 = (await btn.boundingBox())!;
+    await s.page.mouse.move(b2.x + b2.width / 2, b2.y + b2.height / 2, { steps: 12 });
+    await s.page.mouse.up();
+    await expect(s.page.locator(".voice-hold")).toHaveCount(0);
+    await s.page.waitForTimeout(1500);
+    expect(await bubbles(s.page)).toBe(before);
+    expect(up.v).toBe(0);
+    expect(await micOff(s.page)).toBe(true);
+    await expect(s.page.locator(".voice-toast")).toHaveCount(0); // หายเองใน 1–2 วิ
+    await s.ctx.close();
+  });
+
+  test("#voice-cancel: แตะสั้น → ล็อก → ส่ง (มือเดียว) · ปล่อยก่อนไมค์พร้อม = ไม่ค้างอัด", async () => {
+    const s = await open(fakeMic!, "nok", roomPath(data().dm), { gumDelay: 800 });
+    await inRoom(s.page);
+    const before = await bubbles(s.page);
+    // แตะ 100 ms ขณะไมค์ยังไม่พร้อม (หน่วง 800 ms) → เมื่อพร้อม = โหมดล็อก มีปุ่มยกเลิก/ส่ง (เดิมค้างโหมดกดค้างโดยไม่มีนิ้ว)
+    await hold(s.page, 100);
+    await expect(s.page.locator(".voice-panel[data-mode=locked]")).toBeVisible({ timeout: 5000 });
+    await expect(s.page.locator(".voice-hold")).toHaveCount(0);
+    await s.page.locator(".voice-panel .voice-cancel").click();
+    expect(await micOff(s.page)).toBe(true);
+    // แตะสั้นอีกครั้ง → พูด → ส่ง
+    await hold(s.page, 100);
+    await expect(s.page.locator(".voice-panel[data-mode=locked]")).toBeVisible({ timeout: 5000 });
+    await s.page.waitForTimeout(1300);
+    await s.page.getByRole("button", { name: "ส่งข้อความเสียง" }).click();
+    await expect.poll(() => bubbles(s.page), { timeout: 8000 }).toBe(before + 1);
+    expect(await micOff(s.page)).toBe(true);
+    // ยกเลิกระหว่างรอไมค์ (ระบบยกเลิกนิ้ว) = ไมค์ที่เพิ่งเปิดถูกปิดทันที ไม่มีแผงอัดค้าง
+    const opened = await micOpened(s.page);
+    await s.page.locator(".mic-btn").dispatchEvent("pointerdown", { button: 0, pointerId: 1 });
+    await s.page.locator(".mic-btn").dispatchEvent("pointercancel", { pointerId: 1 });
+    await expect.poll(() => micOpened(s.page), { timeout: 5000 }).toBe(opened + 1);
+    expect(await micOff(s.page)).toBe(true);
+    await expect(s.page.locator(".voice-hold, .voice-panel")).toHaveCount(0);
+    await s.ctx.close();
+  });
+
+  test("#voice-cancel: ภาพ 320/360/412 × ตัวหนังสือ 100/150% × ไทย/อังกฤษ — กดค้าง · ล็อก · ฟองเสียง ไม่ล้น ไม่ทับ ปุ่มยกเลิก/เวลา/ส่ง อยู่ครบ", async () => {
+    test.setTimeout(240_000);
+    for (const locale of ["th", "en"])
+      for (const width of [320, 360, 412])
+        for (const zoom of [1, 1.5]) {
+          const tag = `${locale}-${width}-${zoom * 100}`;
+          const s = await open(fakeMic!, "nok", roomPath(data().dm), { locale, width, zoom });
+          await inRoom(s.page);
+          const inside = async (sel: string) => {
+            const b = (await s.page.locator(sel).first().boundingBox())!;
+            expect(b, `${tag} ${sel}`).not.toBeNull();
+            expect(b.x, `${tag} ${sel}`).toBeGreaterThanOrEqual(0);
+            expect(b.x + b.width, `${tag} ${sel}`).toBeLessThanOrEqual(width + 0.5);
+            expect(b.width, `${tag} ${sel}`).toBeGreaterThan(8);
+          };
+          const c = await micCenter(s.page);
+          await s.page.mouse.move(c.x, c.y);
+          await s.page.mouse.down();
+          await expect(s.page.locator(".voice-hold")).toBeVisible();
+          await s.page.waitForTimeout(600);
+          for (const sel of [".voice-hold .voice-cancel", ".voice-hold .voice-time"]) await inside(sel);
+          await s.page.screenshot({ path: `${SHOTS}/cancel-hold-${tag}.png` });
+          await s.page.mouse.move(c.x, c.y - 120, { steps: 8 }); // ล็อก
+          await s.page.mouse.up();
+          await expect(s.page.locator(".voice-panel[data-mode=locked]")).toBeVisible();
+          for (const sel of [".voice-panel .voice-cancel", ".voice-panel .voice-time", ".voice-panel .ibtn-accent"]) await inside(sel);
+          expect(await s.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), tag).toBe(true);
+          await s.page.screenshot({ path: `${SHOTS}/cancel-locked-${tag}.png` });
+          await s.page.locator(".voice-panel .voice-cancel").click();
+          // ฟองข้อความเสียง: คลื่นไม่ล้นช่อง · เวลา/1x ไม่ทับคลื่น
+          const p = s.page.locator(".msg .voice-player").last();
+          await p.scrollIntoViewIfNeeded();
+          const r = await p.evaluate((el) => {
+            const box = (q: string) => el.querySelector(q)!.getBoundingClientRect();
+            const w = box(".voice-wave"), t = box(".voice-time"), sp = box(".voice-speed");
+            const bars = [...el.querySelectorAll(".voice-wave i")].map((i) => i.getBoundingClientRect());
+            const visible = bars.filter((b) => b.right > w.left && b.left < w.right);
+            const overlap = (a: DOMRect, b: DOMRect) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+            return { overT: overlap(w, t), overS: overlap(w, sp), tS: overlap(t, sp), out: visible.some((b) => b.right > w.right + 0.5), sw: el.scrollWidth <= el.clientWidth + 1 };
+          });
+          expect(r, tag).toEqual({ overT: false, overS: false, tS: false, out: false, sw: true });
+          await s.page.screenshot({ path: `${SHOTS}/cancel-bubble-${tag}.png` });
+          await s.ctx.close();
+        }
   });
 
   test("เลื่อนขึ้น = ล็อก → หยุด → ฟังก่อนส่ง → ส่ง", async () => {

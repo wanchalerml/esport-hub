@@ -41,6 +41,27 @@ async function hold(p: Page, ms: number) {
   await p.waitForTimeout(ms);
   await p.mouse.up();
 }
+/** fetch จากหน้า (cookie + csrf ของบัญชีนั้น) */
+function api<T>(p: Page, path: string, body?: unknown, method = "GET"): Promise<T> {
+  return p.evaluate(
+    async ([path, body, method]) => {
+      const m = document.cookie.match(/__Host-eh_csrf=([^;]+)/);
+      const r = await fetch(path as string, { method: method as string, headers: { "Content-Type": "application/json", "x-csrf-token": m ? decodeURIComponent(m[1]) : "" }, body: body ? JSON.stringify(body) : undefined });
+      if (!r.ok) throw new Error(`${method} ${path} ${r.status}`);
+      return r.json() as Promise<T>;
+    },
+    [path, body, method] as const,
+  );
+}
+/**
+ * (ก) ประวัติห้องโหลดครบแล้ว: ทุกข้อความที่เซิร์ฟเวอร์มี (หน้าแรกเดียวกับ hello) อยู่ใน DOM ครบ → คืน id ทั้งหมด
+ * กันนับ "ก่อนอัด" ระหว่างประวัติทยอยมา (ต้นเหตุ stt-correct:51 run 51970486027)
+ */
+async function historyLoaded(p: Page): Promise<Set<string>> {
+  const ids = (await api<{ id: string }[]>(p, `/chat/api/rooms/${encodeURIComponent(room())}/messages`)).map((m) => m.id);
+  await expect.poll(() => p.evaluate((ids) => ids.filter((id) => !document.querySelector(`[data-mid="${CSS.escape(id)}"]`)).length, ids)).toBe(0);
+  return new Set(ids);
+}
 const noHScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 
 test.beforeAll(async ({ browserName }) => {
@@ -52,10 +73,20 @@ test("เจ้าของแก้คำถอด (ลาว) → ถามย
   for (const width of [360, 1280]) {
     const s = await open(fakeMic!, "stc", `/c/${encodeURIComponent(room())}`, width, "lo");
     await inRoom(s.page);
-    const before = await s.page.locator(".msg.mine .voice-bubble").count();
+    // (ค) รันซ้ำได้: เริ่มจาก "ยังไม่ยินยอม + ไม่มีคู่" เสมอ (ถอน = ลบคู่ที่รอบก่อนเก็บไว้) · รอบ 1280 ใช้การยินยอมจากรอบ 360 ของรอบนี้
+    if (width === 360) {
+      await api(s.page, "/chat/api/stt-pairs/consent", { on: false }, "PUT");
+      await s.page.evaluate(() => localStorage.removeItem("stt-pair-later"));
+    }
+    const known = await historyLoaded(s.page);
     await hold(s.page, 1600);
-    await expect.poll(() => s.page.locator(".msg.mine .voice-bubble").count(), { timeout: 8000 }).toBe(before + 1);
-    const b = s.page.locator(".msg.mine .voice-bubble").last();
+    // (ข) ชี้ข้อความใหม่ด้วย data-mid (ไม่ใช้ .last() ที่ย้ายไปมาเมื่อมีข้อความเข้า)
+    let mid = "";
+    await expect
+      .poll(async () => (mid = (await s.page.locator(".msg.mine[data-mid]:has(.voice-bubble)").evaluateAll((els, k) => els.map((e) => e.getAttribute("data-mid")!).find((id) => !k.includes(id)) ?? "", [...known]))), { timeout: 8000 })
+      .not.toBe("");
+    const msg = (p: Page) => p.locator(`.msg[data-mid="${mid}"]`);
+    const b = msg(s.page).locator(".voice-bubble");
     await b.locator(".voice-text button.tr-link").click(); // แสดงข้อความ
     await expect(b.getByTestId("voice-transcript")).toContainText("[stt]");
     await expect(b.getByTestId("voice-fixed-tag")).toHaveCount(0);
@@ -82,9 +113,9 @@ test("เจ้าของแก้คำถอด (ลาว) → ถามย
     // reload: คำที่แก้ค้างอยู่ (DO เก็บ) + ป้ายแก้แล้ว
     await s.page.reload();
     await inRoom(s.page);
-    // หลัง reload ประวัติทยอยมา → รอให้ครบก่อน ไม่งั้น .last() ชี้ข้อความเก่าแล้วเปลี่ยนกลางทาง
-    await expect(s.page.locator(".msg.mine .voice-bubble")).toHaveCount(before + 1);
-    const b2 = s.page.locator(".msg.mine .voice-bubble").last();
+    // หลัง reload: ข้อความเดิม (id เดิม) ไม่ขึ้นกับลำดับที่ประวัติทยอยมา
+    await historyLoaded(s.page);
+    const b2 = msg(s.page).locator(".voice-bubble");
     await b2.locator(".voice-text button.tr-link").click();
     await expect(b2.getByTestId("voice-transcript")).toContainText(LAO);
     await expect(b2.getByTestId("voice-fixed-tag")).toBeVisible();

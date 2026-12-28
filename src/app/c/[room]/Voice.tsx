@@ -12,6 +12,7 @@ import { reportClientError } from "@/lib/client-errors";
 import type { FileMeta } from "@/realtime/protocol";
 import { Icon, IconButton } from "@/components/Icon";
 import { askedRecently, SttPairAsk } from "@/components/SttPairConsent";
+import { LONG_PRESS_MS } from "./MsgSheet";
 
 export const VOICE_MAX_MS = 5 * 60_000;
 const MIN_MS = 1000;
@@ -95,8 +96,18 @@ export function VoiceRecorder({ u, disabled, onClip, onError, onRecording, maxMs
   const [review, setReview] = useState<VoiceClip | null>(null);
   const rec = useRef<Rec | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
+  // #voice-cancel: นิ้วที่กดไมค์อยู่ · started = ไมค์พร้อมแล้ว · up = ปล่อยก่อนไมค์พร้อม · aborted = ระบบยกเลิกนิ้ว
+  const press = useRef<{ at: number; started: boolean; up: boolean; aborted: boolean } | null>(null);
+  const cancelBtn = useRef<HTMLButtonElement | null>(null);
+  const [toast, setToast] = useState(false);
+  const toastT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const modeRef = useRef(mode);
   modeRef.current = mode;
+  /** เปลี่ยนโหมด + จำทันที (pointerup ที่มาก่อน render ถัดไปต้องเห็นโหมดใหม่) */
+  const go = (m: typeof mode) => {
+    modeRef.current = m;
+    setMode(m);
+  };
   // #typing-status: บอกห้องว่ากำลังอัดเสียง (กดค้าง/ล็อกอัด)
   const recRef = useRef(onRecording);
   recRef.current = onRecording;
@@ -105,7 +116,13 @@ export function VoiceRecorder({ u, disabled, onClip, onError, onRecording, maxMs
     recRef.current?.(recording);
   }, [recording]);
 
-  useEffect(() => () => void stopTracks(), []);
+  useEffect(
+    () => () => {
+      stopTracks();
+      clearTimeout(toastT.current);
+    },
+    [],
+  );
 
   function stopTracks() {
     const r = rec.current;
@@ -192,21 +209,24 @@ export function VoiceRecorder({ u, disabled, onClip, onError, onRecording, maxMs
     void r.ctx?.close().catch(() => {});
     setHint(null);
     if (dur < MIN_MS) {
-      setMode("idle");
+      go("idle");
       onError(u.voiceTooShort);
       return;
     }
     const clip = { blob: new Blob(r.chunks, { type: r.mr.mimeType.split(";")[0] }), dur: Math.min(dur, maxMs()), wave: b64u(shrinkWave(r.levels)) };
     if (send) {
-      setMode("idle");
+      go("idle");
       onClip(clip);
     } else {
       setReview(clip);
-      setMode("review");
+      go("review");
     }
   }
 
-  function cancel() {
+  /** ยกเลิก = ทิ้งเสียงทันที ปิดไมค์ ไม่อัปโหลด ไม่ส่ง · ไม่ถามยืนยัน · บอก "ยกเลิกแล้ว" สั้น ๆ */
+  function cancel(say = true) {
+    press.current = null;
+    start.current = null;
     const r = rec.current;
     rec.current = null;
     if (r) {
@@ -218,8 +238,27 @@ export function VoiceRecorder({ u, disabled, onClip, onError, onRecording, maxMs
     }
     setReview(null);
     setHint(null);
-    setMode("idle");
+    go("idle");
+    if (say) {
+      setToast(true);
+      clearTimeout(toastT.current);
+      toastT.current = setTimeout(() => setToast(false), 1500);
+    }
   }
+  const overCancel = (x: number, y: number) => {
+    const b = cancelBtn.current?.getBoundingClientRect();
+    return !!b && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+  };
+  const cancelLabel = (
+    <>
+      <Icon name="trash" size={18} /> <span>{u.cancel}</span>
+    </>
+  );
+  const toastEl = toast && (
+    <span className="voice-toast" role="status">
+      {u.voiceCancelled}
+    </span>
+  );
 
   if (explain) {
     return (
@@ -257,7 +296,9 @@ export function VoiceRecorder({ u, disabled, onClip, onError, onRecording, maxMs
   if (mode === "locked" || mode === "review") {
     return (
       <div className="voice-panel" data-mode={mode}>
-        <IconButton name="trash" label={u.voiceDelete} variant="danger" onClick={cancel} />
+        <button type="button" className="voice-cancel" aria-label={mode === "locked" ? u.voiceCancelRec : u.voiceDelete} onClick={() => cancel()}>
+          {cancelLabel}
+        </button>
         {mode === "locked" ? (
           <>
             <span className="rec-dot" aria-hidden />
@@ -280,17 +321,23 @@ export function VoiceRecorder({ u, disabled, onClip, onError, onRecording, maxMs
             if (mode === "locked") return void finish(true);
             if (review) onClip(review);
             setReview(null);
-            setMode("idle");
+            go("idle");
           }}
         />
       </div>
     );
   }
 
+
   return (
     <>
+      {toastEl}
       {mode === "hold" && (
         <div className="voice-hold" aria-live="polite">
+          {/* #voice-cancel: แตะด้วยอีกนิ้ว หรือลากนิ้วจากไมค์มาปล่อยบนปุ่ม = ยกเลิก */}
+          <button ref={cancelBtn} type="button" className={hint === "cancel" ? "voice-cancel on" : "voice-cancel"} aria-label={u.voiceCancelRec} onClick={() => cancel()}>
+            {cancelLabel}
+          </button>
           <span className="rec-dot" aria-hidden />
           <span className="voice-time">{clock(ms)}</span>
           <span className="voice-live" aria-hidden>
@@ -298,7 +345,7 @@ export function VoiceRecorder({ u, disabled, onClip, onError, onRecording, maxMs
               <i key={i} style={{ height: `${Math.max(8, b * 100)}%` }} />
             ))}
           </span>
-          <span className={hint === "cancel" ? "voice-hint on" : "voice-hint"}>‹ {u.voiceSlideCancel}</span>
+          <span className={hint === "cancel" ? "voice-hint slide on" : "voice-hint slide"}>‹ {u.voiceSlideCancel}</span>
           <span className={hint === "lock" ? "voice-hint lock on" : "voice-hint lock"}>
             <Icon name="lock" size={16} /> {u.voiceSlideLock}
           </span>
@@ -312,32 +359,68 @@ export function VoiceRecorder({ u, disabled, onClip, onError, onRecording, maxMs
         disabled={disabled}
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={async (e) => {
-          if (e.button !== 0 || mode !== "idle") return;
-          e.currentTarget.setPointerCapture(e.pointerId);
+          if (e.button !== 0 || modeRef.current !== "idle" || press.current) return;
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // pointer หมดไปแล้ว — อัดต่อได้ (ปล่อยนิ้ว = pointerup ปกติ)
+          }
           start.current = { x: e.clientX, y: e.clientY };
-          if (await begin()) setMode("hold");
+          const p = { at: Date.now(), started: false, up: false, aborted: false };
+          press.current = p;
+          const ok = await begin();
+          if (press.current === p) p.started = true;
+          if (!ok) {
+            if (press.current === p) press.current = null;
+            return;
+          }
+          // #voice-cancel: ถูกยกเลิกระหว่างรอไมค์ = ปิดไมค์ทันที · ปล่อยนิ้วก่อนไมค์พร้อม = อัดแบบไม่ต้องกดค้าง (เดิมค้างอัดโดยไม่มีปุ่มหยุด)
+          if (press.current !== p || p.aborted) return cancel(false);
+          if (p.up) {
+            press.current = null;
+            return go("locked");
+          }
+          go("hold");
         }}
         onPointerMove={(e) => {
           if (modeRef.current !== "hold" || !start.current) return;
           const dx = e.clientX - start.current.x;
           const dy = e.clientY - start.current.y;
-          setHint(dx < -40 ? "cancel" : dy < -40 ? "lock" : null);
-          if (dx < -90) cancel();
+          setHint(overCancel(e.clientX, e.clientY) || dx < -40 ? "cancel" : dy < -40 ? "lock" : null);
+          if (dx < -90 && !overCancel(e.clientX, e.clientY)) cancel();
           else if (dy < -80) {
             setHint(null);
-            setMode("locked");
+            press.current = null;
+            go("locked");
           }
         }}
-        onPointerUp={() => {
+        onPointerUp={(e) => {
+          const p = press.current;
           start.current = null;
-          if (modeRef.current === "hold") void finish(true);
+          if (p && !p.started) {
+            p.up = true; // ไมค์ยังไม่พร้อม → ไปโหมดล็อกเมื่อพร้อม
+            return;
+          }
+          press.current = null;
+          if (modeRef.current !== "hold") return;
+          if (overCancel(e.clientX, e.clientY)) return cancel();
+          // แตะสั้น (ไม่ได้กดค้าง) = อัดต่อแบบไม่ต้องกดค้าง มีปุ่มยกเลิก/ส่ง (แทน "สั้นเกินไป")
+          if (p && Date.now() - p.at < MIN_MS) {
+            setHint(null);
+            return go("locked");
+          }
+          void finish(true);
         }}
-        onPointerCancel={() => modeRef.current === "hold" && cancel()}
+        onPointerCancel={() => {
+          const p = press.current;
+          if (p && !p.started) p.aborted = true;
+          else if (modeRef.current === "hold") cancel();
+        }}
         onKeyDown={(e) => {
           // คีย์บอร์ด: Enter/Space = เริ่มอัดแบบล็อก (กดส่ง/ลบเอง)
           if ((e.key === "Enter" || e.key === " ") && mode === "idle") {
             e.preventDefault();
-            void begin().then((ok) => ok && setMode("locked"));
+            void begin().then((ok) => ok && go("locked"));
           }
         }}
       >
@@ -650,6 +733,7 @@ function Player({ u, src, blob, load, onReset, dur, wave, id, ext = "", onPlayed
     if (clip.current && !clip.current.paused) return clip.current.pause();
     await start();
   };
+  const touch = useRef<{ t: number; x: number; drag: boolean } | null>(null);
   const seek = async (clientX: number, el: HTMLElement) => {
     const c = await ensure();
     if (!c) return;
@@ -674,9 +758,28 @@ function Player({ u, src, blob, load, onReset, dur, wave, id, ext = "", onPlayed
         tabIndex={0}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
+          // #msg-forward: นิ้ว = รอดูก่อน (แตะสั้น = เลื่อนตำแหน่งตอนยกนิ้ว · กดค้าง = แผ่นตัวเลือกข้อความ ไม่ขยับเสียง)
+          if (e.pointerType === "touch") {
+            touch.current = { t: performance.now(), x: e.clientX, drag: false };
+            return;
+          }
           void seek(e.clientX, e.currentTarget);
         }}
-        onPointerMove={(e) => e.buttons && void seek(e.clientX, e.currentTarget)}
+        onPointerMove={(e) => {
+          if (!e.buttons) return;
+          const d = touch.current;
+          if (d && !d.drag) {
+            if (Math.abs(e.clientX - d.x) <= 10) return;
+            d.drag = true;
+          }
+          void seek(e.clientX, e.currentTarget);
+        }}
+        onPointerUp={(e) => {
+          const d = touch.current;
+          touch.current = null;
+          if (d && !d.drag && performance.now() - d.t < LONG_PRESS_MS) void seek(e.clientX, e.currentTarget);
+        }}
+        onPointerCancel={() => (touch.current = null)}
         onKeyDown={async (e) => {
           const c = await ensure();
           if (!c) return;

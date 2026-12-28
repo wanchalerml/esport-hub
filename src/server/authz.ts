@@ -4,7 +4,7 @@
  * route ใน src/app/** ห้าม query D1 ตรง (ESLint no-restricted-imports)
  */
 import type { Ctx } from "./ctx";
-import { first } from "./db";
+import { all, first } from "./db";
 import { forbidden, invalid, unauthenticated } from "./errors";
 
 export type ServerRole = "owner" | "admin" | "member";
@@ -154,6 +154,24 @@ export async function isBlockedBetween(db: D1Database, a: string, b: string): Pr
   ));
 }
 
+/** คู่ที่บล็อกกัน (ฝั่งใดก็ได้) ที่มีคนใดคนหนึ่งใน ids → id → คนที่ต้องไม่เห็นกัน (#msg-react) */
+export async function blockedMap(db: D1Database, ids: string[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
+  if (!ids.length) return out;
+  const add = (a: string, b: string) => (out.get(a) ?? out.set(a, new Set()).get(a)!).add(b);
+  const rows = await all<{ a: string; b: string }>(
+    db,
+    `SELECT blocker_id AS a, blocked_id AS b FROM blocks WHERE blocker_id IN (SELECT value FROM json_each(?1))
+     UNION SELECT blocker_id, blocked_id FROM blocks WHERE blocked_id IN (SELECT value FROM json_each(?1))`,
+    JSON.stringify(ids),
+  );
+  for (const r of rows) {
+    add(r.a, r.b);
+    add(r.b, r.a);
+  }
+  return out;
+}
+
 export async function areFriends(db: D1Database, a: string, b: string): Promise<boolean> {
   const [x, y] = a < b ? [a, b] : [b, a];
   return !!(await first(db, "SELECT 1 AS x FROM friendships WHERE user_a = ? AND user_b = ?", x, y));
@@ -284,3 +302,33 @@ export async function requireRoom(ctx: Ctx, room: string): Promise<RoomAccess> {
   if (!a) throw forbidden("room_forbidden");
   return a;
 }
+
+// ───────── ไทม์ไลน์ (#timeline · issue #213) ─────────
+
+/**
+ * กติกาเดียวของ "ใครเห็นโพสต์" — ฟีด โพสต์เดี่ยว รายงาน (และรูป/ถูกใจ/คอมเมนต์ในอนาคต) ต้องผ่านที่นี่ ตรวจสดทุกครั้ง ไม่แคช
+ * เจ้าของเห็นของตัวเอง · คนอื่น: เป็นเพื่อนกันตอนนี้ + ไม่บล็อกกัน + ผู้เขียนใช้งานได้ + ตรงกลุ่มผู้ชม · ไม่มีสาธารณะ (ทุกวัย)
+ */
+export async function visiblePosts(db: D1Database, viewer: string, ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const r = await db
+    .prepare(
+      `SELECT p.id FROM json_each(?2) j CROSS JOIN posts p ON p.id = j.value
+       WHERE p.deleted_at IS NULL AND (p.author_id = ?1 OR (
+         p.audience <> 'me'
+         AND EXISTS (SELECT 1 FROM friendships f WHERE f.user_a = min(?1, p.author_id) AND f.user_b = max(?1, p.author_id))
+         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ?1 AND b.blocked_id = p.author_id)
+         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = p.author_id AND b.blocked_id = ?1)
+         AND EXISTS (SELECT 1 FROM profiles a WHERE a.id = p.author_id AND a.onboarded_at IS NOT NULL AND a.suspended_at IS NULL AND a.parental_consent <> 'required')
+         AND CASE p.audience
+           WHEN 'friends' THEN 1
+           WHEN 'only' THEN EXISTS (SELECT 1 FROM post_people x WHERE x.post_id = p.id AND x.user_id = ?1)
+           WHEN 'except' THEN NOT EXISTS (SELECT 1 FROM post_people x WHERE x.post_id = p.id AND x.user_id = ?1)
+           ELSE 0 END
+       ))`,
+    )
+    .bind(viewer, JSON.stringify(ids))
+    .all<{ id: string }>();
+  return new Set(r.results.map((x) => x.id));
+}
+export const canSeePost = async (db: D1Database, viewer: string, id: string) => (await visiblePosts(db, viewer, [id])).has(id);

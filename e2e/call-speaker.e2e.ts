@@ -12,6 +12,7 @@
  */
 import { readFileSync } from "node:fs";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { closeMore, openMore } from "./call-more";
 
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
@@ -163,7 +164,7 @@ test("โทรเสียง 1:1 (มือถือที่สลับไ�
   await expect(cs).toBeVisible();
   await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
   await expect(cs).toHaveAttribute("aria-pressed", "false");
-  expect(await labels(caller.page)).toEqual(["call-speaker", "call-mute", "call-cam", "call-share", "วางสาย"]);
+  expect(await labels(caller.page)).toEqual(["call-speaker", "call-mute", "call-cam", "call-more", "วางสาย"]);
   await expect(caller.page.locator("[data-testid=call-cam]")).toHaveAttribute("aria-pressed", "false"); // โทรเสียง = กล้องปิด
   await expect(caller.page.locator("[data-testid=call-self]")).toHaveCount(0);
   await barFits(caller.page);
@@ -191,6 +192,11 @@ test("โทรเสียง 1:1 (มือถือที่สลับไ�
   await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
   expect((await sinks(caller.page)).at(-1)).toBe("spk");
   await caller.page.screenshot({ path: `${SHOTS}/active-voice-speaker-384.png` });
+  // #photo-viewer ข้อ 2: ปุ่มย้อนกลับของแอประหว่างสาย = "background" (แอปพับไปพื้นหลัง) · สายไม่หลุดทั้งสองฝั่ง
+  for (const x of [caller.page, callee.page]) expect(await x.evaluate(() => (window as unknown as { __arenaBack?: () => string }).__arenaBack?.())).toBe("background");
+  await caller.page.waitForTimeout(1000);
+  await expect(caller.page.locator(".call-overlay .call-btn.end")).toBeVisible();
+  await expect(callee.page.locator(".call-overlay")).toBeVisible();
   await caller.page.locator(".call-btn.end").click();
   await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
   await caller.ctx.close();
@@ -311,7 +317,7 @@ test("เบราว์เซอร์ที่สลับไม่ได้ (
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
   await expect(caller.page.locator(".call-overlay [data-testid=call-mute]")).toBeVisible();
   await expect(caller.page.locator(".call-overlay [data-testid=call-speaker]")).toHaveCount(0);
-  expect(await labels(caller.page)).toEqual(["call-mute", "call-cam", "call-share", "วางสาย"]);
+  expect(await labels(caller.page)).toEqual(["call-mute", "call-cam", "call-more", "วางสาย"]);
   await barFits(caller.page);
   await caller.page.locator(".call-btn.end").click();
   await caller.ctx.close();
@@ -327,11 +333,13 @@ test("โทรเสียง → กดกล้อง = วิดีโอท
   await expect(caller.page.locator(".call-overlay .call-status")).toContainText("เชื่อมต่อแล้ว", { timeout: 15_000 });
   await expect(callee.page.locator(".call-remote")).toBeHidden();
   // มือถือ: แชร์จอไม่ได้ → ปุ่มยังอยู่ กดแล้วบอก
+  await openMore(caller.page);
   const share = caller.page.locator("[data-testid=call-share]");
   await expect(share).toHaveAttribute("data-support", "0");
   await share.click();
   await expect(caller.page.locator("[data-testid=call-hint]")).toHaveText("แชร์จอได้จากคอมพิวเตอร์ หรือแอปที่ติดตั้ง (เร็ว ๆ นี้)");
   await caller.page.screenshot({ path: `${SHOTS}/share-unsupported-384.png` });
+  await closeMore(caller.page);
   // เปิดกล้องกลางสาย (renegotiate) → อีกฝั่งเห็นภาพ
   await caller.page.locator("[data-testid=call-cam]").click();
   await expect(caller.page.locator("[data-testid=call-cam]")).toHaveAttribute("aria-pressed", "true");
@@ -364,6 +372,7 @@ test("คอม 1366px: แชร์จอระหว่างโทรเส�
   await inRoom(caller.page);
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
   // ก่อนรับสาย: บอกว่าแชร์ได้หลังรับ
+  await openMore(caller.page);
   await caller.page.locator("[data-testid=call-share]").click();
   await expect(caller.page.locator("[data-testid=call-hint]")).toHaveText("แชร์จอได้หลังอีกฝ่ายรับสาย");
   await callee.page.locator(".call-overlay").getByRole("button", { name: "รับสาย" }).click();
@@ -371,8 +380,11 @@ test("คอม 1366px: แชร์จอระหว่างโทรเส�
   const share = caller.page.locator("[data-testid=call-share]");
   await expect(share).toHaveAttribute("data-support", "1");
   await share.click();
+  await expect(caller.page.getByTestId("call-more-sheet")).toHaveCount(0); // แชร์แล้วกลับไปหน้าสายเอง
+  await openMore(caller.page);
   await expect(share).toHaveAttribute("aria-pressed", "true");
   await expect(share).toContainText("หยุดแชร์");
+  await closeMore(caller.page);
   await expect(caller.page.locator("[data-testid=call-cam]")).toBeDisabled();
   await expect.poll(() => callee.page.locator(".call-remote").evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
   await caller.page.screenshot({ path: `${SHOTS}/share-sharing-1366.png` });
@@ -392,8 +404,10 @@ test("คอม 1366px: แชร์จอระหว่างโทรเส�
   await callee.page.locator("[data-testid=screen-viewer-close]").click();
   await expect(viewer).toHaveCount(0);
   await expect(callee.page.locator(".call-overlay")).toBeVisible();
+  await openMore(caller.page);
   await share.click();
   await expect(share).toHaveAttribute("aria-pressed", "false");
+  await closeMore(caller.page);
   await caller.page.locator("[data-testid=call-cam]").click();
   await expect(caller.page.locator("[data-testid=call-self]")).toBeVisible();
   await expect.poll(() => callee.page.locator(".call-remote").evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);
@@ -419,7 +433,7 @@ test("วิดีโอคอล 1:1: เริ่มที่ลำโพง �
   await inc.getByRole("button", { name: "รับสาย" }).click();
   await expect(caller.page.locator(".call-overlay .call-status")).not.toContainText("กำลังโทร", { timeout: 15_000 });
   const order = await labels(caller.page);
-  expect(order.slice(0, 4)).toEqual(["call-speaker", "call-mute", "call-cam", "call-share"]);
+  expect(order.slice(0, 4)).toEqual(["call-speaker", "call-mute", "call-cam", "call-more"]);
   expect(order.at(-1)).toBe("วางสาย");
   await expect.poll(async () => (await sinks(caller.page)).at(-1)).toBe("spk");
   await expect(caller.page.locator("[data-testid=call-cam]")).toHaveAttribute("aria-pressed", "true"); // วิดีโอ = กล้องเปิด
@@ -462,7 +476,8 @@ for (const w of [360, 412]) {
     await expect(mic).toHaveText("ไมค์ปิด");
     await expect(mic).toHaveAttribute("aria-pressed", "true");
     await expect(mic.locator("svg")).toHaveAttribute("data-icon", "mic-off");
-    expect(await mic.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(255, 255, 255)");
+    expect(await mic.locator(".cb-ic").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(255, 198, 41)"); // #call-ui: พื้นสว่าง = เหลือง
+    await expect(caller.page.getByTestId("call-muted-note")).toBeVisible();
     await expect(caller.page.locator("[data-testid=call-cam]")).toHaveText("กล้องปิด");
     await expect(caller.page.locator("[data-testid=call-cam] svg")).toHaveAttribute("data-icon", "video-off");
     await barFits(caller.page);
@@ -535,6 +550,7 @@ for (const locale of ["en", "zh-Hans", "ko", "lo", "vi"]) {
     await caller.page.screenshot({ path: `${SHOTS}/audio-menu-${locale}-384.png` });
     await caller.page.locator("[data-testid=audio-menu] .btn").last().click();
     await barFits(caller.page);
+    await openMore(caller.page);
     await caller.page.locator("[data-testid=call-share]").click(); // แชร์จอบนมือถือ: บอกชัดทุกภาษา
     await expect(caller.page.locator("[data-testid=call-hint]")).not.toBeEmpty();
     await caller.page.screenshot({ path: `${SHOTS}/share-hint-${locale}-384.png` });
@@ -551,6 +567,7 @@ test("#screen-share-desktop-only: Android (มี API แต่ปฏิเส�
   await pc.page.locator(".app-top button.ibtn-accent").first().click(); // คอมโทรเสียง
   await phone.page.locator(".call-overlay").getByRole("button", { name: "รับสาย" }).click();
   await expect(pc.page.locator(".call-overlay .call-status")).toContainText("เชื่อมต่อแล้ว", { timeout: 15_000 });
+  await openMore(phone.page);
   const share = phone.page.locator("[data-testid=call-share]");
   await expect(share).toHaveAttribute("data-support", "0"); // ปุ่มไม่ซ่อน ไม่จาง (main: บอกวิธีที่ทำได้จริงแทน · shotHint)
   await share.click();
@@ -558,8 +575,12 @@ test("#screen-share-desktop-only: Android (มี API แต่ปฏิเส�
   expect(await phone.page.evaluate(() => (window as unknown as { __gdm: number }).__gdm)).toBe(0);
   await expect(share).toHaveAttribute("aria-pressed", "false");
   await phone.page.screenshot({ path: `${SHOTS}/share-android-dim-384.png` });
+  await closeMore(phone.page);
   // คอมแชร์จอ → มือถือเห็น → แตะ = เต็มจอ
+  await openMore(pc.page);
   await pc.page.locator("[data-testid=call-share]").click();
+  await expect(pc.page.getByTestId("call-more-sheet")).toHaveCount(0);
+  await openMore(pc.page);
   await expect(pc.page.locator("[data-testid=call-share]")).toHaveAttribute("aria-pressed", "true");
   const remote = phone.page.locator(".call-remote");
   await expect.poll(() => remote.evaluate((v: HTMLVideoElement) => v.videoWidth), { timeout: 15_000 }).toBeGreaterThan(0);

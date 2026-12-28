@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { iconUrl } from "@/lib/icon-version";
 import { NavTracker } from "@/components/BackLink";
+import { ArenaBack } from "@/components/ArenaBack";
 import { RegisterSW } from "@/components/RegisterSW";
 import { InAppBanner } from "@/components/InAppBanner";
 import { IconRefreshHint } from "@/components/IconRefreshHint";
@@ -82,6 +83,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <RegisterSW newVersion={u.newVersion} reloadNow={u.reloadNow} />
         <NavTracker />
+        <ArenaBack />
         <InAppBanner l={u.inApp} />
         <IconRefreshHint l={u.iconHint} />
         <ClientErrorReporter />

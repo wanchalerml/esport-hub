@@ -23,7 +23,7 @@ export function Avatar({ name, size = 32, src }: { name: string | null | undefin
         alignItems: "center",
         justifyContent: "center",
         fontWeight: 700,
-        fontSize: size * 0.45,
+        fontSize: Math.max(13, size * 0.45),
         flex: "none",
       }}
     >

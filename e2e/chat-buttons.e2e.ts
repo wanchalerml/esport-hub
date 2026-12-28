@@ -112,6 +112,7 @@ test("ช่องพิมพ์: ปุ่มกล้อง → เมนู 
   expect(await lib.element().getAttribute("capture")).toBeNull();
   expect(await lib.element().getAttribute("accept")).toContain("image/png");
   await lib.setFiles({ name: "pic.png", mimeType: "image/png", buffer: PNG });
+  await page.getByTestId("photo-send").click(); // #photo-multi: หน้าดูก่อนส่ง
   await expect(page.locator(".bubble img").last()).toBeVisible({ timeout: 15_000 });
   // #chat-composer-plus: คลิป (ไฟล์) ย้ายเข้าแผ่น + แล้ว
   await page.locator("[data-testid=plus-btn]").click();

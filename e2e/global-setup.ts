@@ -159,6 +159,16 @@ export default async function setup() {
   for (const r of (await api(n1, "/chat/api/friends", null, "GET")).requests.incoming) await api(n1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const freshDm = `dm:${(await api(n1, "/chat/api/dms", { user_id: (await api(n2, "/chat/api/me", null, "GET")).id })).id}`;
   await n1.context().storageState({ path: `${STATE}/n1.json` });
+  // #timeline: คู่เพื่อนต่อเบราว์เซอร์ (โพสต์/ลบ/เลิกเป็นเพื่อน ไม่ชนกันและไม่ชนไฟล์อื่น)
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const s2 = br.slice(0, 2);
+    const x = await signup(b, `e2e_tl_${s2}`, `Mali ${s2}`);
+    const y = await signup(b, `e2e_tm_${s2}`, `Bank ${s2}`);
+    await api(y, "/chat/api/friends/requests", { token: (await api(x, "/chat/api/friends", null, "GET")).link.token });
+    for (const r of (await api(x, "/chat/api/friends", null, "GET")).requests.incoming) await api(x, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+    await x.context().storageState({ path: `${STATE}/tl-${br}.json` });
+    await y.context().storageState({ path: `${STATE}/tm-${br}.json` });
+  }
   // #chat-composer-plus: บัญชีแยกต่อเบราว์เซอร์ (นับปุ่มใช้บ่อยต่อบัญชี) + เซิร์ฟเวอร์ของตัวเอง (ห้องให้ส่งตำแหน่ง)
   const composer: Record<string, string> = {};
   for (const br of ["chromium", "webkit", "firefox"]) {
@@ -194,6 +204,23 @@ export default async function setup() {
     const g = await signup(b, `e2e_gp_${br.slice(0, 2)}`, `GP ${br}`);
     await g.context().storageState({ path: `${STATE}/gp-${br}.json` });
   }
+  // #photo-viewer: บัญชีแยกต่อเบราว์เซอร์ + ห้องของตัวเอง (ส่งรูปแล้วนับข้อความ ไม่ชนเทสต์อื่น)
+  const photoRooms: Record<string, string> = {};
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const x = await signup(b, `e2e_pv_${br.slice(0, 2)}`, `PV ${br}`);
+    const s = await api(x, "/chat/api/servers", { name: `PV ${br}`, country_zone: "la", is_discoverable: false });
+    photoRooms[br] = `channel:${(await api(x, `/chat/api/servers/${s.id}/channels`, null, "GET"))[0].id}`;
+    await x.context().storageState({ path: `${STATE}/pv-${br}.json` });
+  }
+  // #photo-viewer-fix1: สายเข้าตอนเปิดรูปอยู่ — คู่โทรแยก (pc1 โทร → pc2 ดูรูป) ไม่ชนคู่โทรอื่น · pc2 มีห้องของตัวเองไว้ส่งรูป
+  const pc1 = await signup(b, "e2e_pc1", "Caller PC");
+  const pc2 = await signup(b, "e2e_pc2", "Viewer PC");
+  await api(pc1, "/chat/api/friends/requests", { token: (await api(pc2, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(pc2, "/chat/api/friends", null, "GET")).requests.incoming) await api(pc2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const pcDm = `dm:${(await api(pc1, "/chat/api/dms", { user_id: (await api(pc2, "/chat/api/me", null, "GET")).id })).id}`;
+  const pcSrv = await api(pc2, "/chat/api/servers", { name: "PC photos", country_zone: "la", is_discoverable: false });
+  const pcChannel = `channel:${(await api(pc2, `/chat/api/servers/${pcSrv.id}/channels`, null, "GET"))[0].id}`;
+  for (const [x, n] of [[pc1, "pc1"], [pc2, "pc2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // #stt-correct: บัญชีแยก (ห้องของตัวเอง) — แก้คำถอดเสียง/ยินยอมเก็บคู่ ไม่ชนห้องเสียงของ nok/ton
   const stc = await signup(b, "e2e_stc", "STC");
   const stcSrv = await api(stc, "/chat/api/servers", { name: "STC", country_zone: "la", is_discoverable: false });
@@ -260,6 +287,91 @@ export default async function setup() {
   for (const r of (await api(sw2, "/chat/api/friends", null, "GET")).requests.incoming) await api(sw2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const swDm = `dm:${(await api(sw2, "/chat/api/dms", { user_id: (await api(sw3, "/chat/api/me", null, "GET")).id })).id}`;
   for (const [x, n] of [[sw1, "sw1"], [sw2, "sw2"], [sw3, "sw3"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, aiComposerRoom, sttRoom, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  // #chat-text-size: บัญชีแยก 2 บัญชี (ชื่อไทยมีสระบน/ล่าง + ข้อความไทย/ลาว) — ภาพรายการแชท/ในห้อง/สายเข้า 360px · ไม่ชนเทสอื่น
+  const tz1 = await signup(b, "e2e_tz1", "น้ำผึ้ง ฟ้าใส");
+  const tz2 = await signup(b, "e2e_tz2", "ญาญ่า ปู่ทึ่ง");
+  await api(tz2, "/chat/api/friends/requests", { token: (await api(tz1, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(tz1, "/chat/api/friends", null, "GET")).requests.incoming) await api(tz1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const tzDm = `dm:${(await api(tz1, "/chat/api/dms", { user_id: (await api(tz2, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, t] of [[tz2, "สวัสดีครับ คืนนี้ตี้กันไหม ฟ้าผ่าก็ไม่หยุด 🎮"], [tz1, "ได้เลย ปู่ทึ่งญาญ่า เดี๋ยวเปิดห้องให้ ร่วมด้วยช่วยกัน"], [tz2, "ສະບາຍດີ ມື້ນີ້ຫຼິ້ນເກມບໍ່"], [tz1, "ข้อความยาวเพื่อดูการตัดบรรทัดของสระบนล่าง ฎีกา ฏิมา ปฏิทิน ฤๅษี ผู้ใหญ่ ที่นี่ ".repeat(2)]] as const)
+    await api(x, `/chat/api/rooms/${encodeURIComponent(tzDm)}/messages`, { content: t, nonce: crypto.randomUUID() });
+  for (const [x, n] of [[tz1, "tz1"], [tz2, "tz2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #call-ui: คู่โทรแยก (cu1 → cu2) — ภาพ/ขนาดตัวหนังสือ/แผ่นเพิ่มเติม · ชื่อไทยมีสระบน/ล่าง
+  const cu1 = await signup(b, "e2e_cu1", "น้ำผึ้ง ฟ้าใส");
+  const cu2 = await signup(b, "e2e_cu2", "ปู่ทึ่ง ใจดี");
+  await api(cu2, "/chat/api/friends/requests", { token: (await api(cu1, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(cu1, "/chat/api/friends", null, "GET")).requests.incoming) await api(cu1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const cuDm = `dm:${(await api(cu1, "/chat/api/dms", { user_id: (await api(cu2, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, n] of [[cu1, "cu1"], [cu2, "cu2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #call-bg-keep: คู่โทรแยก (bg1 → bg2) — จอดับ/สลับแอประหว่างสาย ไม่ชนคู่ ton↔mint
+  const bg1 = await signup(b, "e2e_bg1", "BG Caller");
+  const bg2 = await signup(b, "e2e_bg2", "BG Callee");
+  await api(bg1, "/chat/api/friends/requests", { token: (await api(bg2, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(bg2, "/chat/api/friends", null, "GET")).requests.incoming) await api(bg2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const bgDm = `dm:${(await api(bg1, "/chat/api/dms", { user_id: (await api(bg2, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, n] of [[bg1, "bg1"], [bg2, "bg2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #call-history: คู่ของตัวเอง (ch1 → ch2) — การ์ดสายที่คุยจบ ไม่ชนคู่อื่นที่โทรพร้อมกันคนละ worker
+  const ch1 = await signup(b, "e2e_ch1", "CH Caller");
+  const ch2 = await signup(b, "e2e_ch2", "CH Callee");
+  await api(ch1, "/chat/api/friends/requests", { token: (await api(ch2, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(ch2, "/chat/api/friends", null, "GET")).requests.incoming) await api(ch2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const chDm = `dm:${(await api(ch1, "/chat/api/dms", { user_id: (await api(ch2, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, n] of [[ch1, "ch1"], [ch2, "ch2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #msg-forward: fw1 ส่งต่อจากห้องกับ fw2 (ต้นทาง) ไปห้องกับ fw3 (ปลายทาง) · ไม่ชนคู่อื่น
+  const fw1 = await signup(b, "e2e_fw1", "FW Forwarder");
+  const fw2 = await signup(b, "e2e_fw2", "FW Source");
+  const fw3 = await signup(b, "e2e_fw3", "FW Dest");
+  const fwMe = (await api(fw1, "/chat/api/me", null, "GET")).id;
+  for (const x of [fw2, fw3]) {
+    await api(x, "/chat/api/friends/requests", { token: (await api(fw1, "/chat/api/friends", null, "GET")).link.token });
+  }
+  for (const r of (await api(fw1, "/chat/api/friends", null, "GET")).requests.incoming) await api(fw1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const fwSrc = `dm:${(await api(fw2, "/chat/api/dms", { user_id: fwMe })).id}`;
+  const fwDst = `dm:${(await api(fw3, "/chat/api/dms", { user_id: fwMe })).id}`;
+  for (const [x, n] of [[fw1, "fw1"], [fw2, "fw2"], [fw3, "fw3"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #msg-reply (rr) · #chat-search (cs) · #photo-multi (pm): คู่ของตัวเองต่อไฟล์เทสต์ (รันขนานกันใน CI ไม่ชนกัน)
+  const pair = async (n: string, first: string, second: string) => {
+    const x = await signup(b, `e2e_${n}1`, first);
+    const y = await signup(b, `e2e_${n}2`, second);
+    await api(x, "/chat/api/friends/requests", { token: (await api(y, "/chat/api/friends", null, "GET")).link.token });
+    for (const r of (await api(y, "/chat/api/friends", null, "GET")).requests.incoming) await api(y, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+    const id = `dm:${(await api(x, "/chat/api/dms", { user_id: (await api(y, "/chat/api/me", null, "GET")).id })).id}`;
+    await x.context().storageState({ path: `${STATE}/${n}1.json` });
+    await y.context().storageState({ path: `${STATE}/${n}2.json` });
+    return id;
+  };
+  const rrDm = await pair("rr", "Reply Nok", "Maximiliano Fernández");
+  const csDm = await pair("cs", "Search Nok", "Maximiliano Fernández");
+  const rcDm = await pair("rc", "Ring Nok", "Maximiliano Fernández"); // จอโทรใน responsive-chat (แยกจาก call-speaker ที่โทรพร้อมกัน)
+  const pmDm = await pair("pm", "Photo Nok", "Maximiliano Fernández");
+  // #contact-card: cc1 เป็นเพื่อนกับ cc2 และ cc3 (cc2 กับ cc3 ไม่รู้จักกัน) · ห้อง cc1–cc3 (ส่งการ์ด) และ cc1–cc2 (ส่งต่อการ์ด)
+  const cc1 = await signup(b, "e2e_cc1", "CC Sharer");
+  const cc2 = await signup(b, "e2e_cc2", "CC Friend");
+  const cc3 = await signup(b, "e2e_cc3", "CC Viewer");
+  const ccMe = (await api(cc1, "/chat/api/me", null, "GET")).id;
+  for (const x of [cc2, cc3]) await api(x, "/chat/api/friends/requests", { token: (await api(cc1, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(cc1, "/chat/api/friends", null, "GET")).requests.incoming) await api(cc1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const ccView = `dm:${(await api(cc3, "/chat/api/dms", { user_id: ccMe })).id}`;
+  const ccFriend = `dm:${(await api(cc2, "/chat/api/dms", { user_id: ccMe })).id}`;
+  const ccFriendId = (await api(cc2, "/chat/api/me", null, "GET")).id;
+  for (const [x, n] of [[cc1, "cc1"], [cc2, "cc2"], [cc3, "cc3"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #call-native-state: คู่ของตัวเอง (ns1 → ns2) — ไม่ชนคู่ bg ที่ call-bg-keep ใช้พร้อมกันคนละ worker
+  const ns1 = await signup(b, "e2e_ns1", "NS Caller");
+  const ns2 = await signup(b, "e2e_ns2", "NS Callee");
+  await api(ns1, "/chat/api/friends/requests", { token: (await api(ns2, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(ns2, "/chat/api/friends", null, "GET")).requests.incoming) await api(ns2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const nsDm = `dm:${(await api(ns1, "/chat/api/dms", { user_id: (await api(ns2, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [x, n] of [[ns1, "ns1"], [ns2, "ns2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #chat-room-fit: คู่ชื่อยาว + DM (มีการ์ดสาย) + ห้องเซิร์ฟเวอร์ชื่อยาว — ไม่ชนเทสอื่น
+  const fit1 = await signup(b, "e2e_fit1", "Maximiliano Fernández");
+  const fit2 = await signup(b, "e2e_fit2", "Bartholomew Nakamura-Lee");
+  await api(fit2, "/chat/api/friends/requests", { token: (await api(fit1, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(fit1, "/chat/api/friends", null, "GET")).requests.incoming) await api(fit1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const fitDm = `dm:${(await api(fit1, "/chat/api/dms", { user_id: (await api(fit2, "/chat/api/me", null, "GET")).id })).id}`;
+  await api(fit2, `/chat/api/rooms/${encodeURIComponent(fitDm)}/messages`, { content: "gg 🎮", nonce: crypto.randomUUID() });
+  const fitSrv = await api(fit1, "/chat/api/servers", { name: "Weekend Tournament Squad", country_zone: "th", is_discoverable: false });
+  const fitChannel = `channel:${(await api(fit1, `/chat/api/servers/${fitSrv.id}/channels`, null, "GET"))[0].id}`;
+  for (const [x, n] of [[fit1, "fit1"], [fit2, "fit2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, rrDm, csDm, rcDm, pmDm, ccView, ccFriend, ccFriendId, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }

@@ -13,7 +13,7 @@ import { updateMyProfile } from "../src/server/services/profiles";
 import { listStickerPacks } from "../src/server/services/stickers";
 import * as S from "../src/server/services/servers";
 import { _resetUsageState, countRequest, flushUsage, utcDay } from "../src/server/usage";
-import { birthForAge, ctxOf, mkUser } from "./helpers";
+import { birthForAge, ctxOf, mkUser, PNG_1PX } from "./helpers";
 
 const ORIGIN = "https://example.com";
 const code = (c: string) => expect.objectContaining({ code: c });
@@ -56,7 +56,7 @@ describe("รูปแนบสำรอง (ไม่มี R2 → เก็บ
     const m = await mkUser();
     const outsider = await mkUser();
     const { owner, room } = await serverWith(m);
-    const bytes = new Uint8Array([137, 80, 78, 71, 9, 9, 9]);
+    const bytes = PNG_1PX;
     const up = await handleApi(
       new Request(`${ORIGIN}/api/upload?room=${encodeURIComponent(room)}`, { method: "POST", headers: { ...(await headers(m)), "Content-Type": "image/png" }, body: bytes }),
       noR2,

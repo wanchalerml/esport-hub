@@ -6,6 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { openMore } from "./call-more";
 
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
@@ -106,6 +107,7 @@ test("ระหว่างโทร: ภาพหน้าจอ → แชร�
   await expect(phone.page.locator(".call-overlay .call-status")).not.toContainText("กำลังโทร", { timeout: 15_000 });
 
   // ปุ่มแชร์จอบนมือถือที่แชร์สดไม่ได้ = บอกวิธีภาพหน้าจอ → แชร์เข้า Arena (+ ชวนติดตั้งแอป เพราะยังเปิดในแท็บ)
+  await openMore(phone.page);
   await phone.page.getByTestId("call-share").click();
   await expect(phone.page.locator(".call-overlay")).toContainText("ภาพหน้าจอ");
   await expect(phone.page.locator(".call-overlay")).toContainText("ติดตั้งแอปจาก Chrome");

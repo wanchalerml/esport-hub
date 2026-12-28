@@ -15,6 +15,7 @@ import { HEARD_MS, useVoiceChat } from "./useVoiceChat";
 import { SpeakerButton } from "@/components/SpeakerButton";
 import { startOutput } from "@/lib/audio-output";
 import { grabFrame, uploadMedia, type AskVoice, type Uploaded } from "./media";
+import { markInCall } from "@/lib/back-layers";
 
 const TICK_MS = 15_000;
 const URL_RE = /(https?:\/\/[^\s<>"')]+|\/[a-z][\w\-./#?=&%]*)/gi;
@@ -55,6 +56,8 @@ export function AssistantCall(props: {
   emotion: Emotion | null;
 }) {
   const { u, locale, name, cameraToAi, ensureNotice, onEnd, beforeStart, state, emotion } = props;
+  // #photo-viewer ข้อ 2: จอสายผู้ช่วยเปิดอยู่ = ปุ่มย้อนกลับของแอปพับไปพื้นหลัง ไม่วางสาย
+  useEffect(() => markInCall(), []);
   const c = u.sup.call;
   const [left, setLeft] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);

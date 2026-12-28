@@ -96,7 +96,7 @@ for (const s of SCREENS) {
       await page.goto(`/chat/c/${data().group}`);
       await expect(page.locator(".menu button[aria-expanded]").first()).toBeVisible();
       await page.locator(".menu button[aria-expanded]").first().click();
-      await page.locator(".menu-pop [role=menuitem]").nth(1).click();
+      await page.getByTestId("group-add-open").click();
       await expect(page.getByTestId("group-sheet")).toBeVisible();
       await fakeNavBar(page);
       if (big) await text200(page);

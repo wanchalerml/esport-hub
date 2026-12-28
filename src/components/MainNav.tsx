@@ -32,7 +32,7 @@ export function MainNav({ u, tab }: { u: UI; tab: Tab }) {
       {tabs.map((x) => (
         <TabLink key={x.key} href={x.href} className={`${x.key === tab ? "tab on" : "tab"} tab-${x.key}`} current={x.key === tab}>
           <Icon name={x.icon} size={22} />
-          <span>{x.label}</span>
+          <span className="tab-label">{x.label}</span>
           {x.key === "chats" && <ChatsCount label={u.unreadMessages} />}
         </TabLink>
       ))}

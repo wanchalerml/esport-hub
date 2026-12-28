@@ -900,3 +900,70 @@ describe("#call-fcm-reserved-key: ครอบคลุม FCM ทุกแบ�
     expect([...kindsSeen]).toEqual(expect.arrayContaining(["message", "call", "call_end", "call+test"]));
   });
 });
+
+describe("#msg-react: push เฉพาะเจ้าของข้อความ", () => {
+  const due = (stub: DurableObjectStub) => runInDurableObject(stub, (_i, st) => st.storage.sql.exec("UPDATE reactions SET notify_at = 1 WHERE notify_at IS NOT NULL").rowsWritten);
+  const waiting = (stub: DurableObjectStub) => runInDurableObject(stub, (_i, st) => st.storage.sql.exec<{ n: number }>("SELECT count(*) AS n FROM reactions WHERE notify_at IS NOT NULL").one().n);
+  const flush = async (stub: DurableObjectStub) => {
+    await due(stub);
+    await runDurableObjectAlarm(stub);
+    await until(async () => (await runDurableObjectAlarm(stub), (await waiting(stub)) === 0));
+  };
+  it("รวมหลายคนเป็นอันเดียว · ไม่แจ้งซ้ำเมื่อเปลี่ยนอีโมจิ · เว้นช่วง · เลขบนไอคอนไม่เพิ่ม · topic แยกจากข้อความ · ของตัวเอง/เอาออก = ไม่แจ้ง", async () => {
+    const { a, b, room, dev, stub, token } = await setup({ fcm: true });
+    const c = await mkUser({ name: "Som" });
+    await env.DB.prepare("INSERT INTO dm_members (thread_id, user_id, joined_at) VALUES (?, ?, 0)").bind(room.slice(3), c).run();
+    const m = await stub.sendMessage(room, b, { content: "hi" });
+    await env.DB.prepare("INSERT OR REPLACE INTO read_states (user_id, room, last_read_at) VALUES (?, ?, ?)").bind(b, room, Date.now() + 1000).run();
+    sent = [];
+    await stub.react(room, b, m.id, "🙏");
+    expect(await waiting(stub)).toBe(0);
+    await stub.react(room, a, m.id, "👍");
+    await stub.react(room, a, m.id, null);
+    expect(await waiting(stub)).toBe(0);
+    await stub.react(room, c, m.id, "❤️");
+    await stub.react(room, a, m.id, "👍");
+    await flush(stub);
+    const p = await got(dev);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toMatchObject({ body: "Nok และอีก 1 คนกดอีโมจิให้ข้อความของคุณ", mid: `react-${m.id}`, badge: 0, kind: "message", room });
+    expect(sent[0].headers.get("topic")).toBe(`react${m.id.replace(/-/g, "")}`.slice(0, 32));
+    expect(fcmSent.filter((x) => x.message.token === token && x.message.data.mid === `react-${m.id}`)).toHaveLength(1);
+    await stub.react(room, a, m.id, "😂");
+    expect(await waiting(stub)).toBe(0);
+    await stub.react(room, a, m.id, null);
+    await stub.react(room, a, m.id, "😂");
+    const at = await runInDurableObject(stub, (_i, st) => st.storage.sql.exec<{ t: number }>("SELECT notify_at AS t FROM reactions WHERE user_id = ?", a).one().t);
+    expect(at - Date.now()).toBeGreaterThan(50_000);
+    await flush(stub);
+    expect((await got(dev))[1].body).toBe("Nok กด 😂 ให้ข้อความของคุณ");
+  });
+
+  it("ปิดเสียงห้อง · เปิดห้องอยู่ · บล็อก = ไม่แจ้ง · ผู้เยาว์ไม่ได้แจ้งจากคนแปลกหน้าในห้องเซิร์ฟเวอร์", async () => {
+    const { a, b, room, stub } = await setup();
+    const m = await stub.sendMessage(room, b, { content: "hi" });
+    sent = [];
+    await Push.setMute(ctxOf(b), room, null);
+    await stub.react(room, a, m.id, "👍");
+    await flush(stub);
+    await Push.setMute(ctxOf(b), room, false);
+    const live = await connect(b, room);
+    await stub.react(room, a, m.id, null);
+    await stub.react(room, a, m.id, "👍");
+    await flush(stub);
+    live.ws.close();
+    expect(sent).toEqual([]);
+    const from = (r: string, owner: string, ids: string[]) => Push.reactionNotifiers(env.DB, r, owner, ids).then((x) => [...x.keys()]);
+    expect(await from(room, b, [a])).toEqual([a]);
+    await env.DB.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 0)").bind(b, a).run();
+    expect(await from(room, b, [a])).toEqual([]);
+    const [o, teen, pal] = [await mkUser(), await mkUser({ birth: "2012-01-01", zone: "vn" }), await mkUser()];
+    const server = await S.createServer(ctxOf(o), { name: "Teen", country_zone: "vn", is_discoverable: true });
+    for (const x of [teen, pal]) await S.joinDiscoverableServer(ctxOf(x), server);
+    const ch = `channel:${(await S.listChannels(ctxOf(o), server))[0].id}`;
+    const [x, y] = [teen, pal].sort();
+    await env.DB.prepare("INSERT INTO friendships (user_a, user_b, created_at) VALUES (?, ?, 0)").bind(x, y).run();
+    expect(await from(ch, teen, [o, pal])).toEqual([pal]);
+    expect((await from(ch, o, [teen, pal])).sort()).toEqual([teen, pal].sort());
+  });
+});

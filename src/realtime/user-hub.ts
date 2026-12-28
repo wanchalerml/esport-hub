@@ -7,6 +7,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "@/server/env";
+import { SEARCH_QUOTA_HUB, SearchQuota, type Grant } from "./search-quota";
 import { deliver, PUSH_BUDGET, type PushStats } from "@/server/services/push";
 import { TEST_CALL_DELAY_MS, TEST_CALL_LIMIT, TEST_CALL_RING_MS, TEST_CALL_ROOM, TEST_CALL_WINDOW_MS, type TestCallStatus } from "@/server/services/test-call";
 
@@ -20,7 +21,7 @@ export type HubEvent =
   /** รายการห้อง/กลุ่ม/เซิร์ฟเวอร์เปลี่ยน (ถูกเพิ่ม/ลบ/ตั้งชื่อใหม่) */
   | { t: "rooms" }
   /** สายเข้า (1:1 หรือกลุ่ม) · end = จบ/รับจากเครื่องอื่น/หมดเวลา → หยุดเสียงเรียก */
-  | { t: "call"; action: "ring"; room: string; callId: string; from: string; name: string | null; video: boolean; group: boolean }
+  | { t: "call"; action: "ring"; room: string; callId: string; from: string; name: string | null; avatar?: string | null; video: boolean; group: boolean }
   | { t: "call"; action: "end"; room: string; callId: string; reason: string }
   /** แชทแอดมิน AI (#esport-ai-admin): admin = แอดมินตอบ (ผู้ใช้) · user = มีเคสใหม่/ข้อความใหม่ (แอดมิน) */
   | { t: "support"; at: number; from: "admin" | "user" };
@@ -246,7 +247,21 @@ export class UserHub extends DurableObject<Env> {
     return this.testCallStatus(uid, id);
   }
 
+  // ── #chat-search-cap: hub ชื่อ SEARCH_QUOTA_HUB เท่านั้น (ผู้ใช้จริงไม่มีตารางนี้) ──
+  private quotaHub: SearchQuota | null = null;
+  private quota(): SearchQuota {
+    if (!this.ctx.id.equals(this.env.USER_HUB.idFromName(SEARCH_QUOTA_HUB))) throw new Error("forbidden");
+    return (this.quotaHub ??= new SearchQuota(this.ctx.storage));
+  }
+  async searchReserve(user: string, want: number, min: number): Promise<Grant | null> {
+    return this.quota().reserve(user, want, min);
+  }
+  async searchSettle(user: string, g: Grant, read: number): Promise<void> {
+    this.quota().settle(user, g, read);
+  }
+
   async alarm() {
+    if (this.ctx.id.equals(this.env.USER_HUB.idFromName(SEARCH_QUOTA_HUB))) return this.quota().sweep();
     const now = Date.now();
     for (const r of this.sql.exec<TestRow>("SELECT * FROM test_calls WHERE state = 'waiting' AND ring_at <= ?", now + 100).toArray()) {
       const stats: PushStats = { web: 0, fcm: 0, ok: 0, errors: {} };

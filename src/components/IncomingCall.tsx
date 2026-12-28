@@ -5,14 +5,18 @@ import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
 import { startRinging, stopRinging, unlockAudio, ringPrefs } from "@/lib/ring";
 import { useHub, useHubConnected } from "@/lib/use-hub";
+import { useCallText } from "@/lib/call-text-size";
 import { Avatar } from "./Avatar";
+import { CallActions } from "./CallActions";
+import { CallScene } from "./CallScene";
 import { Icon } from "./Icon";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "./SpeakerButton";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
 import { withBase } from "@/lib/base-path";
+import { announceIncomingCall, backSettled } from "@/lib/back-layers";
 
-type Ring = { room: string; callId: string; name: string | null; video: boolean; group: boolean };
+type Ring = { room: string; callId: string; name: string | null; avatar: string | null; video: boolean; group: boolean };
 const POLL_MS = 15_000;
 const MAX_RING_MS = 45_000;
 
@@ -28,6 +32,7 @@ export function IncomingCall({ u }: { u: UI }) {
   const [ring, setRing] = useState<Ring | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const live = useHubConnected();
+  const [textSize] = useCallText();
 
   useEffect(() => unlockAudio(), []);
   const here = (room: string) => typeof location !== "undefined" && decodeURIComponent(location.pathname) === withBase(`/c/${room}`);
@@ -44,10 +49,14 @@ export function IncomingCall({ u }: { u: UI }) {
   }, [ring]); // eslint-disable-line react-hooks/exhaustive-deps
   // #arena-nav-chat: จอสายเข้าเต็มจอ = ซ่อนแถบล่าง Super Apps
   useEffect(() => (ring ? hideArenaNav() : undefined), [ring]);
+  // #photo-viewer-fix1: ปิดหน้าดูรูป/ดูจอที่ทับอยู่ ให้จอนี้อยู่บนสุด
+  useEffect(() => {
+    if (ring) announceIncomingCall();
+  }, [ring?.callId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useHub((ev) => {
     if (ev.t !== "call") return;
-    if (ev.action === "ring") show({ room: ev.room, callId: ev.callId, name: ev.name, video: ev.video, group: ev.group });
+    if (ev.action === "ring") show({ room: ev.room, callId: ev.callId, name: ev.name, avatar: ev.avatar ?? null, video: ev.video, group: ev.group });
     else setRing((r) => (r && r.callId === ev.callId ? null : r));
   });
 
@@ -64,8 +73,8 @@ export function IncomingCall({ u }: { u: UI }) {
           const r = await fetch("/chat/api/calls/incoming", { cache: "no-store" });
           if (r.status === 401 || r.status === 403) return;
           if (r.ok) {
-            const c = ((await r.json()) as { calls: { room: string; call_id: string; video: number; name: string | null }[] }).calls[0];
-            if (c) show({ room: c.room, callId: c.call_id, name: c.name, video: !!c.video, group: false });
+            const c = ((await r.json()) as { calls: { room: string; call_id: string; video: number; name: string | null; avatar_url: string | null }[] }).calls[0];
+            if (c) show({ room: c.room, callId: c.call_id, name: c.name, avatar: c.avatar_url, video: !!c.video, group: false });
           }
         } catch {
           // ออฟไลน์
@@ -91,9 +100,11 @@ export function IncomingCall({ u }: { u: UI }) {
       body: JSON.stringify({ room: r.room, callId: r.callId }),
     }).catch(() => {});
   };
-  const accept = () => {
+  const accept = async () => {
     const r = ring;
     setRing(null);
+    // รอขั้น history ของรูปที่เพิ่งปิดถอยให้จบก่อน ไม่งั้น back มาดึงหน้าสายที่เพิ่งเปิดทิ้ง
+    await backSettled();
     router.push(r.group ? `/c/${encodeURIComponent(r.room)}?join=voice` : `/c/${encodeURIComponent(r.room)}?answer=${encodeURIComponent(r.callId)}`);
   };
   if (quiet) {
@@ -101,29 +112,33 @@ export function IncomingCall({ u }: { u: UI }) {
       <div className="incoming-call" role="alertdialog" aria-label={u.incomingCall}>
         <Icon name={ring.video ? VIDEO_ICON : PHONE_ICON} size={24} />
         <span className="grow">{u.incomingCallFrom.replace("{name}", ring.name ?? "?")}</span>
-        <button type="button" className="btn btn-primary" onClick={accept}>{u.openToAnswer}</button>
+        <button type="button" className="btn btn-primary" onClick={() => void accept()}>{u.openToAnswer}</button>
       </div>
     );
   }
   return (
-    <div className="ring-screen" role="alertdialog" aria-modal="true" aria-label={u.incomingCall}>
-      <div className="ring-center">
-        <span className="ring-pulse">
-          <Avatar name={ring.name ?? "?"} size={112} />
-        </span>
-        <h2>{ring.name ?? "?"}</h2>
-        <p>{ring.group ? u.incomingGroupCall : ring.video ? u.incomingVideo : u.incomingCall}</p>
+    <div className="ring-screen call-ui" data-text={textSize} role="alertdialog" aria-modal="true" aria-label={u.incomingCall}>
+      <div className="call-main">
+        <div className="ring-center call-center">
+          <CallScene mood="ring">
+            <Avatar name={ring.name ?? "?"} src={ring.group ? null : ring.avatar} size={112} />
+          </CallScene>
+          <h2>{ring.name ?? "?"}</h2>
+          <p>{ring.group ? u.incomingGroupCall : ring.video ? u.incomingVideo : u.incomingCall}</p>
+        </div>
       </div>
-      <div className="call-actions">
-        <SpeakerButton u={u} ring defaultSpeaker={ring.video} />
-        <button type="button" className="call-btn end" onClick={() => void decline()}>
-          <Icon name="phone-off" />
-          {u.decline}
-        </button>
-        <button type="button" className="call-btn ok" onClick={accept}>
-          <Icon name={ring.video ? VIDEO_ICON : PHONE_ICON} />
-          {u.accept}
-        </button>
+      <div className="call-bottom">
+        <CallActions ringing>
+          <SpeakerButton u={u} ring defaultSpeaker={ring.video} />
+          <button type="button" className="call-btn end" onClick={() => void decline()}>
+            <span className="cb-ic"><Icon name="phone-off" /></span>
+            <span className="cb-tx">{u.decline}</span>
+          </button>
+          <button type="button" className="call-btn ok" onClick={() => void accept()}>
+            <span className="cb-ic"><Icon name={ring.video ? VIDEO_ICON : PHONE_ICON} /></span>
+            <span className="cb-tx">{u.accept}</span>
+          </button>
+        </CallActions>
       </div>
     </div>
   );
