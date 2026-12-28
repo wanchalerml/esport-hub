@@ -42,10 +42,10 @@ import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/I
 import { ComposerBar, useComposerCan, type PlusRow } from "@/components/ComposerBar";
 import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
+import { relTime } from "@/lib/rel-time";
 import { errorCode, reportClientError } from "@/lib/client-errors";
 import { useRouter } from "next/navigation";
 import { anchorKey } from "@/lib/room-from";
-import { relTime } from "@/lib/rel-time";
 
 const PAGE = 50;
 /** ต้นฉบับ/ผลค้นหาอยู่ใกล้กว่านี้ = โหลดต่อเนื่องจากที่มี · ไกลกว่า = เปิดเฉพาะช่วงรอบ ๆ (#chat-search) */
