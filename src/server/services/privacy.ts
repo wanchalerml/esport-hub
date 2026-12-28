@@ -8,6 +8,7 @@ import type { Ctx } from "../ctx";
 import { all, first, run, uuid } from "../db";
 import { invalid } from "../errors";
 import { deleteAccount } from "./consent";
+import { exportStars } from "./stars";
 import { roomsEverOf } from "./room-history";
 
 /** ชื่อห้องสำหรับไฟล์ส่งออก — ไม่ใส่ชื่อ/ข้อมูลของสมาชิกคนอื่น */
@@ -70,6 +71,8 @@ export async function exportMyData(ctx: Ctx) {
     servers: await q("SELECT s.id, s.name, m.role, m.nickname, m.joined_at FROM members m JOIN servers s ON s.id = m.server_id WHERE m.user_id = ?"),
     dm_threads: await q("SELECT thread_id, joined_at FROM dm_members WHERE user_id = ?"),
     messages,
+    // #msg-pin-star: ข้อความที่ฉันติดดาว (ห้อง + id + เวลา ไม่มีเนื้อหาของคนอื่น)
+    starred_messages: await exportStars(ctx, uid),
     reactions: reacted.map(([room, items]) => ({ room, room_name: labels[room], items })),
     lfg_posts: await q("SELECT id, game_id, zone, rank, language, play_time, note, created_at, expires_at FROM lfg_posts WHERE author_id = ?"),
     // #timeline: โพสต์ของเรา + จำนวนคนที่เลือก (ไม่ใส่ชื่อ/ไอดีคนอื่น)

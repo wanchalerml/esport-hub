@@ -5,6 +5,7 @@
  * - ผู้ปกครองถอนยินยอมจากลิงก์ในอีเมล → ระงับบัญชีทันที
  * - เก็บเวลา อีเมลผู้ปกครอง และเวอร์ชันข้อความยินยอมที่กด
  */
+import { clearStars } from "./stars";
 import { consentConfirmedEmail, parentRequestEmail } from "@/consent/emails";
 import { clearSessionCache } from "../auth/session";
 import { kickUser } from "../hub";
@@ -245,6 +246,7 @@ export async function deleteAccount(ctx: Ctx, userId: string): Promise<void> {
     userId,
   );
   await rememberAuthorsOf(ctx, owned.map((r) => r.room));
+  await clearStars(ctx, userId); // #msg-pin-star
   await deleteUserPairs(ctx, userId); // คู่เสียง/คำถอดใน R2 (#stt-correct)
   await deleteUserFeedback(ctx, userId); // เรื่องแจ้งปัญหา + ติดตาม + รูป (D1/R2 REPORTS) · Kelvin 1ก 15 ธ.ค.
   const email = await first<{ email: string | null }>(ctx.db, "SELECT email FROM users WHERE id = ?", userId);

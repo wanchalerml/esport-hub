@@ -54,6 +54,8 @@ export interface RoomInfo {
   serverName: string | null;
   canModerate: boolean;
   canPost: boolean;
+  /** #msg-pin-star: ปักหมุดในห้องได้ */
+  canPin: boolean;
   isGroup: boolean;
   /** คนที่อาจเป็นผู้เขียนข้อความในห้อง (แสดงชื่อแทน id) */
   people: PersonLite[];
@@ -97,6 +99,7 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
       serverName: c?.server_name ?? null,
       canModerate: a.canModerate,
       canPost: a.canPost,
+      canPin: a.canPin,
       isGroup: false,
       people,
       viewerTeen: await isTeen(ctx),
@@ -129,6 +132,7 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
     serverName: null,
     canModerate: false,
     canPost: a.canPost,
+    canPin: a.canPin,
     isGroup: t?.is_group === 1,
     people,
     viewerTeen: await isTeen(ctx),

@@ -87,6 +87,8 @@ const JUMP_BYTES = 600_000;
 /** #msg-react: รวม push ของข้อความเดียวกัน 5 วิ · ส่งแล้วเว้น ≥ 60 วิ ต่อข้อความ */
 const REACT_PUSH_MS = 5_000;
 const REACT_PUSH_GAP_MS = 60_000;
+/** #msg-pin-star: หมุดต่อห้อง */
+const PIN_MAX = 3;
 const FLUSH_DELAY_MS = 15_000;
 /** แจ้งเตือน push: รวบส่งหลังข้อความ ~1.5 วิ (#esport-discordlike PR-A) */
 const PUSH_DELAY_MS = 1_500;
@@ -220,6 +222,8 @@ export class ChatRoom extends DurableObject<Env> {
       CREATE INDEX IF NOT EXISTS reactions_user ON reactions (user_id);
       CREATE INDEX IF NOT EXISTS reactions_notify ON reactions (notify_at) WHERE notify_at IS NOT NULL;
       CREATE TABLE IF NOT EXISTS react_push (message_id TEXT PRIMARY KEY, at INTEGER NOT NULL);
+      -- #msg-pin-star: หมุดของห้อง (ทุกคนเห็น · ≤ PIN_MAX) เก็บแค่ id · เนื้อหาอ่านจากข้อความปัจจุบันทุกครั้ง
+      CREATE TABLE IF NOT EXISTS pins (message_id TEXT PRIMARY KEY, at INTEGER NOT NULL);
       -- รูปแนบสำรองเมื่อยังไม่เปิด R2 (#esport-p1) · key เดียวกับ R2
       -- ห้องเสียงกลุ่ม (channel): ผู้ร่วม + track ที่ส่งขึ้น SFU (#esport-p2)
       CREATE TABLE IF NOT EXISTS voice (user_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, joined_at INTEGER NOT NULL, tracks TEXT NOT NULL DEFAULT '[]');
@@ -319,11 +323,13 @@ export class ChatRoom extends DurableObject<Env> {
     if (!userId || !room) return new Response("bad request", { status: 400 });
     this.ensureRoom(room);
     const hidden = await this.reactHidden(userId); // ก่อนรับ socket: hello ต้องส่งก่อนข้อความสดอื่นเสมอ
+    const pins = this.pins();
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server, [userId]);
     server.serializeAttachment({ userId, canModerate: request.headers.get("x-eh-mod") === "1", hidden: request.headers.get("x-eh-hidden") === "1", away: request.headers.get("x-eh-away") === "1", cl: request.headers.get("x-eh-cl") === "1", at: Date.now() } satisfies SocketState);
-    this.send(server, { t: "hello", room, history: this.withReactions(this.history(null, HISTORY_PAGE, request.headers.get("x-eh-cl") === "1"), userId, hidden), online: this.online() });
+    this.send(server, { t: "hello", room, history: this.withReactions(this.history(null, HISTORY_PAGE, request.headers.get("x-eh-cl") === "1"), userId, hidden), online: this.online(), ...(pins.length ? { pins } : {}) });
+    if (request.headers.get("x-eh-cl") === "1") this.ctx.waitUntil(this.sendStars(server, userId, room));
     this.broadcast({ t: "presence", online: this.online() });
     // #call-ghost-resume: หน้าใหม่บอกว่ายังถือสาย/ห้องเสียงอยู่ไหม (ไม่มี header = หน้าเก่าก่อน deploy → ถือว่ายังถืออยู่)
     const holdH = request.headers.get("x-eh-hold");
@@ -371,6 +377,9 @@ export class ChatRoom extends DurableObject<Env> {
           return this.send(ws, await this.windowOf(st.userId, msg.around, msg.after, !!st.cl));
         case "react":
           await this.react(this.room!, st.userId, msg.id, msg.emoji);
+          return;
+        case "pin":
+          await this.pin(this.room!, st.userId, msg.id, msg.on === true);
           return;
         case "read": {
           const at = Date.now();
@@ -559,6 +568,8 @@ export class ChatRoom extends DurableObject<Env> {
       const src = typeof input.reply_to === "string" ? this.row(input.reply_to) : null;
       if (!src || src.call) throw new Error("invalid_reply");
     }
+    // #photo-multi: ตรวจซ้ำหลัง await สุดท้าย — คำขอยกเลิกอาจลบรูปไประหว่างรอ (ตั้งแต่ตรงนี้ถึง INSERT ไม่มี await)
+    if (attachments.some((k) => this.sql.exec("SELECT 1 FROM uploads WHERE key = ? AND gone = 1", k).toArray().length)) throw new Error("photo_expired");
 
     const id = crypto.randomUUID();
     const now = Date.now();
@@ -627,6 +638,7 @@ export class ChatRoom extends DurableObject<Env> {
     const m = this.toMessage(this.row(id)!);
     this.broadcast({ t: "update", message: m });
     this.replySrcChanged(id);
+    if (this.isPinned(id)) this.pinsChanged();
     const lp = this.lastPreview();
     if (lp?.id === id && m.content) {
       this.setLastPreview({ ...lp, text: m.content.replace(/\s+/g, " ").slice(0, 80) });
@@ -669,6 +681,7 @@ export class ChatRoom extends DurableObject<Env> {
     }
     this.broadcast({ t: "update", message: this.toMessage(this.row(id)!) });
     this.replySrcChanged(id);
+    this.dropPins(id);
     await this.clearPreviewIf((p) => p.id === id);
     return true;
   }
@@ -790,6 +803,58 @@ export class ChatRoom extends DurableObject<Env> {
       ...(r.file ? { file: r.file } : {}),
     }));
     return { hits, next: rows.length > SEARCH_PAGE ? hits.at(-1)!.seq : from > 1 ? from : null };
+  }
+
+  // ═════════════════════ ปักหมุด + ติดดาว (#msg-pin-star · issue #208 PR 1) ═════════════════════
+
+  /** หมุดของห้อง ปักล่าสุดก่อน · ตัวอย่างสร้างจากข้อความปัจจุบัน (ไม่เก็บสำเนา) */
+  private pins(): ReplyPreview[] {
+    return this.sql
+      .exec<Row>("SELECT m.* FROM pins p JOIN messages m ON m.id = p.message_id WHERE m.deleted_at IS NULL ORDER BY p.at DESC, m.seq DESC")
+      .toArray()
+      .map((r) => replyPreview(this.toMessage(r, false, false)));
+  }
+  private isPinned(id: string): boolean {
+    return this.sql.exec("SELECT 1 FROM pins WHERE message_id = ?", id).toArray().length > 0;
+  }
+  private pinsChanged() {
+    this.broadcast({ t: "pins", pins: this.pins() });
+  }
+  /** ข้อความถูกลบ (id) หรือหายไปพร้อมบัญชี (ไม่ใส่ id) → หมุดหายด้วย */
+  private dropPins(id?: string) {
+    const n = id === undefined ? this.sql.exec("DELETE FROM pins WHERE message_id NOT IN (SELECT id FROM messages)").rowsWritten : this.sql.exec("DELETE FROM pins WHERE message_id = ?", id).rowsWritten;
+    if (n) this.pinsChanged();
+  }
+
+  /** ปัก/เลิกปัก · สิทธิ์ (canPin) ตรวจกับ D1 ทุกครั้ง · เกิน PIN_MAX = บอก ไม่เด้งตัวเก่าออกเอง */
+  async pin(room: string, userId: string, id: string, on: boolean): Promise<void> {
+    if (this.room !== room) throw new Error("room_forbidden");
+    const access = await this.authorize(userId);
+    if (!access.canPin) throw new Error("pin_forbidden");
+    this.rateLimit(userId);
+    const r = typeof id === "string" ? this.row(id) : null;
+    if (!r || r.deleted_at !== null) throw new Error("message_deleted");
+    if (this.isPinned(id) === on) return;
+    if (!on) return this.dropPins(id);
+    if (r.call) throw new Error("not_pinnable");
+    if (this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM pins").one().n >= PIN_MAX) throw new Error("room_pin_limit");
+    this.sql.exec("INSERT INTO pins (message_id, at) VALUES (?, ?)", id, Date.now());
+    this.pinsChanged();
+  }
+
+  /** ดาวของผู้ใช้ในห้องนี้ (อยู่ใน UserHub ของเจ้าของ) → ส่งหลัง hello ไม่ถ่วงการเปิดห้อง */
+  private async sendStars(ws: WebSocket, userId: string, room: string) {
+    const ids = await this.env.USER_HUB.get(this.env.USER_HUB.idFromName(userId)).starsIn(room).catch(() => null);
+    if (ids) this.send(ws, { t: "stars", ids });
+  }
+
+  /** ตัวอย่างของข้อความที่ติดดาว (ผู้เรียกตรวจสิทธิ์ห้องแล้ว) · ลบแล้ว/ไม่มี/การ์ดสาย = ไม่คืน */
+  async starPreviews(room: string, ids: string[]): Promise<(ReplyPreview & { created_at: number })[]> {
+    if (this.room !== room) return [];
+    return this.sql
+      .exec<Row>("SELECT * FROM messages WHERE id IN (SELECT value FROM json_each(?)) AND deleted_at IS NULL AND call IS NULL", JSON.stringify(ids))
+      .toArray()
+      .map((r) => ({ ...replyPreview(this.toMessage(r, false, false)), created_at: r.created_at }));
   }
 
   // ═════════════════════ กดอีโมจิ (#msg-react · issue #207) ═════════════════════
@@ -1291,6 +1356,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.sql.exec("DELETE FROM reactions WHERE user_id = ?1 OR message_id IN (SELECT id FROM messages WHERE author_id = ?1)", userId);
     this.sql.exec("DELETE FROM react_push WHERE message_id IN (SELECT id FROM messages WHERE author_id = ?)", userId);
     this.sql.exec("DELETE FROM messages WHERE author_id = ?", userId);
+    this.dropPins();
     await this.dropFiles(this.sql.exec<{ key: string }>("SELECT key FROM files WHERE author = ? AND gone = 0", userId).toArray().map((f) => f.key));
     const mine = `att/%/%/${userId}/%`;
     const photos = this.sql.exec<{ n: number | null }>("SELECT sum(size) AS n FROM blobs WHERE key LIKE ?", mine).one().n ?? 0;

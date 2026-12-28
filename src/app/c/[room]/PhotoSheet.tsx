@@ -57,6 +57,11 @@ export function PhotoSheet({
 
   useEffect(() => {
     if (!add.length) return;
+    // กำลังอัปโหลด/ส่ง = ไม่รับรูปเพิ่ม (รูปที่เพิ่มตอนนี้จะไม่ไปกับข้อความที่กำลังส่ง)
+    if (phase !== "edit") {
+      setNote(t.busy);
+      return onAdded();
+    }
     const { take, over } = takePhotos(list.current.length, add);
     const fresh = take.map((file): Photo => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file), state: "ready" }));
     update([...list.current, ...fresh]);
