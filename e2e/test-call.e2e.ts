@@ -59,6 +59,7 @@ test("ทดสอบสายเข้า: จำกัด 3 ครั้ง/10
   let err = "rate_limited";
   await page.route("**/chat/api/push/test-call", (r) => r.fulfill({ status: err === "rate_limited" ? 429 : 422, json: { error: err } }));
   await page.goto("/settings/notifications");
+  await expect(page.getByTestId("test-call")).toHaveAttribute("data-ready", "1"); // รอ hydrate ก่อนคลิก (firefox เคยคลิกปุ่ม SSR ที่ยังไม่มี handler)
   await page.getByTestId("test-call-btn").click();
   await expect(page.getByTestId("test-call-error")).toContainText("3");
   err = "no_devices";

@@ -7,6 +7,7 @@ import { relationTo } from "@/server/services/directory";
 import { publicGames } from "@/server/services/games";
 import { L } from "@/components/L";
 import { relationWith } from "@/server/services/friends";
+import { mayShareContact } from "@/server/services/contacts";
 import { profileView } from "@/server/services/profile-settings";
 import { ProfileActions } from "./ProfileActions";
 import { Icon } from "@/components/Icon";
@@ -27,10 +28,11 @@ export default async function UserPage({ params, searchParams }: { params: Promi
   const { ctx, me } = await requirePage(`/u/${id}`);
   const p = await profileView(ctx, id, { asStranger: asStranger && id === me.id }).catch(() => null);
   if (!p) notFound();
-  const [rel, games, friend] = await Promise.all([
+  const [rel, games, friend, shareable] = await Promise.all([
     relationTo(ctx, id),
     p.show_playing ? publicGames(ctx, id) : Promise.resolve({ playing: null, favorites: [] }),
     id === me.id ? null : relationWith(ctx, id).catch(() => null),
+    mayShareContact(ctx, me.id, id).catch(() => false), // #contact-card: ปุ่ม "แชร์คอนแทค" (ไม่บอกเหตุผลถ้าแชร์ไม่ได้)
   ]);
   return (
     <AppShell title={u.profile} back={asStranger ? "/settings/profile" : from ? roomPath(from) : "/home"} tab={null} isAdmin={me.is_app_admin}>
@@ -65,7 +67,7 @@ export default async function UserPage({ params, searchParams }: { params: Promi
           </ul>
         )}
       </section>
-      {id !== me.id && <ProfileActions u={u} userId={id} iBlocked={rel.iBlocked} friend={friend?.relation ?? null} requestId={friend?.requestId ?? null} />}
+      {id !== me.id && <ProfileActions u={u} userId={id} iBlocked={rel.iBlocked} friend={friend?.relation ?? null} requestId={friend?.requestId ?? null} contactShareable={shareable} />}
     </AppShell>
   );
 }

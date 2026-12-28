@@ -62,6 +62,7 @@ import * as TestCall from "./services/test-call";
 import * as TestCallResults from "./services/test-call-results";
 import * as Files from "./services/files";
 import * as Forward from "./services/forward";
+import * as Contacts from "./services/contacts";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
@@ -680,6 +681,11 @@ on("POST", "/api/rooms/:room/messages", async (st, req, p, env) => {
 
 // #msg-forward: ส่งต่อข้อความ (อ่านต้นทางจาก DO เอง · คัดลอกไฟล์ฝั่ง server) · ผลแยกต่อห้อง
 on("POST", "/api/forward", async (st, req) => json(await Forward.forwardMessage(st.ctx, await body(req))));
+// #contact-card: รายชื่อที่ส่งได้ · ส่งคอนแทค · ข้อมูลการ์ด (ดึงสดจากห้อง + id ข้อความ) · เพิ่มเพื่อนจากการ์ด
+on("GET", "/api/contacts/shareable", async (st) => json({ contacts: await Contacts.shareableContacts(st.ctx) }));
+on("POST", "/api/contacts/share", async (st, req) => json(await Contacts.shareContact(st.ctx, await body(req))));
+on("GET", "/api/rooms/:room/messages/:id/contact", async (st, _req, p) => json(await Contacts.contactCard(st.ctx, p.room, p.id)));
+on("POST", "/api/rooms/:room/messages/:id/contact/add", async (st, _req, p) => json(await Contacts.addFromContact(st.ctx, p.room, p.id)));
 
 // ───────── สติกเกอร์ / รายงาน / คิวรีวิว ─────────
 on("GET", "/api/stickers", async (st) => json(await listStickerPacks(st.ctx)));

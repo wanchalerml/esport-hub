@@ -1236,7 +1236,8 @@ export const DATA_INVENTORY: InventoryTable[] = [
       "show_playing",
       "last_seen_at",
       "ui_locale",
-      "read_receipts"
+      "read_receipts",
+      "contact_share"
     ],
     "userCols": [],
     "timeCols": [
