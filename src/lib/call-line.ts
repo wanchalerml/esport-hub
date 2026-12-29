@@ -12,8 +12,8 @@ import type { UI } from "@/i18n/ui";
 
 export interface CallHandle {
   start(video: boolean): void;
-  /** วางสาย (ส่ง hangup/decline แล้วปิด) — ใช้ตอนรับสายอื่นแทน */
-  end(): void;
+  /** วางสาย (ส่ง hangup/decline แล้วปิด) — ใช้ตอนรับสายอื่นแทน · คืน promise ที่เสร็จเมื่อปิด RTC/ไมค์แล้ว */
+  end(): Promise<void> | void;
   expand(): void;
 }
 export interface SeatProps {
@@ -50,11 +50,13 @@ export const ENDED_CARD_MS = 6000;
 const PING_MS = 25_000;
 const CALL_MB_MS = 600;
 const GIVE_UP_MS = 30_000;
+const END_WAIT_MS = 2000;
 
 let line: Inner | null = null;
 let seat: Seat | null = null;
 let stash: ServerMsg[] = [];
 let want: string | null = null;
+let ending: Promise<void> | null = null;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 let keys = 0;
 const subs = new Set<() => void>();
@@ -216,7 +218,10 @@ export function release(callId: string | null): void {
   want = callId;
   const l = line;
   if (l?.busy) {
-    l.handle.current?.end();
+    const p = Promise.resolve(l.handle.current?.end()).catch(() => {});
+    const mine = (ending = Promise.race([p, new Promise<void>((r) => setTimeout(r, END_WAIT_MS))]).then(() => {
+      if (ending === mine) ending = null;
+    }));
     if (l.own) {
       l.closing = l.own;
       l.own = null;
@@ -226,6 +231,8 @@ export function release(callId: string | null): void {
   setLine(seat);
   changed();
 }
+/** สายเดิมกำลังปิด RTC/ไมค์ → สายใหม่ต้องรอก่อนเปิดของตัวเอง (WebKit ค้างทั้งหน้าถ้าปิดกับเปิดซ้อนกัน) · ไม่มี = null */
+export const callEnding = (): Promise<void> | null => ending;
 export function takeWant(callId: string): boolean {
   if (want !== callId) return false;
   want = null;

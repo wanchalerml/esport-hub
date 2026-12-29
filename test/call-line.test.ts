@@ -192,6 +192,23 @@ describe("สายที่สอง", () => {
     vi.advanceTimersByTime(1000);
     expect(ws.closed).toBe(true);
   });
+  it("รับสายที่สอง = รอสายแรกปิด RTC/ไมค์เสร็จก่อน · ปิดค้าง = รอไม่เกิน 2 วิ", async () => {
+    expect(L.callEnding()).toBeNull();
+    for (const stuck of [false, true]) {
+      const { h } = talk();
+      let closed = () => {};
+      h.end.mockReturnValue(new Promise<void>((r) => (closed = r)) as never);
+      L.release("c2");
+      let ready = false;
+      void L.callEnding().then(() => (ready = true));
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(ready).toBe(false);
+      if (!stuck) closed();
+      await vi.advanceTimersByTimeAsync(stuck ? 600 : 0);
+      expect(ready).toBe(true);
+      expect(L.callEnding()).toBeNull();
+    }
+  });
   it("invite ที่ถูกยกเลิกก่อนรับ = ไม่โผล่ทีหลัง", () => {
     talk();
     L.keep(room, new FakeWS(), []);
