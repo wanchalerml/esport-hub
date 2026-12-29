@@ -151,3 +151,6 @@
 
 ## #photo-multi (issue #207 PR 3) — คีย์ใหม่ (zh-Hans / ko / lo / vi = machine draft)
 `u.photoSend.*` · `u.safetyErrors.unsupported_type` · `u.safetyErrors.photo_expired` — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `failedSome` และ `pos`
+
+## #stt-spoken-lang (issue #232) — คีย์ใหม่ (zh-Hans / ko / lo / vi = machine draft)
+`u.speechLang.*` (ภาษาที่พูดในข้อความเสียง + ถอดใหม่) — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `help` และ `replace`

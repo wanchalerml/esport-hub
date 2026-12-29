@@ -87,7 +87,7 @@ const MIMES = new Set(["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "au
 
 /**
  * เก็บ/อัปเดตคู่ของข้อความเสียง 1 อัน (เรียกหลัง canStore = true เท่านั้น)
- * แก้ซ้ำ = อัปเดตคำที่แก้ + กลับไปรอตรวจ (ไม่อัปโหลดเสียงซ้ำ)
+ * แก้ซ้ำ = อัปเดตคำที่แก้ + ภาษา/คำถอดที่ใช้จริง (อาจถอดใหม่เป็นภาษาอื่น · #stt-spoken-lang) + กลับไปรอตรวจ (ไม่อัปโหลดเสียงซ้ำ)
  */
 export async function storePair(
   ctx: Ctx,
@@ -100,7 +100,7 @@ export async function storePair(
   const had = await first<{ id: string; user_id: string }>(ctx.db, "SELECT id, user_id FROM stt_pairs WHERE src_hash = ?", src);
   if (had) {
     if (had.user_id !== uid) return { stored: false };
-    await run(ctx.db, "UPDATE stt_pairs SET fixed = ?, review = 'pending', reviewed_by = NULL, reviewed_at = NULL, updated_at = ? WHERE id = ?", p.fixed, now, had.id);
+    await run(ctx.db, "UPDATE stt_pairs SET lang = ?, orig = ?, fixed = ?, review = 'pending', reviewed_by = NULL, reviewed_at = NULL, updated_at = ? WHERE id = ?", p.lang, p.orig, p.fixed, now, had.id);
     return { stored: true };
   }
   const file = await p.audio?.();

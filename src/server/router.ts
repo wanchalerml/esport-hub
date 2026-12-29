@@ -7,7 +7,7 @@ import { accountStatus, isActive, isAppAdmin, parseRoom, requireActive, requireR
 import { cleanupExpired, finishOAuth, startOAuth, type Provider } from "./auth/oauth";
 import { SSO_COOKIE, clearSsoCookie, consumeSsoState, finishSso, shellOrigin, ssoEnabled, ssoStateCookie, startSso } from "./auth/sso";
 import { consumeEmailToken, requestEmailLink } from "./auth/email";
-import { fromAcceptLanguage } from "@/i18n/dict";
+import { fromAcceptLanguage, isLocale } from "@/i18n/dict";
 import { createSession, destroySession } from "./auth/session";
 import { previewLogin, previewLoginEnabled } from "./auth/preview-login";
 import { REVIEWER_FLAG_COOKIE, REVIEWER_SESSION_TTL_MS, clearReviewerFlagCookie, reviewerFlagCookie } from "./auth/reviewer-emails";
@@ -81,6 +81,7 @@ import * as ReportDedupe from "./services/report-dedupe";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
+import * as SpeechLang from "./services/speech-lang";
 import * as SttLab from "./services/stt-lab";
 import * as SttAlert from "./services/stt-alert";
 import * as SttStats from "./services/stt-stats";
@@ -120,7 +121,7 @@ const DO_ERRORS: Record<string, number> = {
   timed_out: 403, blocked_link: 422,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
   too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, invalid_kind: 422, photo_expired: 422, search_too_short: 422, search_limit: 429, search_unavailable: 503, message_deleted: 422, room_mismatch: 422,
-  not_voice_owner: 403, transcript_missing: 409, invalid_text: 422,
+  not_voice_owner: 403, transcript_missing: 409, transcript_edited: 409, transcribe_redo_limit: 429, invalid_text: 422,
 };
 async function viaDo<T>(p: Promise<T>): Promise<T> {
   try {
@@ -300,6 +301,8 @@ on("PUT", "/api/me/locale", async (st, req) => {
   const locale = await setMyLocale(st.ctx, String((await body<{ locale?: string }>(req)).locale ?? ""));
   return json({ locale }, 200, { "Set-Cookie": langCookie(locale, new URL(req.url).origin === shellOrigin(st.ctx.env)) });
 });
+on("GET", "/api/me/speech-lang", async (st) => json(await SpeechLang.mySpeechLang(st.ctx)));
+on("PUT", "/api/me/speech-lang", async (st, req) => json(await SpeechLang.setSpeechLang(st.ctx, (await body<{ lang?: string | null }>(req)).lang ?? null)));
 on("PATCH", "/api/me", async (st, req) => json(await updateMyProfile(st.ctx, await body(req))));
 on("GET", "/api/users/:id", async (st, _r, p) => json(await getPublicProfile(st.ctx, p.id)));
 
@@ -442,13 +445,20 @@ on("PUT", "/api/friends/link", async (st, req) => json(await F.setFriendLinkEnab
 on("POST", "/api/rooms/:room/transcribe", async (st, req, p, env) => {
   const uid = await requireActive(st.ctx);
   const a = await requireRoom(st.ctx, decodeURIComponent(p.room));
-  const key = String((await body<{ key?: string }>(req)).key ?? "");
+  const b = await body<{ key?: string; lang?: string; replace?: boolean }>(req);
+  const key = String(b.key ?? "");
   const [head, kind, id, author] = key.split("/");
   if (head !== "file" || `${kind}:${id}` !== a.room || !author || key.includes("..")) throw notFound();
   if (!(await Files.mayReceiveFile(st.ctx, uid, author))) throw forbidden("file_hidden");
-  const r = await viaDo(stub(env, a.room).transcribeFile(a.room, uid, key));
-  if (!r.cached) await SttStats.countTranscribed(st.ctx.db, r.lang ?? null, r.text); // #stt-correct-rate
-  return json({ text: r.text, cached: r.cached, edited: r.edited });
+  // #stt-spoken-lang: lang = เจ้าของเสียงขอถอดใหม่เป็นภาษานี้ (แทนของเดิมให้ทุกคน) + จำเป็นภาษาพูดของเขา
+  const redo = b.lang !== undefined;
+  if (redo && author !== uid) throw forbidden("not_voice_owner");
+  if (redo && !isLocale(b.lang)) throw new AppError("invalid_locale", 422);
+  const r = await viaDo(stub(env, a.room).transcribeFile(a.room, uid, key, redo ? { lang: b.lang!, replace: b.replace === true } : undefined));
+  if (r.was) await SttStats.countRedo(st.ctx.db, r.was, r.lang ?? null, r.text);
+  else if (!r.cached) await SttStats.countTranscribed(st.ctx.db, r.lang ?? null, r.text); // #stt-correct-rate
+  if (redo) await SpeechLang.setSpeechLang(st.ctx, b.lang);
+  return json({ text: r.text, cached: r.cached, edited: r.edited, lang: r.lang ?? null });
 });
 // #stt-correct: เจ้าของข้อความเสียงแก้คำถอด (ปุ่มแก้คำเปิดได้เลย) · เก็บคู่ เสียง+คำเดิม+คำแก้ เฉพาะผู้ที่ยินยอมแยก + ผู้ใหญ่ + สวิตช์เปิด
 on("POST", "/api/rooms/:room/transcribe/correct", async (st, req, p, env) => {
@@ -549,7 +559,7 @@ on("POST", "/api/support/human", async (st, req) => json(await Support.requestHu
 on("PUT", "/api/support/messages/:id/rating", async (st, req, p) => json(await Support.rateMessage(st.ctx, p.id, Number((await body<{ rating: number }>(req)).rating))));
 /** ถาม: ตอบเป็น SSE (ข้อความไหลทีละชิ้น) · error ก่อนเริ่ม = event error */
 on("POST", "/api/support/ask", async (st, req) => {
-  const input = await body<{ text?: string; lang?: string; media?: string | null; voice?: boolean }>(req);
+  const input = await body<{ text?: string; lang?: string; media?: string | null; voice?: boolean; spoken?: boolean }>(req);
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const w = writable.getWriter();
   const enc = new TextEncoder();

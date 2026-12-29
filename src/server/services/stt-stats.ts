@@ -2,9 +2,10 @@
  * #stt-correct-rate (superapp-95): อัตราแก้คำถอดเสียง ต่อภาษา ต่อสัปดาห์ + CER โดยประมาณจากคู่ที่แก้
  * เก็บตัวเลขอย่างเดียว (ไม่มีเนื้อความ/ไอดีผู้ใช้) · ทำงานแม้สวิตช์เก็บคู่ปิด · ผิดพลาด = ไม่กระทบการส่ง/ถอด/แก้
  */
+import { spokenLang } from "./speech-lang";
 import { requireAppAdmin } from "../authz";
 import type { Ctx } from "../ctx";
-import { all, first, run } from "../db";
+import { all, run } from "../db";
 import { listSttAlerts } from "./stt-alert";
 
 const LANGS = ["th", "en", "zh-Hans", "ko", "lo", "vi"] as const;
@@ -55,14 +56,19 @@ async function bump(db: D1Database, lang: string | null | undefined, d: Delta, n
   }
 }
 
-/** ส่งข้อความเสียง (ภาษา = ภาษา UI ของผู้อัด เหมือนที่ใช้ถอด) */
+/** ส่งข้อความเสียง (ภาษา = ภาษาพูดที่ตั้งไว้ → ภาษา UI · ยังไม่ดูข้อความในห้อง) */
 export async function countVoice(db: D1Database, uid: string) {
-  const l = await first<{ l: string | null }>(db, "SELECT coalesce(ui_locale, locale) AS l FROM profiles WHERE id = ?", uid).catch(() => null);
-  await bump(db, l?.l, { voice_n: 1 });
+  await bump(db, await spokenLang(db, uid), { voice_n: 1 });
 }
 /** ถอดเสียงครั้งแรกของคลิป */
 export async function countTranscribed(db: D1Database, lang: string | null, text: string) {
   await bump(db, lang, { transcribed_n: 1, hyp_chars: chars(text) });
+}
+/** #stt-spoken-lang: ถอดใหม่เป็นภาษาอื่น = ย้ายคลิปไปนับที่ภาษาใหม่ (ถอนยอดภาษาเดิมถ้ายังอยู่ในสัปดาห์นี้) */
+export async function countRedo(db: D1Database, was: { lang: string | null; orig: string; prev: string | null }, lang: string | null, text: string) {
+  if (was.prev !== null) await countCorrection(db, was.lang, was.orig, was.prev, was.orig, false);
+  await run(db, "UPDATE stt_weekly SET transcribed_n = max(0, transcribed_n - 1), hyp_chars = max(0, hyp_chars - ?) WHERE week = ? AND lang = ?", chars(was.orig), weekOf(Date.now()), langKey(was.lang)).catch(() => {});
+  await countTranscribed(db, lang, text);
 }
 /**
  * แก้คำถอด: นับต่อคลิป · ครั้งแรก = +1 · แก้ซ้ำ = ปรับระยะแก้ตามคำใหม่ · แก้กลับเท่าคำเดิม = ถอนออก

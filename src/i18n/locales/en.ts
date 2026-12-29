@@ -773,6 +773,8 @@ export const u: UI = {
   voiceErrBlocked: "The browser blocked playback — tap play again",
   voiceRetry: "Retry",
   voiceShowText: "Show text",
+  // #stt-spoken-lang
+  speechLang: { title: "Language you speak in voice messages", auto: "Automatic", help: "Used to turn voice into text, separate from the menu language. Automatic = the language you type in that chat, then the menu language.", saved: "Saved", wrong: "Wrong language?", pick: "Language spoken in this clip", replace: "Your corrected text will be replaced. Transcribe again?", redo: "Transcribe in {lang}", next: "Next time we'll use {lang}. Change it in Settings › Language.", limit: "This clip can't be transcribed again. Tap \"Fix text\" to correct it yourself." },
   voiceFixText: "Fix text",
   voiceFixSave: "Save",
   voiceFixCancel: "Cancel",

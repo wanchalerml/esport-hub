@@ -98,7 +98,7 @@ describe("ส่ง/เล่น/ถอดเสียง", () => {
     expect((await up(a, room, WEBM)).status).toBe(429);
   });
 
-  it("#room-stt-turbo: ใช้ภาษาของคนอัดเสียง (ui_locale) · นับโควตาแบบ turbo · ไม่มีภาษา = ไม่ส่ง lang", async () => {
+  it("#room-stt-turbo: ใช้ภาษาของคนอัดเสียง (ui_locale) · นับโควตาแบบ turbo · ไม่มีภาษาเลย = ค่าเริ่มของแอป (ไม่ให้โมเดลเดา · #stt-spoken-lang)", async () => {
     const { a, b, room } = await pair();
     await env.DB.prepare("DELETE FROM ai_usage_daily WHERE day = ?").bind(utcDay()).run();
     const tr = async (uid: string, key: string) =>
@@ -110,7 +110,7 @@ describe("ส่ง/เล่น/ถอดเสียง", () => {
     expect(u!.stt_neurons).toBe(sttTurboNeurons(30));
     await env.DB.prepare("UPDATE profiles SET ui_locale = NULL, locale = NULL WHERE id = ?").bind(a).run();
     const m2 = (await (await up(a, room, OGG, 30_000)).json()) as { key: string };
-    expect((await tr(b, m2.key)).text).not.toContain("lang=");
+    expect((await tr(b, m2.key)).text).toContain("lang=th");
   });
 
   it("ถอดเสียง: กดครั้งแรกเรียก AI ครั้งเดียว ครั้งต่อไป cache · คนนอกห้องถอดไม่ได้ · เพดาน 40% ของโควตา/วัน", async () => {

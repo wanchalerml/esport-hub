@@ -389,6 +389,7 @@ export default async function setup() {
     await y.context().storageState({ path: `${STATE}/${n}2.json` });
     return id;
   };
+  const slDm = { chromium: await pair("slc", "Voice Nok", "Voice Ton"), webkit: await pair("slw", "Voice Nok", "Voice Ton") }; // #stt-spoken-lang (คู่ละเบราว์เซอร์: ภาษาพูดเก็บที่บัญชี)
   const rrDm = await pair("rr", "Reply Nok", "Maximiliano Fernández");
   const csDm = await pair("cs", "Search Nok", "Maximiliano Fernández");
   const rcDm = await pair("rc", "Ring Nok", "Maximiliano Fernández"); // จอโทรใน responsive-chat (แยกจาก call-speaker ที่โทรพร้อมกัน)
@@ -423,6 +424,6 @@ export default async function setup() {
   const fitSrv = await api(fit1, "/chat/api/servers", { name: "Weekend Tournament Squad", country_zone: "th", is_discoverable: false });
   const fitChannel = `channel:${(await api(fit1, `/chat/api/servers/${fitSrv.id}/channels`, null, "GET"))[0].id}`;
   for (const [x, n] of [[fit1, "fit1"], [fit2, "fit2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, rrDm, csDm, rcDm, pmDm, psDm, rmDm, ccView, ccFriend, ccFriendId, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, swipeRoom, swipeTeenDm, swipeKeys, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, rrDm, csDm, rcDm, pmDm, psDm, rmDm, ccView, ccFriend, ccFriendId, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, swipeRoom, swipeTeenDm, swipeKeys, aiComposerRoom, sttRoom, slDm, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }

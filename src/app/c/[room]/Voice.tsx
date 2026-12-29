@@ -11,6 +11,7 @@ import { csrfToken } from "@/lib/api";
 import { reportClientError } from "@/lib/client-errors";
 import type { FileMeta } from "@/realtime/protocol";
 import { Icon, IconButton } from "@/components/Icon";
+import { LOCALE_NAMES, locales, type Locale } from "@/i18n/dict";
 import { askedRecently, SttPairAsk } from "@/components/SttPairConsent";
 import { LONG_PRESS_MS } from "./MsgSheet";
 
@@ -818,6 +819,9 @@ function Player({ u, src, blob, load, onReset, dur, wave, id, ext = "", onPlayed
   );
 }
 
+/** #stt-spoken-lang: เจ้าของเสียงถอดใหม่เป็นภาษาอื่น (จาก WebSocket ของห้อง) → คำถอดที่เปิดอยู่โหลดใหม่ · detail = key ไฟล์ */
+export const TRANSCRIPT_EVENT = "voice:transcript";
+
 /** ฟองข้อความเสียงในแชท */
 export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; mine: boolean; hidden: boolean; room: string }) {
   const heardKey = `heard:${f.key}`;
@@ -829,6 +833,18 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
   const [edited, setEdited] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [ask, setAsk] = useState(false);
+  // #stt-spoken-lang: เลือกภาษาที่พูดจริงแล้วถอดใหม่ · confirm = เคยแก้คำเองไว้ → ถามก่อนทับ
+  const [lang, setLang] = useState<string | null>(null);
+  const [pickLang, setPickLang] = useState(false);
+  const [confirm, setConfirm] = useState<Locale | null>(null);
+  const reload = useRef<() => void>(() => {});
+  const shown = text !== null;
+  useEffect(() => {
+    if (!shown) return;
+    const on = (e: Event) => (e as CustomEvent<string>).detail === f.key && reload.current();
+    window.addEventListener(TRANSCRIPT_EVENT, on);
+    return () => window.removeEventListener(TRANSCRIPT_EVENT, on);
+  }, [shown, f.key]);
   useEffect(() => {
     try {
       setHeard(mine || localStorage.getItem(heardKey) === "1");
@@ -838,26 +854,36 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
   }, [heardKey, mine]);
   if (hidden) return <div className="voice-bubble off help">{u.fileHiddenStranger}</div>;
   if (f.gone || !f.voice) return <div className="voice-bubble off help">🎤 {u.fileGone}</div>;
-  const transcribe = async () => {
-    setBusy(true);
-    setNote(null);
+  const transcribe = async (redo?: { lang: Locale; replace?: boolean }, quiet = false) => {
+    if (!quiet) {
+      setBusy(true);
+      setNote(null);
+      setConfirm(null);
+    }
     try {
       const r = await fetch(`/chat/api/rooms/${encodeURIComponent(room)}/transcribe`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
-        body: JSON.stringify({ key: f.key }),
+        body: JSON.stringify({ key: f.key, ...redo }),
       });
-      const j = (await r.json()) as { text?: string; error?: string; edited?: boolean };
+      const j = (await r.json()) as { text?: string; error?: string; edited?: boolean; lang?: string | null };
       if (typeof j.text === "string") {
         setText(j.text || u.voiceNoSpeech);
         setEdited(!!j.edited);
-      }
-      else setNote(j.error === "transcribe_quota" ? u.voiceTranscribeQuota : j.error === "transcribe_user_limit" ? u.voiceTranscribeUserLimit : u.error);
+        setLang(j.lang ?? null);
+        if (redo) {
+          setPickLang(false);
+          setAsk(false);
+          setNote(u.speechLang.next.replace("{lang}", LOCALE_NAMES[redo.lang]));
+        }
+      } else if (redo && j.error === "transcript_edited") setConfirm(redo.lang);
+      else if (!quiet) setNote(j.error === "transcribe_redo_limit" ? u.speechLang.limit : j.error === "transcribe_quota" ? u.voiceTranscribeQuota : j.error === "transcribe_user_limit" ? u.voiceTranscribeUserLimit : u.error);
     } catch {
-      setNote(u.error);
+      if (!quiet) setNote(u.error);
     }
-    setBusy(false);
+    if (!quiet) setBusy(false);
   };
+  reload.current = () => void (draft === null && !busy && transcribe(undefined, true));
   const saveFix = async (value: string) => {
     setBusy(true);
     setNote(null);
@@ -935,7 +961,35 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
             {busy ? u.voiceTranscribing : u.voiceShowText}
           </button>
         )}
-        {note && <span className="help"> · {note}</span>}
+        {mine && text !== null && draft === null && (
+          <div className="voice-lang" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="tr-link" aria-expanded={pickLang} data-testid="voice-lang" onClick={() => (setPickLang(!pickLang), setConfirm(null))}>
+              {u.speechLang.wrong}
+            </button>
+            {pickLang && (
+              <div className="voice-lang-row" role="group" aria-label={u.speechLang.pick}>
+                {locales.map((l) => (
+                  <button key={l} type="button" lang={l} disabled={busy || l === lang} aria-pressed={l === lang} data-testid={`voice-lang-${l}`} onClick={() => (edited ? setConfirm(l) : void transcribe({ lang: l }))}>
+                    {LOCALE_NAMES[l]}
+                  </button>
+                ))}
+              </div>
+            )}
+            {pickLang && busy && <p className="help" role="status">{u.voiceTranscribing}</p>}
+            {pickLang && confirm && !busy && (
+              <div className="voice-lang-ask" role="alert" data-testid="voice-lang-ask">
+                <p>{u.speechLang.replace}</p>
+                <button type="button" className="btn-sm btn-primary" onClick={() => void transcribe({ lang: confirm, replace: true })}>
+                  {u.speechLang.redo.replace("{lang}", LOCALE_NAMES[confirm])}
+                </button>
+                <button type="button" className="btn-sm" onClick={() => setConfirm(null)}>
+                  {u.voiceFixCancel}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {note && <span className="help" role="status"> · {note}</span>}
         {ask && text !== null && <SttPairAsk u={u} onAgree={() => saveFix(text).then(() => setAsk(false))} onClose={() => setAsk(false)} />}
       </div>
     </div>
