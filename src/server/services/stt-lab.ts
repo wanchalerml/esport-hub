@@ -17,7 +17,7 @@ import { LAO_SCRIPT, LAO_SCRIPT_REVIEW } from "../stt-lab/lao-script";
 import { TH_SCRIPT, TH_SCRIPT_REVIEW } from "../stt-lab/th-script";
 import { aiUsageToday } from "../translate/core";
 import { STT_SHARE, STT_USER_SECONDS, runWhisper, sttTurboNeurons } from "../translate/stt";
-import { STT_PAIR_CONSENT_VERSION, STT_PAIR_RETENTION_DAYS } from "@/consent/stt-pairs";
+import { sttPairConsentOk, STT_PAIR_CONSENT_VERSION, STT_PAIR_RETENTION_DAYS } from "@/consent/stt-pairs";
 import { canStore, deleteDrafts, pairsEnabled, STT_PAIR_MAX_BYTES, sttPairsCapBytes, vocabFor } from "./stt-pairs";
 
 const DAY = 86_400_000;
@@ -52,7 +52,7 @@ export async function labStatus(ctx: Ctx, token: string) {
   return {
     enabled: pairsEnabled(ctx),
     minor,
-    consented: c?.consent_version === STT_PAIR_CONSENT_VERSION,
+    consented: sttPairConsentOk(c?.consent_version),
     consent_version: STT_PAIR_CONSENT_VERSION,
     lang: inv.lang,
     script_review: sc.review,
@@ -119,6 +119,7 @@ export async function labConfirm(ctx: Ctx, token: string, input: { draft_id?: st
   const fixed = (input.text ?? "").replace(/\s+/g, " ").trim().slice(0, 2000) || d.orig;
   if (!fixed) throw invalid("invalid_text"); // ถอดได้ว่างและไม่ได้แก้ = ไม่มีคำอ้างอิง
   const now = ctx.now();
+  const c = await first<{ consent_version: string }>(ctx.db, "SELECT consent_version FROM stt_pair_consent WHERE user_id = ?", uid);
   const spot = Math.random() < spotRate(ctx) ? 1 : 0;
   await ctx.db.batch([
     ctx.db
@@ -126,7 +127,7 @@ export async function labConfirm(ctx: Ctx, token: string, input: { draft_id?: st
         `INSERT INTO stt_pairs (id, user_id, src_hash, lang, r2_key, mime, bytes, dur_ms, orig, fixed, consent_version, review, created_at, updated_at, delete_after, source, script_id, spot)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, 'lab', ?, ?)`,
       )
-      .bind(d.id, uid, await sha256(`lab:${d.id}`), inv.lang, d.r2_key, d.mime, d.bytes, d.dur_ms, d.orig, fixed, STT_PAIR_CONSENT_VERSION, now, now, now + STT_PAIR_RETENTION_DAYS * DAY, d.script_id, spot),
+      .bind(d.id, uid, await sha256(`lab:${d.id}`), inv.lang, d.r2_key, d.mime, d.bytes, d.dur_ms, d.orig, fixed, c?.consent_version ?? STT_PAIR_CONSENT_VERSION, now, now, now + STT_PAIR_RETENTION_DAYS * DAY, d.script_id, spot),
     ctx.db.prepare("DELETE FROM stt_lab_drafts WHERE id = ?").bind(d.id),
     ctx.db.prepare("UPDATE stt_lab_invites SET uses = uses + 1 WHERE id = ?").bind(inv.id),
   ]);

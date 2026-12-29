@@ -1,4 +1,32 @@
-# Arena brand
+# AaiixZ brand
+
+> **#aaiixz-logo (issue #124 · Kelvin 27 Dec 2026, 16:52 · logo "A นำทาง"):** the logo is now the **navigation-arrow A**
+> from the AaiixZ brand page (claude.ai artifact `KgLg2TdAMSbSSAeoUE5oQf`). Its files sit **as they are** in
+> [`aaiixz/`](aaiixz/) — `Logos/` · `AppIcons/` · `Social/` · `Map/` · `Android/` — checked against the brand page's sha256
+> ([`aaiixz/SHA256SUMS`](aaiixz/SHA256SUMS)). **Never draw, trace or retype the logo:** take the files from there (or from the
+> brand page). `node scripts/make-icons.mjs` copies them into the app and renders only the sizes the set does not have.
+>
+> | Need | File |
+> |---|---|
+> | logo + name, dark / light background | `aaiixz/Logos/aaiixz-logo-dark.svg` · `-light.svg` (stacked: `aaiixz-logo-stacked-*`) |
+> | the A alone | `aaiixz/Logos/aaiixz-mark.svg` (gradient) · `-white.svg` · `-navy.svg` |
+> | logo + service | `aaiixz/Logos/aaiixz-{superapps,ride,chat,entertainment}-{dark,light}.svg` |
+> | app icon | `aaiixz/AppIcons/` (web, PWA, Play) · `aaiixz/Android/res/` (launcher) |
+> | link picture · Play feature graphic | `aaiixz/Social/` |
+> | car / rider on the map | `aaiixz/Map/` |
+>
+> PNG pictures for other repos (rendered from those SVGs, 4×, on `#0A1020` / `#F5F6F1`):
+> `aaiixz-lockup-{horizontal,stacked}-{navy,light}.png` · `aaiixz-{super-apps,ride,chat,entertainment}-horizontal-{navy,light}.png`.
+> The old `aaiixz-lockup-tile-*` is gone (the brand set has no tile; use the app icon).
+>
+> **Retired — history only, do not use:** every `arena-logo-v3*` / `arena-lockup-v3-*` / `arena-logo-*` file below,
+> `scripts/brand/extract-mark-v3.py`, and the old A that #brand-aaiixz put beside "AaiixZ". `make-lockups.mjs` was removed.
+
+---
+
+# Before #aaiixz-logo (history)
+
+> **#brand-aaiixz (Kelvin 27 Dec 2026, 01:43–01:45):** the app is now **AaiixZ Super Apps** ("AaiixZ" where room is short) · Arena Ride → **AaiixZ Ride** · the chat → **AaiixZ Chat**. The A is the same file; only the word beside it changed. New pictures: `aaiixz-lockup-*` (A + AaiixZ) and `aaiixz-{super-apps,ride,chat,entertainment}-horizontal-{navy,light}.png` — the shared set every AaiixZ repo copies. Words in pictures: **Poppins 700**, service name **Poppins 500** in the second colour (`#A9B4C8` on navy, `#475569` on light). Poppins (SIL OFL, `scripts/brand/fonts/`) is only used by `make-lockups.mjs` to draw pictures — no web page loads it. The link picture `public/_shell/og-arena.png` was redrawn at the same address (links already shared point at it). File names (`arena-logo-v3*`, `arena-mark.svg`) stay: other repos and installed apps link them. The old `arena-lockup-v3-*` pictures are kept for history; do not use them.
 
 ## Current: logo v3 (Kelvin 9 Dec 2026, 22:51, "ใช้โลโก้ตัวใหม่", #arena-logo-v3)
 
@@ -24,12 +52,12 @@ These are the shared files: every Arena chat, document and post uses them. Nobod
 - Black taken out: an edge pixel's colour is the A's own (from the nearest inside pixel) and its alpha how much of
   it shows, so no dark rim is left on light backgrounds.
 - Contrast of the gradient: blue end 2.8:1 on navy / 6.3:1 on light · middle 5.9 / 2.9 · green end 10.6 / 1.6 —
-  each background has one strong end, so the A reads on both (see `docs/review/arena-logo-v3/lockups.png`).
+  each background has one strong end, so the A reads on both (see [lockups.png](https://github.com/wanchalerml/arena-superapp/releases/download/review-assets/arena-logo-v3--lockups.png), release `review-assets`).
 - Every link to the icons carries `?v=` = the icons' own hash (`src/icon-version.ts`, written by the build), so
   browsers, home screens and installed apps fetch the new ones.
 - The Christmas hat (#xmas) sits on the A's tip — the tip is where it was (17.8 / 35 px across, at the top).
 
-To rebuild everything: `python3 scripts/brand/extract-mark-v3.py && node scripts/make-icons.mjs && node scripts/brand/make-lockups.mjs`
+(Retired.) It was rebuilt with `extract-mark-v3.py`, the old `make-icons.mjs` and `make-lockups.mjs`.
 (Pillow, numpy, potracer; Playwright's Chromium).
 
 The image is AI-generated: have a designer redraw it as a vector before registering a trademark.

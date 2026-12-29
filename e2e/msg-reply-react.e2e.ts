@@ -333,9 +333,13 @@ for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
       const m = bubble(p, "คืนนี้ลงแรงก์");
       await expect(bubble(p, scene!.re).getByTestId("quote")).toBeVisible();
       await fits("ห้อง");
-      const pill = (await m.getByTestId("react-pill").boundingBox())!;
-      const stamp = (await m.locator(".stamp").boundingBox())!;
-      expect(pill.y + pill.height / 2, tag).toBeLessThan(stamp.y + 2);
+      await expect(m.getByTestId("react-pill")).toBeVisible();
+      // วัดสองกล่องในเฟรมเดียวกัน (ห้องอาจเลื่อนไปล่างสุดระหว่างวัดทีละกล่อง)
+      const gap = await m.evaluate((e) => {
+        const pill = e.querySelector("[data-testid=react-pill]")!.getBoundingClientRect();
+        return e.querySelector(".stamp")!.getBoundingClientRect().y + 2 - (pill.y + pill.height / 2);
+      });
+      expect(gap, tag).toBeGreaterThan(0);
       await p.screenshot({ path: `${SHOTS}/room-${tag}.png` });
       await finger(p, m.locator(".bubble"), { ms: 700 });
       const sheet = p.getByTestId("msg-sheet");

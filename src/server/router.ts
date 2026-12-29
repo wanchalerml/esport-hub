@@ -69,6 +69,7 @@ import * as Contacts from "./services/contacts";
 import { whoReacted } from "./services/reactions";
 import { listStars, setStar } from "./services/stars";
 import { searchRoom } from "./services/chat-search";
+import { roomMedia } from "./services/room-media";
 import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
@@ -119,7 +120,7 @@ const DO_ERRORS: Record<string, number> = {
   room_forbidden: 403, blocked: 403, forbidden: 403, rate_limited: 429, announcements_only: 403,
   timed_out: 403, blocked_link: 422,
   invalid_attachment: 422, invalid_sticker: 422, empty_message: 422, content_too_long: 422,
-  too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, photo_expired: 422, search_too_short: 422, search_limit: 429, search_unavailable: 503, message_deleted: 422, room_mismatch: 422,
+  too_many_attachments: 422, file_too_large: 413, transcribe_quota: 429, transcribe_user_limit: 429, file_expired: 410, ai_failed: 502, ai_not_configured: 503, invalid_reply: 422, invalid_kind: 422, photo_expired: 422, search_too_short: 422, search_limit: 429, search_unavailable: 503, message_deleted: 422, room_mismatch: 422,
   not_voice_owner: 403, transcript_missing: 409, invalid_text: 422,
 };
 async function viaDo<T>(p: Promise<T>): Promise<T> {
@@ -694,6 +695,12 @@ on("GET", "/api/stars", async (st, req) => json(await listStars(st.ctx, Number(n
 
 // #chat-search: POST เพื่อไม่ให้คำค้นอยู่ใน URL (log)
 on("POST", "/api/rooms/:room/search", async (st, req, p) => json(await viaDo(searchRoom(st.ctx, p.room, await body(req)))));
+
+// #room-media: รูป ไฟล์ ลิงก์ ในห้อง
+on("GET", "/api/rooms/:room/shared", async (st, req, p) => {
+  const q = new URL(req.url).searchParams;
+  return json(await viaDo(roomMedia(st.ctx, p.room, q.get("kind"), Number(q.get("before")) || null)));
+});
 
 // #msg-forward: ส่งต่อข้อความ (อ่านต้นทางจาก DO เอง · คัดลอกไฟล์ฝั่ง server) · ผลแยกต่อห้อง
 on("POST", "/api/forward", async (st, req) => json(await Forward.forwardMessage(st.ctx, await body(req))));

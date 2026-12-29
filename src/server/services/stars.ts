@@ -3,10 +3,11 @@
  * เนื้อหาดึงสดจาก DO ของห้องทุกครั้งที่เปิดหน้า หลังตรวจว่ายังอ่านห้องได้ → ออกจากห้อง/ข้อความถูกลบ = หายจากรายการ (และลบดาวทิ้ง)
  */
 import type { ReplyPreview } from "../../realtime/protocol";
-import { ageGroupOf, readableRooms, requireActive, requireRoom } from "../authz";
+import { readableRooms, requireActive, requireRoom } from "../authz";
 import type { Ctx } from "../ctx";
-import { all, first } from "../db";
+import { all } from "../db";
 import { invalid, notFound } from "../errors";
+import { authorViews } from "./viewer-rules";
 
 export const STAR_MAX = 1000;
 export const STAR_PAGE = 20;
@@ -70,32 +71,14 @@ export async function listStars(ctx: Ctx, before: number | null = null): Promise
   const gone = page.filter((r) => !failed.has(r.room) && !found.has(`${r.room}/${r.message_id}`));
   if (gone.length) await hub.starDrop(gone);
 
-  const authors = JSON.stringify([...new Set([...found.values()].map((p) => p.author_id!))]);
-  const [me, people, titles] = await Promise.all([
-    first<{ birth_date: string | null }>(ctx.db, "SELECT birth_date FROM profiles WHERE id = ?", uid),
-    all<{ id: string; name: string | null; shares: number; friend: number }>(
-      ctx.db,
-      `SELECT p.id, coalesce(p.display_name, p.username) AS name,
-              EXISTS (SELECT 1 FROM members a JOIN members b ON b.server_id = a.server_id WHERE a.user_id = ?1 AND b.user_id = p.id) AS shares,
-              EXISTS (SELECT 1 FROM friendships f WHERE f.user_a = min(?1, p.id) AND f.user_b = max(?1, p.id)) AS friend
-       FROM profiles p WHERE p.id IN (SELECT value FROM json_each(?2))`,
-      uid,
-      authors,
-    ),
-    roomTitles(ctx, uid, [...ok]),
-  ]);
-  const teen = ageGroupOf(me?.birth_date ?? null, ctx.now()) !== "adult";
-  const by = new Map(people.map((p) => [p.id, p]));
+  const [views, titles] = await Promise.all([authorViews(ctx, uid, [...found.values()].map((p) => p.author_id!)), roomTitles(ctx, uid, [...ok])]);
   const items = page.flatMap((r): StarItem[] => {
     const p = found.get(`${r.room}/${r.message_id}`);
     if (!p) return [];
     const { created_at, ...preview } = p;
-    const who = by.get(p.author_id!);
-    const mine = p.author_id === uid;
-    const known = !teen || mine || !!who?.shares;
-    const hide_file = !known && !who?.friend;
-    if (hide_file && preview.kind === "file") delete preview.text;
-    return [{ room: r.room, room_title: titles.get(r.room) ?? "", preview, created_at, author: who?.name ?? null, mine, guard: !known, hide_file }];
+    const v = views.get(p.author_id!)!;
+    if (v.hideFile && preview.kind === "file") delete preview.text;
+    return [{ room: r.room, room_title: titles.get(r.room) ?? "", preview, created_at, author: v.name, mine: p.author_id === uid, guard: v.guard, hide_file: v.hideFile }];
   });
   return { items, next, partial };
 }

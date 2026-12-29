@@ -561,7 +561,7 @@ describe("#call-push-fcm: ข้อความ + token ตาย", () => {
     expect(m.message.data.body.length).toBeLessThanOrEqual(Push.PRIVATE_SNIPPET + 1); // DM ตัดสั้นเท่า web push
     await Push.setPrefs(ctxOf(b), { hide_content: true });
     await msg();
-    expect(fcmOf(token)[1].message.data).toMatchObject({ title: "AaiixZ Arena", body: "", hidden: "1" });
+    expect(fcmOf(token)[1].message.data).toMatchObject({ title: "AaiixZ Chat", body: "", hidden: "1" });
     await Push.setPrefs(ctxOf(b), { hide_content: false, msgs: false });
     expect(await msg()).toBe(0);
     await Push.setPrefs(ctxOf(b), { msgs: true });
@@ -927,7 +927,8 @@ describe("#msg-react: push เฉพาะเจ้าของข้อคว�
     const p = await got(dev);
     expect(p).toHaveLength(1);
     expect(p[0]).toMatchObject({ body: "Nok และอีก 1 คนกดอีโมจิให้ข้อความของคุณ", mid: `react-${m.id}`, badge: 0, kind: "message", room });
-    expect(sent[0].headers.get("topic")).toBe(`react${m.id.replace(/-/g, "")}`.slice(0, 32));
+    // push ของข้อความ "hi" อาจมาถึงหลังล้าง sent (คนละเครื่อง) → หาอันของอีโมจิ ไม่ยึดลำดับ
+    expect(sent.map((x) => x.headers.get("topic"))).toContain(`react${m.id.replace(/-/g, "")}`.slice(0, 32));
     expect(fcmSent.filter((x) => x.message.token === token && x.message.data.mid === `react-${m.id}`)).toHaveLength(1);
     await stub.react(room, a, m.id, "😂");
     expect(await waiting(stub)).toBe(0);

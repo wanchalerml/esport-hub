@@ -37,6 +37,9 @@ import {
   type Message,
   type Reactions,
   type ReplyPreview,
+  type MediaItem,
+  type MediaKind,
+  type MediaPage,
   type SearchHit,
   type SearchPage,
   type ServerMsg,
@@ -45,7 +48,7 @@ import {
 } from "./protocol";
 import { withBase } from "@/lib/base-path";
 import { isOneEmoji } from "@/lib/reactions";
-import { cleanQuery, queryVariants, SEARCH_PAGE, snippet } from "@/lib/chat-search";
+import { linksIn, cleanQuery, queryVariants, SEARCH_PAGE, snippet } from "@/lib/chat-search";
 import { SEARCH_QUOTA_HUB } from "./search-quota";
 import { replyPreview } from "@/lib/reply-preview";
 
@@ -87,6 +90,16 @@ const JUMP_BYTES = 600_000;
 /** #msg-react: รวม push ของข้อความเดียวกัน 5 วิ · ส่งแล้วเว้น ≥ 60 วิ ต่อข้อความ */
 const REACT_PUSH_MS = 5_000;
 const REACT_PUSH_GAP_MS = 60_000;
+/** #room-media: ข้อความต่อหน้า · เปิดดูได้ต่อคนต่อนาที · แถวที่ไล่ดูต่อหน้า (ข้อความเสียงอยู่ในตารางไฟล์ด้วย ต้องข้าม) */
+export const MEDIA_PAGE = 30;
+const MEDIA_PER_MIN = 60;
+export const MEDIA_SCAN = 300;
+/** เงื่อนไขต้องตรงกับดัชนีทุกตัวอักษร (SQLite จึงใช้ดัชนีเฉพาะส่วน = ไม่สแกนทั้งห้อง) */
+const MEDIA_WHERE: Record<MediaKind, string> = {
+  photo: `deleted_at IS NULL AND instr(attachments, '"att/') > 0`,
+  file: `deleted_at IS NULL AND instr(attachments, '"file/') > 0`,
+  link: `deleted_at IS NULL AND contact IS NULL AND instr(lower(content), '://') > 0`,
+};
 /** #msg-pin-star: หมุดต่อห้อง */
 const PIN_MAX = 3;
 const FLUSH_DELAY_MS = 15_000;
@@ -803,6 +816,48 @@ export class ChatRoom extends DurableObject<Env> {
       ...(r.file ? { file: r.file } : {}),
     }));
     return { hits, next: rows.length > SEARCH_PAGE ? hits.at(-1)!.seq : from > 1 ? from : null };
+  }
+
+  // ═════════════════════ รูป ไฟล์ ลิงก์ (#room-media · issue #208 PR 2) ═════════════════════
+
+  private mediaOpens = new Map<string, number[]>();
+
+  /** ใหม่ก่อน · อ่านจากข้อความปัจจุบัน (ไม่มีสำเนา) · ดัชนีสร้างเมื่อห้องนี้เปิดหน้ารวมครั้งแรก — ห้องที่ไม่ใช้ไม่เสียอะไร */
+  async mediaList(room: string, userId: string, kind: MediaKind, before: number | null): Promise<MediaPage> {
+    if (this.room !== room) this.ensureRoom(room);
+    await this.authorize(userId);
+    const where = MEDIA_WHERE[kind];
+    if (!where) throw new Error("invalid_kind");
+    const now = Date.now();
+    const recent = (this.mediaOpens.get(userId) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= MEDIA_PER_MIN) throw new Error("rate_limited");
+    this.mediaOpens.set(userId, [...recent, now]);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS messages_media_${kind} ON messages (seq) WHERE ${where}`);
+
+    const cur = this.sql.exec<{ seq: number; id: string; author_id: string; content: string | null; attachments: string; created_at: number }>(
+      `SELECT seq, id, author_id, content, attachments, created_at FROM messages INDEXED BY messages_media_${kind} WHERE ${where} AND seq < ? ORDER BY seq DESC LIMIT ?`,
+      before ?? Number.MAX_SAFE_INTEGER,
+      MEDIA_SCAN + 1,
+    );
+    const items: MediaItem[] = [];
+    let seen = 0;
+    let last = 0;
+    for (const r of cur) {
+      if (items.length === MEDIA_PAGE || seen === MEDIA_SCAN) return { items, next: last };
+      seen++;
+      last = r.seq;
+      const base = { id: r.id, seq: r.seq, author_id: r.author_id, created_at: r.created_at };
+      const keys = JSON.parse(r.attachments) as string[];
+      if (kind === "photo") items.push({ ...base, photos: keys.filter((k) => k.startsWith("att/")) });
+      else if (kind === "file") {
+        const files = this.fileMetas(keys).filter((f) => !f.voice);
+        if (files.length) items.push({ ...base, files });
+      } else {
+        const links = linksIn(r.content ?? "");
+        if (links.length) items.push({ ...base, links });
+      }
+    }
+    return { items, next: null };
   }
 
   // ═════════════════════ ปักหมุด + ติดดาว (#msg-pin-star · issue #208 PR 1) ═════════════════════
@@ -2176,7 +2231,7 @@ export class ChatRoom extends DurableObject<Env> {
     const profileOf = async (uid: string) => {
       if (!names.has(uid)) {
         const r = await this.env.DB.prepare("SELECT display_name, username, avatar_url FROM profiles WHERE id = ?").bind(uid).first<{ display_name: string | null; username: string | null; avatar_url: string | null }>();
-        names.set(uid, { name: r?.display_name || (r?.username ? `@${r.username}` : "AaiixZ Arena"), avatar: r?.avatar_url ?? null });
+        names.set(uid, { name: r?.display_name || (r?.username ? `@${r.username}` : "AaiixZ Chat"), avatar: r?.avatar_url ?? null });
       }
       return names.get(uid)!;
     };

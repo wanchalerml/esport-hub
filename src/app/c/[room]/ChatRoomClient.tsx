@@ -38,6 +38,7 @@ const VoiceRoom = dynamic(() => import("./VoiceRoom").then((m) => m.VoiceRoom), 
 // #tuneup-chat-bundle: ส่วนที่เปิดเมื่อกดเท่านั้น (ตัวเลือกสติกเกอร์ · แผ่นแชร์ตำแหน่ง · เมนูกลุ่ม) โหลดแยก ไม่อยู่ใน JS แรกของห้องแชท
 const StickerPicker = dynamic(() => import("./StickerPicker").then((m) => m.StickerPicker), { ssr: false });
 const LocationSheet = dynamic(() => import("./LocationSheet").then((m) => m.LocationSheet), { ssr: false });
+const RoomMedia = dynamic(() => import("./RoomMedia").then((m) => m.RoomMedia), { ssr: false });
 const GroupMenu = dynamic(() => import("./GroupMenu").then((m) => m.GroupMenu), { ssr: false });
 import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/Icon";
 import { ComposerBar, useComposerCan, type PlusRow } from "@/components/ComposerBar";
@@ -179,6 +180,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const jump = useRef<{ id: string; seq: number; step: "near" | "around"; answered: boolean } | null>(null);
   // #chat-search: แถบค้นหา + คำที่ไฮไลต์ · windowed = กำลังดูช่วงเก่าที่ไม่ต่อกับข้อความล่าสุด (ข้อความใหม่ไม่ต่อท้าย · ไม่เก็บลงเครื่อง)
   const [searching, setSearching] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false); // #room-media
   const [mark, setMark] = useState<string | null>(null);
   const [removed, setRemoved] = useState<string | null>(null);
   const [windowed, setWindowedState] = useState(false);
@@ -1195,6 +1197,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         {info.kind === "channel" && (
           <IconButton name="search" label={u.roomSearch.open} aria-pressed={searching} className="hdr-wide" onClick={() => setSearching((x) => !x)} />
         )}
+        {info.kind === "channel" && <IconButton name="images" label={u.roomMedia.title} className="hdr-wide" onClick={() => setMediaOpen(true)} data-testid="media-open" />}
         {/* #chat-search: หัวห้องเซิร์ฟเวอร์จอแคบไม่มีที่พอ → ติดตาม + ค้นหา อยู่ในเมนู ⋯ */}
         {info.kind === "channel" && (
           <span className="menu hdr-more">
@@ -1203,6 +1206,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
               <span className="menu-pop" role="menu">
                 <button role="menuitem" data-testid="menu-search" onClick={() => (setMenu(false), setSearching(true))}>
                   {u.roomSearch.open}
+                </button>
+                <button role="menuitem" data-testid="menu-media" onClick={() => (setMenu(false), setMediaOpen(true))}>
+                  {u.roomMedia.title}
                 </button>
                 <button role="menuitemcheckbox" aria-checked={pinned} onClick={() => (setMenu(false), void toggleFollow())}>
                   {pinned ? u.unfollow : u.follow}
@@ -1230,7 +1236,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             {othersOnline} {u.online}
           </span>
         )}
-        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} pinned={chatPinned} onTogglePin={togglePin} onSearch={() => setSearching(true)} />}
+        {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} pinned={chatPinned} onTogglePin={togglePin} onSearch={() => setSearching(true)} onMedia={() => setMediaOpen(true)} />}
         {oneToOne && peer && (
           <span className="menu">
             <IconButton name="ellipsis" label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)} />
@@ -1243,6 +1249,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                 )}
                 <button role="menuitem" data-testid="menu-search" onClick={() => (setMenu(false), setSearching(true))}>
                   {u.roomSearch.open}
+                </button>
+                <button role="menuitem" data-testid="menu-media" onClick={() => (setMenu(false), setMediaOpen(true))}>
+                  {u.roomMedia.title}
                 </button>
                 <L href={`/u/${peer.id}`} role="menuitem">{u.viewProfile}</L>
                 <button
@@ -1305,6 +1314,19 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           onQuery={setMark}
           onGo={jumpTo}
           onClose={() => setSearching(false)}
+        />
+      )}
+      {mediaOpen && (
+        <RoomMedia
+          u={u}
+          room={info.room}
+          locale={locale}
+          who={who}
+          src={(k) => mediaSrc(k, info.capabilityMedia)}
+          revealed={revealed}
+          removed={removed}
+          onGo={(m) => (setMediaOpen(false), setSearching(false), jumpTo(m))}
+          onClose={() => setMediaOpen(false)}
         />
       )}
       {!searching && <PinBar u={u} pins={pins} canPin={info.canPin} who={who} rulesFor={rulesFor} onGo={jumpTo} onUnpin={(id) => pinMsg(id, false)} />}

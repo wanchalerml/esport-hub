@@ -1,7 +1,7 @@
-# ชุดเอกสารส่งทนาย — AaiixZ Arena
+# ชุดเอกสารส่งทนาย — AaiixZ Chat
 
 > **ร่าง ไม่ใช่ฉบับจริง** · ยังไม่เปิดให้บริการ · เอกสารนี้ใช้ขอความเห็นทางกฎหมายเท่านั้น ห้ามเผยแพร่เป็นข้อกำหนด/นโยบายฉบับจริง
-> สร้างจากโค้ด: commit `7e3df67` · 2026-12-27 · เวอร์ชันกฎหมาย `draft-2026-12-28-r6` · ยินยอมผู้ปกครอง `draft-2026-12-01-arena`
+> สร้างจากโค้ด: commit `e16b25a` · 2026-12-28 · เวอร์ชันกฎหมาย `draft-2026-12-28-r7` · ยินยอมผู้ปกครอง `draft-2026-12-27-aaiixz-chat`
 > ไม่มี secret/token/ข้อมูลผู้ใช้จริงในไฟล์นี้ · ข้อความในหัวข้อ 3 คัดลอกจากโค้ดคำต่อคำด้วย `node scripts/legal-pack.mjs` (ทีมพัฒนาไม่ได้เรียบเรียงใหม่)
 
 **วิธีอ่าน:** หัวข้อ 1–2, 4 = ภาพรวมและข้อเท็จจริงของระบบ · หัวข้อ 3 = ถ้อยคำร่างทั้งหมดที่ผู้ใช้/ผู้ปกครองเห็น · **หัวข้อ 5 = คำถามที่ขอให้ทนายตอบ** (ใช่/ไม่ + สิ่งที่ต้องแก้)
@@ -11,7 +11,7 @@
 ## 1. สรุปบริการ (1 หน้า)
 
 - **ผู้ให้บริการ:** HASHBX GLOBAL COMPANY LIMITED (เลขประจำตัวผู้เสียภาษี 0205553018658) · 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900
-- **บริการ:** AaiixZ Arena (arena.aaiixz.com) — เว็บแอป/PWA ชุมชนคนเล่นเกม แยกบัญชีจากเกมของ AaiixZ
+- **บริการ:** AaiixZ Chat (arena.aaiixz.com) — เว็บแอป/PWA ชุมชนคนเล่นเกม แยกบัญชีจากเกมของ AaiixZ
   - แชทในเซิร์ฟเวอร์ (กลุ่ม) และห้อง · ข้อความส่วนตัว (DM) และกลุ่ม DM · ส่งรูป/สติกเกอร์
   - โทรเสียง/วิดีโอ: 1:1 ระหว่างผู้ใหญ่เชื่อมตรงระหว่างเครื่อง (P2P) · สายที่มีผู้เยาว์และห้องเสียงกลุ่มผ่านเซิร์ฟเวอร์ Cloudflare เสมอ · **ไม่บันทึกเสียง/ภาพ**
   - หน้าเกมยอดนิยมต่อประเทศ · โพสต์หาทีม (LFG) หมดอายุเองใน 1–72 ชม. · ลิงก์เข้ากลุ่มกิลด์จากเกม Lumivara ในเครือ
@@ -76,12 +76,12 @@
 ## 3. ข้อความร่างฉบับเต็ม (ตามที่แสดงจริงในระบบ)
 
 <!-- GENERATED:START -->
-### 3.1 ข้อความยินยอมผู้ปกครอง (หน้า /consent/parent) — เวอร์ชัน `draft-2026-12-01-arena` (ใช้อยู่)
+### 3.1 ข้อความยินยอมผู้ปกครอง (หน้า /consent/parent) — เวอร์ชัน `draft-2026-12-27-aaiixz-chat` (ใช้อยู่)
 แถบบนหน้า: TH “ร่างข้อความ — ยังไม่ใช่ฉบับจริง รอทนายตรวจ” · EN “Draft text — not final, pending legal review”
 
-**TH — ความยินยอมของผู้ปกครองสำหรับการใช้ AaiixZ Arena**
+**TH — ความยินยอมของผู้ปกครองสำหรับการใช้ AaiixZ Chat**
 
-1. บุตรหรือผู้อยู่ในปกครองของท่าน (อายุ 13–19 ปี) ขอสมัครใช้ AaiixZ Arena ซึ่งเป็นแอปแชทชุมชนผู้เล่นเกม
+1. บุตรหรือผู้อยู่ในปกครองของท่าน (อายุ 13–19 ปี) ขอสมัครใช้ AaiixZ Chat ซึ่งเป็นแอปแชทชุมชนผู้เล่นเกม
 2. หากท่านยินยอม ผู้เยาว์จะใช้แชทในเซิร์ฟเวอร์ ส่งข้อความส่วนตัวกับคนที่อยู่เซิร์ฟเวอร์เดียวกัน และส่งรูปภาพได้ ระบบปิดการรับข้อความจากคนแปลกหน้าไว้เสมอสำหรับผู้ใช้อายุต่ำกว่า 18 ปี
 3. ข้อมูลที่เก็บ: อีเมล วันเกิด โซนประเทศ ชื่อผู้ใช้ ข้อความและรูปที่ส่ง และอีเมลของท่านพร้อมเวลาที่ท่านกดยินยอม
 4. ท่านถอนความยินยอมได้ทุกเมื่อจากลิงก์ในอีเมลยืนยันที่จะส่งให้หลังกดยินยอม บัญชีของผู้เยาว์จะถูกระงับทันที
@@ -89,9 +89,9 @@
 
 ปุ่ม: [ข้าพเจ้าเป็นผู้ปกครองและยินยอม] · [ไม่ยินยอม (ลบบัญชีนี้)]
 
-**EN — Parental consent for AaiixZ Arena**
+**EN — Parental consent for AaiixZ Chat**
 
-1. Your child or ward (aged 13–19) has asked to join AaiixZ Arena, a community chat app for gamers.
+1. Your child or ward (aged 13–19) has asked to join AaiixZ Chat, a community chat app for gamers.
 2. If you consent, they can chat in servers, send private messages to people who share a server with them, and share images. Messages from strangers are always off for users under 18.
 3. Data we keep: email, date of birth, country zone, username, messages and images they send, and your email with the time you gave consent.
 4. You can withdraw consent at any time from the link in the confirmation email we send after you agree. The account will be suspended immediately.
@@ -99,35 +99,35 @@
 
 ปุ่ม: [I am the parent or guardian and I consent] · [I do not consent (delete this account)]
 
-เวอร์ชันเก่าที่เก็บไว้เป็นหลักฐาน (ไม่ได้ใช้แล้ว): `draft-2026-12-01`
+เวอร์ชันเก่าที่เก็บไว้เป็นหลักฐาน (ไม่ได้ใช้แล้ว): `draft-2026-12-01`, `draft-2026-12-01-arena`
 
 ### 3.2 อีเมลถึงผู้ปกครอง (ส่งผ่าน Resend · ข้อความในวงเล็บ <> = ค่าที่ระบบเติม)
 
-**ก. ขอความยินยอม** — หัวเรื่อง: ขอความยินยอมผู้ปกครอง — AaiixZ Arena / Parental consent request
+**ก. ขอความยินยอม** — หัวเรื่อง: ขอความยินยอมผู้ปกครอง — AaiixZ Chat / Parental consent request
 
-> <ชื่อที่แสดงของผู้เยาว์> ขอให้ท่านยินยอมการใช้ AaiixZ Arena (ร่างข้อความยินยอม draft-2026-12-01-arena)
-> <ชื่อที่แสดงของผู้เยาว์> asked for your consent to use AaiixZ Arena.
+> <ชื่อที่แสดงของผู้เยาว์> ขอให้ท่านยินยอมการใช้ AaiixZ Chat (ร่างข้อความยินยอม draft-2026-12-27-aaiixz-chat)
+> <ชื่อที่แสดงของผู้เยาว์> asked for your consent to use AaiixZ Chat.
 > 
 > <ลิงก์ยินยอม ใช้ครั้งเดียว>
 > 
 > หากไม่ได้รับความยินยอมภายใน <วันครบ 14 วัน YYYY-MM-DD> บัญชีจะถูกลบ / The account will be deleted if consent is not given by <วันครบ 14 วัน YYYY-MM-DD>.
 > หากท่านไม่รู้จักผู้ขอ ไม่ต้องทำอะไร / If you don't know this person, ignore this email.
 
-**ข. ยืนยันหลังกดยินยอม** — หัวเรื่อง: ยืนยันความยินยอม — AaiixZ Arena / Consent confirmed
+**ข. ยืนยันหลังกดยินยอม** — หัวเรื่อง: ยืนยันความยินยอม — AaiixZ Chat / Consent confirmed
 
-> ท่านให้ความยินยอมแล้ว (ข้อความเวอร์ชัน draft-2026-12-01-arena) เมื่อ <เวลา ISO 8601 UTC>
-> You gave consent (text version draft-2026-12-01-arena) at <เวลา ISO 8601 UTC>.
+> ท่านให้ความยินยอมแล้ว (ข้อความเวอร์ชัน draft-2026-12-27-aaiixz-chat) เมื่อ <เวลา ISO 8601 UTC>
+> You gave consent (text version draft-2026-12-27-aaiixz-chat) at <เวลา ISO 8601 UTC>.
 > 
 > ถอนความยินยอมได้ทุกเมื่อ (บัญชีจะถูกระงับทันที) / Withdraw at any time (the account is suspended immediately):
 > <ลิงก์ถอนความยินยอม>
 
-### 3.3 /privacy — เวอร์ชัน `draft-2026-12-28-r6`
+### 3.3 /privacy — เวอร์ชัน `draft-2026-12-28-r7`
 แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
 
 **TH — นโยบายความเป็นส่วนตัว (ร่าง)**
 
 *ผู้ควบคุมข้อมูล*
-- HASHBX GLOBAL COMPANY LIMITED (“เรา”) 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900 ให้บริการ AaiixZ Arena (arena.aaiixz.com)
+- HASHBX GLOBAL COMPANY LIMITED (“เรา”) 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900 ให้บริการ AaiixZ Chat (arena.aaiixz.com)
 
 *ข้อมูลที่เก็บ*
 - อีเมล, บัญชีที่ใช้ล็อกอิน (Google), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง
@@ -164,7 +164,7 @@
 **EN — Privacy Policy (draft)**
 
 *Data controller*
-- HASHBX GLOBAL COMPANY LIMITED (“we”), 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900, operates AaiixZ Arena (arena.aaiixz.com).
+- HASHBX GLOBAL COMPANY LIMITED (“we”), 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900, operates AaiixZ Chat (arena.aaiixz.com).
 
 *Data we collect*
 - Email, login provider (Google), country zone, username/display name
@@ -198,7 +198,7 @@
 *Retention*
 - Account/messages: until you delete your account · Traffic data: 90 days (or as the law requires) · Accounts without parental consent within 14 days: deleted
 
-### 3.4 /terms — เวอร์ชัน `draft-2026-12-28-r6`
+### 3.4 /terms — เวอร์ชัน `draft-2026-12-28-r7`
 แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
 
 **TH — ข้อกำหนดการใช้งาน (ร่าง)**
@@ -219,7 +219,7 @@
 - คุณรับผิดชอบเนื้อหาที่ส่ง · ต้องทำตามแนวปฏิบัติชุมชน · เราอาจลบเนื้อหา ระงับ หรือปิดบัญชีที่ละเมิด
 
 *ค่าบริการ*
-- ปัจจุบันไม่มีค่าบริการ ไม่มีการขาย ไม่มีโฆษณา · กิจกรรม/ทัวร์นาเมนต์บน Arena ไม่มีค่าสมัครและไม่มีรางวัลเงิน
+- ปัจจุบันไม่มีค่าบริการ ไม่มีการขาย ไม่มีโฆษณา · กิจกรรม/ทัวร์นาเมนต์บน AaiixZ Chat ไม่มีค่าสมัครและไม่มีรางวัลเงิน
 
 *ข้อจำกัดความรับผิด*
 - บริการให้ตามสภาพที่เป็น (as is) ในช่วงทดสอบ — ร่าง รอทนายกำหนดถ้อยคำ
@@ -242,12 +242,12 @@
 - You are responsible for what you post · Follow the Community Guidelines · We may remove content, suspend or close violating accounts
 
 *Fees*
-- No fees, no sales, no ads at this time · Events/tournaments on Arena have no entry fees and no cash prizes
+- No fees, no sales, no ads at this time · Events/tournaments on AaiixZ Chat have no entry fees and no cash prizes
 
 *Liability*
 - Provided as is during beta — draft, wording pending legal review
 
-### 3.5 /guidelines — เวอร์ชัน `draft-2026-12-28-r6`
+### 3.5 /guidelines — เวอร์ชัน `draft-2026-12-28-r7`
 แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
 
 **TH — แนวปฏิบัติชุมชน (ร่าง)**
@@ -286,7 +286,7 @@
 *Enforcement*
 - Server admins can delete messages, time out or ban · Our team reviews reports and may suspend accounts
 
-### 3.6 บรรทัดยืนยันอายุใต้ปุ่มเข้าสู่ระบบ (หน้า /login · /onboarding · ลิงก์เชิญ) — ไม่มีช่องติ๊ก ไม่ถามวันเกิด (#arena-no-age-step-ก) · บันทึกเวอร์ชัน `draft-2026-12-28-r6` ต่อเอกสาร 3 ฉบับเมื่อสมัครเสร็จ
+### 3.6 บรรทัดยืนยันอายุใต้ปุ่มเข้าสู่ระบบ (หน้า /login · /onboarding · ลิงก์เชิญ) — ไม่มีช่องติ๊ก ไม่ถามวันเกิด (#arena-no-age-step-ก) · บันทึกเวอร์ชัน `draft-2026-12-28-r7` ต่อเอกสาร 3 ฉบับเมื่อสมัครเสร็จ
 - TH: การเข้าใช้ ถือว่าคุณยืนยันว่าอายุ 13 ปีขึ้นไป (ต่ำกว่า 20 ปีได้รับความยินยอมจากผู้ปกครองแล้ว) และยอมรับ{terms}และ{privacy}
 - EN: By continuing, you confirm you are 13 or older (if under 20, with your parent's or guardian's consent) and accept the {terms} and {privacy}.
 - ({terms} / {privacy} = ลิงก์ไปหน้าข้อกำหนด / นโยบายความเป็นส่วนตัว · zh-Hans/ko/lo/vi = แปลโดยเครื่อง รอตรวจ)
@@ -296,8 +296,8 @@
 - EN: ☐ I accept the Terms of Service, Privacy Policy and Community Guidelines (draft)
 - ช่วงเบต้า TH: “ช่วงเบต้าปิด: เปิดเฉพาะโซนไทย และต้องมีโค้ดเชิญ” · EN: “Closed beta: Thailand zone only, invite code required”
 
-### 3.7 ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน `draft-2026-12-28-r6` + เวลา
-- หัวข้อ TH: รอคิวเบต้า AaiixZ Arena · EN: AaiixZ Arena beta waitlist
+### 3.7 ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน `draft-2026-12-28-r7` + เวลา
+- หัวข้อ TH: รอคิวเบต้า AaiixZ Chat · EN: AaiixZ Chat beta waitlist
 - TH: ☐ ยินยอมให้เก็บอีเมลเพื่อแจ้งเมื่อเปิดรับ (ถอนได้ทุกเมื่อ)
 - EN: ☐ I agree you may keep my email to tell me when sign-ups open (withdraw any time)
 - หลังส่ง TH: “ลงชื่อแล้ว เราจะแจ้งทางอีเมลเมื่อเปิดรับ” · EN: “You're on the list. We'll email you when sign-ups open.”
