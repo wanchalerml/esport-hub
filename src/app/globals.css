@@ -1482,6 +1482,9 @@ button.quote { cursor: pointer; }
 .call-mini-btn.on { background: var(--sun); }
 .call-mini-btn.end { background: #dc2626; color: var(--paper); box-shadow: inset 0 0 0 2px var(--paper); }
 .call-ui.call-ui[data-mini] button:focus-visible { outline: 3px solid var(--sun); }
+.call-mini-sound { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 8px; }
+.call-mini-sound:not(:empty) { padding-bottom: 6px; }
+.call-resume { min-height: 48px; }
 .call-mini > .call-ring-note { max-width: none; margin: 4px 0; }
 
 /* จบสาย: การ์ดในห้อง (หมายเหตุ + สรุปข้อมูลที่ใช้) · ตามธีมสว่าง/มืดของห้อง */

@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { currentSubscription, disablePush, enablePush, loadPushStatus, pushEnv, setPushPrefs, type PushEnv, type PushStatus } from "@/lib/push-client";
 import { ringPrefs, setMsgSound } from "@/lib/ring";
+import { isIos } from "@/lib/install";
+import { api } from "@/lib/api";
 
 /**
  * แจ้งเตือน push (#esport-discordlike PR-A · #arena-call-push) — ขอสิทธิ์เฉพาะตอนผู้ใช้กดปุ่มเท่านั้น
@@ -16,10 +18,12 @@ export function PushSettings({ u }: { u: UI }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [blip, setBlip] = useState(true);
+  const [ios, setIos] = useState(false);
 
   useEffect(() => {
     void loadPushStatus().then(setSt, () => setSt(null));
     setBlip(ringPrefs().msg);
+    setIos(isIos(navigator.userAgent, navigator.maxTouchPoints));
     const e = pushEnv();
     setEnv(e);
     if (e === "ok" || e === "denied") void currentSubscription().then(setSub);
@@ -53,6 +57,19 @@ export function PushSettings({ u }: { u: UI }) {
       setBusy(false);
     }
   };
+  /** #ios-call-sound: แจ้งเตือนจริง 1 อันมาที่เครื่องนี้ (route เดิม · จำกัดความถี่ที่ server) */
+  const test = async () => {
+    if (!sub) return;
+    setBusy(true);
+    try {
+      const r = await api<{ sent: boolean }>("/chat/api/push/test", { method: "POST", body: JSON.stringify({ endpoint: sub.endpoint }) });
+      setMsg(r.sent ? u.iosSound.testSent : u.iosSound.testFail);
+    } catch (x) {
+      setMsg(x instanceof Error && x.message === "rate_limited" ? u.iosSound.testWait : u.iosSound.testFail);
+    } finally {
+      setBusy(false);
+    }
+  };
   const pref = (k: "hide_content" | "calls" | "msgs") => async (e: React.ChangeEvent<HTMLInputElement>) => setSt(await setPushPrefs({ [k]: e.target.checked }));
 
   return (
@@ -77,6 +94,18 @@ export function PushSettings({ u }: { u: UI }) {
         ) : (
           <button type="button" className="btn btn-primary" disabled={busy} onClick={enable}>{u.pushEnable}</button>
         )
+      )}
+      {ios && (
+        <div className="stack" data-testid="ios-sound-help">
+          <strong>{u.iosSound.title}</strong>
+          <ol className="help" style={{ margin: 0, paddingInlineStart: "1.4em" }}>
+            <li>{u.iosSound.silent}</li>
+            <li>{u.iosSound.sounds}</li>
+          </ol>
+          {sub && env === "ok" && (
+            <button type="button" className="btn" disabled={busy} data-testid="push-test" onClick={test}>{u.iosSound.test}</button>
+          )}
+        </div>
       )}
       {st && (
         <>

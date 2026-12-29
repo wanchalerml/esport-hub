@@ -1940,7 +1940,8 @@ export class ChatRoom extends DurableObject<Env> {
       if (raw.candidate !== undefined) data.candidate = raw.candidate;
       if (raw.view === "on" || raw.view === "off") data.view = raw.view;
       if (raw.cam === "on" || raw.cam === "off") data.cam = raw.cam;
-      if (!data.sdp && data.candidate === undefined && !data.view && !data.cam) return;
+      if (raw.bg === "on" || raw.bg === "off") data.bg = raw.bg;
+      if (!data.sdp && data.candidate === undefined && !data.view && !data.cam && !data.bg) return;
       // โทรเสียงแล้วเปิดกล้อง/แชร์จอกลางสาย (#esport-call-cam-share): SDP ใหม่มี m=video → อัปเกรดเป็นสายวิดีโอ
       // ถ้ายังไม่ถึงเพดานงบวันนี้ · ถึงแล้ว = ยังปิด m=video เหมือนเดิม (relay/ผู้เยาว์ ยังบังคับ TURN ตามเดิม)
       // (สายผู้ใหญ่ก็ตั้ง video=true เพื่อให้มิเตอร์ข้อมูลนับเพดานบิตเรตของวิดีโอ)
