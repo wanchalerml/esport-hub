@@ -63,6 +63,9 @@ jobs:
         run: |
           { echo '```'; cat "$OUT/build.txt"; echo; cat "$OUT/results.json"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY" || true
           for f in "$OUT"/*.png; do [ -e "$f" ] && sips -s format jpeg -s formatOptions 60 -Z 1100 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done; ls -la "$OUT"
+      - name: ภาพ (base64 ใน log สำหรับแชทที่โหลด artifact ไม่ได้)
+        if: always()
+        run: for f in "$OUT"/*.jpg; do [ -e "$f" ] || continue; echo "IMG-BEGIN $(basename "$f")"; base64 -b 3000 -i "$f"; echo "IMG-END"; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: ios-proof, path: apps/ios/out, retention-days: 14 }
