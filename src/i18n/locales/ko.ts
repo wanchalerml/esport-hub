@@ -584,6 +584,23 @@ export const u: UI = {
     cancel: "취소",
   },
   /** #msg-reply · #msg-react (issue #207) */
+  roomMedia: {
+    title: "사진, 파일, 링크",
+    photo: "사진",
+    file: "파일",
+    link: "링크",
+    nonePhoto: "이 채팅에 사진이 없어요",
+    noneFile: "이 채팅에 파일이 없어요",
+    noneLink: "이 채팅에 링크가 없어요",
+    more: "이전 항목 보기",
+    loading: "불러오는 중…",
+    failed: "불러오지 못했어요. 다시 시도하세요.",
+    retry: "다시 시도",
+    go: "{name}님의 메시지로 이동 · {date}",
+    open: "링크 열기",
+    photoGone: "더 이상 볼 수 없는 사진이에요",
+    fileGone: "파일이 만료되었거나 삭제되었어요",
+  },
   msgPin: {
     pin: "채팅에 고정 (모두에게 표시)",
     unpin: "모두에게서 고정 해제",

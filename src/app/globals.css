@@ -1210,6 +1210,30 @@ button.quote { cursor: pointer; }
 .msg .photo-cell img.att { width: 100%; height: 100%; max-height: none; margin: 0; border-radius: 0; object-fit: cover; }
 .photo-cell.more > button { position: absolute; inset: 0; border: 0; background: rgba(0, 0, 0, .55); color: var(--arena-white, #fff); font: inherit; font-size: 26px; font-weight: 700; cursor: pointer; }
 
+/* #room-media (issue #208): หน้ารวมรูป/ไฟล์/ลิงก์ ทับทั้งห้อง */
+.media-sheet { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; min-height: 0; padding: max(8px, env(safe-area-inset-top)) 12px 0; background: var(--bg); color: var(--fg); outline: none; }
+.media-top { flex: none; display: flex; align-items: center; gap: 8px; }
+.media-top h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.media-tabs { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 8px 0; }
+.media-tabs button { min-height: 44px; padding: 4px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; cursor: pointer; }
+.media-tabs button[aria-selected=true] { color: var(--fg); border-bottom-color: var(--accent); }
+.media-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.media-body > * { max-width: 860px; margin-inline: auto; }
+.media-body h3 { margin: 12px auto 8px; font-size: 15px; color: var(--muted); }
+.media-body > .btn { margin-top: 12px; }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.media-grid button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; background: var(--card); color: var(--muted); font: inherit; font-size: 13px; overflow: hidden; cursor: pointer; }
+.media-grid img { width: 100%; height: 100%; object-fit: cover; }
+.media-grid .blur img { filter: blur(24px); }
+.media-rows { margin: 0; padding: 0; list-style: none; }
+.media-rows li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--line); }
+.media-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 4px; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.media-row > .icon { flex: none; color: var(--accent); }
+.media-row > span { min-width: 0; }
+.media-row .help { display: block; line-height: 1.45; }
+.media-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 16px; }
+.media-rows .ibtn { flex: none; }
+
 /* #msg-pin-star (issue #208): แถบหมุดใต้หัวห้อง · ดาว · หน้ารวม */
 .pin-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
 .pin-bar > .quote { flex: 1; width: auto; margin: 0; }

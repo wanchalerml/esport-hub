@@ -152,6 +152,28 @@ export interface SearchHit {
   file?: string;
 }
 /** next = ค้นข้อความเก่ากว่านี้ต่อได้ (null = หมดห้องแล้ว) */
+/** #room-media: รูป/ไฟล์/ลิงก์ในห้อง — 1 รายการต่อ 1 ข้อความ ใหม่ก่อน */
+export type MediaKind = "photo" | "file" | "link";
+export interface MediaItem {
+  id: string;
+  seq: number;
+  author_id: string;
+  created_at: number;
+  /** kind = photo */
+  photos?: string[];
+  /** kind = file · ไม่มีช่องนี้ = ซ่อนจากผู้เยาว์ (คนแปลกหน้า) */
+  files?: FileMeta[];
+  /** kind = link · ไม่มีช่องนี้ = ซ่อนจากผู้เยาว์ (คนแปลกหน้า) */
+  links?: string[];
+  /** ผู้เยาว์ + คนแปลกหน้า: เบลอรูป */
+  guard?: boolean;
+}
+export interface MediaPage {
+  items: MediaItem[];
+  /** ขอหน้าถัดไปด้วย before = next · null = หมดแล้ว */
+  next: number | null;
+}
+
 export interface SearchPage {
   hits: SearchHit[];
   next: number | null;

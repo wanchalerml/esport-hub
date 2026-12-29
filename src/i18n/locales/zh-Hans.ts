@@ -584,6 +584,23 @@ export const u: UI = {
     cancel: "取消",
   },
   /** #msg-reply · #msg-react (issue #207) */
+  roomMedia: {
+    title: "图片、文件、链接",
+    photo: "图片",
+    file: "文件",
+    link: "链接",
+    nonePhoto: "此聊天还没有图片",
+    noneFile: "此聊天还没有文件",
+    noneLink: "此聊天还没有链接",
+    more: "查看更早的",
+    loading: "正在加载…",
+    failed: "加载失败，请重试",
+    retry: "重试",
+    go: "转到 {name} 的消息 · {date}",
+    open: "打开链接",
+    photoGone: "图片已无法查看",
+    fileGone: "文件已过期或已删除",
+  },
   msgPin: {
     pin: "在聊天中置顶（所有人可见）",
     unpin: "为所有人取消置顶",

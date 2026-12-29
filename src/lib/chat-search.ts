@@ -36,6 +36,9 @@ export function matchRanges(text: string, q: string): [number, number][] {
 }
 
 const URL_RE = /https?:\/\/[^\s<>"']+/gi;
+/** ลิงก์ในข้อความ (แบบเดียวกับที่ฟองทำเป็นลิงก์) ไม่ซ้ำ */
+export const linksIn = (text: string): string[] => [...new Set(text.match(URL_RE) ?? [])];
+
 /** ตัดข้อความยาวให้เห็นคำที่ค้นอยู่กลาง ๆ · ไม่ตัดกลางลิงก์ (หน้าเว็บต้องซ่อนลิงก์ทั้งเส้นให้ผู้เยาว์ได้) และไม่ผ่าอีโมจิ */
 export function snippet(text: string, q: string, before = 40, after = 120): string {
   const at = matchRanges(text, q)[0]?.[0] ?? 0;

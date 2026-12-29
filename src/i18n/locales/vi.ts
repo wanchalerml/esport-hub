@@ -582,6 +582,23 @@ export const u: UI = {
     cancel: "Hủy",
   },
   /** #msg-reply · #msg-react (issue #207) */
+  roomMedia: {
+    title: "Ảnh, tệp, liên kết",
+    photo: "Ảnh",
+    file: "Tệp",
+    link: "Liên kết",
+    nonePhoto: "Phòng này chưa có ảnh",
+    noneFile: "Phòng này chưa có tệp",
+    noneLink: "Phòng này chưa có liên kết",
+    more: "Xem cũ hơn",
+    loading: "Đang tải…",
+    failed: "Không tải được. Hãy thử lại.",
+    retry: "Thử lại",
+    go: "Đến tin nhắn của {name} · {date}",
+    open: "Mở liên kết",
+    photoGone: "Ảnh không còn xem được",
+    fileGone: "Tệp đã hết hạn hoặc bị xóa",
+  },
   msgPin: {
     pin: "Ghim trong phòng (mọi người thấy)",
     unpin: "Bỏ ghim cho mọi người",
