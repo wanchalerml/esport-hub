@@ -1131,6 +1131,7 @@ export const u: UI = {
   translateUserLimit: "오늘 번역 횟수를 모두 사용했어요. 내일 다시 시도하세요",
   translateTooLong: "메시지가 너무 길어 번역할 수 없어요",
   langNames: { th: "태국어", lo: "라오어", ko: "한국어", zh: "중국어", ja: "일본어", en: "영어", ru: "러시아어", ar: "아랍어", vi: "베트남어" },
+  iosSound: { keepOpen: "iPhone에서는 통화 중 이 화면을 켜 두세요. 화면을 끄거나 다른 앱으로 가면 상대방이 내 말을 들을 수 없어요.", peerBg: "{name}님이 다른 앱을 보고 있어 잠시 못 들을 수 있어요", resume: "탭해서 소리 다시 켜기", title: "iPhone이 진동만 울리나요? 두 가지를 확인하세요", silent: "무음 모드 끄기 (옆면 스위치나 버튼, 또는 제어 센터)", sounds: "설정 › 알림 › AaiixZ › 사운드 켜기", test: "테스트 알림 보내기", testSent: "보냈어요. 진동만 울리면 위 두 가지를 확인하세요.", testFail: "보내지 못했어요. 알림을 껐다가 다시 켜 보세요.", testWait: "방금 시도했어요. 잠시 후 다시 눌러 주세요." },
   pushTitle: "이 기기의 알림",
   pushEnable: "알림 켜기",
   pushDisable: "이 기기에서 끄기",

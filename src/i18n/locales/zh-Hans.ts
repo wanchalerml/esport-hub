@@ -1131,6 +1131,7 @@ export const u: UI = {
   translateUserLimit: "你今天的翻译次数已用完，请明天再试",
   translateTooLong: "消息太长，无法翻译",
   langNames: { th: "泰语", lo: "老挝语", ko: "韩语", zh: "中文", ja: "日语", en: "英语", ru: "俄语", ar: "阿拉伯语", vi: "越南语" },
+  iosSound: { keepOpen: "在 iPhone 上通话时请保持此页面打开。锁屏或切换应用后，对方会听不到你。", peerBg: "{name} 切换到了其他应用，可能暂时听不到", resume: "点按恢复声音", title: "iPhone 只振动没有声音？检查 2 项", silent: "关闭静音模式（侧边开关或按钮，或控制中心）", sounds: "设置 › 通知 › AaiixZ › 打开声音", test: "发送测试通知", testSent: "已发送。如果只有振动，请检查上面两项。", testFail: "发送失败。请关闭通知后重新打开。", testWait: "刚刚试过了，请稍等再试。" },
   pushTitle: "此设备上的通知",
   pushEnable: "开启通知",
   pushDisable: "在此设备上关闭",

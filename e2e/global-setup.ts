@@ -394,6 +394,7 @@ export default async function setup() {
   const rcDm = await pair("rc", "Ring Nok", "Maximiliano Fernández"); // จอโทรใน responsive-chat (แยกจาก call-speaker ที่โทรพร้อมกัน)
   const pmDm = await pair("pm", "Photo Nok", "Maximiliano Fernández");
   const psDm = await pair("ps", "Pin Nok", "Maximiliano Fernández"); // #msg-pin-star
+  writeFileSync(`${STATE}/is-room.json`, JSON.stringify(await pair("is", "iPhone Nok", "iPhone Ton"))); // #ios-call-sound
   const rmDm = await pair("rm", "Media Nok", "Maximiliano Fernández"); // #room-media
   // #contact-card: cc1 เป็นเพื่อนกับ cc2 และ cc3 (cc2 กับ cc3 ไม่รู้จักกัน) · ห้อง cc1–cc3 (ส่งการ์ด) และ cc1–cc2 (ส่งต่อการ์ด)
   const cc1 = await signup(b, "e2e_cc1", "CC Sharer");
