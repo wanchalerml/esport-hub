@@ -1094,7 +1094,7 @@ export const u: UI = {
   callSummaryEnabled: "已开启省流量，下次通话生效",
   idleFpsNote: "画面静止，降低帧率省流量",
   callStatusMore: "点按查看详情",
-  callUi: { more: "更多", textSize: "文字大小", smaller: "缩小文字", larger: "放大文字", glyph: "字", s0: "小", s1: "标准", s2: "大", s3: "特大", mutedNote: "麦克风已关闭" },
+  callUi: { minimize: "返回聊天", expand: "返回通话界面", leaveAsk: "离开此聊天会挂断通话。要离开吗？", more: "更多", textSize: "文字大小", smaller: "缩小文字", larger: "放大文字", glyph: "字", s0: "小", s1: "标准", s2: "大", s3: "特大", mutedNote: "麦克风已关闭" },
   dataSaverSetting: "通话省流量",
   dataSaverHelp: "略微降低视频和语音质量以减少流量 · 自动 = 使用移动数据或开启省流量模式时自动开启",
   dataSaverOpts: { auto: "自动", on: "开启", off: "关闭" },

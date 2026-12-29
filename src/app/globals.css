@@ -1410,6 +1410,31 @@ button.quote { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) { .cb-ic { transition: none; } }
 
+/* #call-minimize: ปุ่มย่อมุมซ้ายบน · ย่อแล้ว = แถบใต้หัวห้อง (element เดิมทั้งหมด แค่ซ่อน) + ภาพอีกฝ่ายลอยใต้แถบ */
+.call-min { all: unset; position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); width: 48px; height: 48px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: var(--paper); color: var(--blue); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.call-overlay:not([data-mini]) .call-quality { max-width: calc(100% - 104px); }
+.call-overlay[data-self]:not([data-media], [data-mini]) .call-quality, .call-overlay[data-media]:not([data-mini]) .call-quality { margin-left: 48px; max-width: calc(100% - 160px); }
+.call-overlay:not([data-mini]) .call-shot-label { left: 64px; }
+.call-ui[data-mini] { position: relative; inset: auto; flex: none; z-index: 4; height: auto; padding: 0; overflow: visible; background: var(--blue); color: var(--paper); }
+.call-ui[data-mini] > :is(.call-main, .call-bottom, .call-shot, .call-flip) { display: none; }
+.call-ui[data-mini] > .call-local { opacity: 0; pointer-events: none; z-index: -1; right: 0; top: 0; } /* ไม่ display:none: ตัววัดภาพนิ่งยังอ่านกล้องตัวเองได้ */
+.call-ui[data-mini] > .call-remote { inset: calc(100% + 8px) 8px auto auto; border-radius: 16px; border: 2px solid var(--paper); box-shadow: 0 4px 16px rgba(20, 33, 61, .35); cursor: grab; touch-action: none; }
+.call-mini { padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }
+.call-mini-row { display: flex; align-items: center; gap: 8px; }
+.call-mini-open { all: unset; flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding-left: 6px; border-radius: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.call-mini-open > .icon { flex: none; }
+.call-mini-tx { min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
+.call-mini-tx > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.call-mini-tx b { font-size: 15px; font-weight: 600; }
+.call-mini-st { font-size: 13px; }
+.call-mini-st .call-timer { font-size: inherit; font-weight: 500; }
+.call-mini-btn { all: unset; flex: none; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--paper); color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.call-mini-btn.on { background: var(--sun); }
+.call-mini-btn.end { background: #dc2626; color: var(--paper); box-shadow: inset 0 0 0 2px var(--paper); }
+.call-ui.call-ui[data-mini] button:focus-visible { outline: 3px solid var(--sun); }
+.call-mini > .call-ring-note { max-width: none; margin: 4px 0; }
+
 /* จบสาย: การ์ดในห้อง (หมายเหตุ + สรุปข้อมูลที่ใช้) · ตามธีมสว่าง/มืดของห้อง */
 .call-ended { --t: 16px; margin: 8px 12px; padding: 12px 14px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); color: var(--fg); font-size: max(13px, calc(var(--t) * .875)); display: flex; flex-direction: column; gap: 8px; }
 .call-ended p { margin: 0; color: inherit; font-size: inherit; }

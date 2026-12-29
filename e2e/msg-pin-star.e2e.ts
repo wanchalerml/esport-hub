@@ -93,6 +93,11 @@ const act = async (p: Page, text: string, item: "sheet-pin" | "sheet-star") => {
   await p.getByTestId(item).tap();
   await expect(p.getByTestId(item)).toHaveCount(0);
 };
+/** ปิดแผ่นหมุดด้วยปุ่มปิด (มือถือไม่มี Esc) แล้วรอให้หายก่อนไปต่อ */
+async function closePins(p: Page) {
+  await p.getByTestId("pins-sheet").locator(".sheet-actions .btn").tap();
+  await expect(p.getByTestId("pins-sheet")).toHaveCount(0);
+}
 /** เลิกปักทั้งหมด (เทสต์ถัดไปเริ่มสะอาด) */
 async function clearPins(p: Page) {
   await p.waitForTimeout(500);
@@ -102,8 +107,7 @@ async function clearPins(p: Page) {
     await p.getByTestId("pin-remove").first().tap();
     if (n > 1) {
       await expect(p.getByTestId("pins-sheet").locator("li")).toHaveCount(n - 1);
-      await p.keyboard.press("Escape");
-      await expect(p.getByTestId("pins-sheet")).toHaveCount(0);
+      await closePins(p);
     } else await expect(p.getByTestId("pin-bar")).toHaveCount(0);
   }
 }
@@ -114,6 +118,8 @@ test("ปักหมุด: อีกฝั่งเห็นสด · แต�
   for (let i = 1; i <= 4; i++) await post(a.page, { content: `นัด${i} ${w}` });
   for (let i = 0; i < 6; i++) await post(b.page, { content: `คั่น ${i}\n\n\n\n\n${w}` });
   await expect(msg(a.page, `นัด4 ${w}`)).toHaveCount(1);
+  await expect(msg(b.page, `นัด4 ${w}`)).toHaveCount(1); // อีกฝั่งเชื่อมต่อแล้ว = รู้รายการหมุดแล้ว
+  await clearPins(b.page); // รอบซ้ำ: ไม่มีหมุดที่รอบก่อนทิ้งไว้
   await act(a.page, `นัด1 ${w}`, "sheet-pin");
   const bar = b.page.getByTestId("pin-bar");
   await expect(bar).toContainText(`นัด1 ${w}`);
@@ -134,7 +140,7 @@ test("ปักหมุด: อีกฝั่งเห็นสด · แต�
   await b.page.getByTestId("pin-more").tap();
   await b.page.getByTestId("pin-remove").first().tap();
   await expect(a.page.getByTestId("pin-bar")).toContainText(`นัด2 ${w}`);
-  await b.page.keyboard.press("Escape");
+  await closePins(b.page);
   await sheet(a.page, msg(a.page, `นัด2 ${w}`));
   a.page.once("dialog", (d) => void d.accept());
   await a.page.locator(".sheet-item.danger").tap();
@@ -227,7 +233,7 @@ for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
       await p.getByTestId("pin-more").tap();
       await fits(p.getByTestId("pins-sheet"), "แผ่นหมุด");
       await p.screenshot({ path: `${SHOTS}/pins-${tag}.png` });
-      await p.keyboard.press("Escape");
+      await closePins(p);
       await sheet(p, msg(p, long));
       await p.screenshot({ path: `${SHOTS}/menu-${tag}.png` });
       await p.goto(`${BASE}/starred`);

@@ -1,5 +1,12 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #call-minimize ย่อจอโทร 1:1 (issue #222 · 29 ธ.ค. 2569)
+- ปุ่มลูกศรลงมุมซ้ายบน / ปุ่มย้อนกลับ = ย่อ → แถบสายใต้หัวห้อง (ชื่อ เวลา ไมค์ วางสาย) อ่าน/พิมพ์แชทได้ · แตะแถบ = เต็มจอ · วิดีโอ = `<video>` ตัวเดิมลอยใต้แถบ ลากได้ ไม่บังช่องพิมพ์ (`src/lib/use-call-mini.ts`)
+- `DirectCall` state `mini` เปลี่ยนแค่ CSS `[data-mini]` · **ห้าม** render แยก/ถอด element ตอนย่อ (เสียง/ภาพจะหยุด) · ไม่แตะสัญญาณโทร/relay/native-call
+- `__arenaBack()`: จอเต็ม = "handled" (ย่อ) ผ่าน `pushLayer` · ย่อแล้ว = "background" · ย้อนกลับเบราว์เซอร์ตอนย่อ = ข้อความเดิม ไม่วาง
+- ตอนย่อ แตะลิงก์ที่ออกจากห้อง = ถามก่อน (`useLeaveAsk`) เพราะออกจากหน้า = วางสาย · ลิงก์ที่เปิดในหน้าเดิมใส่ `data-stay`
+- test: `e2e/call-ui.e2e.ts` (ท้ายไฟล์) · `call-bg-keep` · `call-native-state` · `call-speaker` · `photo-viewer-call`
+
 ## สถานะ (1 ธ.ค. 2569 · #esport-cf)
 ย้ายจาก Supabase/Netlify (PR #1) → **Cloudflare ทั้งหมด** ตามที่ Kelvin ยืนยัน · PR ใหม่ต่อจาก PR #1
 

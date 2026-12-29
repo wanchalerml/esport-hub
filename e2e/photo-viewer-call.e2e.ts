@@ -103,6 +103,8 @@ test("ดูรูปในห้องอื่น → สายเข้า: �
   expect(decodeURIComponent(new URL(callee.page.url()).pathname)).toBe(`/chat/c/${pcDm}`);
   await expect(callee.page.locator(".call-overlay")).toBeVisible();
   await expect(callee.page.getByTestId("photo-viewer")).toHaveCount(0);
+  expect(await arenaBack(callee.page)).toBe("handled"); // จอโทรเต็ม = ย่อจอ (#call-minimize)
+  await expect(callee.page.getByTestId("call-mini")).toBeVisible();
   expect(await arenaBack(callee.page)).toBe("background");
   await expect(callee.page.locator(".call-overlay")).toBeVisible();
   await caller.page.locator(".call-btn.end").click();
