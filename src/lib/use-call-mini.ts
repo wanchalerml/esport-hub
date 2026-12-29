@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type PointerEvent, type RefObject } from "
 
 const GAP = 8;
 const FULL_H = 128;
+/** นิ้วแตะจริงขยับได้ถึงราว 15px แล้วเบราว์เซอร์ยังนับเป็นการแตะ — ต่ำกว่านี้ห้ามถือว่าลาก ไม่งั้นแตะแล้วไม่ขยาย (#call-expand-btn) */
+const DRAG_MIN = 15;
 /** เหลือที่น้อยกว่านี้ (แป้นพิมพ์เปิดบนจอเล็ก) = ซ่อนภาพไว้ก่อน ไม่บังช่องพิมพ์ (ภาพ/เสียงไม่หยุด · แถบสายยังอยู่) */
 const MIN_H = 56;
 
@@ -56,7 +58,7 @@ export function useMiniVideo(bar: RefObject<HTMLDivElement | null>, on: boolean,
         if (!d || !box) return;
         const dx = e.clientX - d.px;
         const dy = e.clientY - d.py;
-        if (!d.moved && Math.hypot(dx, dy) < 6) return;
+        if (!d.moved && Math.hypot(dx, dy) < DRAG_MIN) return;
         d.moved = dragged.current = true;
         setAt({ x: Math.min(box.maxX, Math.max(0, d.x - dx)), y: Math.min(box.maxY, Math.max(0, d.y + dy)) });
       },

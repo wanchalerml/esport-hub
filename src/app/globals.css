@@ -1466,8 +1466,10 @@ button.quote { cursor: pointer; }
 .call-ui[data-mini] > .call-local { opacity: 0; pointer-events: none; z-index: -1; right: 0; top: 0; } /* ไม่ display:none: ตัววัดภาพนิ่งยังอ่านกล้องตัวเองได้ */
 .call-ui[data-mini] > .call-remote { inset: calc(100% + 8px) 8px auto auto; border-radius: 16px; border: 2px solid var(--paper); box-shadow: 0 4px 16px rgba(20, 33, 61, .35); cursor: grab; touch-action: none; }
 .call-mini { padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }
-.call-mini-row { display: flex; align-items: center; gap: 8px; }
-.call-mini-open { all: unset; flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding-left: 6px; border-radius: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.call-mini { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.call-mini-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; } /* ตัวอักษรใหญ่ = ปุ่มลงบรรทัดใหม่ ชื่อ/เวลาไม่ถูกบีบ */
+.call-mini-btns { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.call-mini-open { flex: 1 1 7.5em; font-size: 15px; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding-left: 6px; border-radius: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .call-mini-open > .icon { flex: none; }
 .call-mini-tx { min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
 .call-mini-tx > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1475,6 +1477,8 @@ button.quote { cursor: pointer; }
 .call-mini-st { font-size: 13px; }
 .call-mini-st .call-timer { font-size: inherit; font-weight: 500; }
 .call-mini-btn { all: unset; flex: none; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--paper); color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.call-mini-btn.grow { box-sizing: border-box; width: auto; min-width: 56px; height: auto; min-height: 48px; padding: 3px 8px; border-radius: 14px; flex-direction: column; font-size: 13px; font-weight: 600; line-height: 1.35; white-space: nowrap; }
+.call-remote.call-remote-wait { display: flex; align-items: center; justify-content: center; background: linear-gradient(160deg, var(--blue), var(--ink)); }
 .call-mini-btn.on { background: var(--sun); }
 .call-mini-btn.end { background: #dc2626; color: var(--paper); box-shadow: inset 0 0 0 2px var(--paper); }
 .call-ui.call-ui[data-mini] button:focus-visible { outline: 3px solid var(--sun); }
