@@ -201,7 +201,7 @@ export const u: UI = {
   viewerTitle: "共享的屏幕",
   viewerClose: "关闭",
   viewerZoomHint: "缩放：双指或双击",
-  photoView: { title: "图片", close: "关闭图片", hint: "缩放：双指或双击 · 下滑关闭", open: "全屏查看图片" },
+  photoView: { title: "图片", close: "关闭图片", hint: "缩放：双指或双击 · 下滑关闭", hintNav: "左右滑动看其他图片 · 下滑关闭 · 双指缩放", open: "全屏查看图片", prev: "上一张", next: "下一张", pos: "{i}/{n}" },
   shareAfterConnect: "对方接听后即可共享屏幕",
   camFailed: "无法打开摄像头——请在浏览器设置中检查摄像头权限",
   speaker: "扬声器",
