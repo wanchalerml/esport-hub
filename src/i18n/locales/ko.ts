@@ -1283,6 +1283,8 @@ export const u: UI = {
   /** #timeline (issue #213) */
   timeline: {
     title: "타임라인",
+    entry: "친구 게시물 보고 파티에 초대하기",
+    emptyHint: "오늘 한 일을 짧게 쓰거나 친구를 파티에 초대해 보세요. 내가 고른 사람만 볼 수 있어요.",
     compose: "게시물 작성",
     tabFriends: "친구",
     tabMine: "내 게시물",

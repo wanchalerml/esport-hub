@@ -1494,6 +1494,20 @@ button.quote { cursor: pointer; }
 .call-saver { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card-2); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
 .call-summary-x { all: unset; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; margin-left: auto; }
 
+/* ───── #timeline-open (issue #239): ทางเข้าไทม์ไลน์ — การ์ดในหน้าเพื่อน + แถบเตี้ยในรายการแชท ───── */
+.tl-entry { display: flex; align-items: center; min-width: 0; text-decoration: none; transition: transform .18s ease; }
+.tl-entry:active { transform: scale(.98); }
+.tl-entry svg { flex: none; }
+.tl-entry .grow { flex: 1; min-width: 0; }
+.tl-entry strong, .tl-entry .grow span { display: block; }
+.tl-entry-card { gap: 14px; margin-bottom: 14px; padding: 14px 14px 14px 16px; border-radius: 20px; background: var(--brand-grad); color: var(--brand-grad-fg); box-shadow: 0 6px 18px rgba(20, 33, 61, .14); }
+.tl-entry-card strong { font-size: 19px; line-height: 1.4; }
+.tl-entry-card .grow span { font-size: 15px; line-height: 1.45; }
+.tl-entry-strip { gap: 10px; min-height: 52px; margin-bottom: 4px; padding: 5px 10px; border-radius: 16px; background: color-mix(in srgb, var(--arena-cyan, #22D3EE) 18%, var(--card)); color: var(--fg); }
+.tl-entry-strip strong { font-size: 16px; line-height: 1.3; }
+.tl-entry-strip .grow span { font-size: 13px; line-height: 1.35; color: var(--ink2); }
+@media (prefers-reduced-motion: reduce) { .tl-entry { transition: none; } .tl-entry:active { transform: none; } }
+
 /* ───── #timeline (issue #213): ฟีดเพื่อน + สร้างโพสต์ (.tl) ───── */
 .tl { display: flex; flex-direction: column; gap: 14px; max-width: 560px; margin: 0 auto; padding-bottom: 16px; }
 .tl-top { display: flex; align-items: center; gap: 10px; }
@@ -1514,7 +1528,8 @@ button.quote { cursor: pointer; }
 .tl-menu form { flex-basis: 100%; }
 .tl-body { margin: 12px 2px 0; font-size: 17px; white-space: pre-wrap; }
 .tl-body.big { margin: 12px 0 0; padding: 24px 18px; border-radius: 22px; background: #FFC629; color: #14213D; font-size: 22px; font-weight: 600; text-align: center; }
-.tl-empty { text-align: center; display: grid; gap: 10px; }
+.tl-empty { text-align: center; display: grid; gap: 10px; justify-items: center; }
+.tl-empty p { margin: 0; }
 .tl-state { text-align: center; margin: 0; }
 .tl-card textarea { width: 100%; margin-top: 8px; resize: vertical; border: 1px solid var(--line); border-radius: 18px; background: var(--card-2); color: var(--fg); padding: 12px 14px; font: inherit; font-size: 17px; }
 .tl-card > label, .tl-card legend { font-size: 16px; font-weight: 600; }
