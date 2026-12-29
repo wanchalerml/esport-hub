@@ -94,7 +94,7 @@ async function openApp(browser: Browser, w: number, h: number, standalone = fals
       window.addEventListener(t, (e) => L.push(`${at()} ${t} จบ prevented=${e.defaultPrevented}`));
     }
     const f = window.fetch;
-    window.fetch = (...a) => { const n = String((a[0] as Request)?.url ?? a[0]).slice(-70); L.push(`${at()} fetch ${n}`); const p = f(...a); p.then((r) => L.push(`${at()} fetched ${r.status} ${n}`), (e) => L.push(`${at()} fetch-fail ${e} ${n}`)); return p; };
+    window.fetch = (...a) => { const n = String((a[0] as unknown as { url?: string }).url ?? a[0]).slice(-70); L.push(`${at()} fetch ${n}`); const p = f(...a); p.then((r) => L.push(`${at()} fetched ${r.status} ${n}`), (e) => L.push(`${at()} fetch-fail ${e} ${n}`)); return p; };
     const b = history.back.bind(history);
     history.back = () => { L.push(`${at()} history.back len=${history.length}`); b(); };
     const R = history.replaceState.bind(history), P = history.pushState.bind(history);
