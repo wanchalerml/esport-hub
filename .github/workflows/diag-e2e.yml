@@ -12,13 +12,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { n: 1, br: firefox, args: "same-origin -g '(1024|1280|1920).*กดแชทจาก shell' --repeat-each 25 --workers 4", load: 1 }
-          - { n: 2, br: webkit, args: "call-stay --repeat-each 6 --workers 1", load: 4 }
-          - { n: 3, br: webkit, args: "call-stay --repeat-each 6 --workers 1", load: 4 }
-          - { n: 4, br: webkit, args: "call-stay --repeat-each 6 --workers 1", load: 4 }
-          - { n: 5, br: webkit, args: "call-stay --repeat-each 6 --workers 1", load: 4 }
-          - { n: 6, br: webkit, args: "call-stay --repeat-each 6 --workers 1", load: 4 }
-          - { n: 7, br: webkit, args: "call-stay --repeat-each 6 --workers 1", load: 4 }
+          - { n: 1, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
+          - { n: 2, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
+          - { n: 3, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
+          - { n: 4, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
+          - { n: 5, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
+          - { n: 6, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
+          - { n: 7, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
+          - { n: 8, br: webkit, args: "call-stay -g 'ย้อนกลับ' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

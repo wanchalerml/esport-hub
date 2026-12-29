@@ -37,10 +37,18 @@ function spy(lan: string) {
   window.WebSocket = class extends WS {
     constructor(u: string | URL, p?: string | string[]) {
       super(u, p);
-      if (String(u).includes("/api/rt/")) w.__rt.push(this);
+      if (String(u).includes("/api/rt/")) {
+        w.__rt.push(this);
+        const n = w.__rt.length, L = ((window as unknown as { __L: string[] }).__L ??= []);
+        const room = decodeURIComponent(String(u)).split("/rt/")[1].slice(0, 12);
+        for (const k of ["open", "close"]) this.addEventListener(k, () => L.push(`${Math.round(performance.now())} ws${n} ${k} ${room}`));
+        this.addEventListener("message", (e) => String(e.data).includes('"call"') && L.push(`${Math.round(performance.now())} ws${n} < ${String(e.data).slice(0, 230)}`));
+        L.push(`${Math.round(performance.now())} ws${n} new ${room}`);
+      }
     }
     send(d: string) {
       if (this.url.includes("/api/rt/")) w.__sent.push(String(d));
+      if (String(d).includes('"call"')) ((window as unknown as { __L: string[] }).__L ??= []).push(`${Math.round(performance.now())} ws${w.__rt.indexOf(this) + 1} > ${String(d).slice(0, 230)}`);
       super.send(d);
     }
   } as typeof WebSocket;
@@ -106,6 +114,8 @@ function spy(lan: string) {
     constructor(c?: RTCConfiguration) {
       super(c);
       w.__pcs.push(this);
+      const n = w.__pcs.length, L = ((window as unknown as { __L: string[] }).__L ??= []);
+      for (const k of ["connectionstatechange", "iceconnectionstatechange", "signalingstatechange", "icegatheringstatechange"]) this.addEventListener(k, () => L.push(`${Math.round(performance.now())} pc${n} ${this.connectionState}/${this.iceConnectionState}/${this.signalingState}/${this.iceGatheringState}`));
     }
     // แทนการค้นชื่อ mDNS ของเครือข่ายจริงเท่านั้น — ICE/DTLS/เสียงยังเป็นของจริง
     addIceCandidate(c?: RTCIceCandidateInit | RTCIceCandidate | null) {
@@ -325,7 +335,22 @@ test("สายที่สองเข้าตอนอยู่ห้อง�
   await c.locator(".app-top button.ibtn-accent").first().click();
   await a.locator(".ring-screen .call-btn.ok").click({ timeout: 10_000 });
   await expect(b.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
-  for (const p of [a, c]) await expect(p.getByTestId("call-timer")).toBeVisible({ timeout: 20_000 });
+  try {
+    for (const p of [a, c]) await expect(p.getByTestId("call-timer")).toBeVisible({ timeout: 20_000 });
+  } catch (e) {
+    for (const [n, p] of [["a", a], ["c", c]] as const) {
+      const L = await p.evaluate(async () => {
+        const w = window as unknown as W & { __L: string[] };
+        const out = [...w.__L, `url ${location.href} vis ${document.visibilityState} mics ${w.__mics.map((t) => t.readyState)} now ${Math.round(performance.now())}`, `txt ${document.querySelector(".call-overlay")?.textContent?.slice(0, 200)}`];
+        const p = w.__pcs.at(-1);
+        out.push(`pc ${p?.connectionState}/${p?.iceConnectionState}/${p?.signalingState}`);
+        p && (await p.getStats()).forEach((x) => /candidate|transport/.test(x.type) && out.push(`stat ${JSON.stringify(x).slice(0, 330)}`));
+        return out;
+      });
+      for (const x of L.slice(-90)) console.log("DIAG", n, x);
+    }
+    throw e;
+  }
   expect(await st(a)).toMatchObject({ pcs: 2, live: 1 });
   await a.locator(".call-btn.end").click();
   await expect(c.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
