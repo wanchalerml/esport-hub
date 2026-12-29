@@ -13,7 +13,7 @@ import { CallMore } from "@/components/CallMore";
 import { CallScene } from "@/components/CallScene";
 import { callDur } from "@/lib/call-dur";
 import { useCallText } from "@/lib/call-text-size";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { startRingback, startRinging, stopRinging } from "@/lib/ring";
 import { Avatar } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
@@ -180,7 +180,8 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   const minimizeRef = useRef(minimize);
   minimizeRef.current = minimize;
   // ปุ่มย้อนกลับของแอป Android (__arenaBack): จอโทรเต็ม = ย่อจอ ("handled") · ย่อแล้ว = "background" เหมือนเดิม
-  useEffect(() => (full ? pushLayer(() => (minimizeRef.current(), true)) : undefined), [full]);
+  // layout effect: แถบย่อขึ้นจอพร้อมกับถอนชั้นนี้ (effect ธรรมดามาช้ากว่า → กดย้อนกลับ 2 ครั้งติดกัน ครั้งที่สองหาย)
+  useLayoutEffect(() => (full ? pushLayer(() => (minimizeRef.current(), true)) : undefined), [full]);
   useLeaveAsk(phase !== "idle", u.callUi.leaveAsk);
   useCallBackGuard(phase !== "idle", () => {
     if (full) return minimize(); // ย้อนกลับของเบราว์เซอร์ตอนจอเต็ม = ย่อจอ
