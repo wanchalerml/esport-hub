@@ -1,0 +1,30 @@
+name: Diag e2e
+on:
+  push:
+    branches: ["claude/gallant-davinci-9b6o6n"]
+permissions: { contents: read }
+concurrency: { group: diag-e2e, cancel-in-progress: true }
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { br: webkit, args: "e2e/call-stay.e2e.ts:169 --repeat-each 10 --workers 1", load: 4 }
+          - { br: firefox, args: "e2e/same-origin.e2e.ts:94 --repeat-each 5 --workers 4", load: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium ${{ matrix.br }}
+      - run: pnpm build:cf
+      - run: |
+          (sleep 240; for i in $(seq ${{ matrix.load }}); do timeout 900 sh -c 'while :; do :; done' & done; wait) &
+          npx playwright test ${{ matrix.args }} --project ${{ matrix.br }} --retries 0 --max-failures 6
+        env: { CI: "1" }
+      - if: always()
+        run: find test-results -name error-context.md | head -4 | while read -r f; do echo "== $f"; head -c 9000 "$f"; done

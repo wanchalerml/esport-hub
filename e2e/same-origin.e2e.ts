@@ -33,18 +33,22 @@ async function loadRealNav(): Promise<string | null> {
   return realNav ?? null;
 }
 
+const log: string[] = [];
 async function openApp(browser: Browser, w: number, h: number, standalone = false, real = false) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: w, height: h } });
   // ล็อกอินเดิม (คุกกี้ host-only ของ localhost) → ย้ายมาเป็นของ app.aaiixz.com (จำลองว่าล็อกอินผ่าน SSO บน origin นี้แล้ว)
   const st = JSON.parse(readFileSync(`${STATE}/nok.json`, "utf8")) as { cookies: { name: string; value: string }[] };
   await ctx.addCookies([...st.cookies.filter((c) => c.name !== "lang").map((c) => ({ name: c.name, value: c.value, url: `${APP}/`, secure: true })), { name: "lang", value: "th", url: `${APP}/` }]);
   const stray: string[] = [];
+  log.length = 0;
   await ctx.route(`${APP}/**`, async (r) => {
     const u = new URL(r.request().url());
     if (u.pathname === "/_shell/nav.js") return real ? r.fulfill({ contentType: "text/javascript", body: realNav ?? "" }) : r.fulfill({ status: 404, body: "" }); // ไม่ใช้ของจริง = stub ของแชท
     if (u.pathname === "/_shell/tokens.css") return r.fulfill({ contentType: "text/css", body: ":root{--arena-white:#FFFFFF}" }); // #tokens-css: สีกลางของ shell (ไฟล์ของ shell โดยตั้งใจ · แบบเดียวกับ nav-early.css)
     if (u.pathname === "/_shell/nav-early.css") return r.fulfill({ contentType: "text/css", body: ":root{--arena-top-h:56px}" }); // #nav-early-css สัญญา §3d (ไฟล์ของ shell โดยตั้งใจ)
     if (u.pathname === "/chat" || u.pathname.startsWith("/chat/")) {
+      const T0 = Date.now();
+      log.push(`${T0 % 1e6} > ${r.request().method()} ${r.request().resourceType()} ${u.pathname.slice(0, 60)}${u.search.slice(0, 20)}`);
       // Worker route app.aaiixz.com/chat* → Worker เดียวกัน (ในเครื่อง = localhost) · Host เดิม = Worker เห็น https://app.aaiixz.com/chat/...
       const headers: Record<string, string> = { ...(await r.request().allHeaders()), host: "app.aaiixz.com" };
       // คุกกี้: WebKit ไม่ใส่ Cookie ในคำขอที่ถูกดัก (ทั้ง headers()/allHeaders()) → ประกอบจากคุกกี้ของ context ตาม URL เอง (ทุกเบราว์เซอร์)
@@ -65,7 +69,9 @@ async function openApp(browser: Browser, w: number, h: number, standalone = fals
           delete rest["content-security-policy"];
           return await r.fulfill({ status: 200, headers: { ...rest, "content-type": "text/html" }, body: `<!doctype html><script>location.replace(${JSON.stringify(location)})</script>` });
         }
-        return await r.fulfill({ response: res, headers: out });
+        const ok = await r.fulfill({ response: res, headers: out });
+        log.push(`${Date.now() % 1e6} < ${res.status()} ${Date.now() - T0}ms ${u.pathname.slice(0, 60)}`);
+        return ok;
       } catch {
         return; // context ปิดระหว่างคำขอค้าง (เทสจบแล้ว) — ไม่ใช่ความผิดของแอป
       }
@@ -106,8 +112,23 @@ for (const [w, h] of VIEWS) {
     await page.goto(`${APP}/chat/c/${encodeURIComponent(data().dm)}`);
     await expect(page.locator(".composer textarea")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`^${APP}/chat/c/`));
+    const errs: string[] = [];
+    page.on("console", (m) => errs.push(m.text().slice(0, 200)));
+    page.on("pageerror", (m) => errs.push(String(m).slice(0, 200)));
+    const ev = () => page.evaluate(() => { const b = document.querySelector(".chat .app-top .back"); return { rs: document.readyState, len: history.length, st: JSON.stringify(history.state)?.slice(0, 300), hyd: b ? Object.keys(b).some((k) => k.startsWith("__reactProps")) : null, backs: document.querySelectorAll(".back").length, href: location.pathname }; });
+    const before = await ev();
+    log.push(`${Date.now() % 1e6} CLICK`);
     await page.locator(".chat .app-top .back").first().click();
-    await expect(page).toHaveURL(`${APP}/chat/home`);
+    log.push(`${Date.now() % 1e6} CLICKED`);
+    try {
+      await expect(page).toHaveURL(`${APP}/chat/home`);
+    } catch (e) {
+      const at5 = await ev();
+      const t = Date.now();
+      const late = await page.waitForURL(`${APP}/chat/home`, { timeout: 20_000 }).then(() => `มาช้า ${Date.now() - t}ms`, () => "ไม่มา");
+      console.log("DIAG", w, h, JSON.stringify({ before, at5, late, errs, log: log.slice(-45) }, null, 1));
+      throw e;
+    }
     expect(stray, "คำขอไปรากของ shell").toEqual([]);
     expect(foreign.filter((u) => !u.startsWith("https://lh3.googleusercontent.com")), "คำขอหลุดออกนอก app.aaiixz.com").toEqual([]);
     await ctx.unrouteAll({ behavior: "ignoreErrors" });

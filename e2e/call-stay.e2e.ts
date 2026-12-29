@@ -134,7 +134,24 @@ async function talk(o: Parameters<typeof open>[2] = {}, video = false) {
   if (video) await a.getByTestId("hdr-video").click();
   else await a.locator(".app-top button.ibtn-accent").first().click();
   await b.getByRole("button", { name: "รับสาย" }).click({ timeout: 15_000 });
-  for (const p of [a, b]) await expect(p.getByTestId("call-timer")).toBeVisible({ timeout: 20_000 });
+  try {
+    for (const p of [a, b]) await expect(p.getByTestId("call-timer")).toBeVisible({ timeout: 20_000 });
+  } catch (e) {
+    for (const [n, p] of [["a", a], ["b", b]] as const)
+      console.log("DIAG", n, JSON.stringify(await p.evaluate(async () => {
+        const w = window as unknown as W;
+        const lim = (q: Promise<unknown>) => Promise.race([q.then((x) => JSON.stringify(x), (x) => String(x)), new Promise((r) => setTimeout(() => r("HANG"), 3000))]);
+        return {
+          real: w.__real, rt: w.__rt.map((x) => x.readyState), mics: w.__mics.map((t) => t.readyState),
+          sent: w.__sent.filter((x) => x.includes('"call"')).map((x) => x.slice(0, 160)),
+          pcs: w.__pcs.map((x) => [x.connectionState, x.iceConnectionState, x.signalingState, !!x.localDescription, !!x.remoteDescription]),
+          devs: await lim(navigator.mediaDevices.enumerateDevices ? navigator.mediaDevices.enumerateDevices() : Promise.resolve("none")),
+          session: String((navigator as unknown as { audioSession?: { type: string } }).audioSession?.type),
+          call: document.querySelector(".call, [data-testid=call-ended], [class*=call-]")?.textContent?.slice(0, 200), vis: document.visibilityState,
+        };
+      })));
+    throw e;
+  }
   return { a, b };
 }
 const secs = async (p: Page, id = "call-mini-timer") => {
