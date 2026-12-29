@@ -1133,6 +1133,7 @@ export const u: UI = {
   translateUserLimit: "You've reached today's translation limit — try again tomorrow",
   translateTooLong: "This message is too long to translate",
   langNames: { th: "Thai", lo: "Lao", ko: "Korean", zh: "Chinese", ja: "Japanese", en: "English", ru: "Russian", ar: "Arabic", vi: "Vietnamese" },
+  iosSound: { keepOpen: "On iPhone, keep this page open while you talk. If you lock the screen or switch apps, the other person can't hear you.", peerBg: "{name} switched to another app and may not hear you for now", resume: "Tap to turn sound back on", title: "iPhone vibrates but makes no sound? Check 2 things", silent: "Turn off Silent Mode (the switch or button on the side, or Control Center)", sounds: "Settings › Notifications › AaiixZ › turn on Sounds", test: "Send a test notification", testSent: "Sent. If it only vibrates, check the two things above.", testFail: "Couldn't send. Try turning notifications off and on again.", testWait: "You just tried this. Wait a moment, then try again." },
   pushTitle: "Notifications on this device",
   pushEnable: "Turn on notifications",
   pushDisable: "Turn off on this device",

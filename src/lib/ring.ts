@@ -39,22 +39,77 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
-/** เรียกครั้งเดียวตอนเริ่มแอป: แตะครั้งแรก = ปลดล็อกเสียง */
-export function unlockAudio() {
-  if (typeof window === "undefined") return;
-  const go = () => {
-    const a = audio();
-    void a?.resume().catch(() => {});
-    window.removeEventListener("pointerdown", go);
-    window.removeEventListener("keydown", go);
-  };
-  window.addEventListener("pointerdown", go, { once: false, passive: true });
-  window.addEventListener("keydown", go);
+/** context ตัวนี้เคยดังได้แล้ว · ปลุกไม่ขึ้น = ใช้ต่อไม่ได้ การแตะครั้งถัดไปสร้างใหม่ */
+let ranOnce = false;
+let stuck = false;
+let waking: Promise<AudioContext | null> | null = null;
+let turn = 0;
+const WAKE_MS = 800;
+/** iOS: resume() ของ context ที่ถูกพัก ("interrupted") อาจค้างไม่ตอบ → จำกัดเวลา */
+async function resumed(a: AudioContext): Promise<boolean> {
+  await Promise.race([a.resume().catch(() => {}), new Promise((r) => setTimeout(r, WAKE_MS))]);
+  return a.state === "running";
+}
+function renew(): AudioContext | null {
+  const old = ctx;
+  ctx = null;
+  if (old && old.state !== "closed") void old.close().catch(() => {});
+  return audio();
+}
+/**
+ * #ios-call-sound: ปลุกเสียงให้กลับมา running (iOS พัก context ทุกครั้งที่แอปไปพื้นหลัง · WebKit bug 291892)
+ * tap = เรียกจากการแตะ (สร้าง/ปลุกในจังหวะแตะเลย — หลัง await เบราว์เซอร์ไม่นับว่าเป็นการแตะแล้ว)
+ */
+export function wakeAudio(tap = false): Promise<AudioContext | null> {
+  const a = stuck && tap ? renew() : audio();
+  if (stuck && tap) stuck = false;
+  else if (a?.state === "running") {
+    ranOnce = true;
+    return Promise.resolve(a);
+  } else if (waking && !tap) return waking;
+  if (!a) return Promise.resolve(null);
+  const mine = ++turn;
+  waking = (async () => {
+    if (a.state !== "closed" && (await resumed(a))) return a;
+    if (ctx !== a || mine !== turn) return null; // มีการแตะที่กำลังปลุกอยู่ = ให้รอบนั้นตัดสิน
+    if (ranOnce || a.state === "closed") {
+      const b = renew();
+      if (b && (await resumed(b))) return b;
+      stuck = true;
+    }
+    return null;
+  })().then((r) => {
+    if (r) ranOnce = true;
+    if (mine === turn) waking = null;
+    return r;
+  });
+  return waking;
 }
 
+/** เรียกตอนเริ่มแอป: ทุกการแตะ + ทุกครั้งที่กลับมาหน้าแอป = ปลุกเสียงถ้าไม่ได้ running (running อยู่ = ไม่ทำอะไร) */
+let armed = false;
+export function unlockAudio() {
+  if (typeof window === "undefined" || armed) return;
+  armed = true;
+  const tap = () => void ((!ctx || ctx.state !== "running") && wakeAudio(true));
+  // Safari: pointerdown ของนิ้วยังไม่นับเป็นการแตะ (นับตอนยกนิ้ว) → ฟังทั้งสองจังหวะ
+  for (const e of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) window.addEventListener(e, tap, { passive: true, capture: true });
+  const back = () => void (ctx && document.visibilityState === "visible" && wakeAudio());
+  document.addEventListener("visibilitychange", back);
+  window.addEventListener("pageshow", back);
+}
+
+/** เสียงที่ค้างรอปลุก: หยุดเรียกไปแล้ว หรือช้าเกินนี้ = ไม่เล่นย้อนหลัง */
+let epoch = 0;
+const LATE_MS = 1000;
 function tone(freqs: number[], ms: number, gain = 0.18) {
   const a = audio();
-  if (!a || a.state !== "running") return;
+  if (a?.state === "running") return play(a, freqs, ms, gain);
+  const [e, t] = [epoch, Date.now()];
+  void wakeAudio().then((b) => b && e === epoch && Date.now() - t <= LATE_MS && play(b, freqs, ms, gain));
+}
+
+function play(a: AudioContext, freqs: number[], ms: number, gain: number) {
   const g = a.createGain();
   g.gain.setValueAtTime(0, a.currentTime);
   g.gain.linearRampToValueAtTime(gain, a.currentTime + 0.02);
@@ -107,11 +162,12 @@ export function startRinging(flash?: string): boolean {
   if (flash) startFlash(flash);
   const p = ringPrefs();
   if (p.dnd) return false;
+  const e = epoch;
   const play = () => {
     if (p.sound) {
       // ลายเรียกเข้าของเราเอง: 2 จังหวะสั้น (A5+E6) แล้วเงียบ
       tone([880, 1318.5], 350);
-      setTimeout(() => tone([880, 1318.5], 350), 500);
+      setTimeout(() => e === epoch && tone([880, 1318.5], 350), 500); // วางไปแล้ว = ไม่ดังตามหลัง
     }
     navigator.vibrate?.([400, 200, 400]);
   };
@@ -130,6 +186,7 @@ export function startRingback() {
 }
 
 export function stopRinging() {
+  epoch++;
   stopFlash();
   clearInterval(timer);
   timer = undefined;
