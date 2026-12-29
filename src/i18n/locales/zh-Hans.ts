@@ -775,6 +775,8 @@ export const u: UI = {
   voiceErrBlocked: "浏览器阻止了播放 — 请再点一次播放",
   voiceRetry: "重试",
   voiceShowText: "显示文字",
+  // #stt-spoken-lang
+  speechLang: { title: "语音消息使用的语言", auto: "自动", help: "用于把语音转成文字，与菜单语言分开。自动 = 先看你在该聊天里输入的文字，再用菜单语言。", saved: "已保存", wrong: "语言不对？", pick: "这段语音的语言", replace: "你修改过的文字会被替换。重新转写吗？", redo: "用{lang}重新转写", next: "下次将使用{lang}。可在“设置 › 语言”中更改。", limit: "这段语音不能再重新转写了，可以自己修改文字。" },
   voiceFixText: "修改文字",
   voiceFixSave: "保存",
   voiceFixCancel: "取消",

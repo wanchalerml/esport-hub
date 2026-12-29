@@ -773,6 +773,8 @@ export const u: UI = {
   voiceErrBlocked: "Trình duyệt chặn phát — hãy bấm phát lại",
   voiceRetry: "Thử lại",
   voiceShowText: "Hiện chữ",
+  // #stt-spoken-lang
+  speechLang: { title: "Ngôn ngữ bạn nói trong tin nhắn thoại", auto: "Tự động", help: "Dùng khi chuyển giọng nói thành chữ, tách biệt với ngôn ngữ menu. Tự động = theo ngôn ngữ bạn gõ trong phòng đó, rồi đến ngôn ngữ menu.", saved: "Đã lưu", wrong: "Sai ngôn ngữ?", pick: "Ngôn ngữ nói trong đoạn này", replace: "Phần chữ bạn đã sửa sẽ bị thay thế. Chuyển lại chứ?", redo: "Chuyển lại bằng {lang}", next: "Lần sau sẽ dùng {lang}. Đổi trong Cài đặt › Ngôn ngữ.", limit: "Đoạn này không thể chuyển lại nữa. Bạn có thể tự sửa chữ." },
   voiceFixText: "Sửa chữ",
   voiceFixSave: "Lưu",
   voiceFixCancel: "Hủy",

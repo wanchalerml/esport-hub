@@ -10,6 +10,8 @@ export const STT_MODEL = "@cf/openai/whisper";
 export const STT_NEURONS_PER_MIN = 41;
 export const STT_SHARE = 0.4;
 export const STT_USER_SECONDS = 10 * 60;
+/** #stt-spoken-lang: ถอดใหม่เป็นภาษาอื่นได้กี่ครั้งต่อคลิป */
+export const STT_REDO_MAX = 3;
 export const sttNeurons = (seconds: number) => Math.ceil((seconds / 60) * STT_NEURONS_PER_MIN * 100) / 100;
 
 /** โมเดลแม่นกว่า (ไทยดีขึ้นมาก) + บอกภาษาได้ · ใช้กับคุยเสียงกับผู้ช่วย AI (#kool-smarter) · ~$0.000513/นาที ≈ 47 neurons/นาที (ยังอยู่ในโควตาฟรีเดิม) */
@@ -66,8 +68,9 @@ function b64(u: Uint8Array): string {
   return btoa(s);
 }
 
-/** opts.prompt = คำศัพท์ช่วยถอดเสียง (#stt-correct · initial_prompt ของ whisper-large-v3-turbo) ใช้เมื่อรู้ภาษาเท่านั้น */
-export async function runWhisper(env: Env, audio: ArrayBuffer, opts: { lang?: string; prompt?: string } = {}): Promise<string> {
+/** opts.prompt = คำศัพท์ช่วยถอดเสียง (#stt-correct · initial_prompt ของ whisper-large-v3-turbo) ใช้เมื่อรู้ภาษาเท่านั้น
+ * strict (#stt-spoken-lang) = ผลถูกเก็บถาวร → ตัวที่ระบุภาษาได้ล้ม = error ให้กดใหม่ (ไม่ตกไปตัวเดิมที่เดาภาษาเอง) */
+export async function runWhisper(env: Env, audio: ArrayBuffer, opts: { lang?: string; prompt?: string; strict?: boolean } = {}): Promise<string> {
   if (env.AI_MOCK === "1" || !env.AI) {
     if (env.AI_MOCK !== "1") throw new Error("ai_not_configured");
     return `[stt] ${audio.byteLength} bytes${opts.lang && WHISPER_LANG[opts.lang] ? ` lang=${WHISPER_LANG[opts.lang]}` : ""}${opts.prompt ? ` vocab=${opts.prompt.split(", ").length}` : ""}`;
@@ -88,6 +91,7 @@ export async function runWhisper(env: Env, audio: ArrayBuffer, opts: { lang?: st
         await new Promise((ok) => setTimeout(ok, 400));
       }
     }
+    if (opts.strict) throw new Error("ai_failed");
   }
   const r = (await run(STT_MODEL, { audio: [...new Uint8Array(audio)] })) as { text?: string };
   if (typeof r?.text !== "string") throw new Error("ai_failed");

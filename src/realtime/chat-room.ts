@@ -17,8 +17,9 @@ import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
 import { deliver, fcmAccount, messageRecipients, reactionNotifiers, PUSH_BUDGET, pushKeys, pushOn, type PushStats } from "@/server/services/push";
 import { recordCallPush, resultFromStats, settleCallPush } from "@/server/services/call-push-log";
-import { STT_SHARE, STT_USER_SECONDS, WHISPER_LANG, runWhisper, sttTurboNeurons } from "@/server/translate/stt";
+import { STT_REDO_MAX, STT_SHARE, STT_USER_SECONDS, runWhisper, sttTurboNeurons } from "@/server/translate/stt";
 import { vocabFor } from "@/server/services/stt-pairs";
+import { spokenLang } from "@/server/services/speech-lang";
 import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
 import { hasPushDevice } from "@/server/services/presence";
 import { receiptsOn } from "@/server/services/chats";
@@ -254,6 +255,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (!tcols.includes("orig")) this.sql.exec("ALTER TABLE transcripts ADD COLUMN orig TEXT");
     if (!tcols.includes("edited_at")) this.sql.exec("ALTER TABLE transcripts ADD COLUMN edited_at INTEGER");
     if (!tcols.includes("lang")) this.sql.exec("ALTER TABLE transcripts ADD COLUMN lang TEXT");
+    if (!tcols.includes("redo")) this.sql.exec("ALTER TABLE transcripts ADD COLUMN redo INTEGER"); // #stt-spoken-lang: ถอดใหม่ไปกี่ครั้ง
     // การ์ดสายที่ไม่ได้รับ (#esport-call-offline)
     if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "call")) {
       this.sql.exec("ALTER TABLE messages ADD COLUMN call TEXT");
@@ -1343,13 +1345,27 @@ export class ChatRoom extends DurableObject<Env> {
    * ถอดเสียงเป็นข้อความ (#esport-voice-transcribe-on): กดเองเท่านั้น · ถอดครั้งเดียวต่อคลิป ทุกคนในห้องใช้ผลร่วม
    * โควตา: ถอดเสียง ≤ 40% ของ Workers AI ฟรีต่อวัน (เก็บที่เหลือให้แปลภาษา) + ≤ 10 นาทีเสียง/คน/วัน · ผ่านตัวกรองคำเดิม
    * ผู้เรียก (Worker) ตรวจสิทธิ์ห้อง + สิทธิ์รับไฟล์ (ผู้เยาว์/คนแปลกหน้า) แล้ว
+   * redo (#stt-spoken-lang) = เจ้าของเสียงเลือกภาษาแล้วถอดใหม่ แทนของเดิมให้ทุกคนในห้อง · นับโควตาเดิม · ≤ STT_REDO_MAX ครั้ง/คลิป
    */
-  async transcribeFile(room: string, userId: string, key: string): Promise<{ text: string; cached: boolean; edited: boolean; lang?: string | null }> {
+  async transcribeFile(
+    room: string,
+    userId: string,
+    key: string,
+    redo?: { lang: string; replace?: boolean },
+  ): Promise<{ text: string; cached: boolean; edited: boolean; lang?: string | null; was?: { lang: string | null; orig: string; prev: string | null } }> {
     this.ensureRoom(room);
-    const hit = this.sql.exec<{ text: string; edited_at: number | null }>("SELECT text, edited_at FROM transcripts WHERE key = ?", key).toArray()[0];
-    if (hit) return { text: hit.text, cached: true, edited: !!hit.edited_at };
+    const saved = () => this.sql.exec<{ text: string; orig: string | null; edited_at: number | null; lang: string | null; redo: number }>("SELECT text, orig, edited_at, lang, coalesce(redo, 0) AS redo FROM transcripts WHERE key = ?", key).toArray()[0];
+    const asCached = (h: NonNullable<ReturnType<typeof saved>>) => ({ text: h.text, cached: true, edited: !!h.edited_at, lang: h.lang });
+    const hit = saved();
+    if (hit && (!redo || redo.lang === hit.lang)) return asCached(hit);
     const f = await this.getFile(key);
     if (!f || !f.meta.voice) throw new Error("file_expired");
+    if (redo) {
+      if (f.author !== userId) throw new Error("not_voice_owner");
+      if (!hit) throw new Error("transcript_missing");
+      if (hit.edited_at && !redo.replace) throw new Error("transcript_edited"); // คำที่เจ้าของแก้เอง ห้ามทับโดยไม่ถาม
+      if (hit.redo >= STT_REDO_MAX) throw new Error("transcribe_redo_limit");
+    }
     const seconds = Math.ceil(f.meta.voice.dur / 1000);
     const db = this.env.DB;
     const usage = await aiUsageToday(db);
@@ -1358,19 +1374,46 @@ export class ChatRoom extends DurableObject<Env> {
     if (usage.neurons + cost > usage.limit || stt + cost > usage.limit * STT_SHARE) throw new Error("transcribe_quota");
     const mine = (await db.prepare("SELECT seconds FROM stt_user_daily WHERE day = ? AND user_id = ?").bind(usage.day, userId).first<{ seconds: number }>())?.seconds ?? 0;
     if (mine + seconds > STT_USER_SECONDS) throw new Error("transcribe_user_limit");
-    // ภาษาของคนอัดเสียง (profiles.ui_locale) = ภาษาเสียงให้ whisper-large-v3-turbo · ไม่มี/ไม่รู้จัก = ให้โมเดลเดาเอง
-    const loc = (await db.prepare("SELECT coalesce(ui_locale, locale) AS l FROM profiles WHERE id = ?").bind(f.author).first<{ l: string | null }>().catch(() => null))?.l;
-    const lang = loc && WHISPER_LANG[loc] ? loc : undefined;
+    // #stt-spoken-lang: ภาษาที่คนอัด "พูด" ไม่ใช่ภาษาเมนู (services/speech-lang)
+    const lang = redo ? redo.lang : await spokenLang(db, f.author, this.typedBy(f.author));
     // #stt-correct: คำที่ถูกแก้บ่อยของภาษานี้ (จากคู่ที่แอดมินตรวจแล้ว) ช่วยโมเดลสะกดชื่อ/ศัพท์เฉพาะ
-    const vocab = lang ? await vocabFor(db, lang) : [];
-    const raw = await runWhisper(this.env, f.data, { lang, prompt: vocab.join(", ") || undefined });
+    const vocab = await vocabFor(db, lang);
+    // นับครั้งก่อนถอด (กดซ้อนกันก็ไม่เกินเพดาน) · ล้ม = คืน
+    if (redo && !this.sql.exec("UPDATE transcripts SET redo = coalesce(redo, 0) + 1 WHERE key = ? AND coalesce(redo, 0) < ? RETURNING redo", key, STT_REDO_MAX).toArray().length) throw new Error("transcribe_redo_limit");
+    const undo = () => redo && this.sql.exec("UPDATE transcripts SET redo = max(0, coalesce(redo, 0) - 1) WHERE key = ?", key);
+    let raw: string;
+    try {
+      raw = await runWhisper(this.env, f.data, { lang, prompt: vocab.join(", ") || undefined, strict: true });
+    } catch (e) {
+      undo();
+      throw e;
+    }
     const text = raw.trim() ? await this.screen(raw.trim().slice(0, 4000), true).catch(() => raw.replace(/https?:\/\/\S+/g, "***")) : "";
-    this.sql.exec("INSERT OR REPLACE INTO transcripts (key, text, created_at, orig, edited_at, lang) VALUES (?, ?, ?, NULL, NULL, ?)", key, text, Date.now(), lang ?? null);
     await db.batch([
       db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests, stt_neurons) VALUES (?1, ?2, 1, ?2) ON CONFLICT (day) DO UPDATE SET neurons = neurons + ?2, requests = requests + 1, stt_neurons = stt_neurons + ?2").bind(usage.day, cost),
       db.prepare("INSERT INTO stt_user_daily (day, user_id, seconds) VALUES (?, ?, ?) ON CONFLICT (day, user_id) DO UPDATE SET seconds = seconds + excluded.seconds").bind(usage.day, userId, seconds),
     ]);
-    return { text, cached: false, edited: false, lang: lang ?? null };
+    // ระหว่างรอโมเดล: คลิปถูกลบ = ไม่เก็บ · คนอื่นถอด/ถอดใหม่ไปแล้ว = ใช้ของที่มี · เจ้าของเพิ่งแก้คำ = ห้ามทับ
+    if (this.sql.exec<{ gone: number }>("SELECT gone FROM files WHERE key = ?", key).toArray()[0]?.gone !== 0) throw new Error("file_expired");
+    const now = saved();
+    if (!redo && now) return asCached(now);
+    if (redo && (!now || (now.edited_at && now.edited_at !== hit!.edited_at))) throw new Error("transcript_edited");
+    if (redo) {
+      this.sql.exec("UPDATE transcripts SET text = ?, created_at = ?, orig = NULL, edited_at = NULL, lang = ? WHERE key = ?", text, Date.now(), lang, key);
+      this.broadcast({ t: "transcript", key }); // แค่บอกให้โหลดใหม่ (ไม่ส่งคำถอด: บางคนในห้องอาจไม่มีสิทธิ์รับไฟล์ของคนนี้)
+    } else this.sql.exec("INSERT INTO transcripts (key, text, created_at, orig, edited_at, lang) VALUES (?, ?, ?, NULL, NULL, ?)", key, text, Date.now(), lang);
+    return { text, cached: false, edited: false, lang, ...(redo ? { was: { lang: now!.lang, orig: now!.orig ?? now!.text, prev: now!.orig != null ? now!.text : null } } : {}) };
+  }
+
+  /** #stt-spoken-lang: ข้อความล่าสุดที่คนนี้พิมพ์เองในห้องนี้ (ใหม่สุดก่อน · ดูแค่ 300 ข้อความท้ายห้อง) · ไม่นับที่ส่งต่อ/ลบ */
+  private typedBy(userId: string): string[] {
+    return this.sql
+      .exec<{ content: string }>(
+        "SELECT content FROM (SELECT seq, author_id, content, deleted_at, forwarded FROM messages ORDER BY seq DESC LIMIT 300) WHERE author_id = ? AND content IS NOT NULL AND content <> '' AND deleted_at IS NULL AND forwarded IS NULL ORDER BY seq DESC LIMIT 20",
+        userId,
+      )
+      .toArray()
+      .map((r) => r.content);
   }
 
   /**

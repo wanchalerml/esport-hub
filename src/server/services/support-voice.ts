@@ -6,8 +6,8 @@
  *   ไทย/ลาว (MeloTTS ไม่มี) + เมื่อใช้โควตาวันนี้ ≥ 80% = ให้เบราว์เซอร์พูดเอง (speechSynthesis ในเครื่อง ฟรี) · ไม่ใช้ Aura/บริการเสียเงิน
  * - เสียงตอบใช้ข้อความเดียวกับคำตอบ AI (ผ่านตัวกันเดิมแล้ว) · Haiku ยังอยู่ในเพดาน $30 เดิม
  */
+import { spokenLang } from "./speech-lang";
 import { speakable as speakableText } from "@/lib/say";
-import { defaultLocale, isLocale } from "@/i18n/dict";
 import { requireActive } from "../authz";
 import type { Ctx } from "../ctx";
 import { AppError } from "../errors";
@@ -15,7 +15,7 @@ import { detectVoice } from "../files/detect";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
 import { first } from "../db";
 import { aiUsageToday } from "../translate/core";
-import { runWhisper, STT_SHARE, STT_USER_SECONDS, sttTurboNeurons, WHISPER_LANG } from "../translate/stt";
+import { runWhisper, STT_SHARE, STT_USER_SECONDS, sttTurboNeurons } from "../translate/stt";
 import { vocabFor } from "./stt-pairs";
 
 export const TTS_MODEL = "@cf/myshell-ai/melotts";
@@ -67,11 +67,14 @@ export async function buildSttPrompt(ctx: Ctx, uid: string, threadId: string | n
   return (head + tail).slice(0, STT_PROMPT_MAX);
 }
 
-/** ภาษาถอดเสียง: จาก client ก่อน · ไม่มี = ภาษาโปรไฟล์ · ไม่มีอีก = ค่าเริ่มของแอป (ห้ามปล่อยให้เดาภาษาเอง) */
+/** ภาษาถอดเสียง (#stt-spoken-lang): ตั้งเอง → ข้อความที่พิมพ์เองกับผู้ช่วย → ภาษาเมนูจาก client → ภาษาโปรไฟล์ → ค่าเริ่มของแอป (ห้ามปล่อยให้เดาภาษาเอง) */
 export async function sttLangFor(ctx: Ctx, uid: string, lang?: string | null): Promise<string> {
-  if (lang && WHISPER_LANG[lang]) return lang;
-  const p = await first<{ l: string | null }>(ctx.db, "SELECT coalesce(ui_locale, locale) AS l FROM profiles WHERE id = ?", uid).catch(() => null);
-  return p?.l && isLocale(p.l) && WHISPER_LANG[p.l] ? p.l : defaultLocale;
+  const typed = (await ctx.db
+    .prepare("SELECT m.content FROM support_messages m JOIN support_threads t ON t.id = m.thread_id WHERE t.user_id = ? AND m.role = 'user' AND m.spoken = 0 ORDER BY m.created_at DESC LIMIT 20")
+    .bind(uid)
+    .all<{ content: string }>()
+    .catch(() => null))?.results ?? [];
+  return spokenLang(ctx.db, uid, typed.map((m) => m.content), lang);
 }
 
 /** ถอดเสียงคำพูดในแชทแอดมิน AI (ไม่เก็บไฟล์) */

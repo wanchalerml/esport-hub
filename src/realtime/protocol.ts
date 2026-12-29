@@ -193,6 +193,8 @@ export type ServerMsg =
   | { t: "update"; message: Message }
   /** #msg-reply: ต้นฉบับถูกแก้/ลบ → ตัวอย่างในทุกข้อความที่ตอบกลับมัน */
   | { t: "reply_src"; reply: ReplyPreview }
+  /** #stt-spoken-lang: เจ้าของเสียงถอดใหม่เป็นภาษาอื่น → ใครเปิดคำถอดอยู่ให้โหลดใหม่ (ตรวจสิทธิ์ตามเดิม) */
+  | { t: "transcript"; key: string }
   | { t: "react"; id: string; reactions: Reactions }
   | { t: "typing"; user_id: string; kind?: "voice" }
   | { t: "read"; user_id: string; at: number }

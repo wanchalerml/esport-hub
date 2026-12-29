@@ -775,6 +775,8 @@ export const u: UI = {
   voiceErrBlocked: "브라우저가 재생을 막았어요 — 재생을 다시 눌러 주세요",
   voiceRetry: "다시 시도",
   voiceShowText: "텍스트 보기",
+  // #stt-spoken-lang
+  speechLang: { title: "음성 메시지에서 말하는 언어", auto: "자동", help: "음성을 텍스트로 바꿀 때 사용하며 메뉴 언어와 별개입니다. 자동 = 해당 채팅에 입력한 글의 언어, 없으면 메뉴 언어.", saved: "저장됨", wrong: "언어가 다른가요?", pick: "이 음성의 언어", replace: "직접 고친 내용이 사라집니다. 다시 변환할까요?", redo: "{lang}(으)로 다시 변환", next: "다음부터 {lang}(으)로 변환합니다. 설정 › 언어에서 바꿀 수 있습니다.", limit: "이 음성은 더 이상 다시 변환할 수 없습니다. 직접 글을 고쳐 주세요." },
   voiceFixText: "텍스트 수정",
   voiceFixSave: "저장",
   voiceFixCancel: "취소",

@@ -232,11 +232,11 @@ async function messages(db: D1Database, threadId: string, limit = 100): Promise<
   const rows = (await db.prepare("SELECT * FROM support_messages WHERE thread_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?").bind(threadId, limit).all<MsgRow>()).results;
   return rows.reverse();
 }
-async function addMsg(ctx: Ctx, threadId: string, m: { role: MsgRow["role"]; author_id?: string | null; content: string; emotion?: Emotion | null; source?: string | null; kb_id?: string | null; attachment?: string | null }) {
+async function addMsg(ctx: Ctx, threadId: string, m: { role: MsgRow["role"]; author_id?: string | null; content: string; emotion?: Emotion | null; source?: string | null; kb_id?: string | null; attachment?: string | null; /** ผู้ใช้: 1 = จากการถอดเสียง · 0 = พิมพ์เอง */ spoken?: 0 | 1 }) {
   const id = crypto.randomUUID();
   const at = ctx.now();
   await ctx.db.batch([
-    ctx.db.prepare("INSERT INTO support_messages (id, thread_id, role, author_id, content, emotion, source, kb_id, attachment, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, threadId, m.role, m.author_id ?? null, m.content, m.emotion ?? null, m.source ?? null, m.kb_id ?? null, m.attachment ?? null, at),
+    ctx.db.prepare("INSERT INTO support_messages (id, thread_id, role, author_id, content, emotion, source, kb_id, attachment, created_at, spoken) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, threadId, m.role, m.author_id ?? null, m.content, m.emotion ?? null, m.source ?? null, m.kb_id ?? null, m.attachment ?? null, at, m.spoken ?? null),
     ctx.db.prepare("UPDATE support_threads SET last_at = ? WHERE id = ?").bind(at, threadId),
   ]);
   return { id, thread_id: threadId, role: m.role, author_id: m.author_id ?? null, content: m.content, emotion: m.emotion ?? null, source: m.source ?? null, kb_id: m.kb_id ?? null, attachment: m.attachment ?? null, rating: null, created_at: at } satisfies MsgRow;
@@ -491,7 +491,7 @@ export type AskEvent = { t: "mode"; mode: "ai" | "kb" | "handoff" } | { t: "sear
  * ถามแอดมิน AI — ส่ง event ทีละชิ้นผ่าน emit (router แปลงเป็น SSE)
  * ลำดับ: ตรวจ → บันทึกคำถาม → ส่งต่อทันที? → สวิตช์/งบ/โควตา → คลัง → AI (สตรีม) → ตัวกัน → บันทึก + ตัวนับ
  */
-export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null; voice?: boolean }, emit: (e: AskEvent) => void, signal?: AbortSignal) {
+export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string; media?: string | null; voice?: boolean; spoken?: boolean }, emit: (e: AskEvent) => void, signal?: AbortSignal) {
   const voice = input.voice === true; // มาจากโหมดคุยด้วยเสียง (#kool-voice-short)
   const uid = await requireActive(ctx);
   const lang = ["th", "en", "zh-Hans", "ko", "lo", "vi"].includes(String(input.lang)) ? String(input.lang) : "th";
@@ -505,7 +505,7 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   const t = (await threadOf(ctx, uid))!;
   if (!t.notice_at) throw new AppError("notice_required", 409);
   const prior = await messages(ctx.db, t.id, 14);
-  const userMsg = await addMsg(ctx, t.id, { role: "user", author_id: uid, content: text, attachment: media ? attachmentTag(media) : null });
+  const userMsg = await addMsg(ctx, t.id, { role: "user", author_id: uid, content: text, attachment: media ? attachmentTag(media) : null, spoken: voice || input.spoken === true ? 1 : 0 });
   if (t.status === "closed") await ctx.db.prepare("UPDATE support_threads SET status = 'ai', handoff = NULL WHERE id = ?").bind(t.id).run();
 
   const finish = async (content: string, opts: { emotion?: Emotion; source: string; kb_id?: string | null; handoff?: string | null }) => {
