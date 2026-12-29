@@ -12,8 +12,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { br: webkit, args: "e2e/call-stay.e2e.ts:169 --repeat-each 10 --workers 1", load: 4 }
-          - { br: firefox, args: "e2e/same-origin.e2e.ts:94 --repeat-each 5 --workers 4", load: 1 }
+          - { br: webkit, args: "call-stay -g '3 ห้อง ส่งข้อความ' --repeat-each 10 --workers 1", load: 4 }
+          - { br: firefox, args: "same-origin -g 'กดแชทจาก shell' --repeat-each 5 --workers 4", load: 1 }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
