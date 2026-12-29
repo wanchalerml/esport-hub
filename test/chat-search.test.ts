@@ -300,17 +300,17 @@ describe("#chat-search-cap: โควตารวมทั้งระบบ + �
   it("ข้ามวัน (UTC) = เริ่มใหม่ + ลบของเก่า · hub ของผู้ใช้เรียกไม่ได้", async () => {
     await runInDurableObject(env.USER_HUB.get(env.USER_HUB.idFromName("quota-test")), async (_i, st) => {
       const q = new SearchQuota(st.storage);
-      const d1 = Date.UTC(2026, 11, 28, 23, 59);
+      const d1 = Date.UTC(2096, 11, 28, 23, 59); // วันไกล ๆ: นาฬิกาปลุกที่ตั้งเป็นเวลาที่ผ่านไปแล้วจะกลายเป็น "ตอนนี้"
       const g = (await q.reserve("u", 500, 1, d1))!;
-      expect(g).toEqual({ day: "2026-12-28", rows: 500 });
-      expect(await st.storage.getAlarm()).toBe(Date.UTC(2026, 11, 29) + 1000);
+      expect(g).toEqual({ day: "2096-12-28", rows: 500 });
+      expect(await st.storage.getAlarm()).toBe(Date.UTC(2096, 11, 29) + 1000);
       expect(await q.reserve("u", SEARCH_USER_ROWS, SEARCH_USER_ROWS, d1)).toBeNull();
-      expect(await q.reserve("u", SEARCH_USER_ROWS, SEARCH_USER_ROWS, d1 + 120_000)).toEqual({ day: "2026-12-29", rows: SEARCH_USER_ROWS });
+      expect(await q.reserve("u", SEARCH_USER_ROWS, SEARCH_USER_ROWS, d1 + 120_000)).toEqual({ day: "2096-12-29", rows: SEARCH_USER_ROWS });
       await q.sweep(d1 + 120_000);
       const left = () => st.storage.sql.exec<{ day: string }>("SELECT DISTINCT day FROM search_quota").toArray().map((x) => x.day);
-      expect(left()).toEqual(["2026-12-29"]);
+      expect(left()).toEqual(["2096-12-29"]);
       q.settle("u", g, 10); // ของเมื่อวานถูกลบแล้ว = ไม่สร้างแถวใหม่
-      expect(left()).toEqual(["2026-12-29"]);
+      expect(left()).toEqual(["2096-12-29"]);
       await st.storage.deleteAlarm();
     });
     await expect(runInDurableObject(env.USER_HUB.get(env.USER_HUB.idFromName("someone")), (i) => i.searchReserve("u", 1, 1))).rejects.toThrow("forbidden");
