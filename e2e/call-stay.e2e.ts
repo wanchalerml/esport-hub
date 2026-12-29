@@ -339,14 +339,18 @@ test("สายที่สองเข้าตอนอยู่ห้อง�
     for (const p of [a, c]) await expect(p.getByTestId("call-timer")).toBeVisible({ timeout: 20_000 });
   } catch (e) {
     for (const [n, p] of [["a", a], ["c", c]] as const) {
+      const L0 = await p.evaluate(() => [...(window as unknown as { __L: string[] }).__L, `state ${(window as unknown as W).__pcs.map((x) => `${x.connectionState}/${x.iceConnectionState}/${x.signalingState}`)} ${document.querySelector(".call-overlay")?.textContent?.slice(0, 200)}`]).catch((e) => [String(e)]);
+      for (const x of L0.slice(-90)) console.log("DIAG0", n, x);
       const L = await p.evaluate(async () => {
         const w = window as unknown as W & { __L: string[] };
         const out = [...w.__L, `url ${location.href} vis ${document.visibilityState} mics ${w.__mics.map((t) => t.readyState)} now ${Math.round(performance.now())}`, `txt ${document.querySelector(".call-overlay")?.textContent?.slice(0, 200)}`];
         const p = w.__pcs.at(-1);
         out.push(`pc ${p?.connectionState}/${p?.iceConnectionState}/${p?.signalingState}`);
-        p && (await p.getStats()).forEach((x) => /candidate|transport/.test(x.type) && out.push(`stat ${JSON.stringify(x).slice(0, 330)}`));
+        const g = p && (await Promise.race([p.getStats(), new Promise<null>((r) => setTimeout(() => r(null), 3000))]));
+        if (!g) out.push("stat HANG");
+        else g.forEach((x) => /candidate|transport/.test(x.type) && out.push(`stat ${JSON.stringify(x).slice(0, 330)}`));
         return out;
-      });
+      }).catch((e) => [String(e)]);
       for (const x of L.slice(-90)) console.log("DIAG", n, x);
     }
     throw e;

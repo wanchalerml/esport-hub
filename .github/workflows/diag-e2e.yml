@@ -19,7 +19,7 @@ jobs:
           - { n: 5, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
           - { n: 6, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
           - { n: 7, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
-          - { n: 8, br: webkit, args: "call-stay -g 'ย้อนกลับ' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
+          - { n: 8, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 4", load: 4 }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
