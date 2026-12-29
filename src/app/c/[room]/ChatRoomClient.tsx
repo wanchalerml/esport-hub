@@ -26,7 +26,7 @@ import { Quote, ReactPill, ReactSheet, ReplyBar, type QuoteRules } from "./Reply
 import { PinBar } from "./PinBar";
 import { DirectCall } from "./DirectCall";
 import { CallSlot } from "@/components/CallSlot";
-import { callBusy, feed, heldIn, keep, onRoomSocket, seatIn, seatOut, seatUpdate, startCall, subscribeLine, takeLeave, type Seat } from "@/lib/call-line";
+import { callBusy, feed, heldIn, keep, onRoomSocket, queueCall, seatIn, seatOut, seatUpdate, startCall, subscribeLine, takeLeave, type Seat } from "@/lib/call-line";
 import { chatReload } from "@/lib/chat-go";
 import { StickerImg } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
@@ -488,8 +488,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
 
   const sendWs = (m: unknown) => {
     if (ws.current?.readyState === WebSocket.OPEN) return ws.current.send(JSON.stringify(m));
-    const c = m as { t?: string; action?: string };
-    if (c.t === "call" && (c.action === "hangup" || c.action === "decline")) endQueue.current.push(m);
+    queueCall(endQueue.current, m);
   };
   const sendWsRef = useRef(sendWs);
   sendWsRef.current = sendWs;

@@ -232,6 +232,21 @@ export function takeWant(callId: string): boolean {
   return true;
 }
 
+/**
+ * socket ยังไม่เปิด (เพิ่งเข้าห้อง/เน็ตหลุด): คำสั่งที่ต้องไม่หาย = เก็บเข้าคิว ส่งทันทีที่ต่อได้
+ * - โทรออก: ไม่เก็บ = ผู้โทรได้ยินเสียงรอสายแต่อีกฝั่งไม่ดังเลย · วางก่อนที่โทรออกจะถูกส่ง = ถอนออก ไม่ส่งทั้งคู่ (อีกฝั่งไม่ดังแล้วหาย)
+ */
+export function queueCall(q: unknown[], m: unknown): void {
+  const c = m as { t?: string; action?: string; callId?: string };
+  if (c.t !== "call") return;
+  if (c.action === "invite") q.push(m);
+  else if (c.action === "hangup" || c.action === "decline") {
+    const i = q.findIndex((x) => (x as typeof c).action === "invite" && (x as typeof c).callId === c.callId);
+    if (i >= 0) q.splice(i, 1);
+    else q.push(m);
+  }
+}
+
 /** socket ของสายตอนไม่ได้อยู่ในห้อง — กติกาเดียวกับหน้าห้อง (#call-bg-keep): หลุด = ต่อใหม่เร็วพร้อม hold · วางตอนหลุด = ส่งทันทีที่ต่อได้ */
 class CallSocket {
   private done = false;
@@ -258,8 +273,7 @@ class CallSocket {
   }
   send(m: unknown) {
     if (this.ws?.readyState === WebSocket.OPEN) return this.ws.send(JSON.stringify(m));
-    const c = m as { t?: string; action?: string };
-    if (c.t === "call" && (c.action === "hangup" || c.action === "decline")) this.queue.push(m);
+    queueCall(this.queue, m);
   }
   finish() {
     this.ending = Date.now();

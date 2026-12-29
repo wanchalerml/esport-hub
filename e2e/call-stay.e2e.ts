@@ -243,6 +243,44 @@ test("วางจากหน้าอื่น: ทั้งสองฝั่
   await done(a, b);
 });
 
+test("กดโทรก่อน socket ของห้องเปิดเสร็จ: คำสั่งโทรไม่หาย อีกฝั่งดัง · วางก่อนต่อได้ = อีกฝั่งไม่ดัง", async () => {
+  const b = await open(2, chat(data().call));
+  const a = await open(1, "/chat/home");
+  // จากนี้ socket ของห้องใช้เวลาเปิด 4 วิ
+  await a.evaluate(() => {
+    const WS = window.WebSocket;
+    window.WebSocket = class extends WS {
+      up = false;
+      get readyState() {
+        return super.readyState === 1 && !this.up ? 0 : super.readyState;
+      }
+      set onopen(f: (() => void) | null) {
+        this.addEventListener("open", () => setTimeout(() => ((this.up = true), f?.()), 4000));
+      }
+    } as typeof WebSocket;
+  });
+  const sent = (t: string) => a.evaluate((t) => (window as unknown as W).__sent.filter((x) => x.includes(`"${t}"`)).length, t);
+  const call = async () => {
+    await visit(a, data().call);
+    await a.locator(".app-top button.ibtn-accent").first().click();
+    await expect(a.locator(".call-btn.end")).toBeVisible({ timeout: 3000 });
+    expect(await sent("invite")).toBe(0); // ยังไม่ได้ต่อจริง
+  };
+  await call();
+  await a.locator(".call-btn.end").click();
+  await a.waitForFunction(() => (window as unknown as W).__rt.at(-1)?.readyState === 1);
+  await a.waitForTimeout(1000);
+  expect([await sent("invite"), await sent("hangup")]).toEqual([0, 0]);
+  await expect(b.locator(".call-overlay")).toHaveCount(0);
+  await a.locator(".app-top a.back").first().click();
+  await a.waitForURL("**/home");
+  await call();
+  await expect(b.locator(".call-overlay")).toContainText("สายเรียกเข้า", { timeout: 10_000 });
+  await b.getByRole("button", { name: "รับสาย" }).click();
+  for (const p of [a, b]) await expect(p.getByTestId("call-timer")).toBeVisible({ timeout: 20_000 });
+  await done(a, b);
+});
+
 test("เน็ตหลุดตอนอยู่ห้องอื่น = ต่อใหม่ สายเดิม · แอปกดวางจากแจ้งเตือนตอนอยู่หน้าเพื่อน = จบสาย", async () => {
   const { a, b } = await talk();
   await a.getByTestId("call-minimize").click();

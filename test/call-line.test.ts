@@ -201,4 +201,18 @@ describe("สายที่สอง", () => {
     L.release(null);
     expect(mount().got).toEqual([]);
   });
+
+  it("socket ยังไม่เปิด: โทรออกเก็บไว้ส่ง · วางก่อนส่ง = ถอนทั้งคู่ · วางสายเดิมที่หลุด = ยังเก็บ", () => {
+    const q: unknown[] = [];
+    const m = (action: string, callId = "c1") => ({ t: "call", action, callId });
+    L.queueCall(q, m("invite"));
+    L.queueCall(q, m("signal"));
+    L.queueCall(q, { t: "typing" });
+    expect(q).toEqual([m("invite")]);
+    L.queueCall(q, m("hangup", "c0"));
+    L.queueCall(q, m("hangup"));
+    expect(q).toEqual([m("hangup", "c0")]);
+    L.queueCall(q, m("decline", "c2"));
+    expect(q).toHaveLength(2);
+  });
 });
