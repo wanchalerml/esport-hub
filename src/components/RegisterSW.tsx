@@ -1,4 +1,5 @@
 "use client";
+import { callBusy, getLine } from "@/lib/call-line";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { installCapture } from "./Install";
@@ -32,7 +33,7 @@ export function RegisterSW({ newVersion, reloadNow }: { newVersion?: string; rel
     sw.register(`/chat/sw.js?v=${encodeURIComponent(BUILD)}`, { scope: "/" }).catch(() => {});
     const onChange = () => {
       if (!hadController) return; // ติดตั้งครั้งแรก ไม่ต้องแจ้ง
-      if (document.visibilityState === "hidden") location.reload();
+      if (document.visibilityState === "hidden" && !callBusy()) location.reload(); // กำลังโทร = รอผู้ใช้กดเอง
       else setUpdate(true);
     };
     const onMsg = (e: MessageEvent) => {
@@ -52,24 +53,24 @@ export function RegisterSW({ newVersion, reloadNow }: { newVersion?: string; rel
   // เตรียมหน้า 5 แท็บไว้ในเครื่องตอนว่าง (SW ข้ามหน้าที่ยังสดภายใน 30 นาที)
   useEffect(() => {
     if (!TABS.includes(path) || process.env.NODE_ENV !== "production") return;
-    const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 3000));
-    const id = ric(
-      () => {
-        if (!canPreload()) return;
-        navigator.serviceWorker?.controller?.postMessage({ t: "warm", paths: TABS.filter((p) => p !== path).map(withBase) });
-      },
-      { timeout: 8000 },
-    );
-    return () => {
-      (window as Window & { cancelIdleCallback?: (n: number) => void }).cancelIdleCallback?.(id);
-      clearTimeout(id);
+    const warm = () => {
+      if (!canPreload()) return;
+      navigator.serviceWorker?.controller?.postMessage({ t: "warm", paths: TABS.filter((p) => p !== path).map(withBase) });
     };
+    // เลขของ requestIdleCallback กับ setTimeout คนละชุด → ยกเลิกให้ตรงชนิด (เดิมเรียก clearTimeout ด้วยเลข idle = ล้าง timer ของส่วนอื่นที่เลขตรงกัน · #call-stay: หน้าอยู่ยาวขึ้นระหว่างสาย)
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (n: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(warm, { timeout: 8000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(warm, 3000);
+    return () => clearTimeout(t);
   }, [path]);
   if (!update || !newVersion) return null;
   return (
     <div className="update-toast" role="status">
       <span>{newVersion}</span>
-      <button className="btn-sm primary" onClick={() => location.reload()}>
+      <button className="btn-sm primary" onClick={() => (callBusy() && !window.confirm(getLine()!.props.u.callUi.leaveAsk) ? undefined : location.reload())}>
         {reloadNow}
       </button>
     </div>

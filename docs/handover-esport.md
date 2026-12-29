@@ -4,7 +4,7 @@
 - ปุ่มลูกศรลงมุมซ้ายบน / ปุ่มย้อนกลับ = ย่อ → แถบสายใต้หัวห้อง (ชื่อ เวลา ไมค์ วางสาย) อ่าน/พิมพ์แชทได้ · แตะแถบ = เต็มจอ · วิดีโอ = `<video>` ตัวเดิมลอยใต้แถบ ลากได้ ไม่บังช่องพิมพ์ (`src/lib/use-call-mini.ts`)
 - `DirectCall` state `mini` เปลี่ยนแค่ CSS `[data-mini]` · **ห้าม** render แยก/ถอด element ตอนย่อ (เสียง/ภาพจะหยุด) · ไม่แตะสัญญาณโทร/relay/native-call
 - `__arenaBack()`: จอเต็ม = "handled" (ย่อ) ผ่าน `pushLayer` · ย่อแล้ว = "background" · ย้อนกลับเบราว์เซอร์ตอนย่อ = ข้อความเดิม ไม่วาง
-- ตอนย่อ แตะลิงก์ที่ออกจากห้อง = ถามก่อน (`useLeaveAsk`) เพราะออกจากหน้า = วางสาย · ลิงก์ที่เปิดในหน้าเดิมใส่ `data-stay`
+- (เปลี่ยนแล้วโดย #call-stay: ถามเฉพาะออกจากแชท) ตอนย่อ แตะลิงก์ที่ออกจากห้อง = ถามก่อน (`useLeaveAsk`) เพราะออกจากหน้า = วางสาย · ลิงก์ที่เปิดในหน้าเดิมใส่ `data-stay`
 - test: `e2e/call-ui.e2e.ts` (ท้ายไฟล์) · `call-bg-keep` · `call-native-state` · `call-speaker` · `photo-viewer-call`
 
 ## สถานะ (1 ธ.ค. 2569 · #esport-cf)
@@ -64,6 +64,15 @@
 6. Worker `aaiixz-arena` → Settings → Variables and Secrets: ใส่ `GOOGLE_*`, `RESEND_API_KEY` (แยกจาก preview) · OAuth redirect = `https://arena.aaiixz.com/api/auth/callback/google`
 7. อีเมล: Resend → Add domain `arena.aaiixz.com` → เพิ่มเฉพาะ record ที่ Resend ให้ (`resend._domainkey.arena`, `send.arena`) — ไม่แตะ MX/SPF ของ aaiixz.com
 8. ถอนการผูก: Worker → Settings → Domains & Routes → ลบ custom domain (Cloudflare ลบเฉพาะ record ของ arena)
+
+## #call-stay สาย 1:1 อยู่เหนือหน้าห้อง (issue #231 PR 2 · 29 ธ.ค. 2569)
+- `src/lib/call-line.ts` (ไม่มี React) = ที่เก็บสายเส้นเดียวของแอป · `CallHost` (layout ราก) วาด `DirectCall` ลง element เดียวที่**ย้าย**ไปช่อง `CallSlot` ของหน้าที่เปิดอยู่ → RTC/ไมค์/เสียงไม่ถูกถอด · หน้าใหม่ที่มีหัวเองต้องวาง `<CallSlot />` ใต้หัว (ไม่มี = แถบไปอยู่บนสุดของหน้า)
+- ออกจากห้องระหว่างสาย = `keep()` รับ WebSocket **เส้นเดิม** ไปถือต่อ (อีกฝั่งไม่เห็นว่าหลุด) · หลุด = ต่อใหม่พร้อม `hold` · วาง → `call_mb` → ปิดเส้น · กลับเข้าห้อง = ห้องเปิดเส้นของแชทเอง สายใช้เส้นเดิม
+- **ห้าม** `location.href/assign/reload` ในหน้าแชทตรง ๆ → ใช้ `chatGo()` / `chatReload()` (`src/lib/chat-go.ts`): ระหว่างสายเปลี่ยนหน้าแบบไม่โหลดใหม่
+- ปุ่มย้อนกลับ: ห้องของสาย = กติกาเดิม (ย่อ → เตือน) · หน้าอื่น = หน้าก่อนหน้า (`setCallAway` → `__arenaBack()` คืน `""`)
+- ถามก่อนออกเฉพาะลิงก์ที่ออกจากแชท (หน้าแรก Super Apps / Ride / ส่งของ = คนละแอปบนโดเมนเดียว โหลดหน้าใหม่ สายจบ)
+- ระหว่างสาย: อัดข้อความเสียง โทรห้องอื่น ห้องเสียง และคุยเสียงกับผู้ช่วย = ปิดพร้อมเหตุผล (ไม่แย่งไมค์)
+- test: `test/call-line.test.ts` · `e2e/call-stay.e2e.ts` (คู่ `sy*` แยกต่อเบราว์เซอร์)
 
 ## เฟส 1 เทียบแผนทีละข้อ (#esport-p1 · 1 ธ.ค. 2569)
 | # | ข้อในแผน | สถานะ | หน้า / ที่อยู่ |

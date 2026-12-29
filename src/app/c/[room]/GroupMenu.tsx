@@ -1,4 +1,5 @@
 "use client";
+import { chatGo, chatReload } from "@/lib/chat-go";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { L } from "@/components/L";
@@ -7,7 +8,6 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { IconButton } from "@/components/Icon";
 import { useEscape } from "@/lib/use-escape";
-import { withBase } from "@/lib/base-path";
 
 type Member = { id: string; username: string | null; display_name: string | null; avatar_url?: string | null; is_creator: boolean };
 type Friend = { id: string; username: string | null; display_name: string | null; avatar_url?: string | null };
@@ -56,7 +56,7 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin, onSearch, onMe
               const n = prompt(u.renameGroup);
               if (n === null) return;
               await api(`/chat/api/dms/${threadId}`, { method: "PATCH", body: JSON.stringify({ name: n.trim() || null }) });
-              window.location.reload();
+              chatReload();
             }}
           >
             {u.renameGroup}
@@ -66,7 +66,7 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin, onSearch, onMe
             onClick={async () => {
               if (!confirm(`${u.leaveGroup}?`)) return;
               await api(`/chat/api/dms/${threadId}/leave`, { method: "POST" });
-              window.location.href = withBase("/home");
+              chatGo("/home");
             }}
           >
             {u.leaveGroup}
@@ -143,7 +143,7 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin, onSearch, onMe
                         setErr(null);
                         try {
                           await api(`/chat/api/dms/${threadId}/members`, { method: "POST", body: JSON.stringify({ user_ids: picked }) });
-                          window.location.reload();
+                          chatReload();
                         } catch (x) {
                           setErr(errText(x));
                         }

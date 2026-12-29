@@ -1,11 +1,11 @@
 "use client";
+import { chatGo } from "@/lib/chat-go";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
-import { withBase } from "@/lib/base-path";
 
 const MAX_OTHERS = 9;
 
@@ -31,7 +31,7 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
         setBusy(true);
         try {
           const r = await api<{ id: string }>("/chat/api/dms/group", { method: "POST", body: JSON.stringify({ user_ids: picked, name: name.trim() || null }) });
-          window.location.href = withBase(`/c/${encodeURIComponent(`dm:${r.id}`)}`);
+          chatGo(`/c/${encodeURIComponent(`dm:${r.id}`)}`);
         } catch (x) {
           setErr(u.groupErrors[x instanceof Error ? x.message : ""] ?? u.error);
           setBusy(false);

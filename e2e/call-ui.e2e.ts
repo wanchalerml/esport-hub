@@ -427,7 +427,7 @@ test("ย่อจอ: พิมพ์ส่งข้อความได้ ·
   await callee.ctx.close();
 });
 
-test("ปุ่มย้อนกลับ: จอเต็ม = ย่อ · ย่อแล้ว = เตือน ไม่วาง · ← บนหัวห้องตอนย่อ = ถามก่อน", async () => {
+test("ปุ่มย้อนกลับ: จอเต็ม = ย่อ · ย่อแล้ว = เตือน ไม่วาง · ← บนหัวห้องตอนย่อ = ไปรายการแชท สายตามไป (#call-stay)", async () => {
   const { caller, callee } = await connected({}, {});
   const p = caller.page;
   const url = p.url();
@@ -438,15 +438,15 @@ test("ปุ่มย้อนกลับ: จอเต็ม = ย่อ · �
   await p.goBack({ waitUntil: "commit" }).catch(() => {});
   await expect(p.getByTestId("call-back-note")).toBeVisible();
   expect(p.url()).toBe(url);
-  let asked = "";
-  p.once("dialog", (d) => ((asked = d.message()), void d.dismiss()));
+  // #call-stay: เปลี่ยนหน้าในแชท = ไม่ถาม ไม่วาง
+  let asked = 0;
+  p.on("dialog", (d) => (asked++, void d.dismiss()));
   await p.locator(".app-top a.back").click();
-  expect(asked).toContain("วางสาย");
+  await p.waitForURL("**/home");
   await expect(p.getByTestId("call-mini")).toBeVisible();
-  expect(p.url()).toBe(url);
   await expect(callee.page.getByTestId("call-timer")).toBeVisible();
-  p.once("dialog", (d) => void d.accept());
-  await p.locator(".app-top a.back").click();
+  expect(asked).toBe(0);
+  await p.getByTestId("call-mini-end").click();
   await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
   await caller.ctx.close();
   await callee.ctx.close();

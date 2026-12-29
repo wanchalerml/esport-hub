@@ -4,6 +4,7 @@
  * - เสียงฟรีไม่จำกัด · วิดีโอฟรี 360p simulcast (h = 360p, l = 180p) ≤ 8 จอ · แชร์จอ 720p/15fps
  * - สถานะห้อง (ใครอยู่/track ไหน) มาทาง WebSocket ของห้องเดิม · คุยกับ SFU ผ่าน /api/calls/voice/* (secret อยู่ฝั่ง server)
  */
+import { callBusy } from "@/lib/call-line";
 import { ScreenViewer } from "@/components/ScreenViewer";
 import { canShareScreen } from "@/lib/install";
 import { audioConstraints, dataSaverOn, tuneSender } from "@/lib/call-quality";
@@ -211,6 +212,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin, onBusy }
     });
 
   async function join() {
+    if (callBusy()) return setErr(u.callStay.busy);
     setErr(null);
     try {
       const mic = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints() });

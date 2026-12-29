@@ -1,6 +1,7 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { callBusy } from "@/lib/call-line";
 import { popDepth, trackPath } from "@/lib/nav-depth";
 import { Icon } from "./Icon";
 import { L } from "./L";
@@ -17,6 +18,11 @@ export function BackLink({ href, label }: { href: string; label: string }) {
       title={label}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        // #call-stay: อยู่ในสาย 1:1 ที่หน้าห้องของสาย = ไปหน้ารายการ (สายตามไป) ไม่ถอยประวัติ (ถอย = โดนขั้นกันย้อนของสาย)
+        if (callBusy() && (window.history.state as { __arenaCall?: string } | null)?.__arenaCall) {
+          e.preventDefault();
+          return router.push(href);
+        }
         if (popDepth()) {
           e.preventDefault();
           router.back();

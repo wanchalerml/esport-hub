@@ -14,6 +14,7 @@ import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "./SpeakerButton";
 import { hideArenaNav } from "@/lib/arena-nav-hide";
 import { withBase } from "@/lib/base-path";
+import { busyElsewhere, release } from "@/lib/call-line";
 import { announceIncomingCall, backSettled } from "@/lib/back-layers";
 
 type Ring = { room: string; callId: string; name: string | null; avatar: string | null; video: boolean; group: boolean };
@@ -37,7 +38,7 @@ export function IncomingCall({ u }: { u: UI }) {
   useEffect(() => unlockAudio(), []);
   const here = (room: string) => typeof location !== "undefined" && decodeURIComponent(location.pathname) === withBase(`/c/${room}`);
   const show = (r: Ring) => {
-    if (here(r.room)) return;
+    if (here(r.room) && (r.group || !busyElsewhere(r.room))) return; // #call-stay: ห้องนี้เปิดอยู่แต่ติดสายห้องอื่น = ห้องไม่ได้แสดงสายเข้าเอง
     setRing(r);
     clearTimeout(timeout.current);
     timeout.current = setTimeout(() => setRing(null), MAX_RING_MS);
@@ -105,6 +106,9 @@ export function IncomingCall({ u }: { u: UI }) {
     setRing(null);
     // รอขั้น history ของรูปที่เพิ่งปิดถอยให้จบก่อน ไม่งั้น back มาดึงหน้าสายที่เพิ่งเปิดทิ้ง
     await backSettled();
+    // #call-stay: คุยสายอื่นอยู่ = วางสายนั้นก่อน แล้วค่อยรับสายใหม่
+    if (busyElsewhere(r.room)) release(r.group ? null : r.callId);
+    if (here(r.room)) return;
     router.push(r.group ? `/c/${encodeURIComponent(r.room)}?join=voice` : `/c/${encodeURIComponent(r.room)}?answer=${encodeURIComponent(r.callId)}`);
   };
   if (quiet) {

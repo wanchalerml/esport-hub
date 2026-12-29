@@ -8,6 +8,7 @@
  * - #voice-ai-transcript-preview (Kelvin 22:33 10 ธ.ค.): ถอดเสียงได้แล้วโชว์คำที่ได้ยินสั้น ๆ (HEARD_MS) ก่อนส่ง AI
  *   ปุ่ม "พูดใหม่" = ทิ้งแล้วฟังใหม่ (ไม่ส่ง AI) · แตะคำ = ส่งเลย · คำยังโชว์ระหว่าง AI คิด/ตอบ จนเริ่มฟังรอบใหม่
  */
+import { callBusy } from "@/lib/call-line";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { csrfToken } from "@/lib/api";
 import { attachOutput, outputState, subscribeOutput } from "@/lib/audio-output";
@@ -564,6 +565,7 @@ export function useVoiceChat(opts: { lang: string; speakMode?: "short" | "full";
 
   const start = useCallback(async () => {
     if (on.current) return;
+    if (callBusy()) return optsRef.current.onError("in_call");
     try {
       // ขอสิทธิ์ไมค์ตอนผู้ใช้กดปุ่มเท่านั้น
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });

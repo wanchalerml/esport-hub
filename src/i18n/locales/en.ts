@@ -1022,6 +1022,7 @@ export const u: UI = {
       "speaking": "Speaking…",
       "noVoice": "This device has no voice for this language — replying in text",
       "errors": {
+        "in_call": "You're on a call. Hang up first, then try again.",
         "mic_denied": "Can't use the microphone — allow it in your browser and try again",
         "transcribe_quota": "Voice recognition is used up for today — you can type instead",
         "transcribe_user_limit": "You've used your 10 voice minutes today — you can type instead",
@@ -1109,7 +1110,8 @@ export const u: UI = {
   callSummaryEnabled: "Data saver on for your next calls",
   idleFpsNote: "Still picture, fewer frames to save data",
   callStatusMore: "Tap for details",
-  callUi: { minimize: "Back to chat", expand: "Back to the call screen", leaveAsk: "Leaving this chat ends the call. Leave?", more: "More", textSize: "Text size", smaller: "Smaller text", larger: "Larger text", glyph: "A", s0: "Small", s1: "Normal", s2: "Large", s3: "Extra large", mutedNote: "Your mic is off" },
+  callStay: { busy: "You're on a call. Hang up first, then try again.", noRec: "You're on a call. You can record after you hang up.", noPlay: "You're on a call. You can play voice messages after you hang up." },
+  callUi: { minimize: "Back to chat", expand: "Back to the call screen", leaveAsk: "Leaving Chat ends the call. Leave?", more: "More", textSize: "Text size", smaller: "Smaller text", larger: "Larger text", glyph: "A", s0: "Small", s1: "Normal", s2: "Large", s3: "Extra large", mutedNote: "Your mic is off" },
   dataSaverSetting: "Data saver for calls",
   dataSaverHelp: "Slightly lowers video and audio quality to use less data · Auto = turns on with mobile data or Data Saver",
   dataSaverOpts: { auto: "Auto", on: "On", off: "Off" },

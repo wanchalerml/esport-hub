@@ -1024,6 +1024,7 @@ export const u: UI = {
       "speaking": "말하는 중…",
       "noVoice": "이 기기에는 이 언어 음성이 없어요 — 글로 답할게요",
       "errors": {
+        "in_call": "통화 중이에요. 통화를 끝내고 다시 시도하세요",
         "mic_denied": "마이크를 쓸 수 없어요 — 브라우저에서 허용한 뒤 다시 시도하세요",
         "transcribe_quota": "오늘 음성 인식을 다 썼어요 — 입력해 주세요",
         "transcribe_user_limit": "오늘 음성 10분을 다 썼어요 — 입력해 주세요",
@@ -1111,7 +1112,8 @@ export const u: UI = {
   callSummaryEnabled: "다음 통화부터 데이터 절약이 켜져요",
   idleFpsNote: "화면이 멈춰 있어 프레임을 줄여 데이터 절약 중",
   callStatusMore: "탭하여 자세히",
-  callUi: { minimize: "채팅으로 돌아가기", expand: "통화 화면으로 돌아가기", leaveAsk: "이 채팅방을 나가면 통화가 끝나요. 나갈까요?", more: "더보기", textSize: "글자 크기", smaller: "글자 작게", larger: "글자 크게", glyph: "가", s0: "작게", s1: "보통", s2: "크게", s3: "아주 크게", mutedNote: "마이크가 꺼져 있음" },
+  callStay: { busy: "통화 중이에요. 통화를 끝내고 다시 시도하세요", noRec: "통화 중이에요. 통화가 끝나면 녹음할 수 있어요", noPlay: "통화 중이에요. 통화가 끝나면 음성 메시지를 들을 수 있어요" },
+  callUi: { minimize: "채팅으로 돌아가기", expand: "통화 화면으로 돌아가기", leaveAsk: "채팅을 나가면 통화가 끝나요. 나갈까요?", more: "더보기", textSize: "글자 크기", smaller: "글자 작게", larger: "글자 크게", glyph: "가", s0: "작게", s1: "보통", s2: "크게", s3: "아주 크게", mutedNote: "마이크가 꺼져 있음" },
   dataSaverSetting: "통화 데이터 절약",
   dataSaverHelp: "영상·음성 품질을 조금 낮춰 데이터를 덜 써요 · 자동 = 모바일 데이터나 데이터 절약 모드일 때 켜짐",
   dataSaverOpts: { auto: "자동", on: "켜기", off: "끄기" },
