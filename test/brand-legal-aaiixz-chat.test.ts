@@ -29,8 +29,8 @@ describe("ข้อความกฎหมาย AaiixZ Chat (เวอร์�
     expect(JSON.stringify(cur)).not.toMatch(/Arena/);
   });
 
-  it("หน้ากฎหมาย r7 + อีเมลผู้ปกครอง: ไม่มี Arena (โดเมน arena.aaiixz.com คงเดิม)", () => {
-    expect(LEGAL_VERSION).toBe("draft-2026-12-28-r7");
+  it("หน้ากฎหมาย + อีเมลผู้ปกครอง: ไม่มี Arena (โดเมน arena.aaiixz.com คงเดิม)", () => {
+    expect(LEGAL_VERSION).toBe("2026-12-29-r8");
     const legal = JSON.stringify(LEGAL);
     expect(legal).toContain("AaiixZ Chat (arena.aaiixz.com)");
     expect(legal).toContain("ประวัติการโทร"); // เนื้อหา r6 ของ main (#call-history-legal-ก) ต้องอยู่ครบ

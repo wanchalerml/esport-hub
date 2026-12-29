@@ -8,8 +8,9 @@ export type LegalDoc = "privacy" | "terms" | "guidelines";
  * r4 (#arena-no-age-step-ก · Kelvin ตัดสิน ก 8 ธ.ค.): ไม่ถามวันเกิด → ยืนยันอายุตอนเข้าใช้ (บรรทัดใต้ปุ่มเข้าสู่ระบบ) · ไม่รู้อายุ = ถือเป็นผู้เยาว์ · ร่าง รอทนายตรวจ
  * r5 (#arena-age-jit-ก · Kelvin 8 ธ.ค. 22:4x): ถามวันเกิดตอนจะใช้ครั้งแรก (ค้นหา/ขอเพื่อน/DM คนแปลกหน้า · ห้อง 18+) แล้วใช้กฎตามอายุจริง
  * r6 (#call-history-legal-ก · Kelvin 28 ธ.ค. 00:17): ข้อมูลที่เก็บ — ประวัติสายที่ไม่ได้รับ → ประวัติการโทร (สายที่ไม่ได้รับ + สายที่รับแล้วพร้อมความยาว) · ถ้อยคำอื่นไม่เปลี่ยน · ร่าง รอทนายตรวจ
- * r7 (#brand-aaiixz-chat · Kelvin เลือกแบบ ก 27 ธ.ค. 22:35): เปลี่ยนชื่อแอป AaiixZ Arena → AaiixZ Chat เท่านั้น (โดเมนเดิม) ถ้อยคำอื่นไม่เปลี่ยน · ผู้ใช้เดิมไม่ต้องกดยอมรับใหม่ */
-export const LEGAL_VERSION = "draft-2026-12-28-r7";
+ * r7 (#brand-aaiixz-chat · Kelvin เลือกแบบ ก 27 ธ.ค. 22:35): เปลี่ยนชื่อแอป AaiixZ Arena → AaiixZ Chat เท่านั้น (โดเมนเดิม) ถ้อยคำอื่นไม่เปลี่ยน · ผู้ใช้เดิมไม่ต้องกดยอมรับใหม่
+ * r8 (#legal-label-off · Kelvin ตัดสิน 29 ธ.ค. 16:36): เอาป้ายร่างออกจากหน้าเว็บ · **ทนายยังไม่ตรวจ** · สาระไม่เปลี่ยน · ผู้ใช้เดิมไม่ต้องกดยอมรับใหม่ */
+export const LEGAL_VERSION = "2026-12-29-r8";
 export const PROVIDER = { name: "HASHBX GLOBAL COMPANY LIMITED", address: "78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900" };
 
 type Section = { h: string; p: string[] };
@@ -18,7 +19,7 @@ type Doc = { title: string; sections: Section[] };
 export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
   privacy: {
     th: {
-      title: "นโยบายความเป็นส่วนตัว (ร่าง)",
+      title: "นโยบายความเป็นส่วนตัว",
       sections: [
         { h: "ผู้ควบคุมข้อมูล", p: [`${PROVIDER.name} (“เรา”) ${PROVIDER.address} ให้บริการ AaiixZ Chat (arena.aaiixz.com)`] },
         { h: "ข้อมูลที่เก็บ", p: ["อีเมล, บัญชีที่ใช้ล็อกอิน (Google), โซนประเทศ, ชื่อผู้ใช้/ชื่อที่แสดง", "การยืนยันอายุ: ตอนสมัคร/เข้าสู่ระบบเราไม่ถามวันเกิด — การเข้าสู่ระบบถือว่าคุณยืนยันว่าอายุ 13 ปีขึ้นไป (ต่ำกว่า 20 ปีได้รับความยินยอมจากผู้ปกครองแล้ว)", "วันเกิด: ถามครั้งแรกเมื่อคุณจะค้นหาหรือขอเป็นเพื่อน/ส่งข้อความหาคนที่ยังไม่รู้จัก เปิดรับข้อความจากคนแปลกหน้า หรือเข้าห้อง 18+ — ตั้งได้ครั้งเดียว ไม่แสดงให้ผู้อื่น ใช้กำหนดการตั้งค่าความปลอดภัยตามอายุ · วันเกิดที่เคยให้ไว้ก่อนหน้านี้ยังเก็บไว้", "เวลาที่เห็นล่าสุด (แสดงให้คู่สนทนาเฉพาะเมื่อคุณเปิดแสดงสถานะออนไลน์) และประวัติการโทรในแชท (สายที่ไม่ได้รับ และสายที่รับแล้วพร้อมความยาวสาย)", "ข้อความ รูป สติกเกอร์ที่คุณส่ง, เซิร์ฟเวอร์/ห้องที่เข้าร่วม, เกมที่เล่น/เกมโปรด, โพสต์หาทีม, รายงานที่ส่ง", "ผู้ใช้โซนไทยอายุ 13–19 ปี: อีเมลผู้ปกครอง เวลาและเวอร์ชันข้อความที่ผู้ปกครองยินยอม", "ข้อมูลจราจรคอมพิวเตอร์ต่อการเข้าสู่ระบบ: IP, เวลาเริ่ม/จบ (ตาม พ.ร.บ.คอมพิวเตอร์ ม.26) เก็บอย่างน้อย 90 วัน แยกจากเนื้อหา"] },
@@ -31,7 +32,7 @@ export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
       ],
     },
     en: {
-      title: "Privacy Policy (draft)",
+      title: "Privacy Policy",
       sections: [
         { h: "Data controller", p: [`${PROVIDER.name} (“we”), ${PROVIDER.address}, operates AaiixZ Chat (arena.aaiixz.com).`] },
         { h: "Data we collect", p: ["Email, login provider (Google), country zone, username/display name", "Age confirmation: we do not ask for your date of birth at sign-up or login — by logging in you confirm you are 13 or older (if under 20, with parental consent)", "Date of birth: asked the first time you search for, add or message someone you don't know, turn on messages from strangers, or open an 18+ room — set once, never shown to others, used for age-based safety settings · a date of birth you gave earlier is kept", "Last-seen time (shown to people you chat with only if you show your online status) and call history in chats (missed calls, and answered calls with their duration)", "Messages, images and stickers you send, servers/rooms you join, games you play, LFG posts, reports you file", "Thailand-zone users aged 13–19: parent email, time and text version of parental consent", "Computer traffic data per login session: IP, start/end time (Thai Computer Crime Act s.26), kept at least 90 days, separate from content"] },
@@ -46,31 +47,31 @@ export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
   },
   terms: {
     th: {
-      title: "ข้อกำหนดการใช้งาน (ร่าง)",
+      title: "ข้อกำหนดการใช้งาน",
       sections: [
         { h: "ผู้ให้บริการ", p: [`${PROVIDER.name} · บริการอยู่ระหว่างทดสอบ (เบต้า) อาจเปลี่ยนแปลงหรือหยุดได้`] },
         { h: "อายุ", p: ["ต้องมีอายุอย่างน้อย 13 ปี · ผู้ใช้อายุต่ำกว่า 20 ปีต้องได้รับความยินยอมจากผู้ปกครองก่อนใช้งาน", "เราไม่ถามวันเกิด — การเข้าสู่ระบบ/เข้าใช้ ถือว่าคุณยืนยันว่าอายุ 13 ปีขึ้นไป (ต่ำกว่า 20 ปีได้รับความยินยอมจากผู้ปกครองแล้ว) และยอมรับข้อกำหนดนี้และนโยบายความเป็นส่วนตัว", "ครั้งแรกที่คุณจะค้นหาหรือขอเป็นเพื่อน/ส่งข้อความหาคนที่ยังไม่รู้จัก เปิดรับข้อความจากคนแปลกหน้า หรือเข้าห้อง 18+ เราจะถามวันเกิด แล้วใช้กฎตามอายุจริง (ห้อง 18+ เฉพาะอายุ 18 ปีขึ้นไป · ผู้ใช้โซนไทยอายุต่ำกว่า 20 ปีต้องได้รับความยินยอมจากผู้ปกครองก่อนใช้งานต่อ)", "ก่อนให้วันเกิด ใช้การตั้งค่าความปลอดภัยแบบผู้เยาว์ (เช่น ปิดข้อความจากคนแปลกหน้า · โทรผ่านเซิร์ฟเวอร์เสมอ)"] },
         { h: "บัญชี", p: ["ข้อมูลที่ให้ต้องเป็นจริง · ห้ามแอบอ้างผู้อื่น · รักษาบัญชีของคุณเอง"] },
         { h: "เนื้อหา", p: ["คุณรับผิดชอบเนื้อหาที่ส่ง · ต้องทำตามแนวปฏิบัติชุมชน · เราอาจลบเนื้อหา ระงับ หรือปิดบัญชีที่ละเมิด"] },
         { h: "ค่าบริการ", p: ["ปัจจุบันไม่มีค่าบริการ ไม่มีการขาย ไม่มีโฆษณา · กิจกรรม/ทัวร์นาเมนต์บน AaiixZ Chat ไม่มีค่าสมัครและไม่มีรางวัลเงิน"] },
-        { h: "ข้อจำกัดความรับผิด", p: ["บริการให้ตามสภาพที่เป็น (as is) ในช่วงทดสอบ — ร่าง รอทนายกำหนดถ้อยคำ"] },
+        { h: "ข้อจำกัดความรับผิด", p: ["บริการให้ตามสภาพที่เป็น (as is) ในช่วงทดสอบ"] },
       ],
     },
     en: {
-      title: "Terms of Service (draft)",
+      title: "Terms of Service",
       sections: [
         { h: "Provider", p: [`${PROVIDER.name} · The service is in beta and may change or stop.`] },
         { h: "Age", p: ["You must be at least 13 · Users under 20 need parental consent first", "We do not ask for your date of birth — by logging in or using the service you confirm you are 13 or older (if under 20, with parental consent) and accept these Terms and the Privacy Policy", "The first time you search for, add or message someone you don't know, turn on messages from strangers, or open an 18+ room, we ask for your date of birth and then apply the rules for your actual age (18+ rooms only for 18 and over · Thailand-zone users under 20 need parental consent before continuing)", "Until you give a date of birth, the minor safety settings apply (e.g. no messages from strangers · calls always relayed through servers)"] },
         { h: "Accounts", p: ["Provide true information · No impersonation · Keep your account secure"] },
         { h: "Content", p: ["You are responsible for what you post · Follow the Community Guidelines · We may remove content, suspend or close violating accounts"] },
         { h: "Fees", p: ["No fees, no sales, no ads at this time · Events/tournaments on AaiixZ Chat have no entry fees and no cash prizes"] },
-        { h: "Liability", p: ["Provided as is during beta — draft, wording pending legal review"] },
+        { h: "Liability", p: ["Provided as is during beta"] },
       ],
     },
   },
   guidelines: {
     th: {
-      title: "แนวปฏิบัติชุมชน (ร่าง)",
+      title: "แนวปฏิบัติชุมชน",
       sections: [
         { h: "เคารพกัน", p: ["ห้ามคุกคาม ข่มขู่ เกลียดชัง เหยียด หรือกลั่นแกล้ง"] },
         { h: "ปกป้องผู้เยาว์", p: ["ห้ามเนื้อหาทางเพศที่เกี่ยวกับผู้เยาว์โดยเด็ดขาด (รายงานทันที) · ห้ามชักชวนผู้เยาว์ไปคุยนอกแพลตฟอร์ม", "ห้อง 18+ ผู้ใช้อายุต่ำกว่า 18 ปีมองไม่เห็น"] },
@@ -80,7 +81,7 @@ export const LEGAL: Record<LegalDoc, { th: Doc; en: Doc }> = {
       ],
     },
     en: {
-      title: "Community Guidelines (draft)",
+      title: "Community Guidelines",
       sections: [
         { h: "Respect", p: ["No harassment, threats, hate, discrimination or bullying"] },
         { h: "Protect minors", p: ["Zero tolerance for sexual content involving minors (report immediately) · Do not lure minors off-platform", "18+ rooms are invisible to users under 18"] },
