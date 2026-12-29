@@ -168,9 +168,9 @@ test("ตัวอย่างลิงก์ตอนแชร์ (OG) = Arena 
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
   const html = await (await ctx.request.get(`${BASE}/chat/f/${token}`, { headers: { "user-agent": UA.fbBot } })).text();
   const meta = (p: string) => new RegExp(`<meta property="${p}" content="([^"]*)"`).exec(html)?.[1];
-  expect(meta("og:site_name")).toBe("Arena");
-  expect(meta("og:title")).toMatch(/Arena$/);
-  expect(meta("og:title")).not.toBe("Arena"); // มีชื่อคนชวน
+  expect(meta("og:site_name")).toBe("AaiixZ Chat");
+  expect(meta("og:title")).toMatch(/AaiixZ Chat$/);
+  expect(meta("og:title")).not.toBe("AaiixZ Chat"); // มีชื่อคนชวน
   expect(meta("og:url")).toMatch(new RegExp(`/chat/f/${token}$`));
   expect(meta("og:image")).toMatch(/^https?:\/\/.+\/chat\/icons\/og\.png/) // e2e SITE_URL = http://localhost · prod = FRIEND_LINK_ORIGIN (https);
   await ctx.close();

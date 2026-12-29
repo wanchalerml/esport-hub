@@ -269,7 +269,7 @@ export async function runCallHealth(ctx: Ctx, f: Fetch = fetch): Promise<HealthR
       rep.opened.push(s.model);
       // push แอดมินตอนเปิด (งบ 1 การส่ง/รุ่น)
       const admins = (await all<{ user_id: string }>(ctx.db, "SELECT user_id FROM app_admins")).map((r) => r.user_id);
-      if (admins.length && left() > 0) rep.used += await deliver(env, { users: admins, title: "📵 Arena call-health", body: `${safe(s.model)} · ${s.pct}% (${s.rang}/${s.answered})`, url: "/admin/test-calls", tag: "call-health" }, Math.min(2, left()), f).catch(() => 0);
+      if (admins.length && left() > 0) rep.used += await deliver(env, { users: admins, title: "📵 AaiixZ Chat call-health", body: `${safe(s.model)} · ${s.pct}% (${s.rang}/${s.answered})`, url: "/admin/test-calls", tag: "call-health" }, Math.min(2, left()), f).catch(() => 0);
     }
     if (!pending) await mark(ctx.db, "daily", clock.day, now);
   }

@@ -101,7 +101,7 @@ test("#report-reply: แอดมินตอบ 'แก้แล้ว' → ผ
   const accept = p.locator('[data-testid="support-notice"] button.btn-primary');
   if (await accept.count()) await accept.click();
   const team = p.locator('.support-msg[data-role="admin"]').filter({ hasText: "แก้ปัญหาที่คุณแจ้งแล้ว" }).last();
-  await expect(team).toContainText("ทีม Arena");
+  await expect(team).toContainText("ทีม AaiixZ");
   await expect(team.getByTestId("report-works")).toBeVisible();
   for (const b of await team.locator(".report-outcome button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await p.screenshot({ path: `${SHOTS}/user-fixed-384.png` });
@@ -112,15 +112,16 @@ test("#report-reply: แอดมินตอบ 'แก้แล้ว' → ผ
   const nf = p.waitForResponse((r) => r.url().includes("/not-fixed"));
   await team.getByTestId("report-notyet-send").click();
   expect((await nf).status()).toBe(200);
-  await expect(p.locator('.support-msg[data-role="system"]').last()).toContainText("ส่งอาการล่าสุดให้ทีม Arena แล้ว");
+  await expect(p.locator('.support-msg[data-role="system"]').last()).toContainText("ส่งอาการล่าสุดให้ทีม AaiixZ แล้ว");
   await expect(team.getByTestId("report-works")).toHaveCount(0);
   await p.screenshot({ path: `${SHOTS}/user-notyet-384.png` });
   await c.close();
 
   // แอดมิน: เรื่องกลับมาแท็บใหม่ บนสุด + อาการล่าสุด + รูป
   await ap.goto(`${BASE}/chat/admin/reports?s=new`);
-  const first = ap.getByTestId("admin-report").first();
-  await expect(first).toContainText(msg);
+  // เทสต์อื่นที่รันพร้อมกันอาจแจ้งเรื่องใหม่มาอยู่บนกว่า → หาเรื่องของเราในแท็บ "ใหม่" (ไม่ยึดว่าเป็นแถวแรก)
+  const first = ap.getByTestId("admin-report").filter({ hasText: msg });
+  await expect(first).toHaveCount(1);
   await expect(first.getByTestId("report-flow")).toContainText("ผู้ใช้บอกว่ายังไม่ได้");
   const fu = first.getByTestId("report-followups");
   await expect(fu).toContainText("ยังกดไม่ได้เหมือนเดิม");

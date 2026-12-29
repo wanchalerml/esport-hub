@@ -2176,7 +2176,7 @@ export class ChatRoom extends DurableObject<Env> {
     const profileOf = async (uid: string) => {
       if (!names.has(uid)) {
         const r = await this.env.DB.prepare("SELECT display_name, username, avatar_url FROM profiles WHERE id = ?").bind(uid).first<{ display_name: string | null; username: string | null; avatar_url: string | null }>();
-        names.set(uid, { name: r?.display_name || (r?.username ? `@${r.username}` : "AaiixZ Arena"), avatar: r?.avatar_url ?? null });
+        names.set(uid, { name: r?.display_name || (r?.username ? `@${r.username}` : "AaiixZ Chat"), avatar: r?.avatar_url ?? null });
       }
       return names.get(uid)!;
     };

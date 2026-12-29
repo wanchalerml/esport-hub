@@ -3,7 +3,7 @@
  * t = ข้อความหลัก (เดิม dict.ts) · u = ข้อความ UI (เดิม ui.ts)
  */
 export const t = {
-  appName: "AaiixZ Arena",
+  appName: "AaiixZ Chat",
   tagline: "ที่รวมตัวคอเกม แชท ตั้งทีม และคุยกับเพื่อนในโซนเดียวกัน",
   testing: "อยู่ระหว่างพัฒนา (ทดสอบ)",
   login: "เข้าสู่ระบบ",
@@ -289,7 +289,7 @@ export const u = {
   guildTitle: "กิลด์ Lumivara",
   guildCreate: "สร้างเซิร์ฟเวอร์กิลด์",
   guildJoin: "เข้าเซิร์ฟเวอร์กิลด์",
-  guildWaitLeader: "กิลด์นี้ยังไม่มีเซิร์ฟเวอร์บน Arena — รอหัวกิลด์สร้าง",
+  guildWaitLeader: "กิลด์นี้ยังไม่มีเซิร์ฟเวอร์บน AaiixZ Chat — รอหัวกิลด์สร้าง",
   guildLinkBad: "ลิงก์จากเกมไม่ถูกต้องหรือหมดอายุ — กดปุ่มในเกมใหม่อีกครั้ง",
   guildNotConfigured: "ยังไม่ได้ตั้งค่าการเชื่อมกับเกม Lumivara",
   draftLegal: "ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง",
@@ -301,11 +301,11 @@ export const u = {
   betaCode: "โค้ดเชิญเบต้า",
   betaNote: "ช่วงเบต้าปิด: เปิดเฉพาะโซนไทย และต้องมีโค้ดเชิญ",
   joinWaitlist: "ลงชื่อรอคิว",
-  waitlistTitle: "รอคิวเบต้า AaiixZ Arena",
+  waitlistTitle: "รอคิวเบต้า AaiixZ Chat",
   waitlistConsent: "ยินยอมให้เก็บอีเมลเพื่อแจ้งเมื่อเปิดรับ (ถอนได้ทุกเมื่อ)",
   waitlistDone: "ลงชื่อแล้ว เราจะแจ้งทางอีเมลเมื่อเปิดรับ",
-  leavingTitle: "กำลังออกจาก Arena",
-  leavingBody: "ลิงก์นี้พาไปเว็บภายนอกที่ Arena ไม่ได้ตรวจสอบ ระวังการขอรหัสผ่านหรือข้อมูลส่วนตัว",
+  leavingTitle: "กำลังออกจาก AaiixZ Chat",
+  leavingBody: "ลิงก์นี้พาไปเว็บภายนอกที่ AaiixZ Chat ไม่ได้ตรวจสอบ ระวังการขอรหัสผ่านหรือข้อมูลส่วนตัว",
   continue: "ไปต่อ",
   linkHidden: "[ลิงก์ถูกซ่อน: ผู้ส่งไม่ได้อยู่เซิร์ฟเวอร์เดียวกับคุณ]",
   tapToView: "แตะเพื่อดูรูป (ผู้ส่งไม่ได้อยู่เซิร์ฟเวอร์เดียวกับคุณ)",
@@ -316,7 +316,7 @@ export const u = {
   downloadData: "ดาวน์โหลดข้อมูลของฉัน (JSON)",
   deleteAccount: "ลบบัญชีของฉัน",
   deleteWarn: "ลบโปรไฟล์ ข้อความ รูป และเซิร์ฟเวอร์ที่คุณเป็นเจ้าของถาวร (เก็บเฉพาะข้อมูลจราจรที่กฎหมายบังคับจนครบกำหนด) พิมพ์ DELETE เพื่อยืนยัน",
-  acctDelTitle: "ลบบัญชี AaiixZ Arena",
+  acctDelTitle: "ลบบัญชี AaiixZ Chat",
   acctDelIntro: "ลบบัญชีและข้อมูลของคุณได้เองที่หน้านี้ หรือในแอป: ตั้งค่า → ข้อมูลของฉัน → ลบบัญชีของฉัน",
   acctDelSteps: ["เข้าสู่ระบบด้วยบัญชีที่ต้องการลบ", "พิมพ์ DELETE ในช่องด้านล่าง", "กด “ลบบัญชีของฉัน” — ลบทันทีและย้อนกลับไม่ได้"],
   acctDelLogin: "เข้าสู่ระบบเพื่อลบบัญชี",
@@ -343,7 +343,7 @@ export const u = {
   clientErrorsCols: { day: "วัน", area: "กลุ่ม", code: "รหัส", count: "ครั้ง", users: "คน", browser: "เบราว์เซอร์", mime: "ชนิดไฟล์" },
   adminUsers: { title: "บัญชีผู้ใช้", open: "รายการบัญชีผู้ใช้", total: "ทั้งหมด", today: "ใหม่วันนี้", week: "7 วัน", activeToday: "ใช้งานวันนี้", search: "ค้นชื่อหรือ @username", from: "ตั้งแต่", to: "ถึง", apply: "ค้นหา", clear: "ล้าง", firstJoin: "เข้าใช้ครั้งแรก", lastActive: "ใช้งานล่าสุด", never: "ยังไม่เคย", method: { google: "Google / SSO Super Apps", email: "อีเมล" }, lang: "ภาษาแอป", teen: "บัญชีเด็ก", ageUnknown: "ไม่ทราบอายุ", empty: "ไม่พบบัญชี", matched: "พบ {n} บัญชี", page: "หน้า {p}/{n}", prev: "ก่อนหน้า", next: "ถัดไป", timeNote: "เวลาไทย (UTC+7)", source: "ช่องทาง", sources: { invite: "ลิงก์เชิญ", sso: "Super Apps", google: "Google", email: "อีเมล", other: "อื่น", unknown: "ไม่ทราบ" }, chartTitle: "สมัครใหม่รายวัน 30 วัน", chartTotal: "{n} คน", cameFrom: "มาจากไหน", invitedBy: "เชิญโดย {name}", sourceCounts: "7 วัน {a} · 30 วัน {b}", allSources: "ทุกช่องทาง", ipFilter: "กรองตามเครือข่าย {ip}", alertTitle: "สมัครถี่จากเครือข่ายเดียว", alertBody: "เครือข่าย {ip} สมัคร {n} บัญชีใน 1 ชม. (แจ้งอย่างเดียว ไม่บล็อก) — แตะเพื่อดูรายการ" },
   adminReports: { title: "เรื่องแจ้งปัญหา", open: "เรื่องแจ้งปัญหา", all: "ทั้งหมด", states: { new: "ใหม่", reviewing: "กำลังดู", fixed: "แก้แล้ว" }, reporter: "ผู้แจ้ง", firstSeen: "เข้าใช้ครั้งแรก", cameFrom: "มาจากไหน", deleted: "บัญชีถูกลบแล้ว", device: "เครื่อง", errors: "error ล่าสุด", page: "หน้า", images: "รูปหน้าจอ", setState: "เปลี่ยนสถานะ", empty: "ยังไม่มีเรื่องแจ้งปัญหา", pager: "หน้า {p}/{n}", prev: "ก่อนหน้า", next: "ถัดไป", timeNote: "เวลาไทย (UTC+7) · รูปเปิดได้เฉพาะแอดมิน", people: "{n} คนแจ้ง", devQueue: "คิว DEV", devQueueHint: "แจ้ง ≥ 2 คน = ส่งเข้าคิวงาน DEV", members: "รายงานที่รวมไว้ ({n})", split: "แยกออก", mergePlaceholder: "#รหัส 8 ตัว", mergeInto: "รวมกลุ่มนี้เข้ากับ #รหัส", merge: "รวม", mergeFailed: "รวมไม่ได้ ตรวจรหัสอีกครั้ง", failed: "บันทึกไม่สำเร็จ ลองใหม่" },
-  reportReply: { templates: { fixed: "ทีม Arena แก้ปัญหาที่คุณแจ้งแล้ว ลองใช้ใหม่ได้เลย ถ้ายังไม่ได้กด \"ยังไม่ได้\" ด้านล่าง", looking: "ทีม Arena ได้รับเรื่องที่คุณแจ้งแล้ว กำลังตรวจสอบอยู่ จะแจ้งกลับเมื่อแก้เสร็จ", need_info: "ทีม Arena ขอข้อมูลเพิ่มอีกนิด: ช่วยเล่าขั้นตอนที่ทำก่อนเจอปัญหา หรือส่งรูปหน้าจอเพิ่มในแชทนี้ได้เลย", thanks: "ขอบคุณที่แจ้งปัญหาให้ทีม Arena ช่วยให้แอปดีขึ้นมาก" }, works: "ใช้ได้แล้ว", notYet: "ยังไม่ได้", askNote: "ยังเจออาการอะไรอยู่ (ไม่บังคับ)", addShot: "แนบรูปหน้าจอใหม่", send: "ส่งให้ทีม", cancel: "ยกเลิก", thanksWorks: "ขอบคุณที่ยืนยัน 🙌", notFixedSent: "ส่งอาการล่าสุดให้ทีม Arena แล้ว ทีมจะดูต่อในเรื่องเดิม", team: "ทีม Arena", failed: "ส่งไม่สำเร็จ ลองใหม่", adminReply: "ตอบผู้แจ้ง", adminTemplate: "ข้อความสำเร็จรูป", adminOwn: "หรือพิมพ์เอง", adminSend: "ส่งเข้าแชทผู้แจ้ง", adminSent: "ส่งแล้ว", tpl: { fixed: "แก้แล้ว (มีปุ่มยืนยัน)", looking: "กำลังตรวจสอบ", need_info: "ขอข้อมูลเพิ่ม", thanks: "ขอบคุณ" }, repliedAt: "ตอบแล้ว {t}", outcomes: { confirmed: "ผู้ใช้ยืนยันว่าใช้ได้", auto_closed: "ปิดอัตโนมัติ (ไม่ตอบ 3 วัน)", not_fixed: "ผู้ใช้บอกว่ายังไม่ได้" }, reopened: "เปิดกลับ {t}", followups: "อาการล่าสุดจากผู้แจ้ง", deployFixed: "ปิดจาก deploy {ref}", refHint: "ใส่ \"Fixes report #รหัสนี้\" ใน PR → deploy + smoke ผ่าน = ปิดเรื่องและแจ้งผู้แจ้งเอง", gone: "บัญชีผู้แจ้งถูกลบแล้ว ตอบไม่ได้" },
+  reportReply: { templates: { fixed: "ทีม AaiixZ แก้ปัญหาที่คุณแจ้งแล้ว ลองใช้ใหม่ได้เลย ถ้ายังไม่ได้กด \"ยังไม่ได้\" ด้านล่าง", looking: "ทีม AaiixZ ได้รับเรื่องที่คุณแจ้งแล้ว กำลังตรวจสอบอยู่ จะแจ้งกลับเมื่อแก้เสร็จ", need_info: "ทีม AaiixZ ขอข้อมูลเพิ่มอีกนิด: ช่วยเล่าขั้นตอนที่ทำก่อนเจอปัญหา หรือส่งรูปหน้าจอเพิ่มในแชทนี้ได้เลย", thanks: "ขอบคุณที่แจ้งปัญหาให้ทีม AaiixZ ช่วยให้แอปดีขึ้นมาก" }, works: "ใช้ได้แล้ว", notYet: "ยังไม่ได้", askNote: "ยังเจออาการอะไรอยู่ (ไม่บังคับ)", addShot: "แนบรูปหน้าจอใหม่", send: "ส่งให้ทีม", cancel: "ยกเลิก", thanksWorks: "ขอบคุณที่ยืนยัน 🙌", notFixedSent: "ส่งอาการล่าสุดให้ทีม AaiixZ แล้ว ทีมจะดูต่อในเรื่องเดิม", team: "ทีม AaiixZ", failed: "ส่งไม่สำเร็จ ลองใหม่", adminReply: "ตอบผู้แจ้ง", adminTemplate: "ข้อความสำเร็จรูป", adminOwn: "หรือพิมพ์เอง", adminSend: "ส่งเข้าแชทผู้แจ้ง", adminSent: "ส่งแล้ว", tpl: { fixed: "แก้แล้ว (มีปุ่มยืนยัน)", looking: "กำลังตรวจสอบ", need_info: "ขอข้อมูลเพิ่ม", thanks: "ขอบคุณ" }, repliedAt: "ตอบแล้ว {t}", outcomes: { confirmed: "ผู้ใช้ยืนยันว่าใช้ได้", auto_closed: "ปิดอัตโนมัติ (ไม่ตอบ 3 วัน)", not_fixed: "ผู้ใช้บอกว่ายังไม่ได้" }, reopened: "เปิดกลับ {t}", followups: "อาการล่าสุดจากผู้แจ้ง", deployFixed: "ปิดจาก deploy {ref}", refHint: "ใส่ \"Fixes report #รหัสนี้\" ใน PR → deploy + smoke ผ่าน = ปิดเรื่องและแจ้งผู้แจ้งเอง", gone: "บัญชีผู้แจ้งถูกลบแล้ว ตอบไม่ได้" },
   feedbackTitle: "แจ้งบั๊ก/ความเห็น",
   markDone: "เสร็จแล้ว",
   safetyListsTitle: "รายการคำหยาบ / โดเมนดำ",
@@ -410,8 +410,8 @@ export const u = {
   shareImgLost: "ภาพไม่มาถึง ลองแชร์ใหม่อีกครั้ง",
   callShotFrom: "จอของ {name} · {ago}",
   callShotClose: "ปิดภาพ",
-  shareShotHint: "มือถือ: ถ่ายภาพหน้าจอ (ปุ่มเปิด + ลดเสียง) → แชร์ → Arena ภาพจะขึ้นจอให้อีกฝ่ายเห็นในสายนี้",
-  shareShotInstall: "ติดตั้งแอปจาก Chrome ก่อน แล้ว Arena จะอยู่ในเมนูแชร์",
+  shareShotHint: "มือถือ: ถ่ายภาพหน้าจอ (ปุ่มเปิด + ลดเสียง) → แชร์ → {app} ภาพจะขึ้นจอให้อีกฝ่ายเห็นในสายนี้",
+  shareShotInstall: "ติดตั้งแอปจาก Chrome ก่อน แล้ว {app} จะอยู่ในเมนูแชร์",
   sharePick: "เลือกเพื่อนหรือห้องก่อน",
   navFriends: "เพื่อน",
   chatSections: "ส่วนของแชท",
@@ -432,7 +432,7 @@ export const u = {
   scanHint: "เครื่องนี้เปิดกล้องสแกนในแอปไม่ได้ — กด “เลือกรูป QR” แล้วเลือกภาพหน้าจอ/รูป QR ของเพื่อนแทน",
   scanPick: "เลือกรูป QR",
   scanAim: "ส่องกล้องไปที่ QR ของเพื่อน",
-  scanNotInvite: "QR นี้ไม่ใช่ลิงก์เพิ่มเพื่อน Arena",
+  scanNotInvite: "QR นี้ไม่ใช่ลิงก์เพิ่มเพื่อน AaiixZ Chat",
   scanNoQr: "ไม่พบ QR ในรูปนี้ ลองรูปที่ชัดขึ้น",
   scanBlocked: "เปิดกล้องไม่ได้ — iPhone: ตั้งค่า > Safari > กล้อง > อนุญาต แล้วกดสแกนใหม่ · Android/คอม: กดไอคอนข้างช่องที่อยู่เว็บ > กล้อง > อนุญาต · หรือกด “เลือกรูป QR”",
   scanNoCamera: "ไม่พบกล้องในเครื่องนี้ — กด “เลือกรูป QR” แทน",
@@ -450,9 +450,9 @@ export const u = {
   unfriend: "เลิกเป็นเพื่อน",
   isFriend: "เป็นเพื่อนกันแล้ว",
   pendingIn: "ส่งคำขอถึงคุณ",
-  linkInviteTitle: "ชวนคุณเป็นเพื่อนบน AaiixZ Arena",
+  linkInviteTitle: "ชวนคุณเป็นเพื่อนบน AaiixZ Chat",
   // #invite-to-superapp: ตัวอย่างลิงก์ตอนแชร์ (OG) + ปุ่มเปิดนอกเบราว์เซอร์ในแอป (หน้าลิงก์เชิญ)
-  inviteOg: { title: "{name} ชวนคุณเป็นเพื่อนใน Arena", desc: "กดลิงก์เพื่อเพิ่มเพื่อนและแชทกันใน Arena" },
+  inviteOg: { title: "{name} ชวนคุณเป็นเพื่อนใน AaiixZ Chat", desc: "กดลิงก์เพื่อเพิ่มเพื่อนและแชทกันใน AaiixZ Chat" },
   openOutside: { title: "เปิดในเบราว์เซอร์เพื่อเพิ่มเพื่อน", body: "แอปนี้เปิดลิงก์ในเบราว์เซอร์ของแอปเอง ซึ่งล็อกอินไม่ได้ — เปิดใน Safari หรือ Chrome", safari: "เปิดใน Safari", chrome: "เปิดใน Chrome", step1: "ถ้าปุ่มไม่ทำงาน: แตะ ⋯ หรือ ↗ ที่มุมจอ", step2: "แล้วเลือก \"เปิดใน Safari\" / \"เปิดในเบราว์เซอร์\"", guide: "วิธีเปิดในเบราว์เซอร์" },
   loginToAdd: "เข้าสู่ระบบเพื่อเพิ่มเพื่อน",
   acceptInvite: "ตอบรับ",
@@ -495,7 +495,7 @@ export const u = {
   } as Record<string, string>,
   // ───── #esport-install ─────
   installApp: "ติดตั้งแอป",
-  installBannerText: "ติดตั้ง AaiixZ Arena ไว้บนหน้าจอ เปิดเร็ว ใช้ง่ายเหมือนแอป",
+  installBannerText: "ติดตั้ง AaiixZ Chat ไว้บนหน้าจอ เปิดเร็ว ใช้ง่ายเหมือนแอป",
   installIosStep1: "กดปุ่มแชร์ ที่แถบล่างของ Safari",
   installIosStep2: "เลือก \"เพิ่มไปยังหน้าจอโฮม\" แล้วกด เพิ่ม",
   installInApp: "แอปนี้ (เช่น LINE, Facebook, Messenger) ติดตั้งไม่ได้ — คัดลอกลิงก์ไปเปิดใน Chrome หรือ Safari แล้วกดติดตั้งอีกครั้ง",
@@ -865,7 +865,7 @@ export const u = {
     "googleNote": "ล็อกอิน Google ใช้ไม่ได้ในเบราว์เซอร์ของแอปแชท — เปิดในเบราว์เซอร์ หรือใช้ลิงก์อีเมลด้านล่าง"
   },
   // ───── #icon-refresh-hint-chat ─────
-  iconHint: { title: "มีไอคอนใหม่ ติดตั้งใหม่เพื่ออัปเดต", android: "Android: กดค้างที่ไอคอน AaiixZ Arena บนหน้าจอหลัก → ถอนการติดตั้ง/ลบ แล้วเปิด arena.aaiixz.com ใน Chrome → ⋮ → ติดตั้งแอป (ข้อมูลแชทอยู่ในบัญชี ไม่หาย)", ios: "iPhone: กดค้างที่ไอคอน AaiixZ Arena → ลบแอป แล้วเปิด arena.aaiixz.com ใน Safari → แชร์ ↑ → เพิ่มไปยังหน้าจอโฮม (ข้อมูลแชทอยู่ในบัญชี ไม่หาย)", close: "ปิด" },
+  iconHint: { title: "มีไอคอนใหม่ ติดตั้งใหม่เพื่ออัปเดต", android: "Android: กดค้างที่ไอคอน AaiixZ Chat บนหน้าจอหลัก → ถอนการติดตั้ง/ลบ แล้วเปิด arena.aaiixz.com ใน Chrome → ⋮ → ติดตั้งแอป (ข้อมูลแชทอยู่ในบัญชี ไม่หาย)", ios: "iPhone: กดค้างที่ไอคอน AaiixZ Chat → ลบแอป แล้วเปิด arena.aaiixz.com ใน Safari → แชร์ ↑ → เพิ่มไปยังหน้าจอโฮม (ข้อมูลแชทอยู่ในบัญชี ไม่หาย)", close: "ปิด" },
   // ───── #esport-instant ─────
   newVersion: "มีเวอร์ชันใหม่",
   reloadNow: "อัปเดตเลย",
@@ -1130,7 +1130,7 @@ export const u = {
   pushCtaLater: "ไว้ทีหลัง",
   pushMove: "บัญชีนี้เปิดแจ้งเตือนในแอป AaiixZ (app.aaiixz.com) แล้ว — ถ้าเครื่องนี้ติดตั้งแอปไว้ ย้ายแจ้งเตือนไปที่แอปเพื่อไม่ให้ขึ้นซ้ำ 2 อัน",
   pushMoveBtn: "ย้ายไปที่แอป",
-  pushIosSteps: "iPhone/iPad: แตะปุ่มแชร์ → \"เพิ่มไปยังหน้าจอโฮม\" แล้วเปิด AaiixZ Arena จากไอคอนบนหน้าจอโฮม จากนั้นกด \"เปิดแจ้งเตือน\" (iOS 16.4 ขึ้นไป)",
+  pushIosSteps: "iPhone/iPad: แตะปุ่มแชร์ → \"เพิ่มไปยังหน้าจอโฮม\" แล้วเปิด AaiixZ Chat จากไอคอนบนหน้าจอโฮม จากนั้นกด \"เปิดแจ้งเตือน\" (iOS 16.4 ขึ้นไป)",
   pushMsgSound: "เสียงสั้น ๆ เมื่อมีข้อความเข้าห้องอื่น (ตอนเปิดแอปอยู่)",
   pushPerChat: "ปิดเสียงรายห้อง/กลุ่มได้ที่เมนู ⋯ ในห้องแชท",
   pushWhat: "แจ้ง: แชทส่วนตัว/กลุ่ม · ถูก @แท็กในห้องเซิร์ฟเวอร์ · คำขอเป็นเพื่อน · สายเข้า · ไม่แสดงรูป",
@@ -1291,7 +1291,7 @@ export const u = {
     seen: { friends: "เพื่อนเห็น", only: "เพื่อนที่เลือกเห็น", except: "ซ่อนจากบางคน", me: "เฉพาะฉัน" },
   },
   /** อีเมลลิงก์ล็อกอิน (#arena-lang-vi) */
-  loginMail: { subject: "ลิงก์เข้าสู่ระบบ AaiixZ Arena", body: "กดปุ่มเพื่อเข้าสู่ระบบ (ใช้ได้ 15 นาที ครั้งเดียว)", button: "เข้าสู่ระบบ", ignore: "ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร" },
+  loginMail: { subject: "ลิงก์เข้าสู่ระบบ AaiixZ Chat", body: "กดปุ่มเพื่อเข้าสู่ระบบ (ใช้ได้ 15 นาที ครั้งเดียว)", button: "เข้าสู่ระบบ", ignore: "ถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร" },
 };
 
 export type Dict = typeof t;

@@ -179,7 +179,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
                 className="btn-sm primary"
                 onClick={async () => {
                   const nav = navigator as Navigator & { share?: (d: { url: string; title?: string }) => Promise<void> };
-                  if (nav.share) await nav.share({ url, title: "AaiixZ Arena" }).catch(() => {});
+                  if (nav.share) await nav.share({ url, title: "AaiixZ Chat" }).catch(() => {});
                   else {
                     await navigator.clipboard?.writeText(url).catch(() => {});
                     setMsg(u.copied);

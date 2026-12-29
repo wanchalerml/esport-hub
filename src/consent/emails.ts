@@ -4,10 +4,10 @@
  */
 export function parentRequestEmail(p: { who: string; version: string; link: string; deadline: string }) {
   return {
-    subject: "ขอความยินยอมผู้ปกครอง — AaiixZ Arena / Parental consent request",
+    subject: "ขอความยินยอมผู้ปกครอง — AaiixZ Chat / Parental consent request",
     text:
-      `${p.who} ขอให้ท่านยินยอมการใช้ AaiixZ Arena (ร่างข้อความยินยอม ${p.version})\n` +
-      `${p.who} asked for your consent to use AaiixZ Arena.\n\n${p.link}\n\n` +
+      `${p.who} ขอให้ท่านยินยอมการใช้ AaiixZ Chat (ร่างข้อความยินยอม ${p.version})\n` +
+      `${p.who} asked for your consent to use AaiixZ Chat.\n\n${p.link}\n\n` +
       `หากไม่ได้รับความยินยอมภายใน ${p.deadline} บัญชีจะถูกลบ / The account will be deleted if consent is not given by ${p.deadline}.\n` +
       `หากท่านไม่รู้จักผู้ขอ ไม่ต้องทำอะไร / If you don't know this person, ignore this email.`,
   };
@@ -15,7 +15,7 @@ export function parentRequestEmail(p: { who: string; version: string; link: stri
 
 export function consentConfirmedEmail(p: { version: string; at: string; link: string }) {
   return {
-    subject: "ยืนยันความยินยอม — AaiixZ Arena / Consent confirmed",
+    subject: "ยืนยันความยินยอม — AaiixZ Chat / Consent confirmed",
     text:
       `ท่านให้ความยินยอมแล้ว (ข้อความเวอร์ชัน ${p.version}) เมื่อ ${p.at}\n` +
       `You gave consent (text version ${p.version}) at ${p.at}.\n\n` +

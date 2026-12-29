@@ -129,7 +129,7 @@ test("ไอคอน/โลโก้ใหม่: ทุกขนาด 16–51
   expect(dims.map(([s, w, h]) => `${s} ${w}x${h}`)).toEqual([
     "/icons/favicon-32.png 32x32", "/icons/icon-48.png 48x48", "/icons/badge-96.png 96x96", "/icons/logo-email.png 144x144",
     "/icons/apple-touch-icon.png 180x180", "/icons/icon-192.png 192x192", "/icons/icon-512.png 512x512", "/icons/icon-512-maskable.png 512x512",
-    "/icons/og.png 1200x630", "/icons/arena-icon.svg 512x512", "/icons/arena-mark.svg 164x150",
+    "/icons/og.png 1200x630", "/icons/arena-icon.svg 512x512", "/icons/arena-mark.svg 512x512", // #chat-logo: mark ชุด AaiixZ (brand/aaiixz/Logos/aaiixz-mark.svg) กรอบ 512
   ]);
   // SVG วาดได้คมทุกขนาด: เรนเดอร์ 16 / 48 / 512 แล้วต้องมีสี gradient (ไม่ว่าง ไม่ใช่รูปบิตแมปขยาย)
   await page.setContent(`<div style="display:flex;gap:8px;background:#fff">${[16, 48, 512].map((n) => `<img src="https://localhost:8790/icons/arena-icon.svg" width="${n}" height="${n}">`).join("")}</div>`);
