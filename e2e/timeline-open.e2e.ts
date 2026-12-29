@@ -18,7 +18,7 @@ const lang = (p: Page, value: string) => p.context().addCookies([{ name: "lang",
 test("สวิตช์มาจาก wrangler.jsonc จริง · การ์ดอยู่บนสุดของหน้าเพื่อน · แถบในรายการแชท → เปิดไทม์ไลน์", async ({ browser }, info) => {
   expect(readFileSync("playwright.config.ts", "utf8")).not.toContain("TIMELINE_ENABLED");
   const p = await open(browser, `tl-${info.project.name}`, "/chat/friends");
-  expect(await p.locator("main > *").first().getAttribute("data-testid")).toBe("timeline-link");
+  await expect(p.locator("main > *").first()).toHaveAttribute("data-testid", "timeline-link"); // รอโครงระหว่างโหลดหายก่อน
   await p.getByTestId("timeline-link").click();
   await expect(p.getByTestId("timeline")).toBeVisible();
   await p.goto("/chat/home");
