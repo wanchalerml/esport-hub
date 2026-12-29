@@ -102,6 +102,20 @@ async function check(page: Page, label: string, width: number) {
   expect(r, label).toEqual([]);
 }
 
+
+test.beforeEach(({ page, context }, info) => {
+  const open = new Map<unknown, string>(), log: string[] = [];
+  const t0 = Date.now();
+  void page;
+  context.on("request", (r) => (open.set(r, `${r.method()} ${r.resourceType()} ${r.url().slice(0, 140)} @${Date.now() - t0}`), log.push(`${Date.now() - t0} > ${r.url().slice(0, 120)}`)));
+  for (const e of ["requestfinished", "requestfailed"] as const) context.on(e, (r) => (open.delete(r), log.push(`${Date.now() - t0} ${e} ${r.url().slice(0, 120)} ${r.failure()?.errorText ?? ""}`)));
+  setTimeout(() => {
+    if (info.status !== undefined && info.duration) return;
+    for (const v of open.values()) console.log("PEND", info.title.slice(0, 20), page.url(), v);
+    for (const l of log.slice(-45)) console.log("PLOG", l);
+  }, 60_000).unref();
+});
+
 for (const [size, viewport] of Object.entries(SIZES)) {
   for (const locale of ALL_LOCALES_AT.has(size) ? LOCALES : (["th", "en"] as const)) {
     test.describe(`${size} ${locale}`, () => {

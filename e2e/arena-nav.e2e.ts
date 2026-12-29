@@ -217,6 +217,12 @@ test("standalone (ติดตั้ง PWA) 390×844: แถบ+โลโก้
 
 test("โลโก้ A ทุกหน้า → หน้าหลัก Super Apps (app.aaiixz.com/)", async ({ browser }) => {
   const { ctx, page } = await open(browser, 390, 844);
+  const pend = new Map<unknown, string>();
+  const t0 = Date.now();
+  ctx.on("request", (r) => pend.set(r, `${r.resourceType()} ${r.url().slice(0, 140)} @${Date.now() - t0}`));
+  ctx.on("requestfinished", (r) => pend.delete(r));
+  ctx.on("requestfailed", (r) => pend.delete(r));
+  const tm = setTimeout(() => { for (const v of pend.values()) console.log("PEND nav", page.url(), v); console.log("PEND nav end"); }, 60_000);
   for (const path of ["/home", "/friends", "/settings", "/settings/notifications", `/c/${encodeURIComponent(data().dm)}`]) {
     await page.goto(`${path}${path === "/home" ? "?app=superapp" : ""}`);
     await expect(page.locator("html")).toHaveClass(/has-arena-nav/);
@@ -229,6 +235,7 @@ test("โลโก้ A ทุกหน้า → หน้าหลัก Super
     await expect(page, path).toHaveURL(`${SHELL}/`);
     await expect(page.locator("#shell-page")).toHaveText("/");
   }
+  clearTimeout(tm);
   await ctx.close();
 });
 

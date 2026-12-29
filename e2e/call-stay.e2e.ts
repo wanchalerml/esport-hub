@@ -37,18 +37,10 @@ function spy(lan: string) {
   window.WebSocket = class extends WS {
     constructor(u: string | URL, p?: string | string[]) {
       super(u, p);
-      if (String(u).includes("/api/rt/")) {
-        w.__rt.push(this);
-        const n = w.__rt.length, L = ((window as unknown as { __L: string[] }).__L ??= []);
-        const room = decodeURIComponent(String(u)).split("/rt/")[1].slice(0, 12);
-        for (const k of ["open", "close"]) this.addEventListener(k, () => L.push(`${Math.round(performance.now())} ws${n} ${k} ${room}`));
-        this.addEventListener("message", (e) => String(e.data).includes('"call"') && L.push(`${Math.round(performance.now())} ws${n} < ${String(e.data).slice(0, 230)}`));
-        L.push(`${Math.round(performance.now())} ws${n} new ${room}`);
-      }
+      if (String(u).includes("/api/rt/")) w.__rt.push(this);
     }
     send(d: string) {
       if (this.url.includes("/api/rt/")) w.__sent.push(String(d));
-      if (String(d).includes('"call"')) ((window as unknown as { __L: string[] }).__L ??= []).push(`${Math.round(performance.now())} ws${w.__rt.indexOf(this) + 1} > ${String(d).slice(0, 230)}`);
       super.send(d);
     }
   } as typeof WebSocket;
@@ -59,18 +51,13 @@ function spy(lan: string) {
   md.getUserMedia = async (c) => {
     let s: MediaStream;
     try {
-      const M = (window as unknown as { __mode?: string }).__mode;
-      const ac = M === "1" ? ((w as unknown as { __one?: AudioContext }).__one ??= new AudioContext()) : new AudioContext();
+      const ac = new AudioContext();
       void ac.resume();
       const o = ac.createOscillator();
       const d = ac.createMediaStreamDestination();
       o.connect(d);
       o.start();
       s = d.stream;
-      if (M === "3") for (const t of s.getAudioTracks()) {
-        const stop = t.stop.bind(t);
-        t.stop = () => (o.disconnect(), void ac.close(), stop());
-      }
       if (c?.video && real) for (const t of (await real({ video: c.video })).getVideoTracks()) s.addTrack(t);
     } catch {
       s = new MediaStream();
@@ -119,12 +106,6 @@ function spy(lan: string) {
     constructor(c?: RTCConfiguration) {
       super(c);
       w.__pcs.push(this);
-      const n = w.__pcs.length, L = ((window as unknown as { __L: string[] }).__L ??= []);
-      for (const k of ["connectionstatechange", "iceconnectionstatechange", "signalingstatechange", "icegatheringstatechange"]) this.addEventListener(k, () => L.push(`${Math.round(performance.now())} pc${n} ${this.connectionState}/${this.iceConnectionState}/${this.signalingState}/${this.iceGatheringState}`));
-    }
-    close() {
-      if ((window as unknown as { __mode?: string }).__mode === "2") for (const x of this.getSenders()) x.track?.stop();
-      super.close();
     }
     // แทนการค้นชื่อ mDNS ของเครือข่ายจริงเท่านั้น — ICE/DTLS/เสียงยังเป็นของจริง
     addIceCandidate(c?: RTCIceCandidateInit | RTCIceCandidate | null) {
@@ -135,7 +116,6 @@ function spy(lan: string) {
   let run = 0;
   setInterval(async () => {
     const p = w.__pcs.at(-1);
-    if ((window as unknown as { __nostats?: boolean }).__nostats) return;
     if (!p || p.connectionState !== "connected") return;
     let n = 0;
     (await p.getStats()).forEach((s) => {
@@ -152,7 +132,6 @@ async function open(who: 1 | 2 | 3, path: string, o: { width?: number; height?: 
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: o.width ?? 384, height: o.height ?? 830 }, storageState: `${STATE}/sy${br[0]}${who}.json`, ...(br === "chromium" ? { permissions: ["camera", "microphone"] } : {}) });
   await ctx.addCookies([{ name: "lang", value: o.lang ?? "th", url: BASE }]);
   await ctx.addInitScript(spy, LAN);
-  await ctx.addInitScript((m) => void ((window as unknown as { __mode?: string }).__mode = m), process.env.MODE ?? "0");
   await ctx.addInitScript(() => localStorage.setItem("mic-explained", "1"));
   const page = await ctx.newPage();
   await page.goto(`${BASE}${path}`);
@@ -334,7 +313,7 @@ test("เน็ตหลุดตอนอยู่ห้องอื่น = �
 // WebKit บน Linux: หน้าของ A ล่มเอง (SIGSEGV ใน gst_audio_resampler_resample ของ GStreamer) ราว 3% ตอนเครื่องโหลดหนัก — core dump ตรงกันทุกครั้ง
 // ไม่ใช่โค้ดแอป (Safari ไม่ใช้ GStreamer) · ลองเลี่ยงแล้ว 5 แบบไม่หาย (รอสายแรกปิด · ไม่อ่านสถิติ · AudioContext เดียว · หยุดไมค์ก่อนปิดสาย · ปิด AudioContext)
 test("สายที่สองเข้าตอนอยู่ห้องอื่น: ปฏิเสธ = คุยต่อ · รับ = วางสายแรก แล้วต่อสายใหม่ (แม้เปิดห้องนั้นอยู่แล้ว)", async () => {
-  test.setTimeout(200_000);
+  test.setTimeout(90_000);
   const { a, b } = await talk();
   await a.getByTestId("call-minimize").click();
   await visit(a, data().rooms[0]);
@@ -348,26 +327,7 @@ test("สายที่สองเข้าตอนอยู่ห้อง�
   await c.locator(".app-top button.ibtn-accent").first().click();
   await a.locator(".ring-screen .call-btn.ok").click({ timeout: 10_000 });
   await expect(b.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
-  try {
-    for (const p of [a, c]) await expect(p.getByTestId("call-timer")).toBeVisible({ timeout: 20_000 });
-  } catch (e) {
-    for (const [n, p] of [["a", a], ["c", c]] as const) {
-      const L0 = await p.evaluate(() => [...(window as unknown as { __L: string[] }).__L, `state ${(window as unknown as W).__pcs.map((x) => `${x.connectionState}/${x.iceConnectionState}/${x.signalingState}`)} ${document.querySelector(".call-overlay")?.textContent?.slice(0, 200)}`]).catch((e) => [String(e)]);
-      for (const x of L0.slice(-90)) console.log("DIAG0", n, x);
-      const L = await p.evaluate(async () => {
-        const w = window as unknown as W & { __L: string[] };
-        const out = [...w.__L, `url ${location.href} vis ${document.visibilityState} mics ${w.__mics.map((t) => t.readyState)} now ${Math.round(performance.now())}`, `txt ${document.querySelector(".call-overlay")?.textContent?.slice(0, 200)}`];
-        const p = w.__pcs.at(-1);
-        out.push(`pc ${p?.connectionState}/${p?.iceConnectionState}/${p?.signalingState}`);
-        const g = p && (await Promise.race([p.getStats(), new Promise<null>((r) => setTimeout(() => r(null), 3000))]));
-        if (!g) out.push("stat HANG");
-        else g.forEach((x) => /candidate|transport/.test(x.type) && out.push(`stat ${JSON.stringify(x).slice(0, 330)}`));
-        return out;
-      }).catch((e) => [String(e)]);
-      for (const x of L.slice(-90)) console.log("DIAG", n, x);
-    }
-    throw e;
-  }
+  for (const p of [a, c]) await expect(p.getByTestId("call-timer")).toBeVisible({ timeout: 20_000 });
   expect(await st(a)).toMatchObject({ pcs: 2, live: 1 });
   await a.locator(".call-btn.end").click();
   await expect(c.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
