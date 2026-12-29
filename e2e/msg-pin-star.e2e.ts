@@ -252,3 +252,31 @@ for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
       await a.ctx.close();
     }
   });
+
+test("แผ่นหมุด: Esc ปิดได้แม้หน้าเพิ่งวาดใหม่ · เลิกปักตัวสุดท้ายแล้วมีคนปักใหม่ = แผ่นไม่เด้งเอง", async () => {
+  const [a, b] = [await open("ps1"), await open("ps2")];
+  const w = `esc${Date.now().toString(36)}`;
+  for (const i of [1, 2]) await post(a.page, { content: `${w}-${i}` });
+  await expect(msg(b.page, `${w}-2`)).toHaveCount(1);
+  await clearPins(b.page);
+  const bar = b.page.getByTestId("pin-bar");
+  const pinned = b.page.getByTestId("pins-sheet");
+  for (const i of [1, 2]) await act(a.page, `${w}-${i}`, "sheet-pin");
+  await expect(b.page.getByTestId("pin-more")).toHaveText(/2/);
+  // เครื่องช้า: Esc มาถึงติดกับการวาดรายการใหม่ (เดิมแผ่นค้าง)
+  await (await b.ctx.newCDPSession(b.page)).send("Emulation.setCPUThrottlingRate", { rate: 3 });
+  await b.page.getByTestId("pin-more").tap();
+  await b.page.getByTestId("pin-remove").first().tap();
+  await expect(a.page.getByTestId("pin-bar")).toContainText(`${w}-1`);
+  await b.page.keyboard.press("Escape");
+  await expect(pinned).toHaveCount(0);
+  await b.page.getByTestId("pin-more").tap();
+  await b.page.getByTestId("pin-remove").first().tap();
+  await expect(bar).toHaveCount(0);
+  await act(a.page, `${w}-2`, "sheet-pin");
+  await expect(bar).toContainText(`${w}-2`);
+  await expect(pinned).toHaveCount(0);
+  await clearPins(b.page);
+  await a.ctx.close();
+  await b.ctx.close();
+});

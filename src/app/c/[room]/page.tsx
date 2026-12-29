@@ -23,21 +23,22 @@ export default async function RoomPage({ params, searchParams }: { params: Promi
   const { u, t, locale } = await getDict();
   const { ctx, me } = await requirePage(`/c/${raw}`);
   // คำขอ D1 ที่ไม่พึ่งกันยิงพร้อมกัน (#esport-speed) — สิทธิ์ห้องยังตรวจใน roomInfo ก่อนใช้ผลอื่น
-  const [info, packs, muted, following, quick, pinned] = await Promise.all([
+  const [info, packs, muted, following, quick, pinned, myBlocks] = await Promise.all([
     roomInfo(ctx, room).catch(() => null),
     listStickerPacks(ctx),
     isMuted(ctx, room).catch(() => false),
     room.startsWith("channel:") ? isFollowing(ctx, room).catch(() => false) : Promise.resolve(false),
     quickActions(ctx).catch(() => undefined),
     isPinned(ctx, room).catch(() => false),
+    listMyBlocks(ctx).catch(() => []),
   ]);
   if (!info) notFound();
   // DM 1:1: คู่สนทนา + สถานะเพื่อน + เวลาอ่านล่าสุด (ติ๊กอ่านแล้ว)
   let peer: { id: string; isFriend: boolean; readAt: number | null; deliveredAt: number | null; iBlocked: boolean; lastSeen: number | null } | null = null;
   const other = info.kind === "dm" && !info.isGroup ? info.people.find((p) => p.id !== me.id) : undefined;
   if (other) {
-    const [rel, ticks, blocks, lastSeen] = await Promise.all([relationWith(ctx, other.id).catch(() => null), peerTicks(ctx, room), listMyBlocks(ctx), lastSeenOf(ctx.db, other.id)]);
-    peer = { id: other.id, isFriend: rel?.relation === "friends", readAt: ticks.readAt, deliveredAt: ticks.deliveredAt, iBlocked: blocks.some((b) => b.blocked_id === other.id), lastSeen };
+    const [rel, ticks, lastSeen] = await Promise.all([relationWith(ctx, other.id).catch(() => null), peerTicks(ctx, room), lastSeenOf(ctx.db, other.id)]);
+    peer = { id: other.id, isFriend: rel?.relation === "friends", readAt: ticks.readAt, deliveredAt: ticks.deliveredAt, iBlocked: myBlocks.some((b) => b.blocked_id === other.id), lastSeen };
   }
   // แท็บเล็ต ≥768: รายการแชท + ห้อง · คอม ≥1024: + แถบเมนูซ้าย · ≥1440: + แผงรายละเอียด (ใน ChatRoomClient)
   return (
@@ -62,6 +63,7 @@ export default async function RoomPage({ params, searchParams }: { params: Promi
         quick={quick}
         pinned={pinned}
         locale={locale}
+        blockedIds={myBlocks.map((b) => b.blocked_id)}
       />
     </div>
   );

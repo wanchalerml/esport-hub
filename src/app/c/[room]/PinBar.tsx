@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon, IconButton } from "@/components/Icon";
 import type { UI } from "@/i18n/ui";
 import { useBackLayer } from "@/lib/use-back-layer";
@@ -23,6 +23,10 @@ export function PinBar(p: P) {
   const { u, pins, canPin, who, rulesFor, onGo } = p;
   const [open, setOpen] = useState(false);
   const top = pins[0];
+  // หมุดหมดแล้ว = ปิดแผ่นจริง ๆ (เดิมค้างสถานะ "เปิด" → มีคนปักใหม่ แผ่นเด้งขึ้นเอง)
+  useEffect(() => {
+    if (!top) setOpen(false);
+  }, [top]);
   if (!top) return null;
   return (
     <>

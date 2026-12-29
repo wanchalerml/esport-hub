@@ -1129,8 +1129,20 @@ html[data-arena-app] [data-premium-buy] { display: none !important; }
 
 /* #photo-viewer-fix1: จอสายเข้า (.ring-screen/.incoming-call) z-index 1100 > ตัวดูรูป/จอ 1000 · ตัวดูปิดตัวเองเมื่อสายเข้าอยู่แล้ว (กันพลาด) */
 /* #photo-viewer: ดูรูปเต็มจอทับหน้าเดิม (ใช้กรอบเดียวกับ .screen-viewer) · ปุ่มปิด ≥44px เห็นชัดบนรูปทุกสี · ไม่ชนแถบสถานะ */
-.photo-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; will-change: transform; -webkit-user-drag: none; }
+.photo-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; will-change: transform; -webkit-user-drag: none; transition: transform .2s ease-out; }
+/* #photo-swipe: ทุกรูปซ้อนกลางจอ แล้วเลื่อนด้วย transform (รูปข้างเคียงอยู่นอกจอ) */
+.photo-viewer > img { position: absolute; inset: 0; margin: auto; }
+.photo-viewer .photo-side { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .photo-viewer img { transition: none; } }
 .photo-viewer .photo-close { min-width: 48px; min-height: 48px; background: rgba(0, 0, 0, .55); box-shadow: 0 0 0 2px rgba(255, 255, 255, .35); }
+
+/* #photo-swipe: ปุ่มรูปก่อน/ถัดไปกลางขอบซ้าย/ขวา (≥48px · เห็นชัดบนรูปทุกสี) + ตำแหน่ง 3/12 */
+.photo-viewer .photo-nav { position: absolute; top: 50%; transform: translateY(-50%); min-width: 48px; min-height: 48px; background: rgba(0, 0, 0, .55); color: var(--arena-white, #fff); border: 0; box-shadow: 0 0 0 2px rgba(255, 255, 255, .35); }
+.photo-viewer .photo-prev { left: max(8px, env(safe-area-inset-left)); }
+.photo-viewer .photo-next { right: max(8px, env(safe-area-inset-right)); }
+.photo-viewer .photo-nav:disabled { opacity: .3; }
+.photo-viewer .photo-pos { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--arena-white, #fff); background: rgba(0, 0, 0, .55); border-radius: 999px; padding: 4px 10px; }
+.photo-viewer .screen-viewer-bar .help { flex: 1; min-width: 0; }
 
 /* #msg-forward: แผ่นล่างของข้อความ (กดค้าง/คลิกขวา/Enter) · ปุ่ม ≥ 48px · ป้าย "ส่งต่อ" · แผ่นเลือกห้อง */
 .acts-sheet { gap: 0; }
