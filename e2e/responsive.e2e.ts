@@ -31,8 +31,19 @@ const LOCALES = ["th", "en", "zh-Hans", "ko", "lo", "vi"] as const;
 const STATE = ".e2e/state";
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string; group: string; channel: string | null; server: string };
 
+const track = (c: import("@playwright/test").BrowserContext) => {
+  const m = new Map<unknown, string>(), t0 = Date.now(), done: string[] = [];
+  c.on("request", (r) => void m.set(r, `${Date.now() - t0} ${r.resourceType()} ${r.url().slice(-90)}`));
+  c.on("requestfinished", (r) => void (done.push(`${Date.now() - t0} fin ${r.url().slice(-70)}`), m.delete(r)));
+  c.on("requestfailed", (r) => void (done.push(`${Date.now() - t0} FAIL ${r.url().slice(-70)} ${r.failure()?.errorText}`), m.delete(r)));
+  return (why: string) => { console.log("HANG", why, Date.now() - t0); for (const v of m.values()) console.log("HPEND", v); for (const d of done.slice(-12)) console.log("HLAST", d); };
+};
+let dump: (w: string) => void = () => {};
 async function check(page: Page, label: string, width: number) {
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(async () => {
+    dump(`${label} ${page.url()}`);
+    console.log("HSTATE", await Promise.race([page.evaluate(async () => JSON.stringify({ rs: document.readyState, vis: document.visibilityState, fonts: document.fonts.status, img: [...document.images].filter((i) => !i.complete).map((i) => i.src.slice(-60)), scripts: document.scripts.length, res: performance.getEntriesByType("resource").length, zero: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter((r) => !r.responseEnd).map((r) => r.name), css: [...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")].filter((l) => !l.sheet).map((l) => l.href), nav: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming)?.loadEventEnd, now: performance.now() })), new Promise((r) => setTimeout(() => r("evaluate ค้าง"), 5000))]));
+  });
   const r = await page.evaluate((width) => {
     const out: string[] = [];
     const doc = document.documentElement;
@@ -102,26 +113,13 @@ async function check(page: Page, label: string, width: number) {
   expect(r, label).toEqual([]);
 }
 
-
-test.beforeEach(({ page, context }, info) => {
-  const open = new Map<unknown, string>(), log: string[] = [];
-  const t0 = Date.now();
-  void page;
-  context.on("request", (r) => (open.set(r, `${r.method()} ${r.resourceType()} ${r.url().slice(0, 140)} @${Date.now() - t0}`), log.push(`${Date.now() - t0} > ${r.url().slice(0, 120)}`)));
-  for (const e of ["requestfinished", "requestfailed"] as const) context.on(e as "requestfinished", (r) => (open.delete(r), log.push(`${Date.now() - t0} ${e} ${r.url().slice(0, 120)} ${r.failure()?.errorText ?? ""}`)));
-  setTimeout(() => {
-    if (info.status !== undefined && info.duration) return;
-    for (const v of open.values()) console.log("PEND", info.title.slice(0, 20), page.url(), v);
-    for (const l of log.slice(-45)) console.log("PLOG", l);
-  }, 60_000).unref();
-});
-
 for (const [size, viewport] of Object.entries(SIZES)) {
   for (const locale of ALL_LOCALES_AT.has(size) ? LOCALES : (["th", "en"] as const)) {
     test.describe(`${size} ${locale}`, () => {
       test.use({ viewport });
 
       test("ไม่ล็อกอิน: / · /login · /help", async ({ page, context }) => {
+        dump = track(context);
         await context.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
         for (const path of ["/", "/login", "/help"]) {
           await page.goto(path);
