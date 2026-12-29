@@ -773,6 +773,8 @@ export const u: UI = {
   voiceErrBlocked: "The browser blocked playback — tap play again",
   voiceRetry: "Retry",
   voiceShowText: "Show text",
+  // #stt-spoken-lang
+  speechLang: { title: "Language you speak in voice messages", auto: "Automatic", help: "Used to turn voice into text, separate from the menu language. Automatic = the language you type in that chat, then the menu language.", saved: "Saved", wrong: "Wrong language?", pick: "Language spoken in this clip", replace: "Your corrected text will be replaced. Transcribe again?", redo: "Transcribe in {lang}", next: "Next time we'll use {lang}. Change it in Settings › Language.", limit: "This clip can't be transcribed again. Tap \"Fix text\" to correct it yourself." },
   voiceFixText: "Fix text",
   voiceFixSave: "Save",
   voiceFixCancel: "Cancel",
@@ -1111,7 +1113,7 @@ export const u: UI = {
   idleFpsNote: "Still picture, fewer frames to save data",
   callStatusMore: "Tap for details",
   callStay: { busy: "You're on a call. Hang up first, then try again.", noRec: "You're on a call. You can record after you hang up.", noPlay: "You're on a call. You can play voice messages after you hang up." },
-  callUi: { minimize: "Back to chat", expand: "Back to the call screen", leaveAsk: "Leaving Chat ends the call. Leave?", more: "More", textSize: "Text size", smaller: "Smaller text", larger: "Larger text", glyph: "A", s0: "Small", s1: "Normal", s2: "Large", s3: "Extra large", mutedNote: "Your mic is off" },
+  callUi: { minimize: "Back to chat", expand: "Back to the call screen", expandShort: "Expand", leaveAsk: "Leaving Chat ends the call. Leave?", more: "More", textSize: "Text size", smaller: "Smaller text", larger: "Larger text", glyph: "A", s0: "Small", s1: "Normal", s2: "Large", s3: "Extra large", mutedNote: "Your mic is off" },
   dataSaverSetting: "Data saver for calls",
   dataSaverHelp: "Slightly lowers video and audio quality to use less data · Auto = turns on with mobile data or Data Saver",
   dataSaverOpts: { auto: "Auto", on: "On", off: "Off" },

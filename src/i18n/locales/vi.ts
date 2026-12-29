@@ -773,6 +773,8 @@ export const u: UI = {
   voiceErrBlocked: "Trình duyệt chặn phát — hãy bấm phát lại",
   voiceRetry: "Thử lại",
   voiceShowText: "Hiện chữ",
+  // #stt-spoken-lang
+  speechLang: { title: "Ngôn ngữ bạn nói trong tin nhắn thoại", auto: "Tự động", help: "Dùng khi chuyển giọng nói thành chữ, tách biệt với ngôn ngữ menu. Tự động = theo ngôn ngữ bạn gõ trong phòng đó, rồi đến ngôn ngữ menu.", saved: "Đã lưu", wrong: "Sai ngôn ngữ?", pick: "Ngôn ngữ nói trong đoạn này", replace: "Phần chữ bạn đã sửa sẽ bị thay thế. Chuyển lại chứ?", redo: "Chuyển lại bằng {lang}", next: "Lần sau sẽ dùng {lang}. Đổi trong Cài đặt › Ngôn ngữ.", limit: "Đoạn này không thể chuyển lại nữa. Bạn có thể tự sửa chữ." },
   voiceFixText: "Sửa chữ",
   voiceFixSave: "Lưu",
   voiceFixCancel: "Hủy",
@@ -1111,7 +1113,7 @@ export const u: UI = {
   idleFpsNote: "Hình ảnh đứng yên, giảm khung hình để tiết kiệm dữ liệu",
   callStatusMore: "Chạm để xem chi tiết",
   callStay: { busy: "Bạn đang gọi. Hãy gác máy rồi thử lại", noRec: "Bạn đang gọi. Có thể ghi âm sau khi gác máy", noPlay: "Bạn đang gọi. Có thể nghe tin nhắn thoại sau khi gác máy" },
-  callUi: { minimize: "Quay lại chat", expand: "Quay lại màn hình cuộc gọi", leaveAsk: "Rời khỏi Chat sẽ kết thúc cuộc gọi. Rời đi?", more: "Thêm", textSize: "Cỡ chữ", smaller: "Chữ nhỏ hơn", larger: "Chữ lớn hơn", glyph: "A", s0: "Nhỏ", s1: "Thường", s2: "Lớn", s3: "Rất lớn", mutedNote: "Bạn đang tắt mic" },
+  callUi: { minimize: "Quay lại chat", expand: "Quay lại màn hình cuộc gọi", expandShort: "Mở rộng", leaveAsk: "Rời khỏi Chat sẽ kết thúc cuộc gọi. Rời đi?", more: "Thêm", textSize: "Cỡ chữ", smaller: "Chữ nhỏ hơn", larger: "Chữ lớn hơn", glyph: "A", s0: "Nhỏ", s1: "Thường", s2: "Lớn", s3: "Rất lớn", mutedNote: "Bạn đang tắt mic" },
   dataSaverSetting: "Tiết kiệm dữ liệu khi gọi",
   dataSaverHelp: "Giảm nhẹ chất lượng video và âm thanh để dùng ít dữ liệu hơn · Tự động = bật khi dùng dữ liệu di động hoặc Trình tiết kiệm dữ liệu",
   dataSaverOpts: { auto: "Tự động", on: "Bật", off: "Tắt" },

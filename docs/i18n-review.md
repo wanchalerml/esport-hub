@@ -7,6 +7,9 @@
 
 **คำหยาบเริ่มต้น (migration 0008, แก้ใน /admin ได้):** จีน 操你妈 肏你妈 傻逼 煞笔 他妈的 妈逼 狗日的 王八蛋 · เกาหลี 씨발 시발놈 개새끼 병신 좆까 미친놈 엿먹어 · ลาว ເຫີ້ຍ ຄວຍ ແມ່ເຢັດ ອີ່ຫ່າ — ผู้ตรวจช่วยดูว่าไม่ชนคำปกติ (จับเป็นส่วนของข้อความ) และเพิ่มคำที่ใช้จริง
 
+## #call-expand-btn (issue #231) — คีย์ใหม่ (machine draft)
+`u.callUi.expandShort` (ป้ายปุ่มขยายจอโทร สั้นไม่เกิน ~8 ตัวอักษร)
+
 ## 简体中文 (zh-Hans)
 | key | English | 简体中文 |
 |---|---|---|
@@ -142,6 +145,9 @@
 | t.legalFallbackNote |  | Trang này chưa có tiếng Việt nên được hiển thị bằng tiếng Anh bên dưới. Bản có hiệu lực là |
 
 จุดที่ไม่แน่ใจ: follow/unfollow = Ghim vào chat · timeout = Cấm chat (ไม่ใช่ "Tắt tiếng") · lastSeenAgo = "Hoạt động {t}" · ชื่อเมนูเบราว์เซอร์/iOS ใน installManual / installIosStep2 ("Thêm vào Màn hình chính") ควรเทียบกับเครื่องจริง · สายด่วนเด็กในข้อความผู้ช่วย AI = 111 (ฉุกเฉิน 113/115) · **ยังไม่มีรายการคำหยาบภาษาเวียดนาม** (safety_words CHECK lang ต้องสร้างตารางใหม่ + ต้องมีรายการคำจากผู้ตรวจ)
+
+## #stt-spoken-lang (issue #232) — คีย์ใหม่ (zh-Hans / ko / lo / vi = machine draft)
+`u.speechLang.*` (ภาษาที่พูดในข้อความเสียง + ถอดใหม่) — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `help` และ `replace`
 
 ## #msg-reply + #msg-react (issue #207 PR 1) — คีย์ใหม่ (zh-Hans / ko / lo / vi = machine draft)
 `u.msgReply.*` (ตอบกลับ) · `u.react.*` (อีโมจิ) · `pushN.reacted` / `pushN.reactedMany` (แจ้งเตือนเจ้าของข้อความ) — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `u.react.count` (ตัวอ่านหน้าจอ) และ `pushN.reactedMany`

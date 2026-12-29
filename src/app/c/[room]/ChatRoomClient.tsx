@@ -31,7 +31,7 @@ import { chatReload } from "@/lib/chat-go";
 import { StickerImg } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
 import dynamic from "next/dynamic";
-import { clock, uploadVoice, VoiceBubble, VoiceRecorder, type VoiceClip } from "./Voice";
+import { clock, TRANSCRIPT_EVENT, uploadVoice, VoiceBubble, VoiceRecorder, type VoiceClip } from "./Voice";
 import { FILE_ACCEPT, FileCard, uploadFile, UploadBar, type Upload } from "./Files";
 import { LocationCard } from "./Location";
 import { ContactCard, ContactPicker } from "./ContactCard";
@@ -589,6 +589,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           setMsgs((x) => x.map((y) => (y.reply_to === m.reply.id && !y.deleted_at ? { ...y, reply: m.reply } : y)));
           setPending((p) => p.map((y) => (y.reply?.id === m.reply.id ? { ...y, reply: m.reply } : y)));
         } else if (m.t === "react") setMsgs((x) => x.map((y) => (y.id === m.id ? { ...y, reactions: m.reactions } : y)));
+        else if (m.t === "transcript") window.dispatchEvent(new CustomEvent(TRANSCRIPT_EVENT, { detail: m.key }));
         else if (m.t === "pins") setPins(m.pins);
         else if (m.t === "stars") setStars(new Set(m.ids));
         else if (m.t === "history") {

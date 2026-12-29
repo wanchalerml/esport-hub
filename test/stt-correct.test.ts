@@ -86,6 +86,12 @@ describe("แก้คำถอดเสียง", () => {
     pairs = await pairsOf(a);
     expect(pairs).toHaveLength(1);
     expect(pairs[0]).toMatchObject({ orig: machine, fixed: "ໄປຕະຫຼາດເຊົ້າ" });
+    // #stt-spoken-lang: ถอดใหม่เป็นไทยแล้วแก้อีก = คู่เดิมบันทึกภาษา + คำถอดที่ใช้จริง
+    const redo = (await (await call(a, `/api/rooms/${encodeURIComponent(room)}/transcribe`, "POST", { key, lang: "th", replace: true })).json()) as { text: string };
+    await correct(a, room, key, "ไปตลาดเช้า");
+    pairs = await pairsOf(a);
+    expect(pairs).toHaveLength(1);
+    expect(pairs[0]).toMatchObject({ orig: redo.text, fixed: "ไปตลาดเช้า", lang: "th", review: "pending" });
     const w = (await (await consent(a, false)).json()) as { deleted: number };
     expect(w.deleted).toBe(1);
     expect(await pairsOf(a)).toEqual([]);

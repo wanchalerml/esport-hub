@@ -3,9 +3,17 @@
 ## #call-minimize ย่อจอโทร 1:1 (issue #222 · 29 ธ.ค. 2569)
 - ปุ่มลูกศรลงมุมซ้ายบน / ปุ่มย้อนกลับ = ย่อ → แถบสายใต้หัวห้อง (ชื่อ เวลา ไมค์ วางสาย) อ่าน/พิมพ์แชทได้ · แตะแถบ = เต็มจอ · วิดีโอ = `<video>` ตัวเดิมลอยใต้แถบ ลากได้ ไม่บังช่องพิมพ์ (`src/lib/use-call-mini.ts`)
 - `DirectCall` state `mini` เปลี่ยนแค่ CSS `[data-mini]` · **ห้าม** render แยก/ถอด element ตอนย่อ (เสียง/ภาพจะหยุด) · ไม่แตะสัญญาณโทร/relay/native-call
+- #call-expand-btn (issue #231): ปุ่ม "ขยายจอ" มีป้ายข้างไมค์ · แตะที่ว่างของแถบ/ภาพลอยก็ขยาย · นิ้วขยับ < 15px = แตะ (`DRAG_MIN`) ห้ามลดกลับ 6 (แตะภาพแล้วไม่ขยาย) · ยังไม่มีเฟรมภาพ = รูปโปรไฟล์ (`remoteFrame`)
 - `__arenaBack()`: จอเต็ม = "handled" (ย่อ) ผ่าน `pushLayer` · ย่อแล้ว = "background" · ย้อนกลับเบราว์เซอร์ตอนย่อ = ข้อความเดิม ไม่วาง
 - (เปลี่ยนแล้วโดย #call-stay: ถามเฉพาะออกจากแชท) ตอนย่อ แตะลิงก์ที่ออกจากห้อง = ถามก่อน (`useLeaveAsk`) เพราะออกจากหน้า = วางสาย · ลิงก์ที่เปิดในหน้าเดิมใส่ `data-stay`
 - test: `e2e/call-ui.e2e.ts` (ท้ายไฟล์) · `call-bg-keep` · `call-native-state` · `call-speaker` · `photo-viewer-call`
+
+## #stt-spoken-lang ถอดเสียงตามภาษาที่พูด (issue #232 · 29 ธ.ค. 2569)
+- ภาษาเสียง ≠ ภาษาเมนู: `services/speech-lang.ts` `spokenLang()` จุดเดียว (ห้อง + ผู้ช่วย AI) = `profiles.speech_lang` → ตัวอักษรของข้อความที่พิมพ์เอง (`lib/typed-lang.ts`) → `ui_locale` · **ห้าม**ส่งภาษาว่างให้โมเดลเดาเอง
+- ห้องแชท `runWhisper(strict)`: turbo ล้ม = error ให้กดใหม่ (ผลเก็บถาวร ห้ามตกไปตัวที่เดาภาษา)
+- เจ้าของเสียงกด "ภาษาไม่ตรง?" → `transcribe {key, lang, replace}` ≤ 3 ครั้ง/คลิป นับโควตาเดิม → WS `{t:"transcript", key}` (ไม่มีคำถอด · ผู้รับโหลดใหม่ผ่านการตรวจสิทธิ์เดิม)
+- `support_messages.spoken`: 0 พิมพ์เอง · 1 ถอดเสียง · null ก่อน 0059
+- test: `test/speech-lang.test.ts` · `e2e/speech-lang.e2e.ts`
 
 ## สถานะ (1 ธ.ค. 2569 · #esport-cf)
 ย้ายจาก Supabase/Netlify (PR #1) → **Cloudflare ทั้งหมด** ตามที่ Kelvin ยืนยัน · PR ใหม่ต่อจาก PR #1

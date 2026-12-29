@@ -22,6 +22,8 @@ import { AutoTranslateDefault } from "../AutoTranslateDefault";
 import { ProfileForm } from "../ProfileForm";
 import { SafetySettings } from "../SafetySettings";
 import { ReportProblem } from "../ReportProblem";
+import { SpeechLangSetting } from "@/components/SpeechLang";
+import { mySpeechLang } from "@/server/services/speech-lang";
 import { SttPairSettings } from "@/components/SttPairConsent";
 import { SettingsClient } from "../SettingsClient";
 import { SettingsNav } from "../SettingsNav";
@@ -68,7 +70,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
       </>
     );
   } else if (section === "language") {
-    const zones = await listZones(ctx);
+    const [zones, speech] = await Promise.all([listZones(ctx), mySpeechLang(ctx)]);
     body = (
       <>
         <section className="card stack">
@@ -77,6 +79,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
           {locale !== "th" && locale !== "en" && <p className="help" style={{ margin: 0 }}>{t.langNote}</p>}
           <AutoTranslateDefault u={u} />
         </section>
+        <SpeechLangSetting u={u} initial={speech.lang} />
         <div style={{ height: 12 }} />
         <SettingsClient u={u} t={t} me={meLite} zones={zones.map((z) => ({ code: z.code, name: locale === "th" ? z.name_th : z.name_en }))} blocks={[]} reports={[]} show={["zone"]} />
       </>

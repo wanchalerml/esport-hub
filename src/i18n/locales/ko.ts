@@ -775,6 +775,8 @@ export const u: UI = {
   voiceErrBlocked: "브라우저가 재생을 막았어요 — 재생을 다시 눌러 주세요",
   voiceRetry: "다시 시도",
   voiceShowText: "텍스트 보기",
+  // #stt-spoken-lang
+  speechLang: { title: "음성 메시지에서 말하는 언어", auto: "자동", help: "음성을 텍스트로 바꿀 때 사용하며 메뉴 언어와 별개입니다. 자동 = 해당 채팅에 입력한 글의 언어, 없으면 메뉴 언어.", saved: "저장됨", wrong: "언어가 다른가요?", pick: "이 음성의 언어", replace: "직접 고친 내용이 사라집니다. 다시 변환할까요?", redo: "{lang}(으)로 다시 변환", next: "다음부터 {lang}(으)로 변환합니다. 설정 › 언어에서 바꿀 수 있습니다.", limit: "이 음성은 더 이상 다시 변환할 수 없습니다. 직접 글을 고쳐 주세요." },
   voiceFixText: "텍스트 수정",
   voiceFixSave: "저장",
   voiceFixCancel: "취소",
@@ -1113,7 +1115,7 @@ export const u: UI = {
   idleFpsNote: "화면이 멈춰 있어 프레임을 줄여 데이터 절약 중",
   callStatusMore: "탭하여 자세히",
   callStay: { busy: "통화 중이에요. 통화를 끝내고 다시 시도하세요", noRec: "통화 중이에요. 통화가 끝나면 녹음할 수 있어요", noPlay: "통화 중이에요. 통화가 끝나면 음성 메시지를 들을 수 있어요" },
-  callUi: { minimize: "채팅으로 돌아가기", expand: "통화 화면으로 돌아가기", leaveAsk: "채팅을 나가면 통화가 끝나요. 나갈까요?", more: "더보기", textSize: "글자 크기", smaller: "글자 작게", larger: "글자 크게", glyph: "가", s0: "작게", s1: "보통", s2: "크게", s3: "아주 크게", mutedNote: "마이크가 꺼져 있음" },
+  callUi: { minimize: "채팅으로 돌아가기", expand: "통화 화면으로 돌아가기", expandShort: "펼치기", leaveAsk: "채팅을 나가면 통화가 끝나요. 나갈까요?", more: "더보기", textSize: "글자 크기", smaller: "글자 작게", larger: "글자 크게", glyph: "가", s0: "작게", s1: "보통", s2: "크게", s3: "아주 크게", mutedNote: "마이크가 꺼져 있음" },
   dataSaverSetting: "통화 데이터 절약",
   dataSaverHelp: "영상·음성 품질을 조금 낮춰 데이터를 덜 써요 · 자동 = 모바일 데이터나 데이터 절약 모드일 때 켜짐",
   dataSaverOpts: { auto: "자동", on: "켜기", off: "끄기" },

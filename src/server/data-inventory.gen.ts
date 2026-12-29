@@ -1300,7 +1300,8 @@ export const DATA_INVENTORY: InventoryTable[] = [
       "last_seen_at",
       "ui_locale",
       "read_receipts",
-      "contact_share"
+      "contact_share",
+      "speech_lang"
     ],
     "userCols": [],
     "timeCols": [
@@ -1858,7 +1859,8 @@ export const DATA_INVENTORY: InventoryTable[] = [
       "created_at",
       "report_id",
       "report_kind",
-      "interrupted"
+      "interrupted",
+      "spoken"
     ],
     "userCols": [
       "author_id"

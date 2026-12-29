@@ -775,6 +775,8 @@ export const u: UI = {
   voiceErrBlocked: "浏览器阻止了播放 — 请再点一次播放",
   voiceRetry: "重试",
   voiceShowText: "显示文字",
+  // #stt-spoken-lang
+  speechLang: { title: "语音消息使用的语言", auto: "自动", help: "用于把语音转成文字，与菜单语言分开。自动 = 先看你在该聊天里输入的文字，再用菜单语言。", saved: "已保存", wrong: "语言不对？", pick: "这段语音的语言", replace: "你修改过的文字会被替换。重新转写吗？", redo: "用{lang}重新转写", next: "下次将使用{lang}。可在“设置 › 语言”中更改。", limit: "这段语音不能再重新转写了，可以自己修改文字。" },
   voiceFixText: "修改文字",
   voiceFixSave: "保存",
   voiceFixCancel: "取消",
@@ -1113,7 +1115,7 @@ export const u: UI = {
   idleFpsNote: "画面静止，降低帧率省流量",
   callStatusMore: "点按查看详情",
   callStay: { busy: "正在通话中，请先挂断再试", noRec: "正在通话中，挂断后可以录音", noPlay: "正在通话中，挂断后可以播放语音消息" },
-  callUi: { minimize: "返回聊天", expand: "返回通话界面", leaveAsk: "离开聊天会挂断通话。要离开吗？", more: "更多", textSize: "文字大小", smaller: "缩小文字", larger: "放大文字", glyph: "字", s0: "小", s1: "标准", s2: "大", s3: "特大", mutedNote: "麦克风已关闭" },
+  callUi: { minimize: "返回聊天", expand: "返回通话界面", expandShort: "展开", leaveAsk: "离开聊天会挂断通话。要离开吗？", more: "更多", textSize: "文字大小", smaller: "缩小文字", larger: "放大文字", glyph: "字", s0: "小", s1: "标准", s2: "大", s3: "特大", mutedNote: "麦克风已关闭" },
   dataSaverSetting: "通话省流量",
   dataSaverHelp: "略微降低视频和语音质量以减少流量 · 自动 = 使用移动数据或开启省流量模式时自动开启",
   dataSaverOpts: { auto: "自动", on: "开启", off: "关闭" },
