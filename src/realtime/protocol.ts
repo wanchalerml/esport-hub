@@ -120,6 +120,8 @@ export interface CallSignal {
   candidate?: { candidate: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null } | null;
   /** อีกฝั่งดูภาพอยู่ไหม (#esport-call-quality): off = พับจอ/หน้าต่างเล็ก → ลดภาพที่ส่ง */
   view?: "on" | "off";
+  /** #ios-call-sound: ผู้ส่งใช้ iPhone แล้วสลับแอป/จอดับ (iOS ตัดไมค์) — ปลายทางบอกว่าเพื่อนอาจไม่ได้ยินชั่วคราว */
+  bg?: "on" | "off";
   /** ผู้ส่งปิด/เปิดกล้อง (#esport-video-pip-bug · #esport-call-cam-share) — ปลายทางโชว์รูป/ชื่อแทนกรอบดำ (track.enabled=false ส่งภาพดำ ไม่มี event mute) */
   cam?: "on" | "off";
 }

@@ -404,6 +404,7 @@ export default async function setup() {
   const rcDm = await pair("rc", "Ring Nok", "Maximiliano Fernández"); // จอโทรใน responsive-chat (แยกจาก call-speaker ที่โทรพร้อมกัน)
   const pmDm = await pair("pm", "Photo Nok", "Maximiliano Fernández");
   const psDm = await pair("ps", "Pin Nok", "Maximiliano Fernández"); // #msg-pin-star
+  writeFileSync(`${STATE}/is-room.json`, JSON.stringify(await pair("is", "iPhone Nok", "iPhone Ton"))); // #ios-call-sound
   const rmDm = await pair("rm", "Media Nok", "Maximiliano Fernández"); // #room-media
   // #call-stay: ชุดละเบราว์เซอร์ (โทรพร้อมกันได้) — 1 โทรหา 2 · 3 = เพื่อนที่โทรซ้อนเข้ามา + ห้องอื่นให้เดินไป 3 ห้อง
   const stay: Record<string, { call: string; rooms: string[] }> = {};
