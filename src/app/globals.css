@@ -270,7 +270,8 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 .app-main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 .tabbar { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .composer { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
-.tab { text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
+/* min-width 0: ไม่มี = ปุ่มไม่หดต่ำกว่าความกว้างป้าย → แท็บขวาสุดหลุดจอ (WebKit · ฟอนต์กว้าง) */
+.tab { min-width: 0; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
 /* #chat-text-size: ป้ายแถบล่างบรรทัดเดียวเสมอ (ขนาดตัวอักษร 150% ของแอป = ตัดท้าย … ไม่ขึ้น 2 บรรทัดจนแถบสูงทับปุ่มลอย) */
 .tab-label { display: block; max-width: 100%; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
 .composer textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1519,3 +1520,18 @@ button.quote { cursor: pointer; }
 .tl-some { margin-top: 12px; }
 .tl-person { min-height: 48px; cursor: pointer; font-size: 16px; font-weight: 500; }
 .tl-send { min-height: 56px; border-radius: 28px; font-size: 18px; }
+/* #party-post: ชวนเข้าตี้ */
+.tl-party { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--card-2); display: grid; gap: 10px; }
+.tl-party-top { display: flex; align-items: center; gap: 12px; }
+.tl-party-top svg { flex: none; }
+.tl-party-top .grow { min-width: 0; }
+.tl-party strong { display: block; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
+.tl-party p { margin: 0; font-size: 15px; }
+.tl-party p span { white-space: nowrap; }
+.tl-party .tl-party-stop { font-weight: 600; }
+.tl-party .btn, .tl-party-add, .tl-party-form > .btn { width: 100%; min-height: 48px; white-space: normal; }
+.tl-party-form { display: grid; gap: 12px; }
+/* width 100% ในกริด = WebKit ค้างความกว้างเดิมตอนจอแคบลง (หมุนจอ) แล้วหน้าล้น */
+.tl-party-form > legend { width: auto; }
+.tl-party-form > label { font-size: 16px; font-weight: 600; min-width: 0; }
+.tl-party-form input, .tl-party-form select { min-width: 0; min-height: 48px; }

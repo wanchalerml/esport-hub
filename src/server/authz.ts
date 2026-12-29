@@ -42,6 +42,13 @@ export function ageOn(birthDate: string, now: number): number {
   return age;
 }
 
+export const ADULT_AGE = 18;
+/** เกิดไม่เกินวันนี้ (YYYY-MM-DD) = อายุครบ years แล้ว — ใช้เทียบ birth_date ใน SQL ให้ตรงกับ ageOn() */
+export function ageCutoff(years: number, now: number): string {
+  const t = new Date(now);
+  return `${t.getUTCFullYear() - years}${t.toISOString().slice(4, 10)}`;
+}
+
 /**
  * #arena-age-jit-ก (Kelvin 8 ธ.ค. 22:4x): ไม่ถามอายุตอนสมัคร — ถามวันเกิดครั้งแรกที่คนที่ยังไม่มีวันเกิดจะใช้
  * ค้นหา/ขอเป็นเพื่อนคนแปลกหน้า · เปิด/รับ DM คนแปลกหน้า · ห้อง 18+ → client เปิดแผ่นกรอกวันเกิดเมื่อเจอ code นี้
@@ -54,7 +61,7 @@ export async function assertBirthDateKnown(db: D1Database, userId: string): Prom
 
 export function ageGroupOf(birthDate: string | null, now: number): AgeGroup {
   if (!birthDate) return "unknown";
-  return ageOn(birthDate, now) < 18 ? "teen" : "adult";
+  return ageOn(birthDate, now) < ADULT_AGE ? "teen" : "adult";
 }
 
 interface SafetyRow {
@@ -329,8 +336,9 @@ export async function requireRoom(ctx: Ctx, room: string): Promise<RoomAccess> {
 /**
  * กติกาเดียวของ "ใครเห็นโพสต์" — ฟีด โพสต์เดี่ยว รายงาน (และรูป/ถูกใจ/คอมเมนต์ในอนาคต) ต้องผ่านที่นี่ ตรวจสดทุกครั้ง ไม่แคช
  * เจ้าของเห็นของตัวเอง · คนอื่น: เป็นเพื่อนกันตอนนี้ + ไม่บล็อกกัน + ผู้เขียนใช้งานได้ + ตรงกลุ่มผู้ชม · ไม่มีสาธารณะ (ทุกวัย)
+ * #party-post ชนิด "ไปด้วยกัน" (นัดเจอตัวจริง): ผู้ดูต้องยืนยันอายุแล้วและเป็นผู้ใหญ่
  */
-export async function visiblePosts(db: D1Database, viewer: string, ids: string[]): Promise<Set<string>> {
+export async function visiblePosts(db: D1Database, viewer: string, ids: string[], now = Date.now()): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const r = await db
     .prepare(
@@ -346,9 +354,11 @@ export async function visiblePosts(db: D1Database, viewer: string, ids: string[]
            WHEN 'only' THEN EXISTS (SELECT 1 FROM post_people x WHERE x.post_id = p.id AND x.user_id = ?1)
            WHEN 'except' THEN NOT EXISTS (SELECT 1 FROM post_people x WHERE x.post_id = p.id AND x.user_id = ?1)
            ELSE 0 END
+         AND (NOT EXISTS (SELECT 1 FROM post_parties y WHERE y.post_id = p.id AND y.kind = 'meet')
+              OR EXISTS (SELECT 1 FROM profiles v WHERE v.id = ?1 AND v.birth_date <= ?3))
        ))`,
     )
-    .bind(viewer, JSON.stringify(ids))
+    .bind(viewer, JSON.stringify(ids), ageCutoff(ADULT_AGE, now))
     .all<{ id: string }>();
   return new Set(r.results.map((x) => x.id));
 }

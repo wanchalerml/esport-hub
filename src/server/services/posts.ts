@@ -11,6 +11,7 @@ import { forbidden, invalid, notFound } from "../errors";
 import { blockedHost, loadSafetyLists, maskProfanity } from "../safety/filter";
 import { assertDailyLimit } from "../safety/limits";
 import { avatarSql } from "./avatar-url";
+import { insertParty, parseParty, PARTY_COLS, partyOf, type Party, type PartyRow } from "./party";
 
 export const POST_MAX = 2000;
 export const POST_PAGE = 20;
@@ -33,6 +34,8 @@ export interface PostItem {
   mine: boolean;
   /** เฉพาะเจ้าของ */
   audience?: Audience;
+  /** #party-post: โพสต์ชวนเข้าตี้ */
+  party?: Party;
 }
 export interface PostPage {
   posts: PostItem[];
@@ -48,7 +51,7 @@ async function enter(ctx: Ctx): Promise<string> {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** id มาจากเครื่องผู้ใช้ → กดซ้ำ/เน็ตหลุดแล้วส่งใหม่ = โพสต์เดียว */
-export async function createPost(ctx: Ctx, input: { id?: unknown; body?: unknown; audience?: unknown; people?: unknown }): Promise<{ id: string }> {
+export async function createPost(ctx: Ctx, input: { id?: unknown; body?: unknown; audience?: unknown; people?: unknown; party?: unknown }): Promise<{ id: string }> {
   const uid = await enter(ctx);
   const id = String(input.id ?? "");
   if (!UUID.test(id)) throw invalid("invalid_id");
@@ -58,9 +61,9 @@ export async function createPost(ctx: Ctx, input: { id?: unknown; body?: unknown
     return { id };
   }
   const audience = input.audience as Audience;
-  if (!AUDIENCES.includes(audience)) throw invalid("invalid_audience");
+  if (!AUDIENCES.includes(audience) || (input.party && audience === "me")) throw invalid("invalid_audience");
   const raw = String(input.body ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").replace(/\n{3,}/g, "\n\n").trim();
-  if (!raw) throw invalid("empty_message");
+  if (!raw && !input.party) throw invalid("empty_message");
   if (raw.length > POST_MAX) throw invalid("content_too_long");
   let people: string[] = [];
   if (audience === "only" || audience === "except") {
@@ -74,6 +77,7 @@ export async function createPost(ctx: Ctx, input: { id?: unknown; body?: unknown
     );
     if (ok?.n !== people.length) throw invalid("invalid_people");
   }
+  const party = input.party ? await parseParty(ctx, uid, input.party) : null;
   const lists = await loadSafetyLists(ctx.db);
   if (blockedHost(raw, lists.domains)) throw invalid("blocked_link");
   const body = maskProfanity(raw, lists.words).text.slice(0, POST_MAX);
@@ -83,6 +87,7 @@ export async function createPost(ctx: Ctx, input: { id?: unknown; body?: unknown
     ctx.db
       .prepare("INSERT OR IGNORE INTO post_people (post_id, user_id) SELECT p.id, j.value FROM posts p, json_each(?3) j WHERE p.id = ?1 AND p.author_id = ?2")
       .bind(id, uid, JSON.stringify(people)),
+    ...(party ? [insertParty(ctx, id, uid, party)] : []),
   ]);
   return { id };
 }
@@ -127,7 +132,7 @@ export async function listPosts(ctx: Ctx, opts: { before?: string | null; mine?:
       // ช่วงนี้หมดแล้ว → ไปช่วงเก่ากว่า (ขอบช่วงถูกอ่านในช่วงถัดไป: id สูงสุด = ไม่ข้ามโพสต์ที่เวลาเท่ากัน)
       if (cand.length <= POST_PAGE) cur = { at: floor, id: "~" };
     }
-    const see = await visiblePosts(ctx.db, uid, cand.map((c) => c.id));
+    const see = await visiblePosts(ctx.db, uid, cand.map((c) => c.id), now);
     for (const c of cand) {
       if (got.length >= POST_PAGE) break;
       if (see.has(c.id)) got.push(c.id);
@@ -136,11 +141,11 @@ export async function listPosts(ctx: Ctx, opts: { before?: string | null; mine?:
   }
   if (!opts.mine && cur.at <= now - WINDOWS.at(-1)! * DAY) more = false;
   const rows = got.length
-    ? await all<{ id: string; author_id: string; body: string; audience: Audience; created_at: number; username: string | null; display_name: string | null; avatar_url: string | null }>(
+    ? await all<{ id: string; author_id: string; body: string; audience: Audience; created_at: number; username: string | null; display_name: string | null; avatar_url: string | null } & PartyRow>(
         ctx.db,
-        `SELECT p.id, p.author_id, p.body, p.audience, p.created_at, a.username, a.display_name, ${avatarSql("a")} AS avatar_url
-         FROM json_each(?) j CROSS JOIN posts p ON p.id = j.value CROSS JOIN profiles a ON a.id = p.author_id ORDER BY p.created_at DESC, p.id DESC`,
-        JSON.stringify(got),
+        `SELECT p.id, p.author_id, p.body, p.audience, p.created_at, a.username, a.display_name, ${avatarSql("a")} AS avatar_url, ${PARTY_COLS}
+         FROM json_each(?1) j CROSS JOIN posts p ON p.id = j.value CROSS JOIN profiles a ON a.id = p.author_id LEFT JOIN post_parties y ON y.post_id = p.id ORDER BY p.created_at DESC, p.id DESC`,
+        JSON.stringify(got), uid,
       )
     : [];
   return {
@@ -151,6 +156,7 @@ export async function listPosts(ctx: Ctx, opts: { before?: string | null; mine?:
       created_at: r.created_at,
       mine: r.author_id === uid,
       ...(r.author_id === uid ? { audience: r.audience } : {}),
+      ...(r.kind ? { party: partyOf(r, now)! } : {}),
     })),
     next: more ? `${cur.at}_${cur.id}` : null,
   };
@@ -172,8 +178,12 @@ export async function adminHidePost(ctx: Ctx, id: string): Promise<void> {
 /** สำเนาตอนรายงาน (ต้องมองเห็นได้จริง) */
 export async function postSnapshot(ctx: Ctx, id: string) {
   const uid = await enter(ctx);
-  if (!(await visiblePosts(ctx.db, uid, [id])).has(id)) throw forbidden("target_not_visible");
-  return (await first<{ id: string; author_id: string; body: string; created_at: number }>(ctx.db, "SELECT id, author_id, body, created_at FROM posts WHERE id = ?", id))!;
+  if (!(await visiblePosts(ctx.db, uid, [id], ctx.now())).has(id)) throw forbidden("target_not_visible");
+  return (await first<{ id: string; author_id: string; body: string; created_at: number; party_topic: string | null }>(
+    ctx.db,
+    "SELECT p.id, p.author_id, p.body, p.created_at, y.topic AS party_topic FROM posts p LEFT JOIN post_parties y ON y.post_id = p.id WHERE p.id = ?",
+    id,
+  ))!;
 }
 
 /** cron: ลบจริงเมื่อครบ 7 วันหลังกดลบ */

@@ -76,7 +76,7 @@ export async function exportMyData(ctx: Ctx) {
     reactions: reacted.map(([room, items]) => ({ room, room_name: labels[room], items })),
     lfg_posts: await q("SELECT id, game_id, zone, rank, language, play_time, note, created_at, expires_at FROM lfg_posts WHERE author_id = ?"),
     // #timeline: โพสต์ของเรา + จำนวนคนที่เลือก (ไม่ใส่ชื่อ/ไอดีคนอื่น)
-    timeline_posts: await q("SELECT p.id, p.body, p.audience, (SELECT count(*) FROM post_people x WHERE x.post_id = p.id) AS people_count, p.created_at, p.deleted_at FROM posts p WHERE p.author_id = ? ORDER BY p.created_at"),
+    timeline_posts: await q("SELECT p.id, p.body, p.audience, (SELECT count(*) FROM post_people x WHERE x.post_id = p.id) AS people_count, p.created_at, p.deleted_at, y.kind AS party_kind, y.topic AS party_topic, y.starts_at AS party_starts_at, y.slots AS party_slots, y.closed_at AS party_closed_at FROM posts p LEFT JOIN post_parties y ON y.post_id = p.id WHERE p.author_id = ? ORDER BY p.created_at"),
     favorite_games: await q("SELECT game_id, created_at FROM favorite_games WHERE user_id = ?"),
     // #esport-profile: ไอดีในเกม + รูปโปรไฟล์ที่อัปโหลด (ตัวไฟล์เป็น base64)
     game_handles: await q("SELECT game_id, handle, visibility, updated_at FROM game_handles WHERE user_id = ?"),
