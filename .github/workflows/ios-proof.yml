@@ -1,0 +1,68 @@
+# #ios-proof (issue 237): ขั้นพิสูจน์เปลือกแอป iPhone บน iPhone จำลอง · ไม่เซ็นชื่อ ไม่มี secret ไม่ deploy
+# macos-26 = เครื่องมาตรฐาน (ฟรีสำหรับ repo สาธารณะ) ห้ามเปลี่ยนเป็น -large / -xlarge (เสียเงิน)
+name: iOS proof
+on:
+  push:
+    branches: ["ios-proof"]
+    paths: ["apps/ios/**"]
+permissions:
+  contents: read
+concurrency:
+  group: ios-proof
+  cancel-in-progress: true
+jobs:
+  proof:
+    runs-on: macos-26
+    timeout-minutes: 50
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+      DD: apps/ios/dd
+      OUT: apps/ios/out
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: mkdir -p "$OUT" && sw_vers && xcodebuild -version && xcrun simctl list runtimes
+      - name: เว็บ + ไลบรารีแอป
+        run: |
+          pnpm install --frozen-lockfile
+          (cd apps/ios && npm ci --no-audit --no-fund && mkdir -p www && npx cap sync ios)
+      - name: build พร้อมกัน (เว็บ · Chromium · แอปบน iPhone จำลอง)
+        run: |
+          set -o pipefail
+          pnpm build:cf > "$OUT/web.log" 2>&1 & W=$!
+          pnpm exec playwright install chromium > "$OUT/pw.log" 2>&1 & P=$!
+          s=$SECONDS
+          xcodebuild -project apps/ios/ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO build > "$OUT/xcode-sim.log" 2>&1 || { grep -E "error:|BUILD" "$OUT/xcode-sim.log" | head -40; exit 1; }
+          echo "simBuildSec=$((SECONDS-s))" | tee -a "$OUT/build.txt"
+          wait $W || { tail -40 "$OUT/web.log"; exit 1; }
+          wait $P
+      - name: ขนาดแอป (build สำหรับเครื่องจริง ไม่เซ็นชื่อ)
+        run: |
+          s=$SECONDS
+          xcodebuild -project apps/ios/ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$DD-dev" CODE_SIGNING_ALLOWED=NO build > "$OUT/xcode-dev.log" 2>&1 || { grep -E "error:|BUILD" "$OUT/xcode-dev.log" | head -40; exit 1; }
+          A="$DD-dev/Build/Products/Release-iphoneos/App.app"
+          (cd "$(dirname "$A")" && zip -qr "$GITHUB_WORKSPACE/$OUT/app.zip" App.app)
+          { echo "deviceBuildSec=$((SECONDS-s))"; echo "appKB=$(du -sk "$A" | cut -f1)"; echo "zipBytes=$(stat -f %z "$OUT/app.zip")"; du -sk "$A"/* | sort -rn | head -6; } | tee -a "$OUT/build.txt"
+          rm "$OUT/app.zip"
+      - name: พิสูจน์บน iPhone จำลอง
+        run: |
+          APP="$PWD/$DD/Build/Products/Release-iphonesimulator/App.app"
+          APP_NOBG="$PWD/apps/ios/dd/nobg/App.app"; mkdir -p "$(dirname "$APP_NOBG")"; cp -R "$APP" "$APP_NOBG"
+          plutil -remove UIBackgroundModes "$APP_NOBG/Info.plist"
+          codesign --force --deep -s - "$APP"; codesign --force --deep -s - "$APP_NOBG"
+          export APP APP_NOBG CA="$RUNNER_TEMP/cert/ca.pem"
+          bash apps/ios/proof/server.sh "$RUNNER_TEMP/cert" > "$OUT/server.log" 2>&1 &
+          for i in $(seq 90); do curl -sk -o /dev/null https://localhost:8790/chat/login && break; sleep 1; done
+          node apps/ios/proof/run.mjs
+      - name: สรุป
+        if: always()
+        run: |
+          { echo '```'; cat "$OUT/build.txt"; echo; cat "$OUT/results.json"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY" || true
+          for f in "$OUT"/*.png; do [ -e "$f" ] && sips -s format jpeg -s formatOptions 60 -Z 1100 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done; ls -la "$OUT"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: ios-proof, path: apps/ios/out, retention-days: 14 }

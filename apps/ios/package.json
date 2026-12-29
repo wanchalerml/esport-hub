@@ -1,0 +1,1 @@
+{"name":"ios-proof","private":true,"version":"0.0.0","description":"#ios-proof ขั้นพิสูจน์ (issue 237) ไม่ใช่แอปจริง","dependencies":{"@capacitor/cli":"8.7.2","@capacitor/core":"8.7.2","@capacitor/ios":"8.7.2"}}

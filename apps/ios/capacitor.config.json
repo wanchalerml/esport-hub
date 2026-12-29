@@ -1,0 +1,7 @@
+{
+  "appId": "com.aaiixz.proof",
+  "appName": "Proof",
+  "webDir": "www",
+  "server": { "url": "https://localhost:8790/chat/login", "allowNavigation": ["localhost"] },
+  "ios": { "contentInset": "never", "backgroundColor": "#0A1020" }
+}
