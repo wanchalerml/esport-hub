@@ -262,6 +262,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   /** อีกฝั่งปิดกล้อง (สัญญาณ cam) หรือภาพหยุดส่ง (track mute) → โชว์รูป/ชื่อแทนกรอบดำ */
   const [remoteCamOff, setRemoteCamOff] = useState(false);
   const [remoteMuted, setRemoteMuted] = useState(false);
+  // #call-expand-btn: ภาพอีกฝ่ายมาถึงจริงแล้ว (มีเฟรมให้วาด) — ก่อนหน้านั้นโชว์รูปโปรไฟล์ ไม่ใช่ปุ่ม ▶ ของ WebView
+  const [remoteFrame, setRemoteFrame] = useState(false);
+  const seeFrame = (e: { currentTarget: HTMLVideoElement }) => setRemoteFrame(e.currentTarget.videoWidth > 0 && e.currentTarget.readyState >= 2);
   const shareTracks = useRef<MediaStreamTrack[]>([]);
   const camBefore = useRef<MediaStreamTrack | null>(null);
   const uiTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -404,6 +407,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       shareTracks.current = [];
       setSharing(false);
       setRemoteVideoOn(false);
+      setRemoteFrame(false);
       setRemoteCamOff(false);
       setRemoteMuted(false);
       statsTimer.current = null;
@@ -925,6 +929,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   useEffect(() => (live ? attachOutput(remoteVideo.current) : undefined), [live]);
 
   const showRemote = (video || remoteVideoOn) && phase === "active" && !remoteCamOff && !remoteMuted;
+  const seeRemote = showRemote && remoteFrame;
   const float = useMiniVideo(root, mini && showRemote, expand);
   // เวลาคุยนับจากจุดเดียว จอเต็มกับแถบจึงตรงกัน
   const liveAt = useMemo(() => (phase === "active" ? Date.now() : 0), [phase]);
@@ -968,7 +973,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       </div>
     ) : null;
 
-  const media = showRemote || !!shot;
+  const media = seeRemote || !!shot;
   const hintEl = hint && (
     <p className="call-hint" role="status" data-testid="call-hint" onClick={() => setHint(null)}>
       {hint}
@@ -999,13 +1004,25 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         title={u.fullscreen}
         onClick={(e) => e.currentTarget.srcObject instanceof MediaStream && setViewing(e.currentTarget.srcObject)}
         data-testid="call-remote"
+        onLoadedData={seeFrame}
+        onResize={seeFrame}
+        onPlaying={seeFrame}
+        onTimeUpdate={seeFrame}
+        onEmptied={seeFrame}
         {...float.handlers}
-        style={{ display: showRemote ? "block" : "none", ...float.style }}
+        // ยังไม่มีเฟรม = โปร่งใส ไม่ใช่ display:none (Safari ไม่ถอดภาพให้ element ที่ซ่อน)
+        style={{ display: showRemote ? "block" : "none", ...float.style, ...(seeRemote ? {} : { opacity: 0, pointerEvents: "none" }) }}
       />
+      {mini && showRemote && !seeRemote && (
+        <div className="call-remote call-remote-wait" data-testid="call-remote-wait" {...float.handlers} style={float.style}>
+          <Avatar name={peerName} src={peerAvatar} size={56} />
+        </div>
+      )}
       {mini && (
-        <div className="call-mini" data-testid="call-mini">
+        // แตะตรงไหนของแถบก็ขยาย (ยกเว้นปุ่ม) · แป้นพิมพ์/โปรแกรมอ่านจอใช้ปุ่มขยาย
+        <div className="call-mini" data-testid="call-mini" onClick={(e) => !(e.target as Element).closest("button") && expand()}>
           <div className="call-mini-row">
-            <button ref={miniOpen} type="button" className="call-mini-open" title={u.callUi.expand} data-testid="call-expand" onClick={expand}>
+            <div className="call-mini-open" data-testid="call-mini-open">
               <Icon name={video ? VIDEO_ICON : PHONE_ICON} />
               <span className="call-mini-tx">
                 <b>{peerName}</b>
@@ -1013,14 +1030,19 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
                   {peerAway ? u.callPeerReconnecting : phase === "active" ? <CallTimer t0={liveAt} testId="call-mini-timer" /> : phase === "outgoing" ? u.calling : "…"}
                 </span>
               </span>
-              <span className="sr-only">{u.callUi.expand}</span>
-            </button>
-            <button type="button" className={`call-mini-btn${muted ? " on" : ""}`} aria-pressed={muted} aria-label={muted ? u.unmute : u.mute} title={muted ? u.unmute : u.mute} data-testid="call-mini-mute" onClick={toggleMute}>
-              <Icon name={muted ? "mic-off" : "mic"} />
-            </button>
-            <button type="button" className="call-mini-btn end" aria-label={u.hangup} title={u.hangup} data-testid="call-mini-end" onClick={hangUp}>
-              <Icon name="phone-off" />
-            </button>
+            </div>
+            <div className="call-mini-btns">
+              <button ref={miniOpen} type="button" className="call-mini-btn grow" aria-label={`${u.callUi.expandShort} · ${u.callUi.expand}`} title={u.callUi.expand} data-testid="call-expand" onClick={expand}>
+                <Icon name="maximize" />
+                <span>{u.callUi.expandShort}</span>
+              </button>
+              <button type="button" className={`call-mini-btn${muted ? " on" : ""}`} aria-pressed={muted} aria-label={muted ? u.unmute : u.mute} title={muted ? u.unmute : u.mute} data-testid="call-mini-mute" onClick={toggleMute}>
+                <Icon name={muted ? "mic-off" : "mic"} />
+              </button>
+              <button type="button" className="call-mini-btn end" aria-label={u.hangup} title={u.hangup} data-testid="call-mini-end" onClick={hangUp}>
+                <Icon name="phone-off" />
+              </button>
+            </div>
           </div>
           {backNoteEl}
         </div>
@@ -1080,7 +1102,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
             <span>{u.callQuality[quality]}</span>
           </span>
         )}
-        {!showRemote && (
+        {!seeRemote && (
           <div className="call-center">
             <CallScene mood={phase === "incoming" ? "ring" : phase === "active" && !muted && !peerAway ? "live" : "still"}>
               <Avatar name={peerName} src={peerAvatar} size={112} />

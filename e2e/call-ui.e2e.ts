@@ -360,6 +360,10 @@ const miniFaults = (p: Page) =>
     }
     const st = q('[data-testid="call-mini-status"]')!;
     if (st.scrollWidth > st.clientWidth + 1) out.push(`เวลาถูกตัด ${st.scrollWidth}>${st.clientWidth}`);
+    const nm = q('[data-testid="call-mini-open"] b')!;
+    if (nm.clientWidth < Math.min(nm.scrollWidth, 72)) out.push(`ชื่อเหลือที่ ${nm.clientWidth}`);
+    const lb = q('[data-testid="call-expand"] span')!;
+    if (lb.getBoundingClientRect().width < 8 || q('[data-testid="call-expand"]')!.scrollWidth > q('[data-testid="call-expand"]')!.clientWidth) out.push("ป้ายขยายล้น/หาย");
     const head = q("header.app-top")!.getBoundingClientRect();
     const comp = q(".composer")!.getBoundingClientRect();
     if (bar.top < head.bottom - 1) out.push("ทับหัวห้อง");
@@ -510,10 +514,10 @@ test("วิดีโอ: ย่อ = ภาพลอย ลากได้ ไ�
 });
 
 for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
-  test(`ย่อจอ ${lang}: 320/360/390 × textZoom 100/150% ไม่ล้น · ปุ่ม ≥ 48`, async () => {
-    // คนโทร = 100% · คนรับ = 150% ในสายเดียวกัน
-    const { caller, callee, end } = await connected({ lang, still: true }, { lang, zoom: 150, still: true });
-    for (const [z, p] of [[100, caller.page], [150, callee.page]] as const) {
+  test(`ย่อจอ ${lang}: 320/360/390 × textZoom 100/200% ไม่ล้น · ปุ่ม ≥ 48`, async () => {
+    // คนโทร = 100% · คนรับ = 200% ในสายเดียวกัน
+    const { caller, callee, end } = await connected({ lang, still: true }, { lang, zoom: 200, still: true });
+    for (const [z, p] of [[100, caller.page], [200, callee.page]] as const) {
       await expect(p.locator(".call-quality")).toBeVisible({ timeout: 10_000 });
       for (const w of [320, 360, 390]) {
         await p.setViewportSize({ width: w, height: w === 320 ? 568 : 740 });
@@ -529,6 +533,67 @@ for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
     await end();
   });
 }
+
+/** แตะด้วยนิ้วจริงผ่าน CDP · jitter = นิ้วขยับระหว่างแตะ (มือถือจริงไม่เคยนิ่งสนิท) */
+async function touch(p: Page, x: number, y: number, jitter = 0) {
+  const c = await p.context().newCDPSession(p);
+  await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (const k of jitter ? [0.5, 1] : []) await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + jitter * k, y }] });
+  await p.waitForTimeout(60);
+  await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await c.detach();
+}
+for (const video of [false, true])
+  test(`#call-expand-btn แตะด้วยนิ้ว (${video ? "วิดีโอ" : "เสียง"}): ปุ่ม · พื้นที่ว่างของแถบ · ภาพลอย = เต็มจอ ทั้งคนโทรและคนรับ แม้นิ้วขยับเล็กน้อย`, async () => {
+    const { caller, callee, end } = await connected({}, {}, video);
+    for (const p of [caller.page, callee.page]) {
+      const v = p.getByTestId("call-remote");
+      if (video) await expect(v).toHaveCSS("opacity", "1", { timeout: 15_000 });
+      for (const [what, jitter] of [["btn", 0], ["btn", 9], ["bar", 0], ["edge", 0], ["bar", 9], ...(video ? ([["video", 0], ["video", 8], ["video", 12]] as const) : [])] as const) {
+        await p.getByTestId("call-minimize").click();
+        await settle(p);
+        const bar = (await p.getByTestId("call-mini").boundingBox())!;
+        const at = what === "bar" ? { x: 140, y: bar.y + 28 } : what === "edge" ? { x: 100, y: bar.y + 1.5 } : null;
+        const r = at ?? (await (what === "btn" ? p.getByTestId("call-expand") : v).boundingBox())!;
+        await touch(p, at ? r.x : r.x + 30, at ? r.y : r.y + 24, jitter);
+        await expect(p.getByTestId("call-mini"), `${what} ขยับ ${jitter}px`).toHaveCount(0, { timeout: 3000 });
+      }
+    }
+    await end();
+  });
+
+test("#call-expand-btn ภาพอีกฝ่ายยังมาไม่ถึง: เห็นรูปโปรไฟล์ ไม่เห็นปุ่ม ▶ · แตะรูปก็ขยาย · ภาพมา = สลับเอง", async () => {
+  const caller = await open("cu1");
+  const callee = await open("cu2");
+  const p = caller.page;
+  await p.evaluate(() => {
+    const d = Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, "videoWidth")!;
+    Object.defineProperty(HTMLVideoElement.prototype, "videoWidth", { configurable: true, get(this: HTMLVideoElement) { return (window as unknown as { __late?: boolean }).__late === false ? d.get!.call(this) : 0; } });
+  });
+  await dial(p, true);
+  await callee.page.locator(".call-overlay .call-btn.ok").click({ timeout: 15_000 });
+  await inCall(p);
+  const v = p.getByTestId("call-remote");
+  await expect(v).toHaveCSS("opacity", "0");
+  await expect(p.locator(".call-center h2")).toBeVisible();
+  await p.getByTestId("call-minimize").click();
+  const wait = p.getByTestId("call-remote-wait");
+  await expect(wait).toBeVisible();
+  expect(await miniFaults(p)).toEqual([]);
+  await settle(p);
+  await p.screenshot({ path: `${SHOTS}/th-mini-5-wait.png` });
+  const r = (await wait.boundingBox())!;
+  await touch(p, r.x + 30, r.y + 40, 8);
+  await expect(p.getByTestId("call-mini")).toHaveCount(0);
+  await p.getByTestId("call-minimize").click();
+  await p.evaluate(() => ((window as unknown as { __late: boolean }).__late = false));
+  await expect(v).toHaveCSS("opacity", "1", { timeout: 10_000 });
+  await expect(wait).toHaveCount(0);
+  await callee.page.getByTestId("call-mini-end").or(callee.page.locator(".call-overlay .call-btn.end")).first().click();
+  await expect(p.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
 
 for (const lang of ["th", "en"]) {
   test(`ภาพย่อจอ 360px ${lang}: เสียง + วิดีโอ`, async () => {
