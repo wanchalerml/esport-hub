@@ -310,6 +310,8 @@ test("เน็ตหลุดตอนอยู่ห้องอื่น = �
   await done(a, b);
 });
 
+// WebKit บน Linux: หน้าของ A ล่มเอง (SIGSEGV ใน gst_audio_resampler_resample ของ GStreamer) ราว 3% ตอนเครื่องโหลดหนัก — core dump ตรงกันทุกครั้ง
+// ไม่ใช่โค้ดแอป (Safari ไม่ใช้ GStreamer) · ลองเลี่ยงแล้ว 5 แบบไม่หาย (รอสายแรกปิด · ไม่อ่านสถิติ · AudioContext เดียว · หยุดไมค์ก่อนปิดสาย · ปิด AudioContext)
 test("สายที่สองเข้าตอนอยู่ห้องอื่น: ปฏิเสธ = คุยต่อ · รับ = วางสายแรก แล้วต่อสายใหม่ (แม้เปิดห้องนั้นอยู่แล้ว)", async () => {
   test.setTimeout(90_000);
   const { a, b } = await talk();
