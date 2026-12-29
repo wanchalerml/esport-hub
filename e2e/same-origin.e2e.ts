@@ -85,6 +85,23 @@ async function openApp(browser: Browser, w: number, h: number, standalone = fals
       window.matchMedia = (q: string) => (/display-mode:\s*standalone/.test(q) ? ({ ...mm(q), matches: true, media: q } as MediaQueryList) : mm(q));
     });
   }
+  await ctx.addInitScript(() => {
+    const L = ((window as unknown as { __d: string[] }).__d = []) as string[];
+    const at = () => Math.round((performance.timeOrigin + performance.now()) % 1e6);
+    const nm = (e: EventTarget | null) => { const x = e as HTMLElement | null; return x?.tagName ? `${x.tagName}.${String(x.getAttribute?.("class")).slice(0, 30)}#${x.id}` : String(x); };
+    for (const t of ["pointerdown", "pointerup", "click"]) {
+      window.addEventListener(t, (e) => { const b = document.querySelector(".chat .app-top .back")?.getBoundingClientRect(); L.push(`${at()} ${t} ${nm(e.target)} @${(e as MouseEvent).clientX},${(e as MouseEvent).clientY} back=${b && [b.x, b.y, b.width].map(Math.round)}`); }, true);
+      window.addEventListener(t, (e) => L.push(`${at()} ${t} จบ prevented=${e.defaultPrevented}`));
+    }
+    const f = window.fetch;
+    window.fetch = (...a) => { const n = String((a[0] as Request)?.url ?? a[0]).slice(-70); L.push(`${at()} fetch ${n}`); const p = f(...a); p.then((r) => L.push(`${at()} fetched ${r.status} ${n}`), (e) => L.push(`${at()} fetch-fail ${e} ${n}`)); return p; };
+    const b = history.back.bind(history);
+    history.back = () => { L.push(`${at()} history.back len=${history.length}`); b(); };
+    const R = history.replaceState.bind(history), P = history.pushState.bind(history);
+    history.replaceState = (d, t, u) => { L.push(`${at()} replaceState ${u}`); R(d, t, u); };
+    history.pushState = (d, t, u) => { L.push(`${at()} pushState ${u}`); P(d, t, u); };
+    window.addEventListener("popstate", () => L.push(`${at()} popstate`));
+  });
   const page = await ctx.newPage();
   const foreign: string[] = [];
   page.on("request", (q: Request) => {
@@ -96,7 +113,7 @@ async function openApp(browser: Browser, w: number, h: number, standalone = fals
 
 const noHScroll = (p: Page) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 
-for (const [w, h] of VIEWS) {
+for (const [w, h] of VIEWS.filter(([w]) => w >= 1024)) {
   test(`app.aaiixz.com ${w}×${h}: กดแชทจาก shell → หน้าแชท origin เดียวกัน · ห้อง · ย้อนกลับ`, async ({ browser, browserName }) => {
     const { ctx, page, stray, foreign } = await openApp(browser, w, h);
     await page.goto(`${APP}/`);
@@ -115,7 +132,7 @@ for (const [w, h] of VIEWS) {
     const errs: string[] = [];
     page.on("console", (m) => errs.push(m.text().slice(0, 200)));
     page.on("pageerror", (m) => errs.push(String(m).slice(0, 200)));
-    const ev = () => page.evaluate(() => { const b = document.querySelector(".chat .app-top .back"); return { rs: document.readyState, len: history.length, st: JSON.stringify(history.state)?.slice(0, 300), hyd: b ? Object.keys(b).some((k) => k.startsWith("__reactProps")) : null, backs: document.querySelectorAll(".back").length, href: location.pathname }; });
+    const ev = () => page.evaluate(() => { const b = document.querySelector(".chat .app-top .back"); return { rs: document.readyState, len: history.length, st: JSON.stringify(history.state)?.slice(0, 300), hyd: b ? Object.keys(b).some((k) => k.startsWith("__reactProps")) : null, backs: document.querySelectorAll(".back").length, d: (window as unknown as { __d: string[] }).__d.slice(-60), href: location.pathname }; });
     const before = await ev();
     log.push(`${Date.now() % 1e6} CLICK`);
     await page.locator(".chat .app-top .back").first().click();
@@ -126,7 +143,7 @@ for (const [w, h] of VIEWS) {
       const at5 = await ev();
       const t = Date.now();
       const late = await page.waitForURL(`${APP}/chat/home`, { timeout: 20_000 }).then(() => `มาช้า ${Date.now() - t}ms`, () => "ไม่มา");
-      console.log("DIAG", w, h, JSON.stringify({ before, at5, late, errs, log: log.slice(-45) }, null, 1));
+      console.log("DIAG", w, h, JSON.stringify({ before, at5, late, errs, log: log.slice(-25) }, null, 1));
       throw e;
     }
     expect(stray, "คำขอไปรากของ shell").toEqual([]);

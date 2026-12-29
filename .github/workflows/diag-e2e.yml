@@ -12,8 +12,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { br: webkit, args: "call-stay -g '3 ห้อง ส่งข้อความ' --repeat-each 10 --workers 1", load: 4 }
-          - { br: firefox, args: "same-origin -g 'กดแชทจาก shell' --repeat-each 5 --workers 4", load: 1 }
+          - { n: 1, br: firefox, args: "same-origin -g 'กดแชทจาก shell' --repeat-each 20 --workers 4 --max-failures 4", load: 1 }
+          - { n: 2, br: webkit, args: "badge call- files games-picker icon-hint instant invite --workers 4 --max-failures 3", load: 0 }
+          - { n: 3, br: webkit, args: "badge call- files games-picker icon-hint instant invite --workers 4 --max-failures 3", load: 0 }
+          - { n: 4, br: webkit, args: "badge call- files games-picker icon-hint instant invite --workers 4 --max-failures 3", load: 0 }
+          - { n: 5, br: webkit, args: "badge call- files games-picker icon-hint instant invite --workers 4 --max-failures 3", load: 0 }
+          - { n: 6, br: webkit, args: "badge call- files games-picker icon-hint instant invite --workers 4 --max-failures 3", load: 0 }
+          - { n: 7, br: webkit, args: "badge call- files games-picker icon-hint instant invite --workers 4 --max-failures 3", load: 0 }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -23,8 +28,8 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium ${{ matrix.br }}
       - run: pnpm build:cf
       - run: |
-          (sleep 240; for i in $(seq ${{ matrix.load }}); do timeout 900 sh -c 'while :; do :; done' & done; wait) &
-          npx playwright test ${{ matrix.args }} --project ${{ matrix.br }} --retries 0 --max-failures 6
+          (sleep 240; for i in $(seq 1 ${{ matrix.load }}); do timeout 900 sh -c 'while :; do :; done' & done; wait) &
+          npx playwright test ${{ matrix.args }} --project ${{ matrix.br }} --retries 0
         env: { CI: "1" }
       - if: always()
         run: find test-results -name error-context.md | head -4 | while read -r f; do echo "== $f"; head -c 9000 "$f"; done
