@@ -4,6 +4,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { withBase } from "@/lib/base-path";
+import { chatGo } from "@/lib/chat-go";
 import { detectInApp } from "@/lib/in-app";
 
 /** กำลังพาไปล็อกอินจากลิงก์เชิญ (#arena-invite-autofriend) — คุกกี้ของเราเอง (host-only · ตั้งจากหน้านี้เท่านั้น) อยู่ 1 วัน ข้าม login/Google/SSO/onboarding */
@@ -32,7 +33,7 @@ export function AddFriendButton({ u, token, relation }: { u: UI; token: string; 
     try {
       const r = await api<{ status: string; threadId?: string }>("/chat/api/friends/requests", { method: "POST", body: JSON.stringify({ token }) });
       setInvite(null);
-      if (r.threadId) return void window.location.replace(withBase(`/c/${encodeURIComponent(`dm:${r.threadId}`)}`));
+      if (r.threadId) return chatGo(`/c/${encodeURIComponent(`dm:${r.threadId}`)}`, true);
       setState("pending_out");
     } catch (e) {
       setInvite(null);

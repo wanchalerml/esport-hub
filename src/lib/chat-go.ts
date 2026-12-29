@@ -5,13 +5,15 @@
 import { withBase } from "./base-path";
 import { callBusy } from "./call-line";
 
-type Router = { push(p: string): void; refresh(): void };
+type Router = { push(p: string): void; replace(p: string): void; refresh(): void };
 let router: Router | null = null;
 export function setChatRouter(r: Router | null) {
   router = r;
 }
-export function chatGo(path: string): void {
-  if (router && callBusy()) return router.push(path);
+/** replace = ไม่ให้ย้อนกลับมาหน้านี้ (หน้าที่ทำงานเองทันที เช่น ลิงก์เพิ่มเพื่อน) */
+export function chatGo(path: string, replace = false): void {
+  if (router && callBusy()) return replace ? router.replace(path) : router.push(path);
+  if (replace) return window.location.replace(withBase(path));
   window.location.href = withBase(path);
 }
 export function chatReload(): void {

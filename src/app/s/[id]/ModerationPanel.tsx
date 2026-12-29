@@ -1,6 +1,7 @@
 "use client";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { chatReload } from "@/lib/chat-go";
 import { Icon } from "@/components/Icon";
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 
 /** การดูแลเซิร์ฟเวอร์ (owner/admin): ตัวกรองคำหยาบ · ห้อง 18+ · ผู้ถูกแบน · log การกระทำ */
 export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: Props) {
-  const reload = () => window.location.reload();
+  const reload = () => chatReload();
   return (
     <details className="card" style={{ marginTop: 12 }}>
       <summary><strong className="ilabel"><Icon name="shield" size={18} /> {u.moderation}</strong></summary>
