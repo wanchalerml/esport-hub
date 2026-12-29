@@ -187,8 +187,11 @@ test.describe("สายจริง (Chromium ปลอมเป็น iPhone)"
 
   test("สายเข้าดังแม้ context ถูกพักระหว่างแอปอยู่พื้นหลัง", async () => {
     const callee = await open(b, "is2", "/chat/settings/notifications", { ios: true });
-    await callee.locator("body").click({ position: { x: 5, y: 300 } });
-    await expect.poll(() => callee.evaluate(() => (window as unknown as W).__ac.at(-1)?.state)).toBe("running");
+    // แตะก่อนหน้าเว็บพร้อม (เครื่อง CI ช้า) = ยังไม่มีใครฟัง → แตะซ้ำจนเสียงพร้อม
+    await expect(async () => {
+      await callee.locator("body").click({ position: { x: 5, y: 300 } });
+      await expect.poll(() => callee.evaluate(() => (window as unknown as W).__ac.at(-1)?.state), { timeout: 1500 }).toBe("running");
+    }).toPass({ timeout: 20_000 });
     const me = await open(b, "is1", room());
     await me.waitForSelector(".composer textarea");
     await suspend(callee); // ไม่มี visibilitychange ตามมา = เสียงเรียกเองต้องปลุก
