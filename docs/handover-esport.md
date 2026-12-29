@@ -292,6 +292,14 @@
 - **ความเร็ว (#esport-speed · Kelvin 2 ธ.ค. 20:56 "กดหน่วงทุกหน้า")**: สาเหตุหลัก = D1 production (`aaiixz-arena`) สร้างจาก GitHub runner ในสหรัฐฯ ไม่ระบุ location → primary อยู่อเมริกา · หน้าหนึ่งถาม D1 7–20 ครั้ง (DM 20) จาก colo ใกล้ผู้ใช้ไทย/ลาว = ข้ามมหาสมุทรทุกครั้ง + link ปิด prefetch แตะแล้วไม่มีอะไรขึ้นจนกว่า SSR เสร็จ · แก้: Smart Placement (`placement.mode=smart` ฟรี) · Server-Timing ทุกคำขอ (`src/server/timing.ts`: total/d1 ครั้ง+ms/cold) · อ่าน D1 ซ้ำในคำขอเดียว = ใช้ผลเดิม (ล้างเมื่อเขียน · ไม่ข้ามคำขอ/ผู้ใช้) · หน้าห้องยิง query พร้อมกัน · 5 แท็บหลัก prefetch โครงหน้า (`TabLink` + `loading.tsx` ทุกแท็บ + จุดกำลังโหลด `useLinkStatus`) · ห้องเสียง lazy load · วัด: `e2e/perf.e2e.ts` (local) + `.github/workflows/perf-probe.yml` (production/preview จริง) · ทางเลือกถัดไป (Kelvin เลือก): เปิด D1 read replication (ฟรี · ต้องแก้โค้ดใช้ Sessions API) หรือย้าย D1 ไป APAC (สร้างใหม่ + ย้ายข้อมูล)
 - **ผู้ช่วย AI เก่งขึ้น (#kool-smarter · Kelvin 10 ธ.ค. 22:02 จากภาพจอ "Bà bà đi" / "ภาษาท้าย")**: `src/server/ai/brain.ts` prompt ใหม่ = ความรู้รอบด้าน ตอบยาวได้ ≤ ~8 ประโยคเมื่อเป็นคำถามความรู้ · small talk อบอุ่นไม่บรรยายว่าเป็น AI · เดาคำที่ถอดเสียง/พิมพ์ผิด · ไทยใช้ ผม/ครับ ตลอด · ไม่รู้/ไม่มั่นใจ = ค้นเว็บ (ไม่ใช่แค่ข่าว/อากาศ) ≤ 2 ครั้ง/คำถาม ไม่เกินโควตาที่เหลือ (`searchLeft`) · `MAX_OUTPUT_TOKENS` 700 · effort medium · เพดานเดิมไม่เปลี่ยน ($30 รวม · ค้น $10 · 5 ครั้ง/คน/วัน) · คุยเสียง: ส่ง `lang` ของแอป → `@cf/openai/whisper-large-v3-turbo` + `language` + vad (ล้ม = ตกไป whisper เดิม) · นับโควตา 47 neurons/นาที · ⚠️ ยังไม่ได้ทดสอบ turbo กับ Workers AI จริง (dev ใช้ AI_MOCK)
 
+## #party-post โพสต์ชวนเข้าตี้ (issue #226 · Kelvin ac5 29 ธ.ค. 2569)
+- **ปิดอยู่** ใช้สวิตช์ `TIMELINE_ENABLED` เดียวกับไทม์ไลน์ · `migrations/0058_post_parties.sql` เพิ่มอย่างเดียว 1 ตาราง
+- คนในตี้ = สมาชิกกลุ่มแชทจริง (`dm_members`) ที่เดียว ไม่มีตารางรายชื่อ · รหัสกลุ่มจองไว้ตอนโพสต์ (`thread_id`) กลุ่มเกิดเมื่อคนแรกเข้า → ไม่มีกลุ่มซ้ำ
+- เข้าร่วม = `joinParty()` ใน `services/party.ts`: `visiblePosts()` แล้วเขียนใน batch เดียวด้วยเงื่อนไข `JOINABLE` (ที่นั่ง · ปิดรับ · หมดเวลา · บล็อก · ผู้เยาว์/ไม่รู้อายุต้องเป็นเพื่อนกับทุกคน) · ห้ามแยกการตรวจออกมาทำใน JS (กดพร้อมกันจะหลุด)
+- บล็อก/กติกาผู้เยาว์ = ตอบ `party_unavailable` เหมือนกัน ห้ามแยกเหตุผล
+- `meet` (ไปด้วยกัน) = ผู้ใหญ่ที่ยืนยันอายุแล้วเท่านั้น: โพสต์ (`age_required`/`party_adults_only`) · เห็น (`visiblePosts`) · เพิ่มผ่านเมนูกลุ่ม (`assertMeetAdults` ใน dm.ts)
+- ออก/ถูกเอาออกจากกลุ่ม = กดเข้าจากการ์ดซ้ำไม่ได้ (`room_history`) เพื่อนเพิ่มกลับได้ · คนชวนออก = ปิดรับ · หมดเวลา 24 ชม. หลังเวลาเริ่ม คิดตอนอ่าน
+
 ## #timeline T1 โพสต์ข้อความ (issue #213 · Kelvin 28 ธ.ค. 2569 แบบ ก "เพื่อนเท่านั้นที่เห็น")
 - **ปิดอยู่**: `TIMELINE_ENABLED=0` ทั้ง preview และ production (ไม่ใช่ "1" = 404 ทุกทาง ไม่มีลิงก์) · เปิดเมื่อ Kelvin สั่ง + ประโยคนโยบาย · e2e เปิดด้วย `--var`
 - `migrations/0057_posts.sql`: `posts` + `post_people` · 0056 = #211 → **ต้องเข้า main หลัง #211**

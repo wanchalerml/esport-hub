@@ -196,6 +196,15 @@ export default async function setup() {
     for (const r of (await api(x, "/chat/api/friends", null, "GET")).requests.incoming) await api(x, `/chat/api/friends/requests/${r.request_id}/accept`, {});
     await x.context().storageState({ path: `${STATE}/tl-${br}.json` });
     await y.context().storageState({ path: `${STATE}/tm-${br}.json` });
+    // #party-post: คนชวน + เพื่อน 2 คนที่ไม่รู้จักกัน (ผู้ใหญ่ · คนชวนยังไม่บอกวันเกิด)
+    const ph = await signup(b, `e2e_ph_${s2}`, `Nida ${s2}`, "");
+    for (const k of ["pa", "pb"]) {
+      const m = await signup(b, `e2e_${k}_${s2}`, k === "pa" ? `Win ${s2}` : `Ploy ${s2}`);
+      await api(m, "/chat/api/friends/requests", { token: (await api(ph, "/chat/api/friends", null, "GET")).link.token });
+      for (const r of (await api(ph, "/chat/api/friends", null, "GET")).requests.incoming) await api(ph, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+      await m.context().storageState({ path: `${STATE}/${k}-${br}.json` });
+    }
+    await ph.context().storageState({ path: `${STATE}/ph-${br}.json` });
   }
   // #chat-composer-plus: บัญชีแยกต่อเบราว์เซอร์ (นับปุ่มใช้บ่อยต่อบัญชี) + เซิร์ฟเวอร์ของตัวเอง (ห้องให้ส่งตำแหน่ง)
   const composer: Record<string, string> = {};

@@ -6,6 +6,7 @@ import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { PartyCard } from "./PartyCard";
 import { relTime } from "@/lib/rel-time";
 import type { PostItem, PostPage } from "@/server/services/posts";
 
@@ -107,7 +108,8 @@ function Post({ u, locale, p, onGone }: { u: UI; locale: string; p: PostItem; on
           {err && <p className="err" role="alert">{t.failed}</p>}
         </div>
       )}
-      <p className={isShort(p.body) ? "tl-body big" : "tl-body"} dir="auto">{p.body}</p>
+      {p.party && <PartyCard u={u} locale={locale} id={p.id} mine={p.mine} first={p.party} />}
+      {p.body && <p className={isShort(p.body) && !p.party ? "tl-body big" : "tl-body"} dir="auto">{p.body}</p>}
     </article>
   );
 }
