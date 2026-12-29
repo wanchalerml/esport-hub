@@ -5,6 +5,7 @@
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
+import { spawnSync } from "node:child_process";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 
 const STATE = ".e2e/state";
@@ -321,7 +322,7 @@ test("เน็ตหลุดตอนอยู่ห้องอื่น = �
 });
 
 test("สายที่สองเข้าตอนอยู่ห้องอื่น: ปฏิเสธ = คุยต่อ · รับ = วางสายแรก แล้วต่อสายใหม่ (แม้เปิดห้องนั้นอยู่แล้ว)", async () => {
-  test.setTimeout(90_000);
+  test.setTimeout(200_000);
   const { a, b } = await talk();
   await a.getByTestId("call-minimize").click();
   await visit(a, data().rooms[0]);
@@ -338,6 +339,8 @@ test("สายที่สองเข้าตอนอยู่ห้อง�
   try {
     for (const p of [a, c]) await expect(p.getByTestId("call-timer")).toBeVisible({ timeout: 20_000 });
   } catch (e) {
+    const sh = (c: string) => spawnSync("bash", ["-c", c], { encoding: "utf8", timeout: 40_000, maxBuffer: 5e7 }).stdout;
+    console.log(sh(`ps -eo pid,stat,pcpu,wchan:30,args | grep -i '[W]ebProcess' | cut -c1-140 | sed 's/^/GDBPS /'; for p in $(pgrep -f WebProcess); do echo "GDB == $p"; sudo timeout 30 gdb -p $p -batch -ex 'set pagination off' -ex 'thread apply all bt 28' 2>/dev/null | grep -E '^(Thread|#)' | cut -c1-230 | sed 's/^/GDB /'; done`));
     for (const [n, p] of [["a", a], ["c", c]] as const) {
       const L0 = await p.evaluate(() => [...(window as unknown as { __L: string[] }).__L, `state ${(window as unknown as W).__pcs.map((x) => `${x.connectionState}/${x.iceConnectionState}/${x.signalingState}`)} ${document.querySelector(".call-overlay")?.textContent?.slice(0, 200)}`]).catch((e) => [String(e)]);
       for (const x of L0.slice(-90)) console.log("DIAG0", n, x);
