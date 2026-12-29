@@ -21,7 +21,7 @@ export default async function WaitlistPage() {
         <p className="help" style={{ margin: 0 }}>{u.betaNote}</p>
         <WaitlistForm u={u} emailLabel={t.email} />
         <p className="help" style={{ margin: 0 }}>
-          <L href="/privacy">{u.privacy}</L> ({u.draftLegal})
+          <L href="/privacy">{u.privacy}</L>
         </p>
       </section>
     </main>

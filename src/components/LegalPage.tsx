@@ -4,15 +4,16 @@ import { legalLocale } from "@/i18n/dict";
 import { getDict } from "@/i18n/server";
 import { LEGAL, LEGAL_VERSION, type LegalDoc } from "@/legal/docs";
 
-/** หน้ากฎหมาย (ร่าง) — ติดป้าย "ร่าง รอทนายตรวจ" ทุกหน้า · noindex (ห้ามเผยแพร่เป็นฉบับจริง) */
+/** หน้ากฎหมาย — แถบบน = เวอร์ชัน + วันที่ปรับปรุง (#legal-label-off: ไม่มีป้ายร่าง · ทนายยังไม่ตรวจ ห้ามเขียนว่าตรวจแล้ว) · noindex (robots ใน layout.tsx) */
 export async function LegalPage({ doc }: { doc: LegalDoc }) {
   const { locale, t, u } = await getDict();
   const legal = legalLocale(locale);
   const d = LEGAL[doc][legal];
+  const updated = new Date(LEGAL_VERSION.slice(0, 10)).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   return (
     <main className="wrap">
       <Header />
-      <p className="banner" role="note"><strong>{u.draftLegal}</strong> · {u.legalVersion} {LEGAL_VERSION}</p>
+      <p className="banner" role="note">{u.legalVersion} {LEGAL_VERSION} · {u.legalUpdated} {updated}</p>
       {legal !== locale && t.legalFallbackNote && <p className="banner" role="note" lang={locale}>{t.legalFallbackNote}</p>}
       <article className="card stack" lang={legal}>
         <h1 style={{ margin: 0, fontSize: 22 }}>{d.title}</h1>
