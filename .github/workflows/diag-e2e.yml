@@ -12,14 +12,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { n: 1, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 1", load: 4 }
-          - { n: 2, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 1", load: 4 }
-          - { n: 3, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 1", load: 4 }
-          - { n: 4, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 1", load: 4 }
-          - { n: 5, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 1", load: 4 }
-          - { n: 6, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 1", load: 4 }
-          - { n: 7, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 1", load: 4 }
-          - { n: 8, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1 --max-failures 1", load: 4 }
+          - { n: 1, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "0" }
+          - { n: 2, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "0" }
+          - { n: 3, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "0" }
+          - { n: 4, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "0" }
+          - { n: 5, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "0" }
+          - { n: 6, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "0" }
+          - { n: 7, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "1" }
+          - { n: 8, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "1" }
+          - { n: 9, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "1" }
+          - { n: 10, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "1" }
+          - { n: 11, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "1" }
+          - { n: 12, br: webkit, args: "call-stay -g 'สายที่สอง' --repeat-each 45 --workers 1", load: 4, nostats: "1" }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -27,11 +31,13 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium ${{ matrix.br }}
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gdb
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gdb psmisc
       - run: pnpm build:cf
       - run: |
+          sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%p; mkdir -p /tmp/cores; chmod 777 /tmp/cores; ulimit -c unlimited
+          (while :; do for c in /tmp/cores/core.*; do [ -f "$c" ] && [ -z "$(sudo fuser "$c" 2>/dev/null)" ] && sleep 3 && { echo "CORE $c $(sudo du -h $c | cut -f1)"; sudo timeout 200 gdb -batch -ex 'set pagination off' -ex 'info threads' -ex 'bt 45' "$(ls -d ~/.cache/ms-playwright/webkit-*/minibrowser-wpe/bin/WPEWebProcess | head -1)" "$c" 2>/dev/null | grep -E '^(#|\*|Program)' | cut -c1-260 | sed 's/^/CORE /'; sudo rm -f "$c"; }; done; sleep 5; done) &
           (sleep 240; for i in $(seq 1 ${{ matrix.load }}); do timeout 900 sh -c 'while :; do :; done' & done; wait) &
           npx playwright test ${{ matrix.args }} --project ${{ matrix.br }} --retries 0
-        env: { CI: "1" }
+        env: { CI: "1", NOSTATS: "${{ matrix.nostats }}" }
       - if: always()
         run: find test-results -name error-context.md | head -4 | while read -r f; do echo "== $f"; head -c 9000 "$f"; done
