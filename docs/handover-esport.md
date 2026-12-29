@@ -1,5 +1,11 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #ios-call-sound เสียงบน iPhone (issue #233 · 29 ธ.ค. 2569)
+- `lib/ring.ts` `wakeAudio()`: iOS พัก AudioContext ทุกครั้งที่ไปพื้นหลัง → ปลุกเมื่อกลับมา/ทุกการแตะ/ก่อนส่งเสียง · ปลุกไม่ขึ้นใน 0.8 วิ = สร้างใหม่ · **ห้าม**กลับไปปลดล็อกครั้งเดียว (Safari ไม่นับ `pointerdown` ของนิ้วเป็นการแตะ)
+- `DirectCall` `fixSound()`: กลับมาระหว่างสาย ไมค์ตาย = getUserMedia + `replaceTrack` (ไม่ renegotiate · relay ผู้เยาว์คงเดิม · คงสถานะปิดไมค์) · ไม่ได้ = ปุ่ม `call-resume`
+- สัญญาณ `bg` (ส่งจาก iPhone เท่านั้น) → อีกฝั่งเห็นว่าสลับแอป · wakeLock เฉพาะ iPhone · iOS ตัดไมค์ตอนพื้นหลัง = เว็บแก้ไม่ได้ ต้องแอป iOS จริง
+- test: `test/ios-ring.test.ts` · `e2e/ios-call-sound.e2e.ts`
+
 ## #call-minimize ย่อจอโทร 1:1 (issue #222 · 29 ธ.ค. 2569)
 - ปุ่มลูกศรลงมุมซ้ายบน / ปุ่มย้อนกลับ = ย่อ → แถบสายใต้หัวห้อง (ชื่อ เวลา ไมค์ วางสาย) อ่าน/พิมพ์แชทได้ · แตะแถบ = เต็มจอ · วิดีโอ = `<video>` ตัวเดิมลอยใต้แถบ ลากได้ ไม่บังช่องพิมพ์ (`src/lib/use-call-mini.ts`)
 - `DirectCall` state `mini` เปลี่ยนแค่ CSS `[data-mini]` · **ห้าม** render แยก/ถอด element ตอนย่อ (เสียง/ภาพจะหยุด) · ไม่แตะสัญญาณโทร/relay/native-call

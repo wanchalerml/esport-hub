@@ -21,7 +21,7 @@ import type { CallSignal, ServerMsg } from "@/realtime/protocol";
 import { Icon } from "@/components/Icon";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "@/components/SpeakerButton";
-import { attachOutput, registerMic, startOutput } from "@/lib/audio-output";
+import { attachOutput, isIos, registerMic, startOutput } from "@/lib/audio-output";
 import {
   callSummary,
   createIdleGuard,
@@ -53,6 +53,7 @@ import { nativeCallState, onNativeHangup } from "@/lib/native-call";
 import { useCallBackGuard } from "@/lib/use-call-back-guard";
 import { announceIncomingCall, markInCall, pushLayer } from "@/lib/back-layers";
 import { useLeaveAsk, useMiniVideo } from "@/lib/use-call-mini";
+import { takeIosCallNote, useWakeLock } from "@/lib/use-call-ios";
 
 const QUALITY_EVERY_MS = 2000;
 /** E2E เท่านั้น: วัดตัวเลข "ก่อน" (ค่าเดิม) เทียบกับ "หลัง" ในเบราว์เซอร์เดียวกัน */
@@ -213,6 +214,10 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   );
   // #call-bg-keep: คู่สาย socket หลุด (จอดับ/สลับแอป/เปลี่ยนเน็ต) = "กำลังเชื่อมต่อใหม่" ไม่ใช่สายจบ (server รอ 30 วิ)
   const [peerAway, setPeerAway] = useState(false);
+  // #ios-call-sound: เพื่อนใช้ iPhone แล้วสลับแอป/จอดับ = ไมค์และเสียงฝั่งนั้นถูก iOS ตัดชั่วคราว
+  const [peerBg, setPeerBg] = useState(false);
+  /** กู้เสียงเองไม่ได้ → ปุ่มเดียวให้แตะ */
+  const [soundStuck, setSoundStuck] = useState(false);
   // ICE restart ได้ 1 ครั้ง/สาย (WebRTC failed เช่น สลับ Wi-Fi ↔ เน็ตมือถือ) · คนโทร = คนส่ง offer ใหม่
   const offerer = useRef(false);
   const iceRestarted = useRef(false);
@@ -422,6 +427,8 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       callId.current = null;
       pending.current = [];
       setPeerAway(false);
+      setPeerBg(false);
+      setSoundStuck(false);
       offerer.current = false;
       iceRestarted.current = false;
       if (restartTimer.current) clearTimeout(restartTimer.current);
@@ -447,6 +454,59 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     void el.play().catch(() => {});
   };
 
+  const swapMicTrack = async (t: MediaStreamTrack) => {
+    const s = local.current;
+    const old = s?.getAudioTracks()[0];
+    const sender = pc.current?.getSenders().find((x) => x.track === old || (!x.track && old === undefined));
+    if (sender) await sender.replaceTrack(t);
+    if (s && old) s.removeTrack(old);
+    s?.addTrack(t);
+  };
+  /**
+   * #ios-call-sound: กลับมาหน้าแอประหว่างสาย — ไมค์ถูกตัด (ended · iOS: muted ค้าง) = เปิดใหม่แล้ว replaceTrack · เสียงอีกฝั่งหยุด = เล่นต่อ
+   * ไม่ renegotiate (เส้นทาง relay ของผู้เยาว์คงเดิม) · คงสถานะปิดไมค์ที่ผู้ใช้เลือก · กู้ไม่ได้ = ปุ่ม "แตะเพื่อเปิดเสียงต่อ"
+   */
+  const fixing = useRef(false);
+  const fixSound = async (tapped = false) => {
+    const id = callId.current;
+    if (!id || !pc.current || !local.current || fixing.current || document.visibilityState === "hidden") return;
+    fixing.current = true;
+    const gone = () => callId.current !== id;
+    const mic = () => local.current?.getAudioTracks()[0];
+    const dead = () => {
+      const t = mic();
+      return !!t && (t.readyState === "ended" || (isIos() && t.muted));
+    };
+    const playRemote = async () => {
+      const v = remoteVideo.current;
+      if (v?.srcObject && v.paused) await v.play();
+    };
+    let bad = false;
+    try {
+      if (tapped) await playRemote().catch(() => {}); // ในจังหวะแตะ ก่อน await อื่น
+      if (dead() && mic()?.readyState === "live") await new Promise((r) => setTimeout(r, 800)); // iOS คืนไมค์เองได้ภายในครู่เดียว
+      if (!gone() && dead()) {
+        const old = mic();
+        const dev = old?.getSettings?.().deviceId;
+        const t = (await navigator.mediaDevices.getUserMedia({ audio: { ...audioConstraints(), ...(dev ? { deviceId: dev } : {}) } })).getAudioTracks()[0];
+        if (gone()) t.stop();
+        else {
+          t.enabled = old?.enabled ?? true;
+          await swapMicTrack(t);
+          old?.stop();
+        }
+      }
+      if (!gone()) await playRemote();
+    } catch {
+      bad = true;
+    } finally {
+      fixing.current = false;
+      if (!gone()) setSoundStuck(bad);
+    }
+  };
+  const fixSoundRef = useRef(fixSound);
+  fixSoundRef.current = fixSound;
+
   const getMedia = async (withVideo: boolean) => {
     setSaver(dataSaverLevel());
     // เริ่มที่ 360p (ยังไม่รู้เส้นทาง) → ต่อตรง P2P ได้ค่อยขยับขึ้น 720p
@@ -457,14 +517,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     unregMic.current?.();
     unregMic.current = registerMic({
       track: () => local.current?.getAudioTracks()[0],
-      swap: async (t) => {
-        const s = local.current;
-        const old = s?.getAudioTracks()[0];
-        const sender = pc.current?.getSenders().find((x) => x.track === old || (!x.track && old === undefined));
-        if (sender) await sender.replaceTrack(t);
-        if (s && old) s.removeTrack(old);
-        s?.addTrack(t);
-      },
+      swap: swapMicTrack,
     });
     // ผู้โทรเรียกตอนยังไม่มีจอสาย (phase idle) → <video> เล็กยังไม่ mount · ผูกซ้ำใน ref ตอน mount (bindLocal)
     bindLocal(localVideo.current);
@@ -574,6 +627,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
     const p = pc.current;
     if (!p) return;
     if (data.cam) setRemoteCamOff(data.cam === "off");
+    if (data.bg) setPeerBg(data.bg === "on");
     if (data.sdp) {
       await p.setRemoteDescription(data.sdp);
       for (const c of pending.current) await p.addIceCandidate(c).catch(() => {});
@@ -612,7 +666,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       const v = hidden || small ? "off" : "on";
       if (v === last) return;
       last = v;
-      sendWs({ t: "call", action: "signal", callId: callId.current, data: { view: v } });
+      sendWs({ t: "call", action: "signal", callId: callId.current, data: { view: v, ...(isIos() ? { bg: hidden ? "on" : "off" } : {}) } });
     };
     document.addEventListener("visibilitychange", tell);
     window.addEventListener("resize", tell);
@@ -621,6 +675,22 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       window.removeEventListener("resize", tell);
     };
   }, [phase, sendWs, applyVideo]);
+
+  // #ios-call-sound
+  useWakeLock(phase !== "idle" && phase !== "incoming" && isIos());
+  useEffect(() => {
+    if (phase !== "active") return;
+    if (takeIosCallNote()) setHint(u.iosSound.keepOpen);
+    const back = () => void fixSoundRef.current();
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("pageshow", back);
+    window.addEventListener("focus", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("pageshow", back);
+      window.removeEventListener("focus", back);
+    };
+  }, [phase, u.iosSound.keepOpen]);
 
   useEffect(() => {
     const h = (e: Event) => {
@@ -688,7 +758,10 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         })();
       } else if (m.action === "signal") void onSignal(m.data);
       else if (m.action === "away") setPeerAway(true);
-      else if (m.action === "back") setPeerAway(false);
+      else if (m.action === "back") {
+        setPeerAway(false);
+        setPeerBg(false); // ต่อใหม่ได้ = หน้าแอปเปิดอยู่ (สัญญาณ bg:off อาจหายไปกับ socket เก่า)
+      }
       else if (m.action === "decline" || m.action === "hangup") void cleanup(u.callEnded);
       else if (m.action === "end") void cleanup(u.callErrors[m.reason] ?? u.callEnded);
     };
@@ -993,6 +1066,20 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       {u.callBackBlocked}
     </span>
   );
+  const soundEl = (
+    <>
+      {peerBg && !peerAway && (
+        <span className="call-ring-note" data-testid="call-peer-bg" role="status">
+          {u.iosSound.peerBg.replace("{name}", peerName)}
+        </span>
+      )}
+      {soundStuck && (
+        <button type="button" className="btn btn-primary call-resume" data-testid="call-resume" onClick={() => void fixSound(true)}>
+          {u.iosSound.resume}
+        </button>
+      )}
+    </>
+  );
   return (
     <div ref={root} className="call-overlay call-ui" role={mini ? "region" : "dialog"} aria-label={u.callVideo} data-mini={mini ? "1" : undefined} data-text={textSize} data-phase={phase} data-media={media ? "1" : undefined} data-shot={shot ? "1" : undefined} data-self={video ? "1" : undefined}>
       {viewing && showRemote && <ScreenViewer stream={viewing} title={u.viewerTitle} labels={{ close: u.viewerClose, hint: u.viewerZoomHint }} onClose={() => setViewing(null)} />}
@@ -1047,6 +1134,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           {backNoteEl}
         </div>
       )}
+      {mini && <div className="call-mini-sound">{soundEl}</div>}
       {full && (
         <button ref={miniBtn} type="button" className="call-min" aria-label={u.callUi.minimize} title={u.callUi.minimize} data-testid="call-minimize" onClick={minimize}>
           <Icon name="chevron-down" size={28} />
@@ -1132,6 +1220,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
           {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
           {!mini && backNoteEl}
+          {!mini && soundEl}
           {peerAway && (
             <span className="call-ring-note" data-testid="call-peer-away" role="status">
               {u.callPeerReconnecting}
