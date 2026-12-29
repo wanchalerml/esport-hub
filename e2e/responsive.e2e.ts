@@ -32,7 +32,10 @@ const STATE = ".e2e/state";
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string; group: string; channel: string | null; server: string };
 
 async function check(page: Page, label: string, width: number) {
-  await page.waitForLoadState("networkidle");
+  // WebKit ใน CI (เครื่องโหลดหนัก · main ก็เป็น): บางครั้ง Playwright ไม่ได้สัญญาณ networkidle ทั้งที่หน้าโหลดครบและไม่มีคำขอค้าง
+  // → รอไม่เกิน 15 วิ แล้วถามหน้าเองว่าโหลดเสร็จจริง ก่อนตรวจทุกข้อเหมือนเดิม
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+  await expect.poll(() => page.evaluate(() => `${document.readyState} ${document.fonts.status}`), { timeout: 15_000 }).toBe("complete loaded");
   const r = await page.evaluate((width) => {
     const out: string[] = [];
     const doc = document.documentElement;

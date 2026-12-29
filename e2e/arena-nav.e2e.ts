@@ -218,7 +218,9 @@ test("standalone (ติดตั้ง PWA) 390×844: แถบ+โลโก้
 test("โลโก้ A ทุกหน้า → หน้าหลัก Super Apps (app.aaiixz.com/)", async ({ browser }) => {
   const { ctx, page } = await open(browser, 390, 844);
   for (const path of ["/home", "/friends", "/settings", "/settings/notifications", `/c/${encodeURIComponent(data().dm)}`]) {
-    await page.goto(`${path}${path === "/home" ? "?app=superapp" : ""}`);
+    // Firefox ใน CI: บางครั้ง Playwright ไม่ได้สัญญาณ load ทั้งที่หน้าโหลดเสร็จแล้ว (loadEventEnd มีค่า) → ถามหน้าเองแทน
+    await page.goto(`${path}${path === "/home" ? "?app=superapp" : ""}`, { waitUntil: "domcontentloaded" });
+    await expect.poll(() => page.evaluate(() => document.readyState)).toBe("complete");
     await expect(page.locator("html")).toHaveClass(/has-arena-nav/);
     // ห้องแชท: หัว shell ถูกซ่อน (arena-nav-hide) หลังหน้าโหลด → รอให้นิ่งก่อน ไม่งั้นจับโลโก้ของหัวที่กำลังหาย
     if (path.startsWith("/c/")) await expect(page.locator("html")).toHaveClass(/arena-nav-hide/);
