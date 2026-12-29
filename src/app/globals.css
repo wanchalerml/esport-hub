@@ -44,7 +44,8 @@ input, select { width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12p
 .logo { display: block; flex: none; }
 .hero-logo { margin: 0 auto; }
 .pill { white-space: nowrap; display: inline-block; vertical-align: middle; font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
-.lang { display: flex; gap: 4px; flex: none; }
+/* clip: WebKit นับชื่อภาษาที่ยาวกว่า select (Tiếng Việt ที่ตัวอักษร 150%) เป็นส่วนล้นของหน้า · 3px เผื่อเส้นโฟกัส */
+.lang { display: flex; gap: 4px; flex: none; overflow-x: clip; padding: 0 3px; margin: 0 -3px; }
 .lang select { min-height: 44px; max-width: 120px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--card); color: var(--fg); font: inherit; font-size: 14px; }
 .lang-wide select { max-width: none; width: 100%; min-height: 44px; }
@@ -1433,6 +1434,31 @@ button.quote { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) { .cb-ic { transition: none; } }
 
+/* #call-minimize: ปุ่มย่อมุมซ้ายบน · ย่อแล้ว = แถบใต้หัวห้อง (element เดิมทั้งหมด แค่ซ่อน) + ภาพอีกฝ่ายลอยใต้แถบ */
+.call-min { all: unset; position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); width: 48px; height: 48px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: var(--paper); color: var(--blue); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.call-overlay:not([data-mini]) .call-quality { max-width: calc(100% - 104px); }
+.call-overlay[data-self]:not([data-media], [data-mini]) .call-quality, .call-overlay[data-media]:not([data-mini]) .call-quality { margin-left: 48px; max-width: calc(100% - 160px); }
+.call-overlay:not([data-mini]) .call-shot-label { left: 64px; }
+.call-ui[data-mini] { position: relative; inset: auto; flex: none; z-index: 4; height: auto; padding: 0; overflow: visible; background: var(--blue); color: var(--paper); }
+.call-ui[data-mini] > :is(.call-main, .call-bottom, .call-shot, .call-flip) { display: none; }
+.call-ui[data-mini] > .call-local { opacity: 0; pointer-events: none; z-index: -1; right: 0; top: 0; } /* ไม่ display:none: ตัววัดภาพนิ่งยังอ่านกล้องตัวเองได้ */
+.call-ui[data-mini] > .call-remote { inset: calc(100% + 8px) 8px auto auto; border-radius: 16px; border: 2px solid var(--paper); box-shadow: 0 4px 16px rgba(20, 33, 61, .35); cursor: grab; touch-action: none; }
+.call-mini { padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }
+.call-mini-row { display: flex; align-items: center; gap: 8px; }
+.call-mini-open { all: unset; flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 10px; padding-left: 6px; border-radius: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.call-mini-open > .icon { flex: none; }
+.call-mini-tx { min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
+.call-mini-tx > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.call-mini-tx b { font-size: 15px; font-weight: 600; }
+.call-mini-st { font-size: 13px; }
+.call-mini-st .call-timer { font-size: inherit; font-weight: 500; }
+.call-mini-btn { all: unset; flex: none; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--paper); color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.call-mini-btn.on { background: var(--sun); }
+.call-mini-btn.end { background: #dc2626; color: var(--paper); box-shadow: inset 0 0 0 2px var(--paper); }
+.call-ui.call-ui[data-mini] button:focus-visible { outline: 3px solid var(--sun); }
+.call-mini > .call-ring-note { max-width: none; margin: 4px 0; }
+
 /* จบสาย: การ์ดในห้อง (หมายเหตุ + สรุปข้อมูลที่ใช้) · ตามธีมสว่าง/มืดของห้อง */
 .call-ended { --t: 16px; margin: 8px 12px; padding: 12px 14px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); color: var(--fg); font-size: max(13px, calc(var(--t) * .875)); display: flex; flex-direction: column; gap: 8px; }
 .call-ended p { margin: 0; color: inherit; font-size: inherit; }
@@ -1442,3 +1468,37 @@ button.quote { cursor: pointer; }
 .call-summary > span { flex: 1 1 180px; min-width: 0; }
 .call-saver { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card-2); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
 .call-summary-x { all: unset; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; margin-left: auto; }
+
+/* ───── #timeline (issue #213): ฟีดเพื่อน + สร้างโพสต์ (.tl) ───── */
+.tl { display: flex; flex-direction: column; gap: 14px; max-width: 560px; margin: 0 auto; padding-bottom: 16px; }
+.tl-top { display: flex; align-items: center; gap: 10px; }
+.tl-seg { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 5px; border-radius: 26px; background: var(--card); border: 1px solid var(--line); }
+.tl-seg button { min-height: 44px; padding: 4px 8px; border: 0; border-radius: 22px; background: none; color: var(--fg); font: inherit; font-weight: 500; line-height: 1.4; cursor: pointer; }
+.tl-seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.tl-new { flex: none; width: 54px; height: 54px; border-radius: 20px; display: flex; align-items: center; justify-content: center; background: #FFC629; color: #14213D; }
+.tl-card { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 28px; background: var(--card); padding: 14px 16px 18px; }
+.tl-head { display: flex; align-items: center; gap: 12px; }
+.tl-who { flex: 1; min-width: 0; }
+.tl-who h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.5; }
+.tl-who h2 a { color: inherit; text-decoration: none; }
+.tl-who p { margin: 0; font-size: 14px; color: var(--muted); }
+.tl-dots { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: inherit; cursor: pointer; border-radius: 50%; }
+.tl-menu { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; }
+.tl-menu p { margin: 0; flex-basis: 100%; }
+.tl-menu .btn-sm { min-height: 44px; }
+.tl-menu form { flex-basis: 100%; }
+.tl-body { margin: 12px 2px 0; font-size: 17px; white-space: pre-wrap; }
+.tl-body.big { margin: 12px 0 0; padding: 24px 18px; border-radius: 22px; background: #FFC629; color: #14213D; font-size: 22px; font-weight: 600; text-align: center; }
+.tl-empty { text-align: center; display: grid; gap: 10px; }
+.tl-state { text-align: center; margin: 0; }
+.tl-card textarea { width: 100%; margin-top: 8px; resize: vertical; border: 1px solid var(--line); border-radius: 18px; background: var(--card-2); color: var(--fg); padding: 12px 14px; font: inherit; font-size: 17px; }
+.tl-card > label, .tl-card legend { font-size: 16px; font-weight: 600; }
+.tl-card legend { float: left; width: 100%; padding: 0; margin-bottom: 8px; }
+.tl-choice { clear: both; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px; margin-top: 8px; border-radius: 18px; border: 1px solid transparent; background: var(--card-2); cursor: pointer; }
+.tl-choice[data-on] { border-color: var(--accent); background: var(--glass); }
+.tl-choice span { flex: 1; min-width: 0; }
+.tl-choice small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); }
+.tl-choice input, .tl-person input { flex: none; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; accent-color: var(--accent); }
+.tl-some { margin-top: 12px; }
+.tl-person { min-height: 48px; cursor: pointer; font-size: 16px; font-weight: 500; }
+.tl-send { min-height: 56px; border-radius: 28px; font-size: 18px; }

@@ -1,5 +1,12 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #call-minimize ย่อจอโทร 1:1 (issue #222 · 29 ธ.ค. 2569)
+- ปุ่มลูกศรลงมุมซ้ายบน / ปุ่มย้อนกลับ = ย่อ → แถบสายใต้หัวห้อง (ชื่อ เวลา ไมค์ วางสาย) อ่าน/พิมพ์แชทได้ · แตะแถบ = เต็มจอ · วิดีโอ = `<video>` ตัวเดิมลอยใต้แถบ ลากได้ ไม่บังช่องพิมพ์ (`src/lib/use-call-mini.ts`)
+- `DirectCall` state `mini` เปลี่ยนแค่ CSS `[data-mini]` · **ห้าม** render แยก/ถอด element ตอนย่อ (เสียง/ภาพจะหยุด) · ไม่แตะสัญญาณโทร/relay/native-call
+- `__arenaBack()`: จอเต็ม = "handled" (ย่อ) ผ่าน `pushLayer` · ย่อแล้ว = "background" · ย้อนกลับเบราว์เซอร์ตอนย่อ = ข้อความเดิม ไม่วาง
+- ตอนย่อ แตะลิงก์ที่ออกจากห้อง = ถามก่อน (`useLeaveAsk`) เพราะออกจากหน้า = วางสาย · ลิงก์ที่เปิดในหน้าเดิมใส่ `data-stay`
+- test: `e2e/call-ui.e2e.ts` (ท้ายไฟล์) · `call-bg-keep` · `call-native-state` · `call-speaker` · `photo-viewer-call`
+
 ## สถานะ (1 ธ.ค. 2569 · #esport-cf)
 ย้ายจาก Supabase/Netlify (PR #1) → **Cloudflare ทั้งหมด** ตามที่ Kelvin ยืนยัน · PR ใหม่ต่อจาก PR #1
 
@@ -284,3 +291,11 @@
 - เพิ่ม app_admins คนแรก (`wrangler d1 execute esport-hub --remote --command "INSERT INTO app_admins ..."`)
 - **ความเร็ว (#esport-speed · Kelvin 2 ธ.ค. 20:56 "กดหน่วงทุกหน้า")**: สาเหตุหลัก = D1 production (`aaiixz-arena`) สร้างจาก GitHub runner ในสหรัฐฯ ไม่ระบุ location → primary อยู่อเมริกา · หน้าหนึ่งถาม D1 7–20 ครั้ง (DM 20) จาก colo ใกล้ผู้ใช้ไทย/ลาว = ข้ามมหาสมุทรทุกครั้ง + link ปิด prefetch แตะแล้วไม่มีอะไรขึ้นจนกว่า SSR เสร็จ · แก้: Smart Placement (`placement.mode=smart` ฟรี) · Server-Timing ทุกคำขอ (`src/server/timing.ts`: total/d1 ครั้ง+ms/cold) · อ่าน D1 ซ้ำในคำขอเดียว = ใช้ผลเดิม (ล้างเมื่อเขียน · ไม่ข้ามคำขอ/ผู้ใช้) · หน้าห้องยิง query พร้อมกัน · 5 แท็บหลัก prefetch โครงหน้า (`TabLink` + `loading.tsx` ทุกแท็บ + จุดกำลังโหลด `useLinkStatus`) · ห้องเสียง lazy load · วัด: `e2e/perf.e2e.ts` (local) + `.github/workflows/perf-probe.yml` (production/preview จริง) · ทางเลือกถัดไป (Kelvin เลือก): เปิด D1 read replication (ฟรี · ต้องแก้โค้ดใช้ Sessions API) หรือย้าย D1 ไป APAC (สร้างใหม่ + ย้ายข้อมูล)
 - **ผู้ช่วย AI เก่งขึ้น (#kool-smarter · Kelvin 10 ธ.ค. 22:02 จากภาพจอ "Bà bà đi" / "ภาษาท้าย")**: `src/server/ai/brain.ts` prompt ใหม่ = ความรู้รอบด้าน ตอบยาวได้ ≤ ~8 ประโยคเมื่อเป็นคำถามความรู้ · small talk อบอุ่นไม่บรรยายว่าเป็น AI · เดาคำที่ถอดเสียง/พิมพ์ผิด · ไทยใช้ ผม/ครับ ตลอด · ไม่รู้/ไม่มั่นใจ = ค้นเว็บ (ไม่ใช่แค่ข่าว/อากาศ) ≤ 2 ครั้ง/คำถาม ไม่เกินโควตาที่เหลือ (`searchLeft`) · `MAX_OUTPUT_TOKENS` 700 · effort medium · เพดานเดิมไม่เปลี่ยน ($30 รวม · ค้น $10 · 5 ครั้ง/คน/วัน) · คุยเสียง: ส่ง `lang` ของแอป → `@cf/openai/whisper-large-v3-turbo` + `language` + vad (ล้ม = ตกไป whisper เดิม) · นับโควตา 47 neurons/นาที · ⚠️ ยังไม่ได้ทดสอบ turbo กับ Workers AI จริง (dev ใช้ AI_MOCK)
+
+## #timeline T1 โพสต์ข้อความ (issue #213 · Kelvin 28 ธ.ค. 2569 แบบ ก "เพื่อนเท่านั้นที่เห็น")
+- **ปิดอยู่**: `TIMELINE_ENABLED=0` ทั้ง preview และ production (ไม่ใช่ "1" = 404 ทุกทาง ไม่มีลิงก์) · เปิดเมื่อ Kelvin สั่ง + ประโยคนโยบาย · e2e เปิดด้วย `--var`
+- `migrations/0057_posts.sql`: `posts` + `post_people` · 0056 = #211 → **ต้องเข้า main หลัง #211**
+- ใครเห็น = `visiblePosts()`/`canSeePost()` ใน `authz.ts` ที่เดียว ตรวจสดทุกครั้ง (เพื่อนตอนนี้ + ไม่บล็อก + ผู้เขียนใช้งานได้ + กลุ่มผู้ชม) · T2/T3 (คอมเมนต์ รูป) ต้องเรียกตัวนี้ ห้ามเขียนกติกาซ้ำ
+- คนอื่นไม่ได้รับค่า `audience` (ป้าย "เพื่อนเห็น" เหมือนกันหมด) เพื่อไม่ให้รู้ว่ามีการซ่อนจากบางคน
+- ฟีดค้นทีละช่วง 2 → 9 → 30 วัน พอครบ 20 โพสต์ก็หยุด · แถว D1 ต่อการเปิด (วัดด้วย `rows_read` ใน `test/posts.test.ts`): เพื่อน 20 คน ≈ 420 · 200 คน ≈ 760 · 500 คน ≈ 1,580 · 200 คนที่ไม่มีใครโพสต์ ≈ 1,210
+- ลบ = หายทันที แถวจริงลบด้วย cron ครบ 7 วัน · รายงาน = รายงานผู้ใช้ + สำเนา `snapshot.post` · แอดมินซ่อนจากคิวรีวิวได้ · 20 โพสต์/วัน (นับที่ลบแล้ว)

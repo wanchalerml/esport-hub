@@ -44,6 +44,7 @@ import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/I
 import { ComposerBar, useComposerCan, type PlusRow } from "@/components/ComposerBar";
 import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
+import { relTime } from "@/lib/rel-time";
 import { errorCode, reportClientError } from "@/lib/client-errors";
 import { useRouter } from "next/navigation";
 import { anchorKey } from "@/lib/room-from";
@@ -82,17 +83,6 @@ interface Props {
   locale?: string;
   /** #chat-composer-plus: 2 ปุ่มใช้บ่อยข้าง + (คำนวณตอนเปิดห้อง · ไม่สลับระหว่างใช้) */
   quick?: ComposerAction[];
-}
-
-/** "10 นาทีที่แล้ว" ตามภาษา UI (Intl ไม่ต้อง hardcode ข้อความ) */
-function relTime(at: number, now: number, locale: string, style: "long" | "narrow" = "long"): string {
-  const diff = Math.round((at - now) / 1000);
-  const f = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style });
-  const abs = Math.abs(diff);
-  if (abs < 60) return f.format(Math.min(-1, Math.round(diff / 60)), "minute");
-  if (abs < 3600) return f.format(Math.round(diff / 60), "minute");
-  if (abs < 86400) return f.format(Math.round(diff / 3600), "hour");
-  return f.format(Math.round(diff / 86400), "day");
 }
 
 const LINK_RE = /(https?:\/\/[^\s<>"']+)/g;

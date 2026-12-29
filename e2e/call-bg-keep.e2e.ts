@@ -165,6 +165,10 @@ const inRoom = (p: Page) => expect.poll(() => decodeURIComponent(new URL(p.url()
 test("ในสาย กดย้อนกลับ 1 ครั้งและ 3 ครั้งติด = อยู่หน้าเดิม สายยังอยู่ทั้งสองฝั่ง · ขึ้น 'กำลังโทรอยู่' · วางแล้วย้อนกลับ = กลับรายการแชทครั้งเดียว", async () => {
   test.setTimeout(90_000);
   const { caller, callee } = await startCall("/home");
+  // #call-minimize: ครั้งแรก (จอโทรเต็ม) = ย่อจอ · ย่อแล้ว = กติกาเดิม ขึ้นข้อความ
+  await callee.page.goBack();
+  await expect(callee.page.getByTestId("call-mini")).toBeVisible();
+  await expect(callee.page.getByTestId("call-back-note")).toHaveCount(0);
   await callee.page.goBack();
   await expect(callee.page.getByTestId("call-back-note")).toHaveText("กำลังโทรอยู่ กดวางสายเพื่อจบ");
   await inRoom(callee.page);
@@ -183,7 +187,7 @@ test("ในสาย กดย้อนกลับ 1 ครั้งและ 
   await expect(caller.page.getByTestId("call-peer-away")).toHaveCount(0);
   await expect(callee.page.getByTestId("call-peer-away")).toHaveCount(0);
   // วาง → ขั้นที่เพิ่มถูกถอยออก → ย้อนกลับครั้งเดียว = รายการแชท
-  await caller.page.locator(".call-btn.end").click();
+  await caller.page.getByTestId("call-mini-end").click();
   await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
   await caller.page.waitForTimeout(500);
   await caller.page.goBack();
@@ -228,6 +232,8 @@ test("รับสายจากจอสายเข้าหน้าอื�
   await ring.locator(".call-btn.ok").click();
   await connected(caller.page);
   await connected(ctxC.page);
+  await ctxC.page.goBack(); // จอโทรเต็ม = ย่อจอ (#call-minimize)
+  await expect(ctxC.page.getByTestId("call-mini")).toBeVisible();
   await ctxC.page.goBack();
   await expect(ctxC.page.getByTestId("call-back-note")).toBeVisible();
   await inRoom(ctxC.page);
@@ -266,8 +272,11 @@ test("ระหว่างสาย __arenaBack() = background (แอปพั
   }
   await prep.ctx.close();
   const { caller, callee } = await startCall();
-  expect(await arenaBack(callee.page)).toBe("background");
-  expect(await arenaBack(caller.page)).toBe("background");
+  for (const p of [callee.page, caller.page]) {
+    expect(await arenaBack(p)).toBe("handled"); // จอโทรเต็ม = ย่อจอ (#call-minimize)
+    await expect(p.getByTestId("call-mini")).toBeVisible();
+    expect(await arenaBack(p)).toBe("background");
+  }
   // แตะรูปในแชท (อยู่ใต้จอสาย → กดผ่าน DOM)
   const openPhoto = () => callee.page.evaluate(() => (document.querySelectorAll('[data-testid="photo-thumb"]')[0] as HTMLElement).click());
   await openPhoto();
@@ -287,7 +296,7 @@ test("ระหว่างสาย __arenaBack() = background (แอปพั
   await inRoom(callee.page);
   await connected(callee.page);
   await connected(caller.page);
-  await caller.page.locator(".call-btn.end").click();
+  await caller.page.getByTestId("call-mini-end").click();
   await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
   await caller.ctx.close();
   await callee.ctx.close();

@@ -159,6 +159,16 @@ export default async function setup() {
   for (const r of (await api(n1, "/chat/api/friends", null, "GET")).requests.incoming) await api(n1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const freshDm = `dm:${(await api(n1, "/chat/api/dms", { user_id: (await api(n2, "/chat/api/me", null, "GET")).id })).id}`;
   await n1.context().storageState({ path: `${STATE}/n1.json` });
+  // #timeline: คู่เพื่อนต่อเบราว์เซอร์ (โพสต์/ลบ/เลิกเป็นเพื่อน ไม่ชนกันและไม่ชนไฟล์อื่น)
+  for (const br of ["chromium", "webkit", "firefox"]) {
+    const s2 = br.slice(0, 2);
+    const x = await signup(b, `e2e_tl_${s2}`, `Mali ${s2}`);
+    const y = await signup(b, `e2e_tm_${s2}`, `Bank ${s2}`);
+    await api(y, "/chat/api/friends/requests", { token: (await api(x, "/chat/api/friends", null, "GET")).link.token });
+    for (const r of (await api(x, "/chat/api/friends", null, "GET")).requests.incoming) await api(x, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+    await x.context().storageState({ path: `${STATE}/tl-${br}.json` });
+    await y.context().storageState({ path: `${STATE}/tm-${br}.json` });
+  }
   // #chat-composer-plus: บัญชีแยกต่อเบราว์เซอร์ (นับปุ่มใช้บ่อยต่อบัญชี) + เซิร์ฟเวอร์ของตัวเอง (ห้องให้ส่งตำแหน่ง)
   const composer: Record<string, string> = {};
   for (const br of ["chromium", "webkit", "firefox"]) {

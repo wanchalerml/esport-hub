@@ -146,6 +146,7 @@ export function PhotoThumb({
         className={className}
         aria-label={alt ? `${labels.open} · ${alt}` : labels.open}
         data-testid="photo-thumb"
+        data-stay=""
         onClick={(e) => {
           if (
             e.button !== 0 ||

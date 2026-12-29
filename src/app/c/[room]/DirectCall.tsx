@@ -11,7 +11,7 @@ import { CallMore } from "@/components/CallMore";
 import { CallScene } from "@/components/CallScene";
 import { callDur } from "@/lib/call-dur";
 import { useCallText } from "@/lib/call-text-size";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { startRingback, startRinging, stopRinging } from "@/lib/ring";
 import { Avatar } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
@@ -49,7 +49,8 @@ import {
 import { errorCode, reportClientError } from "@/lib/client-errors";
 import { nativeCallState, onNativeHangup } from "@/lib/native-call";
 import { useCallBackGuard } from "@/lib/use-call-back-guard";
-import { announceIncomingCall, markInCall } from "@/lib/back-layers";
+import { announceIncomingCall, markInCall, pushLayer } from "@/lib/back-layers";
+import { useLeaveAsk, useMiniVideo } from "@/lib/use-call-mini";
 
 const QUALITY_EVERY_MS = 2000;
 /** E2E เท่านั้น: วัดตัวเลข "ก่อน" (ค่าเดิม) เทียบกับ "หลัง" ในเบราว์เซอร์เดียวกัน */
@@ -150,7 +151,34 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   // #call-bg-keep-fix2: กดย้อนกลับระหว่างสาย = อยู่หน้าเดิม + ข้อความสั้น
   const [backNote, setBackNote] = useState(false);
   const backNoteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // #call-minimize: ย่อจอโทรเป็นแถบใต้หัวห้อง อ่าน/พิมพ์แชทได้ระหว่างคุย · เปลี่ยนแค่การแสดงผล (element เสียง/วิดีโอและ RTCPeerConnection ตัวเดิม)
+  const [mini, setMini] = useState(false);
+  const canMini = phase !== "idle" && phase !== "incoming";
+  const full = canMini && !mini;
+  useEffect(() => {
+    if (!canMini) setMini(false);
+  }, [canMini]);
+  const minimize = () => {
+    setMore(false);
+    setBackNote(false);
+    setMini(true);
+    setTimeout(() => miniOpen.current?.focus({ preventScroll: true }), 0);
+  };
+  const expand = () => {
+    setBackNote(false);
+    setMini(false);
+    setTimeout(() => miniBtn.current?.focus({ preventScroll: true }), 0);
+  };
+  const root = useRef<HTMLDivElement | null>(null);
+  const miniBtn = useRef<HTMLButtonElement | null>(null);
+  const miniOpen = useRef<HTMLButtonElement | null>(null);
+  const minimizeRef = useRef(minimize);
+  minimizeRef.current = minimize;
+  // ปุ่มย้อนกลับของแอป Android (__arenaBack): จอโทรเต็ม = ย่อจอ ("handled") · ย่อแล้ว = "background" เหมือนเดิม
+  useEffect(() => (full ? pushLayer(() => (minimizeRef.current(), true)) : undefined), [full]);
+  useLeaveAsk(mini, u.callUi.leaveAsk);
   useCallBackGuard(phase !== "idle", () => {
+    if (full) return minimize(); // ย้อนกลับของเบราว์เซอร์ตอนจอเต็ม = ย่อจอ
     setBackNote(true);
     clearTimeout(backNoteTimer.current);
     backNoteTimer.current = setTimeout(() => setBackNote(false), 3000);
@@ -664,7 +692,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
 
   useImperativeHandle(ref, () => ({
     start: (withVideo: boolean) => {
-      if (callId.current) return;
+      if (callId.current) return expand(); // #call-minimize: กดปุ่มโทรบนหัวห้องตอนย่ออยู่ = กลับจอเต็ม
       void (async () => {
         try {
           setNote(null);
@@ -895,6 +923,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   useEffect(() => (live ? attachOutput(remoteVideo.current) : undefined), [live]);
 
   const showRemote = (video || remoteVideoOn) && phase === "active" && !remoteCamOff && !remoteMuted;
+  const float = useMiniVideo(root, mini && showRemote, expand);
+  // เวลาคุยนับจากจุดเดียว จอเต็มกับแถบจึงตรงกัน
+  const liveAt = useMemo(() => (phase === "active" ? Date.now() : 0), [phase]);
 
   if (phase === "idle")
     return note || summary ? (
@@ -941,8 +972,22 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
       {hint}
     </p>
   );
+  const toggleMute = () => {
+    const a = local.current?.getAudioTracks()[0];
+    if (a) a.enabled = muted;
+    setMuted(!muted);
+  };
+  const hangUp = () => {
+    sendWs({ t: "call", action: "hangup", callId: callId.current });
+    void cleanup(u.callEnded);
+  };
+  const backNoteEl = backNote && (
+    <span className="call-ring-note" data-testid="call-back-note" role="status">
+      {u.callBackBlocked}
+    </span>
+  );
   return (
-    <div className="call-overlay call-ui" role="dialog" aria-label={u.callVideo} data-text={textSize} data-phase={phase} data-media={media ? "1" : undefined} data-shot={shot ? "1" : undefined} data-self={video ? "1" : undefined}>
+    <div ref={root} className="call-overlay call-ui" role={mini ? "region" : "dialog"} aria-label={u.callVideo} data-mini={mini ? "1" : undefined} data-text={textSize} data-phase={phase} data-media={media ? "1" : undefined} data-shot={shot ? "1" : undefined} data-self={video ? "1" : undefined}>
       {viewing && showRemote && <ScreenViewer stream={viewing} title={u.viewerTitle} labels={{ close: u.viewerClose, hint: u.viewerZoomHint }} onClose={() => setViewing(null)} />}
       <video
         ref={remoteVideo}
@@ -952,8 +997,37 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         title={u.fullscreen}
         onClick={(e) => e.currentTarget.srcObject instanceof MediaStream && setViewing(e.currentTarget.srcObject)}
         data-testid="call-remote"
-        style={{ display: showRemote ? "block" : "none" }}
+        {...float.handlers}
+        style={{ display: showRemote ? "block" : "none", ...float.style }}
       />
+      {mini && (
+        <div className="call-mini" data-testid="call-mini">
+          <div className="call-mini-row">
+            <button ref={miniOpen} type="button" className="call-mini-open" title={u.callUi.expand} data-testid="call-expand" onClick={expand}>
+              <Icon name={video ? VIDEO_ICON : PHONE_ICON} />
+              <span className="call-mini-tx">
+                <b>{peerName}</b>
+                <span className="call-mini-st" data-testid="call-mini-status">
+                  {peerAway ? u.callPeerReconnecting : phase === "active" ? <CallTimer t0={liveAt} testId="call-mini-timer" /> : phase === "outgoing" ? u.calling : "…"}
+                </span>
+              </span>
+              <span className="sr-only">{u.callUi.expand}</span>
+            </button>
+            <button type="button" className={`call-mini-btn${muted ? " on" : ""}`} aria-pressed={muted} aria-label={muted ? u.unmute : u.mute} title={muted ? u.unmute : u.mute} data-testid="call-mini-mute" onClick={toggleMute}>
+              <Icon name={muted ? "mic-off" : "mic"} />
+            </button>
+            <button type="button" className="call-mini-btn end" aria-label={u.hangup} title={u.hangup} data-testid="call-mini-end" onClick={hangUp}>
+              <Icon name="phone-off" />
+            </button>
+          </div>
+          {backNoteEl}
+        </div>
+      )}
+      {full && (
+        <button ref={miniBtn} type="button" className="call-min" aria-label={u.callUi.minimize} title={u.callUi.minimize} data-testid="call-minimize" onClick={minimize}>
+          <Icon name="chevron-down" size={28} />
+        </button>
+      )}
       {shot && (
         <div className="call-shot" data-testid="call-shot">
           <img src={shot.src} alt={u.callShotFrom.replace("{name}", peerName).replace("{ago}", "")} onClick={(e) => void e.currentTarget.requestFullscreen?.().catch(() => {})} />
@@ -1016,7 +1090,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         <div className={`call-status${statusFull ? " full" : ""}`} data-testid="call-status">
           {(phase === "active" || muted) && (
             <span className="call-time">
-              {phase === "active" && <CallTimer />}
+              {phase === "active" && <CallTimer t0={liveAt} />}
               {muted && <span className="call-muted" role="status" data-testid="call-muted-note">{u.callUi.mutedNote}</span>}
             </span>
           )}
@@ -1033,11 +1107,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
           </button>
           {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
           {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
-          {backNote && (
-            <span className="call-ring-note" data-testid="call-back-note" role="status">
-              {u.callBackBlocked}
-            </span>
-          )}
+          {!mini && backNoteEl}
           {peerAway && (
             <span className="call-ring-note" data-testid="call-peer-away" role="status">
               {u.callPeerReconnecting}
@@ -1101,11 +1171,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
                 aria-pressed={muted}
                 title={muted ? u.unmute : u.mute}
                 data-testid="call-mute"
-                onClick={() => {
-                  const a = local.current?.getAudioTracks()[0];
-                  if (a) a.enabled = muted;
-                  setMuted(!muted);
-                }}
+                onClick={toggleMute}
               >
                 <span className="cb-ic"><Icon name={muted ? "mic-off" : "mic"} /></span>
                 <span className="cb-tx">{muted ? u.micState.off : u.micState.on}</span>
@@ -1129,10 +1195,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
               <button
                 type="button"
                 className="call-btn end"
-                onClick={() => {
-                  sendWs({ t: "call", action: "hangup", callId: callId.current });
-                  void cleanup(u.callEnded);
-                }}
+                onClick={hangUp}
               >
                 <span className="cb-ic"><Icon name="phone-off" /></span>
                 <span className="cb-tx">{u.hangup}</span>
@@ -1146,15 +1209,14 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
 });
 
 /** #call-ui: เวลาคุย นับตั้งแต่สายต่อติดบนเครื่องนี้ (แสดงผลอย่างเดียว ไม่เกี่ยวกับตัวนับข้อมูล/ประวัติสาย) */
-function CallTimer() {
-  const [t0] = useState(() => Date.now());
-  const [now, setNow] = useState(t0);
+function CallTimer({ t0, testId = "call-timer" }: { t0: number; testId?: string }) {
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
   return (
-    <span className="call-timer" role="timer" aria-live="off" data-testid="call-timer">
+    <span className="call-timer" role="timer" aria-live="off" data-testid={testId}>
       {callDur(Math.max(0, Math.floor((now - t0) / 1000)))}
     </span>
   );
