@@ -52,7 +52,7 @@ import { errorCode, reportClientError } from "@/lib/client-errors";
 import { nativeCallState, onNativeHangup } from "@/lib/native-call";
 import { useCallBackGuard } from "@/lib/use-call-back-guard";
 import { announceIncomingCall, markInCall, pushLayer } from "@/lib/back-layers";
-import { callEnding, takeWant, type CallHandle } from "@/lib/call-line";
+import { takeWant, type CallHandle } from "@/lib/call-line";
 import { useLeaveAsk, useMiniVideo } from "@/lib/use-call-mini";
 import { takeIosCallNote, useWakeLock } from "@/lib/use-call-ios";
 
@@ -511,7 +511,6 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   fixSoundRef.current = fixSound;
 
   const getMedia = async (withVideo: boolean) => {
-    await callEnding(); // รับสายที่สอง: รอสายแรกปิดให้เสร็จก่อน
     setSaver(dataSaverLevel());
     // เริ่มที่ 360p (ยังไม่รู้เส้นทาง) → ต่อตรง P2P ได้ค่อยขยับขึ้น 720p
     const c = videoCaps({ relay: true, saver: saver.current });
@@ -779,7 +778,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
     end: () => {
       if (!callId.current) return;
       sendWs({ t: "call", action: phase === "incoming" ? "decline" : "hangup", callId: callId.current });
-      return cleanup();
+      void cleanup();
     },
     start: (withVideo: boolean) => {
       if (callId.current) return expand(); // #call-minimize: กดปุ่มโทรบนหัวห้องตอนย่ออยู่ = กลับจอเต็ม
