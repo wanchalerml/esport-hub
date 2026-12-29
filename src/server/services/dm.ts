@@ -1,4 +1,4 @@
-import { ageGroupOf, assertBirthDateKnown, canDm, canDmFromName, isBlockedBetween, isDmMember, requireActive, requireUser } from "../authz";
+import { ADULT_AGE, ageCutoff, ageGroupOf, assertBirthDateKnown, canDm, canDmFromName, isBlockedBetween, isDmMember, requireActive, requireUser } from "../authz";
 import { notifyUsers } from "../hub";
 import type { Ctx } from "../ctx";
 import { all, first, run, stmt, uuid } from "../db";
@@ -130,6 +130,17 @@ async function assertGroupSafe(ctx: Ctx, existing: string[], newcomers: string[]
   }
 }
 
+/** #party-post: กลุ่มจากโพสต์ "ไปด้วยกัน" (นัดเจอตัวจริง) เพิ่มได้เฉพาะผู้ใหญ่ที่ยืนยันอายุแล้ว · ตอบแบบเดียวกับเพิ่มไม่ได้ทั่วไป */
+async function assertMeetAdults(ctx: Ctx, threadId: string, add: string[]) {
+  const bad = await first(
+    ctx.db,
+    `SELECT 1 AS x FROM post_parties y CROSS JOIN json_each(?2) j CROSS JOIN profiles p ON p.id = j.value
+     WHERE y.thread_id = ?1 AND y.kind = 'meet' AND NOT coalesce(p.birth_date <= ?3, 0)`,
+    threadId, JSON.stringify(add), ageCutoff(ADULT_AGE, ctx.now()),
+  );
+  if (bad) throw forbidden("dm_not_allowed");
+}
+
 export interface GroupMember {
   id: string;
   username: string | null;
@@ -167,6 +178,7 @@ export async function addGroupMembers(ctx: Ctx, threadId: string, userIds: strin
     if (!(await canDm(ctx.db, uid, o, ctx.now()))) throw forbidden("dm_not_allowed");
   }
   await assertGroupSafe(ctx, current, add);
+  await assertMeetAdults(ctx, threadId, add);
   const now = ctx.now();
   await ctx.db.batch(add.map((u) => stmt(ctx.db, "INSERT INTO dm_members (thread_id, user_id, joined_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", threadId, u, now)));
   await notifyUsers(ctx.env, add, { t: "rooms" }).catch(() => 0);

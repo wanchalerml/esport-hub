@@ -47,6 +47,7 @@ import * as Presence from "./services/presence";
 import { hubOf, kickUser } from "./hub";
 import * as Games from "./services/games";
 import * as Lfg from "./services/lfg";
+import * as Party from "./services/party";
 import * as Posts from "./services/posts";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
@@ -721,6 +722,8 @@ on("GET", "/api/posts", async (st, req) => {
 });
 on("POST", "/api/posts", async (st, req) => json(await Posts.createPost(st.ctx, await body(req)), 201));
 on("DELETE", "/api/posts/:id", async (st, _r, p) => (await Posts.deletePost(st.ctx, p.id), ok()));
+on("POST", "/api/posts/:id/join", async (st, _r, p) => json(await Party.joinParty(st.ctx, p.id)));
+on("POST", "/api/posts/:id/close", async (st, _r, p) => (await Party.closeParty(st.ctx, p.id), ok()));
 on("POST", "/api/admin/posts/:id/hide", async (st, _r, p) => (await Posts.adminHidePost(st.ctx, p.id), ok()));
 
 on("POST", "/api/reports", async (st, req) => json({ id: await submitReport(st.ctx, await body(req)) }, 201));

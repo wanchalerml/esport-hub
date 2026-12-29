@@ -1203,6 +1203,30 @@ export const DATA_INVENTORY: InventoryTable[] = [
     "legacy": true
   },
   {
+    "name": "post_parties",
+    "file": "0058_post_parties.sql",
+    "columns": [
+      "post_id",
+      "kind",
+      "topic",
+      "starts_at",
+      "slots",
+      "thread_id",
+      "closed_at"
+    ],
+    "userCols": [],
+    "timeCols": [
+      "starts_at",
+      "closed_at"
+    ],
+    "time": {
+      "mode": "exact",
+      "why": "แสดงเวลาเริ่มที่คนชวนตั้งเอง + ปิดรับเอง 24 ชม. หลังเวลาเริ่ม (คิดตอนอ่าน)",
+      "file": "0058_post_parties.sql"
+    },
+    "legacy": false
+  },
+  {
     "name": "post_people",
     "file": "0057_posts.sql",
     "columns": [
