@@ -123,6 +123,8 @@ test("จอ 320/360/1280 · ตัวหนังสือ 100/150% · 6 ภา
             .map((e) => ({ t: `${e.tagName} ${e.textContent?.trim().slice(0, 20)}`, r: e.getBoundingClientRect(), cut: /INPUT|SELECT/.test(e.tagName) ? 0 : e.scrollWidth - e.clientWidth }))
             .filter((x) => x.r.width && (x.r.height < 43.5 || x.r.width < 43.5 || x.cut > 1 || x.r.right > innerWidth + 0.5))
             .map((x) => `${x.t} ${Math.round(x.r.width)}x${Math.round(x.r.height)} cut${x.cut}`);
+          // แถบเมนูล่าง: ทุกแท็บต้องอยู่ในจอ
+          for (const e of document.querySelectorAll(".tabbar .tab")) if (e.getBoundingClientRect().right > innerWidth + 0.5) small.push(`tab ${e.textContent}`);
           return { over, small };
         });
         expect(bad, `${locale} ${path} ${width} ${font}%`).toEqual({ over: 0, small: [] });
