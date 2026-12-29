@@ -199,7 +199,7 @@ export const u: UI = {
   viewerTitle: "Màn hình được chia sẻ",
   viewerClose: "Đóng",
   viewerZoomHint: "Phóng to: chụm hai ngón hoặc chạm hai lần",
-  photoView: { title: "Ảnh", close: "Đóng ảnh", hint: "Phóng to: chụm hai ngón hoặc chạm hai lần · vuốt xuống để đóng", open: "Xem ảnh toàn màn hình" },
+  photoView: { title: "Ảnh", close: "Đóng ảnh", hint: "Phóng to: chụm hai ngón hoặc chạm hai lần · vuốt xuống để đóng", hintNav: "Vuốt trái/phải xem ảnh khác · vuốt xuống để đóng · chụm hai ngón để phóng to", open: "Xem ảnh toàn màn hình", prev: "Ảnh trước", next: "Ảnh tiếp theo", pos: "{i}/{n}" },
   shareAfterConnect: "Có thể chia sẻ màn hình sau khi bên kia nghe máy",
   camFailed: "Không bật được camera — kiểm tra quyền camera trong cài đặt trình duyệt",
   speaker: "Loa ngoài",

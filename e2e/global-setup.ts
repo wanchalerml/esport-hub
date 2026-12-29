@@ -28,6 +28,34 @@ async function signup(b: Browser, who: string, name: string, birth = "1998-04-10
   await api(p, "/chat/api/me/onboarding", { birth_date: birth, country_zone: zone, username: who });
   return p;
 }
+/** #photo-swipe: ส่งรูป (PNG มีป้ายตัวหนังสือ) เป็นข้อความในห้อง · คืน key ของรูป */
+async function postPhoto(p: Page, room: string, label: string, color: string): Promise<string> {
+  return p.evaluate(
+    async ([room, label, color]) => {
+      const c = document.createElement("canvas");
+      c.width = 480;
+      c.height = 360;
+      const g = c.getContext("2d")!;
+      g.fillStyle = color;
+      g.fillRect(0, 0, 480, 360);
+      g.fillStyle = "#fff";
+      g.font = "bold 120px sans-serif";
+      g.fillText(label, 120, 220);
+      const blob = await new Promise<Blob>((r) => c.toBlob((x) => r(x!), "image/png"));
+      const m = document.cookie.match(/__Host-eh_csrf=([^;]+)/);
+      const h = { "x-csrf-token": m ? decodeURIComponent(m[1]) : "" };
+      const up = await fetch(`/chat/api/upload?room=${encodeURIComponent(room)}`, { method: "POST", headers: { ...h, "Content-Type": "image/png" }, body: blob });
+      const { key } = (await up.json()) as { key: string };
+      await fetch(`/chat/api/rooms/${encodeURIComponent(room)}/messages`, {
+        method: "POST",
+        headers: { ...h, "Content-Type": "application/json" },
+        body: JSON.stringify({ attachments: [key], nonce: crypto.randomUUID() }),
+      });
+      return key;
+    },
+    [room, label, color] as const,
+  );
+}
 function api<T = any>(p: Page, path: string, body?: unknown, method = "POST"): Promise<T> { // eslint-disable-line @typescript-eslint/no-explicit-any
   return p.evaluate(
     async ([path, body, method]) => {
@@ -221,6 +249,27 @@ export default async function setup() {
   const pcSrv = await api(pc2, "/chat/api/servers", { name: "PC photos", country_zone: "la", is_discoverable: false });
   const pcChannel = `channel:${(await api(pc2, `/chat/api/servers/${pcSrv.id}/channels`, null, "GET"))[0].id}`;
   for (const [x, n] of [[pc1, "pc1"], [pc2, "pc2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
+  // #photo-swipe: ห้องที่มีรูปจากหลายคน — ผู้ดู (sv) บล็อก sb · วัยรุ่น (st) ไม่มีเพื่อน = รูปคนอื่นเบลอ
+  // ลำดับรูป: p1 so · p2 so · p3 sb (บล็อก) · p4 so · p5 sv · p6 so → sv ปัดได้ p1 p2 p4 p5 p6
+  const wso = await signup(b, "e2e_pso", "Swipe Owner");
+  const wsb = await signup(b, "e2e_psb", "Swipe Blocked");
+  const wsv = await signup(b, "e2e_psv", "Swipe Viewer");
+  const wst = await signup(b, "e2e_pst", "Swipe Teen", new Date(Date.now() - 15.5 * 365.25 * 864e5).toISOString().slice(0, 10), "la");
+  const swSrv = await api(wso, "/chat/api/servers", { name: "Swipe photos", country_zone: "la", is_discoverable: true });
+  for (const x of [wsb, wsv, wst]) await api(x, `/chat/api/servers/${swSrv.id}/join`, {});
+  const swipeRoom = `channel:${(await api(wso, `/chat/api/servers/${swSrv.id}/channels`, null, "GET"))[0].id}`;
+  await api(wsv, `/chat/api/blocks/${(await api(wsb, "/chat/api/me", null, "GET")).id}`, undefined, "PUT");
+  const swipeKeys: Record<string, string> = {};
+  for (const [x, label, color] of [[wso, "p1", "#c33"], [wso, "p2", "#3a3"], [wsb, "p3", "#333"], [wso, "p4", "#33c"], [wsv, "p5", "#c80"], [wso, "p6", "#808"]] as const) {
+    swipeKeys[label] = await postPhoto(x, swipeRoom, label, color);
+  }
+  // ผู้เยาว์เห็นรูปเบลอเฉพาะจากคนที่ไม่อยู่เซิร์ฟเวอร์เดียวกัน (ห้องในเซิร์ฟเวอร์ = ทุกคน trusted) → DM กับเพื่อนผู้ใหญ่ที่ไม่อยู่เซิร์ฟเวอร์เดียวกัน
+  const wsf = await signup(b, "e2e_psf", "Swipe Friend");
+  await api(wst, "/chat/api/friends/requests", { token: (await api(wsf, "/chat/api/friends", null, "GET")).link.token });
+  for (const r of (await api(wsf, "/chat/api/friends", null, "GET")).requests.incoming) await api(wsf, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+  const swipeTeenDm = `dm:${(await api(wsf, "/chat/api/dms", { user_id: (await api(wst, "/chat/api/me", null, "GET")).id })).id}`;
+  for (const [label, color] of [["f1", "#a52"], ["f2", "#259"]] as const) swipeKeys[label] = await postPhoto(wsf, swipeTeenDm, label, color);
+  for (const [x, n] of [[wso, "pso"], [wsv, "psv"], [wst, "pst"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // #stt-correct: บัญชีแยก (ห้องของตัวเอง) — แก้คำถอดเสียง/ยินยอมเก็บคู่ ไม่ชนห้องเสียงของ nok/ton
   const stc = await signup(b, "e2e_stc", "STC");
   const stcSrv = await api(stc, "/chat/api/servers", { name: "STC", country_zone: "la", is_discoverable: false });
@@ -374,6 +423,6 @@ export default async function setup() {
   const fitSrv = await api(fit1, "/chat/api/servers", { name: "Weekend Tournament Squad", country_zone: "th", is_discoverable: false });
   const fitChannel = `channel:${(await api(fit1, `/chat/api/servers/${fitSrv.id}/channels`, null, "GET"))[0].id}`;
   for (const [x, n] of [[fit1, "fit1"], [fit2, "fit2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, rrDm, csDm, rcDm, pmDm, psDm, rmDm, ccView, ccFriend, ccFriendId, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, rrDm, csDm, rcDm, pmDm, psDm, rmDm, ccView, ccFriend, ccFriendId, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, swipeRoom, swipeTeenDm, swipeKeys, aiComposerRoom, sttRoom, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
   await b.close();
 }
