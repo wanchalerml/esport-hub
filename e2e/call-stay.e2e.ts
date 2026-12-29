@@ -59,13 +59,18 @@ function spy(lan: string) {
   md.getUserMedia = async (c) => {
     let s: MediaStream;
     try {
-      const ac = new AudioContext();
+      const M = (window as unknown as { __mode?: string }).__mode;
+      const ac = M === "1" ? ((w as unknown as { __one?: AudioContext }).__one ??= new AudioContext()) : new AudioContext();
       void ac.resume();
       const o = ac.createOscillator();
       const d = ac.createMediaStreamDestination();
       o.connect(d);
       o.start();
       s = d.stream;
+      if (M === "3") for (const t of s.getAudioTracks()) {
+        const stop = t.stop.bind(t);
+        t.stop = () => (o.disconnect(), void ac.close(), stop());
+      }
       if (c?.video && real) for (const t of (await real({ video: c.video })).getVideoTracks()) s.addTrack(t);
     } catch {
       s = new MediaStream();
@@ -117,6 +122,10 @@ function spy(lan: string) {
       const n = w.__pcs.length, L = ((window as unknown as { __L: string[] }).__L ??= []);
       for (const k of ["connectionstatechange", "iceconnectionstatechange", "signalingstatechange", "icegatheringstatechange"]) this.addEventListener(k, () => L.push(`${Math.round(performance.now())} pc${n} ${this.connectionState}/${this.iceConnectionState}/${this.signalingState}/${this.iceGatheringState}`));
     }
+    close() {
+      if ((window as unknown as { __mode?: string }).__mode === "2") for (const x of this.getSenders()) x.track?.stop();
+      super.close();
+    }
     // แทนการค้นชื่อ mDNS ของเครือข่ายจริงเท่านั้น — ICE/DTLS/เสียงยังเป็นของจริง
     addIceCandidate(c?: RTCIceCandidateInit | RTCIceCandidate | null) {
       return super.addIceCandidate(c?.candidate ? { candidate: c.candidate.replace(/[0-9a-f-]{36}\.local/g, lan), sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex } : (c ?? undefined));
@@ -143,7 +152,7 @@ async function open(who: 1 | 2 | 3, path: string, o: { width?: number; height?: 
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: o.width ?? 384, height: o.height ?? 830 }, storageState: `${STATE}/sy${br[0]}${who}.json`, ...(br === "chromium" ? { permissions: ["camera", "microphone"] } : {}) });
   await ctx.addCookies([{ name: "lang", value: o.lang ?? "th", url: BASE }]);
   await ctx.addInitScript(spy, LAN);
-  if (process.env.NOSTATS === "1") await ctx.addInitScript(() => void ((window as unknown as { __nostats?: boolean }).__nostats = true));
+  await ctx.addInitScript((m) => void ((window as unknown as { __mode?: string }).__mode = m), process.env.MODE ?? "0");
   await ctx.addInitScript(() => localStorage.setItem("mic-explained", "1"));
   const page = await ctx.newPage();
   await page.goto(`${BASE}${path}`);
