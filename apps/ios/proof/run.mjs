@@ -323,12 +323,12 @@ const run = async (dev, udid, full) => {
   });
   let installed = true;
   /** ไปหน้าอื่น BG_SEC วิ ระหว่างสาย: อีกฝั่งได้เสียงต่อกี่วิ · หน้าเว็บโดนพักไหม */
-  const bg = (audio, device) => async () => {
+  const bg = (audio, device, session0 = audio) => async () => {
     await app.kill();
     if (!MOCK && installed !== audio) await app.install(audio ? APP : APP_NOBG);
     installed = audio;
     await sleep(1500);
-    await app.launch(audio ? { PROOF_AUDIO: "1" } : {});
+    await app.launch(session0 ? { PROOF_AUDIO: "1" } : {});
     await until(() => call(app, () => document.readyState === "complete", null, 5000), 60_000, "เปิดแอป");
     await sleep(3000);
     const session = (await me(app)).status;
@@ -338,6 +338,11 @@ const run = async (dev, udid, full) => {
     }
     const web = await dial(app, device);
     await sleep(3000);
+    // อัตราก่อนไปหน้าจออื่น (เครื่องจำลองสร้างเสียงสังเคราะห์ช้า จึงต้องเทียบกับตัวเอง)
+    const f0 = await web.evaluate(rtc);
+    await sleep(8000);
+    const f1 = await web.evaluate(rtc);
+    const frontPerSec = +(((f1.inPk - f0.inPk) * 1000) / (f1.t - f0.t)).toFixed(1);
     const t0 = Date.now();
     await app.home();
     const line = [];
@@ -345,7 +350,7 @@ const run = async (dev, udid, full) => {
       await sleep(1000);
       const r = await web.evaluate(rtc);
       line.push([Math.round((Date.now() - t0) / 1000), r.inPk, +r.energy.toFixed(3), r.state]);
-      if (i === 5 && !MOCK) await app.shot(`background-${audio ? "audio" : "control"}-${device ? "mic" : "tone"}`);
+      if (i === 5 && !MOCK) await app.shot(`background-${audio ? (session0 ? "audio" : "bgmode") : "control"}-${device ? "mic" : "tone"}`);
     }
     const t1 = Date.now();
     await app.front();
@@ -357,13 +362,16 @@ const run = async (dev, udid, full) => {
     const after = await web.evaluate(rtc);
     await hang(web);
     let heard = 0;
-    for (let i = 1; i < line.length; i++) if (line[i][1] > line[i - 1][1] + 10 && line[i][2] > line[i - 1][2]) heard++;
+    for (let i = 1; i < line.length; i++) if (line[i][1] > line[i - 1][1] && line[i][2] > line[i - 1][2]) heard++;
     const beats = app.log().split("\n").filter((l) => l.endsWith(" beat") && Number(l.split(" ")[0]) > t0 && Number(l.split(" ")[0]) < t1).length;
-    return { sessionAfterInstall: session, mic, bgSec: Math.round((t1 - t0) / 1000), webHeardSec: heard, lastHeard: line.at(-1), nativeBeats: beats, page: gaps, back, after: { state: after.state, inPk: after.inPk }, every10: line.filter((_, i) => i % 10 === 9) };
+    const bgPerSec = +((line.at(-1)[1] - line[0][1]) / Math.max(1, line.at(-1)[0] - line[0][0])).toFixed(1);
+    const events = app.log().split("\n").filter((l) => Number(l.split(" ")[0]) > t0 - 60_000 && !l.endsWith(" beat")).map((l) => `${((Number(l.split(" ")[0]) - t0) / 1000).toFixed(1)}s ${l.split(" ").slice(1).join(" ")}`);
+    return { frontPerSec, bgPerSec, events, sessionAfterInstall: session, mic, bgSec: Math.round((t1 - t0) / 1000), webHeardSec: heard, lastHeard: line.at(-1), nativeBeats: beats, page: gaps, back, after: { state: after.state, inPk: after.inPk }, every10: line.filter((_, i) => i % 10 === 9) };
   };
   // tone = เสียงสังเคราะห์ (ไม่ใช่การจับไมค์) · mic = ไมค์จำลองของ iPhone จำลอง
   await step("5-audio-tone", bg(true, false));
   await step("5-audio-mic", bg(true, true));
+  await step("5-bgmode-mic", bg(true, true, false)); // UIBackgroundModes อย่างเดียว ไม่ตั้ง AVAudioSession เอง
   await step("5-control-tone", bg(false, false));
   await step("5-control-mic", bg(false, true));
   writeFileSync(`${OUT}/app-log.txt`, app.log());
