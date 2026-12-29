@@ -53,7 +53,7 @@ const names = { privacy: "/privacy", terms: "/terms", guidelines: "/guidelines" 
 let n = 3;
 for (const doc of ["privacy", "terms", "guidelines"]) {
   L.push(`\n### 3.${n++} ${names[doc]} — เวอร์ชัน \`${m.LEGAL_VERSION}\``);
-  L.push(`แถบบนหน้า: TH “${ui.th.draftLegal}” · EN “${ui.en.draftLegal}”`);
+  L.push(`แถบบนหน้า: เวอร์ชัน + วันที่ปรับปรุง (เอาป้ายร่างออก 29 ธ.ค. 2569 · ทนายยังไม่ตรวจ)`);
   for (const lang of ["th", "en"]) {
     const d = m.LEGAL[doc][lang];
     L.push(`\n**${lang.toUpperCase()} — ${d.title}**`);

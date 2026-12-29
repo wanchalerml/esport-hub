@@ -1,7 +1,7 @@
 # ชุดเอกสารส่งทนาย — AaiixZ Chat
 
 > **ร่าง ไม่ใช่ฉบับจริง** · ยังไม่เปิดให้บริการ · เอกสารนี้ใช้ขอความเห็นทางกฎหมายเท่านั้น ห้ามเผยแพร่เป็นข้อกำหนด/นโยบายฉบับจริง
-> สร้างจากโค้ด: commit `e16b25a` · 2026-12-28 · เวอร์ชันกฎหมาย `draft-2026-12-28-r7` · ยินยอมผู้ปกครอง `draft-2026-12-27-aaiixz-chat`
+> สร้างจากโค้ด: commit `a0cb631` · 2026-12-29 · เวอร์ชันกฎหมาย `2026-12-29-r8` · ยินยอมผู้ปกครอง `draft-2026-12-27-aaiixz-chat`
 > ไม่มี secret/token/ข้อมูลผู้ใช้จริงในไฟล์นี้ · ข้อความในหัวข้อ 3 คัดลอกจากโค้ดคำต่อคำด้วย `node scripts/legal-pack.mjs` (ทีมพัฒนาไม่ได้เรียบเรียงใหม่)
 
 **วิธีอ่าน:** หัวข้อ 1–2, 4 = ภาพรวมและข้อเท็จจริงของระบบ · หัวข้อ 3 = ถ้อยคำร่างทั้งหมดที่ผู้ใช้/ผู้ปกครองเห็น · **หัวข้อ 5 = คำถามที่ขอให้ทนายตอบ** (ใช่/ไม่ + สิ่งที่ต้องแก้)
@@ -121,10 +121,10 @@
 > ถอนความยินยอมได้ทุกเมื่อ (บัญชีจะถูกระงับทันที) / Withdraw at any time (the account is suspended immediately):
 > <ลิงก์ถอนความยินยอม>
 
-### 3.3 /privacy — เวอร์ชัน `draft-2026-12-28-r7`
-แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
+### 3.3 /privacy — เวอร์ชัน `2026-12-29-r8`
+แถบบนหน้า: เวอร์ชัน + วันที่ปรับปรุง (เอาป้ายร่างออก 29 ธ.ค. 2569 · ทนายยังไม่ตรวจ)
 
-**TH — นโยบายความเป็นส่วนตัว (ร่าง)**
+**TH — นโยบายความเป็นส่วนตัว**
 
 *ผู้ควบคุมข้อมูล*
 - HASHBX GLOBAL COMPANY LIMITED (“เรา”) 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900 ให้บริการ AaiixZ Chat (arena.aaiixz.com)
@@ -161,7 +161,7 @@
 *ระยะเวลาเก็บ*
 - ข้อมูลบัญชี/ข้อความ: จนกว่าคุณลบบัญชี · ข้อมูลจราจร: 90 วัน (ปรับตามที่กฎหมายกำหนด) · บัญชีที่ผู้ปกครองไม่ยินยอมภายใน 14 วัน: ลบ
 
-**EN — Privacy Policy (draft)**
+**EN — Privacy Policy**
 
 *Data controller*
 - HASHBX GLOBAL COMPANY LIMITED (“we”), 78 Soi Phahonyothin 33, Lat Yao, Chatuchak, Bangkok 10900, operates AaiixZ Chat (arena.aaiixz.com).
@@ -198,10 +198,10 @@
 *Retention*
 - Account/messages: until you delete your account · Traffic data: 90 days (or as the law requires) · Accounts without parental consent within 14 days: deleted
 
-### 3.4 /terms — เวอร์ชัน `draft-2026-12-28-r7`
-แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
+### 3.4 /terms — เวอร์ชัน `2026-12-29-r8`
+แถบบนหน้า: เวอร์ชัน + วันที่ปรับปรุง (เอาป้ายร่างออก 29 ธ.ค. 2569 · ทนายยังไม่ตรวจ)
 
-**TH — ข้อกำหนดการใช้งาน (ร่าง)**
+**TH — ข้อกำหนดการใช้งาน**
 
 *ผู้ให้บริการ*
 - HASHBX GLOBAL COMPANY LIMITED · บริการอยู่ระหว่างทดสอบ (เบต้า) อาจเปลี่ยนแปลงหรือหยุดได้
@@ -222,9 +222,9 @@
 - ปัจจุบันไม่มีค่าบริการ ไม่มีการขาย ไม่มีโฆษณา · กิจกรรม/ทัวร์นาเมนต์บน AaiixZ Chat ไม่มีค่าสมัครและไม่มีรางวัลเงิน
 
 *ข้อจำกัดความรับผิด*
-- บริการให้ตามสภาพที่เป็น (as is) ในช่วงทดสอบ — ร่าง รอทนายกำหนดถ้อยคำ
+- บริการให้ตามสภาพที่เป็น (as is) ในช่วงทดสอบ
 
-**EN — Terms of Service (draft)**
+**EN — Terms of Service**
 
 *Provider*
 - HASHBX GLOBAL COMPANY LIMITED · The service is in beta and may change or stop.
@@ -245,12 +245,12 @@
 - No fees, no sales, no ads at this time · Events/tournaments on AaiixZ Chat have no entry fees and no cash prizes
 
 *Liability*
-- Provided as is during beta — draft, wording pending legal review
+- Provided as is during beta
 
-### 3.5 /guidelines — เวอร์ชัน `draft-2026-12-28-r7`
-แถบบนหน้า: TH “ร่าง — รอทนายตรวจ ยังไม่ใช่ฉบับจริง” · EN “Draft — pending legal review, not final”
+### 3.5 /guidelines — เวอร์ชัน `2026-12-29-r8`
+แถบบนหน้า: เวอร์ชัน + วันที่ปรับปรุง (เอาป้ายร่างออก 29 ธ.ค. 2569 · ทนายยังไม่ตรวจ)
 
-**TH — แนวปฏิบัติชุมชน (ร่าง)**
+**TH — แนวปฏิบัติชุมชน**
 
 *เคารพกัน*
 - ห้ามคุกคาม ข่มขู่ เกลียดชัง เหยียด หรือกลั่นแกล้ง
@@ -268,7 +268,7 @@
 *การบังคับใช้*
 - แอดมินเซิร์ฟเวอร์ลบข้อความ ปิดเสียงชั่วคราว หรือแบนได้ · ทีมงานตรวจรายงานและอาจระงับบัญชี
 
-**EN — Community Guidelines (draft)**
+**EN — Community Guidelines**
 
 *Respect*
 - No harassment, threats, hate, discrimination or bullying
@@ -286,7 +286,7 @@
 *Enforcement*
 - Server admins can delete messages, time out or ban · Our team reviews reports and may suspend accounts
 
-### 3.6 บรรทัดยืนยันอายุใต้ปุ่มเข้าสู่ระบบ (หน้า /login · /onboarding · ลิงก์เชิญ) — ไม่มีช่องติ๊ก ไม่ถามวันเกิด (#arena-no-age-step-ก) · บันทึกเวอร์ชัน `draft-2026-12-28-r7` ต่อเอกสาร 3 ฉบับเมื่อสมัครเสร็จ
+### 3.6 บรรทัดยืนยันอายุใต้ปุ่มเข้าสู่ระบบ (หน้า /login · /onboarding · ลิงก์เชิญ) — ไม่มีช่องติ๊ก ไม่ถามวันเกิด (#arena-no-age-step-ก) · บันทึกเวอร์ชัน `2026-12-29-r8` ต่อเอกสาร 3 ฉบับเมื่อสมัครเสร็จ
 - TH: การเข้าใช้ ถือว่าคุณยืนยันว่าอายุ 13 ปีขึ้นไป (ต่ำกว่า 20 ปีได้รับความยินยอมจากผู้ปกครองแล้ว) และยอมรับ{terms}และ{privacy}
 - EN: By continuing, you confirm you are 13 or older (if under 20, with your parent's or guardian's consent) and accept the {terms} and {privacy}.
 - ({terms} / {privacy} = ลิงก์ไปหน้าข้อกำหนด / นโยบายความเป็นส่วนตัว · zh-Hans/ko/lo/vi = แปลโดยเครื่อง รอตรวจ)
@@ -296,7 +296,7 @@
 - EN: ☐ I accept the Terms of Service, Privacy Policy and Community Guidelines (draft)
 - ช่วงเบต้า TH: “ช่วงเบต้าปิด: เปิดเฉพาะโซนไทย และต้องมีโค้ดเชิญ” · EN: “Closed beta: Thailand zone only, invite code required”
 
-### 3.7 ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน `draft-2026-12-28-r7` + เวลา
+### 3.7 ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน `2026-12-29-r8` + เวลา
 - หัวข้อ TH: รอคิวเบต้า AaiixZ Chat · EN: AaiixZ Chat beta waitlist
 - TH: ☐ ยินยอมให้เก็บอีเมลเพื่อแจ้งเมื่อเปิดรับ (ถอนได้ทุกเมื่อ)
 - EN: ☐ I agree you may keep my email to tell me when sign-ups open (withdraw any time)

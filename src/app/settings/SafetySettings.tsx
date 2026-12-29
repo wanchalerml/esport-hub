@@ -48,7 +48,7 @@ export function SafetySettings({ u, part }: { u: UI; part: "feedback" | "data" }
           <DeleteAccountForm u={u} />
         </details>
         <p className="help" style={{ margin: 0 }}>
-          <a href="/chat/privacy">{u.privacy}</a> · <a href="/chat/terms">{u.terms}</a> · <a href="/chat/guidelines">{u.guidelines}</a> ({u.draftLegal}) · <a href="/chat/account/delete">{u.acctDelTitle}</a> · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
+          <a href="/chat/privacy">{u.privacy}</a> · <a href="/chat/terms">{u.terms}</a> · <a href="/chat/guidelines">{u.guidelines}</a> · <a href="/chat/account/delete">{u.acctDelTitle}</a> · <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">{u.sourceCode}</a>
         </p>
       </section>
       </>}

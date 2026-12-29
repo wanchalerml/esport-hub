@@ -37,7 +37,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <AgeConfirmLine u={u} />
       </section>
       <p className="help" style={{ marginTop: 16, textAlign: "center" }}>
-        <a href="/chat/help">{u.guideLink}</a> · <a href="/chat/terms">Terms</a> · <a href="/chat/privacy">Privacy</a> · <a href="/chat/guidelines">Guidelines</a> {beta && <> · <a href="/chat/waitlist">Waitlist</a></>} (draft)
+        <a href="/chat/help">{u.guideLink}</a> · <a href="/chat/terms">Terms</a> · <a href="/chat/privacy">Privacy</a> · <a href="/chat/guidelines">Guidelines</a> {beta && <> · <a href="/chat/waitlist">Waitlist</a></>}
       </p>
     </main>
   );
