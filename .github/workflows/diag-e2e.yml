@@ -35,7 +35,7 @@ jobs:
       - run: pnpm build:cf
       - run: |
           sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%p; mkdir -p /tmp/cores; chmod 777 /tmp/cores; ulimit -c unlimited
-          (while :; do for c in /tmp/cores/core.*; do [ -f "$c" ] && [ -z "$(sudo fuser "$c" 2>/dev/null)" ] && sleep 3 && { echo "CORE $c $(sudo du -h $c | cut -f1)"; sudo timeout 200 gdb -batch -ex 'set pagination off' -ex 'info threads' -ex 'bt 45' "$(ls -d ~/.cache/ms-playwright/webkit-*/minibrowser-wpe/bin/WPEWebProcess | head -1)" "$c" 2>/dev/null | grep -E '^(#|\*|Program)' | cut -c1-260 | sed 's/^/CORE /'; sudo rm -f "$c"; }; done; sleep 5; done) &
+          (while :; do for c in /tmp/cores/core.*; do [ -f "$c" ] && [ ! -d "/proc/${c##*.}" ] && sleep 3 && { echo "CORE $c $(sudo du -h $c | cut -f1)"; sudo timeout 200 gdb -batch -ex 'set pagination off' -ex 'info threads' -ex 'bt 45' "$(ls -d ~/.cache/ms-playwright/webkit-*/minibrowser-wpe/bin/WPEWebProcess | head -1)" "$c" 2>/dev/null | grep -E '^(#|\*|Program)' | cut -c1-260 | sed 's/^/CORE /'; sudo rm -f "$c"; }; done; sleep 5; done) &
           (sleep 240; for i in $(seq 1 ${{ matrix.load }}); do timeout 900 sh -c 'while :; do :; done' & done; wait) &
           npx playwright test ${{ matrix.args }} --project ${{ matrix.br }} --retries 0
         env: { CI: "1", NOSTATS: "${{ matrix.nostats }}" }
