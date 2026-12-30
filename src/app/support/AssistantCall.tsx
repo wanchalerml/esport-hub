@@ -5,6 +5,7 @@
  * - กล้องตัวเอง (ภาพเล็กมุมจอ) ขอสิทธิ์เมื่อกดเปิดเท่านั้น · ส่งภาพนิ่ง 1 เฟรมต่อคำถามเฉพาะตอนผู้ใช้พูด (ไม่ส่งวิดีโอต่อเนื่อง)
  * - ผู้เยาว์: คอลได้ แต่ไม่ส่งภาพกล้องให้ AI · นับนาทีต่อคน/วัน (tick ทุก 15 วิ) · ไม่บันทึกวิดีโอ/เสียง
  */
+import { callBusy } from "@/lib/call-line";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
@@ -140,6 +141,7 @@ export function AssistantCall(props: {
 
   // เริ่มสาย: ตรวจนาทีที่เหลือ → เริ่มฟังทันที (ผู้ใช้เพิ่งกดปุ่มวิดีโอคอล)
   useEffect(() => {
+    if (callBusy()) return setErr("in_call"); // #call-stay: ไมค์เป็นของสายที่คุยอยู่
     let dead = false;
     beforeStart?.();
     void startOutput(true); // วิดีโอคอลกับผู้ช่วย = ลำโพงเป็นค่าเริ่มต้น (#esport-call-speaker)

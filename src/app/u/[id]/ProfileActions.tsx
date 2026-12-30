@@ -1,10 +1,10 @@
 "use client";
+import { chatGo, chatReload } from "@/lib/chat-go";
 import { useState } from "react";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
-import { withBase } from "@/lib/base-path";
 import { ForwardSheet, type Result } from "@/app/c/[room]/MsgSheet";
 
 export function ProfileActions({
@@ -36,7 +36,7 @@ export function ProfileActions({
             setErr(null);
             try {
               const r = await api<{ status: string; threadId?: string }>("/chat/api/friends/requests", { method: "POST", body: JSON.stringify({ user_id: userId }) });
-              if (r.threadId) window.location.href = withBase(`/c/${encodeURIComponent(`dm:${r.threadId}`)}`);
+              if (r.threadId) chatGo(`/c/${encodeURIComponent(`dm:${r.threadId}`)}`);
               else setRel("pending_out");
             } catch (e) {
               setErr(u.friendErrors[e instanceof Error ? e.message : ""] ?? u.error);
@@ -60,7 +60,7 @@ export function ProfileActions({
             setErr(null);
             try {
               const r = await api<{ id: string }>("/chat/api/dms", { method: "POST", body: JSON.stringify({ user_id: userId }) });
-              window.location.href = withBase(`/c/${encodeURIComponent(`dm:${r.id}`)}`);
+              chatGo(`/c/${encodeURIComponent(`dm:${r.id}`)}`);
             } catch (e) {
               setErr(e instanceof Error && e.message === "dm_not_allowed" ? u.dmNotAllowed : u.error);
             }
@@ -99,7 +99,7 @@ export function ProfileActions({
         className="btn"
         onClick={async () => {
           await api(`/chat/api/blocks/${userId}`, { method: iBlocked ? "DELETE" : "PUT" });
-          window.location.reload();
+          chatReload();
         }}
       >
         {iBlocked ? u.unblock : u.block}

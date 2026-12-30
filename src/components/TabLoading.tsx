@@ -1,4 +1,5 @@
 import { getDict } from "@/i18n/server";
+import { CallSlot } from "./CallSlot";
 import { MainNav, type Tab } from "./MainNav";
 import { ListSkeleton } from "./Skeleton";
 import { TopTabs, isTop } from "./TopTabs";
@@ -15,6 +16,7 @@ export async function TabLoading({ tab, title }: { tab: Exclude<Tab, null>; titl
         <h1 className="app-title">{title ? String(u[title]) : ""}</h1>
       </header>
       {isTop(tab) && <TopTabs u={u} tab={tab} />}
+      <CallSlot />
       <main className="app-main" aria-busy="true">
         <ListSkeleton />
       </main>

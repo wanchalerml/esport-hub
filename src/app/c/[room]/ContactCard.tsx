@@ -5,13 +5,13 @@
  * - เพิ่มเพื่อน = ทางขอเป็นเพื่อนเดิมทุกกติกา · แชท = เปิด DM ตามกติกาเดิม
  * - ContactPicker: เลือกตัวเองหรือเพื่อน (ครั้งละ 1 คน) · คนที่ส่งไม่ได้ขึ้นจาง "ให้เขาส่งคอนแทคเอง"
  */
+import { chatGo } from "@/lib/chat-go";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
-import { withBase } from "@/lib/base-path";
 import { useBackLayer } from "@/lib/use-back-layer";
 import { useEscape } from "@/lib/use-escape";
 
@@ -55,7 +55,7 @@ export function ContactCard({ u, room, id }: { u: UI; room: string; id: string }
     setErr(null);
     try {
       const r = await api<{ status: string; threadId?: string }>(`/chat/api/rooms/${encodeURIComponent(room)}/messages/${encodeURIComponent(id)}/contact/add`, { method: "POST" });
-      if (r.threadId) window.location.href = withBase(`/c/${encodeURIComponent(`dm:${r.threadId}`)}`);
+      if (r.threadId) chatGo(`/c/${encodeURIComponent(`dm:${r.threadId}`)}`);
       else setCard(await load(room, id, true));
     } catch (e) {
       setErr(u.friendErrors[e instanceof Error ? e.message : ""] ?? u.error);
@@ -68,7 +68,7 @@ export function ContactCard({ u, room, id }: { u: UI; room: string; id: string }
     setErr(null);
     try {
       const r = await api<{ id: string }>("/chat/api/dms", { method: "POST", body: JSON.stringify({ user_id: card.user.id }) });
-      window.location.href = withBase(`/c/${encodeURIComponent(`dm:${r.id}`)}`);
+      chatGo(`/c/${encodeURIComponent(`dm:${r.id}`)}`);
     } catch (e) {
       setErr(e instanceof Error && e.message === "dm_not_allowed" ? u.dmNotAllowed : u.error);
       setBusy(false);

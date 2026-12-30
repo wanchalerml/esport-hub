@@ -1,4 +1,5 @@
 "use client";
+import { chatGo, chatReload } from "@/lib/chat-go";
 import { useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
 import { L } from "@/components/L";
@@ -7,7 +8,6 @@ import type { Dict } from "@/i18n/dict";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { GamePicker } from "@/components/GamePicker";
-import { withBase } from "@/lib/base-path";
 
 type Role = "owner" | "admin" | "member";
 interface Props {
@@ -29,7 +29,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
   const [copied, setCopied] = useState<string | null>(null);
   const role = server.my_role;
   const admin = role === "owner" || role === "admin";
-  const reload = () => window.location.reload();
+  const reload = () => chatReload();
   const run = (fn: () => Promise<unknown>) => async () => {
     setErr(null);
     try {
@@ -378,7 +378,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
             onClick={run(async () => {
               if (!confirm(`${u.leaveServer}?`)) return;
               await api(`/chat/api/servers/${server.id}/leave`, { method: "POST" });
-              window.location.href = withBase("/servers");
+              chatGo("/servers");
             })}
           >
             {u.leaveServer}
@@ -391,7 +391,7 @@ export function ServerClient({ u, t, me, server, channels, members, invites, zon
             onClick={run(async () => {
               if (!confirm(u.confirmDelete)) return;
               await api(`/chat/api/servers/${server.id}`, { method: "DELETE" });
-              window.location.href = withBase("/servers");
+              chatGo("/servers");
             })}
           >
             {u.deleteServer}

@@ -1465,6 +1465,11 @@ button.quote { cursor: pointer; }
 .call-ui[data-mini] > :is(.call-main, .call-bottom, .call-shot, .call-flip) { display: none; }
 .call-ui[data-mini] > .call-local { opacity: 0; pointer-events: none; z-index: -1; right: 0; top: 0; } /* ไม่ display:none: ตัววัดภาพนิ่งยังอ่านกล้องตัวเองได้ */
 .call-ui[data-mini] > .call-remote { inset: calc(100% + 8px) 8px auto auto; border-radius: 16px; border: 2px solid var(--paper); box-shadow: 0 4px 16px rgba(20, 33, 61, .35); cursor: grab; touch-action: none; }
+/* #call-stay: แถบสายตามไปทุกหน้าของแชท — ในห้อง = อยู่ในแถวเดิมใต้หัว · หน้าอื่น = ติดใต้หัวตอนเลื่อน (top ตั้งโดย CallHost) */
+.call-slot, .call-root { display: contents; }
+.app > .call-slot { display: block; position: sticky; top: var(--arena-top-h, 0px); z-index: 4; }
+.call-home { position: sticky; top: var(--arena-top-h, 0px); z-index: 4; }
+.call-home .call-ui[data-mini] { padding-top: env(safe-area-inset-top); }
 .call-mini { padding: 4px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)); }
 .call-mini { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .call-mini-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; } /* ตัวอักษรใหญ่ = ปุ่มลงบรรทัดใหม่ ชื่อ/เวลาไม่ถูกบีบ */

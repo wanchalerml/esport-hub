@@ -1,4 +1,5 @@
 "use client";
+import { chatGo } from "@/lib/chat-go";
 import { friendLinkUrl } from "@/lib/friend-link";
 import { useEffect, useRef, useState } from "react";
 import { useHub } from "@/lib/use-hub";
@@ -8,7 +9,6 @@ import { QrCode } from "@/components/QrCode";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
-import { withBase } from "@/lib/base-path";
 import { decodeFile, inviteToken, makeDecoder } from "@/lib/qr-scan";
 
 type Person = { id: string; username: string | null; display_name: string | null; avatar_url: string | null };
@@ -57,7 +57,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
     setMsg(null);
     try {
       const r = await api<{ status: string; threadId?: string }>("/chat/api/friends/requests", { method: "POST", body: JSON.stringify(body) });
-      if (r.threadId) return void (window.location.href = withBase(chatUrl(r.threadId)));
+      if (r.threadId) return void (chatGo(chatUrl(r.threadId)));
       setMsg(u.requestSent);
       await reload();
       if (q) setFound(await api<Found[]>(`/chat/api/friends/search?q=${encodeURIComponent(q.trim())}`).catch(() => []));
@@ -81,7 +81,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
       return false;
     }
     stopScan();
-    window.location.href = withBase(`/f/${token}`);
+    chatGo(`/f/${token}`);
     return true;
   };
   const startScan = async () => {
@@ -276,7 +276,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
                 onClick={async () => {
                   try {
                     const { threadId } = await api<{ threadId: string }>(`/chat/api/friends/requests/${r.request_id}/accept`, { method: "POST" });
-                    window.location.href = withBase(chatUrl(threadId));
+                    chatGo(chatUrl(threadId));
                   } catch (e) {
                     setMsg(errText(e));
                   }
@@ -318,7 +318,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
               className="btn-sm primary"
               onClick={async () => {
                 const r = await api<{ id: string }>("/chat/api/dms", { method: "POST", body: JSON.stringify({ user_id: p.id }) });
-                window.location.href = withBase(chatUrl(r.id));
+                chatGo(chatUrl(r.id));
               }}
             >
               {u.openChat}

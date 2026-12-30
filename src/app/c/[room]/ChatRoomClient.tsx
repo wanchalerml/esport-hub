@@ -24,7 +24,10 @@ import { PhotoGrid, PhotoSheet } from "./PhotoSheet";
 import { ChatSearch, Marked } from "./ChatSearch";
 import { Quote, ReactPill, ReactSheet, ReplyBar, type QuoteRules } from "./ReplyReact";
 import { PinBar } from "./PinBar";
-import { DirectCall, type DirectCallHandle } from "./DirectCall";
+import { DirectCall } from "./DirectCall";
+import { CallSlot } from "@/components/CallSlot";
+import { callBusy, feed, heldIn, keep, onRoomSocket, queueCall, seatIn, seatOut, seatUpdate, startCall, subscribeLine, takeLeave, type Seat } from "@/lib/call-line";
+import { chatReload } from "@/lib/chat-go";
 import { StickerImg } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
 import dynamic from "next/dynamic";
@@ -230,7 +233,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const hiddenFiles = useMemo(() => new Set(info.filesHiddenFrom), [info.filesHiddenFrom]);
   /** ส่งต่อข้อความ WebSocket ของการโทร/ห้องเสียงให้ component โทร (ใช้ socket เดียวกัน ไม่เปิดเพิ่ม) */
   const bus = useMemo(() => new EventTarget(), []);
-  const call = useRef<DirectCallHandle | null>(null);
+  const oneToOneRef = useRef(false);
+  oneToOneRef.current = info.kind === "dm" && !info.isGroup;
   // โทรกลับจากแจ้งเตือนพลาดสาย (?callback=voice|video · #call-ring-max): ไม่โทรเองจากลิงก์ — ขึ้นปุ่ม "โทรกลับ <ชื่อ>" ให้แตะยืนยันก่อน
   // (กันคนส่งลิงก์นี้ในแชทหลอกให้เปิดไมค์/กล้อง · #chat-pr-sweep-review)
   const [callbackAsk, setCallbackAsk] = useState<"voice" | "video" | null>(null);
@@ -242,7 +246,6 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     history.replaceState(history.state, "", location.pathname + (q.size ? `?${q}` : "") + location.hash);
     if (peer && (cb === "voice" || cb === "video")) setCallbackAsk(cb);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const callOpen = useRef(false);
   // #photo-swipe: รูปที่ปัดดูได้ในห้องนี้ เรียงตามเวลา — เฉพาะข้อความที่โหลดมาแล้ว (ไม่ยิงคำขอเพิ่ม)
   // ไม่รวม: ข้อความที่ถูกลบ · รูปจากคนที่บล็อก · รูปที่ยังเบลอสำหรับผู้เยาว์ (จนกว่าจะกดเปิดในห้อง)
   const gallery = useMemo<PhotoItem[]>(() => {
@@ -260,25 +263,18 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   /** ข้อความที่ลบแล้ว: ถ้ากำลังดูรูปของมันอยู่ = ไปรูปข้างเคียง ไม่แสดงค้าง */
   const goneIds = useMemo(() => new Set(msgs.filter((m) => m.deleted_at).map((m) => m.id)), [msgs]);
   // #call-bg-keep: กำลังโทร (กดโทร/สายเข้า → วาง) หรืออยู่ในห้องเสียง = ห้ามปิด socket เพราะอยู่พื้นหลัง
-  const callBusy = useRef(false);
   const voiceBusy = useRef(false);
   // #call-bg-keep-fix1: กดวาง/ปฏิเสธตอน socket หลุด = เก็บไว้ ส่งทันทีที่ต่อใหม่ได้ (อีกฝั่งไม่ต้องรอ 30 วิ) ·
   // ออกจากหน้าไปแล้ว = หายไปกับหน้า → server จบเองเมื่อครบช่วงรอ
   const endQueue = useRef<unknown[]>([]);
-  const inCall = () => callBusy.current || voiceBusy.current || endQueue.current.length > 0;
+  const inCall = () => onRoomSocket(info.room) || voiceBusy.current || endQueue.current.length > 0;
   const busyChanged = useRef<() => void>(() => {});
-  // #call-bg-keep-fix2: คำสั่งวางของสายที่คุยอยู่ (DirectCall ใส่ให้) → ส่งก่อนปิด socket ตอนออกจากหน้า/ปิดหน้า
-  const callLeave = useRef<(() => unknown) | null>(null);
-  // #call-ghost-resume: สายที่หน้านี้ถืออยู่ (DirectCall ใส่ให้) → บอก server ตอนต่อ socket ใหม่ ว่ายังถือสายไหน
-  const callHold = useRef<string | null>(null);
+  // #call-bg-keep-fix2: คำสั่งวางของสายที่ใช้ socket นี้ → ส่งก่อนปิด socket ตอนปิดหน้า
   const sendLeave = (s: WebSocket | null) => {
-    const m = callLeave.current?.();
+    const m = takeLeave(info.room);
     if (m && s?.readyState === WebSocket.OPEN) s.send(JSON.stringify(m));
   };
-  const setCallBusy = useCallback((v: boolean) => {
-    callBusy.current = v;
-    busyChanged.current();
-  }, []);
+  useEffect(() => subscribeLine(() => busyChanged.current()), []);
   const setVoiceBusy = useCallback((v: boolean) => {
     voiceBusy.current = v;
     busyChanged.current();
@@ -321,9 +317,10 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   useEffect(() => {
     if (!hasVoice || new URLSearchParams(location.search).get("join") !== "voice") return;
     history.replaceState(null, "", location.pathname);
+    if (callBusy()) return setStatus(u.callStay.busy);
     setAutoJoin(true);
     setVoiceOpen(true);
-  }, [hasVoice]);
+  }, [hasVoice]); // eslint-disable-line react-hooks/exhaustive-deps
   // #name-tap-dm: เมนูชื่อ → โทร = เปิด DM พร้อม ?call=voice → เริ่มโทรเมื่อเชื่อมต่อแล้ว
   // #chat-pr-sweep-fix173: โทรเองเฉพาะเมื่อมาจากเมนูในแอป (ตั๋วใช้ครั้งเดียวใน sessionStorage ที่ goPeer ตั้ง) ·
   // มาจากลิงก์ (คนอื่นส่ง ?call= มา) = ขึ้นปุ่ม "โทรหา <ชื่อ>" ให้แตะยืนยันก่อน — กันหลอกเปิดไมค์/กล้อง
@@ -344,9 +341,13 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     if (!live || !autoCall.current) return;
     const video = autoCall.current === "video";
     autoCall.current = null;
-    call.current?.start(video);
-  }, [live]);
+    startCallHere(video);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startCallHere = (video: boolean) => {
+    if (!startCall(info.room, video)) setStatus(u.callStay.busy);
+  };
   const startGroupCall = () => {
+    if (callBusy()) return setStatus(u.callStay.busy);
     setAutoJoin(true);
     setVoiceOpen(true);
   };
@@ -433,6 +434,22 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   }, [header, canCall, hasMenu, info.title, peerStatus, peerStatusMid]);
 
   const people = useMemo(() => new Map(info.people.map((p) => [p.id, p])), [info.people]);
+  // #call-stay: DirectCall อยู่ใน CallHost (layout) — ห้องแค่บอกว่าเปิดอยู่ + ส่งข้อมูลคู่สาย
+  const seat = useRef<Seat | null>(null);
+  const callProps = { u, peerName: info.title, peerAvatar: peer ? people.get(peer.id)?.avatar_url ?? null : null, peerId: peer?.id, shotSrc };
+  useLayoutEffect(() => {
+    if (info.kind !== "dm" || info.isGroup) return;
+    const s: Seat = { room: info.room, Comp: DirectCall, props: callProps, send: (m) => sendWsRef.current(m) };
+    seat.current = s;
+    seatIn(s);
+    return () => {
+      seat.current = null;
+      seatOut(s);
+    };
+  }, [info.room, info.kind, info.isGroup]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (seat.current) seatUpdate(seat.current, callProps);
+  }, [callProps.u, callProps.peerName, callProps.peerAvatar, callProps.peerId, shotSrc]); // eslint-disable-line react-hooks/exhaustive-deps
   const stickers = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s] as const))), [packs]);
   const who = (id: string) => (id === me ? u.you : nameOf(people.get(id), id.slice(0, 6)));
   // #typing-status: หัวห้อง — 1:1 = "กำลังพิมพ์…" · กลุ่ม/ห้อง = "<ชื่อ> กำลังพิมพ์…"
@@ -471,9 +488,10 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
 
   const sendWs = (m: unknown) => {
     if (ws.current?.readyState === WebSocket.OPEN) return ws.current.send(JSON.stringify(m));
-    const c = m as { t?: string; action?: string };
-    if (c.t === "call" && (c.action === "hangup" || c.action === "decline")) endQueue.current.push(m);
+    queueCall(endQueue.current, m);
   };
+  const sendWsRef = useRef(sendWs);
+  sendWsRef.current = sendWs;
   const markRead = useCallback(() => {
     if (document.visibilityState !== "visible" || Date.now() - lastRead.current < READ_EVERY_MS) return;
     lastRead.current = Date.now();
@@ -493,7 +511,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     const open = () => {
       clearTimeout(retry);
       // หน้าซ่อนอยู่ตอนต่อ (#arena-call-push) = บอก server ว่า "ไม่ได้ดูห้อง" → สาย/ข้อความไป push
-      const q = new URLSearchParams({ hold: callHold.current ?? "-", v: voiceBusy.current ? "1" : "0", cl: "1" });
+      const q = new URLSearchParams({ hold: heldIn(info.room) ?? "-", v: voiceBusy.current ? "1" : "0", cl: "1" });
       if (document.visibilityState === "hidden") q.set("away", "1");
       const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/chat/api/rt/${encodeURIComponent(info.room)}?${q}`);
       ws.current = s;
@@ -533,8 +551,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         const m = JSON.parse(e.data) as ServerMsg;
         if (m.t === "pong") return;
         // #android-share-fallback: ภาพจากคู่สายระหว่างโทร → DirectCall ขึ้นเต็มพื้นที่วิดีโอ (ข้อความยังเข้าแชทตามปกติ)
-        if (m.t === "message" && callOpen.current) bus.dispatchEvent(new CustomEvent("msg", { detail: m }));
+        if (oneToOneRef.current && m.t === "message") feed(info.room, m);
         if (m.t === "call" || m.t === "voice" || (m.t === "error" && /^(call_|peer_|no_call)/.test(m.code))) {
+          if (oneToOneRef.current && m.t !== "voice") feed(info.room, m);
           bus.dispatchEvent(new CustomEvent("msg", { detail: m }));
           if (m.t !== "error") return;
         }
@@ -659,6 +678,9 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       window.removeEventListener("online", back);
       window.removeEventListener("pageshow", back);
       window.removeEventListener("pagehide", hide);
+      // #call-stay: กำลังโทรอยู่ = สายรับ socket เส้นนี้ไปถือต่อ (ไม่วาง ไม่ปิด)
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- ต้องการค่าล่าสุดตอนออกจากห้อง
+      if (keep(info.room, ws.current, endQueue.current)) return;
       sendLeave(ws.current);
       ws.current?.close();
     };
@@ -1183,8 +1205,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         {canGroupCall && <IconButton name={PHONE_ICON} label={u.groupCall} variant="accent" onClick={startGroupCall} />}
         {canCall && (
           <>
-            <IconButton name={PHONE_ICON} label={u.callAudio} variant="accent" onClick={() => call.current?.start(false)} />
-            {(hdrFit.video || !hasMenu) && <IconButton name={VIDEO_ICON} label={u.callVideo} variant="accent" data-testid="hdr-video" onClick={() => call.current?.start(true)} />}
+            <IconButton name={PHONE_ICON} label={u.callAudio} variant="accent" onClick={() => startCallHere(false)} />
+            {(hdrFit.video || !hasMenu) && <IconButton name={VIDEO_ICON} label={u.callVideo} variant="accent" data-testid="hdr-video" onClick={() => startCallHere(true)} />}
           </>
         )}
         {info.kind === "channel" && (
@@ -1244,7 +1266,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             {menu && (
               <span className="menu-pop" role="menu">
                 {canCall && !hdrFit.video && (
-                  <button role="menuitem" data-testid="menu-video" onClick={() => (setMenu(false), call.current?.start(true))}>
+                  <button role="menuitem" data-testid="menu-video" onClick={() => (setMenu(false), startCallHere(true))}>
                     {u.callVideo}
                   </button>
                 )}
@@ -1283,7 +1305,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                     onClick={async () => {
                       if (!confirm(`${u.unfriend}?`)) return;
                       await fetch(`/chat/api/friends/${peer.id}`, { method: "DELETE", headers: { "x-csrf-token": csrfToken() } });
-                      window.location.reload();
+                      chatReload();
                     }}
                   >
                     {u.unfriend}
@@ -1293,7 +1315,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                   role="menuitem"
                   onClick={async () => {
                     await fetch(`/chat/api/blocks/${peer.id}`, { method: peer.iBlocked ? "DELETE" : "PUT", headers: { "x-csrf-token": csrfToken() } });
-                    window.location.reload();
+                    chatReload();
                   }}
                 >
                   {peer.iBlocked ? u.unblock : u.block}
@@ -1340,7 +1362,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             onClick={() => {
               const v = callbackAsk === "video";
               setCallbackAsk(null);
-              call.current?.start(v);
+              startCallHere(v);
             }}
           >
             {u.callBackTo.replace("{name}", info.title)}
@@ -1358,7 +1380,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             onClick={() => {
               const v = callAsk === "video";
               setCallAsk(null);
-              call.current?.start(v);
+              startCallHere(v);
             }}
           >
             {u.nameTap.callTo.replace("{name}", info.title)}
@@ -1366,9 +1388,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           <button type="button" className="btn" onClick={() => setCallAsk(null)}>{u.cancel}</button>
         </div>
       )}
-      {info.kind === "dm" && !info.isGroup && (
-        <DirectCall ref={call} u={u} room={info.room} peerName={info.title} peerAvatar={peer ? people.get(peer.id)?.avatar_url ?? null : null} sendWs={sendWs} bus={bus} peerId={peer?.id} shotSrc={shotSrc} onLive={(v) => (callOpen.current = v)} onBusy={setCallBusy} leaveRef={callLeave} holdRef={callHold} />
-      )}
+      <CallSlot />
       {hasVoice && !voiceOpen && voiceCount > 0 && (
         <button type="button" className="voice-live-bar" onClick={startGroupCall}>
           <Icon name="volume-2" size={18} /> {(canGroupCall ? u.groupCallLive : u.voiceLive).replace("{n}", String(voiceCount))}
@@ -1481,7 +1501,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                             : m.call.status === "declined" ? u.callDeclinedIn : m.call.video ? u.missedVideoCall : u.missedCall}
                         </span>
                         {canCall && (
-                          <button type="button" className="btn-sm" onClick={(e) => (e.stopPropagation(), call.current?.start(m.call!.video))}>
+                          <button type="button" className="btn-sm" onClick={(e) => (e.stopPropagation(), startCallHere(m.call!.video))}>
                             <Icon name={m.call.video ? VIDEO_ICON : PHONE_ICON} size={16} /> {u.callBack}
                           </button>
                         )}
@@ -1495,7 +1515,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                           <span className="help" aria-label={`${u.callLog.dur} ${callDur(m.callLog.dur)}`}> · {callDur(m.callLog.dur)}</span>
                         </span>
                         {canCall && !m.callLog.group && (
-                          <button type="button" className="btn-sm" onClick={(e) => (e.stopPropagation(), call.current?.start(m.callLog!.video))}>
+                          <button type="button" className="btn-sm" onClick={(e) => (e.stopPropagation(), startCallHere(m.callLog!.video))}>
                             <Icon name={m.callLog.video ? VIDEO_ICON : PHONE_ICON} size={16} /> {u.callBack}
                           </button>
                         )}

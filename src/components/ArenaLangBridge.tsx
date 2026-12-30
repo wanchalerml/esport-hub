@@ -1,4 +1,5 @@
 "use client";
+import { chatReload } from "@/lib/chat-go";
 import { useEffect } from "react";
 import { setLanguage } from "@/app/actions";
 import { isLocale } from "@/i18n/dict";
@@ -27,7 +28,7 @@ export function ArenaLangBridge() {
       void swWipe()
         .then(() => setLanguage(fd))
         .then(
-          () => location.reload(),
+          () => chatReload(),
           () => {
             const u = new URL(location.href);
             u.searchParams.set("lang", lang);

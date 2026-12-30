@@ -180,7 +180,7 @@ test.describe("สายจริง (Chromium ปลอมเป็น iPhone)"
   const end = async (me: Page, callee: Page) => {
     await me.locator(".call-overlay .call-btn.end").click();
     await expect(callee.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
-    expect(await me.evaluate(() => (window as unknown as W).__locks.at(-1))).toBe("off");
+    await expect.poll(() => me.evaluate(() => (window as unknown as W).__locks.at(-1))).toBe("off"); // วางแล้วเก็บงานแบบไม่รอกัน
     await me.context().close();
     await callee.context().close();
   };
