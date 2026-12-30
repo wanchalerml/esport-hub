@@ -39,8 +39,12 @@ test("360×800: แถบไทม์ไลน์เตี้ย แชทที
     expect(m.strip, l).toBeLessThanOrEqual(60);
     expect(m.last, l).toBeLessThanOrEqual(m.nav);
   }
-  await p.locator("input.search").fill("zzz");
-  await expect(p.getByTestId("timeline-strip")).toHaveCount(0);
+  // พิมพ์ก่อนหน้าพร้อม (เครื่องโหลดหนัก) React ไม่เห็นค่า → ล้างแล้วพิมพ์ใหม่จนหน้ารับ
+  await expect(async () => {
+    await p.locator("input.search").fill("");
+    await p.locator("input.search").fill("zzz");
+    await expect(p.getByTestId("timeline-strip")).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
 });
 
 test("ฟีดว่าง = ชวนโพสต์แรกและชวนเพื่อน", async ({ browser }) => {
