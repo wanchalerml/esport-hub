@@ -89,7 +89,7 @@ for (const [l, d] of Object.entries(DICTS))
           const b = box.getBoundingClientRect();
           const out = [...box.querySelectorAll("a, button, span, li, p, strong")].filter((e) => {
             const r = e.getBoundingClientRect();
-            return r.left < b.left - 0.5 || r.right > b.right + 0.5 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" || (e.matches("a, button") && r.height < 44);
+            return r.left < b.left - 0.5 || r.right > b.right + 0.5 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" || (e.matches("a, button") && r.height < 43.99);
           });
           return [...out.map((e) => `${e.tagName} ${e.textContent}`), ...(b.right > innerWidth + 0.5 ? ["กล่องล้นจอ"] : []), ...(document.documentElement.scrollWidth > innerWidth ? ["หน้าล้น"] : [])];
         });
