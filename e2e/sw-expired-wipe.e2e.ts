@@ -51,7 +51,7 @@ async function expireSession(c: BrowserContext) {
 
 test("cookie ยังอยู่แต่ session หมด: หน้าเป็น 200 + meta เด้ง → SW ล้าง cache ผู้ใช้ทุกหน้า · ไป login ไม่วนโหลดซ้ำ", async () => {
   const { c, p } = await open("sw1");
-  await cachePages(p, ["/home", "/friends", "/servers"]);
+  await cachePages(p, ["/home", "/friends", "/timeline"]);
   expect((await cached(p)).length).toBeGreaterThanOrEqual(3);
   expect(await swUser(p)).not.toBeNull();
   await expireSession(c);
@@ -120,12 +120,12 @@ test("ทาง warm: session หมดแล้ว SW เตรียมหน�
   await cachePages(p, ["/home", "/friends"]);
   await expireSession(c);
   await expect
-    .poll(async () => /<meta\b[^>]*id="__next-page-redirect"/.test(await (await p.request.get(`${BASE}/chat/servers`, { maxRedirects: 0 })).text()), { timeout: 30_000, intervals: [2000] })
+    .poll(async () => /<meta\b[^>]*id="__next-page-redirect"/.test(await (await p.request.get(`${BASE}/chat/timeline`, { maxRedirects: 0 })).text()), { timeout: 30_000, intervals: [2000] })
     .toBe(true);
-  // เอา /chat/servers ออกจากเครื่อง (แอป warm ไว้แล้ว · สด <30 นาที = ข้าม) → warm ยิงจริง
-  await p.evaluate(async () => (await caches.open("arena-pages")).delete(location.origin + "/chat/servers"));
+  // เอา /chat/timeline ออกจากเครื่อง (แอป warm ไว้แล้ว · สด <30 นาที = ข้าม) → warm ยิงจริง
+  await p.evaluate(async () => (await caches.open("arena-pages")).delete(location.origin + "/chat/timeline"));
   expect((await cached(p)).length).toBeGreaterThan(0);
-  await p.evaluate(() => navigator.serviceWorker.controller!.postMessage({ t: "warm", paths: ["/chat/servers"] }));
+  await p.evaluate(() => navigator.serviceWorker.controller!.postMessage({ t: "warm", paths: ["/chat/timeline"] }));
   await expect.poll(() => cached(p), { timeout: 15_000 }).toEqual([]);
   expect(await swUser(p)).toBeNull();
   await c.close();

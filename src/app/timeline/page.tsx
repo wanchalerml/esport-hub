@@ -13,7 +13,7 @@ export default async function TimelinePage() {
   const { ctx, me } = await requirePage("/timeline");
   if (!timelineOn(ctx)) notFound();
   return (
-    <AppShell title={u.timeline.title} back="/friends" tab="friends" isAdmin={me.is_app_admin}>
+    <AppShell title={u.timeline.title} tab="timeline" isAdmin={me.is_app_admin}>
       <TimelineClient u={u} locale={locale} />
     </AppShell>
   );

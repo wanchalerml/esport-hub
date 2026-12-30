@@ -28,7 +28,8 @@ async function write(p: Page, text: string, who = "friends", then?: () => Promis
 test("โพสต์ → เพื่อนเห็น · เฉพาะฉันและซ่อนจากเพื่อน = เพื่อนไม่เห็น · ลบแล้วหาย", async ({ browser }, info) => {
   const br = info.project.name;
   const a = await open(browser, "tl", br, "/chat/friends");
-  await a.getByTestId("timeline-link").click();
+  await expect(a.locator(".tabbar")).toHaveCount(1); // โครงระหว่างโหลดมีแถบของตัวเอง → รอหน้าจริงแทนที่
+  await a.locator(".tabbar .tab-timeline").click();
   await expect(a.getByTestId("timeline")).toBeVisible();
   const n = Date.now();
   await write(a, `วันนี้อากาศดี ${n}`);

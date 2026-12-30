@@ -1,6 +1,6 @@
 // Service worker (#esport-instant): app shell ในเครื่อง + หน้าแอปของผู้ใช้แบบ "เห็นทันทีแล้วค่อยอัปเดต"
 // - ไฟล์ static ของ Next (มี hash) = cache-first ถาวร (จำกัดจำนวน) → เปิดแอปไม่ต้องรอเซิร์ฟเวอร์
-// - หน้า 5 แท็บ + ห้องแชท (HTML) = แยก cache ตามผู้ใช้ (x-arena-u = hash ของ session ไม่ใช่ข้อมูลส่วนตัว)
+// - หน้า 4 แท็บ + ห้องแชท (HTML) = แยก cache ตามผู้ใช้ (x-arena-u = hash ของ session ไม่ใช่ข้อมูลส่วนตัว)
 //   เสิร์ฟจากเครื่องทันที → โหลดของใหม่เบื้องหลัง → บอกแอปให้ refresh ข้อมูลจริง
 // - ไม่ cache API/ไฟล์แนบ/เสียง · ออกจากระบบ/session หมด/เปลี่ยนผู้ใช้ = ล้าง cache ของผู้ใช้ทั้งหมด
 const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
@@ -18,7 +18,7 @@ const SHARE_MAX_BYTES = 25 * 1024 * 1024;
 const B = "/chat";
 // hash ไอคอน (scripts/make-icons.py เขียนให้) → ลิงก์ไอคอนแจ้งเตือนใหม่ทุกครั้งที่เปลี่ยนโลโก้
 const ICON_V = "f503d634";
-const TAB_PATHS = ["/home", "/friends", "/servers", "/games", "/settings"].map((p) => B + p);
+const TAB_PATHS = ["/home", "/friends", "/timeline", "/settings"].map((p) => B + p);
 const OFFLINE_HTML =
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<title>Offline</title><body style="font-family:system-ui;padding:24px;background:#0A1020;color:#EEF2F8">' +
@@ -233,7 +233,7 @@ function offline() {
   return new Response(OFFLINE_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
-// คำสั่งจากแอป: ล้าง cache ผู้ใช้ (logout/เปลี่ยนภาษา) · เตรียมหน้า 5 แท็บ + ห้องบนสุดไว้ตอนว่าง (แอปเช็ก Wi-Fi/ประหยัดดาต้าแล้ว)
+// คำสั่งจากแอป: ล้าง cache ผู้ใช้ (logout/เปลี่ยนภาษา) · เตรียมหน้า 4 แท็บ + ห้องบนสุดไว้ตอนว่าง (แอปเช็ก Wi-Fi/ประหยัดดาต้าแล้ว)
 self.addEventListener("message", (e) => {
   const m = e.data || {};
   if (m.t === "wipe") e.waitUntil(wipeUser());

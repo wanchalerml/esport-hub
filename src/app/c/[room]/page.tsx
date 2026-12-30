@@ -43,7 +43,7 @@ export default async function RoomPage({ params, searchParams }: { params: Promi
   // แท็บเล็ต ≥768: รายการแชท + ห้อง · คอม ≥1024: + แถบเมนูซ้าย · ≥1440: + แผงรายละเอียด (ใน ChatRoomClient)
   return (
     <div className="room-shell">
-      <MainNav u={u} tab={info.kind === "channel" ? "servers" : "chats"} />
+      <MainNav u={u} tab="chats" />
       <aside className="room-list">
         <ChatPane u={u} active={room} />
       </aside>

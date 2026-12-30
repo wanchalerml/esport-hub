@@ -4,7 +4,6 @@ import { PushPrompt } from "@/components/PushPrompt";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listChats } from "@/server/services/chats";
-import { timelineOn } from "@/server/services/posts";
 import { Logo } from "@/components/Logo";
 import { Icon, iconButtonProps } from "@/components/Icon";
 import { L } from "@/components/L";
@@ -36,7 +35,7 @@ export default async function HomePage() {
     >
       <InstallBanner u={u} />
       <PushPrompt u={u} />
-      <ChatList u={u} chats={chats} timeline={timelineOn(ctx)} />
+      <ChatList u={u} chats={chats} />
     </AppShell>
   );
 }

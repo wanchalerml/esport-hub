@@ -65,7 +65,7 @@ test("หน้าหลังล็อกอินภาษาเวียด�
   await ctx.addCookies([{ name: "lang", value: "vi", url: "https://localhost:8790" }]);
   const page = await ctx.newPage();
   const room = (r: string) => `/c/${encodeURIComponent(r)}`;
-  for (const path of ["/home", "/friends", "/friends/add", "/servers", `/s/${d.server}`, "/games", "/settings", "/settings/profile", "/settings/privacy", "/settings/notifications", "/settings/account", "/help", room(d.dm), room(d.group)]) {
+  for (const path of ["/home", "/friends", "/friends/add", "/timeline", `/s/${d.server}`, "/settings", "/settings/profile", "/settings/privacy", "/settings/notifications", "/settings/account", "/help", room(d.dm), room(d.group)]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", "vi");
     await noOverflow(page, path);

@@ -226,7 +226,7 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 }
 @media (prefers-color-scheme: dark) { :root { --glass: rgba(30, 77, 212, .26); --glass-line: rgba(34, 211, 238, .3); } }
 .icon { display: block; flex: none; }
-.icon:is([data-icon="message-circle"], [data-icon="house"], [data-icon="gamepad-2"], [data-icon="settings"], [data-icon="phone"], [data-icon="phone-d"], [data-icon="video"], [data-icon="video-call"],
+.icon:is([data-icon="message-circle"], [data-icon="house"], [data-icon="newspaper"], [data-icon="settings"], [data-icon="phone"], [data-icon="phone-d"], [data-icon="video"], [data-icon="video-call"],
   [data-icon="camera"], [data-icon="bell"], [data-icon="bookmark"], [data-icon="pin"], [data-icon="map-pin"], [data-icon="smile"],
   [data-icon="image"], [data-icon="mic"], [data-icon="send"], [data-icon="send-d"], [data-icon="square-pen"], [data-icon="book-open"], [data-icon="shield"], [data-icon="lock"], [data-icon="clock"]),
 .icon:is([data-icon="users"], [data-icon="user-plus"]) circle { fill: color-mix(in srgb, currentColor 18%, transparent); }
@@ -281,6 +281,8 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 .tab { min-width: 0; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
 /* #chat-text-size: ป้ายแถบล่างบรรทัดเดียวเสมอ (ขนาดตัวอักษร 150% ของแอป = ตัดท้าย … ไม่ขึ้น 2 บรรทัดจนแถบสูงทับปุ่มลอย) */
 .tab-label { display: block; max-width: 100%; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+/* #chat-simple: มือถือแบ่งที่ตามความยาวชื่อ → "Dòng thời gian" (ตัวหนา · ฟอนต์ Firefox กว้างกว่า) ไม่ถูกตัด · ปุ่มอื่นห้ามแคบกว่า 44px */
+@media (max-width: 599px) { .tab { flex: 1 1 auto; min-width: 44px; } }
 .composer textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rail-logo { display: none; }
 /* ช่องพิมพ์: หลายบรรทัด (Shift+Enter) · ความกว้างอ่านง่ายบนจอกว้าง */
@@ -332,6 +334,7 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
   .tabbar { top: 0; bottom: 0; right: auto; width: 88px; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 4px;
     padding: max(12px, env(safe-area-inset-top)) 0 12px; border-top: 0; border-right: 1px solid var(--line); }
   .tab { flex: none; padding: 10px 4px; min-height: 60px; }
+  .tab-label { white-space: normal; } /* แถบซ้ายกว้างคงที่ 88px มีที่ลงแนวตั้ง → ชื่อยาวขึ้น 2 บรรทัด */
   .rail-logo { display: flex; justify-content: center; padding: 4px 0 14px; }
   .tab.on::before { top: 7px; }
   .app { padding-left: 88px; }
@@ -371,34 +374,14 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 .stk-tabs img { display: block; }
 .stk-grid button { min-height: 44px; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
 .stk-grid .help { grid-column: 1 / -1; }
-/* ───── #esport-games-picker: ตัวเลือกเกม (แผ่นล่างบนมือถือ · dialog บนคอม) ───── */
-.gp-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.gp-chip { display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); font-size: 14px; max-width: 100%; }
-.gp-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gp-chip button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border: 0; background: none; color: var(--fg); cursor: pointer; border-radius: 999px; }
+/* แผ่นล่างบนมือถือ · กล่องกลางจอบนคอม (ครอปรูปโปรไฟล์) */
 .gp-sheet { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .5); display: flex; align-items: flex-end; justify-content: center; }
 .gp-panel { width: 100%; max-width: 560px; max-height: 88dvh; display: flex; flex-direction: column; gap: 10px; background: var(--card); color: var(--fg);
   border-radius: 18px 18px 0 0; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border: 1px solid var(--line); }
-.gp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.gp-panel .search { margin-bottom: 0; }
-.gp-body { overflow-y: auto; overscroll-behavior: contain; min-height: 120px; }
-.gp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.gp-row { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 6px; border: 0; background: none; color: var(--fg);
-  font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
-.gp-row .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.gp-row.on { background: var(--glass); color: var(--accent); font-weight: 700; }
-.gp-row:disabled { opacity: .45; cursor: default; }
-@media (hover: hover) { .gp-row:not(:disabled):hover { background: var(--glass); } }
-.gp-tile { flex: none; width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: var(--arena-white, #fff); }
-.gp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
-.gp-moba { background: #7c4dff; } .gp-fps { background: #d9363e; } .gp-br { background: #c26a00; } .gp-rpg { background: #2f7d5b; }
-.gp-sports { background: #1f6fd1; } .gp-strategy { background: #7a5a2c; } .gp-casual { background: #b5367c; } .gp-other { background: #5b6070; }
-.gp-group > summary { min-height: 44px; gap: 8px; font-weight: 600; }
 @media (min-width: 768px) {
   .gp-sheet { align-items: center; }
   .gp-panel { border-radius: 18px; max-height: 80dvh; }
 }
-.gp-panel .section-title { text-transform: none; letter-spacing: 0; }
 
 /* ───── #esport-profile: หน้าตั้งค่า (มือถือ = รายการ · คอม = แถบซ้าย) + โปรไฟล์ ───── */
 .settings-nav { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
@@ -430,8 +413,6 @@ textarea { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px;
 .banner-night { background: linear-gradient(135deg, #1a1033, #3a2f6b); }
 .banner-chip { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .banner-chip input { width: 18px; height: 18px; min-height: 0; margin: 0; accent-color: var(--arena-white, #fff); }
-.handle-row { border-top: 1px solid var(--line); padding-top: 10px; }
-.handles { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .btn-sm { gap: 6px; }
 /* #esport-discordlike PR-A: ปุ่มปิดแจ้งเตือนในหัว DM 1:1 · จอแคบย้ายไปเมนู ⋯ */
 .menu-pop .menu-mute { display: none; }
@@ -441,15 +422,6 @@ textarea { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 10px;
   .hdr-pin, .hdr-wide { display: none !important; }
   .menu-pop .menu-mute { display: block; }
 }
-/* ───── #esport-lumivara-logo: เกมในเครือ Lumivara (โลโก้ static ใน repo) ───── */
-.lumi-card { flex-wrap: wrap; justify-content: center; text-align: center; gap: 10px; }
-.lumi-card .lumi-logo { display: block; flex: 1 1 100%; }
-.lumi-card .lumi-logo img { display: block; width: min(240px, 70%); height: auto; margin: 0 auto; }
-.lumi-hero { display: flex; justify-content: center; margin-bottom: 8px; }
-.lumi-hero img { width: min(320px, 80%); height: auto; }
-img.gp-tile { object-fit: cover; padding: 0; }
-/* #esport-games-picker-2: ขั้น 1 เลือกหมวด (dropdown) → ขั้น 2 รายชื่อ */
-.gp-cat select { margin-top: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 /* #esport-profile-2: รูปโปรไฟล์ใหญ่กดเปลี่ยนได้ + ครอป */
 .avatar-btn { position: relative; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; flex: none; }
@@ -744,8 +716,6 @@ button.asst-heard-text { cursor: pointer; }
 
 /* ═══ โหมด Arena Super Apps (#arena-wa-mode) — เปิดด้วย ?app=superapp เท่านั้น · ธีม RRevX เดียวกับทั้งเว็บ ═══ */
 /* ธีม: ใช้ธีม RRevX เดียวกับทั้งเว็บ (#arena-theme-rrevx-chat · เดิมส้มมืด) */
-/* แชทเป็นหลักแบบ WhatsApp: ซ่อนแท็บเซิร์ฟเวอร์/เกม (ยังเข้าได้จากลิงก์) */
-html.wa-mode .tab-servers, html.wa-mode .tab-games { display: none; }
 /* หน้าแรกแชท = DM + กลุ่มที่เป็นสมาชิก (ห้องเซิร์ฟเวอร์อยู่แท็บเซิร์ฟเวอร์ของเว็บปกติ) */
 html.wa-mode .chatrow[data-kind="channel"] { display: none; }
 .wa-only { display: none; }
@@ -794,14 +764,14 @@ html.wa-mode .app { padding-left: 0; }
 html.wa-mode .app-main { padding-bottom: calc(var(--arena-nav-h, 0px) + 24px); }
 html.wa-mode .fab { bottom: calc(var(--arena-nav-h, 0px) + 16px + env(safe-area-inset-bottom)); }
 html.wa-mode.has-arena-nav .fab { bottom: calc(var(--arena-nav-h, 0px) + 16px); }
-/* แชท · เพื่อน · ตั้งค่า = แท็บบนต่อจากหัว (ก้อนเดียวกับหัวของ shell) */
+/* แท็บบนต่อจากหัว (ก้อนเดียวกับหัวของ shell) */
 html.wa-mode .app-top:has(+ .wa-toptabs) { border-bottom: 0; }
 html.wa-mode .wa-toptabs {
   display: flex; gap: 6px; padding: 0 12px 10px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right));
   background: var(--card); border-bottom: 1px solid var(--line);
 }
 .wa-toptab {
-  flex: 1; max-width: 200px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 10px;
+  flex: 1; max-width: 200px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 10px;
   border-radius: 999px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap; position: relative;
 }
 .wa-toptab span { overflow: hidden; text-overflow: ellipsis; }
@@ -809,6 +779,12 @@ html.wa-mode .wa-toptabs {
 .wa-toptab .tab-pending { position: absolute; bottom: 4px; }
 html.wa-mode .wa-toptabs { justify-content: center; }
 @media (min-width: 768px) { html.wa-mode .wa-toptabs { justify-content: flex-start; } }
+/* #chat-simple: 4 แท็บบนมือถือ → ไอคอนอยู่เหนือชื่อ ชื่อไม่ถูกตัดที่ 320 px */
+@media (max-width: 479px) {
+  html.wa-mode .wa-toptabs { gap: 2px; }
+  .wa-toptab { flex: 1 1 auto; flex-direction: column; gap: 2px; padding: 5px 2px; min-width: 0; min-height: 48px; border-radius: 14px; font-size: 13px; line-height: 1.25; }
+  .wa-toptab span { max-width: 100%; }
+}
 /* คอม ≥1024: ห้องแชทไม่มีคอลัมน์แถบซ้าย 88px แล้ว */
 @media (min-width: 1024px) {
   html.wa-mode .room-shell { grid-template-columns: var(--list-w) minmax(0, 1fr); }
@@ -1501,20 +1477,6 @@ button.quote { cursor: pointer; }
 .call-saver { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card-2); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
 .call-summary-x { all: unset; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; margin-left: auto; }
 
-/* ───── #timeline-open (issue #239): ทางเข้าไทม์ไลน์ — การ์ดในหน้าเพื่อน + แถบเตี้ยในรายการแชท ───── */
-.tl-entry { display: flex; align-items: center; min-width: 0; text-decoration: none; transition: transform .18s ease; }
-.tl-entry:active { transform: scale(.98); }
-.tl-entry svg { flex: none; }
-.tl-entry .grow { flex: 1; min-width: 0; }
-.tl-entry strong, .tl-entry .grow span { display: block; }
-.tl-entry-card { gap: 14px; margin-bottom: 14px; padding: 14px 14px 14px 16px; border-radius: 20px; background: color-mix(in srgb, var(--arena-cyan, #22D3EE) 18%, var(--card)); color: var(--fg); } /* ไม่ไล่สี: หน้านี้ปุ่มไล่สีคือเพิ่มเพื่อน (#ui-refresh-chat แบบ ข) */
-.tl-entry-card strong { font-size: 19px; line-height: 1.4; }
-.tl-entry-card .grow span { font-size: 15px; line-height: 1.45; color: var(--ink2); }
-.tl-entry-strip { gap: 10px; min-height: 52px; margin-bottom: 4px; padding: 5px 10px; border-radius: 16px; background: color-mix(in srgb, var(--arena-cyan, #22D3EE) 18%, var(--card)); color: var(--fg); }
-.tl-entry-strip strong { font-size: 16px; line-height: 1.3; }
-.tl-entry-strip .grow span { font-size: 13px; line-height: 1.35; color: var(--ink2); }
-@media (prefers-reduced-motion: reduce) { .tl-entry { transition: none; } .tl-entry:active { transform: none; } }
-
 /* ───── #timeline (issue #213): ฟีดเพื่อน + สร้างโพสต์ (.tl) ───── */
 .tl { display: flex; flex-direction: column; gap: 14px; max-width: 560px; margin: 0 auto; padding-bottom: 16px; }
 .tl-top { display: flex; align-items: center; gap: 10px; }
@@ -1549,21 +1511,6 @@ button.quote { cursor: pointer; }
 .tl-some { margin-top: 12px; }
 .tl-person { min-height: 48px; cursor: pointer; font-size: 16px; font-weight: 500; }
 .tl-send { min-height: 56px; border-radius: 28px; font-size: 18px; }
-/* #party-post: ชวนเข้าตี้ */
-.tl-party { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--card-2); display: grid; gap: 10px; }
-.tl-party-top { display: flex; align-items: center; gap: 12px; }
-.tl-party-top svg { flex: none; }
-.tl-party-top .grow { min-width: 0; }
-.tl-party strong { display: block; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
-.tl-party p { margin: 0; font-size: 15px; }
-.tl-party p span { white-space: nowrap; }
-.tl-party .tl-party-stop { font-weight: 600; }
-.tl-party .btn, .tl-party-add, .tl-party-form > .btn { width: 100%; min-height: 48px; white-space: normal; }
-.tl-party-form { display: grid; gap: 12px; }
-/* width 100% ในกริด = WebKit ค้างความกว้างเดิมตอนจอแคบลง (หมุนจอ) แล้วหน้าล้น */
-.tl-party-form > legend { width: auto; }
-.tl-party-form > label { font-size: 16px; font-weight: 600; min-width: 0; }
-.tl-party-form input, .tl-party-form select { min-width: 0; min-height: 48px; }
 
 /* ═══ #ui-refresh-chat ขั้น 2.1 — ตั้งค่า + โปรไฟล์ ═══ */
 /* ไอคอนบนแผ่นมน: พื้น = สีหมวด 16% บนการ์ด · เส้น = สีหมวดผสมสีตัวหนังสือ (อ่านออก ≥ 4.5:1 ทั้งสว่าง/มืด · test/ui-refresh) */

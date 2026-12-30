@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
+import { oldServer } from "./local-d1";
 
 const BASE = "https://localhost:8790";
 export const STATE = ".e2e/state";
@@ -28,6 +29,7 @@ async function signup(b: Browser, who: string, name: string, birth = "1998-04-10
   await api(p, "/chat/api/me/onboarding", { birth_date: birth, country_zone: zone, username: who });
   return p;
 }
+const myId = async (p: Page): Promise<string> => (await api(p, "/chat/api/me", null, "GET")).id;
 /** #photo-swipe: ส่งรูป (PNG มีป้ายตัวหนังสือ) เป็นข้อความในห้อง · คืน key ของรูป */
 async function postPhoto(p: Page, room: string, label: string, color: string): Promise<string> {
   return p.evaluate(
@@ -196,28 +198,17 @@ export default async function setup() {
     for (const r of (await api(x, "/chat/api/friends", null, "GET")).requests.incoming) await api(x, `/chat/api/friends/requests/${r.request_id}/accept`, {});
     await x.context().storageState({ path: `${STATE}/tl-${br}.json` });
     await y.context().storageState({ path: `${STATE}/tm-${br}.json` });
-    // #party-post: คนชวน + เพื่อน 2 คนที่ไม่รู้จักกัน (ผู้ใหญ่ · คนชวนยังไม่บอกวันเกิด)
-    const ph = await signup(b, `e2e_ph_${s2}`, `Nida ${s2}`, "");
-    for (const k of ["pa", "pb"]) {
-      const m = await signup(b, `e2e_${k}_${s2}`, k === "pa" ? `Win ${s2}` : `Ploy ${s2}`);
-      await api(m, "/chat/api/friends/requests", { token: (await api(ph, "/chat/api/friends", null, "GET")).link.token });
-      for (const r of (await api(ph, "/chat/api/friends", null, "GET")).requests.incoming) await api(ph, `/chat/api/friends/requests/${r.request_id}/accept`, {});
-      await m.context().storageState({ path: `${STATE}/${k}-${br}.json` });
-    }
-    await ph.context().storageState({ path: `${STATE}/ph-${br}.json` });
   }
   // #chat-composer-plus: บัญชีแยกต่อเบราว์เซอร์ (นับปุ่มใช้บ่อยต่อบัญชี) + เซิร์ฟเวอร์ของตัวเอง (ห้องให้ส่งตำแหน่ง)
   const composer: Record<string, string> = {};
   for (const br of ["chromium", "webkit", "firefox"]) {
     const x = await signup(b, `e2e_cp_${br.slice(0, 2)}`, `CP ${br}`);
-    const srv = await api(x, "/chat/api/servers", { name: `CP ${br}`, country_zone: "la", is_discoverable: false });
-    composer[br] = `channel:${(await api(x, `/chat/api/servers/${srv.id}/channels`, null, "GET"))[0].id}`;
+    composer[br] = oldServer(`CP ${br}`, "la", await myId(x)).channel;
     await x.context().storageState({ path: `${STATE}/cp-${br}.json` });
   }
   // #ai-composer-same: บัญชีแยก (ห้องผู้ช่วย + ห้องของตัวเองไว้เทียบช่องพิมพ์) — ไม่ชนเพดานเสียง/ไฟล์รายวันกับ ai-voice/ai-media
   const ac = await signup(b, "e2e_ac", "AC");
-  const acSrv = await api(ac, "/chat/api/servers", { name: "AC", country_zone: "la", is_discoverable: false });
-  const aiComposerRoom = `channel:${(await api(ac, `/chat/api/servers/${acSrv.id}/channels`, null, "GET"))[0].id}`;
+  const aiComposerRoom = oldServer("AC", "la", await myId(ac)).channel;
   await ac.context().storageState({ path: `${STATE}/ac.json` });
   // #chat-pin: บัญชีแยกต่อเบราว์เซอร์ (หมุดเป็นของบัญชี — chromium/webkit/firefox รันพร้อมกันไม่ชนกัน) · เป็นเพื่อนกันสามคน + กลุ่ม + เซิร์ฟเวอร์ของตัวเอง
   const pins = [] as Page[];
@@ -233,20 +224,14 @@ export default async function setup() {
     const others = pinIds.filter((_, j) => j !== i);
     for (const o of others) await api(pins[i], "/chat/api/dms", { user_id: o });
     await api(pins[i], "/chat/api/dms/group", { user_ids: others, name: `Pin group ${br}` });
-    await api(pins[i], "/chat/api/servers", { name: `Pin server ${br}`, country_zone: "th", is_discoverable: false });
+    oldServer(`Pin server ${br}`, "th", pinIds[i]);
     await pins[i].context().storageState({ path: `${STATE}/pin-${br}.json` });
-  }
-  // #e2e-flaky-fix: ตัวเลือกเกม — บัญชีแยกต่อเบราว์เซอร์ (เกมโปรดเป็นของบัญชี · 3 เบราว์เซอร์รันพร้อมกัน)
-  for (const br of ["chromium", "webkit", "firefox"]) {
-    const g = await signup(b, `e2e_gp_${br.slice(0, 2)}`, `GP ${br}`);
-    await g.context().storageState({ path: `${STATE}/gp-${br}.json` });
   }
   // #photo-viewer: บัญชีแยกต่อเบราว์เซอร์ + ห้องของตัวเอง (ส่งรูปแล้วนับข้อความ ไม่ชนเทสต์อื่น)
   const photoRooms: Record<string, string> = {};
   for (const br of ["chromium", "webkit", "firefox"]) {
     const x = await signup(b, `e2e_pv_${br.slice(0, 2)}`, `PV ${br}`);
-    const s = await api(x, "/chat/api/servers", { name: `PV ${br}`, country_zone: "la", is_discoverable: false });
-    photoRooms[br] = `channel:${(await api(x, `/chat/api/servers/${s.id}/channels`, null, "GET"))[0].id}`;
+    photoRooms[br] = oldServer(`PV ${br}`, "la", await myId(x)).channel;
     await x.context().storageState({ path: `${STATE}/pv-${br}.json` });
   }
   // #photo-viewer-fix1: สายเข้าตอนเปิดรูปอยู่ — คู่โทรแยก (pc1 โทร → pc2 ดูรูป) ไม่ชนคู่โทรอื่น · pc2 มีห้องของตัวเองไว้ส่งรูป
@@ -255,8 +240,7 @@ export default async function setup() {
   await api(pc1, "/chat/api/friends/requests", { token: (await api(pc2, "/chat/api/friends", null, "GET")).link.token });
   for (const r of (await api(pc2, "/chat/api/friends", null, "GET")).requests.incoming) await api(pc2, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const pcDm = `dm:${(await api(pc1, "/chat/api/dms", { user_id: (await api(pc2, "/chat/api/me", null, "GET")).id })).id}`;
-  const pcSrv = await api(pc2, "/chat/api/servers", { name: "PC photos", country_zone: "la", is_discoverable: false });
-  const pcChannel = `channel:${(await api(pc2, `/chat/api/servers/${pcSrv.id}/channels`, null, "GET"))[0].id}`;
+  const pcChannel = oldServer("PC photos", "la", await myId(pc2)).channel;
   for (const [x, n] of [[pc1, "pc1"], [pc2, "pc2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // #photo-swipe: ห้องที่มีรูปจากหลายคน — ผู้ดู (sv) บล็อก sb · วัยรุ่น (st) ไม่มีเพื่อน = รูปคนอื่นเบลอ
   // ลำดับรูป: p1 so · p2 so · p3 sb (บล็อก) · p4 so · p5 sv · p6 so → sv ปัดได้ p1 p2 p4 p5 p6
@@ -264,9 +248,7 @@ export default async function setup() {
   const wsb = await signup(b, "e2e_psb", "Swipe Blocked");
   const wsv = await signup(b, "e2e_psv", "Swipe Viewer");
   const wst = await signup(b, "e2e_pst", "Swipe Teen", new Date(Date.now() - 15.5 * 365.25 * 864e5).toISOString().slice(0, 10), "la");
-  const swSrv = await api(wso, "/chat/api/servers", { name: "Swipe photos", country_zone: "la", is_discoverable: true });
-  for (const x of [wsb, wsv, wst]) await api(x, `/chat/api/servers/${swSrv.id}/join`, {});
-  const swipeRoom = `channel:${(await api(wso, `/chat/api/servers/${swSrv.id}/channels`, null, "GET"))[0].id}`;
+  const swipeRoom = oldServer("Swipe photos", "la", await myId(wso), [await myId(wsb), await myId(wsv), await myId(wst)]).channel;
   await api(wsv, `/chat/api/blocks/${(await api(wsb, "/chat/api/me", null, "GET")).id}`, undefined, "PUT");
   const swipeKeys: Record<string, string> = {};
   for (const [x, label, color] of [[wso, "p1", "#c33"], [wso, "p2", "#3a3"], [wsb, "p3", "#333"], [wso, "p4", "#33c"], [wsv, "p5", "#c80"], [wso, "p6", "#808"]] as const) {
@@ -281,8 +263,7 @@ export default async function setup() {
   for (const [x, n] of [[wso, "pso"], [wsv, "psv"], [wst, "pst"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // #stt-correct: บัญชีแยก (ห้องของตัวเอง) — แก้คำถอดเสียง/ยินยอมเก็บคู่ ไม่ชนห้องเสียงของ nok/ton
   const stc = await signup(b, "e2e_stc", "STC");
-  const stcSrv = await api(stc, "/chat/api/servers", { name: "STC", country_zone: "la", is_discoverable: false });
-  const sttRoom = `channel:${(await api(stc, `/chat/api/servers/${stcSrv.id}/channels`, null, "GET"))[0].id}`;
+  const sttRoom = oldServer("STC", "la", await myId(stc)).channel;
   await stc.context().storageState({ path: `${STATE}/stc.json` });
   // #lao-record-verify: ผู้อ่านสคริปต์ลาว (ผู้ใหญ่) แยกบัญชี ไม่ชนการยินยอม/ถอนของ stc
   const lab = await signup(b, "e2e_lab", "LAB");
@@ -290,8 +271,7 @@ export default async function setup() {
   const qc = await signup(b, "e2e_qc", "QC");
   await qc.context().storageState({ path: `${STATE}/qc.json` });
   const group = `dm:${(await api(nok, "/chat/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" })).id}`;
-  const srv = await api(nok, "/chat/api/servers", { name: "AaiixZ Fans", country_zone: "th", is_discoverable: true });
-  const ch = (await api(nok, `/chat/api/servers/${srv.id}/channels`, null, "GET"))[0];
+  const srv = oldServer("AaiixZ Fans", "th", nokId);
   // ข้อความยาวไว้ทดสอบการตัดบรรทัด
   await nok.goto(`${BASE}/c/${encodeURIComponent(dm)}`);
   await nok.waitForSelector(".composer textarea");
@@ -320,9 +300,7 @@ export default async function setup() {
     const taId = (await api(ta, "/chat/api/me", null, "GET")).id;
     const tbId = (await api(tb, "/chat/api/me", null, "GET")).id;
     openDmIds.push(tbId);
-    const srv = await api(ta, "/chat/api/servers", { name: `Tap ${br}`, country_zone: "la", is_discoverable: true });
-    for (const x of [tb, tc, tt]) await api(x, `/chat/api/servers/${srv.id}/join`, {});
-    const channel = `channel:${(await api(ta, `/chat/api/servers/${srv.id}/channels`, null, "GET"))[0].id}`;
+    const { channel } = oldServer(`Tap ${br}`, "la", taId, [tbId, tcId, ttId]);
     const group = `dm:${(await api(ta, "/chat/api/dms/group", { user_ids: [tbId, tcId], name: `Tap group ${br}` })).id}`;
     // ข้อความจากแต่ละคน (ชื่อผู้ส่งให้แตะ) — หลายข้อความไว้ทดสอบกลับตำแหน่งเดิม
     for (const [x, who] of [[tb, "B"], [tc, "C"], [tt, "T"]] as const) {
@@ -448,9 +426,8 @@ export default async function setup() {
   for (const r of (await api(fit1, "/chat/api/friends", null, "GET")).requests.incoming) await api(fit1, `/chat/api/friends/requests/${r.request_id}/accept`, {});
   const fitDm = `dm:${(await api(fit1, "/chat/api/dms", { user_id: (await api(fit2, "/chat/api/me", null, "GET")).id })).id}`;
   await api(fit2, `/chat/api/rooms/${encodeURIComponent(fitDm)}/messages`, { content: "gg 🎮", nonce: crypto.randomUUID() });
-  const fitSrv = await api(fit1, "/chat/api/servers", { name: "Weekend Tournament Squad", country_zone: "th", is_discoverable: false });
-  const fitChannel = `channel:${(await api(fit1, `/chat/api/servers/${fitSrv.id}/channels`, null, "GET"))[0].id}`;
+  const fitChannel = oldServer("Weekend Tournament Squad", "th", await myId(fit1)).channel;
   for (const [x, n] of [[fit1, "fit1"], [fit2, "fit2"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
-  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, rrDm, csDm, rcDm, pmDm, psDm, rmDm, ccView, ccFriend, ccFriendId, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, swipeRoom, swipeTeenDm, swipeKeys, aiComposerRoom, sttRoom, slDm, tzDm, fitDm, fitChannel, group, channel: ch?.id ? `channel:${ch.id}` : null, server: srv.id, nameTap }));
+  writeFileSync(`${STATE}/data.json`, JSON.stringify({ cuDm, bgDm, nsDm, chDm, fwSrc, fwDst, rrDm, csDm, rcDm, pmDm, psDm, rmDm, ccView, ccFriend, ccFriendId, swDm, dm, pushDm, callDm, qualityDm, speakerDm, shotDm, btnDm, speakerGroup, avatarDm, avatarGroup, freshDm, composer, photoRooms, pcDm, pcChannel, swipeRoom, swipeTeenDm, swipeKeys, aiComposerRoom, sttRoom, slDm, tzDm, fitDm, fitChannel, group, channel: srv.channel, server: srv.id, nameTap }));
   await b.close();
 }

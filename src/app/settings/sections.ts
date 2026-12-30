@@ -5,7 +5,6 @@ import type { IconName } from "@/lib/icon-data";
 export const SETTINGS_SECTIONS = [
   { key: "profile", icon: "users", tone: "blue", label: "settingsProfile" },
   { key: "assistant", icon: "smile", tone: "teal", label: "settingsAssistant" },
-  { key: "games", icon: "gamepad-2", tone: "pink", label: "settingsGames" },
   { key: "privacy", icon: "lock", tone: "blue", label: "settingsPrivacy" },
   { key: "notifications", icon: "bell", tone: "yellow", label: "settingsNotifications" },
   { key: "language", icon: "compass", tone: "green", label: "settingsLanguage" },

@@ -6,9 +6,9 @@ const BASE = "https://localhost:8790";
 const STATE = ".e2e/state";
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { ccFriendId: string };
 const WIDTHS = [320, 360, 390, 768, 1280];
-/** หน้า → จำนวนปุ่มไล่สีที่ต้องมี (บัญชี/เกม = ไม่มีปุ่มหลัก) */
+/** หน้า → จำนวนปุ่มไล่สีที่ต้องมี (บัญชี = ไม่มีปุ่มหลัก) */
 const PAGES: [string, number][] = [
-  ["/settings", 1], ["/settings/profile", 1], ["/settings/games", 0], ["/settings/privacy", 1], ["/settings/notifications", 0], ["/settings/language", 1],
+  ["/settings", 1], ["/settings/profile", 1], ["/settings/privacy", 1], ["/settings/notifications", 0], ["/settings/language", 1],
   ["/settings/account", 0], ["/settings/safety", 1], ["/settings/report", 1], ["/settings/assistant", 1],
 ];
 const open = async (browser: Browser, lang: string, colorScheme: "light" | "dark" = "light") => {
