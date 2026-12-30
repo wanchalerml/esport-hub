@@ -1,5 +1,5 @@
 {
- "_source": "https://app.aaiixz.com/_shell/tokens.css (arena-superapp 2b39504 · 13 ธ.ค. 2569) — สำเนาค่าสีสำหรับ scripts/check-colors.mjs · shell เปลี่ยน token = อัปเดตไฟล์นี้",
+ "_source": "https://app.aaiixz.com/_shell/tokens.css (arena-superapp 41dcf9f5 · 30 ธ.ค. 2569) — สำเนาค่าสีสำหรับ scripts/check-colors.mjs · shell เปลี่ยน token = อัปเดตไฟล์นี้",
  "tokens": {
   "--arena-navy": "#0A1020",
   "--arena-navy-2": "#0F1A2F",
@@ -29,6 +29,15 @@
   "--arena-l-amber-ink": "#92400E",
   "--arena-l-mint-soft": "#E8FBF3",
   "--arena-l-line": "rgba(10, 16, 32, 0.1)",
+  "--arena-l-edge": "#E2E7F0",
+  "--arena-l-btn": "#EEF2FA",
+  "--arena-blue": "#1E4DD4",
+  "--arena-blue-soft": "#DDE7FF",
+  "--arena-ride": "#FFC629",
+  "--arena-delivery": "#FF7A59",
+  "--arena-ev-rent": "#22D3EE",
+  "--arena-ev-sale": "#7C3AED",
+  "--arena-games": "#BE185D",
   "--arena-shadow": "rgba(0, 0, 0, 0.35)",
   "--arena-mark-blue": "#1E4DD4",
   "--arena-mark-teal": "#119BCC",

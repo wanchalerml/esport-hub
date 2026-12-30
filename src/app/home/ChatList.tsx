@@ -8,6 +8,7 @@ import type { ChatRow } from "@/server/services/chats";
 import { compareChats } from "@/lib/chat-sort";
 import { csrfToken } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Pic3d } from "@/components/Pic3d";
 import { RobotHead } from "@/components/RobotAvatar";
 import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
 import { canPreload } from "@/lib/local-store";
@@ -170,6 +171,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
       <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u.chatSearch} aria-label={u.chatSearch} />
       {chats.length === 0 ? (
         <section className="card stack empty">
+          <Pic3d name="hello" width={148} />
           <strong>{u.noChatsTitle}</strong>
           <p className="help" style={{ margin: 0 }}>{u.noChatsBody}</p>
           <L href="/friends/add" className="btn btn-primary"><Icon name="user-plus" size={20} /> {u.addFriend}</L>

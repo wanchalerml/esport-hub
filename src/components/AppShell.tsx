@@ -46,10 +46,10 @@ export async function AppShell({
         {back ? (
           <>
             <BackLink href={back} label={t.back} />
-            <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
+            <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={32} /></L>
           </>
         ) : (
-          <L href="/home" className="brand-sm" data-arena-logo data-testid="arena-logo"><Logo size={30} /></L>
+          <L href="/home" className="brand-sm" data-arena-logo data-testid="arena-logo"><Logo size={36} /></L>
         )}
         <h1 className="app-title">{titleNode ?? title}</h1>
         {actions}

@@ -8,7 +8,7 @@ export async function Header() {
   return (
     <header className="top">
       <Link href="/" className="brand" style={{ color: "inherit", textDecoration: "none" }}>
-        <Logo size={32} /> <span className="brand-name" aria-hidden>{t.appName}</span> <span className="pill">{t.testing}</span>
+        <Logo size={36} /> <span className="brand-name" aria-hidden>{t.appName}</span> <span className="pill">{t.testing}</span>
       </Link>
       <LangSwitch locale={locale} label={t.language} />
     </header>

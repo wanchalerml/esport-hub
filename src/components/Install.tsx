@@ -74,7 +74,7 @@ function Guide({ u, kind, onClose }: { u: UI; kind: "ios" | "inapp" | "manual"; 
     <div className="install-sheet" role="dialog" aria-modal="true" aria-label={u.installApp} onClick={onClose}>
       <div className="card stack sheet-panel" onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          <Logo size={48} />
+          <Logo size={48} app />
           <strong>{u.installApp}</strong>
         </div>
         {kind === "ios" && (
@@ -124,7 +124,7 @@ export function InstallBanner({ u }: { u: UI }) {
     <>
       {showBanner(mode, dismissedAt, Date.now()) && (
         <div className="install-banner" role="region" aria-label={u.installApp}>
-          <Logo size={36} />
+          <Logo size={36} app />
           <span className="grow">{u.installBannerText}</span>
           <button className="btn-sm primary" onClick={install}>{u.installApp}</button>
           <button
@@ -166,7 +166,7 @@ export function InstallRow({ u }: { u: UI }) {
   return (
     <section className="card stack install-row" style={{ marginTop: 12 }}>
       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        <Logo size={40} />
+        <Logo size={40} app />
         <strong className="grow">{u.installApp}</strong>
         {mode === "installed" ? <span className="help">✓ {u.installDone}</span> : <button className="btn-sm primary" onClick={install}>{u.installApp}</button>}
       </div>

@@ -27,7 +27,7 @@ export function MainNav({ u, tab }: { u: UI; tab: Tab }) {
     <BadgeSync />
     <nav className="tabbar" aria-label="main">
       <L href="/home" className="rail-logo" tabIndex={-1} aria-hidden>
-        <Logo size={40} decorative />
+        <Logo size={48} decorative />
       </L>
       {tabs.map((x) => (
         <TabLink key={x.key} href={x.href} className={`${x.key === tab ? "tab on" : "tab"} tab-${x.key}`} current={x.key === tab}>

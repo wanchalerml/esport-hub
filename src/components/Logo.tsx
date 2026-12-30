@@ -1,10 +1,10 @@
 import { LOGO_ALT, logoSrc } from "@/lib/logo";
 
-/** โลโก้แอป (#esport-logo-rrevx) — SVG ชุดกลาง (มุมโค้งอยู่ในไฟล์แล้ว) */
-export function Logo({ size = 32, className, decorative }: { size?: number; className?: string; decorative?: boolean }) {
+/** โลโก้ AaiixZ — SVG ชุดกลาง · ปกติ = ตัว A ล้วน (#ui-refresh-chat) · app = ไอคอนแอปในกล่อง (หน้าติดตั้ง) */
+export function Logo({ size = 32, className, decorative, app }: { size?: number; className?: string; decorative?: boolean; app?: boolean }) {
   return (
     <img
-      src={logoSrc()}
+      src={logoSrc(app)}
       alt={decorative ? "" : LOGO_ALT}
       width={size}
       height={size}

@@ -1,5 +1,11 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #ui-refresh-chat ชุดสีเดียวกับแอป + ภาพ 3D (issue #241 ขั้น 1 · 30 ธ.ค. 2569)
+- สีทั้งเว็บอยู่ที่ `:root` ต้นไฟล์ `globals.css` (ค่าจาก `_shell/tokens.css` ของแอป) · หัว/แถบ = `--card` ไม่ใช่ navy แล้ว · ห้ามไล่แก้สีทีละหน้า
+- `--btn` = ปุ่มหลัก · `--hero` = ปุ่มสำคัญปุ่มเดียวต่อหน้า (แชทใหม่ · ส่งข้อความ · เพิ่มเพื่อน) · Kelvin เลือกแบบ ข = เปลี่ยนแค่ `--hero: var(--brand-grad); --hero-fg: #0A1020`
+- ภาพ 3D `public/ui-3d` ≤ 25/12 KB ใช้ผ่าน `Pic3d` 3 จุดเท่านั้น (เข้าสู่ระบบ · รายการแชทว่าง · เพื่อนว่าง) · ห้ามใช้ในห้องแชท หน้าโทร หน้ากฎหมาย · ต้นฉบับ `scripts/ui-3d.py`
+- test: `test/ui-refresh.test.ts` (contrast ทุกคู่สี) · `e2e/ui-refresh.e2e.ts` · `e2e/theme-rrevx.e2e.ts` · หน้าอื่น = ขั้น 2 รอแผน
+
 ## #ios-call-sound เสียงบน iPhone (issue #233 · 29 ธ.ค. 2569)
 - `lib/ring.ts` `wakeAudio()`: iOS พัก AudioContext ทุกครั้งที่ไปพื้นหลัง → ปลุกเมื่อกลับมา/ทุกการแตะ/ก่อนส่งเสียง · ปลุกไม่ขึ้นใน 0.8 วิ = สร้างใหม่ · **ห้าม**กลับไปปลดล็อกครั้งเดียว (Safari ไม่นับ `pointerdown` ของนิ้วเป็นการแตะ)
 - `DirectCall` `fixSound()`: กลับมาระหว่างสาย ไมค์ตาย = getUserMedia + `replaceTrack` (ไม่ renegotiate · relay ผู้เยาว์คงเดิม · คงสถานะปิดไมค์) · ไม่ได้ = ปุ่ม `call-resume`

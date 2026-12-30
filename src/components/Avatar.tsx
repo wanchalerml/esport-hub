@@ -17,8 +17,8 @@ export function Avatar({ name, size = 32, src }: { name: string | null | undefin
         width: size,
         height: size,
         borderRadius: "50%",
-        background: `hsl(${h} 55% 30%)`, // ตัวขาวบนทุกเฉด ≥ 4.7:1 (AA · #arena-theme-rrevx-chat)
-        color: "#fff",
+        background: `hsl(${h} 85% 86%)`, // #ui-refresh-chat: พื้นสีอ่อนสดใส + ตัวเข้มเฉดเดียวกัน ≥ 4.9:1 ทุกเฉด (AA)
+        color: `hsl(${h} 80% 24%)`,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",

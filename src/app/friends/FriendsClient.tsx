@@ -9,6 +9,7 @@ import { QrCode } from "@/components/QrCode";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { Pic3d } from "@/components/Pic3d";
 import { decodeFile, inviteToken, makeDecoder } from "@/lib/qr-scan";
 
 type Person = { id: string; username: string | null; display_name: string | null; avatar_url: string | null };
@@ -161,7 +162,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
   return (
     <div className="stack">
       {mode === "list" && (
-        <L href="/friends/add" className="btn btn-primary" data-testid="add-friend-btn">
+        <L href="/friends/add" className="btn btn-primary btn-hero" data-testid="add-friend-btn">
           <Icon name="user-plus" size={20} /> {u.addFriend}
         </L>
       )}
@@ -306,16 +307,19 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
       <section className="card stack">
         <strong>{u.friendsList}</strong>
         {data.friends.length === 0 && (
-          <p className="help" style={{ margin: 0 }}>
+          <>
+          <Pic3d name="friends" width={156} />
+          <p className="help empty" style={{ margin: 0 }}>
             {u.noFriends} · <L href="/friends/add">{u.addFriend}</L> · <L href="/help#friends" className="ilabel"><Icon name="book-open" size={16} /> {u.guideLink}</L>
           </p>
+          </>
         )}
         {data.friends.map((p) => (
           <div key={p.id} className="person">
             <Avatar name={name(p)} src={p.avatar_url} />
             <L href={`/u/${p.id}`} className="grow" style={{ color: "inherit" }}>{name(p)}</L>
             <button
-              className="btn-sm primary"
+              className="btn-sm soft"
               onClick={async () => {
                 const r = await api<{ id: string }>("/chat/api/dms", { method: "POST", body: JSON.stringify({ user_id: p.id }) });
                 chatGo(chatUrl(r.id));

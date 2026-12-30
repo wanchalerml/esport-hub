@@ -1107,7 +1107,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       <div className="chat">
         <header className="app-top">
           <BackLink href={back} label={u.back} />
-          <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
+          <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={32} /></L>
           <h1 className="app-title">{info.title} <span className="badge">18+</span></h1>
         </header>
         <section className="card stack" style={{ margin: 16 }}>
@@ -1182,7 +1182,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       )}
       <header className={hdrFit.tight ? "app-top hdr-tight" : "app-top"} ref={setHeader}>
         <BackLink href={back} label={u.back} />
-        <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={28} /></L>
+        <L href="/home" className="brand-sm wa-logo" data-arena-logo data-testid="arena-logo"><Logo size={32} /></L>
         <h1 className="app-title">
           {oneToOne && peer ? (
             <L href={`/u/${peer.id}`} className="room-name" style={{ color: "inherit", textDecoration: "none" }}>

@@ -1,0 +1,70 @@
+/** #ui-refresh-chat (issue #241) ขั้น 1: ชุดสีเดียวกับแอป (คู่สีอ่านออก ≥ 4.5:1 ทั้งสว่าง/มืด) · ภาพ 3D ขนาดไฟล์ + ใช้เฉพาะจุดใหญ่ */
+import { describe, expect, it } from "vitest";
+import tokensJson from "../scripts/arena-tokens.json";
+import css from "../src/app/globals.css?raw";
+
+const src = import.meta.glob(["../src/app/**/*.tsx", "../src/components/**/*.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const pics = import.meta.glob("../public/ui-3d/*.webp", { query: "?inline", import: "default", eager: true }) as Record<string, string>;
+const tokens = tokensJson.tokens as Record<string, string>;
+
+/** ตัวแปรใน :root ของไฟล์ · dark = ทับด้วยบล็อก prefers-color-scheme: dark แรก */
+const head = css.slice(0, css.indexOf("* { box-sizing"));
+const [lightCss, darkCss] = [head.slice(0, head.indexOf("@media")), head.slice(head.indexOf("@media"))];
+const vars = (s: string) => Object.fromEntries([...s.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+const light = vars(lightCss);
+const dark = { ...light, ...vars(darkCss) };
+type RGB = [number, number, number];
+/** แปลงค่าเป็นสีจริง: #hex · var(--arena-x, #ค่าสำรอง) (สองค่าต้องตรงกัน) · var(--x) · color-mix(in srgb, A n%, B) */
+function color(v: string, set: Record<string, string>): RGB {
+  const hex = v.match(/^#([0-9a-f]{6})$/i);
+  if (hex) return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)) as RGB;
+  const arena = v.match(/^var\((--arena-[\w-]+), (#[0-9a-fA-F]{6})\)$/);
+  if (arena) {
+    expect(tokens[arena[1]], `${arena[1]} = ค่าสำรอง`).toBe(arena[2]);
+    return color(arena[2], set);
+  }
+  const ref = v.match(/^var\((--[\w-]+)\)$/);
+  if (ref) return color(set[ref[1]], set);
+  const mix = v.match(/^color-mix\(in srgb, (var\(--[\w-]+\)) (\d+)%, (var\(--[\w-]+\))\)$/);
+  if (!mix) throw new Error(`อ่านสีไม่ออก: ${v}`);
+  const [a, b, t] = [color(mix[1], set), color(mix[3], set), Number(mix[2]) / 100];
+  return a.map((x, i) => x * t + b[i] * (1 - t)) as RGB;
+}
+const lum = (c: RGB) => {
+  const [r, g, b] = c.map((x) => ((x /= 255) <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a: RGB, b: RGB) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+
+describe("#ui-refresh-chat", () => {
+  it("ค่าหลักของโหมดสว่างตรงใบสั่ง: พื้น #F4F6FA · การ์ดขาว · ปุ่มหลัก #1E4DD4", () => {
+    expect([light["--bg"], light["--card"], light["--btn"]]).toEqual(["var(--arena-l-bg, #F4F6FA)", "var(--arena-l-card, #FFFFFF)", "var(--arena-blue, #1E4DD4)"]);
+  });
+
+  for (const [name, set] of [["สว่าง", light], ["มืด", dark]] as const) {
+    it(`contrast ≥ 4.5:1 ทุกคู่สี (${name})`, () => {
+      const pairs = [
+        ...["--bg", "--card", "--card-2", "--mine", "--soft"].flatMap((bg) => ["--fg", "--ink2", "--muted", "--accent", "--danger"].map((fg) => [fg, bg])),
+        ["--tick-read", "--bg"], ["--tick-read", "--mine"], ["--btn-fg", "--btn"], ["--hero-fg", "--hero"], ["--accent-fg", "--accent"], ["--fg", "--line"],
+      ];
+      expect(pairs.map(([f, b]) => [`${f} บน ${b}`, ratio(color(set[f], set), color(set[b], set))] as const).filter(([, r]) => r < 4.5)).toEqual([]);
+    });
+  }
+
+  it("ภาพ 3D: อยู่ใน repo ครบคู่ จอใหญ่ ≤ 25 KB · มือถือ ≤ 12 KB", () => {
+    expect(Object.keys(pics).map((f) => f.split("/").pop()).sort()).toEqual(["chat-m.webp", "chat.webp", "friends-m.webp", "friends.webp", "hello-m.webp", "hello.webp"]);
+    for (const [f, data] of Object.entries(pics)) {
+      const bytes = atob(data.split(",")[1]).length;
+      expect(bytes, f).toBeGreaterThan(1000);
+      expect(bytes, f).toBeLessThanOrEqual((f.includes("-m.") ? 12 : 25) * 1024);
+    }
+  });
+
+  it("ภาพ 3D ใช้เฉพาะหน้าเข้าสู่ระบบ · รายการแชทว่าง · เพื่อนว่าง (ไม่ใช้ในห้องแชท หน้าโทร หน้ากฎหมาย)", () => {
+    const users = Object.entries(src).filter(([, s]) => /<Pic3d\b/.test(s)).map(([f]) => f.replace("../src/", "")).sort();
+    expect(users).toEqual(["app/friends/FriendsClient.tsx", "app/home/ChatList.tsx", "app/login/page.tsx"]);
+  });
+});
