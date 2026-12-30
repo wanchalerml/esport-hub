@@ -17,12 +17,13 @@ export default defineConfig({
   timeout: 90_000,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: { baseURL: `https://localhost:${PORT}`, ignoreHTTPSErrors: true, serviceWorkers: "block", trace: "off" },
+  // #e2e-split: CI แยก 1 งานต่อเบราว์เซอร์ (E2E_BROWSER) → budget รอเฉพาะเบราว์เซอร์ของงานนั้น · ไม่ตั้งค่า = รันรวมเหมือนเดิม
   // @budget = เทสต์ที่ดันยอดใช้ AI ทั้งเดือนจนชนเพดาน (ตัวนับรวมทั้งระบบ) → รันหลังทุกเบราว์เซอร์เสร็จ ไม่ให้เทสต์ AI อื่นที่รันขนานชนเพดานไปด้วย
   projects: [
     { name: "chromium", grepInvert: /@budget/, use: { ...devices["Desktop Chrome"] } },
     { name: "webkit", grepInvert: /@budget/, use: { ...devices["Desktop Safari"] } },
     { name: "firefox", grepInvert: /@budget/, use: { ...devices["Desktop Firefox"] } },
-    { name: "budget", grep: /@budget/, dependencies: ["chromium", "webkit", "firefox"], use: { ...devices["Desktop Chrome"] } },
+    { name: "budget", grep: /@budget/, dependencies: process.env.E2E_BROWSER ? [process.env.E2E_BROWSER] : ["chromium", "webkit", "firefox"], use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
     command: `rm -rf .e2e && mkdir -p .e2e && node scripts/wrangler-local.mjs && npx wrangler d1 migrations apply esport-hub --local --config wrangler.local.jsonc --persist-to .e2e/d1 && npx wrangler dev --config wrangler.local.jsonc --port ${PORT} --persist-to .e2e/d1 --local-protocol https --var DEV_EMAIL_ECHO:1 --var AI_MOCK:1 --var SFU_MOCK:1 --var AI_ADMIN_ENABLED:1 --var AI_SEARCH_ENABLED:1 --var TIMELINE_ENABLED:1 --var AI_ADMIN_USER_DAILY:200 --var STT_PAIRS_ENABLED:1 --var STT_LAB_SPOT_RATE:1 --var SSO_SHARED_KEY:e2e-dummy-key-not-a-secret-0123456789abcdef --var PREVIEW_LOGIN_SECRET:e2e-preview-login-dummy-not-a-secret --var ROOT_API:0`,
