@@ -57,6 +57,8 @@ test("ปุ่มไล่สีไม่เกิน 1 ปุ่มต่อ�
     else expect(await heroes(page), path).toBeLessThanOrEqual(1); // แจ้งเตือน: มีปุ่มเปิดแจ้งเตือนเมื่อเบราว์เซอร์รองรับ
   }
   await page.goto(`${BASE}/chat/settings`);
+  // มี loading.tsx: แถวมากับกล่องซ่อนก่อน แล้ว React ค่อยสลับขึ้นแสดง → รอให้เห็นก่อนวัด
+  await page.locator(".settings-nav:not(.rail) .settings-link").first().waitFor();
   for (const row of await page.locator(".settings-nav:not(.rail) .settings-link").all()) {
     await expect(row.locator(".ic-tile svg")).toHaveCount(1);
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
