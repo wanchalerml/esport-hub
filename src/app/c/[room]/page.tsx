@@ -7,6 +7,7 @@ import { roomInfo } from "@/server/services/directory";
 import { relationWith } from "@/server/services/friends";
 import { listStickerPacks } from "@/server/services/stickers";
 import { isMuted } from "@/server/services/push";
+import { toGroupOffer } from "@/server/services/server-to-group";
 import { quickActions } from "@/server/services/composer";
 import { lastSeenOf } from "@/server/services/presence";
 import { MainNav } from "@/components/MainNav";
@@ -40,6 +41,8 @@ export default async function RoomPage({ params, searchParams }: { params: Promi
     const [rel, ticks, lastSeen] = await Promise.all([relationWith(ctx, other.id).catch(() => null), peerTicks(ctx, room), lastSeenOf(ctx.db, other.id)]);
     peer = { id: other.id, isFriend: rel?.relation === "friends", readAt: ticks.readAt, deliveredAt: ticks.deliveredAt, iBlocked: myBlocks.some((b) => b.blocked_id === other.id), lastSeen };
   }
+  // #server-to-group: แถบชวนย้ายไปกลุ่มแชท (เฉพาะห้องเซิร์ฟเวอร์เดิม)
+  const toGroup = info.serverId ? await toGroupOffer(ctx, info.serverId).catch(() => null) : null;
   // แท็บเล็ต ≥768: รายการแชท + ห้อง · คอม ≥1024: + แถบเมนูซ้าย · ≥1440: + แผงรายละเอียด (ใน ChatRoomClient)
   return (
     <div className="room-shell">
@@ -56,6 +59,7 @@ export default async function RoomPage({ params, searchParams }: { params: Promi
         me={me.id}
         info={info}
         back={from && from !== room ? roomPath(from) : info.kind === "channel" ? `/s/${info.serverId}` : "/home"}
+        toGroup={toGroup}
         packs={packs}
         peer={peer}
         following={following}

@@ -1226,6 +1226,12 @@ button.quote { cursor: pointer; }
 .pin-bar > .quote > .icon { flex: none; color: var(--accent); }
 .pin-bar .quote-text { -webkit-line-clamp: 1; }
 .pin-more { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+/* #server-to-group: แถบเดียวใต้หัวห้องเซิร์ฟเวอร์เดิม */
+.to-group { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
+.to-group > span { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
+.to-group > .btn-sm { flex: 0 1 auto; min-height: 44px; margin: 0; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.to-group > .err { flex: 1 0 100%; margin: 0; }
+.sheet-panel > .to-group-points { margin: 10px 0 14px; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; }
 .pin-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .pin-list li { display: flex; align-items: center; gap: 6px; }
 .pin-list .quote { flex: 1; width: auto; margin: 0; }
