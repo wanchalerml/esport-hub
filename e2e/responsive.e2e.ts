@@ -31,19 +31,11 @@ const LOCALES = ["th", "en", "zh-Hans", "ko", "lo", "vi"] as const;
 const STATE = ".e2e/state";
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string; group: string; channel: string | null; server: string };
 
-const track = (c: import("@playwright/test").BrowserContext) => {
-  const m = new Map<unknown, string>(), t0 = Date.now(), done: string[] = [];
-  c.on("request", (r) => void m.set(r, `${Date.now() - t0} ${r.resourceType()} ${r.url().slice(-90)}`));
-  c.on("requestfinished", (r) => void (done.push(`${Date.now() - t0} fin ${r.url().slice(-70)}`), m.delete(r)));
-  c.on("requestfailed", (r) => void (done.push(`${Date.now() - t0} FAIL ${r.url().slice(-70)} ${r.failure()?.errorText}`), m.delete(r)));
-  return (why: string) => { console.log("HANG", why, Date.now() - t0); for (const v of m.values()) console.log("HPEND", v); for (const d of done.slice(-12)) console.log("HLAST", d); };
-};
-let dump: (w: string) => void = () => {};
 async function check(page: Page, label: string, width: number) {
-  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(async () => {
-    dump(`${label} ${page.url()}`);
-    console.log("HSTATE", await Promise.race([page.evaluate(async () => JSON.stringify({ rs: document.readyState, vis: document.visibilityState, fonts: document.fonts.status, img: [...document.images].filter((i) => !i.complete).map((i) => i.src.slice(-60)), scripts: document.scripts.length, res: performance.getEntriesByType("resource").length, zero: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter((r) => !r.responseEnd).map((r) => r.name), css: [...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")].filter((l) => !l.sheet).map((l) => l.href), nav: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming)?.loadEventEnd, now: performance.now() })), new Promise((r) => setTimeout(() => r("evaluate ค้าง"), 5000))]));
-  });
+  // WebKit ใน CI (เครื่องโหลดหนัก · main ก็เป็น): บางครั้ง Playwright ไม่ได้สัญญาณ networkidle ทั้งที่หน้าโหลดครบและไม่มีคำขอค้าง
+  // → รอไม่เกิน 15 วิ แล้วถามหน้าเองว่าโหลดเสร็จจริง ก่อนตรวจทุกข้อเหมือนเดิม
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+  await expect.poll(() => page.evaluate(() => `${document.readyState} ${document.fonts.status}`), { timeout: 15_000 }).toBe("complete loaded");
   const r = await page.evaluate((width) => {
     const out: string[] = [];
     const doc = document.documentElement;
@@ -119,7 +111,6 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       test.use({ viewport });
 
       test("ไม่ล็อกอิน: / · /login · /help", async ({ page, context }) => {
-        dump = track(context);
         await context.addCookies([{ name: "lang", value: locale, url: "https://localhost:8790" }]);
         for (const path of ["/", "/login", "/help"]) {
           await page.goto(path);

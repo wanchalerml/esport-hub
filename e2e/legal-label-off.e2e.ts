@@ -18,7 +18,7 @@ test("หน้ากฎหมาย + ท้ายหน้าแรก/ล็�
       await expect(main).toBeVisible();
       expect(await main.innerText(), `${lang} /${path}`).not.toMatch(LABEL);
       await expect(p.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-      if (["privacy", "terms", "guidelines"].includes(path)) await expect(p.locator(".banner").first()).toContainText("2026-12-29-r8");
+      if (["privacy", "terms", "guidelines"].includes(path)) await expect(p.locator(".banner").first()).toContainText("2026-12-29-r9");
       for (const width of [320, 360]) {
         await p.setViewportSize({ width, height: 780 });
         expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${lang} /${path} ${width}`).toBeLessThanOrEqual(0);

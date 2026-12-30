@@ -1284,6 +1284,8 @@ export const u: UI = {
   /** #timeline (issue #213) */
   timeline: {
     title: "Dòng thời gian",
+    entry: "Bài của bạn bè, rủ vào tổ đội",
+    emptyHint: "Kể ngắn gọn hôm nay bạn làm gì hoặc rủ bạn bè vào tổ đội. Chỉ người bạn chọn mới xem được.",
     compose: "Tạo bài viết",
     tabFriends: "Bạn bè",
     tabMine: "Bài của tôi",

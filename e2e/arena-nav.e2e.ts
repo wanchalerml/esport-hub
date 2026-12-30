@@ -215,22 +215,12 @@ test("standalone (ติดตั้ง PWA) 390×844: แถบ+โลโก้
   await ctx.close();
 });
 
-const track = (c: import("@playwright/test").BrowserContext) => {
-  const m = new Map<unknown, string>(), t0 = Date.now(), done: string[] = [];
-  c.on("request", (r) => void m.set(r, `${Date.now() - t0} ${r.resourceType()} ${r.url().slice(-90)}`));
-  c.on("requestfinished", (r) => void (done.push(`${Date.now() - t0} fin ${r.url().slice(-70)}`), m.delete(r)));
-  c.on("requestfailed", (r) => void (done.push(`${Date.now() - t0} FAIL ${r.url().slice(-70)} ${r.failure()?.errorText}`), m.delete(r)));
-  return (why: string) => { console.log("HANG", why, Date.now() - t0); for (const v of m.values()) console.log("HPEND", v); for (const d of done.slice(-12)) console.log("HLAST", d); };
-};
 test("โลโก้ A ทุกหน้า → หน้าหลัก Super Apps (app.aaiixz.com/)", async ({ browser }) => {
   const { ctx, page } = await open(browser, 390, 844);
-  const dump = track(ctx);
   for (const path of ["/home", "/friends", "/settings", "/settings/notifications", `/c/${encodeURIComponent(data().dm)}`]) {
+    // Firefox ใน CI: บางครั้ง Playwright ไม่ได้สัญญาณ load ทั้งที่หน้าโหลดเสร็จแล้ว (loadEventEnd มีค่า) → ถามหน้าเองแทน
     await page.goto(`${path}${path === "/home" ? "?app=superapp" : ""}`, { waitUntil: "domcontentloaded" });
-    await page.waitForLoadState("load", { timeout: 15_000 }).catch(async () => {
-      dump(`${path} ${page.url()}`);
-      console.log("HSTATE", await Promise.race([page.evaluate(async () => JSON.stringify({ rs: document.readyState, vis: document.visibilityState, fonts: document.fonts.status, img: [...document.images].filter((i) => !i.complete).map((i) => i.src.slice(-60)), scripts: document.scripts.length, res: performance.getEntriesByType("resource").length, zero: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter((r) => !r.responseEnd).map((r) => r.name), css: [...document.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet]")].filter((l) => !l.sheet).map((l) => l.href), nav: (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming)?.loadEventEnd, now: performance.now() })), new Promise((r) => setTimeout(() => r("evaluate ค้าง"), 5000))]));
-    });
+    await expect.poll(() => page.evaluate(() => document.readyState)).toBe("complete");
     await expect(page.locator("html")).toHaveClass(/has-arena-nav/);
     // ห้องแชท: หัว shell ถูกซ่อน (arena-nav-hide) หลังหน้าโหลด → รอให้นิ่งก่อน ไม่งั้นจับโลโก้ของหัวที่กำลังหาย
     if (path.startsWith("/c/")) await expect(page.locator("html")).toHaveClass(/arena-nav-hide/);

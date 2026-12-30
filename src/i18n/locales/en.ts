@@ -1284,6 +1284,8 @@ export const u: UI = {
   /** #timeline (issue #213) */
   timeline: {
     title: "Timeline",
+    entry: "Friends' posts and party invites",
+    emptyHint: "Share what you're up to or invite friends to a party. Only the people you choose can see it.",
     compose: "Create post",
     tabFriends: "Friends",
     tabMine: "My posts",
