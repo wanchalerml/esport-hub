@@ -23,7 +23,10 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
     const { ctx, page } = await open(browser, "/friends", { locale });
     const btn = page.locator('[data-testid="add-friend-btn"]');
     await expect(btn).toBeVisible();
-    expect((await btn.boundingBox())!.y).toBeLessThan(140); // อยู่บนสุดของเนื้อหา
+    // #timeline-open: การ์ดไทม์ไลน์อยู่บนสุด (issue #239) → ปุ่มเพิ่มเพื่อนต่อจากการ์ดทันที
+    const card = (await page.getByTestId("timeline-link").boundingBox())!;
+    expect(card.y).toBeLessThan(140);
+    expect((await btn.boundingBox())!.y - (card.y + card.height)).toBeLessThan(24);
     await expect(page.locator(".qr")).toHaveCount(0);
     await expect(page.locator("input[type=search]")).toHaveCount(0);
     // รายชื่อเพื่อนเห็นทันทีโดยไม่ต้องเลื่อน (nok มีเพื่อน ton/mint)

@@ -165,4 +165,6 @@
 `u.photoSend.*` · `u.safetyErrors.unsupported_type` · `u.safetyErrors.photo_expired` — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `failedSome` และ `pos`
 
 ## #party-post (issue #226) — คีย์ใหม่ (zh-Hans / ko / lo / vi = machine draft)
+`u.timeline.entry` · `u.timeline.emptyHint` (#timeline-open) — ขอเจ้าของภาษาตรวจ
+
 `u.timeline.party.*` — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `meetNote` (คำเตือนนัดเจอตัวจริง) และ `cant` (ต้องเป็นคำกลาง ๆ ไม่บอกเหตุผล)

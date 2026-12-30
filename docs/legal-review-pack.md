@@ -1,7 +1,7 @@
 # ชุดเอกสารส่งทนาย — AaiixZ Chat
 
 > **ร่าง ไม่ใช่ฉบับจริง** · ยังไม่เปิดให้บริการ · เอกสารนี้ใช้ขอความเห็นทางกฎหมายเท่านั้น ห้ามเผยแพร่เป็นข้อกำหนด/นโยบายฉบับจริง
-> สร้างจากโค้ด: commit `a0cb631` · 2026-12-29 · เวอร์ชันกฎหมาย `2026-12-29-r8` · ยินยอมผู้ปกครอง `draft-2026-12-27-aaiixz-chat`
+> สร้างจากโค้ด: commit `3f3f1df` · 2026-12-29 · เวอร์ชันกฎหมาย `2026-12-29-r9` · ยินยอมผู้ปกครอง `draft-2026-12-27-aaiixz-chat`
 > ไม่มี secret/token/ข้อมูลผู้ใช้จริงในไฟล์นี้ · ข้อความในหัวข้อ 3 คัดลอกจากโค้ดคำต่อคำด้วย `node scripts/legal-pack.mjs` (ทีมพัฒนาไม่ได้เรียบเรียงใหม่)
 
 **วิธีอ่าน:** หัวข้อ 1–2, 4 = ภาพรวมและข้อเท็จจริงของระบบ · หัวข้อ 3 = ถ้อยคำร่างทั้งหมดที่ผู้ใช้/ผู้ปกครองเห็น · **หัวข้อ 5 = คำถามที่ขอให้ทนายตอบ** (ใช่/ไม่ + สิ่งที่ต้องแก้)
@@ -121,7 +121,7 @@
 > ถอนความยินยอมได้ทุกเมื่อ (บัญชีจะถูกระงับทันที) / Withdraw at any time (the account is suspended immediately):
 > <ลิงก์ถอนความยินยอม>
 
-### 3.3 /privacy — เวอร์ชัน `2026-12-29-r8`
+### 3.3 /privacy — เวอร์ชัน `2026-12-29-r9`
 แถบบนหน้า: เวอร์ชัน + วันที่ปรับปรุง (เอาป้ายร่างออก 29 ธ.ค. 2569 · ทนายยังไม่ตรวจ)
 
 **TH — นโยบายความเป็นส่วนตัว**
@@ -137,6 +137,7 @@
 - ข้อความ รูป สติกเกอร์ที่คุณส่ง, เซิร์ฟเวอร์/ห้องที่เข้าร่วม, เกมที่เล่น/เกมโปรด, โพสต์หาทีม, รายงานที่ส่ง
 - ผู้ใช้โซนไทยอายุ 13–19 ปี: อีเมลผู้ปกครอง เวลาและเวอร์ชันข้อความที่ผู้ปกครองยินยอม
 - ข้อมูลจราจรคอมพิวเตอร์ต่อการเข้าสู่ระบบ: IP, เวลาเริ่ม/จบ (ตาม พ.ร.บ.คอมพิวเตอร์ ม.26) เก็บอย่างน้อย 90 วัน แยกจากเนื้อหา
+- ไทม์ไลน์: เราเก็บโพสต์ กลุ่มผู้ชมที่คุณเลือก และข้อมูลการชวนเข้าตี้ เพื่อแสดงให้เพื่อนที่คุณอนุญาต เมื่อคุณลบโพสต์ คนอื่นจะไม่เห็นทันที และเราลบออกจากระบบภายในประมาณ 7 วัน เนื้อหาที่ถูกรายงานอาจเก็บไว้นานกว่านั้นเพื่อตรวจสอบ
 
 *การโทร*
 - สายโทร 1:1 ระหว่างผู้ใหญ่อาจเชื่อมต่อตรงระหว่างอุปกรณ์ ทำให้คู่สายเห็นที่อยู่ IP ของกันและกัน
@@ -174,6 +175,7 @@
 - Messages, images and stickers you send, servers/rooms you join, games you play, LFG posts, reports you file
 - Thailand-zone users aged 13–19: parent email, time and text version of parental consent
 - Computer traffic data per login session: IP, start/end time (Thai Computer Crime Act s.26), kept at least 90 days, separate from content
+- Timeline: we store your posts, the audience you choose and party invitation details to show them to the friends you allow. When you delete a post, others stop seeing it immediately and we erase it within about 7 days. Reported content may be kept longer for review.
 
 *Calls*
 - 1:1 calls between adults may connect directly between devices, so each side can see the other's IP address
@@ -198,7 +200,7 @@
 *Retention*
 - Account/messages: until you delete your account · Traffic data: 90 days (or as the law requires) · Accounts without parental consent within 14 days: deleted
 
-### 3.4 /terms — เวอร์ชัน `2026-12-29-r8`
+### 3.4 /terms — เวอร์ชัน `2026-12-29-r9`
 แถบบนหน้า: เวอร์ชัน + วันที่ปรับปรุง (เอาป้ายร่างออก 29 ธ.ค. 2569 · ทนายยังไม่ตรวจ)
 
 **TH — ข้อกำหนดการใช้งาน**
@@ -247,7 +249,7 @@
 *Liability*
 - Provided as is during beta
 
-### 3.5 /guidelines — เวอร์ชัน `2026-12-29-r8`
+### 3.5 /guidelines — เวอร์ชัน `2026-12-29-r9`
 แถบบนหน้า: เวอร์ชัน + วันที่ปรับปรุง (เอาป้ายร่างออก 29 ธ.ค. 2569 · ทนายยังไม่ตรวจ)
 
 **TH — แนวปฏิบัติชุมชน**
@@ -286,7 +288,7 @@
 *Enforcement*
 - Server admins can delete messages, time out or ban · Our team reviews reports and may suspend accounts
 
-### 3.6 บรรทัดยืนยันอายุใต้ปุ่มเข้าสู่ระบบ (หน้า /login · /onboarding · ลิงก์เชิญ) — ไม่มีช่องติ๊ก ไม่ถามวันเกิด (#arena-no-age-step-ก) · บันทึกเวอร์ชัน `2026-12-29-r8` ต่อเอกสาร 3 ฉบับเมื่อสมัครเสร็จ
+### 3.6 บรรทัดยืนยันอายุใต้ปุ่มเข้าสู่ระบบ (หน้า /login · /onboarding · ลิงก์เชิญ) — ไม่มีช่องติ๊ก ไม่ถามวันเกิด (#arena-no-age-step-ก) · บันทึกเวอร์ชัน `2026-12-29-r9` ต่อเอกสาร 3 ฉบับเมื่อสมัครเสร็จ
 - TH: การเข้าใช้ ถือว่าคุณยืนยันว่าอายุ 13 ปีขึ้นไป (ต่ำกว่า 20 ปีได้รับความยินยอมจากผู้ปกครองแล้ว) และยอมรับ{terms}และ{privacy}
 - EN: By continuing, you confirm you are 13 or older (if under 20, with your parent's or guardian's consent) and accept the {terms} and {privacy}.
 - ({terms} / {privacy} = ลิงก์ไปหน้าข้อกำหนด / นโยบายความเป็นส่วนตัว · zh-Hans/ko/lo/vi = แปลโดยเครื่อง รอตรวจ)
@@ -296,7 +298,7 @@
 - EN: ☐ I accept the Terms of Service, Privacy Policy and Community Guidelines (draft)
 - ช่วงเบต้า TH: “ช่วงเบต้าปิด: เปิดเฉพาะโซนไทย และต้องมีโค้ดเชิญ” · EN: “Closed beta: Thailand zone only, invite code required”
 
-### 3.7 ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน `2026-12-29-r8` + เวลา
+### 3.7 ข้อความยินยอม waitlist (หน้า /waitlist) — บันทึกเวอร์ชัน `2026-12-29-r9` + เวลา
 - หัวข้อ TH: รอคิวเบต้า AaiixZ Chat · EN: AaiixZ Chat beta waitlist
 - TH: ☐ ยินยอมให้เก็บอีเมลเพื่อแจ้งเมื่อเปิดรับ (ถอนได้ทุกเมื่อ)
 - EN: ☐ I agree you may keep my email to tell me when sign-ups open (withdraw any time)

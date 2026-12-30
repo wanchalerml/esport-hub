@@ -10,6 +10,7 @@ import { csrfToken } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { Pic3d } from "@/components/Pic3d";
 import { RobotHead } from "@/components/RobotAvatar";
+import { TimelineEntry } from "@/components/TimelineEntry";
 import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
 import { canPreload } from "@/lib/local-store";
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
@@ -85,7 +86,7 @@ function PinSheet({ u, row, onClose, onDone }: { u: UI; row: ChatRow; onClose: (
 /** #typing-status: แสดง "กำลังพิมพ์…" ในรายการแชทนานเท่านี้หลังสัญญาณล่าสุด (ห้องส่งทุก ~4 วิ) */
 const TYPING_SHOW_MS = 5000;
 
-export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; chats: ChatRow[]; active?: string; refresh?: () => void; fab?: boolean }) {
+export function ChatList({ u, chats, active, refresh, fab = true, timeline }: { u: UI; chats: ChatRow[]; active?: string; refresh?: () => void; fab?: boolean; /** #timeline-open: แถบทางเข้าไทม์ไลน์ (หน้ารายการแชทเท่านั้น) */ timeline?: boolean }) {
   const [q, setQ] = useState("");
   const router = useRouter();
   // realtime (#esport-realtime): ข้อความใหม่ขึ้นในรายการทันที (ลำดับ/ตัวอย่าง/ยังไม่อ่าน) ไม่ต้องรีเฟรช
@@ -169,6 +170,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
   return (
     <>
       <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u.chatSearch} aria-label={u.chatSearch} />
+      {timeline && !term && <TimelineEntry u={u} kind="strip" />}
       {chats.length === 0 ? (
         <section className="card stack empty">
           <Pic3d name="hello" width={148} />
