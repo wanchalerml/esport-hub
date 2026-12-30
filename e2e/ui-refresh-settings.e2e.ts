@@ -72,6 +72,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto(`${BASE}/chat/settings/notifications`);
     const box = page.getByTestId("push-blip"); // เก็บในเครื่อง ไม่แตะข้อมูลบัญชีที่เทสต์อื่นใช้
     const row = page.locator("label.check", { has: box });
+    await row.waitFor(); // หน้ามี loading.tsx: รอสลับขึ้นแสดงก่อนวัด
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const bg = () => box.evaluate((e) => getComputedStyle(e).backgroundColor);
     await expect(async () => {
