@@ -281,8 +281,8 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 .tab { min-width: 0; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
 /* #chat-text-size: ป้ายแถบล่างบรรทัดเดียวเสมอ (ขนาดตัวอักษร 150% ของแอป = ตัดท้าย … ไม่ขึ้น 2 บรรทัดจนแถบสูงทับปุ่มลอย) */
 .tab-label { display: block; max-width: 100%; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
-/* #chat-simple: จอแคบแบ่งที่ตามความยาวชื่อ → "Dòng thời gian" ไม่ถูกตัดที่ 320–379 px */
-@media (max-width: 379px) { .tab { flex: 1 1 auto; } }
+/* #chat-simple: มือถือแบ่งที่ตามความยาวชื่อ → "Dòng thời gian" (ตัวหนา · ฟอนต์ Firefox กว้างกว่า) ไม่ถูกตัด · ปุ่มอื่นห้ามแคบกว่า 44px */
+@media (max-width: 599px) { .tab { flex: 1 1 auto; min-width: 44px; } }
 .composer textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rail-logo { display: none; }
 /* ช่องพิมพ์: หลายบรรทัด (Shift+Enter) · ความกว้างอ่านง่ายบนจอกว้าง */

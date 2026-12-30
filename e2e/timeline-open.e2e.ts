@@ -23,6 +23,7 @@ test("สวิตช์มาจาก wrangler.jsonc จริง · ปุ่
     await expect(p.locator(path.endsWith("home") ? "input.search" : '[data-testid="add-friend-btn"]').first()).toBeVisible();
     await expect(p.locator('main a[href$="/timeline"]')).toHaveCount(0);
   }
+  await expect(p.locator(".tabbar")).toHaveCount(1); // โครงระหว่างโหลดมีแถบของตัวเอง → รอหน้าจริงแทนที่
   await p.locator(".tabbar .tab-timeline").click();
   await expect(p.getByTestId("timeline")).toBeVisible();
   await expect(p.locator('.tabbar a[aria-current="page"]')).toHaveAttribute("href", /\/timeline$/);
