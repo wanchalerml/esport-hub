@@ -1,6 +1,6 @@
 // #photo-viewer ข้อ 2: window.__arenaBack ที่แอป Android เรียกตอนกดปุ่มย้อนกลับ
 import { beforeEach, describe, expect, it } from "vitest";
-import { announceIncomingCall, arenaBack, backSettled, markInCall, onIncomingCall, pushLayer, resetBackLayers, trackBack } from "../src/lib/back-layers";
+import { announceIncomingCall, arenaBack, backSettled, markInCall, onIncomingCall, pushLayer, resetBackLayers, setCallAway, trackBack } from "../src/lib/back-layers";
 
 describe("__arenaBack", () => {
   beforeEach(() => resetBackLayers());
@@ -19,6 +19,17 @@ describe("__arenaBack", () => {
     expect(arenaBack()).toBe("handled");
     expect(closed).toEqual(["photo", "sheet"]);
     expect(arenaBack()).toBe("");
+  });
+
+  it("#call-stay: อยู่ในสายแต่เปิดหน้าอื่น = ย้อนหน้าได้ · กลับห้องของสาย = background", () => {
+    const leave = markInCall();
+    let away = true;
+    setCallAway(() => away);
+    expect(arenaBack()).toBe("");
+    away = false;
+    expect(arenaBack()).toBe("background");
+    setCallAway(null);
+    leave();
   });
 
   it("อยู่ในสาย = background (ห้ามวางสาย) · แต่ถ้ามีรูปเปิดอยู่ ปิดรูปก่อน", () => {

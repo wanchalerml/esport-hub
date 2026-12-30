@@ -1,8 +1,8 @@
 "use client";
+import { chatGo } from "@/lib/chat-go";
 import { useState } from "react";
 import type { Dict } from "@/i18n/dict";
 import { api } from "@/lib/api";
-import { withBase } from "@/lib/base-path";
 
 /** สร้างเซิร์ฟเวอร์ / เข้าด้วยโค้ดเชิญ */
 export function HomeForms({ t, zone }: { t: Dict; zone: string }) {
@@ -26,7 +26,7 @@ export function HomeForms({ t, zone }: { t: Dict; zone: string }) {
                 method: "POST",
                 body: JSON.stringify({ name: f.get("name"), country_zone: zone, is_discoverable: f.get("disc") === "on" }),
               });
-              window.location.href = withBase(`/s/${r.id}`);
+              chatGo(`/s/${r.id}`);
             } catch (x) {
               msg(x);
             }
@@ -49,7 +49,7 @@ export function HomeForms({ t, zone }: { t: Dict; zone: string }) {
             const code = raw.split("/invite/").pop() ?? raw;
             try {
               const r = await api<{ id: string }>(`/chat/api/invites/${encodeURIComponent(code)}/join`, { method: "POST" });
-              window.location.href = withBase(`/s/${r.id}`);
+              chatGo(`/s/${r.id}`);
             } catch (x) {
               msg(x);
             }

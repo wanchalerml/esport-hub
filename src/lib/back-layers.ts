@@ -11,6 +11,11 @@ type Layer = { id: number; close: () => boolean };
 const layers: Layer[] = [];
 let seq = 0;
 let calls = 0;
+/** #call-stay: อยู่ในสายแต่เปิดหน้าอื่นอยู่ = ย้อนหน้าได้ตามปกติ (ห้องของสาย = แอปพับเหมือนเดิม) */
+let callAway: (() => boolean) | null = null;
+export function setCallAway(fn: (() => boolean) | null) {
+  callAway = fn;
+}
 
 /** ลงทะเบียนตัวปิด (คืน true ถ้าปิดอะไรไปจริง) · ตัวที่ลงทีหลัง = บนสุด · คืนฟังก์ชันถอน */
 export function pushLayer(close: () => boolean): () => void {
@@ -34,7 +39,7 @@ export function markInCall(): () => void {
 
 export function arenaBack(): BackResult {
   for (let i = layers.length - 1; i >= 0; i--) if (layers[i].close()) return "handled";
-  return calls > 0 ? "background" : "";
+  return calls > 0 && !callAway?.() ? "background" : "";
 }
 
 /**
@@ -71,5 +76,6 @@ export function backSettled(): Promise<void> {
 export function resetBackLayers() {
   layers.length = 0;
   calls = 0;
+  callAway = null;
   pendingBack = null;
 }

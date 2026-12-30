@@ -406,6 +406,23 @@ export default async function setup() {
   const psDm = await pair("ps", "Pin Nok", "Maximiliano Fernández"); // #msg-pin-star
   writeFileSync(`${STATE}/is-room.json`, JSON.stringify(await pair("is", "iPhone Nok", "iPhone Ton"))); // #ios-call-sound
   const rmDm = await pair("rm", "Media Nok", "Maximiliano Fernández"); // #room-media
+  // #call-stay: ชุดละเบราว์เซอร์ (โทรพร้อมกันได้) — 1 โทรหา 2 · 3 = เพื่อนที่โทรซ้อนเข้ามา + ห้องอื่นให้เดินไป 3 ห้อง
+  const stay: Record<string, { call: string; rooms: string[] }> = {};
+  for (const br of ["chromium", "webkit"]) {
+    const n = `sy${br[0]}`;
+    const [a, c, d] = [await signup(b, `e2e_${n}1`, "Stay Nok"), await signup(b, `e2e_${n}2`, "น้ำผึ้ง ฟ้าใส"), await signup(b, `e2e_${n}3`, "Stay Mint")];
+    const ids: string[] = [];
+    for (const x of [c, d]) {
+      await api(x, "/chat/api/friends/requests", { token: (await api(a, "/chat/api/friends", null, "GET")).link.token });
+      for (const r of (await api(a, "/chat/api/friends", null, "GET")).requests.incoming) await api(a, `/chat/api/friends/requests/${r.request_id}/accept`, {});
+      ids.push((await api(x, "/chat/api/me", null, "GET")).id);
+    }
+    const dm = async (id: string) => `dm:${(await api(a, "/chat/api/dms", { user_id: id })).id}`;
+    const group = async (name: string) => `dm:${(await api(a, "/chat/api/dms/group", { user_ids: ids, name })).id}`;
+    stay[br] = { call: await dm(ids[0]), rooms: [await dm(ids[1]), await group("Stay group A"), await group("Stay group B")] };
+    for (const [x, k] of [[a, 1], [c, 2], [d, 3]] as const) await x.context().storageState({ path: `${STATE}/${n}${k}.json` });
+  }
+  writeFileSync(`${STATE}/call-stay.json`, JSON.stringify(stay));
   // #contact-card: cc1 เป็นเพื่อนกับ cc2 และ cc3 (cc2 กับ cc3 ไม่รู้จักกัน) · ห้อง cc1–cc3 (ส่งการ์ด) และ cc1–cc2 (ส่งต่อการ์ด)
   const cc1 = await signup(b, "e2e_cc1", "CC Sharer");
   const cc2 = await signup(b, "e2e_cc2", "CC Friend");

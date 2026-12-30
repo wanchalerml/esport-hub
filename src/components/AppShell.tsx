@@ -6,6 +6,7 @@ import { InstallIcon } from "./Install";
 import { LangSwitch } from "./LangSwitch";
 import { Logo } from "./Logo";
 import { MainNav, type Tab } from "./MainNav";
+import { CallSlot } from "./CallSlot";
 import { BackLink } from "./BackLink";
 
 import { TopTabs, isTop } from "./TopTabs";
@@ -58,6 +59,7 @@ export async function AppShell({
       {reviewer && <div className="reviewer-banner" role="note" data-testid="reviewer-banner">{u.reviewerBanner}</div>}
       {/* โหมด Super Apps: แถบล่างเป็นของ shell → แชท · เพื่อน · ตั้งค่า ย้ายมาเป็นแท็บบน (เว็บปกติซ่อนไว้ ใช้แถบล่างเดิม) */}
       {!back && isTop(tab) && <TopTabs u={u} tab={tab} />}
+      <CallSlot />
       {split ? (
         <div className="split">
           <main className="app-main split-list">{children}</main>

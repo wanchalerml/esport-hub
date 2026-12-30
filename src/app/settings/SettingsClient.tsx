@@ -1,4 +1,5 @@
 "use client";
+import { chatReload } from "@/lib/chat-go";
 import { useState } from "react";
 import { wipeLocal } from "@/lib/local-store";
 import { nameOf } from "@/components/Avatar";
@@ -37,7 +38,7 @@ export function SettingsClient({ u, t, me, zones, blocks, reports, show }: Props
             });
             // ย้ายเข้าโซนไทยตอนอายุ < 20 → ต้องให้ผู้ปกครองยินยอม
             if (r.account_status !== "active") window.location.href = withBase("/consent");
-            else if (me.age_group === "unknown") window.location.reload(); // เพิ่งกรอกวันเกิด → แสดงสถานะตามอายุจริง
+            else if (me.age_group === "unknown") chatReload(); // เพิ่งกรอกวันเกิด → แสดงสถานะตามอายุจริง
             else setMsg(u.save + " ✓");
           } catch (x) {
             setMsg(`${u.error} (${x instanceof Error ? x.message : ""})`);
@@ -70,7 +71,7 @@ export function SettingsClient({ u, t, me, zones, blocks, reports, show }: Props
               className="btn-sm"
               onClick={async () => {
                 await api(`/chat/api/blocks/${b.blocked_id}`, { method: "DELETE" });
-                window.location.reload();
+                chatReload();
               }}
             >
               {u.unblock}

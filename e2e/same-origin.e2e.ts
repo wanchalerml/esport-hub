@@ -106,6 +106,8 @@ for (const [w, h] of VIEWS) {
     await page.goto(`${APP}/chat/c/${encodeURIComponent(data().dm)}`);
     await expect(page.locator(".composer textarea")).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`^${APP}/chat/c/`));
+    // จอ ≥1024: แถบซ้ายของ shell โหลดหลัง hydrate แล้วดันหน้าไปขวา 96px → รอให้มาก่อน ไม่งั้นปุ่มขยับหนีระหว่างกดลงกับปล่อย (กดไม่ติด)
+    await expect(page.locator("html")).toHaveClass(/has-arena-nav/, { timeout: 12_000 });
     await page.locator(".chat .app-top .back").first().click();
     await expect(page).toHaveURL(`${APP}/chat/home`);
     expect(stray, "คำขอไปรากของ shell").toEqual([]);

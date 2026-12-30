@@ -5,6 +5,7 @@
  * ไฟล์: AAC/MP4 32 kbps เมื่ออัดได้ (เล่นได้ทุกเครื่อง) · ไม่งั้น Opus (webm/ogg) 24 kbps · ส่งผ่านระบบไฟล์ (ตรวจ magic bytes + เพดานต่อวัน + 90 วัน)
  * เล่น: ฟองเสียง (เล่น/หยุด · คลื่นเสียงลากเลื่อน · เวลา · 1x/1.5x/2x · จุดยังไม่ฟัง) · เล่นทีละคลิป · ถอดเป็นข้อความเมื่อกดเท่านั้น
  */
+import { callBusy, subscribeLine } from "@/lib/call-line";
 import { useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { csrfToken } from "@/lib/api";
@@ -134,6 +135,11 @@ export function VoiceRecorder({ u, disabled, onClip, onError, onRecording, maxMs
   }
 
   async function begin(): Promise<boolean> {
+    // #call-stay: ไมค์เป็นของสายที่คุยอยู่ · อัดซ้อน = มือถือบางรุ่นตัดเสียงสาย
+    if (callBusy()) {
+      onError(u.callStay.noRec);
+      return false;
+    }
     let explained = false;
     try {
       explained = localStorage.getItem("mic-explained") === "1";
@@ -600,7 +606,7 @@ function Player({ u, src, blob, load, onReset, dur, wave, id, ext = "", onPlayed
   const [busy, setBusy] = useState(false);
   const [pos, setPos] = useState(0);
   const [speed, setSpeed] = useState(1);
-  const [err, setErr] = useState<PlayErr | null>(null);
+  const [err, setErr] = useState<PlayErr | "in_call" | null>(null);
   const playedRef = useRef(onPlayed);
   playedRef.current = onPlayed;
   const peaks = unb64u(wave);
@@ -692,8 +698,17 @@ function Player({ u, src, blob, load, onReset, dur, wave, id, ext = "", onPlayed
     },
     [],
   );
+  // สายเริ่มระหว่างฟัง = หยุดคลิป (เสียงคลิปไม่ปนเข้าสาย)
+  useEffect(
+    () =>
+      subscribeLine(() => {
+        if (callBusy() && clip.current && !clip.current.paused) clip.current.pause();
+      }),
+    [],
+  );
 
   const start = async () => {
+    if (callBusy()) return setErr("in_call");
     setErr(null);
     setBusy(true);
     const c = await ensure();
@@ -744,7 +759,7 @@ function Player({ u, src, blob, load, onReset, dur, wave, id, ext = "", onPlayed
     setPos(c.currentTime);
   };
   const frac = total ? Math.min(1, pos / total) : 0;
-  const msg = err && { load_expired: u.fileGone, load_offline: u.voiceErrOffline, load_http: u.voiceErrLoad, media_network: u.voiceErrOffline, media_format: u.voiceErrFormat, media_decode: u.voiceErrFormat, play_blocked: u.voiceErrBlocked, play_failed: u.voiceCannotPlay }[err];
+  const msg = err && { load_expired: u.fileGone, load_offline: u.voiceErrOffline, load_http: u.voiceErrLoad, media_network: u.voiceErrOffline, media_format: u.voiceErrFormat, media_decode: u.voiceErrFormat, play_blocked: u.voiceErrBlocked, play_failed: u.voiceCannotPlay, in_call: u.callStay.noPlay }[err];
 
   return (
     <div className="voice-player" data-id={id} data-error={err ?? undefined} onClick={(e) => e.stopPropagation()}>

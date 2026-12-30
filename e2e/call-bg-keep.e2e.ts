@@ -196,13 +196,18 @@ test("ในสาย กดย้อนกลับ 1 ครั้งและ 
   await callee.ctx.close();
 });
 
-test("ในสาย เปลี่ยนหน้าในแอป (ปุ่ม ← ของหัวห้อง) = วางสายทันที · อีกฝั่งจบ ≤ 3 วิ (ไม่รอ 30 วิ)", async () => {
+test("ในสาย เปลี่ยนหน้าในแอป (ปุ่ม ← ของหัวห้อง) = สายตามไป (#call-stay) · วางจากหน้านั้น = อีกฝั่งจบ ≤ 3 วิ", async () => {
   test.setTimeout(90_000);
   const { caller, callee } = await startCall();
-  const t = Date.now();
-  // ปุ่ม ← อยู่ใต้จอสาย → กดผ่าน DOM (เหมือนแตะ ← ตอนย่อจอสาย)
-  await callee.page.evaluate(() => (document.querySelector(".app-top a.back") as HTMLAnchorElement).click());
+  await callee.page.goBack({ waitUntil: "commit" }).catch(() => {}); // จอเต็ม = ย่อ
+  await expect(callee.page.getByTestId("call-mini")).toBeVisible();
+  await callee.page.locator(".app-top a.back").click();
   await expect.poll(() => callee.page.url()).not.toContain("/c/");
+  await callee.page.waitForTimeout(1500);
+  await expect(caller.page.locator(".call-overlay")).toBeVisible();
+  await expect(caller.page.getByTestId("call-peer-away")).toHaveCount(0);
+  const t = Date.now();
+  await callee.page.getByTestId("call-mini-end").click();
   await expect(caller.page.locator(".call-overlay")).toHaveCount(0, { timeout: 3000 });
   expect(Date.now() - t).toBeLessThan(3500);
   await caller.ctx.close();

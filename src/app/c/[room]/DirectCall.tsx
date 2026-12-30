@@ -13,7 +13,7 @@ import { CallMore } from "@/components/CallMore";
 import { CallScene } from "@/components/CallScene";
 import { callDur } from "@/lib/call-dur";
 import { useCallText } from "@/lib/call-text-size";
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { startRingback, startRinging, stopRinging } from "@/lib/ring";
 import { Avatar } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
@@ -52,6 +52,7 @@ import { errorCode, reportClientError } from "@/lib/client-errors";
 import { nativeCallState, onNativeHangup } from "@/lib/native-call";
 import { useCallBackGuard } from "@/lib/use-call-back-guard";
 import { announceIncomingCall, markInCall, pushLayer } from "@/lib/back-layers";
+import { takeWant, type CallHandle } from "@/lib/call-line";
 import { useLeaveAsk, useMiniVideo } from "@/lib/use-call-mini";
 import { takeIosCallNote, useWakeLock } from "@/lib/use-call-ios";
 
@@ -62,10 +63,6 @@ const qualityOff = () => !!(globalThis as { __callQualityOff?: boolean }).__call
 const STATS_EVERY_MS = 5 * 60_000;
 
 type Phase = "idle" | "outgoing" | "incoming" | "connecting" | "active";
-export interface DirectCallHandle {
-  start(video: boolean): void;
-}
-
 interface Props {
   u: UI;
   room: string;
@@ -84,6 +81,10 @@ interface Props {
   leaveRef?: { current: (() => unknown) | null };
   /** #call-ghost-resume: callId ที่หน้านี้ถืออยู่ (โทรออก/กำลังต่อ/คุยอยู่) · ไม่มี = null */
   holdRef?: { current: string | null };
+  /** #call-stay: หน้าที่เปิดอยู่ = ห้องของสายนี้ไหม · ไปห้องของสาย · place เปลี่ยน = แถบย้ายไปหน้าอื่นแล้ว (วัดที่ลอยใหม่) */
+  here: boolean;
+  toRoom: () => void;
+  place: number;
 }
 
 const SHOT_EXT = /\.(png|jpe?g|webp|gif|avif)$/i;
@@ -145,7 +146,7 @@ export async function readStats(pc: RTCPeerConnection): Promise<{ received: numb
 /** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
 export const RING_MS = 30_000;
 
-export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive, onBusy, leaveRef, holdRef }, ref) {
+export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive, onBusy, leaveRef, holdRef, here, toRoom, place }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
   useEffect(() => {
     onBusy?.(phase !== "idle");
@@ -170,6 +171,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const expand = () => {
     setBackNote(false);
     setMini(false);
+    if (!here) toRoom(); // #call-stay: แตะแถบจากหน้าอื่น = กลับห้องของสายแบบจอเต็ม
     setTimeout(() => miniBtn.current?.focus({ preventScroll: true }), 0);
   };
   const root = useRef<HTMLDivElement | null>(null);
@@ -178,14 +180,15 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   const minimizeRef = useRef(minimize);
   minimizeRef.current = minimize;
   // ปุ่มย้อนกลับของแอป Android (__arenaBack): จอโทรเต็ม = ย่อจอ ("handled") · ย่อแล้ว = "background" เหมือนเดิม
-  useEffect(() => (full ? pushLayer(() => (minimizeRef.current(), true)) : undefined), [full]);
-  useLeaveAsk(mini, u.callUi.leaveAsk);
+  // layout effect: แถบย่อขึ้นจอพร้อมกับถอนชั้นนี้ (effect ธรรมดามาช้ากว่า → กดย้อนกลับ 2 ครั้งติดกัน ครั้งที่สองหาย)
+  useLayoutEffect(() => (full ? pushLayer(() => (minimizeRef.current(), true)) : undefined), [full]);
+  useLeaveAsk(phase !== "idle", u.callUi.leaveAsk);
   useCallBackGuard(phase !== "idle", () => {
     if (full) return minimize(); // ย้อนกลับของเบราว์เซอร์ตอนจอเต็ม = ย่อจอ
     setBackNote(true);
     clearTimeout(backNoteTimer.current);
     backNoteTimer.current = setTimeout(() => setBackNote(false), 3000);
-  });
+  }, { here, full });
   useEffect(() => () => clearTimeout(backNoteTimer.current), []);
   // ออกจากหน้าโดยตั้งใจระหว่างโทรออก/คุยอยู่ = วางสายทันที (อีกฝั่งไม่ต้องรอ 30 วิ · ช่วงรอไว้ใช้กับหลุดจริงเท่านั้น)
   // สายเข้ายังไม่รับ = ไม่ปฏิเสธ (ปิดแอปตอนเรียก = ยังเรียกต่อ ตามกติกาเดิม)
@@ -711,8 +714,9 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
         announceIncomingCall(); // #photo-viewer-fix1: ปิดรูป/ตัวดูที่ทับอยู่ ให้เห็นปุ่มรับ/ปฏิเสธ
         // กดรับจากจอสายเข้าหน้าอื่นมาแล้ว (?answer=) = รับเลย ไม่ต้องกดซ้ำ
         const want = new URLSearchParams(location.search).get("answer");
-        if (want && want === m.callId) {
-          history.replaceState(null, "", location.pathname);
+        const inApp = takeWant(m.callId); // #call-stay: รับสายที่สองตอนเปิดห้องนี้อยู่แล้ว
+        if (inApp || (want && want === m.callId)) {
+          if (want) history.replaceState(null, "", location.pathname);
           setTimeout(() => void acceptRef.current?.(), 0);
         } else startRinging(u.incomingCallFrom.replace("{name}", peerName));
         return;
@@ -770,6 +774,12 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
   });
 
   useImperativeHandle(ref, () => ({
+    expand,
+    end: () => {
+      if (!callId.current) return;
+      sendWs({ t: "call", action: phase === "incoming" ? "decline" : "hangup", callId: callId.current });
+      void cleanup();
+    },
     start: (withVideo: boolean) => {
       if (callId.current) return expand(); // #call-minimize: กดปุ่มโทรบนหัวห้องตอนย่ออยู่ = กลับจอเต็ม
       void (async () => {
@@ -1003,7 +1013,7 @@ export const DirectCall = forwardRef<DirectCallHandle, Props>(function DirectCal
 
   const showRemote = (video || remoteVideoOn) && phase === "active" && !remoteCamOff && !remoteMuted;
   const seeRemote = showRemote && remoteFrame;
-  const float = useMiniVideo(root, mini && showRemote, expand);
+  const float = useMiniVideo(root, mini && showRemote, expand, place);
   // เวลาคุยนับจากจุดเดียว จอเต็มกับแถบจึงตรงกัน
   const liveAt = useMemo(() => (phase === "active" ? Date.now() : 0), [phase]);
 
