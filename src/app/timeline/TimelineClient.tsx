@@ -4,10 +4,9 @@ import { Avatar, nameOf } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
-import { TimelineArt } from "@/components/TimelineEntry";
+import { TimelineArt } from "@/components/TimelineArt";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
-import { PartyCard } from "./PartyCard";
 import { relTime } from "@/lib/rel-time";
 import type { PostItem, PostPage } from "@/server/services/posts";
 
@@ -111,8 +110,8 @@ function Post({ u, locale, p, onGone }: { u: UI; locale: string; p: PostItem; on
           {err && <p className="err" role="alert">{t.failed}</p>}
         </div>
       )}
-      {p.party && <PartyCard u={u} locale={locale} id={p.id} mine={p.mine} first={p.party} />}
-      {p.body && <p className={isShort(p.body) && !p.party ? "tl-body big" : "tl-body"} dir="auto">{p.body}</p>}
+      {/* โพสต์เก่าที่ไม่มีข้อความ (#chat-simple): เจ้าของเห็นคนเดียว เพื่อให้ลบได้ */}
+      {p.body ? <p className={isShort(p.body) ? "tl-body big" : "tl-body"} dir="auto">{p.body}</p> : <p className="help">{t.noText}</p>}
     </article>
   );
 }

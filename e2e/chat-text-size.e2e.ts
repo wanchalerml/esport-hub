@@ -184,7 +184,7 @@ test("ขนาดที่ 100%: รายการ ชื่อ 17 · รอ�
 
 test("หน้าอื่น 360px 150%: ไม่ล้นแนวนอน · ข้อความ ≥ 13px ที่ 100%", async () => {
   test.skip(LABEL === "before", "ภาพก่อนแก้เท่านั้น");
-  for (const path of ["/friends", "/friends/add", "/settings", "/settings/privacy", "/settings/notifications", "/servers", "/discover", "/games", "/new", "/help"]) {
+  for (const path of ["/friends", "/friends/add", "/settings", "/settings/privacy", "/settings/notifications", "/timeline", "/new", "/help"]) {
     for (const z of [100, 150]) {
       const s = await open("tz1", path, z);
       await s.page.waitForLoadState("networkidle");

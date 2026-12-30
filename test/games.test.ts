@@ -69,11 +69,13 @@ describe("cron ข้อมูลภายนอก", () => {
     expect(rank.map((r) => r.gameId)).toContain("g-valorant");
   });
 
-  it("มี key → ทั้งรอบ cron เรียกภายนอก ≤ 40 ครั้ง (เพดาน Free 50) · Twitch/IGDB/Steam บันทึกลง D1", async () => {
+  it("#chat-simple: มี key ครบ รอบ cron ก็ไม่ดึงข้อมูลเกม · ตัวดึงเดิมยังอยู่ในงบ ≤ 33", async () => {
     const counts = { total: 0 };
+    const hosts: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       counts.total++;
-      const u = String(input);
+      const u = String(input instanceof Request ? input.url : input);
+      hosts.push(new URL(u).host);
       if (u.startsWith("https://id.twitch.tv/")) return Response.json({ access_token: "tok", expires_in: 5000000 });
       if (u.startsWith("https://api.twitch.tv/helix/games/top")) {
         return Response.json({
@@ -87,10 +89,13 @@ describe("cron ข้อมูลภายนอก", () => {
     const keyed: Env = { ...env, TWITCH_CLIENT_ID: "cid", TWITCH_CLIENT_SECRET: "sec", CF_ANALYTICS_TOKEN: "t", CF_ACCOUNT_ID: "a" };
     // ใส่เกม Steam เพิ่มให้เกินงบ เพื่อดูว่าหยุดที่งบจริง
     await env.DB.batch(Array.from({ length: 60 }, (_, i) => env.DB.prepare("INSERT OR IGNORE INTO games (id, slug, name, name_key, steam_appid, created_at) VALUES (?, ?, ?, ?, ?, 0)").bind(`s-${i}`, `steamgame${i}`, `Steam Game ${i}`, `steamgame${i}`, 9000 + i)));
-    const res = await runScheduled(keyed);
-    expect(counts.total).toBeLessThanOrEqual(40);
-    expect(res.games.fetches).toBeLessThanOrEqual(33);
-    expect(res.games.twitch).toBe("updated");
+    await runScheduled(keyed);
+    expect(hosts.filter((h) => /twitch|igdb|steam/.test(h))).toEqual([]);
+    expect(counts.total).toBeLessThanOrEqual(14);
+    counts.total = 0;
+    const res = await runGamesIngest(keyed, { budget: 33 });
+    expect(counts.total).toBeLessThanOrEqual(33);
+    expect(res.twitch).toBe("updated");
     const v = await env.DB.prepare("SELECT g.twitch_id, g.cover_url, e.twitch_rank FROM games g JOIN game_external e ON e.game_id = g.id WHERE g.id = 'g-valorant'").first<{ twitch_id: string; cover_url: string; twitch_rank: number }>();
     expect(v).toMatchObject({ twitch_id: "1000", twitch_rank: 1 });
     expect(v!.cover_url).toContain("images.igdb.com");

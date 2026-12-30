@@ -3,7 +3,6 @@ import type { Env } from "./env";
 import { cleanupExpired } from "./auth/oauth";
 import { purgeExpiredConsents } from "./services/consent";
 import { checkMediaAlerts, refreshCloudflareMedia } from "./calls/meter";
-import { runGamesIngest, type IngestReport } from "./games/ingest";
 import { cleanupLfg } from "./services/lfg";
 import { cleanupPosts } from "./services/posts";
 import { cleanupTraffic } from "./safety/traffic";
@@ -17,17 +16,15 @@ import { cleanupAlerts } from "./services/client-error-alert";
 import { checkSttAlerts, cleanupSttAlerts } from "./services/stt-alert";
 import { cleanupReportImages } from "./services/report-problem";
 import { cleanupTestCallResults } from "./services/test-call-results";
-import { CALL_HEALTH_BUDGET, cleanupCallMbStats, runCallHealth } from "./services/call-health";
+import { cleanupCallMbStats, runCallHealth } from "./services/call-health";
 import { autoCloseReports, cleanupFollowupImages } from "./services/report-reply";
 
 /**
  * cron รายชั่วโมง (wrangler triggers.crons — ตัวเดียว ไม่เพิ่ม trigger)
- * งบ subrequest ภายนอกต่อรอบ (Workers Free ≤ 50): มิเตอร์ Cloudflare 1 + อีเมลเตือนแอดมิน ≤ 6 + ข้อมูลเกม ≤ 33 = ≤ 40
- * (#call-health ใช้ ≤ 7 ในรอบที่ทำงาน → หักจากข้อมูลเกม ยอดรวมไม่เปลี่ยน)
+ * งบ subrequest ภายนอกต่อรอบ (Workers Free ≤ 50): มิเตอร์ Cloudflare 1 + อีเมลเตือนแอดมิน ≤ 6 + #call-health ≤ 7 = ≤ 14
+ * #chat-simple: ไม่ดึงข้อมูลเกมจากภายนอกแล้ว (runGamesIngest ไม่มีใครเรียก)
  */
-export const GAMES_FETCH_BUDGET = 33;
-
-export async function runScheduled(env: Env): Promise<{ purged: number; games: IngestReport }> {
+export async function runScheduled(env: Env): Promise<{ purged: number }> {
   const ctx = makeCtx(env, null);
   const purged = await purgeExpiredConsents(ctx);
   await cleanupExpired(ctx);
@@ -52,10 +49,8 @@ export async function runScheduled(env: Env): Promise<{ purged: number; games: I
   // มิเตอร์ข้อมูลโทร: ดึงยอดจริงจาก Cloudflare (ถ้ามี token) แล้วตรวจเพดาน 80%/100%
   await refreshCloudflareMedia(env);
   await checkMediaAlerts(ctx);
-  // #call-health: ตรวจผลทดสอบสายเข้ารายวัน/รายสัปดาห์ (หลัง 08:00 เวลาไทย · ≤ CALL_HEALTH_BUDGET) → หักจากงบข้อมูลเกม รวมยังไม่เกิน 40
-  const health = await runCallHealth(ctx).catch((e) => (console.warn(`call-health: ${e instanceof Error ? e.message : e}`), { used: CALL_HEALTH_BUDGET }));
-  // ข้อมูลเกมภายนอก (Twitch/IGDB/Steam) — ไม่มี key ก็ทำงานต่อได้
-  const games = await runGamesIngest(env, { budget: GAMES_FETCH_BUDGET - Math.min(CALL_HEALTH_BUDGET, health.used) });
-  console.log(`scheduled: purged ${purged} · games fetches ${games.fetches} twitch=${games.twitch} igdb=${games.igdb} steam=${games.steam}`);
-  return { purged, games };
+  // #call-health: ตรวจผลทดสอบสายเข้ารายวัน/รายสัปดาห์ (หลัง 08:00 เวลาไทย · ≤ CALL_HEALTH_BUDGET)
+  await runCallHealth(ctx).catch((e) => console.warn(`call-health: ${e instanceof Error ? e.message : e}`));
+  console.log(`scheduled: purged ${purged}`);
+  return { purged };
 }

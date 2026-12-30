@@ -4,7 +4,7 @@
  */
 export const SHARE_SITES: Record<string, string> = {
   "https://rrevx.com": "RRevX",
-  "https://app.aaiixz.com": "AaiixZ Super Apps",
+  "https://app.aaiixz.com": "AaiixZ",
 };
 const MAX_URL = 2048;
 const URL_IN_TEXT = /https:\/\/[^\s<>"']+/;

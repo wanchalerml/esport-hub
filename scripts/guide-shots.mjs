@@ -129,19 +129,16 @@ open(sys.argv[2],"wb").write(b.getvalue())
   const token = (await api(nok.p, "/api/friends", null, "GET")).link.token;
   for (const x of [ton, mint]) await api(x.p, "/api/friends/requests", { token });
   for (const r of (await api(nok.p, "/api/friends", null, "GET")).requests.incoming) await api(nok.p, `/api/friends/requests/${r.request_id}/accept`, {});
-  await api(pim.p, "/api/friends/requests", { token }); // ค้างไว้ = คำขอเข้า
+  // ลิงก์ = เป็นเพื่อนทันที → คำขอค้างต้องส่งด้วย user_id
+  await api(pim.p, "/api/friends/requests", { user_id: (await api(nok.p, "/api/me", null, "GET")).id }); // ค้างไว้ = คำขอเข้า
   const tonId = (await api(ton.p, "/api/me", null, "GET")).id;
   const mintId = (await api(mint.p, "/api/me", null, "GET")).id;
   const dmTon = `dm:${(await api(nok.p, "/api/dms", { user_id: tonId })).id}`;
-  await say(ton.p, dmTon, "GG! 🎮");
-  await say(nok.p, dmTon, "Ranked 8 PM?");
+  await say(ton.p, dmTon, "Hi! 👋");
+  await say(nok.p, dmTon, "Dinner at 8 PM?");
   await say(ton.p, dmTon, "OK 👍");
-  const grp = await api(nok.p, "/api/dms/group", { user_ids: [tonId, mintId], name: "Squad" });
-  await say(mint.p, `dm:${grp.id}`, "Hi Squad!");
-  const srv = await api(nok.p, "/api/servers", { name: "AaiixZ Fans", country_zone: "th", is_discoverable: true });
-  const ch = (await api(nok.p, `/api/servers/${srv.id}/channels`, null, "GET"))[0];
-  const chRoom = ch?.id ? `channel:${ch.id}` : null;
-  if (chRoom) await say(nok.p, chRoom, "Welcome!");
+  const grp = await api(nok.p, "/api/dms/group", { user_ids: [tonId, mintId], name: "Weekend" });
+  await say(mint.p, `dm:${grp.id}`, "Hi all!");
   const logged = await b.newContext({ viewport: VIEW });
   const anon = await logged.newPage();
   const ios = await b.newContext({ viewport: VIEW, userAgent: devices["iPhone 13"].userAgent });
@@ -192,24 +189,14 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await p.goto(`${BASE}/new`);
     await shot(p, L, "group-1", 'a[href$="/new/group"]');
     await p.goto(`${BASE}/new/group`);
-    await p.fill('input[maxlength="60"]', "Squad");
+    await p.fill('input[maxlength="60"]', "Weekend");
     for (const box of (await p.locator("input[type=checkbox]").all()).slice(0, 2)) await box.check();
     await shot(p, L, "group-2", "form button.btn-primary");
-    // เซิร์ฟเวอร์
-    await p.goto(`${BASE}/servers`);
-    await shot(p, L, "server-1", "[data-guide=create-server]");
-    await p.goto(`${BASE}/s/${srv.id}`);
-    await shot(p, L, "server-2", "[data-guide=invite]");
     // โทร
     await p.goto(`${BASE}/c/${encodeURIComponent(dmTon)}`);
     await shot(p, L, "calls-1", ".chat header button:has(svg[data-icon^=phone])");
-    if (chRoom) await p.goto(`${BASE}/c/${encodeURIComponent(chRoom)}`);
-    await shot(p, L, "calls-2", '.chat header button:has(svg[data-icon=volume-2])');
-    // เกม
-    await p.goto(`${BASE}/games`);
-    await shot(p, L, "games-1", 'nav.tabbar a[href$="/games"]');
-    await p.goto(`${BASE}/g/valorant`);
-    await shot(p, L, "games-2", "[data-guide=lfg]");
+    await p.goto(`${BASE}/c/${encodeURIComponent(`dm:${grp.id}`)}`);
+    await shot(p, L, "calls-2", ".chat header button:has(svg[data-icon^=phone])");
     // ภาษา/โซน
     await p.goto(`${BASE}/settings/language`);
     await shot(p, L, "language-1", ".lang-wide select");

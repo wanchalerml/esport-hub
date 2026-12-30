@@ -55,16 +55,16 @@ describe("ลิงก์อีเมล", () => {
 });
 
 describe("session / CSRF", () => {
-  it("mutation ไม่มี x-csrf-token → 403 · Origin อื่น → 403 · ถูกต้อง → 201", async () => {
+  it("mutation ไม่มี x-csrf-token → 403 · Origin อื่น → 403 · ถูกต้อง → ผ่านด่าน", async () => {
     const u = await mkUser();
     const s = await createSession(ctxOf(u), u);
     const post = (headers: Record<string, string>) =>
-      SELF.fetch(`${ORIGIN}/api/servers`, { method: "POST", headers, body: JSON.stringify({ name: "CSRF test", country_zone: "th" }) });
+      SELF.fetch(`${ORIGIN}/api/friends/link/rotate`, { method: "POST", headers, body: "{}" });
     const cookie = `__Host-eh_sid=${s.token}`;
     expect(await (await post({ Cookie: cookie, Origin: ORIGIN })).json()).toEqual({ error: "csrf_token" });
     expect(await (await post({ Cookie: cookie, Origin: "https://evil.test", "x-csrf-token": s.csrf })).json()).toEqual({ error: "csrf_origin" });
     expect(await (await post({ Cookie: cookie, "x-csrf-token": s.csrf })).json()).toEqual({ error: "csrf_origin" });
-    expect((await post({ Cookie: cookie, Origin: ORIGIN, "x-csrf-token": s.csrf })).status).toBe(201);
+    expect((await post({ Cookie: cookie, Origin: ORIGIN, "x-csrf-token": s.csrf })).status).toBe(200);
   });
 
   it("logout ลบ session · session หมดอายุใช้ไม่ได้ · token ปลอมใช้ไม่ได้", async () => {

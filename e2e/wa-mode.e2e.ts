@@ -16,14 +16,13 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
     await page.goto("/home?app=superapp");
     await expect(page.locator("html")).toHaveClass(/wa-mode/);
     expect(await page.evaluate(bg)).toBe("rgb(244, 246, 250)"); // ชุดสีเดียวกับแอป (#F4F6FA)
-    // DM + กลุ่ม เท่านั้น · มีค้นหา + ปุ่มแชทใหม่ · ไม่มีแท็บเซิร์ฟเวอร์/เกม · ไม่มีลิงก์ Premium
+    // DM + กลุ่ม เท่านั้น · มีค้นหา + ปุ่มแชทใหม่ · ไม่มีแท็บเซิร์ฟเวอร์/เกม (#chat-simple) · ไม่มีลิงก์ Premium
     await expect(page.locator('.chatrow[data-kind="dm"]').first()).toBeVisible();
     await expect(page.locator('.chatrow[data-kind="group"]').first()).toBeVisible();
     await expect(page.locator('.chatrow[data-kind="channel"]').first()).toBeHidden();
     await expect(page.locator("input.search")).toBeVisible();
     await expect(page.locator("a.fab")).toBeVisible();
-    await expect(page.locator(".tab-servers")).toBeHidden();
-    await expect(page.locator(".tab-games")).toBeHidden();
+    await expect(page.locator(".tab-servers, .tab-games")).toHaveCount(0);
     expect(await page.locator('a[href*="premium" i]').count()).toBe(0);
     expect(await page.evaluate(() => { const s = getComputedStyle(document.querySelector("a.fab")!); return `${s.backgroundColor} ${s.backgroundImage}`; })).toMatch(/linear-gradient.*34, 211, 238/); // ปุ่มสำคัญ = ไล่สีฟ้า→เขียว (แบบ ข)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -45,8 +44,7 @@ test("ไม่มี ?app=superapp = เว็บเดิม (Discord): ห้
   await page.goto("/home");
   await expect(page.locator("html")).not.toHaveClass(/wa-mode/);
   await expect(page.locator('.chatrow[data-kind="channel"]').first()).toBeVisible();
-  await expect(page.locator(".tab-servers")).toBeVisible();
-  await expect(page.locator(".tab-games")).toBeVisible();
+  await expect(page.locator(".tabbar .tab")).toHaveCount(4);
   expect(await page.evaluate(bg)).toBe("rgb(244, 246, 250)");
   // แท็บใหม่ (ไม่มี sessionStorage) ไม่ติดโหมดจากแท็บอื่น
   const p2 = await ctx.newPage();

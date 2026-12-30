@@ -1,4 +1,7 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { UI } from "@/i18n/ui";
+import { timelineOn } from "@/server/services/posts";
+import type { Env } from "@/server/env";
 import { Icon, type IconName } from "./Icon";
 import { L } from "./L";
 import { Logo } from "./Logo";
@@ -7,20 +10,22 @@ import { BadgeSync } from "./BadgeSync";
 import { ChatsCount } from "./ChatsCount";
 import { TabLink } from "./TabLink";
 
-export type Tab = "chats" | "friends" | "servers" | "games" | "settings" | null;
+export type Tab = "chats" | "friends" | "timeline" | "settings" | null;
 
-/**
- * เมนูหลัก (#esport-responsive): มือถือ/แท็บเล็ต = แถบล่าง · คอม ≥1024 = แถบซ้าย (CSS ล้วน ไม่มี JS)
- * 5 ปุ่มแบบ WhatsApp (#esport-friends) · Discover อยู่ในหน้าเซิร์ฟเวอร์ · แอดมินอยู่ในตั้งค่า
- */
-export function MainNav({ u, tab }: { u: UI; tab: Tab }) {
-  const tabs: { key: Exclude<Tab, null>; href: string; label: string; icon: IconName }[] = [
+/** 4 ปุ่มของเมนูหลัก (#chat-simple) · ปิดไทม์ไลน์ฉุกเฉิน (TIMELINE_ENABLED) = ปุ่มหายไปด้วย ไม่พาไปหน้า 404 */
+export async function navTabs(u: UI): Promise<{ key: Exclude<Tab, null>; href: string; label: string; icon: IconName }[]> {
+  const env = (await getCloudflareContext({ async: true })).env as unknown as Env;
+  return [
     { key: "chats", href: "/home", label: u.navChats, icon: "message-circle" },
     { key: "friends", href: "/friends", label: u.navFriends, icon: "users" },
-    { key: "servers", href: "/servers", label: u.navServers, icon: "house" },
-    { key: "games", href: "/games", label: u.navGames, icon: "gamepad-2" },
+    ...(timelineOn({ env }) ? [{ key: "timeline", href: "/timeline", label: u.timeline.title, icon: "newspaper" } as const] : []),
     { key: "settings", href: "/settings", label: u.navSettings, icon: "settings" },
   ];
+}
+
+/** เมนูหลัก (#esport-responsive): มือถือ/แท็บเล็ต = แถบล่าง · คอม ≥1024 = แถบซ้าย (CSS ล้วน ไม่มี JS) · แอดมินอยู่ในตั้งค่า */
+export async function MainNav({ u, tab }: { u: UI; tab: Tab }) {
+  const tabs = await navTabs(u);
   return (
     <>
     <IncomingCall u={u} />

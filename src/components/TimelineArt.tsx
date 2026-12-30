@@ -1,7 +1,3 @@
-import type { UI } from "@/i18n/ui";
-import { Icon } from "./Icon";
-import { L } from "./L";
-
 /** ภาพประกอบไทม์ไลน์ (#timeline-open): ใบโพสต์ยิ้ม + ลูกโป่งคำพูด · วาดเอง ใช้สีแบรนด์เดิม */
 export function TimelineArt({ size = 56 }: { size?: number }) {
   return (
@@ -15,19 +11,5 @@ export function TimelineArt({ size = 56 }: { size?: number }) {
       <path d="M41 4h11a8 8 0 0 1 8 8v4a8 8 0 0 1-8 8h-3l-6 5v-5.300a8 8 0 0 1-8-7.700v-4a8 8 0 0 1 6-8Z" fill="#FFC629" stroke="#FFFFFF" strokeWidth="2.500" />
       <path d="M47.500 9.500v9M43 14h9" stroke="#14213D" strokeWidth="3" />
     </svg>
-  );
-}
-
-/** ทางเข้าไทม์ไลน์: card = บนสุดของหน้าเพื่อน · strip = แถบเตี้ยในรายการแชท (ไม่ดันแชทที่ปักหมุดตกจอ) */
-export function TimelineEntry({ u, kind }: { u: UI; kind: "card" | "strip" }) {
-  return (
-    <L href="/timeline" className={`tl-entry tl-entry-${kind}`} data-testid={kind === "card" ? "timeline-link" : "timeline-strip"}>
-      <TimelineArt size={kind === "card" ? 60 : 38} />
-      <span className="grow">
-        <strong>{u.timeline.title}</strong>
-        <span>{u.timeline.entry}</span>
-      </span>
-      <Icon name="chevron-right" size={22} />
-    </L>
   );
 }

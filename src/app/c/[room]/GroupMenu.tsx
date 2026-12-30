@@ -126,7 +126,7 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin, onSearch, onMe
                   ))}
                 {members.members.length + picked.length > 10 && (
                   <p className="err" style={{ margin: 0 }}>
-                    {u.groupTooBig} · <L href="/servers">{u.createServerInstead}</L>
+                    {u.groupTooBig}
                   </p>
                 )}
               </>

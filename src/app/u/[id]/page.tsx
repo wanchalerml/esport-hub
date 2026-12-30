@@ -4,13 +4,10 @@ import { Avatar, nameOf } from "@/components/Avatar";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { relationTo } from "@/server/services/directory";
-import { publicGames } from "@/server/services/games";
-import { L } from "@/components/L";
 import { relationWith } from "@/server/services/friends";
 import { mayShareContact } from "@/server/services/contacts";
 import { profileView } from "@/server/services/profile-settings";
 import { ProfileActions } from "./ProfileActions";
-import { Icon } from "@/components/Icon";
 import { roomPath, safeFromRoom } from "@/lib/room-from";
 
 export const dynamic = "force-dynamic";
@@ -28,9 +25,8 @@ export default async function UserPage({ params, searchParams }: { params: Promi
   const { ctx, me } = await requirePage(`/u/${id}`);
   const p = await profileView(ctx, id, { asStranger: asStranger && id === me.id }).catch(() => null);
   if (!p) notFound();
-  const [rel, games, friend, shareable] = await Promise.all([
+  const [rel, friend, shareable] = await Promise.all([
     relationTo(ctx, id),
-    p.show_playing ? publicGames(ctx, id) : Promise.resolve({ playing: null, favorites: [] }),
     id === me.id ? null : relationWith(ctx, id).catch(() => null),
     mayShareContact(ctx, me.id, id).catch(() => false), // #contact-card: ปุ่ม "แชร์คอนแทค" (ไม่บอกเหตุผลถ้าแชร์ไม่ได้)
   ]);
@@ -51,21 +47,6 @@ export default async function UserPage({ params, searchParams }: { params: Promi
         )}
         {p.bio && <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{p.bio}</p>}
         {!p.full && <p className="help" style={{ margin: 0 }}>{u.profileLimited}</p>}
-        {games.playing && (
-          <p style={{ margin: 0 }}>
-            <Icon name="gamepad-2" size={18} className="icon-inline" /> {u.playingNow}: <L href={`/g/${games.playing.slug}`}>{games.playing.name}</L>
-          </p>
-        )}
-        {games.favorites.length > 0 && <p className="help" style={{ margin: 0 }}>{games.favorites.map((g) => g.name).join(" · ")}</p>}
-        {p.handles.length > 0 && (
-          <ul className="handles">
-            {p.handles.map((h) => (
-              <li key={h.game_id}>
-                <span className="help">{h.name}</span> <strong>{h.handle}</strong>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
       {id !== me.id && <ProfileActions u={u} userId={id} iBlocked={rel.iBlocked} friend={friend?.relation ?? null} requestId={friend?.requestId ?? null} contactShareable={shareable} />}
     </AppShell>

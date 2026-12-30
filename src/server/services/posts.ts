@@ -1,17 +1,16 @@
 /**
  * ไทม์ไลน์เพื่อน (#timeline T1 · issue #213): โพสต์ข้อความล้วน · อยู่ D1 ทั้งหมด ไม่ปลุก DO
  * - ใครเห็น = visiblePosts() ใน authz.ts ที่เดียว · ปิดด้วย TIMELINE_ENABLED (ไม่ใช่ "1" = ทุกทางตอบ 404)
- * - ฟีด: เพื่อน + ตัวเอง ย้อนหลัง 30 วัน เรียงเวลาอย่างเดียว · หาผู้สมัครทีละช่วงเวลา (ใหม่ก่อน) จาก index → พอครบหน้าก็หยุด ไม่อ่านทั้ง 30 วัน
+ * - ฟีด: เพื่อน + ตัวเอง ย้อนหลัง 30 วัน เรียงเวลาอย่างเดียว · โพสต์ชวนเข้าตี้เก่าที่ไม่มีข้อความไม่ขึ้นฟีด (เจ้าของเห็นใน "โพสต์ของฉัน" เพื่อลบ) · หาผู้สมัครทีละช่วงเวลา (ใหม่ก่อน) จาก index → พอครบหน้าก็หยุด ไม่อ่านทั้ง 30 วัน
  * - คนอื่นไม่รู้ว่าโพสต์จำกัดผู้ชม (audience ส่งให้เจ้าของเท่านั้น)
  */
 import { requireActive, requireAppAdmin, visiblePosts } from "../authz";
 import type { Ctx } from "../ctx";
 import { all, first, run } from "../db";
-import { forbidden, invalid, notFound } from "../errors";
+import { AppError, forbidden, invalid, notFound } from "../errors";
 import { blockedHost, loadSafetyLists, maskProfanity } from "../safety/filter";
 import { assertDailyLimit } from "../safety/limits";
 import { avatarSql } from "./avatar-url";
-import { insertParty, parseParty, PARTY_COLS, partyOf, type Party, type PartyRow } from "./party";
 
 export const POST_MAX = 2000;
 export const POST_PAGE = 20;
@@ -34,8 +33,6 @@ export interface PostItem {
   mine: boolean;
   /** เฉพาะเจ้าของ */
   audience?: Audience;
-  /** #party-post: โพสต์ชวนเข้าตี้ */
-  party?: Party;
 }
 export interface PostPage {
   posts: PostItem[];
@@ -53,6 +50,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** id มาจากเครื่องผู้ใช้ → กดซ้ำ/เน็ตหลุดแล้วส่งใหม่ = โพสต์เดียว */
 export async function createPost(ctx: Ctx, input: { id?: unknown; body?: unknown; audience?: unknown; people?: unknown; party?: unknown }): Promise<{ id: string }> {
   const uid = await enter(ctx);
+  // #chat-simple: เลิกโพสต์ชวนเข้าตี้ (แอปรุ่นเก่าที่ยังเปิดค้าง)
+  if (input.party) throw new AppError("feature_closed", 410);
   const id = String(input.id ?? "");
   if (!UUID.test(id)) throw invalid("invalid_id");
   const old = await first<{ author_id: string }>(ctx.db, "SELECT author_id FROM posts WHERE id = ?", id);
@@ -61,9 +60,9 @@ export async function createPost(ctx: Ctx, input: { id?: unknown; body?: unknown
     return { id };
   }
   const audience = input.audience as Audience;
-  if (!AUDIENCES.includes(audience) || (input.party && audience === "me")) throw invalid("invalid_audience");
+  if (!AUDIENCES.includes(audience)) throw invalid("invalid_audience");
   const raw = String(input.body ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ").replace(/\n{3,}/g, "\n\n").trim();
-  if (!raw && !input.party) throw invalid("empty_message");
+  if (!raw) throw invalid("empty_message");
   if (raw.length > POST_MAX) throw invalid("content_too_long");
   let people: string[] = [];
   if (audience === "only" || audience === "except") {
@@ -77,7 +76,6 @@ export async function createPost(ctx: Ctx, input: { id?: unknown; body?: unknown
     );
     if (ok?.n !== people.length) throw invalid("invalid_people");
   }
-  const party = input.party ? await parseParty(ctx, uid, input.party) : null;
   const lists = await loadSafetyLists(ctx.db);
   if (blockedHost(raw, lists.domains)) throw invalid("blocked_link");
   const body = maskProfanity(raw, lists.words).text.slice(0, POST_MAX);
@@ -87,7 +85,6 @@ export async function createPost(ctx: Ctx, input: { id?: unknown; body?: unknown
     ctx.db
       .prepare("INSERT OR IGNORE INTO post_people (post_id, user_id) SELECT p.id, j.value FROM posts p, json_each(?3) j WHERE p.id = ?1 AND p.author_id = ?2")
       .bind(id, uid, JSON.stringify(people)),
-    ...(party ? [insertParty(ctx, id, uid, party)] : []),
   ]);
   return { id };
 }
@@ -125,7 +122,7 @@ export async function listPosts(ctx: Ctx, opts: { before?: string | null; mine?:
         ctx.db,
         `WITH f (id) AS (SELECT ?1 UNION ALL SELECT user_b FROM friendships WHERE user_a = ?1 UNION ALL SELECT user_a FROM friendships WHERE user_b = ?1)
          SELECT p.id, p.created_at FROM f CROSS JOIN posts p INDEXED BY posts_feed ON p.author_id = f.id
-         WHERE p.deleted_at IS NULL AND p.created_at > ?2 AND p.created_at <= ?3 AND (p.created_at < ?3 OR p.id < ?4) AND (p.audience <> 'me' OR p.author_id = ?1)
+         WHERE p.deleted_at IS NULL AND p.created_at > ?2 AND p.created_at <= ?3 AND (p.created_at < ?3 OR p.id < ?4) AND (p.audience <> 'me' OR p.author_id = ?1) AND p.body <> ''
          ORDER BY p.created_at DESC, p.id DESC LIMIT ?5`,
         uid, floor, cur.at, cur.id, POST_PAGE + 1,
       );
@@ -141,11 +138,11 @@ export async function listPosts(ctx: Ctx, opts: { before?: string | null; mine?:
   }
   if (!opts.mine && cur.at <= now - WINDOWS.at(-1)! * DAY) more = false;
   const rows = got.length
-    ? await all<{ id: string; author_id: string; body: string; audience: Audience; created_at: number; username: string | null; display_name: string | null; avatar_url: string | null } & PartyRow>(
+    ? await all<{ id: string; author_id: string; body: string; audience: Audience; created_at: number; username: string | null; display_name: string | null; avatar_url: string | null }>(
         ctx.db,
-        `SELECT p.id, p.author_id, p.body, p.audience, p.created_at, a.username, a.display_name, ${avatarSql("a")} AS avatar_url, ${PARTY_COLS}
-         FROM json_each(?1) j CROSS JOIN posts p ON p.id = j.value CROSS JOIN profiles a ON a.id = p.author_id LEFT JOIN post_parties y ON y.post_id = p.id ORDER BY p.created_at DESC, p.id DESC`,
-        JSON.stringify(got), uid,
+        `SELECT p.id, p.author_id, p.body, p.audience, p.created_at, a.username, a.display_name, ${avatarSql("a")} AS avatar_url
+         FROM json_each(?1) j CROSS JOIN posts p ON p.id = j.value CROSS JOIN profiles a ON a.id = p.author_id ORDER BY p.created_at DESC, p.id DESC`,
+        JSON.stringify(got),
       )
     : [];
   return {
@@ -156,7 +153,6 @@ export async function listPosts(ctx: Ctx, opts: { before?: string | null; mine?:
       created_at: r.created_at,
       mine: r.author_id === uid,
       ...(r.author_id === uid ? { audience: r.audience } : {}),
-      ...(r.kind ? { party: partyOf(r, now)! } : {}),
     })),
     next: more ? `${cur.at}_${cur.id}` : null,
   };

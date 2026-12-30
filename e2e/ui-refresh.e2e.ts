@@ -74,8 +74,7 @@ test("รายการแชท 360×800: แถวสูงไม่เกิ
   await page.locator(".chatrow").first().waitFor();
   const r = await page.evaluate(() => {
     const rows = [...document.querySelectorAll<HTMLElement>(".chatlist .chatrow")].map((e) => e.getBoundingClientRect());
-    // มีแถบไทม์ไลน์ (#timeline-open) = วัดจากใต้แถบ
-    const search = (document.querySelector('[data-testid="timeline-strip"]') ?? document.querySelector("input.search"))!.getBoundingClientRect();
+    const search = document.querySelector("input.search")!.getBoundingClientRect();
     const pad = getComputedStyle(document.querySelector(".chatrow")!);
     return { gap: rows[0].top - search.bottom, max: Math.max(...rows.map((x) => x.height)), pad: parseFloat(pad.paddingTop) + parseFloat(pad.paddingBottom) };
   });

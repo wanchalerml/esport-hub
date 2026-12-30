@@ -28,8 +28,8 @@ const urlOf = (file: string) =>
     .join("/");
 
 describe("#login-307-guard", () => {
-  it("มี loading.tsx อยู่จริง (ชุดเดิม: home games servers friends settings c/[room])", () => {
-    expect(loadings.length).toBeGreaterThanOrEqual(6);
+  it("มี loading.tsx อยู่จริง (ชุดเดิม: home timeline friends settings c/[room])", () => {
+    expect(loadings.length).toBeGreaterThanOrEqual(5);
   });
 
   it("ทุกหน้าใต้โฟลเดอร์ที่มี loading.tsx และเรียก requirePage = อยู่ใน LOGIN_GATED", () => {
@@ -44,7 +44,7 @@ describe("#login-307-guard", () => {
       }
     }
     expect(missing, `เพิ่มใน LOGIN_GATED (worker.ts): ${missing.join(" ")}`).toEqual([]);
-    expect(covered).toEqual(expect.arrayContaining(["/home", "/games", "/servers", "/friends", "/friends/add", "/settings", "/settings/x", "/c/x"]));
+    expect(covered).toEqual(expect.arrayContaining(["/home", "/timeline", "/timeline/new", "/friends", "/friends/add", "/settings", "/settings/x", "/c/x"]));
   });
 
   it("ตัวตรวจจับได้จริง: path ที่ไม่อยู่ในชุด = ไม่ผ่าน", () => {

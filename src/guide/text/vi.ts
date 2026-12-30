@@ -43,25 +43,11 @@ export const guide: GuideText = {
         "Chọn 2–9 người bạn, đặt tên nhóm, rồi nhấn \"Tạo nhóm\" · Nhấn {ellipsis} trong nhóm để xem thành viên, thêm bạn hoặc rời nhóm",
       ],
     },
-    server: {
-      title: "Tạo máy chủ, phòng và liên kết mời",
-      steps: [
-        "Mở thẻ \"Máy chủ\", nhập tên rồi nhấn tạo · Hoặc nhấn \"Khám phá máy chủ\" để tham gia một máy chủ công khai",
-        "Trong máy chủ, quản trị viên có thể thêm phòng và tạo liên kết mời để gửi cho bạn bè",
-      ],
-    },
     calls: {
-      title: "Gọi thoại / gọi video và phòng thoại",
+      title: "Gọi thoại / gọi video và gọi nhóm",
       steps: [
         "Trong cuộc trò chuyện riêng, nhấn {phone} để gọi thoại hoặc {video} để gọi video",
-        "Trong phòng của máy chủ, nhấn {volume-2} để vào phòng thoại nhóm",
-      ],
-    },
-    games: {
-      title: "Trò chơi và tìm đồng đội (LFG)",
-      steps: [
-        "Thẻ \"Trò chơi\" hiển thị các trò chơi phổ biến trong khu vực của bạn · Nhấn vào một trò chơi để xem chi tiết",
-        "Ở trang trò chơi, đăng bài LFG, thêm rank/thời gian chơi của bạn rồi chờ mọi người tham gia · Bài đăng tự hết hạn",
+        "Trong nhóm chat, nhấn {phone} để gọi nhóm",
       ],
     },
     language: {

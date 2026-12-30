@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useEscape } from "@/lib/use-escape";
 import { Avatar } from "@/components/Avatar";
-import { GamePicker } from "@/components/GamePicker";
 import { Icon } from "@/components/Icon";
 import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
@@ -66,7 +65,7 @@ function CropDialog({ u, bmp, onCancel, onDone }: { u: UI; bmp: ImageBitmap; onC
 }
 
 /** ตั้งค่าโปรไฟล์ (#esport-profile) */
-export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; initial: Settings; names: Record<string, string>; displayNameLabel: string }) {
+export function ProfileForm({ u, initial, displayNameLabel }: { u: UI; initial: Settings; displayNameLabel: string }) {
   const [s, setS] = useState(initial);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -227,45 +226,6 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
         </p>
         <button className="btn" disabled={busy || (!!s.username_next_change_at && s.username_next_change_at > Date.now())}>{u.save}</button>
       </form>
-
-      <section className="card stack">
-        <strong>{u.gameIds}</strong>
-        {s.minor && <p className="help" style={{ margin: 0 }}>{u.teenPrivacyNote}</p>}
-        {s.handles.map((h) => (
-          <form
-            key={h.game_id}
-            className="stack handle-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              void call(`/chat/api/me/game-handles/${h.game_id}`, { method: "PUT", body: JSON.stringify({ handle: f.get("handle") || null, visibility: f.get("vis") }) });
-            }}
-          >
-            <strong style={{ fontSize: 14 }}>{h.name}</strong>
-            <div className="inline">
-              <input name="handle" defaultValue={h.handle} maxLength={40} aria-label={`${h.name} ${u.gameIdPlaceholder}`} />
-              <select name="vis" defaultValue={h.visibility} aria-label={u.profileVisibility} style={{ maxWidth: 150 }}>
-                <option value="everyone" disabled={s.minor}>{u.visEveryone}</option>
-                <option value="friends">{u.visFriends}</option>
-                <option value="hidden">{u.visHidden}</option>
-              </select>
-              <button className="btn-sm" disabled={busy}>{u.save}</button>
-            </div>
-          </form>
-        ))}
-        <GamePicker
-          u={u}
-          zone="th"
-          value={[]}
-          names={names}
-          max={1}
-          label={u.addGameId}
-          onChange={(ids) => {
-            if (!ids[0] || s.handles.some((h) => h.game_id === ids[0])) return;
-            setS({ ...s, handles: [...s.handles, { game_id: ids[0], name: names[ids[0]] ?? ids[0], handle: "", visibility: "friends" }] });
-          }}
-        />
-      </section>
 
       <L href={`/u/${s.id}?as=public`} className="btn">
         <Icon name="users" size={20} /> {u.viewAsOthers}
