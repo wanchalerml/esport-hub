@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { devices, expect, test } from "@playwright/test";
 
 const STATE = ".e2e/state";
-const PAGES = ["/home", "/friends", "/servers", "/games", "/settings"];
+const PAGES = ["/home", "/friends", "/timeline", "/settings"];
 
 test("วัดความเร็วหน้า + สลับหน้าในแอป (มือถือ)", async ({ browser, browserName }) => {
   test.skip(browserName !== "chromium", "วัดบน Chromium อย่างเดียว");
@@ -36,7 +36,7 @@ test("วัดความเร็วหน้า + สลับหน้า�
   await page.goto("/chat/home", { waitUntil: "load" });
   const nav: Record<string, { feedback: number; done: number }> = {};
   for (const round of [1, 2]) {
-    for (const [href, label] of [["/friends", "friends"], ["/servers", "servers"], ["/games", "games"], ["/settings", "settings"], ["/home", "home"]] as const) {
+    for (const [href, label] of [["/friends", "friends"], ["/timeline", "timeline"], ["/settings", "settings"], ["/home", "home"]] as const) {
       const link = page.locator(`nav.tabbar a.tab[href="/chat${href}"]`);
       await link.dispatchEvent("touchstart").catch(() => {});
       const t0 = Date.now();

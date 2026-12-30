@@ -148,7 +148,7 @@ for (const [w, h] of VIEWS) {
     await expect(tabs).toHaveCount(1); // โครงระหว่างโหลด (TabLoading) มีแท็บย่อยเหมือนกัน → รอให้หน้าจริงแทนที่
     await expect(tabs).toBeVisible();
     expect((await rect(page, '[data-testid="wa-toptabs"]')).top).toBeGreaterThanOrEqual(topBox.bottom - 0.5); // ชื่อหน้า = แท็บย่อยใต้หัว
-    await expect(tabs.locator("a")).toHaveCount(3);
+    await expect(tabs.locator("a")).toHaveCount(4); // แชท เพื่อน ไทม์ไลน์ ตั้งค่า (#chat-simple)
     await expect(tabs.locator('a[aria-current="page"]')).toHaveAttribute("href", "/chat/home");
     expect(await noHScroll(page)).toBe(true);
     // ปุ่มลอย (แชทใหม่) อยู่เหนือแถบ shell ไม่ทับ
@@ -339,7 +339,7 @@ test("เว็บปกติ (ไม่มี ?app) เหมือนเด�
   // streaming: โครง home/loading.tsx (มีแถบของตัวเอง) อยู่คู่หน้าจริงชั่วครู่ → รอจนเหลือแถบเดียวก่อนตรวจ
   await expect(page.locator(".tabbar")).toHaveCount(1, { timeout: 15_000 });
   await expect(page.locator(".tabbar")).toBeVisible();
-  await expect(page.locator(".tabbar .tab")).toHaveCount(5);
+  await expect(page.locator(".tabbar .tab")).toHaveCount(4);
   await expect(page.getByTestId("wa-toptabs")).toBeHidden();
   await expect(page.getByTestId("arena-nav")).toHaveCount(0);
   await expect(page.getByTestId("arena-top")).toHaveCount(0);

@@ -9,7 +9,7 @@ import { MainNav, type Tab } from "./MainNav";
 import { CallSlot } from "./CallSlot";
 import { BackLink } from "./BackLink";
 
-import { TopTabs, isTop } from "./TopTabs";
+import { TopTabs } from "./TopTabs";
 
 /** โครงหน้าแอป: หัว + เนื้อหา + เมนูหลัก · มือถือ = เมนูล่าง · คอม ≥1024 = แถบซ้าย · split = รายการ + แผงขวา (≥768) */
 export async function AppShell({
@@ -57,8 +57,8 @@ export async function AppShell({
         <LangSwitch locale={locale} label={t.language} />
       </header>
       {reviewer && <div className="reviewer-banner" role="note" data-testid="reviewer-banner">{u.reviewerBanner}</div>}
-      {/* โหมด Super Apps: แถบล่างเป็นของ shell → แชท · เพื่อน · ตั้งค่า ย้ายมาเป็นแท็บบน (เว็บปกติซ่อนไว้ ใช้แถบล่างเดิม) */}
-      {!back && isTop(tab) && <TopTabs u={u} tab={tab} />}
+      {/* โหมด Super Apps: แถบล่างเป็นของ shell → ปุ่มเมนูหลักย้ายมาเป็นแท็บบน (เว็บปกติซ่อนไว้ ใช้แถบล่างเดิม) */}
+      {!back && tab && <TopTabs u={u} tab={tab} />}
       <CallSlot />
       {split ? (
         <div className="split">

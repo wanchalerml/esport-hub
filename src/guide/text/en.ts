@@ -43,25 +43,11 @@ export const guide: GuideText = {
         "Select 2–9 friends, name the group, then tap \"Create group\" · Tap {ellipsis} in the group to see members, add friends or leave the group",
       ],
     },
-    server: {
-      title: "Create servers, rooms and invite links",
-      steps: [
-        "Open the \"Servers\" tab, enter a name and tap create · Or tap \"Discover servers\" to join a public server",
-        "Inside a server, admins can add rooms and create invite links to send to friends",
-      ],
-    },
     calls: {
-      title: "Voice / video calls and voice rooms",
+      title: "Voice / video calls and group calls",
       steps: [
         "In a direct chat, tap {phone} for a voice call or {video} for a video call",
-        "In a server room, tap {volume-2} to join the group voice room",
-      ],
-    },
-    games: {
-      title: "Games and looking for group (LFG)",
-      steps: [
-        "The \"Games\" tab shows popular games in your zone · Tap a game to see its details",
-        "On a game page, post an LFG, add your rank/play time, then wait for people to join · Posts expire automatically",
+        "In a group chat, tap {phone} to start or join a group call",
       ],
     },
     language: {

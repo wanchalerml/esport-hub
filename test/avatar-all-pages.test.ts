@@ -107,17 +107,9 @@ describe("#avatar-all-pages", () => {
 /** <Avatar ...> ที่ชื่อเป็นของคน ต้องส่ง src · ที่ไม่ใช่คน (เซิร์ฟเวอร์/เกม/คำเชิญ) + 2 หน้าที่ห้ามแตะ อยู่ในรายการยกเว้นพร้อมเหตุผล */
 const tsx = import.meta.glob(["../src/app/**/*.tsx", "../src/components/**/*.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const NO_SRC_OK: Record<string, string> = {
-  "../src/app/discover/page.tsx|s.name": "เซิร์ฟเวอร์",
-  "../src/app/servers/page.tsx|s.name": "เซิร์ฟเวอร์",
-  "../src/app/g/[slug]/page.tsx|page.game.name": "เกม",
-  "../src/app/g/[slug]/page.tsx|s.name": "เซิร์ฟเวอร์ของเกม",
-  "../src/app/games/page.tsx|a.name": "เกม",
-  "../src/app/games/page.tsx|r.game.name": "เกม (ไม่มีภาพปก)",
   "../src/app/settings/ProfileForm.tsx|s.display_name": "รูปจริงแสดงด้วย <img> ก่อนแล้ว · Avatar = ตัวอักษรสำรอง",
   "../src/app/u/[id]/page.tsx|nameOf(p)": "รูปจริงแสดงด้วย <img> ก่อนแล้ว · Avatar = ตัวอักษรสำรอง",
-  "../src/app/invite/[code]/page.tsx|inv.name": "เซิร์ฟเวอร์ (คำเชิญ)",
   "../src/app/f/[token]/page.tsx|name": "หน้าลิงก์เพิ่มเพื่อน — Kelvin สั่งไม่แตะ",
-  "../src/app/g/[slug]/GameClient.tsx|p.author_name": "โพสต์หน้าเกม — Kelvin สั่งไม่แตะ",
 };
 describe("#avatar-all-pages: กวาด <Avatar> ไม่มี src", () => {
   it("ทุก <Avatar> ที่เป็นคนมี src · รายการยกเว้นยังตรงกับโค้ด (ไม่มีค้าง)", () => {

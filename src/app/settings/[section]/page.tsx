@@ -9,12 +9,10 @@ import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listMyBlocks } from "@/server/services/blocks";
 import { myFriendPolicy } from "@/server/services/friends";
-import { listCatalog, myGames } from "@/server/services/games";
 import { myAccount, myProfileSettings } from "@/server/services/profile-settings";
 import { listZones } from "@/server/services/profiles";
 import { listMyReports } from "@/server/services/reports";
 import { FriendPolicy } from "../FriendPolicy";
-import { GamePrefs } from "../GamePrefs";
 import { PrivacyForm } from "../PrivacyForm";
 import { PushSettings } from "../PushSettings";
 import { TestCall } from "../TestCall";
@@ -39,20 +37,15 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
   const { ctx, me } = await requirePage(`/settings/${section}`);
   const title = u[SETTINGS_SECTIONS.find((s) => s.key === section)!.label];
   const meLite = { username: me.username, display_name: me.display_name, country_zone: me.country_zone, allow_stranger_dm: me.allow_stranger_dm, age_group: me.age_group };
-  const names = async () => Object.fromEntries((await listCatalog(ctx)).map((g) => [g.id, g.name]));
 
   let body: React.ReactNode = null;
   if (section === "profile") {
-    const [s, n] = await Promise.all([myProfileSettings(ctx), names()]);
-    body = <ProfileForm u={u} initial={s} names={n} displayNameLabel={t.displayName} />;
-  } else if (section === "games") {
-    const [mine, n] = await Promise.all([myGames(ctx), names()]);
-    body = <GamePrefs u={u} zone={me.country_zone ?? "th"} names={n} playing={mine.playing} favorites={mine.favorites} />;
+    body = <ProfileForm u={u} initial={await myProfileSettings(ctx)} displayNameLabel={t.displayName} />;
   } else if (section === "privacy") {
     const [s, policy, blocks] = await Promise.all([myProfileSettings(ctx), myFriendPolicy(ctx), listMyBlocks(ctx)]);
     body = (
       <>
-        <PrivacyForm u={u} initial={{ profile_visibility: s.profile_visibility, show_online: s.show_online, show_playing: s.show_playing, read_receipts: s.read_receipts, contact_share: s.contact_share, minor: s.minor }} />
+        <PrivacyForm u={u} initial={{ profile_visibility: s.profile_visibility, show_online: s.show_online, read_receipts: s.read_receipts, contact_share: s.contact_share, minor: s.minor }} />
         <SettingsClient u={u} t={t} me={meLite} zones={[]} blocks={blocks} reports={[]} show={["dm"]} />
         <section className="card stack" style={{ marginTop: 12 }}>
           <FriendPolicy u={u} initial={policy} />

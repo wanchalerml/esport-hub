@@ -15,3 +15,23 @@ export function localSql<T = Record<string, unknown>>(sql: string): T[][] {
 
 /** บัญชีทดสอบของ e2e: อีเมล @example.com (สมัครผ่านลิงก์อีเมล) + บัญชีทดสอบ preview (@preview.invalid) */
 export const E2E_USERS = "SELECT id FROM users WHERE email LIKE '%@example.com' OR email LIKE '%@preview.invalid'";
+
+/**
+ * #chat-simple: ห้องเซิร์ฟเวอร์ที่มีมาก่อน (API สร้าง/เข้าร่วมปิดแล้ว = 410) → ใส่แถวแบบเดียวกับ createServer() ลง D1 ในเครื่อง
+ * คืน id ของเซิร์ฟเวอร์และห้อง general
+ */
+export function oldServer(name: string, zone: string, owner: string, members: string[] = []): { id: string; channel: string } {
+  const id = crypto.randomUUID();
+  const ch = crypto.randomUUID();
+  const now = Date.now();
+  const q = (s: string) => `'${s.replaceAll("'", "''")}'`;
+  localSql(
+    [
+      `INSERT INTO servers (id, owner_id, name, country_zone, is_discoverable, created_at) VALUES (${q(id)}, ${q(owner)}, ${q(name)}, ${q(zone)}, 0, ${now})`,
+      `INSERT INTO roles (id, server_id, key, name, position, created_at) VALUES ${[["owner", "Owner"], ["admin", "Admin"], ["member", "Member"]].map(([k, n], i) => `(${q(crypto.randomUUID())}, ${q(id)}, ${q(k)}, ${q(n)}, ${i}, ${now})`).join(", ")}`,
+      `INSERT INTO members (server_id, user_id, role, joined_at) VALUES ${[owner, ...members].map((u, i) => `(${q(id)}, ${q(u)}, ${i ? "'member'" : "'owner'"}, ${now})`).join(", ")}`,
+      `INSERT INTO channels (id, server_id, name, position, created_at) VALUES (${q(ch)}, ${q(id)}, 'general', 0, ${now})`,
+    ].join("; "),
+  );
+  return { id, channel: `channel:${ch}` };
+}

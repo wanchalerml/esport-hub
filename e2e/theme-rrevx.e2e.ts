@@ -70,8 +70,7 @@ const pages = (dm: string) => [
   { name: "room", path: `/c/${encodeURIComponent(dm)}`, auth: true, ready: ".composer textarea" },
   { name: "friends", path: "/friends", auth: true, ready: "[data-testid=add-friend-btn]" },
   { name: "support", path: "/support", auth: true, ready: ".support-room, main" },
-  { name: "games", path: "/games", auth: true, ready: "main" },
-  { name: "servers", path: "/servers", auth: true, ready: "main" },
+  { name: "timeline", path: "/timeline", auth: true, ready: "main" },
   { name: "settings", path: "/settings", auth: true, ready: "main" },
   { name: "timeline", path: "/timeline", auth: true, ready: "main" },
 ];

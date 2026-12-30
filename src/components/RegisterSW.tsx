@@ -11,13 +11,13 @@ import { onShellOrigin } from "@/lib/arena-nav-hide";
 void installCapture;
 
 const BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
-const TABS = ["/home", "/friends", "/servers", "/games", "/settings"];
+const TABS = ["/home", "/friends", "/timeline", "/settings"];
 
 /**
  * Service worker (#esport-instant)
  * - ลงทะเบียนตามเวอร์ชัน build → deploy ใหม่ = SW ใหม่ติดตั้งเงียบ ๆ แล้วแจ้ง "มีเวอร์ชันใหม่" (แอปอยู่เบื้องหลัง = อัปเดตเองเลย)
  * - หน้าที่เปิดจากเครื่อง: SW บอกเมื่อของใหม่ต่างจากที่แสดง → refresh ข้อมูลเงียบ ๆ · session หมด = โหลดใหม่ (ไป login)
- * - ตอนว่าง (Wi-Fi/ไม่ประหยัดดาต้า): ให้ SW เก็บหน้า 5 แท็บไว้ → เปิดครั้งหน้า/ออฟไลน์เห็นทันที
+ * - ตอนว่าง (Wi-Fi/ไม่ประหยัดดาต้า): ให้ SW เก็บหน้า 4 แท็บไว้ → เปิดครั้งหน้า/ออฟไลน์เห็นทันที
  */
 export function RegisterSW({ newVersion, reloadNow }: { newVersion?: string; reloadNow?: string }) {
   const router = useRouter();
@@ -50,7 +50,7 @@ export function RegisterSW({ newVersion, reloadNow }: { newVersion?: string; rel
       sw.removeEventListener("message", onMsg);
     };
   }, [router]);
-  // เตรียมหน้า 5 แท็บไว้ในเครื่องตอนว่าง (SW ข้ามหน้าที่ยังสดภายใน 30 นาที)
+  // เตรียมหน้า 4 แท็บไว้ในเครื่องตอนว่าง (SW ข้ามหน้าที่ยังสดภายใน 30 นาที)
   useEffect(() => {
     if (!TABS.includes(path) || process.env.NODE_ENV !== "production") return;
     const warm = () => {
