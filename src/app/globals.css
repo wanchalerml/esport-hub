@@ -752,7 +752,6 @@ html.wa-mode .chatrow[data-kind="channel"] { display: none; }
 html.wa-mode .wa-only { display: block; }
 html.wa-mode .wa-hide { display: none; }
 html.wa-mode .wa-newchat { margin-bottom: 12px; }
-html.wa-mode .wa-newchat .wa-big .avatar-icon { background: var(--accent); color: var(--accent-fg); }
 html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg); }
 
 /* ═══ ปุ่มหลัก (#ui-refresh-chat): หัว/แถบนำทาง = ขาวเหมือนแอป (โหมดมืด = การ์ดเข้ม) ใช้ตัวแปรกลางตรง ๆ ไม่มีสีเฉพาะแถบแล้ว ═══ */
@@ -1605,3 +1604,16 @@ button.quote { cursor: pointer; }
 .act-list .btn + .btn { border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .settings-body label.check input[type="checkbox"], .settings-body label.check input[type="checkbox"]::before { transition: none; } }
 @media (forced-colors: active) { .settings-body label.check input[type="checkbox"] { -webkit-appearance: auto; appearance: auto; } }
+
+/* ═══ #ui-refresh-chat ขั้น 2.1 — เพิ่มเพื่อน · แชทใหม่ · สร้างกลุ่ม · ติดดาว · แชร์ · ลิงก์เชิญ ═══ */
+.empty > .ic-tile { margin: 0 auto; border-radius: 20px; }
+.btn-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 8px; }
+.link-chip { display: block; padding: 8px 12px; border-radius: 12px; background: var(--bg); word-break: break-all; }
+.group-name { display: flex; align-items: center; gap: 14px; }
+.group-name .grow { flex: 1; min-width: 0; }
+.pick-row { cursor: pointer; font-weight: 400; }
+.pick-row input { width: 24px; height: 24px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.pick-row:has(input:checked), .share-row:has(input:checked) { background: var(--soft); border-radius: 14px; }
+.share-to .share-row { margin: 0 -10px; padding-inline: 10px; }
+.star-list li { border-radius: 18px; padding: 12px; }
+.star-list .ibtn { border-color: transparent; background: none; color: var(--muted); }

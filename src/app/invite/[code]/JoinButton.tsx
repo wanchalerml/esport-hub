@@ -8,7 +8,7 @@ export function JoinButton({ code, serverId, already, label, errorText }: { code
   return (
     <>
       <button
-        className="btn btn-primary"
+        className="btn btn-primary btn-hero"
         onClick={async () => {
           if (already) return void (chatGo(`/s/${serverId}`));
           try {
