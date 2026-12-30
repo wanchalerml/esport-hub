@@ -22,7 +22,7 @@ test("แจ้งปัญหา → แอดมินเห็น + เปล
   await form.getByTestId("report-images").setInputFiles([{ name: "a.png", mimeType: "image/png", buffer: await p.screenshot({ type: "png" }) }]);
   await expect(form.locator(".report-thumb")).toHaveCount(1);
   const res = p.waitForResponse((r) => r.url().includes("/api/report-problem") && r.request().method() === "POST");
-  await form.locator("button.primary").click();
+  await form.locator("button.btn-primary").click();
   expect((await res).status()).toBe(201);
   // ไม่ใช่แอดมิน = 404
   expect((await p.goto(`${BASE}/chat/admin/reports`))?.status()).toBe(404);
@@ -80,7 +80,7 @@ test("#report-reply: แอดมินตอบ 'แก้แล้ว' → ผ
   await expect(form.locator(".report-auto span").nth(2)).toHaveText(/\d/); // โหลด error ล่าสุดแล้ว = hydrate เสร็จ (กรอกก่อนนี้ค่าหาย)
   await form.locator("textarea").fill(msg);
   const res = p.waitForResponse((r) => r.url().includes("/api/report-problem") && r.request().method() === "POST");
-  await form.locator("button.primary").click();
+  await form.locator("button.btn-primary").click();
   expect((await res).status()).toBe(201);
 
   const a = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 1280, height: 900 }, storageState: `${STATE}/nok.json` });
@@ -146,7 +146,7 @@ test("#report-dedupe: 2 คนแจ้งเรื่องเดียวก�
     await form.locator("textarea").fill(msg);
     await expect(form.locator("textarea")).toHaveValue(msg);
     const res = p.waitForResponse((r) => r.url().includes("/api/report-problem") && r.request().method() === "POST");
-    await form.locator("button.primary").click();
+    await form.locator("button.btn-primary").click();
     expect((await res).status()).toBe(201);
     await c.close();
   }
