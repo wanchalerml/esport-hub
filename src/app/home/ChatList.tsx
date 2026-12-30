@@ -174,7 +174,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
           <Pic3d name="hello" width={148} />
           <strong>{u.noChatsTitle}</strong>
           <p className="help" style={{ margin: 0 }}>{u.noChatsBody}</p>
-          <L href="/friends/add" className="btn btn-primary"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
+          <L href="/friends/add" className="btn btn-primary btn-hero"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
           <L href="/help" className="help ilabel"><Icon name="book-open" size={16} /> {u.guideLink}</L>
         </section>
       ) : (
@@ -271,7 +271,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
         />
       )}
       {fab && (
-        <L href="/new" className="fab" aria-label={u.newChat} title={u.newChat}>
+        <L href="/new" className={chats.length === 0 ? "fab quiet" : "fab"} aria-label={u.newChat} title={u.newChat}>
           <Icon name="square-pen" size={24} />
         </L>
       )}

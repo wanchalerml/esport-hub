@@ -25,7 +25,7 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
     await expect(page.locator(".tab-servers")).toBeHidden();
     await expect(page.locator(".tab-games")).toBeHidden();
     expect(await page.locator('a[href*="premium" i]').count()).toBe(0);
-    expect(await page.evaluate(() => { const s = getComputedStyle(document.querySelector("a.fab")!); return `${s.backgroundColor} ${s.backgroundImage}`; })).toMatch(/30, 77, 212/); // น้ำเงินของแอป
+    expect(await page.evaluate(() => { const s = getComputedStyle(document.querySelector("a.fab")!); return `${s.backgroundColor} ${s.backgroundImage}`; })).toMatch(/linear-gradient.*34, 211, 238/); // ปุ่มสำคัญ = ไล่สีฟ้า→เขียว (แบบ ข)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     if (locale === "th") await page.screenshot({ path: "docs/review/wa-mode/home-384.png" });
     // ไปหน้าอื่น / รีโหลด = ยังอยู่ในโหมด (จำในแท็บนี้)

@@ -1,10 +1,10 @@
 :root {
   /* #ui-refresh-chat (issue #241 · Kelvin 30 ธ.ค. 2569): ชุดสีสว่างเดียวกับแอป (_shell/tokens.css #app-ux) — พื้น #F4F6FA · การ์ด/แถบขาว · น้ำเงิน #1E4DD4
-     --btn = ปุ่มหลัก · --hero = ปุ่มสำคัญปุ่มเดียวต่อหน้า (แชทใหม่ / ส่งข้อความ / เพิ่มเพื่อน) · --mine = ฟองของเรา · --soft = พื้นหลังของสิ่งที่เลือก */
+     --btn = ปุ่มหลัก · --hero = ไล่สีฟ้า→เขียว (แบบ ข ที่ Kelvin เลือก 30 ธ.ค.) ปุ่มสำคัญปุ่มเดียวต่อหน้า (แชทใหม่ / ส่งข้อความ / เพิ่มเพื่อน) · --mine = ฟองของเรา · --soft = พื้นหลังของสิ่งที่เลือก */
   --bg: var(--arena-l-bg, #F4F6FA); --fg: var(--arena-l-text, #0A1020); --ink2: var(--arena-l-ink2, #1E293B); --muted: var(--arena-l-muted, #475569);
   --card: var(--arena-l-card, #FFFFFF); --card-2: var(--arena-l-btn, #EEF2FA); --line: var(--arena-l-edge, #E2E7F0);
   --accent: var(--arena-blue, #1E4DD4); --accent-fg: var(--arena-white, #FFFFFF); --danger: var(--arena-l-red, #B3261E); --badge-red: var(--arena-l-red, #B3261E);
-  --btn: var(--arena-blue, #1E4DD4); --btn-fg: var(--arena-white, #FFFFFF); --hero: var(--btn); --hero-fg: var(--btn-fg);
+  --btn: var(--arena-blue, #1E4DD4); --btn-fg: var(--arena-white, #FFFFFF); --hero: var(--brand-grad); --hero-fg: var(--arena-navy, #0A1020);
   --soft: var(--arena-blue-soft, #DDE7FF); --mine: var(--arena-blue-soft, #DDE7FF); --tick-read: var(--arena-blue, #1E4DD4);
   --navy: var(--arena-navy, #0A1020);
   --brand-grad: var(--arena-grad-3, linear-gradient(92deg, #22D3EE 0%, #7DF0C0 55%, #A3E635 100%));
@@ -169,7 +169,8 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .empty .ilabel { vertical-align: middle; }
 .fab { position: fixed; right: max(16px, calc(50% - 240px + 16px)); bottom: calc(72px + env(safe-area-inset-bottom)); width: 56px; height: 56px;
   border-radius: 20px; background: var(--hero); color: var(--hero-fg); display: flex; align-items: center; justify-content: center;
-  font-size: 24px; text-decoration: none; box-shadow: 0 6px 18px rgba(30, 77, 212, .32); z-index: 5; }
+  font-size: 24px; text-decoration: none; box-shadow: 0 6px 18px rgba(14, 124, 148, .34); z-index: 5; }
+.fab.quiet { background: var(--btn); color: var(--btn-fg); box-shadow: 0 6px 18px rgba(30, 77, 212, .32); } /* หน้าว่าง: ปุ่มเพิ่มเพื่อนเป็นปุ่มไล่สีแทน */
 .qr { width: 200px; height: 200px; margin: 0 auto; background: var(--arena-white, #fff); padding: 6px; border-radius: 12px; }
 .qr svg { width: 100%; height: 100%; display: block; }
 .person { display: flex; gap: 10px; align-items: center; padding: 8px 0; min-width: 0; }
@@ -240,7 +241,7 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 .ibtn-accent:hover, .ibtn-accent:focus-visible { box-shadow: 0 0 0 3px var(--glass-line); }
 /* หัวห้อง: ปุ่มโทร = พื้นฟ้าอ่อน (ปุ่มเด่นของหน้านี้คือปุ่มส่ง) */
 .app-top .ibtn-accent { background: var(--soft); color: var(--accent); }
-.composer form > .ibtn-accent:not(.recording) { background: var(--hero); color: var(--hero-fg); }
+.composer form > .ibtn-accent:not(.recording) { background: var(--hero) border-box; color: var(--hero-fg); }
 .ibtn-danger { background: #c62828; color: var(--arena-white, #fff); border: 1px solid rgba(255, 255, 255, .18); }
 .ibtn-ok { background: #15803d; color: var(--arena-white, #fff); border: 1px solid rgba(255, 255, 255, .18); }
 .ibtn:active { transform: scale(.94); }
@@ -757,7 +758,7 @@ html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg);
 
 /* ═══ ปุ่มหลัก (#ui-refresh-chat): หัว/แถบนำทาง = ขาวเหมือนแอป (โหมดมืด = การ์ดเข้ม) ใช้ตัวแปรกลางตรง ๆ ไม่มีสีเฉพาะแถบแล้ว ═══ */
 .btn-primary, .btn-sm.primary, .lang button[aria-pressed="true"] { background: var(--btn); border-color: transparent; color: var(--btn-fg); }
-.btn-hero { background: var(--hero); color: var(--hero-fg); }
+.btn-hero { background: var(--hero) border-box; color: var(--hero-fg); }
 /* ปุ่มซ้ำทุกแถว (แชทกับเพื่อน) = ฟ้าอ่อน ไม่แย่งปุ่มหลักของหน้า */
 .person .btn-sm.soft { background: var(--soft); border-color: transparent; color: var(--accent); font-weight: 600; min-height: 44px; }
 /* หน้าเข้าสู่ระบบ: ปุ่ม Google เด่นสุด → ปุ่มอีเมลเป็นปุ่มรอง */

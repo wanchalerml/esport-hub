@@ -83,3 +83,48 @@ test("รายการแชท 360×800: แถวสูงไม่เกิ
   expect(r.max).toBeLessThanOrEqual(74); // 48 รูป + 20 ระยะ (หรือ 2 บรรทัด) + เส้น
   await ctx.close();
 });
+
+/** ปุ่มที่ไล่สีฟ้า→เขียวและมองเห็นอยู่ */
+const heroes = (page: Page) =>
+  page.evaluate(() => [...document.querySelectorAll<HTMLElement>("a, button")].filter((e) => e.checkVisibility() && /34, 211, 238/.test(getComputedStyle(e).backgroundImage)).map((e) => e.className));
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`แบบ ข ${colorScheme}: ปุ่มไล่สี 1 ปุ่มต่อหน้า (แชทใหม่ · เพิ่มเพื่อน · ส่งข้อความ)`, async ({ browser }) => {
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", colorScheme, storageState: `${STATE}/nok.json` });
+    const page = await ctx.newPage();
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const [path, ready, cls] of [["/home", "a.fab", /^fab$/], ["/friends", "[data-testid=add-friend-btn]", /btn-hero/], [`/c/${encodeURIComponent(data().dm)}`, ".composer .mic-btn", /mic-btn/]] as const) {
+        await page.goto(`${BASE}/chat${path}`);
+        await page.locator(ready).first().waitFor();
+        const h = await heroes(page);
+        expect(h, `${path} ${width}`).toHaveLength(1);
+        expect(h[0]).toMatch(cls);
+      }
+      await expect(async () => {
+        await page.locator(".composer textarea").fill("gg");
+        await expect(page.locator('.composer button[type="submit"]')).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      expect(await heroes(page)).toHaveLength(1);
+    }
+    await ctx.close();
+  });
+}
+
+test("แบบ ข หน้าว่าง: มีทั้งเพิ่มเพื่อนและแชทใหม่ → ไล่สีแค่ปุ่มเพิ่มเพื่อน", async ({ browser, browserName }) => {
+  test.skip(browserName !== "chromium", "สมัครบัญชีใหม่ครั้งเดียวพอ");
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const who = `hero${Date.now().toString(36).slice(-6)}`;
+  await page.goto(`${BASE}/chat/login`);
+  await page.fill("input[type=email]", `${who}@example.com`);
+  await page.click("form button.btn-primary");
+  await page.goto((await page.locator('a[href*="/chat/api/auth/email/verify"]').getAttribute("href"))!);
+  await page.fill("input[name=username]", who);
+  await page.click("form button.btn-primary");
+  await page.waitForURL("**/home");
+  await page.locator(".empty .btn-hero").waitFor();
+  await expect(page.locator("a.fab")).toBeVisible();
+  expect(await heroes(page)).toEqual([expect.stringContaining("btn-hero")]);
+  await ctx.close();
+});

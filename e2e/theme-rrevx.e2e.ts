@@ -100,7 +100,7 @@ for (const scheme of ["light", "dark"] as const) {
           expect(top, `${p.name} หัว`).toBe(scheme === "light" ? "rgb(255, 255, 255)" : "rgb(17, 26, 46)");
         }
         expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "พื้น").toBe(scheme === "light" ? "rgb(244, 246, 250)" : "rgb(10, 16, 32)");
-        const btn = page.locator(".btn-primary, .btn-sm.primary").locator("visible=true").first();
+        const btn = page.locator(".btn-primary:not(.btn-hero), .btn-sm.primary").locator("visible=true").first();
         if (p.name !== "login" && (await btn.count())) { // หน้าเข้าสู่ระบบ: ปุ่มอีเมลเป็นปุ่มรอง (Google เด่นสุด)
           expect(await btn.evaluate((b) => getComputedStyle(b).backgroundColor)).toBe("rgb(30, 77, 212)");
           expect(await btn.evaluate((b) => getComputedStyle(b).color)).toBe("rgb(255, 255, 255)");

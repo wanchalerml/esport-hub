@@ -48,11 +48,27 @@ describe("#ui-refresh-chat", () => {
     it(`contrast ≥ 4.5:1 ทุกคู่สี (${name})`, () => {
       const pairs = [
         ...["--bg", "--card", "--card-2", "--mine", "--soft"].flatMap((bg) => ["--fg", "--ink2", "--muted", "--accent", "--danger"].map((fg) => [fg, bg])),
-        ["--tick-read", "--bg"], ["--tick-read", "--mine"], ["--btn-fg", "--btn"], ["--hero-fg", "--hero"], ["--accent-fg", "--accent"], ["--fg", "--line"],
+        ["--tick-read", "--bg"], ["--tick-read", "--mine"], ["--btn-fg", "--btn"], ["--accent-fg", "--accent"], ["--fg", "--line"],
       ];
       expect(pairs.map(([f, b]) => [`${f} บน ${b}`, ratio(color(set[f], set), color(set[b], set))] as const).filter(([, r]) => r < 4.5)).toEqual([]);
     });
   }
+
+  it("ปุ่มสำคัญ (แบบ ข): ไล่สีฟ้า→เขียว ตัวหนังสือ/ไอคอนอ่านออก ≥ 4.5:1 ตลอดแถบสี ทั้งสว่างและมืด", () => {
+    for (const set of [light, dark]) {
+      expect(set["--hero"]).toBe("var(--brand-grad)");
+      const stops = [...set["--brand-grad"].matchAll(/(#[0-9A-F]{6}) (\d+)%/gi)].map((m) => ({ c: color(m[1], set), at: Number(m[2]) }));
+      expect(stops.map((s) => s.at)).toEqual([0, 55, 100]);
+      const fg = color(set["--hero-fg"], set);
+      for (let x = 0; x <= 100; x++) {
+        const i = x <= 55 ? 0 : 1;
+        const [a, b] = [stops[i], stops[i + 1]];
+        const t = (x - a.at) / (b.at - a.at);
+        const mid = a.c.map((v, k) => v * (1 - t) + b.c[k] * t) as RGB;
+        expect(ratio(fg, mid), `${x}%`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
 
   it("ภาพ 3D: อยู่ใน repo ครบคู่ จอใหญ่ ≤ 25 KB · มือถือ ≤ 12 KB", () => {
     expect(Object.keys(pics).map((f) => f.split("/").pop()).sort()).toEqual(["chat-m.webp", "chat.webp", "friends-m.webp", "friends.webp", "hello-m.webp", "hello.webp"]);
