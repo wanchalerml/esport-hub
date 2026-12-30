@@ -27,7 +27,7 @@ test("?app=superapp&lang=en → โหมด shell + ข้อความภา
   const page = await ctx.newPage();
   await page.goto(`/share?app=superapp&lang=en&url=${encodeURIComponent("https://app.aaiixz.com/ride/track?t=abc")}`);
   await expect(page.locator("html")).toHaveClass(/wa-mode/);
-  await expect(page.getByTestId("share-card")).toContainText("AaiixZ Super Apps");
+  await expect(page.getByTestId("share-card")).toContainText(/AaiixZ(?! Super)/);
   await expect(page.getByTestId("share-send")).toHaveText("Send");
   await ctx.close();
 });

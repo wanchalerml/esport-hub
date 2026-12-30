@@ -8,6 +8,8 @@ import * as lo from "../src/i18n/locales/lo";
 import * as th from "../src/i18n/locales/th";
 import * as vi from "../src/i18n/locales/vi";
 import * as zh from "../src/i18n/locales/zh-Hans";
+import { APP_NAME } from "../src/lib/logo";
+import { SHARE_SITES } from "../src/lib/share";
 import { ageCutoff, ageOn } from "../src/server/authz";
 import { createSession } from "../src/server/auth/session";
 import type { Ctx } from "../src/server/ctx";
@@ -171,6 +173,14 @@ describe("ข้อความหน้าจอ 6 ภาษา", () => {
       const hits = [...walk(d.t, "t", []), ...walk(d.u, "u", [])].filter(([k, v]) => !OK.test(k) && BAD.test(v)).map(([k, v]) => `${l} ${k}: ${v}`);
       expect(hits).toEqual([]);
     }
+  });
+  it("#one-app: ไม่มีคำว่า Super App · ชื่อบริการยังเป็น AaiixZ Chat", () => {
+    for (const [l, d] of Object.entries(DICTS)) {
+      expect([...walk(d.t, "t", []), ...walk(d.u, "u", [])].filter(([, v]) => /super\s*-?\s*app/i.test(v)).map(([k, v]) => `${l} ${k}: ${v}`)).toEqual([]);
+      expect(d.u.shareBlocked).toMatch(/AaiixZ/);
+    }
+    expect(SHARE_SITES["https://app.aaiixz.com"]).toBe("AaiixZ");
+    expect(APP_NAME).toBe("AaiixZ Chat");
   });
   it("คำแนะนำแอป = แชท โทร ไทม์ไลน์ · คู่มือไม่มีหัวข้อเซิร์ฟเวอร์/เกม", () => {
     expect(DICTS.th.t.tagline).toBe("แชท โทร และไทม์ไลน์กับเพื่อน");

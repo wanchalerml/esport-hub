@@ -27,7 +27,7 @@ describe("#arena-share-target allowlist", () => {
   });
   it("shareCard: ชื่อเว็บ + ที่อยู่ย่อ · %xx เสียไม่ throw · นอกรายการ = null", () => {
     expect(shareCard("https://rrevx.com/p/1/")).toEqual({ site: "RRevX", label: "rrevx.com/p/1" });
-    expect(shareCard("https://app.aaiixz.com/%E0%A4%A")?.site).toBe("AaiixZ Super Apps");
+    expect(shareCard("https://app.aaiixz.com/%E0%A4%A")?.site).toBe("AaiixZ");
     expect(shareCard("https://evil.com/")).toBeNull();
   });
 });

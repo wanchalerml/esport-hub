@@ -22,8 +22,8 @@
   var active = (me && me.getAttribute("data-tab")) || h.getAttribute("data-arena-tab") || "home";
   var th = /^th/i.test(h.lang || "");
   var L = th
-    ? { home: "หน้าหลัก", chat: "แชท", ride: "เรียกรถ", send: "ส่งของ", me: "ฉัน", nav: "เมนู Super Apps", top: "AaiixZ Super Apps", lang: "ภาษา", logo: "AaiixZ หน้าหลัก" }
-    : { home: "Home", chat: "Chat", ride: "Ride", send: "Delivery", me: "Me", nav: "Super Apps menu", top: "AaiixZ Super Apps", lang: "Language", logo: "AaiixZ home" };
+    ? { home: "หน้าหลัก", chat: "แชท", ride: "เรียกรถ", send: "ส่งของ", me: "ฉัน", nav: "เมนู AaiixZ", top: "AaiixZ", lang: "ภาษา", logo: "AaiixZ หน้าหลัก" }
+    : { home: "Home", chat: "Chat", ride: "Ride", send: "Delivery", me: "Me", nav: "AaiixZ menu", top: "AaiixZ", lang: "Language", logo: "AaiixZ home" };
   var LANGS = [["th", "ไทย"], ["en", "English"], ["zh-Hans", "简体中文"], ["ko", "한국어"], ["lo", "ລາວ"], ["vi", "Tiếng Việt"]];
   var ICON = {
     home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
