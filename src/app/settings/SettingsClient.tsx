@@ -51,12 +51,12 @@ export function SettingsClient({ u, t, me, zones, blocks, reports, show }: Props
             {zones.map((z) => <option key={z.code} value={z.code}>{z.name}</option>)}
           </select>
         </label>}
-        {has("dm") && <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400 }}>
-          <input type="checkbox" name="dm" defaultChecked={me.allow_stranger_dm} disabled={teen} style={{ width: "auto", minHeight: 0, margin: 0 }} />
+        {has("dm") && <label className="check">
+          <input type="checkbox" name="dm" defaultChecked={me.allow_stranger_dm} disabled={teen} />
           {u.allowStrangerDm}
         </label>}
         {has("dm") && teen && <p className="help" style={{ margin: 0 }}>{u.teenLocked}</p>}
-        <button className="btn btn-primary">{u.save}</button>
+        <button className="btn btn-primary btn-hero">{u.save}</button>
         {msg && <p role="status" className="help">{msg}</p>}
       </form>}
 

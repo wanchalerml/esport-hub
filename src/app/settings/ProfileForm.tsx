@@ -207,7 +207,7 @@ export function ProfileForm({ u, initial, names, displayNameLabel }: { u: UI; in
             ))}
           </div>
         </fieldset>
-        <button className="btn btn-primary" disabled={busy}>{u.save}</button>
+        <button className="btn btn-primary btn-hero" disabled={busy}>{u.save}</button>
       </form>
 
       <form

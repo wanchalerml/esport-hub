@@ -401,11 +401,10 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 .gp-panel .section-title { text-transform: none; letter-spacing: 0; }
 
 /* ───── #esport-profile: หน้าตั้งค่า (มือถือ = รายการ · คอม = แถบซ้าย) + โปรไฟล์ ───── */
-.settings-nav { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-.settings-link { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--line); }
+.settings-nav { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.settings-link { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 14px; color: var(--fg); text-decoration: none; border-bottom: 1px solid var(--line); }
 .settings-link:last-child { border-bottom: 0; }
-.settings-link .icon { color: var(--accent); }
-.settings-link.on { background: var(--glass); font-weight: 700; }
+.settings-link.on { background: var(--soft); color: var(--accent); font-weight: 700; }
 .settings-nav.rail { display: none; }
 .settings-body { min-width: 0; }
 @media (min-width: 1024px) {
@@ -1566,3 +1565,43 @@ button.quote { cursor: pointer; }
 .tl-party-form > legend { width: auto; }
 .tl-party-form > label { font-size: 16px; font-weight: 600; min-width: 0; }
 .tl-party-form input, .tl-party-form select { min-width: 0; min-height: 48px; }
+
+/* ═══ #ui-refresh-chat ขั้น 2.1 — ตั้งค่า + โปรไฟล์ ═══ */
+/* ไอคอนบนแผ่นมน: พื้น = สีหมวด 16% บนการ์ด · เส้น = สีหมวดผสมสีตัวหนังสือ (อ่านออก ≥ 4.5:1 ทั้งสว่าง/มืด · test/ui-refresh) */
+.ic-tile { --tone: var(--arena-blue, #1E4DD4); display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 12px;
+  background: color-mix(in srgb, var(--tone) 16%, var(--card)); color: color-mix(in srgb, var(--tone) 50%, var(--fg)); }
+.ic-tile[data-tone="teal"] { --tone: var(--arena-cyan, #22D3EE); }
+.ic-tile[data-tone="green"] { --tone: var(--arena-xmas-green, #22C55E); }
+.ic-tile[data-tone="yellow"] { --tone: var(--arena-ride, #FFC629); }
+.ic-tile[data-tone="orange"] { --tone: var(--arena-delivery, #FF7A59); }
+.ic-tile[data-tone="pink"] { --tone: var(--arena-games, #BE185D); }
+.ic-tile[data-tone="violet"] { --tone: var(--arena-ev-sale, #7C3AED); }
+.settings-link.on .ic-tile { background: var(--card); }
+.settings-link .grow { min-width: 0; }
+.settings-body .stack > fieldset.plain:not(:first-child) { margin-top: 18px; }
+.settings-extra { margin-top: 12px; }
+.settings-body :is(.badge, .pill) { white-space: normal; } /* ตัวหนังสือ 200% จอ 320 */
+.settings-body .btn-sm { min-height: 44px; }
+/* สวิตช์ = ช่องติ๊กเดิม (คีย์บอร์ด/โปรแกรมอ่านจอเหมือนเดิม) */
+.settings-body label.check { gap: 12px; }
+.settings-body label.check input[type="checkbox"] { -webkit-appearance: none; appearance: none; order: 2; flex: none; position: relative; width: 46px; height: 28px; margin-inline-start: auto; padding: 0; border: 0; border-radius: 999px; background: var(--muted); cursor: pointer; transition: background-color .18s ease; }
+.settings-body label.check input[type="checkbox"]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--card); transition: transform .18s ease; }
+.settings-body label.check input[type="checkbox"]:checked { background: var(--accent); }
+.settings-body label.check input[type="checkbox"]:checked::before { transform: translateX(18px); background: var(--accent-fg); }
+.settings-body label.check input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
+.settings-body label.check input[type="checkbox"]:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* ตัวเลือกเดียว = แผ่นมน */
+.settings-body :is(label.radio, label.check):has(> input[type="radio"]) { padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
+.settings-body :is(label.radio, label.check):has(> input[type="radio"]:checked) { border-color: var(--accent); background: var(--soft); color: var(--accent); font-weight: 600; }
+.settings-body :is(label.radio, label.check):has(> input[type="radio"]:disabled) { opacity: .55; }
+.settings-body input[type="radio"] { accent-color: var(--accent); }
+.settings-body .profile-head { margin-top: -38px; }
+.settings-body .profile-head strong { font-size: 18px; }
+.settings-body .profile-head + fieldset { margin-top: 20px; }
+/* หน้าโปรไฟล์คนอื่น: ปุ่มรองรวมเป็นรายการเดียว */
+.friend-chip { display: flex; width: fit-content; align-items: center; gap: 6px; margin: 0 auto; padding: 4px 12px; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: 14px; font-weight: 600; }
+.act-list { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.act-list .btn { justify-content: flex-start; gap: 12px; min-height: 56px; margin: 0; padding: 6px 14px; border: 0; border-radius: 0; background: none; font-weight: 500; text-align: start; }
+.act-list .btn + .btn { border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .settings-body label.check input[type="checkbox"], .settings-body label.check input[type="checkbox"]::before { transition: none; } }
+@media (forced-colors: active) { .settings-body label.check input[type="checkbox"] { -webkit-appearance: auto; appearance: auto; } }
