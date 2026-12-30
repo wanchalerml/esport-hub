@@ -24,19 +24,39 @@ jobs:
       - run: bash scripts/deploy-summary.test.sh # #deploy-summary-api: commit status / check-run หลัง deploy
       - run: pnpm build:cf
   # #esport-responsive: ทุกหน้าหลัก × 9 ขนาดจอ × 5 ภาษา × Chromium/WebKit/Firefox (ถาวร)
-  e2e:
+  # #e2e-split: 1 งานต่อเบราว์เซอร์ (ขนานกัน · เซิร์ฟเวอร์และ D1 แยก) · @budget รันครั้งเดียวต่อท้าย Chromium
+  e2e-browser:
+    name: e2e (${{ matrix.browser }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: chromium, project: budget } # budget พา chromium รันก่อน (dependencies ใน playwright.config.ts)
+          - { browser: webkit, project: webkit }
+          - { browser: firefox, project: firefox }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium webkit firefox
+      - run: pnpm exec playwright install --with-deps chromium ${{ matrix.browser }} # chromium ใช้เตรียมข้อมูลใน global-setup ทุกงาน
       - run: pnpm build:cf
-      - run: pnpm e2e
-        env: { CI: "1" }
+      - run: pnpm e2e --project ${{ matrix.project }}
+        env: { CI: "1", E2E_BROWSER: "${{ matrix.browser }}" }
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: { name: e2e-results, path: test-results, retention-days: 7 }
+        with: { name: "e2e-results-${{ matrix.browser }}", path: test-results, retention-days: 7 }
+  # สรุปชื่อเดิม "e2e": เขียวเมื่อทั้ง 3 งานเขียวเท่านั้น (แดง/ถูกยกเลิก/ถูกข้าม = แดง)
+  e2e:
+    needs: [e2e-browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "e2e 3 เบราว์เซอร์: $RESULT"
+          test "$RESULT" = success
+        env: { RESULT: "${{ needs.e2e-browser.result }}" }

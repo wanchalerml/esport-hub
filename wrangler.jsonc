@@ -32,8 +32,8 @@
     "EMAIL_FROM": "AaiixZ Arena <onboarding@resend.dev>",
     "MEDIA_DAILY_CAP_GB": "100",
     "PREMIUM_VIDEO_ENABLED": "0",
-    // #timeline: ปิดจน Kelvin สั่งเปิด (รอประโยคนโยบาย)
-    "TIMELINE_ENABLED": "0",
+    // #timeline-open (Kelvin 29 ธ.ค. 2569 21:13): โพสต์ข้อความ + ชวนเข้าตี้ · ปิดฉุกเฉิน = "0" ทั้ง 2 ที่ แล้ว deploy (โพสต์ไม่หาย)
+    "TIMELINE_ENABLED": "1",
     // #esport-ai-admin: preview ไม่มี key → ปิด (ทดสอบด้วย mock ใน CI)
     "AI_ADMIN_ENABLED": "0",
     "AI_ADMIN_MONTHLY_USD": "30",
@@ -69,7 +69,7 @@
         "EMAIL_FROM": "AaiixZ Arena <login@arena.aaiixz.com>",
         "MEDIA_DAILY_CAP_GB": "100",
         "PREMIUM_VIDEO_ENABLED": "0",
-        "TIMELINE_ENABLED": "0",
+        "TIMELINE_ENABLED": "1",
         // #esport-open (Kelvin 1 ธ.ค. 2569 22:20): ทุกคนสมัครได้ไม่ต้องมีโค้ดเชิญ · BETA_MODE=1 = กลับไปเบต้าปิด (โค้ด + เฉพาะโซนไทย)
         // รูปแนบ URL สุ่ม cache ได้ให้ CSAM Scanning Tool สแกน (ทางเลือก A · #esport-safety-fix)
         "BETA_MODE": "0",

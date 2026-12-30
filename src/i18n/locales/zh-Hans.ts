@@ -1286,6 +1286,8 @@ export const u: UI = {
   /** #timeline (issue #213) */
   timeline: {
     title: "动态",
+    entry: "看好友动态，约好友组队",
+    emptyHint: "说说今天做了什么，或者约好友组队。只有你选择的人能看到。",
     compose: "发布动态",
     tabFriends: "好友",
     tabMine: "我的动态",
