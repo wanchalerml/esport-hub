@@ -90,7 +90,7 @@ const LINK = "/help/calls/";
 const RECENT = 6;
 
 export type CallHelp =
-  | { kind: "steps"; brand: Brand; link: string; block: string }
+  | { kind: "steps"; brand: Brand; link: string; block: string; /** คำตอบจากข้อความต้นทางล้วน ใช้เมื่อ AI ตอบพลาด */ verified: string }
   | { kind: "ask" | "iphone"; block: string }
   /** ทำตามแล้ว 1 รอบยังไม่ดัง → ส่งแอดมินทางเดิม */
   | { kind: "handoff" };
@@ -104,6 +104,7 @@ export function helpSections(brand: Brand, lang: string): { title: string; body:
   return CHECKS.map((c) => ({ title: named(l[c].title), body: named(l[c].body) }));
 }
 
+const LANG_NAME: Record<FileLang, string> = { th: "Thai", lo: "Lao (Lao script)", en: "English", vi: "Vietnamese", zh: "Simplified Chinese", ko: "Korean" };
 const wrap = (body: string) => `<call_help>\n${body}\n</call_help>`;
 
 /** ชุดความรู้สำหรับคำถามนี้ · null = ไม่เกี่ยว (ไม่เพิ่ม token) */
@@ -124,8 +125,9 @@ export function callHelp(question: string, history: Turn[], lang: string, origin
 
   const before = recent.filter((t) => t.role === "user").map((t) => phoneOf(t.content)).filter((p) => p !== null).at(-1) ?? null;
   const phone: Phone | null = said ?? before ?? (reply ? "android" : null);
-  // บอกความหมายตรง ๆ: คำถามลาว/ถอดเสียงเพี้ยนทำให้ Haiku ขึ้นต้นว่า "ไม่แน่ใจ" ทั้งที่มีคำตอบ (eval รอบแรกของ PR 251)
-  const cite = `This block counts as <knowledge> for this question. The question is clear: incoming ${APP} calls do not ring or show on the user's phone, or they ask where that phone setting is. Do not say you are unsure what they mean, do not ask them to repeat, and do not use <confused>; use <neutral>.`;
+  // บอกความหมายตรง ๆ: คำถามลาว/ถอดเสียงเพี้ยน/ตอบแค่ชื่อยี่ห้อ ทำให้ Haiku บอกว่า "ไม่แน่ใจ" ทั้งที่มีคำตอบ (eval ของ PR 251)
+  const l = fileLang(lang);
+  const cite = `Meaning of the last user message, already worked out by the app (the words may be garbled by speech-to-text, that is fine): "Incoming ${APP} calls do not ring or show on my phone. Which phone setting do I change?" Answer that question. This block is <knowledge> for it, so never say you are unsure and never ask them to repeat. Write in ${LANG_NAME[l]} only. Keep the usual reply format (emotion tag <neutral> first, and <say> when voice mode asks for it).`;
   if (phone === "iphone") return { kind: "iphone", block: wrap(`${cite} The user has an iPhone. There is no checked iPhone guide: do NOT give Android menu paths. Answer from <app_guide> if it covers this; otherwise say you are not sure and follow the normal handoff rule.`) };
   if (!phone)
     return {
@@ -136,12 +138,29 @@ export function callHelp(question: string, history: Turn[], lang: string, origin
   const name = phone === "android" ? "Android (general guide)" : FILES[phone].name.replaceAll(" · ", "/");
   const block = wrap(
     [
-      `${cite} Checked guide for incoming calls that do not ring. The user's phone: ${name} (same menus for all of these; do not ask which one).`,
+      `${cite} \nThe user's phone: ${name} (same menus for all of these; do not ask which one).`,
       ...helpSections(phone, lang).map((x) => `${x.title}\n${x.body}`),
       `Test: ${named(index.ui[fileLang(lang)].test)}`,
       `Link: ${link}`,
-      "How to answer: use only the menu paths above, copied as written; never add menus from memory or from another brand. Start with the steps at once, no introduction. If the user asked about one setting, give only that one. Otherwise give items 1 and 2 with their menu path and every switch they name (such as auto-start), one line each, then ONE short line saying to also check notifications and ring volume (items 3 and 4, no paths; details are on the Link page). Keep the whole answer under about 600 characters so it is never cut off. Say honestly in a few words that menu names may differ a little by model or version. Where the text mentions a button below, that button is on the Link page opened inside the app, not in this chat. End with the Test step, then the Link on its own line. Never promise that calls will ring and never say a setting is already correct: you cannot see the phone. You have the answer, so do not write [HANDOFF].",
+      "How to answer: use only the menu paths above, copied as written; never add menus from memory or from another brand. No introduction before the steps. If the user asked about one setting, give only that one. Otherwise give items 1 and 2 with their menu path and every switch they name (such as auto-start), one line each, then ONE short line saying to also check notifications and ring volume (items 3 and 4, no paths; details are on the Link page). Keep the whole answer under about 600 characters so it is never cut off. Say honestly in a few words that menu names may differ a little by model or version. Where the text mentions a button below, that button is on the Link page opened inside the app, not in this chat. End with the Test step, then the Link on its own line. Never promise that calls will ring and never say a setting is already correct: you cannot see the phone. You have the answer, so do not write [HANDOFF].",
     ].join("\n"),
   );
-  return { kind: "steps", brand: phone, link, block };
+  const [battery, screen] = helpSections(phone, lang);
+  const verified = [`${battery.title}\n${battery.body}`, `${screen.title}\n${screen.body}`, named(index.ui[l].test), link].join("\n\n");
+  return { kind: "steps", brand: phone, link, block, verified };
+}
+
+const OWN_SCRIPT: Partial<Record<FileLang, RegExp>> = { th: /[ก-ฮ]/, lo: /[ກ-ຮ]/, zh: /[\u4e00-\u9fff]/, ko: /[가-힣]/ };
+/** AI ตอบคำถามที่มีวิธีแล้วพลาดไหม: บอกว่าไม่เข้าใจ · ไม่มีเมนูสักข้อ · ส่งแอดมิน · ตอบผิดภาษา */
+export function missedSteps(lang: string, r: { emotion: string; text: string; handoff?: boolean }): boolean {
+  const l = fileLang(lang);
+  const own = OWN_SCRIPT[l];
+  const wrongLang = own ? !own.test(r.text) : /[ก-ฮກ-ຮ]/.test(r.text);
+  return r.handoff === true || r.emotion === "confused" || !r.text.includes("→") || wrongLang || (l === "lo" && /[ก-ฮ]/.test(r.text));
+}
+/** ตัวกันท้าย: AI พลาด = ใช้ข้อความต้นทางที่ตรวจแล้วแทน · ลืม/ใส่ลิงก์ไม่ครบ = เติมลิงก์ของยี่ห้อ */
+export function settleSteps(help: CallHelp & { kind: "steps" }, lang: string, r: { emotion: string; text: string; handoff?: boolean }): { text: string; replaced: boolean } {
+  if (missedSteps(lang, r)) return { text: help.verified, replaced: true };
+  if (r.text.includes(`${LINK}${help.brand}`)) return { text: r.text, replaced: false };
+  return { text: `${r.text.replace(/https?:\/\/\S*\/help\/calls\S*\s*$/, "").trimEnd()}\n\n${help.link}`, replaced: false };
 }

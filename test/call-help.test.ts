@@ -13,7 +13,7 @@ import source from "../src/server/ai/call-help/source.json";
 import vivo from "../src/server/ai/call-help/vivo.json?raw";
 import xiaomi from "../src/server/ai/call-help/xiaomi.json?raw";
 import { buildRequest, DEFAULT_PERSONA, estimateTokens } from "../src/server/ai/brain";
-import { BRANDS, callHelp, helpSections, isCallRingQuestion, phoneOf } from "../src/server/ai/call-help";
+import { BRANDS, callHelp, helpSections, isCallRingQuestion, phoneOf, settleSteps } from "../src/server/ai/call-help";
 import { makeCtx } from "../src/server/ctx";
 import type { Env } from "../src/server/env";
 import * as S from "../src/server/services/support";
@@ -119,6 +119,31 @@ describe("ชุดความรู้ต่อคำถาม", () => {
     expect(on.body.system).toEqual(off.body.system);
     expect(JSON.stringify(off.body.messages)).not.toContain("call_help");
     expect(JSON.stringify(on.body.messages.at(-1))).toContain("call_help");
+  });
+});
+
+describe("ตัวกันท้าย (settleSteps): AI พลาด = ข้อความต้นทางของยี่ห้อนั้น", () => {
+  const good = "ตั้งค่า → แอป → AaiixZ → แบตเตอรี่";
+  it("ตอบถูก = ไม่แตะ · ลืมลิงก์หรือลิงก์ไม่ครบ = เติม", () => {
+    const h = steps("ซัมซุงสายเข้าไม่ดัง");
+    expect(settleSteps(h, "th", { emotion: "neutral", text: `${good}\n${h.link}` })).toEqual({ text: `${good}\n${h.link}`, replaced: false });
+    expect(settleSteps(h, "th", { emotion: "neutral", text: good })).toEqual({ text: `${good}\n\n${h.link}`, replaced: false });
+    expect(settleSteps(h, "th", { emotion: "neutral", text: `${good} https://app.aaiixz.com/help/calls` }).text).toBe(`${good}\n\n${h.link}`);
+  });
+  it("ไม่เข้าใจ/ไม่มีเมนู/ส่งแอดมิน/ผิดภาษา = แทนทั้งก้อน · ครบ 6 ภาษา", () => {
+    for (const lang of ["th", "lo", "en", "vi", "ko", "zh-Hans"]) {
+      const h = steps("xiaomi สายเข้าไม่ดัง", lang);
+      const r = settleSteps(h, lang, { emotion: "confused", text: "?" });
+      expect(r).toEqual({ text: h.verified, replaced: true });
+      expect(h.verified).toContain(helpSections("xiaomi", lang)[0].body);
+      expect(h.verified.endsWith(h.link)).toBe(true);
+      expect(h.verified).not.toContain("{app}");
+      expect(settleSteps(h, lang, { emotion: "neutral", text: h.verified }).replaced, lang).toBe(false);
+    }
+    const th = steps("ซัมซุงสายเข้าไม่ดัง");
+    expect(settleSteps(th, "th", { emotion: "neutral", text: "ใช้รุ่นไหนครับ" }).replaced).toBe(true);
+    expect(settleSteps(th, "th", { emotion: "neutral", text: good, handoff: true }).replaced).toBe(true);
+    expect(settleSteps(steps("huawei calls do not ring", "en"), "en", { emotion: "neutral", text: good }).replaced).toBe(true);
   });
 });
 

@@ -87,11 +87,16 @@ export class SayStream {
   /** #say-fallback: ข้อความเต็มที่ส่งไปแล้วตอนยังไม่มี say (ใช้หาประโยคแรก) */
   private pending = "";
   private autoSay: boolean;
+  // ไม่ใช้ parameter property: สคริปต์ eval โหลดไฟล์นี้ใน Node แบบ strip-types
+  private onSay: (say: string) => void;
+  private onText: (text: string) => void;
   constructor(
-    private onSay: (say: string) => void,
-    private onText: (text: string) => void,
+    onSay: (say: string) => void,
+    onText: (text: string) => void,
     opts: { autoSay?: boolean } = {},
   ) {
+    this.onSay = onSay;
+    this.onText = onText;
     this.autoSay = !!opts.autoSay;
   }
 

@@ -13,7 +13,7 @@ import { notifyUsers } from "../hub";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
 import { assistantContext, forgetFromChat, rememberNotes, splitMemos } from "./assistant";
 import { appGuide } from "../ai/app-guide";
-import { callHelp } from "../ai/call-help";
+import { callHelp, settleSteps } from "../ai/call-help";
 import { attachmentTag, claimMedia, cleanupMedia, contentBlock, mediaConfig, recordMediaCost, type MediaKind } from "./support-media";
 import { BRAIN_MODEL, voiceModelOf, buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
 import { firstSentences, parseReply, SayStream, speakable } from "@/lib/say";
@@ -666,13 +666,17 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   const g = guardAnswer(body);
   if (!g.ok) return finish(canned("nomatch", lang), { emotion: "sorry", source: "guard", handoff: "unknown" });
   let masked = maskProfanity(g.text, (await loadSafetyLists(ctx.db, ctx.now())).words).text;
+  // #kool-fix-calls: มีวิธีที่ตรวจแล้วแต่ AI พลาด (บอกไม่เข้าใจ/ผิดภาษา/ไม่มีเมนู/ส่งแอดมิน) = ใช้ข้อความต้นทางแทน · ลืมลิงก์ = เติมให้
+  if (help?.kind === "steps" && masked) {
+    const r = settleSteps(help, lang, { emotion, text: masked, handoff: !!g.handoff });
+    if (r.replaced) return finish(r.text, { emotion: "neutral", source: "rule" });
+    masked = r.text;
+  }
   if (cut && masked) {
     const note = canned("cutoff", lang);
     emit({ t: "cutoff", note });
     masked = `${masked}\n\n… ${note}`;
   }
-  // ลิงก์หน้าวิธีของยี่ห้อนั้นต้องมีเสมอ (AI ลืมใส่ = ระบบเติม)
-  if (help?.kind === "steps" && masked && !g.handoff && !masked.includes(`/help/calls/${help.brand}`)) masked = `${masked}\n\n${help.link}`;
   if (g.handoff) return finish(masked || canned("nomatch", lang), { emotion, source: "llm", handoff: "nomatch" });
   return finish(masked, { emotion, source: (out.usage.web_search_requests ?? 0) > 0 ? "search" : "llm", kb_id: req.kbUsed[0]?.id ?? null });
 }
