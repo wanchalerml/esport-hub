@@ -122,6 +122,8 @@ test("การ์ดหน้าตาแอป 6 ภาษา 320–1280: ไ�
     const [nav, fab] = [await box(".tabbar"), await box(".fab")];
     if (width < 1024) {
       expect(fab.y + fab.height).toBeLessThanOrEqual(nav.y);
+      expect(Math.abs(nav.height - 58), "แถบลอยสูง 58px ตาม look-contract").toBeLessThan(0.6);
+      expect(nav.x).toBe(width < 360 ? 3 : 10);
       await p.evaluate(() => scrollTo(0, 1e6));
       expect((await box(".chatrow")).y + (await box(".chatrow")).height).toBeLessThanOrEqual((await box(".tabbar")).y);
     }

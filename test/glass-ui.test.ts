@@ -62,6 +62,8 @@ describe("#glass-ui", () => {
     const [l, d] = [TONES.light.vars, TONES.dark.vars];
     expect([val(l, "bar"), val(l, "pane"), val(d, "bar"), val(d, "pane")]).toEqual([{ c: [255, 255, 255], a: 0.84 }, { c: [255, 255, 255], a: 0.66 }, { c: [10, 16, 32], a: 0.84 }, { c: [22, 34, 58], a: 0.66 }]);
     expect(l).toContain("--blur: blur(18px) saturate(170%)");
+    const nav = css.slice(css.indexOf("/* เมนู 4 ปุ่มลอย"));
+    for (const v of ["bottom: calc(6px + env(safe-area-inset-bottom))", "min-height: 58px", "border-radius: 26px", "left: 3px; right: 3px"]) expect(nav).toContain(v);
     expect(css).toContain("--g1: #7FB2FF; --g2: #8BE8F6; --g3: #FFC4A8; --g4: #C9B4FF;");
     expect(css).toContain("--g1: #C4DAFF; --g2: #CFF5FA; --g3: #FFE3D6; --g4: #E5DBFF;");
   });

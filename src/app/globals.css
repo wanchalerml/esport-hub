@@ -1642,7 +1642,12 @@ html[data-arena-look^="glass"] .room-shell .chat > .app-top, html[data-arena-loo
 html[data-arena-look^="glass"] :is(.room-shell, .app) .msgs { background: var(--bg); }
 /* เมนู 4 ปุ่มลอย (มือถือ/แท็บเล็ต) เหมือนแถบล่างของแอป */
 @media (max-width: 1023px) {
-  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) > .tabbar { left: max(10px, calc(50% - 280px)); right: max(10px, calc(50% - 280px)); bottom: calc(6px + env(safe-area-inset-bottom)); min-height: 60px; padding: 0 4px; border: 1px solid var(--bar-line); border-radius: 26px; box-shadow: var(--lift); }
-  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) > .app-main { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
-  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) .fab { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) > .tabbar { left: max(10px, calc(50% - 280px)); right: max(10px, calc(50% - 280px)); bottom: calc(6px + env(safe-area-inset-bottom)); min-height: 58px; padding: 0 4px; border: 1px solid var(--bar-line); border-radius: 26px; box-shadow: var(--lift); }
+  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) > .tabbar .tab { padding: 5px 0; }
+  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) > .tabbar .tab.on::before { top: 2px; }
+  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) > .app-main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) .fab { bottom: calc(78px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 359px) {
+  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) > .tabbar { left: 3px; right: 3px; padding: 0; border-left-width: 0; border-right-width: 0; }
 }
