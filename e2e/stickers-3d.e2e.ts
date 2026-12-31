@@ -18,6 +18,8 @@ async function open(b: Browser, who: string, lang: string, o: { width?: number; 
   await p.goto(room());
   return p;
 }
+/** ตัวที่เทสต์นี้ส่งเท่านั้น (เทสต์อื่นส่งสติกเกอร์เข้ากลุ่มเดียวกันพร้อมกันได้) */
+const HELLO = ".msg .stk-play img[src*='/everyday/hello.svg']";
 const pick = async (p: Page) => {
   await p.locator(".composer button:has(svg[data-icon^=sticker])").click();
   await expect(p.locator(".stk-picker")).toBeVisible();
@@ -33,9 +35,9 @@ test("คนไทยส่ง คนลาวเห็นลาว · เปล
   const k = await pick(thai);
   await tab(thai, "ส้มจี๊ด"); // แท็บแรก = อิ๊กซี่ (#mascot-guide)
   await k.locator('.stk-grid button[aria-label="หวัดดี"]').click();
-  const sent = thai.locator(".msg .stk-play img").last();
+  const sent = thai.locator(HELLO).last();
   await expect(sent).toHaveAttribute("src", /\/stickers\/3d-\d+\/th\/everyday\/hello\.svg\?p=1/);
-  const got = lao.locator(".msg .stk-play img").last();
+  const got = lao.locator(HELLO).last();
   await expect(got).toHaveAttribute("src", /\/lo\/everyday\/hello\.svg/, { timeout: 10_000 });
   await expect(got).toHaveAttribute("alt", "ສະບາຍດີ");
   for (const x of [sent, got]) await expect.poll(() => x.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth)).toBeGreaterThan(0);
@@ -43,7 +45,7 @@ test("คนไทยส่ง คนลาวเห็นลาว · เปล
   await lao.screenshot({ path: `${SHOTS}/chat-lo.png` });
   await lao.context().addCookies([{ name: "lang", value: "en", url: "https://localhost:8790" }]);
   await lao.reload();
-  await expect(lao.locator(".msg .stk-play img").last()).toHaveAttribute("alt", "Hello");
+  await expect(lao.locator(HELLO).last()).toHaveAttribute("alt", "Hello");
   await thai.context().close();
   await lao.context().close();
 });
