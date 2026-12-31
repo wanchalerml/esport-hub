@@ -5,7 +5,7 @@ import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { listFriends } from "@/server/services/friends";
 import { OpenDm } from "./OpenDm";
-import { Icon } from "@/components/Icon";
+import { IconTile } from "@/components/IconTile";
 
 export const dynamic = "force-dynamic";
 
@@ -19,25 +19,25 @@ export default async function NewChatPage() {
       {/* โหมด Super Apps (#arena-phone-verify-ค): QR/ลิงก์เพื่อนเด่นสุด + ค้น @username · เว็บเดิมซ่อน (CSS) */}
       <section className="chatlist wa-only wa-newchat" data-testid="wa-newchat">
         <L href="/friends/add?do=scan" className="chatrow wa-big" data-testid="wa-scan">
-          <span className="avatar-icon" aria-hidden><Icon name="scan-qr-code" size={20} /></span>
+          <IconTile name="scan-qr-code" tone="teal" />
           <strong className="grow">{u.scanQr}</strong>
         </L>
         <L href="/friends/add?do=qr" className="chatrow wa-big" data-testid="wa-myqr">
-          <span className="avatar-icon" aria-hidden><Icon name="share" size={20} /></span>
+          <IconTile name="share" tone="blue" />
           <span className="grow"><strong>{u.myQr} · {u.shareLink}</strong><span className="help" style={{ display: "block", margin: 0 }}>{u.myQrHint}</span></span>
         </L>
         <L href="/friends/add?do=search" className="chatrow" data-testid="wa-search">
-          <span className="avatar-icon" aria-hidden><Icon name="user-plus" size={18} /></span>
+          <IconTile name="search" tone="green" />
           <span className="grow">{u.searchUsername}</span>
         </L>
       </section>
       <section className="chatlist">
         <L href="/new/group" className="chatrow">
-          <span className="avatar-icon" aria-hidden><Icon name="users" size={18} /></span>
+          <IconTile name="users" tone="violet" />
           <strong className="grow">{u.newGroup}</strong>
         </L>
         <L href="/friends/add" className="chatrow wa-hide">
-          <span className="avatar-icon" aria-hidden><Icon name="user-plus" size={18} /></span>
+          <IconTile name="user-plus" tone="blue" />
           <strong className="grow">{u.addFriend}</strong>
         </L>
       </section>

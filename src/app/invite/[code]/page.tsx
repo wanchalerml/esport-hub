@@ -1,5 +1,6 @@
 import { Header } from "@/components/Header";
 import { Icon } from "@/components/Icon";
+import { IconTile } from "@/components/IconTile";
 import { L } from "@/components/L";
 import { getDict } from "@/i18n/server";
 
@@ -12,6 +13,7 @@ export default async function InvitePage() {
     <main className="wrap">
       <Header />
       <section className="card stack" style={{ textAlign: "center" }} data-testid="invite-closed">
+        <div><IconTile name="link" tone="orange" size={64} /></div>
         <h1 style={{ margin: 0, fontSize: 20 }}>{u.inviteClosed}</h1>
         <p className="help" style={{ margin: 0 }}>{u.inviteClosedHelp}</p>
         <L href="/home" className="btn btn-primary"><Icon name="message-circle" size={20} /> {u.navChats}</L>
