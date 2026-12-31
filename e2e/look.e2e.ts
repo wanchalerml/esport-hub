@@ -7,7 +7,14 @@ const BASE = "https://localhost:8790";
 const open = async (b: Browser, cookies: Record<string, string> = {}, device: "light" | "dark" = "light", width = 390) => {
   const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", colorScheme: device, viewport: { width, height: 844 }, storageState: `${STATE}/nok.json` });
   await ctx.addCookies(Object.entries({ lang: "th", ...cookies }).map(([name, value]) => ({ name, value, url: BASE })));
-  return ctx.newPage();
+  const p = await ctx.newPage();
+  // แอปส่ง Cross-Origin-Opener-Policy: same-origin → Firefox สลับกลุ่มหน้าต่างตอนเข้าหน้าแรก ค่า media ที่จำลองไว้หลุด (matchMedia ตอบค่าเดิม)
+  // เข้าแอปก่อนแล้วค่อยตั้งใหม่ หน้าถัดไปอยู่กลุ่มเดิม ค่าจึงติดทุกเบราว์เซอร์
+  await p.goto(`${BASE}/chat/login`);
+  await p.emulateMedia({ colorScheme: device === "dark" ? "light" : "dark" });
+  await p.emulateMedia({ colorScheme: device });
+  expect(await p.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)).toBe(device === "dark");
+  return p;
 };
 const state = (p: Page) =>
   p.evaluate(() => ({
@@ -90,6 +97,7 @@ test("เครื่องขอเพิ่มความต่างสี =
   await p.emulateMedia({ contrast: "more" });
   await p.goto(`${BASE}/chat/home`);
   await p.locator(".chatrow").first().waitFor();
+  expect(await p.evaluate(() => matchMedia("(prefers-contrast: more)").matches)).toBe(true);
   expect(await surface(p)).toMatchObject({ look: "solid", sky: false, list: 1, nav: 1 });
   await p.context().clearCookies();
   await p.emulateMedia({ contrast: "no-preference" });
