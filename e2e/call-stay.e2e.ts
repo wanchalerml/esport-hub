@@ -168,6 +168,20 @@ const heard = (p: Page) =>
   });
 const mini = (p: Page) => expect(p.getByTestId("call-mini")).toBeVisible();
 const done = (...ps: Page[]) => Promise.all(ps.map((p) => p.context().close()));
+/** จากนี้ socket ของห้องใช้เวลาเปิดเพิ่มอีก ms */
+const slowRt = (p: Page, ms: number) =>
+  p.evaluate((ms) => {
+    const WS = window.WebSocket;
+    window.WebSocket = class extends WS {
+      up = false;
+      get readyState() {
+        return super.readyState === 1 && !this.up ? 0 : super.readyState;
+      }
+      set onopen(f: (() => void) | null) {
+        this.addEventListener("open", () => setTimeout(() => ((this.up = true), f?.()), ms));
+      }
+    } as typeof WebSocket;
+  }, ms);
 /** เดินไปห้องอื่นผ่านรายการแชท (แตะแบบผู้ใช้) */
 async function visit(p: Page, room: string) {
   if (!p.url().endsWith("/home")) await p.locator(".app-top a.back").first().click();
@@ -258,19 +272,7 @@ test("วางจากหน้าอื่น: ทั้งสองฝั่
 test("กดโทรก่อน socket ของห้องเปิดเสร็จ: คำสั่งโทรไม่หาย อีกฝั่งดัง · วางก่อนต่อได้ = อีกฝั่งไม่ดัง", async () => {
   const b = await open(2, chat(data().call));
   const a = await open(1, "/chat/home");
-  // จากนี้ socket ของห้องใช้เวลาเปิด 4 วิ
-  await a.evaluate(() => {
-    const WS = window.WebSocket;
-    window.WebSocket = class extends WS {
-      up = false;
-      get readyState() {
-        return super.readyState === 1 && !this.up ? 0 : super.readyState;
-      }
-      set onopen(f: (() => void) | null) {
-        this.addEventListener("open", () => setTimeout(() => ((this.up = true), f?.()), 4000));
-      }
-    } as typeof WebSocket;
-  });
+  await slowRt(a, 4000);
   const sent = (t: string) => a.evaluate((t) => (window as unknown as W).__sent.filter((x) => x.includes(`"${t}"`)).length, t);
   const call = async () => {
     await visit(a, data().call);
@@ -338,9 +340,15 @@ test("ระหว่างสาย: อัดเสียง/โทรใน�
   const { a, b } = await talk();
   const mics = (await st(a)).mics;
   await a.getByTestId("call-minimize").click();
+  await slowRt(a, 1500);
   await visit(a, data().rooms[0]);
   await a.locator(".app-top button.ibtn-accent").first().click();
-  await expect(a.getByText("กำลังโทรอยู่ วางสายก่อนแล้วลองใหม่")).toBeVisible();
+  const why = a.getByText("กำลังโทรอยู่ วางสายก่อนแล้วลองใหม่");
+  await expect(why).toBeVisible();
+  // แตะก่อน socket ของห้องต่อติด: ต่อติดแล้วเหตุผลต้องยังอยู่ (เดิมถูกลบทิ้งทันที)
+  await a.waitForFunction(() => (window as unknown as W).__rt.at(-1)?.readyState === 1);
+  await a.waitForTimeout(300);
+  await expect(why).toBeVisible();
   const mic = a.locator(".composer .mic-btn");
   await mic.dispatchEvent("pointerdown", { pointerId: 1, button: 0 });
   await expect(a.getByText("กำลังโทรอยู่ อัดเสียงได้หลังวางสาย")).toBeVisible();
