@@ -1,6 +1,6 @@
 /** #theme-toggle (issue #260): การ์ด "หน้าตาแอป" · จำค่า · ตามเครื่องเปลี่ยนทันที · หน้าแรกจากเซิร์ฟเวอร์ถูกสีตั้งแต่ภาพแรก */
 import { readFileSync } from "node:fs";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
@@ -145,4 +145,32 @@ test("กล่องแจ้งก่อนคุยกับ AI (ส่งข
     }
   }
   await p.context().close();
+});
+
+test("service worker: หน้าที่เก็บไว้ในเครื่องก่อนเปลี่ยนหน้าตา เปิดใหม่ได้หน้าตาใหม่ตั้งแต่เฟรมแรก", async ({ browserName }) => {
+  test.skip(browserName !== "chromium", "service worker + Cache Storage — Chromium");
+  const b = await chromium.launch({ args: ["--ignore-certificate-errors"] });
+  try {
+    const c = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "allow", viewport: { width: 390, height: 844 }, storageState: `${STATE}/nok.json` });
+    // จดหน้าตาในเฟรมแรกที่เบราว์เซอร์จะวาด
+    await c.addInitScript(() => requestAnimationFrame(() => { const h = document.documentElement; (window as unknown as { first: unknown }).first = [h.getAttribute("data-arena-theme"), h.getAttribute("data-arena-look")]; }));
+    const p = await c.newPage();
+    await p.goto(`${BASE}/chat/home`);
+    await p.waitForFunction(() => navigator.serviceWorker?.ready.then(() => true), null, { timeout: 15_000 });
+    await p.reload();
+    await expect.poll(() => p.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 10_000 }).toBe(true);
+    const old = () => p.evaluate(async () => { for (const k of await caches.keys()) { const r = await (await caches.open(k)).match(`${location.origin}/chat/home`); if (r) return (await r.text()).match(/<html[^>]*>/)?.[0] ?? ""; } return ""; });
+    await p.reload();
+    await expect.poll(old, { timeout: 10_000 }).toContain('data-arena-look="glass-b"');
+    await p.evaluate(() => { const a = (window as unknown as { arenaLook: { set(k: string, v: string): boolean } }).arenaLook; a.set("theme", "dark"); a.set("look", "solid"); });
+    expect(await old(), "ในเครื่องยังเป็นหน้าเก่า").toContain('data-arena-look="glass-b"');
+    const res = await p.goto(`${BASE}/chat/home`);
+    expect(res?.fromServiceWorker()).toBe(true);
+    expect(await p.evaluate(() => (window as unknown as { first: unknown }).first)).toEqual(["dark", "solid"]);
+    await p.locator(".tabbar").waitFor();
+    await expect.poll(() => state(p)).toMatchObject({ theme: "dark" });
+    expect(await p.evaluate(() => document.documentElement.getAttribute("data-arena-look"))).toBe("solid");
+  } finally {
+    await b.close();
+  }
 });
