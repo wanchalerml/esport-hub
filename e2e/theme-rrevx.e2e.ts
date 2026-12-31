@@ -31,7 +31,6 @@ function contrastFailures(page: Page) {
       // #glass-ui: ชั้นโปร่งที่ผ่านมา (บนสุดก่อน) → ผสมลงบนพื้นจริงทุกสีที่เป็นไปได้
       const veil: number[][] = [];
       const mix = (base: number[][]) => base.map((b) => veil.reduceRight((under, v) => [0, 1, 2].map((i) => v[i] * v[3] + under[i] * (1 - v[3])), b));
-      const gradient = (img: string) => (img.match(/(rgba?|color)\([^)]+\)/g) ?? []).map(parse).filter((c) => c[3] === undefined || c[3] > 0.5);
       for (let e = el; e; e = e.parentElement) {
         const s = getComputedStyle(e);
         const img = s.backgroundImage;
