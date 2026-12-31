@@ -174,3 +174,6 @@
 
 ## #stickers-3d (issue #254) — คำบนสติกเกอร์ ชื่อชุด และคำค้น (zh-Hans / ko / lo / vi = machine draft)
 `src/stickers/stickers-3d.json` (คำ 76 ตัว + ชื่อ 9 ชุด รวมอิ๊กซี่ #mascot-guide) · `src/stickers/keywords-3d.ts` (คำค้น) — ขอเจ้าของภาษาตรวจ โดยเฉพาะลาว: `space-mind` `festival-lunar` `festival-xmas` `work-wait` · แก้คำแล้วทำตาม `design/stickers-3d/README.md`
+
+## #theme-toggle · #glass-ui (issue #260, #252) — การ์ด "หน้าตาแอป" ในตั้งค่า (zh-Hans / ko / lo / vi = machine draft)
+คีย์ `u.look` (ชื่อการ์ด · สี 3 แบบ · พื้นผิว 3 แบบ) ใน `src/i18n/locales/*` — ขอเจ้าของภาษาตรวจ โดยเฉพาะลาว "ທຶບ" และเกาหลี "앱 화면"

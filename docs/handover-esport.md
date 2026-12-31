@@ -1,5 +1,10 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #theme-toggle สีของแอป สว่าง/มืด/ตามเครื่อง (issue #260 · 1 ม.ค. 2570)
+- ที่เดียว: `src/lib/look.ts` · cookie `arena_theme` = light|dark|auto (host-only · Path=/ · 1 ปี) ใช้ร่วมกับแอปบน app.aaiixz.com · ไม่มี/ค่าแปลก = สว่าง
+- เซิร์ฟเวอร์ใส่ `data-arena-theme="dark"` มาในหน้าแรก + `LOOK_SCRIPT` ใน `<head>` อ่าน cookie ซ้ำก่อนวาด (หน้าที่ service worker เก็บไว้ · ตามเครื่อง) · CSP เดิม
+- `prefers-color-scheme` มีได้เฉพาะ look.ts (เทสต์ล็อก) · การ์ด `LookCard` ในตั้งค่า เปลี่ยนแล้วเรียก `swWipe()` · e2e: `e2e/look.e2e.ts`
+
 ## #chat-light แชทสว่างสำหรับทุกคน (issue #259 · 31 ธ.ค. 2569)
 - ไม่ตามโหมดมืดของเครื่องแล้ว · ห้ามใช้ `prefers-color-scheme` ใน `src` และ `public` (เทสต์ `test/ui-refresh.test.ts` ล็อก)
 - ชุดสีมืดเดิมยังครบ อยู่หลัง `html[data-arena-theme="dark"]` ชื่อเดียวกับแอปหลัก · ยังไม่มีอะไรตั้งค่านี้ รอ #theme-toggle · e2e เปิดด้วย `darkTheme()` ใน `e2e/theme.ts`

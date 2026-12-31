@@ -1159,6 +1159,7 @@ export const u: UI = {
   settingsProfile: "프로필",
   settingsPrivacy: "개인정보",
   settingsNotifications: "알림",
+  look: { title: "앱 화면", color: "색상", light: "밝게", dark: "어둡게", auto: "기기 설정", surface: "표면", "glass-b": "유리 B", "glass-a": "유리 A", solid: "불투명" },
   settingsLanguage: "언어 / 지역",
   settingsAccount: "계정",
   settingsSafety: "안전",

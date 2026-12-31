@@ -57,7 +57,7 @@ for (const [name, dark, bg, fg, top] of [
         if (r.top) expect(r.top, `${path} หัว`).toBe(top);
         expect(await p.evaluate(() => (window as unknown as W).__bg), `${path} สีพื้นทุกเฟรม`).toEqual([bg]);
       }
-      expect(await p.locator('meta[name="theme-color"]').evaluateAll((m) => m.map((x) => [x.getAttribute("content"), x.getAttribute("media")]))).toEqual([["#FFFFFF", null]]);
+      expect(await p.locator('meta[name="theme-color"]').evaluateAll((m) => m.map((x) => [x.getAttribute("content"), x.getAttribute("media")]))).toEqual([[dark ? "#111A2E" : "#FFFFFF", null]]);
       await p.context().close();
     }
   });

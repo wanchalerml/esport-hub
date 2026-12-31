@@ -10,7 +10,7 @@
   --brand-grad: var(--arena-grad-3, linear-gradient(92deg, #22D3EE 0%, #7DF0C0 55%, #A3E635 100%));
   color-scheme: only light;
 }
-/* #chat-light (issue #259): สว่างสำหรับทุกคน ไม่ตามโหมดของเครื่อง · ชุดมืดเก็บไว้หลัง data-arena-theme="dark" (ชื่อเดียวกับแอปหลัก) รอปุ่ม #theme-toggle ยังไม่มีอะไรตั้งค่านี้ · ห้ามใช้ prefers-color-scheme (เทสต์ล็อก) */
+/* #theme-toggle (issue #260): สว่างเป็นค่าเริ่มต้นของทุกคน · ชุดมืดเมื่อผู้ใช้เลือก (html[data-arena-theme="dark"] · src/lib/look.ts) · ห้ามใช้ prefers-color-scheme ใน CSS */
 html[data-arena-theme="dark"] {
   color-scheme: dark; --bg: var(--arena-navy, #0A1020); --fg: var(--arena-text, #F1F5F9); --ink2: var(--arena-ink2, #CBD5E1); --muted: var(--arena-on-navy-muted, #B9C2D3);
   --card: var(--arena-card, #111A2E); --card-2: var(--arena-card-2, #16223A); --line: #24324D;
@@ -1577,3 +1577,21 @@ button.quote { cursor: pointer; }
 .share-to .share-row { margin: 0 -10px; padding-inline: 10px; }
 .star-list li { border-radius: 18px; padding: 12px; }
 .star-list .ibtn { border-color: transparent; background: none; color: var(--muted); }
+
+/* ═══ #theme-toggle (issue #260): การ์ด "หน้าตาแอป" ในตั้งค่า ═══ */
+.look-card { margin-top: 12px; padding: 16px; }
+.look-card h2 { margin: 0 0 8px; font-size: 16px; }
+.look-row { border: 0; margin: 0; padding: 0; min-width: 0; }
+.look-row + .look-row { margin-top: 12px; }
+.look-row legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.look-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr)); gap: 8px; }
+.look-opt { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: 8px 6px; border: 2px solid var(--line); border-radius: 16px; background: var(--card); cursor: pointer; text-align: center; }
+.look-opt input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.look-opt:has(input:checked) { border-color: var(--accent); background: var(--soft); color: var(--fg); }
+.look-opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.look-opt:has(input:checked)::after { content: "✓"; position: absolute; top: 4px; right: 8px; font-size: 14px; font-weight: 700; color: var(--accent); }
+html[data-arena-theme="dark"] .look-opt:has(input:checked)::after { color: var(--fg); }
+.look-t { font-size: 14px; line-height: 1.4; }
+.look-sw { width: 44px; height: 30px; border-radius: 9px; border: 1px solid var(--line); background: var(--arena-l-bg, #F4F6FA); }
+.look-dark { background: var(--arena-navy, #0A1020); }
+.look-auto { background: linear-gradient(115deg, var(--arena-l-bg, #F4F6FA) 50%, var(--arena-navy, #0A1020) 50%); }

@@ -1146,6 +1146,7 @@ export const u: UI = {
   settingsProfile: "Hồ sơ",
   settingsPrivacy: "Quyền riêng tư",
   settingsNotifications: "Thông báo",
+  look: { title: "Giao diện", color: "Màu", light: "Sáng", dark: "Tối", auto: "Theo máy", surface: "Bề mặt", "glass-b": "Kính B", "glass-a": "Kính A", solid: "Đặc" },
   settingsLanguage: "Ngôn ngữ / khu vực",
   settingsAccount: "Tài khoản",
   settingsSafety: "An toàn",

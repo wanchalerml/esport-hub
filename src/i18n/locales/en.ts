@@ -1157,6 +1157,7 @@ export const u: UI = {
   settingsProfile: "Profile",
   settingsPrivacy: "Privacy",
   settingsNotifications: "Notifications",
+  look: { title: "App look", color: "Colour", light: "Light", dark: "Dark", auto: "Device", surface: "Surface", "glass-b": "Glass B", "glass-a": "Glass A", solid: "Solid" },
   settingsLanguage: "Language / zone",
   settingsAccount: "Account",
   settingsSafety: "Safety",

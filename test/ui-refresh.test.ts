@@ -44,17 +44,17 @@ const ratio = (a: RGB, b: RGB) => {
 const every = import.meta.glob(["../src/**/*.{ts,tsx,css}", "../public/**/*.{js,svg,css,html}"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 describe("#chat-light (issue #259)", () => {
-  it("ไม่มีที่ไหนใน src และ public เลือกสีตามโหมดของเครื่อง", () => {
+  it("ไม่มีที่ไหนใน src และ public เลือกสีตามโหมดของเครื่อง · ยกเว้น look.ts เมื่อผู้ใช้เลือกตามเครื่อง", () => {
     expect(Object.keys(every).length).toBeGreaterThan(100);
-    expect(Object.entries(every).filter(([, s]) => /\(\s*prefers-color-scheme|color-scheme:\s*light dark|light-dark\(/.test(s)).map(([f]) => f)).toEqual([]);
+    expect(Object.entries(every).filter(([, s]) => /\(\s*prefers-color-scheme|color-scheme:\s*light dark|light-dark\(/.test(s)).map(([f]) => f)).toEqual(["../src/lib/look.ts"]);
   });
-  it("ชุดมืดเดิมยังครบ 9 กฎ หลัง data-arena-theme=dark · ยังไม่มีโค้ดตั้งค่านี้ (รอ #theme-toggle)", () => {
+  it("ชุดมืดอยู่หลัง data-arena-theme=dark ทั้งหมด · ตั้งค่านี้จาก look.ts ที่เดียว", () => {
     const rules = [...css.matchAll(/^html\[data-arena-theme="dark"\]([^{]*)\{/gm)].map((m) => m[1].trim());
-    expect(rules).toEqual(["", ".banner", "", ".maint-banner", ".gsi-btn", ".gsi-btn:hover", "", ".stt-rate", ""]);
+    expect(rules).toEqual(["", ".banner", "", ".maint-banner", ".gsi-btn", ".gsi-btn:hover", "", ".stt-rate", "", ".look-opt:has(input:checked)::after"]);
     expect(lightCss).toContain("color-scheme: only light;");
     expect(darkCss).toContain("color-scheme: dark;");
     expect([dark["--bg"], dark["--card"]]).toEqual(["var(--arena-navy, #0A1020)", "var(--arena-card, #111A2E)"]);
-    expect(Object.entries(every).filter(([f, s]) => !f.endsWith(".css") && /arena-theme|arenaTheme/.test(s)).map(([f]) => f)).toEqual([]);
+    expect(Object.entries(every).filter(([f, s]) => !f.endsWith(".css") && /data-arena-theme|arenaTheme/.test(s)).map(([f]) => f)).toEqual(["../src/lib/look.ts"]);
   });
 });
 
