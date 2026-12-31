@@ -87,6 +87,8 @@ describe("#say-fallback parseReply/normalizeReply", () => {
 
   it("ว่าง = say ว่าง", () => {
     expect(parseReply("")).toEqual({ emotion: "neutral", say: "", text: "" });
+    // แท็กปิดท้ายคำตอบไม่ลงแชท
+    expect(parseReply("<sorry>ลองเช็กครับ\n</sorry>")).toMatchObject({ emotion: "sorry", text: "ลองเช็กครับ" });
   });
 });
 

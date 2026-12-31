@@ -124,7 +124,8 @@ export function callHelp(question: string, history: Turn[], lang: string, origin
 
   const before = recent.filter((t) => t.role === "user").map((t) => phoneOf(t.content)).filter((p) => p !== null).at(-1) ?? null;
   const phone: Phone | null = said ?? before ?? (reply ? "android" : null);
-  const cite = "This block counts as <knowledge> for this question.";
+  // บอกความหมายตรง ๆ: คำถามลาว/ถอดเสียงเพี้ยนทำให้ Haiku ขึ้นต้นว่า "ไม่แน่ใจ" ทั้งที่มีคำตอบ (eval รอบแรกของ PR 251)
+  const cite = `This block counts as <knowledge> for this question. The question is clear: incoming ${APP} calls do not ring or show on the user's phone, or they ask where that phone setting is. Do not say you are unsure what they mean, do not ask them to repeat, and do not use <confused>; use <neutral>.`;
   if (phone === "iphone") return { kind: "iphone", block: wrap(`${cite} The user has an iPhone. There is no checked iPhone guide: do NOT give Android menu paths. Answer from <app_guide> if it covers this; otherwise say you are not sure and follow the normal handoff rule.`) };
   if (!phone)
     return {
@@ -132,14 +133,14 @@ export function callHelp(question: string, history: Turn[], lang: string, origin
       block: wrap(`${cite} The user's phone brand is unknown, and the settings differ by brand. Reply with ONE short question only: which phone brand do they use (Samsung, Xiaomi/Redmi/POCO, OPPO/realme, vivo, Huawei, another Android, or iPhone)? Do not list any settings or menus yet. Do not write [HANDOFF].`),
     };
   const link = helpLink(phone, lang, origin);
-  const name = phone === "android" ? "Android (general guide)" : FILES[phone].name;
+  const name = phone === "android" ? "Android (general guide)" : FILES[phone].name.replaceAll(" · ", "/");
   const block = wrap(
     [
-      `${cite} Checked guide for incoming calls that do not ring. The user's phone: ${name}.`,
+      `${cite} Checked guide for incoming calls that do not ring. The user's phone: ${name} (same menus for all of these; do not ask which one).`,
       ...helpSections(phone, lang).map((x) => `${x.title}\n${x.body}`),
       `Test: ${named(index.ui[fileLang(lang)].test)}`,
       `Link: ${link}`,
-      "How to answer: use only the menu paths above, copied as written; never add menus from memory or from another brand. If the user asked about one setting, give only that one; otherwise give all 4 briefly, one short line each. Say honestly that menu names may differ a little by model or version. Where the text mentions a button below, that button is on the Link page opened inside the app, not in this chat. End with the Test step, then the Link on its own line. Never promise that calls will ring and never say a setting is already correct: you cannot see the phone. You have the answer, so do not write [HANDOFF].",
+      "How to answer: use only the menu paths above, copied as written; never add menus from memory or from another brand. Start with the steps at once, no introduction. If the user asked about one setting, give only that one. Otherwise give items 1 and 2 with their menu path, one line each, then ONE short line saying to also check notifications and ring volume (items 3 and 4, no paths; details are on the Link page). Keep the whole answer under about 600 characters so it is never cut off. Say honestly in a few words that menu names may differ a little by model or version. Where the text mentions a button below, that button is on the Link page opened inside the app, not in this chat. End with the Test step, then the Link on its own line. Never promise that calls will ring and never say a setting is already correct: you cannot see the phone. You have the answer, so do not write [HANDOFF].",
     ].join("\n"),
   );
   return { kind: "steps", brand: phone, link, block };

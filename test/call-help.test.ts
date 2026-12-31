@@ -2,6 +2,8 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { CALLS, OFF_TOPIC } from "../eval/calls";
+import { CASES } from "../eval/cases";
+import { LAO_VOICE, PAIRS } from "../eval/pairs";
 import android from "../src/server/ai/call-help/android.json?raw";
 import huawei from "../src/server/ai/call-help/huawei.json?raw";
 import index from "../src/server/ai/call-help/index.json?raw";
@@ -121,6 +123,9 @@ describe("ชุดความรู้ต่อคำถาม", () => {
 });
 
 describe("ชุด eval", () => {
+  it("ข้อ eval เดิม (ทั่วไป/ถอดเสียง/ลาว) ไม่ได้ชุดความรู้เพิ่ม = prompt เหมือนเดิมทุกตัวอักษร", () => {
+    for (const c of [...CASES, ...PAIRS, ...LAO_VOICE]) expect(callHelp(c.q, [], c.lang), c.id).toBeNull();
+  });
   it("≥ 12 ข้อ · 5 ยี่ห้อ + ไม่รู้ยี่ห้อ · ไทย/ลาว/อังกฤษ · ข้อไม่เกี่ยวไม่ใส่ชุดความรู้ ข้อที่เหลือใส่", () => {
     expect(CALLS.length).toBeGreaterThanOrEqual(12);
     expect(new Set(CALLS.map((c) => c.id)).size).toBe(CALLS.length);

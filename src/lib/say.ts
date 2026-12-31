@@ -19,6 +19,8 @@ export const SPEAK_MAX_CHARS = 600;
 const OPEN = "<say>";
 const CLOSE = "</say>";
 type ReplyEmotion = "happy" | "heart" | "neutral" | "sorry" | "surprised" | "confused";
+/** แท็กปิด (</confused>) ที่ AI เผลอใส่ท้ายคำตอบ — ไม่บันทึกลงแชท (เจอใน eval ของ PR 251) */
+const CLOSE_EMOTION_RE = /\s*<\/\s*(?:happy|heart|neutral|sorry|surprised|confused)\s*>/gi;
 const LEAD_EMOTION_RE = /^\s*<\s*(happy|heart|neutral|sorry|surprised|confused)\s*>\s*/i;
 /** ประโยคแรกจากสตรีม: อย่างน้อยกี่ตัวก่อนนับจุดจบ (กัน "1." / "ค่ะ!" สั้นเกิน) */
 export const AUTO_SAY_MIN_CHARS = 8;
@@ -184,7 +186,7 @@ export function firstSentenceEnd(text: string): number {
  */
 export function parseReply(raw: string): { emotion: ReplyEmotion; say: string; text: string } {
   let emotion: ReplyEmotion = "neutral";
-  let body = raw;
+  let body = raw.replace(CLOSE_EMOTION_RE, "");
   const m = body.match(LEAD_EMOTION_RE);
   if (m) {
     emotion = m[1].toLowerCase() as ReplyEmotion;

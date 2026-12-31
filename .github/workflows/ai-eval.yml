@@ -26,9 +26,9 @@ on:
         options: [claude-haiku-5-5, claude-sonnet-5-5]
         default: claude-haiku-5-5
       set:
-        description: "ชุดข้อ: all · voice (ถอดเสียง/โหมดเสียง) · scoped (= รอบ PR: Haiku vs Sonnet + ลาว + คู่จริง 12 ข้อ ≤ $0.38)"
+        description: "ชุดข้อ: all · voice (ถอดเสียง/โหมดเสียง) · calls (สายเข้าไม่ดัง ≈ $0.01) · scoped (= รอบ PR: Haiku vs Sonnet + ลาว + คู่จริง 12 ข้อ ≤ $0.38)"
         type: choice
-        options: [all, voice, scoped]
+        options: [all, voice, scoped, calls]
         default: scoped
       compare:
         description: "เทียบก่อน/หลังแก้ (main เทียบกับกิ่งนี้) + Haiku/Sonnet ในรอบเดียว · เพดานรวม ≈ $0.35 · ทำตารางสรุป"
