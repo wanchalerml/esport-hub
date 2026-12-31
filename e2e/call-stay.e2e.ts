@@ -414,7 +414,9 @@ for (const [name, w, h, lang] of [["360-th", 360, 740, "th"], ["360-en", 360, 74
     const shot = async (n: string) => {
       await mini(a);
       await expect(a.locator(".sk-list, .skeleton, .sk")).toHaveCount(0);
-      await expect(a.locator(".call-remote")).toBeInViewport();
+      // ก่อนเฟรมแรกมา แอปวางการ์ดรูปเพื่อน (call-remote-wait · class call-remote เหมือนกัน) → รอภาพจริงแล้วค่อยวัด/ถ่าย
+      await expect(a.getByTestId("call-remote-wait")).toHaveCount(0, { timeout: 15_000 });
+      await expect(a.getByTestId("call-remote")).toBeInViewport();
       const r = await a.evaluate(() => {
         const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
         const [m, v] = [box(".call-mini"), box(".call-remote")];

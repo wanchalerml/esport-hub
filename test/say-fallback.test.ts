@@ -87,6 +87,11 @@ describe("#say-fallback parseReply/normalizeReply", () => {
 
   it("ว่าง = say ว่าง", () => {
     expect(parseReply("")).toEqual({ emotion: "neutral", say: "", text: "" });
+    // แท็กปิดท้ายคำตอบไม่ลงแชท
+    expect(parseReply("<sorry>ลองเช็กครับ\n</sorry>")).toMatchObject({ emotion: "sorry", text: "ลองเช็กครับ" });
+    expect(parseReply("<neutral><say>สั้น</say>เต็ม https://a.b/c?lang=th</reasoning_effort>").text).toBe("เต็ม https://a.b/c?lang=th");
+    expect(parseReply("<neutral><say>สั้น</say>")).toMatchObject({ say: "สั้น", text: "สั้น" });
+    expect(parseReply("<neutral>ใช้ <b>หนา</b>").text).toBe("ใช้ <b>หนา</b>");
   });
 });
 

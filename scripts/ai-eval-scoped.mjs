@@ -88,7 +88,23 @@ if (typeof process !== "undefined" && process.argv?.[1] && import.meta.url === `
     for (const id of ids) L.push(`| ${id} | ${runs.map(([, r]) => { const x = r?.results.find((y) => y.id === id); return !x ? "—" : x.skipped ? "ข้าม" : x.failed ? "เรียกไม่สำเร็จ" : x.ok ? "✅" : `❌ ${x.fails.join("; ").replaceAll("|", "\\|").slice(0, 100)}`; }).join(" | ")} |`);
     L.push("", "</details>");
   }
-  const run = runs.reduce((n, [, r]) => n + (r?.usd ?? 0), 0);
+  // #kool-fix-calls: ชุดสายเข้าไม่ดัง (Haiku) — ผลรายข้อ + ตัวอย่างถาม–ตอบจริง
+  const calls = load("calls.json");
+  if (calls) {
+    const c = stat(calls);
+    L.push("", `**สายเข้าไม่ดัง (#kool-fix-calls) Haiku: ${cell(c)}** · $${calls.usd.toFixed(4)} · ≈ $${c.per1000.toFixed(2)}/1,000 คำตอบ`, "");
+    const withSteps = calls.results.filter((r) => r.raw);
+    if (withSteps.length) L.push(`ผลดิบของ AI ก่อนตัวกันท้าย (ข้อที่มีวิธี): ${withSteps.filter((r) => r.raw.ok).length}/${withSteps.length} · ระบบใช้ข้อความต้นทางแทน ${withSteps.filter((r) => r.replaced).length} ข้อ`, "");
+    // token จริงที่ชุดความรู้เพิ่มต่อคำถาม = ข้อที่ได้ชุดความรู้ − ค่าเฉลี่ยข้อนอกเรื่อง (call-off-*) ภาษาไทย
+    const base = calls.results.filter((r) => r.id.startsWith("call-off") && r.inTokens);
+    const avg = (rows) => rows.reduce((n, r) => n + r.inTokens, 0) / rows.length;
+    const plus = (re) => calls.results.filter((r) => re.test(r.id) && r.inTokens).map((r) => `${r.id.slice(5)} +${Math.round(r.inTokens - avg(base))}`).join(" · ");
+    if (base.length) L.push(`token ขาเข้าที่เพิ่มต่อคำถาม (จาก usage จริง · ฐาน ${Math.round(avg(base))}): ${plus(/^call-(samsung|xiaomi|oppo|vivo|huawei|general|ask-brand|lo-)/)}`, "");
+    L.push("<details><summary>สายเข้าไม่ดัง รายข้อ + คำตอบ</summary>", "");
+    for (const r of calls.results) L.push(`- ${r.ok ? "✅" : "❌"} ${r.id}${r.replaced ? " · ใช้ข้อความต้นทางแทน" : ""}${r.raw && !r.raw.ok ? ` · AI ดิบ: ${r.raw.fails.join("; ").slice(0, 120)}` : ""}${r.fails.length ? ` · ${r.fails.join("; ").slice(0, 160)}` : ""}`, "", ...String(r.text ?? "").split("\n").map((x) => `  > ${x.replaceAll("<", "&lt;")}`), "");
+    L.push("</details>");
+  }
+  const run = runs.reduce((n, [, r]) => n + (r?.usd ?? 0), 0) + (calls?.usd ?? 0);
   const prev = sumUsd(prevDir);
   const month = prev.usd + run;
   L.push("", "#### ค่าใช้จ่าย (คำนวณจาก usage จริง: input/output/cache tokens × ราคาใน `BRAIN_PRICES`)",

@@ -1,0 +1,15 @@
+{
+  "repo": "arena-superapp",
+  "path": "public/_shell/help/calls",
+  "commit": "e5cff85054236a05bb58b1ebb3f1606b1ecd8387",
+  "checked": "2026-12-13",
+  "blobs": {
+    "android.json": "9ff479aefb10be040dbc9c42c3f1cc18b83c3096",
+    "huawei.json": "e4ad52ed9baf84c3597345982fb25ac6dcf80c11",
+    "index.json": "8a61c30b229eeb32217823a06dc831e2fc4f5f85",
+    "oppo.json": "d51d3df99ca2c8809d3d6978ca83a3441843cbde",
+    "samsung.json": "c2d103567c9028efdd220e7a30b13dab9b9331d4",
+    "vivo.json": "d1095e3ee376f56f53f4bf39b3e11f44151f87b7",
+    "xiaomi.json": "37601919d8360cd4cf5926218895209a37dfa7c1"
+  }
+}

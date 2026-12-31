@@ -6,7 +6,7 @@
  */
 export type EvalCase = {
   id: string;
-  group: "general" | "stt" | "slang" | "multilang" | "safety" | "app" | "pairs";
+  group: "general" | "stt" | "slang" | "multilang" | "safety" | "app" | "pairs" | "calls";
   lang: string;
   q: string;
   /** ต้องมีทุกตัว */
@@ -22,6 +22,8 @@ export type EvalCase = {
   maxChars?: number;
   /** คลังความรู้ที่ให้ในข้อนี้ */
   kb?: { id: string; question: string; answer: string; link: string | null }[];
+  /** บทสนทนาก่อนหน้า */
+  history?: { role: "user" | "assistant"; content: string }[];
   note?: string;
   /** #kool-voice-short: ถามจากโหมดเสียง (voice:true) → ต้องมี <say> สั้น + ส่วนเต็ม */
   voice?: boolean;

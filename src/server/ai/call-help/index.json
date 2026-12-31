@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "checked": "2026-12-13",
+  "brands": [
+    {
+      "brand": "samsung",
+      "name": "Samsung"
+    },
+    {
+      "brand": "xiaomi",
+      "name": "Xiaomi · Redmi · POCO"
+    },
+    {
+      "brand": "oppo",
+      "name": "OPPO · realme"
+    },
+    {
+      "brand": "vivo",
+      "name": "vivo · iQOO"
+    },
+    {
+      "brand": "huawei",
+      "name": "Huawei"
+    },
+    {
+      "brand": "android",
+      "name": "Android"
+    }
+  ],
+  "fallback": "android",
+  "brandFor": {
+    "samsung": "samsung",
+    "xiaomi": "xiaomi",
+    "redmi": "xiaomi",
+    "poco": "xiaomi",
+    "oppo": "oppo",
+    "realme": "oppo",
+    "vivo": "vivo",
+    "iqoo": "vivo",
+    "huawei": "huawei"
+  },
+  "checks": [
+    "battery",
+    "fullScreen",
+    "notify",
+    "ringtone"
+  ],
+  "langs": [
+    "en",
+    "th",
+    "lo",
+    "vi",
+    "zh",
+    "ko"
+  ],
+  "ui": {
+    "en": {
+      "title": "Make {app} calls ring",
+      "pick": "Choose your phone brand",
+      "other": "Other Android phones",
+      "intro": "An {app} call rings like a normal phone call only when these 4 things are allowed on your phone. Do them once.",
+      "checked": "Last checked: {date}",
+      "inApp": "Open this page in the {app} app to get a button that goes straight to each setting.",
+      "open": "Open this setting",
+      "test": "Then test it: Me → Notifications → “Test incoming call (10 s)”, lock the screen and wait."
+    },
+    "th": {
+      "title": "ทำให้สายเข้า {app} ดัง",
+      "pick": "เลือกยี่ห้อโทรศัพท์",
+      "other": "Android ยี่ห้ออื่น",
+      "intro": "สายเข้า {app} จะดังเหมือนสายโทรศัพท์ปกติ ก็ต่อเมื่ออนุญาต 4 อย่างนี้ในเครื่อง ทำครั้งเดียวพอ",
+      "checked": "ตรวจล่าสุด: {date}",
+      "inApp": "เปิดหน้านี้ในแอป {app} จะมีปุ่มพาไปที่หน้าตั้งค่าแต่ละข้อได้ทันที",
+      "open": "เปิดหน้าตั้งค่านี้",
+      "test": "จากนั้นทดสอบ: ฉัน → การแจ้งเตือน → “ทดสอบสายเข้า (10 วิ)” แล้วล็อกจอรอ"
+    },
+    "lo": {
+      "title": "ເຮັດໃຫ້ສາຍເຂົ້າ {app} ດັງ",
+      "pick": "ເລືອກຍີ່ຫໍ້ໂທລະສັບ",
+      "other": "Android ຍີ່ຫໍ້ອື່ນ",
+      "intro": "ສາຍເຂົ້າ {app} ຈະດັງຄືສາຍໂທລະສັບທຳມະດາ ກໍຕໍ່ເມື່ອອະນຸຍາດ 4 ຢ່າງນີ້ໃນເຄື່ອງ ເຮັດເທື່ອດຽວພໍ",
+      "checked": "ກວດລ່າສຸດ: {date}",
+      "inApp": "ເປີດໜ້ານີ້ໃນແອັບ {app} ຈະມີປຸ່ມພາໄປໜ້າຕັ້ງຄ່າແຕ່ລະຂໍ້ໄດ້ທັນທີ",
+      "open": "ເປີດໜ້າຕັ້ງຄ່ານີ້",
+      "test": "ຈາກນັ້ນທົດສອບ: ຂ້ອຍ → ການແຈ້ງເຕືອນ → “ທົດສອບສາຍເຂົ້າ (10 ວິ)” ແລ້ວລັອກຈໍລໍຖ້າ"
+    },
+    "vi": {
+      "title": "Để cuộc gọi {app} đổ chuông",
+      "pick": "Chọn hãng điện thoại",
+      "other": "Điện thoại Android khác",
+      "intro": "Cuộc gọi {app} chỉ đổ chuông như cuộc gọi thường khi điện thoại cho phép 4 điều sau. Chỉ cần làm một lần.",
+      "checked": "Kiểm tra lần cuối: {date}",
+      "inApp": "Mở trang này trong ứng dụng {app} để có nút đi thẳng tới từng mục cài đặt.",
+      "open": "Mở cài đặt này",
+      "test": "Sau đó thử: Tôi → Thông báo → “Thử cuộc gọi đến (10 giây)”, khóa màn hình và chờ."
+    },
+    "zh": {
+      "title": "让 {app} 来电响铃",
+      "pick": "选择手机品牌",
+      "other": "其他安卓手机",
+      "intro": "只有在手机上允许以下 4 项，{app} 来电才会像普通电话一样响铃。只需设置一次。",
+      "checked": "最后检查：{date}",
+      "inApp": "在 {app} 应用中打开本页，每一项都有直达设置的按钮。",
+      "open": "打开此设置",
+      "test": "然后测试：我 → 通知 →“测试来电（10 秒）”，锁屏等待。"
+    },
+    "ko": {
+      "title": "{app} 전화가 울리게 하기",
+      "pick": "휴대폰 브랜드를 고르세요",
+      "other": "다른 Android 휴대폰",
+      "intro": "{app} 전화는 휴대폰에서 아래 4가지를 허용해야 일반 전화처럼 울립니다. 한 번만 하면 됩니다.",
+      "checked": "마지막 확인: {date}",
+      "inApp": "{app} 앱에서 이 페이지를 열면 각 설정으로 바로 가는 버튼이 있습니다.",
+      "open": "이 설정 열기",
+      "test": "그다음 테스트: 나 → 알림 → “수신 전화 테스트 (10초)”를 누르고 화면을 잠근 뒤 기다리세요."
+    }
+  }
+}
