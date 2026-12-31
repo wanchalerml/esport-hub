@@ -13,7 +13,7 @@ import { notifyUsers } from "../hub";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
 import { assistantContext, forgetFromChat, rememberNotes, splitMemos } from "./assistant";
 import { appGuide } from "../ai/app-guide";
-import { callHelp, settleSteps } from "../ai/call-help";
+import { brandChoices, callHelp, instantHelp, settleSteps } from "../ai/call-help";
 import { attachmentTag, claimMedia, cleanupMedia, contentBlock, mediaConfig, recordMediaCost, type MediaKind } from "./support-media";
 import { BRAIN_MODEL, voiceModelOf, buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
 import { firstSentences, parseReply, SayStream, speakable } from "@/lib/say";
@@ -244,7 +244,7 @@ async function addMsg(ctx: Ctx, threadId: string, m: { role: MsgRow["role"]; aut
   return { id, thread_id: threadId, role: m.role, author_id: m.author_id ?? null, content: m.content, emotion: m.emotion ?? null, source: m.source ?? null, kb_id: m.kb_id ?? null, attachment: m.attachment ?? null, rating: null, created_at: at } satisfies MsgRow;
 }
 
-const publicMsg = (m: MsgRow) => ({ id: m.id, role: m.role, content: m.content, emotion: m.emotion, source: m.source, attachment: parseAttachment(m.attachment), rating: m.rating, created_at: m.created_at });
+const publicMsg = (m: MsgRow) => ({ id: m.id, role: m.role, content: m.content, emotion: m.emotion, source: m.source, attachment: parseAttachment(m.attachment), rating: m.rating, created_at: m.created_at, choices: m.source === "guide" ? brandChoices(m.content) : undefined });
 
 /** #report-reply: ข้อความตอบเรื่องแจ้งปัญหา + ผลที่ผู้แจ้งกดไว้ (ปุ่ม ใช้ได้แล้ว/ยังไม่ได้ ใต้ข้อความ "แก้แล้ว") */
 export type ReportLink = { id: string; kind: string | null; outcome: "confirmed" | "auto_closed" | "not_fixed" | null; latest: boolean };
@@ -372,6 +372,13 @@ async function noteFallback(db: D1Database, now: number) {
   await db
     .prepare("INSERT INTO ai_admin_usage_model_daily (day, model, fallbacks) VALUES (?, ?, 1) ON CONFLICT (day, model) DO UPDATE SET fallbacks = fallbacks + 1")
     .bind(dayKey(now), BRAIN_MODEL)
+    .run();
+}
+/** #calls-instant: ตอบจากคู่มือโดยไม่เรียก AI → นับครั้งในตัวนับรายวันเดิม (ชื่อแถวแทนโมเดล · ไม่มีค่าใช้จ่าย ไม่เก็บข้อความ) */
+async function noteInstant(db: D1Database, now: number, kind: "steps" | "ask") {
+  await db
+    .prepare("INSERT INTO ai_admin_usage_model_daily (day, model, requests) VALUES (?, ?, 1) ON CONFLICT (day, model) DO UPDATE SET requests = requests + 1")
+    .bind(dayKey(now), `call-guide:${kind}`)
     .run();
 }
 /** โมเดลของรอบนี้: โหมดเสียงใช้ VOICE_BRAIN_MODEL ถ้าไม่เกินเพดานค่าใช้จ่ายวันนี้ · แชทตัวอักษรใช้ Haiku เสมอ */
@@ -536,6 +543,22 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     return;
   }
 
+  const history: Turn[] = prior
+    .filter((m) => m.role === "user" || m.role === "ai" || m.role === "admin")
+    .map((m) => {
+      const a = parseAttachment(m.attachment);
+      const note = a ? `[${a.kind === "frame" ? "camera frame" : `attached ${a.kind}: ${a.name}`} — shown earlier, no longer available]\n` : "";
+      return { role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : note + m.content + (m.role === "user" && m.interrupted ? " [the user interrupted before any answer was given]" : "") };
+    });
+  const help = callHelp(text, history, lang, shellOrigin(ctx.env) ?? undefined);
+  // #calls-instant: สายเข้าไม่ดังเรื่องเดียวล้วน ๆ → ตอบจากคู่มือ/ถามยี่ห้อเอง · ไม่เรียก AI ไม่ใช้โควตา (ใช้ได้แม้ปิด AI หรืองบหมด)
+  const quick = media ? null : instantHelp(help, text, history, lang);
+  if (quick) {
+    emit({ t: "mode", mode: "kb" });
+    await noteInstant(ctx.db, ctx.now(), quick.kind);
+    return finish(quick.text, { source: "guide" });
+  }
+
   // 2) สวิตช์ / งบ 90% / โควตาต่อคน → ตอบจากคลังตรง ๆ หรือส่งแอดมิน
   const cfg = aiConfig(ctx.env);
   const kb = await searchKb(ctx.db, text);
@@ -554,15 +577,7 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
 
   // 3) AI
   emit({ t: "mode", mode: "ai" });
-  const history: Turn[] = prior
-    .filter((m) => m.role === "user" || m.role === "ai" || m.role === "admin")
-    .map((m) => {
-      const a = parseAttachment(m.attachment);
-      const note = a ? `[${a.kind === "frame" ? "camera frame" : `attached ${a.kind}: ${a.name}`} — shown earlier, no longer available]\n` : "";
-      return { role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : note + m.content + (m.role === "user" && m.interrupted ? " [the user interrupted before any answer was given]" : "") };
-    });
   // #kool-fix-calls: สายเข้าไม่ดัง → ใส่วิธีของยี่ห้อที่ผู้ใช้บอกในแชทนี้ (ไม่อ่านข้อมูลเครื่อง) · ทำแล้ว 1 รอบยังไม่ดัง = ส่งแอดมินทางเดิม ไม่ถาม AI ซ้ำ
-  const help = callHelp(text, history, lang, shellOrigin(ctx.env) ?? undefined);
   if (help?.kind === "handoff") {
     emit({ t: "mode", mode: "handoff" });
     return finish(canned("handoff", lang), { source: "rule", handoff: "nomatch" });
