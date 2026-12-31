@@ -58,6 +58,18 @@ describe("#chat-light (issue #259)", () => {
   });
 });
 
+describe("#contact-color: เมนู +", () => {
+  it("PlusKey ทุกตัวมีวงสีของตัวเอง ไม่ซ้ำกัน · ไอคอนอ่านออก ≥ 4.5:1", () => {
+    const keys = [...src["../src/components/ComposerBar.tsx"].match(/export type PlusKey = ([^;]+);/)![1].matchAll(/"(\w+)"/g)].map((m) => m[1]);
+    expect(keys).toEqual(expect.arrayContaining(["contact", "screenshot"]));
+    const bg = keys.map((k) => css.match(new RegExp(`\\.plus-ico-${k} \\{ background: ([^;]+); \\}`))?.[1] ?? `ไม่มีสี: ${k}`);
+    expect(bg.filter((v) => v.startsWith("ไม่มีสี"))).toEqual([]);
+    expect(new Set(bg).size).toBe(keys.length);
+    const ink = color("var(--arena-navy, #0A1020)", light);
+    for (const v of bg) expect(ratio(ink, color(v, light)), v).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe("#ui-refresh-chat", () => {
   it("ค่าหลักของโหมดสว่างตรงใบสั่ง: พื้น #F4F6FA · การ์ดขาว · ปุ่มหลัก #1E4DD4", () => {
     expect([light["--bg"], light["--card"], light["--btn"]]).toEqual(["var(--arena-l-bg, #F4F6FA)", "var(--arena-l-card, #FFFFFF)", "var(--arena-blue, #1E4DD4)"]);

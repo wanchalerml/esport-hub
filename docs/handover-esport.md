@@ -4,6 +4,7 @@
 - ไม่ตามโหมดมืดของเครื่องแล้ว · ห้ามใช้ `prefers-color-scheme` ใน `src` และ `public` (เทสต์ `test/ui-refresh.test.ts` ล็อก)
 - ชุดสีมืดเดิมยังครบ อยู่หลัง `html[data-arena-theme="dark"]` ชื่อเดียวกับแอปหลัก · ยังไม่มีอะไรตั้งค่านี้ รอ #theme-toggle · e2e เปิดด้วย `darkTheme()` ใน `e2e/theme.ts`
 - `color-scheme: only light` กัน Chrome Android แปลงสีมืดให้เอง · theme-color ค่าเดียว `#FFFFFF` · service worker เปลี่ยน cache หน้าเป็น `arena-pages-v2` (ลบหน้าเก่าที่ผูก CSS เดิม) ชื่อนี้ใช้ใน `src/lib/local-store.ts` ด้วย
+- **#contact-color**: `PlusKey` ใหม่ต้องมี `.plus-ico-<key>` ใน globals.css (เทสต์ล็อก) · ช่องพิมพ์ปรับความสูงใน `ComposerBar` ที่เดียว (แชท + ห้องผู้ช่วย) แถบเลื่อนขึ้นเมื่อสูงเกิน 160px
 
 ## #server-to-group ห้องเซิร์ฟเวอร์เดิม → กลุ่มแชท (issue #248 · Kelvin 31 ธ.ค. 2569)
 - แถบเดียวในห้องเดิม (`ToGroupBar`): เจ้าของที่มีคน 3–10 คน = เปลี่ยนเป็นกลุ่ม (ยืนยัน 1 ครั้ง) · 2 คน = เปิดแชทส่วนตัว (`startDm` เดิม) · 1 คนหรือเกิน 10 = ไม่มี · เปลี่ยนแล้ว สมาชิกของกลุ่มใหม่เห็นลิงก์

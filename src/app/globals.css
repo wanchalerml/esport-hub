@@ -289,7 +289,7 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 /* ช่องพิมพ์: หลายบรรทัด (Shift+Enter) · ความกว้างอ่านง่ายบนจอกว้าง */
 .composer form { align-items: flex-end; max-width: 860px; margin: 0 auto; }
 .composer > p.help { max-width: 860px; margin-left: auto !important; margin-right: auto !important; }
-.composer textarea { flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 160px; margin: 0; padding: 10px 14px; border-radius: 22px;
+.composer textarea { flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 160px; overflow-y: hidden; margin: 0; padding: 10px 14px; border-radius: 22px;
   border: 1px solid var(--line); background: var(--card); color: var(--fg); font: inherit; font-size: max(16px, 1rem); line-height: 1.4; }
 .composer .stk-grid { max-width: 860px; margin: 0 auto; }
 .msgs { padding-left: max(16px, calc((100% - 860px) / 2)); padding-right: max(16px, calc((100% - 860px) / 2)); }
@@ -904,6 +904,8 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .plus-ico-audio { background: #FFC53D; }
 .plus-ico-location { background: #5FD6E8; }
 .plus-ico-sticker { background: #C4F1A8; }
+.plus-ico-screenshot { background: #C9B8FF; }
+.plus-ico-contact { background: #FF9EC4; }
 @media (max-width: 599px) {
   .plus-menu { position: fixed; left: 0; right: 0; bottom: 0; max-width: none; min-width: 0; max-height: 75vh; border-radius: 18px 18px 0 0; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(10, 16, 32, .22); animation-name: plus-sheet; }
   @keyframes plus-sheet { from { transform: translateY(24px); opacity: 0; } }
