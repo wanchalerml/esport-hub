@@ -15,7 +15,7 @@ import { utcDay } from "@/server/usage";
 import { callKey, mbRow, parseMbReport, thaiDay, thaiMidnight } from "@/server/calls/mb-stats";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
-import { deliver, fcmAccount, messageRecipients, reactionNotifiers, PUSH_BUDGET, pushKeys, pushOn, type PushStats } from "@/server/services/push";
+import { deliver, fcmAccount, messageRecipients, reactionNotifiers, PUSH_BUDGET, pushKeys, pushOn, stickerPush, stickerPushText, type PushStats } from "@/server/services/push";
 import { recordCallPush, resultFromStats, settleCallPush } from "@/server/services/call-push-log";
 import { STT_REDO_MAX, STT_SHARE, STT_USER_SECONDS, runWhisper, sttTurboNeurons } from "@/server/translate/stt";
 import { vocabFor } from "@/server/services/stt-pairs";
@@ -631,7 +631,7 @@ export class ChatRoom extends DurableObject<Env> {
     this.setLastPreview({ id, author: userId, text: preview });
     // นับข้อความต่อเกม (#esport-p3): สะสมใน DO แล้วเขียน D1 ครั้งเดียวตอน alarm
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
-    await this.queuePush("msg", userId, id, preview); // target = id ข้อความ (mid ใน payload · #icon-badge-count-chat)
+    await this.queuePush("msg", userId, id, preview === "🙂" && input.sticker_id ? stickerPush(input.sticker_id) : preview); // target = id ข้อความ (mid ใน payload · #icon-badge-count-chat)
     // รายการแชทของสมาชิกอัปเดตเองทันที (#esport-realtime) — ไม่รอ push/ไม่ต้องรีเฟรช
     this.ctx.waitUntil(this.notifyChat(userId, now, preview, safeContent).catch(() => {}));
     await this.scheduleFlush();
@@ -2364,6 +2364,9 @@ export class ChatRoom extends DurableObject<Env> {
         }
         continue;
       }
+      // #sticker-auto-lang: แจ้งเตือนบอกคำบนสติกเกอร์ตามภาษาผู้รับ (ตัวเดิมที่ไม่มีคำแปล = 🙂 เหมือนเดิม)
+      const text = stickerPushText(j.content);
+      if (text) j.content = "🙂";
       const users = (await messageRecipients(this.env.DB, room, j.author, j.content)).filter((u) => !here.has(u) && !((hubSeen.get(u) ?? 0) > now));
       const who = await nameOf(j.author);
       budget -= await deliver(this.env, {
@@ -2371,6 +2374,7 @@ export class ChatRoom extends DurableObject<Env> {
         room,
         title: roomTitle ? `${who} · ${roomTitle}` : who,
         body: j.content ?? "",
+        text,
         url: roomUrl,
         urgent: true, // #notify-contract-v2 ข้อ 4: ข้อความ Urgency high TTL 86400
         ttl: 86400,

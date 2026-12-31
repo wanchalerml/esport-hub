@@ -365,6 +365,10 @@ input, select, textarea, .lang select { font-size: max(16px, 1rem); }
 /* ───── #esport-anim-stickers ───── */
 .stk-play { display: block; padding: 0; margin-top: 4px; border: 0; background: none; cursor: pointer; border-radius: 12px; }
 .stk-play .stk { margin-top: 0; }
+.msg img.stk-3d { width: 128px; height: 128px; }
+.stk-grid-3d { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.stk-grid-3d button { padding: 2px; }
+.stk-grid-3d img { height: auto; }
 .stk-picker { max-width: 860px; margin: 0 auto; padding-top: 8px; }
 .stk-search { margin-bottom: 6px; }
 .stk-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }

@@ -4,6 +4,9 @@ import type { StickerPack } from "@/server/services/stickers";
 
 export type Sticker = StickerPack["stickers"][number];
 
+/** สติกเกอร์ 3D มีคำในภาพ → แสดงใหญ่กว่าแบบเดิมให้อ่านออก */
+export const is3d = (s: Sticker) => s.id.startsWith("stk-3d-");
+
 export const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
@@ -44,7 +47,7 @@ export function StickerImg({ s, label }: { s: Sticker; label: string }) {
         if (!reduced()) setPlay((p) => p + 1);
       }}
     >
-      <img key={src} className="stk" src={src} alt={s.name} width={96} height={96} />
+      <img key={src} className={is3d(s) ? "stk stk-3d" : "stk"} src={src} alt={s.name} width={is3d(s) ? 128 : 96} height={is3d(s) ? 128 : 96} />
     </button>
   );
 }

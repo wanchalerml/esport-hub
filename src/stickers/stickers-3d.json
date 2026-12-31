@@ -1,0 +1,82 @@
+[
+ {"slug": "everyday", "col": "#C24A00", "names": {"th": "ส้มจี๊ด ทุกวัน", "en": "Everyday", "lo": "ທຸກມື້", "zh": "每天", "ko": "매일", "vi": "Mỗi ngày"}, "stickers": [
+  {"name": "hello", "anim": "sway", "words": {"th": "หวัดดี", "lo": "ສະບາຍດີ", "en": "Hello", "zh": "你好", "ko": "안녕", "vi": "Xin chào"}},
+  {"name": "thanks", "anim": "bob", "words": {"th": "ขอบใจนะ", "lo": "ຂອບໃຈເດີ້", "en": "Thank you", "zh": "谢谢", "ko": "고마워", "vi": "Cảm ơn nha"}},
+  {"name": "ok", "anim": "nod", "words": {"th": "โอเค", "lo": "ໂອເຄ", "en": "OK", "zh": "好的", "ko": "오케이", "vi": "OK nha"}},
+  {"name": "haha", "anim": "hop", "words": {"th": "ฮ่าๆๆ", "lo": "ຮ່າໆໆ", "en": "Haha", "zh": "哈哈哈", "ko": "하하하", "vi": "Haha"}},
+  {"name": "sorry", "anim": "nod", "words": {"th": "ขอโทษน้า", "lo": "ຂໍໂທດເດີ້", "en": "Sorry", "zh": "对不起", "ko": "미안해", "vi": "Xin lỗi nha"}},
+  {"name": "eat", "anim": "bob", "words": {"th": "กินข้าวยัง", "lo": "ກິນເຂົ້າແລ້ວບໍ", "en": "Eaten yet?", "zh": "吃了吗", "ko": "밥 먹었어?", "vi": "Ăn cơm chưa?"}},
+  {"name": "miss", "anim": "bob", "words": {"th": "คิดถึง", "lo": "ຄິດຮອດ", "en": "Miss you", "zh": "想你", "ko": "보고 싶어", "vi": "Nhớ bạn"}},
+  {"name": "night", "anim": "bob", "words": {"th": "ฝันดีนะ", "lo": "ຝັນດີເດີ້", "en": "Good night", "zh": "晚安", "ko": "잘 자", "vi": "Ngủ ngon"}}
+ ]},
+ {"slug": "xang", "col": "#1450C8", "names": {"th": "ช้างน้อย", "en": "Little Elephant", "lo": "ຊ້າງນ້ອຍ", "zh": "小象", "ko": "아기 코끼리", "vi": "Voi con"}, "stickers": [
+  {"name": "sabaidee", "anim": "nod", "words": {"th": "สบายดี", "lo": "ສະບາຍດີ", "en": "Sabaidee", "zh": "你好呀", "ko": "안녕하세요", "vi": "Sabaidee"}},
+  {"name": "khobjai", "anim": "bob", "words": {"th": "ขอบคุณมากๆ", "lo": "ຂອບໃຈຫຼາຍໆ", "en": "Thanks a lot", "zh": "非常感谢", "ko": "정말 고마워", "vi": "Cảm ơn nhiều"}},
+  {"name": "jao", "anim": "nod", "words": {"th": "จ้า", "lo": "ເຈົ້າ", "en": "Yes!", "zh": "好呀", "ko": "네", "vi": "Dạ"}},
+  {"name": "susu", "anim": "hop", "words": {"th": "สู้ๆ", "lo": "ສູ້ໆ", "en": "You got this", "zh": "加油", "ko": "힘내", "vi": "Cố lên"}},
+  {"name": "muan", "anim": "sway", "words": {"th": "สนุกมาก", "lo": "ມ່ວນຫຼາຍ", "en": "So fun", "zh": "太好玩了", "ko": "너무 재밌어", "vi": "Vui quá"}},
+  {"name": "kinkhao", "anim": "bob", "words": {"th": "กินข้าวหรือยัง", "lo": "ກິນເຂົ້າແລ້ວບໍ", "en": "Eaten yet?", "zh": "吃饭了吗", "ko": "밥 먹었어요?", "vi": "Ăn cơm chưa?"}},
+  {"name": "maopen", "anim": "sway", "words": {"th": "ไม่เป็นไร", "lo": "ບໍ່ເປັນຫຍັງ", "en": "No worries", "zh": "没关系", "ko": "괜찮아요", "vi": "Không sao"}},
+  {"name": "sokdee", "anim": "bob", "words": {"th": "โชคดีนะ", "lo": "ໂຊກດີເດີ້", "en": "Good luck", "zh": "祝你好运", "ko": "행운을 빌어", "vi": "Chúc may mắn"}}
+ ]},
+ {"slug": "bloom", "col": "#C2185B", "names": {"th": "ดอกไม้ใจดี", "en": "Kind Blooms", "lo": "ດອກໄມ້ໃຈດີ", "zh": "暖心花花", "ko": "다정한 꽃", "vi": "Hoa tử tế"}, "stickers": [
+  {"name": "morning", "anim": "sway", "words": {"th": "อรุณสวัสดิ์", "lo": "ສະບາຍດີຕອນເຊົ້າ", "en": "Good morning", "zh": "早上好", "ko": "좋은 아침", "vi": "Chào buổi sáng"}},
+  {"name": "healthy", "anim": "bob", "words": {"th": "แข็งแรงนะ", "lo": "ສຸຂະພາບແຂງແຮງ", "en": "Stay healthy", "zh": "身体健康", "ko": "건강하세요", "vi": "Mạnh khỏe nhé"}},
+  {"name": "happy", "anim": "sway", "words": {"th": "มีความสุขนะ", "lo": "ມີຄວາມສຸກເດີ້", "en": "Be happy", "zh": "天天开心", "ko": "행복하세요", "vi": "Vui vẻ nhé"}},
+  {"name": "lucky", "anim": "bob", "words": {"th": "โชคดีทั้งวัน", "lo": "ໂຊກດີໝົດມື້", "en": "Lucky day", "zh": "好运一整天", "ko": "행운 가득", "vi": "May mắn nhé"}},
+  {"name": "care", "anim": "bob", "words": {"th": "ดูแลตัวเองนะ", "lo": "ຮັກສາສຸຂະພາບ", "en": "Take care", "zh": "保重", "ko": "몸조심해", "vi": "Giữ gìn nhé"}},
+  {"name": "congrats", "anim": "hop", "words": {"th": "ยินดีด้วยนะ", "lo": "ຍິນດີນຳເດີ້", "en": "Congrats!", "zh": "恭喜", "ko": "축하해", "vi": "Chúc mừng"}},
+  {"name": "trip", "anim": "bob", "words": {"th": "ไปดีมาดี", "lo": "ເດີນທາງປອດໄພ", "en": "Safe trip", "zh": "一路平安", "ko": "잘 다녀와", "vi": "Đi bình an"}},
+  {"name": "goodnight", "anim": "sway", "words": {"th": "ราตรีสวัสดิ์", "lo": "ລາຕີສະຫວັດ", "en": "Good night", "zh": "晚安", "ko": "안녕히 주무세요", "vi": "Ngủ ngon"}}
+ ]},
+ {"slug": "work", "col": "#00705C", "names": {"th": "หมีมินต์ ทำงาน", "en": "Work", "lo": "ເຮັດວຽກ", "zh": "工作", "ko": "업무", "vi": "Công việc"}, "stickers": [
+  {"name": "noted", "anim": "nod", "words": {"th": "รับทราบ", "lo": "ຮັບຊາບ", "en": "Noted", "zh": "收到", "ko": "확인했어요", "vi": "Đã rõ"}},
+  {"name": "onway", "anim": "ride", "words": {"th": "กำลังไป", "lo": "ກຳລັງໄປ", "en": "On my way", "zh": "在路上", "ko": "가는 중", "vi": "Đang tới"}},
+  {"name": "arrived", "anim": "hop", "words": {"th": "ถึงแล้ว", "lo": "ຮອດແລ້ວ", "en": "I'm here", "zh": "到了", "ko": "도착했어요", "vi": "Tới rồi"}},
+  {"name": "wait", "anim": "bob", "words": {"th": "รอแป๊บนะ", "lo": "ລໍຖ້າບຶດໜຶ່ງ", "en": "One moment", "zh": "稍等一下", "ko": "잠시만요", "vi": "Chờ chút nhé"}},
+  {"name": "meeting", "anim": "bob", "words": {"th": "ประชุมอยู่", "lo": "ກຳລັງປະຊຸມ", "en": "In a meeting", "zh": "开会中", "ko": "회의 중", "vi": "Đang họp"}},
+  {"name": "order", "anim": "bob", "words": {"th": "สั่งเลย", "lo": "ສັ່ງເລີຍ", "en": "Order now", "zh": "下单吧", "ko": "주문하세요", "vi": "Đặt ngay"}},
+  {"name": "shipped", "anim": "hop", "words": {"th": "ส่งของแล้ว", "lo": "ສົ່ງເຄື່ອງແລ້ວ", "en": "Shipped", "zh": "已发货", "ko": "발송했어요", "vi": "Đã gửi hàng"}},
+  {"name": "great", "anim": "hop", "words": {"th": "เยี่ยมมาก", "lo": "ດີຫຼາຍ", "en": "Great job", "zh": "太棒了", "ko": "최고예요", "vi": "Tuyệt vời"}}
+ ]},
+ {"slug": "ai", "col": "#5B21B6", "names": {"th": "น้องบิต AI", "en": "AI Buddy", "lo": "ເພື່ອນ AI", "zh": "AI 伙伴", "ko": "AI 친구", "vi": "Bạn AI"}, "stickers": [
+  {"name": "ask", "anim": "sway", "words": {"th": "ถาม AI ดู", "lo": "ຖາມ AI ເບິ່ງ", "en": "Ask AI", "zh": "问问AI", "ko": "AI에게 물어봐", "vi": "Hỏi AI đi"}},
+  {"name": "thinking", "anim": "bob", "words": {"th": "กำลังคิด...", "lo": "ກຳລັງຄິດ...", "en": "Thinking...", "zh": "思考中...", "ko": "생각 중...", "vi": "Đang nghĩ..."}},
+  {"name": "idea", "anim": "hop", "words": {"th": "ปิ๊งไอเดีย", "lo": "ໄດ້ໄອເດຍແລ້ວ", "en": "Big idea!", "zh": "有主意了", "ko": "아이디어!", "vi": "Có ý hay"}},
+  {"name": "done", "anim": "nod", "words": {"th": "จัดให้แล้ว", "lo": "ຈັດໃຫ້ແລ້ວ", "en": "All done", "zh": "搞定了", "ko": "다 됐어요", "vi": "Xong rồi"}},
+  {"name": "smart", "anim": "bob", "words": {"th": "ฉลาดมาก", "lo": "ສະຫຼາດຫຼາຍ", "en": "So smart", "zh": "太聪明了", "ko": "똑똑해", "vi": "Thông minh"}},
+  {"name": "confused", "anim": "sway", "words": {"th": "งงแป๊บ", "lo": "ງົງບຶດໜຶ່ງ", "en": "Confused", "zh": "有点懵", "ko": "헷갈려", "vi": "Hơi rối"}},
+  {"name": "search", "anim": "bob", "words": {"th": "หาให้อยู่", "lo": "ກຳລັງຊອກໃຫ້", "en": "Searching", "zh": "正在找", "ko": "찾는 중", "vi": "Đang tìm"}},
+  {"name": "lowbatt", "anim": "bob", "words": {"th": "แบตหมด", "lo": "ແບັດໝົດ", "en": "Low battery", "zh": "没电了", "ko": "방전됐어", "vi": "Hết pin"}}
+ ]},
+ {"slug": "space", "col": "#1E3A8A", "names": {"th": "นักบินอวกาศ", "en": "Astronaut", "lo": "ນັກອະວະກາດ", "zh": "宇航员", "ko": "우주비행사", "vi": "Phi hành gia"}, "stickers": [
+  {"name": "hi", "anim": "float", "words": {"th": "ฮัลโหลโลก", "lo": "ສະບາຍດີໂລກ", "en": "Hello world", "zh": "你好地球", "ko": "안녕 지구", "vi": "Chào Trái Đất"}},
+  {"name": "launch", "anim": "hop", "words": {"th": "ออกตัวเลย", "lo": "ໄປກັນເລີຍ", "en": "Let's launch", "zh": "出发", "ko": "출발!", "vi": "Xuất phát"}},
+  {"name": "moon", "anim": "float", "words": {"th": "ไปให้ถึงฝัน", "lo": "ໄປໃຫ້ຮອດຝັນ", "en": "Aim high", "zh": "勇敢追梦", "ko": "꿈을 향해", "vi": "Vươn cao nào"}},
+  {"name": "float", "anim": "float", "words": {"th": "ตัวลอยเลย", "lo": "ດີໃຈຕົວລອຍ", "en": "On cloud nine", "zh": "开心到飞", "ko": "날아갈 듯", "vi": "Vui bay lên"}},
+  {"name": "nosignal", "anim": "bob", "words": {"th": "สัญญาณหาย", "lo": "ສັນຍານຫາຍ", "en": "No signal", "zh": "没信号了", "ko": "신호 없음", "vi": "Mất sóng"}},
+  {"name": "star", "anim": "float", "words": {"th": "เธอคือดาวเด่น", "lo": "ເຈົ້າຄືດາວ", "en": "You're a star", "zh": "你是明星", "ko": "넌 스타야", "vi": "Bạn là ngôi sao"}},
+  {"name": "missu", "anim": "float", "words": {"th": "คิดถึงที่สุด", "lo": "ຄິດຮອດທີ່ສຸດ", "en": "Miss you lots", "zh": "想你到宇宙", "ko": "우주만큼 보고파", "vi": "Nhớ bạn lắm"}},
+  {"name": "mind", "anim": "float", "words": {"th": "หลุดโลก", "lo": "ສຸດຍອດໄປເລີຍ", "en": "Mind blown", "zh": "太不可思议", "ko": "상상 초월", "vi": "Đỉnh quá"}}
+ ]},
+ {"slug": "money", "col": "#B4235A", "names": {"th": "หมูออมสิน", "en": "Piggy Bank", "lo": "ໝູອອມສິນ", "zh": "小猪存钱罐", "ko": "돼지 저금통", "vi": "Heo tiết kiệm"}, "stickers": [
+  {"name": "payday", "anim": "hop", "words": {"th": "เงินเดือนออก", "lo": "ເງິນເດືອນອອກ", "en": "Payday!", "zh": "发工资啦", "ko": "월급날", "vi": "Lương về rồi"}},
+  {"name": "save", "anim": "bob", "words": {"th": "ออมเงินกัน", "lo": "ອອມເງິນກັນ", "en": "Let's save", "zh": "一起存钱", "ko": "같이 저축해", "vi": "Tiết kiệm nào"}},
+  {"name": "split", "anim": "nod", "words": {"th": "หารกันนะ", "lo": "ຫານກັນເດີ້", "en": "Split the bill", "zh": "AA制吧", "ko": "더치페이", "vi": "Chia đều nhé"}},
+  {"name": "treat", "anim": "bob", "words": {"th": "เลี้ยงเอง", "lo": "ຂ້ອຍລ້ຽງເອງ", "en": "My treat", "zh": "我请客", "ko": "내가 쏠게", "vi": "Mình mời"}},
+  {"name": "broke", "anim": "bob", "words": {"th": "เงินหมดแล้ว", "lo": "ເງິນໝົດແລ້ວ", "en": "I'm broke", "zh": "没钱了", "ko": "돈이 없어", "vi": "Hết tiền rồi"}},
+  {"name": "growth", "anim": "hop", "words": {"th": "ยอดขายพุ่ง", "lo": "ຍອດຂາຍພຸ່ງ", "en": "Sales are up", "zh": "业绩大涨", "ko": "매출 상승", "vi": "Doanh số tăng"}},
+  {"name": "rich", "anim": "hop", "words": {"th": "รวยๆ เฮงๆ", "lo": "ຮັ່ງມີໆ", "en": "Get rich", "zh": "恭喜发财", "ko": "부자 되세요", "vi": "Phát tài"}},
+  {"name": "gem", "anim": "bob", "words": {"th": "ของมันต้องมี", "lo": "ຂອງມັນຕ້ອງມີ", "en": "Must have", "zh": "必须拥有", "ko": "꼭 사야 해", "vi": "Phải có thôi"}}
+ ]},
+ {"slug": "festival", "col": "#B42318", "names": {"th": "เทศกาล", "en": "Festivals", "lo": "ເທດສະການ", "zh": "节日", "ko": "명절", "vi": "Lễ hội"}, "stickers": [
+  {"name": "newyear", "anim": "hop", "words": {"th": "สวัสดีปีใหม่", "lo": "ສະບາຍດີປີໃໝ່", "en": "Happy New Year", "zh": "新年快乐", "ko": "새해 복 많이", "vi": "Năm mới vui vẻ"}},
+  {"name": "songkran", "anim": "sway", "words": {"th": "สุขสันต์สงกรานต์", "lo": "ສຸກສັນສົງການ", "en": "Happy Songkran", "zh": "泼水节快乐", "ko": "즐거운 송끄란", "vi": "Songkran vui vẻ"}},
+  {"name": "pimailao", "anim": "hop", "words": {"th": "ปีใหม่ลาว", "lo": "ສຸກສັນປີໃໝ່ລາວ", "en": "Happy Pi Mai", "zh": "老挝新年快乐", "ko": "라오스 새해", "vi": "Tết Lào vui vẻ"}},
+  {"name": "thatluang", "anim": "nod", "words": {"th": "บุญธาตุหลวง", "lo": "ບຸນທາດຫຼວງ", "en": "That Luang Fest", "zh": "塔銮节", "ko": "탓루앙 축제", "vi": "Lễ That Luang"}},
+  {"name": "loykrathong", "anim": "sway", "words": {"th": "ลอยกระทง", "lo": "ລອຍກະທົງ", "en": "Loy Krathong", "zh": "水灯节快乐", "ko": "러이끄라통", "vi": "Loy Krathong"}},
+  {"name": "lunar", "anim": "bob", "words": {"th": "สุขสันต์ตรุษจีน", "lo": "ສຸກສັນກຸດຈີນ", "en": "Lunar New Year", "zh": "春节快乐", "ko": "설날 축하", "vi": "Chúc mừng Tết"}},
+  {"name": "xmas", "anim": "bob", "words": {"th": "เมอร์รี่คริสต์มาส", "lo": "ສຸກສັນຄຣິດສະມາດ", "en": "Merry Christmas", "zh": "圣诞快乐", "ko": "메리 크리스마스", "vi": "Noel vui vẻ"}},
+  {"name": "love", "anim": "bob", "words": {"th": "สุขสันต์วันรัก", "lo": "ສຸກສັນວັນຮັກ", "en": "Happy Valentine", "zh": "情人节快乐", "ko": "발렌타인 축하", "vi": "Valentine vui vẻ"}}
+ ]}
+]

@@ -28,3 +28,6 @@ docs/review/**/*.jpg
 docs/review/**/*.jpeg
 docs/review/**/*.webp
 docs/review/**/*.gif
+
+# #stickers-3d: ประกอบตอน build (scripts/stickers-3d.mjs)
+public/stickers/3d-[0-9]*/

@@ -1,0 +1,78 @@
+# slug, ชื่อชุด, สีคำ, [(ชื่อไฟล์, ตัวละคร, ของประกอบ, การขยับ, (th,lo,en,zh,ko,vi))]
+from chars import *
+import props as p
+L=lambda f,*a,**k:(lambda:f(*a,**k))
+PACKS=[
+('everyday','ส้มจี๊ด ทุกวัน','#C24A00',[
+('hello',L(cat,'wave','dot','open'),None,'sway',('หวัดดี','ສະບາຍດີ','Hello','你好','안녕','Xin chào')),
+('thanks',L(cat,'hold','happy'),L(p.hearts,(64,90,12)),'bob',('ขอบใจนะ','ຂອບໃຈເດີ້','Thank you','谢谢','고마워','Cảm ơn nha')),
+('ok',L(cat,'down','wink'),L(p.check),'nod',('โอเค','ໂອເຄ','OK','好的','오케이','OK nha')),
+('haha',L(cat,'up','laugh','open'),None,'hop',('ฮ่าๆๆ','ຮ່າໆໆ','Haha','哈哈哈','하하하','Haha')),
+('sorry',L(cat,'wai','sad','sad'),None,'nod',('ขอโทษน้า','ຂໍໂທດເດີ້','Sorry','对不起','미안해','Xin lỗi nha')),
+('eat',L(cat,'hold','dot','open'),p.bowl,'bob',('กินข้าวยัง','ກິນເຂົ້າແລ້ວບໍ','Eaten yet?','吃了吗','밥 먹었어?','Ăn cơm chưa?')),
+('miss',L(cat,'down','heart'),L(p.hearts,(17,28,8),(110,20,10),(116,47,6,'#FF8FB3')),'bob',('คิดถึง','ຄິດຮອດ','Miss you','想你','보고 싶어','Nhớ bạn')),
+('night',L(cat,'down','sleep'),lambda:(p.moon(),p.zz()),'bob',('ฝันดีนะ','ຝັນດີເດີ້','Good night','晚安','잘 자','Ngủ ngon'))]),
+('xang','ช้างน้อย','#1450C8',[
+('sabaidee',L(ele,'wai','happy'),None,'nod',('สบายดี','ສະບາຍດີ','Sabaidee','你好呀','안녕하세요','Sabaidee')),
+('khobjai',L(ele,'hold','happy','open'),p.flowers,'bob',('ขอบคุณมากๆ','ຂອບໃຈຫຼາຍໆ','Thanks a lot','非常感谢','정말 고마워','Cảm ơn nhiều')),
+('jao',L(ele,'down','dot','open','up'),p.check,'nod',('จ้า','ເຈົ້າ','Yes!','好呀','네','Dạ')),
+('susu',L(ele,'up','star','open'),None,'hop',('สู้ๆ','ສູ້ໆ','You got this','加油','힘내','Cố lên')),
+('muan',L(ele,'up','laugh','open'),lambda:(p.note(14,32,'#FF4B8B'),p.note(104,26,'#FFC21A')),'sway',('สนุกมาก','ມ່ວນຫຼາຍ','So fun','太好玩了','너무 재밌어','Vui quá')),
+('kinkhao',L(ele,'hold','dot','open'),p.basket,'bob',('กินข้าวหรือยัง','ກິນເຂົ້າແລ້ວບໍ','Eaten yet?','吃饭了吗','밥 먹었어요?','Ăn cơm chưa?')),
+('maopen',L(ele,'wave','wink'),L(p.hearts,(110,30,8)),'sway',('ไม่เป็นไร','ບໍ່ເປັນຫຍັງ','No worries','没关系','괜찮아요','Không sao')),
+('sokdee',L(ele,'hold','wink','open'),p.clover,'bob',('โชคดีนะ','ໂຊກດີເດີ້','Good luck','祝你好运','행운을 빌어','Chúc may mắn'))]),
+('bloom','ดอกไม้ใจดี','#C2185B',[
+('morning',L(flo,'hold','happy','open'),lambda:(p.sun(),p.cup()),'sway',('อรุณสวัสดิ์','ສະບາຍດີຕອນເຊົ້າ','Good morning','早上好','좋은 아침','Chào buổi sáng')),
+('healthy',L(flo,'up','happy'),p.pulse,'bob',('แข็งแรงนะ','ສຸຂະພາບແຂງແຮງ','Stay healthy','身体健康','건강하세요','Mạnh khỏe nhé')),
+('happy',L(flo,'up','happy','open'),p.rainbow,'sway',('มีความสุขนะ','ມີຄວາມສຸກເດີ້','Be happy','天天开心','행복하세요','Vui vẻ nhé')),
+('lucky',L(flo,'hold','wink','smile','#FF7AA8','#FFA6C6'),p.clover,'bob',('โชคดีทั้งวัน','ໂຊກດີໝົດມື້','Lucky day','好运一整天','행운 가득','May mắn nhé')),
+('care',L(flo,'hold','dot','smile','#FF7AA8','#FFA6C6'),L(p.hearts,(20,26,8),(108,26,8),(64,90,10)),'bob',('ดูแลตัวเองนะ','ຮັກສາສຸຂະພາບ','Take care','保重','몸조심해','Giữ gìn nhé')),
+('congrats',L(flo,'up','star','open'),p.gift,'hop',('ยินดีด้วยนะ','ຍິນດີນຳເດີ້','Congrats!','恭喜','축하해','Chúc mừng')),
+('trip',L(flo,'up','happy'),p.car,'bob',('ไปดีมาดี','ເດີນທາງປອດໄພ','Safe trip','一路平安','잘 다녀와','Đi bình an')),
+('goodnight',L(flo,'down','sleep','smile','#A78BFA','#C4B0FF'),lambda:(p.moon(),p.stars((18,26,8),(31,10,5),(12,48,5))),'sway',('ราตรีสวัสดิ์','ລາຕີສະຫວັດ','Good night','晚安','안녕히 주무세요','Ngủ ngon'))]),
+('work','หมีมินต์ ทำงาน','#00705C',[
+('noted',L(bear,'down','happy'),p.check,'nod',('รับทราบ','ຮັບຊາບ','Noted','收到','확인했어요','Đã rõ')),
+('onway',L(bear,'hold','dot','open'),p.scooter,'ride',('กำลังไป','ກຳລັງໄປ','On my way','在路上','가는 중','Đang tới')),
+('arrived',L(bear,'wave','happy','open'),p.pin,'hop',('ถึงแล้ว','ຮອດແລ້ວ','I\'m here','到了','도착했어요','Tới rồi')),
+('wait',L(bear,'down','dot','o'),p.hourglass,'bob',('รอแป๊บนะ','ລໍຖ້າບຶດໜຶ່ງ','One moment','稍等一下','잠시만요','Chờ chút nhé')),
+('meeting',L(bear,'hold','dot'),p.laptop,'bob',('ประชุมอยู่','ກຳລັງປະຊຸມ','In a meeting','开会中','회의 중','Đang họp')),
+('order',L(bear,'hold','star','open'),p.bag,'bob',('สั่งเลย','ສັ່ງເລີຍ','Order now','下单吧','주문하세요','Đặt ngay')),
+('shipped',L(bear,'hold','happy','open'),p.box3,'hop',('ส่งของแล้ว','ສົ່ງເຄື່ອງແລ້ວ','Shipped','已发货','발송했어요','Đã gửi hàng')),
+('great',L(bear,'up','star','open'),L(p.stars,(15,26,9),(113,24,9),(10,50,5),(118,48,5)),'hop',('เยี่ยมมาก','ດີຫຼາຍ','Great job','太棒了','최고예요','Tuyệt vời'))]),
+('ai','น้องบิต AI','#5B21B6',[
+('ask',L(bot,'wave','happy','open'),L(p.bubble,107,24),'sway',('ถาม AI ดู','ຖາມ AI ເບິ່ງ','Ask AI','问问AI','AI에게 물어봐','Hỏi AI đi')),
+('thinking',L(bot,'down','dot','o'),L(p.bubble,107,24,kind='dots'),'bob',('กำลังคิด...','ກຳລັງຄິດ...','Thinking...','思考中...','생각 중...','Đang nghĩ...')),
+('idea',L(bot,'up','star','open'),p.bulb,'hop',('ปิ๊งไอเดีย','ໄດ້ໄອເດຍແລ້ວ','Big idea!','有主意了','아이디어!','Có ý hay')),
+('done',L(bot,'down','happy'),p.check,'nod',('จัดให้แล้ว','ຈັດໃຫ້ແລ້ວ','All done','搞定了','다 됐어요','Xong rồi')),
+('smart',L(bot,'hold','wink'),p.chip,'bob',('ฉลาดมาก','ສະຫຼາດຫຼາຍ','So smart','太聪明了','똑똑해','Thông minh')),
+('confused',L(bot,'down','dizzy','o'),L(p.bubble,107,24,kind='q'),'sway',('งงแป๊บ','ງົງບຶດໜຶ່ງ','Confused','有点懵','헷갈려','Hơi rối')),
+('search',L(bot,'down','dot'),p.magnify,'bob',('หาให้อยู่','ກຳລັງຊອກໃຫ້','Searching','正在找','찾는 중','Đang tìm')),
+('lowbatt',L(bot,'down','sleep','sad'),p.battery,'bob',('แบตหมด','ແບັດໝົດ','Low battery','没电了','방전됐어','Hết pin'))]),
+('space','นักบินอวกาศ','#1E3A8A',[
+('hi',L(astro,'wave','happy','open'),p.ufo,'float',('ฮัลโหลโลก','ສະບາຍດີໂລກ','Hello world','你好地球','안녕 지구','Chào Trái Đất')),
+('launch',L(astro,'hold','star','open'),L(p.rocket,64,82,.62),'hop',('ออกตัวเลย','ໄປກັນເລີຍ','Let\'s launch','出发','출발!','Xuất phát')),
+('moon',L(astro,'up','happy','open'),p.flag,'float',('ไปให้ถึงฝัน','ໄປໃຫ້ຮອດຝັນ','Aim high','勇敢追梦','꿈을 향해','Vươn cao nào')),
+('float',L(astro,'up','laugh','open'),lambda:(p.planet(106,24,10),p.stars((14,30,6),(20,52,4))),'float',('ตัวลอยเลย','ດີໃຈຕົວລອຍ','On cloud nine','开心到飞','날아갈 듯','Vui bay lên')),
+('nosignal',L(astro,'down','dot','sad'),p.dish,'bob',('สัญญาณหาย','ສັນຍານຫາຍ','No signal','没信号了','신호 없음','Mất sóng')),
+('star',L(astro,'down','star'),L(p.stars,(14,28,10),(113,24,11),(10,56,6),(119,52,6)),'float',('เธอคือดาวเด่น','ເຈົ້າຄືດາວ','You\'re a star','你是明星','넌 스타야','Bạn là ngôi sao')),
+('missu',L(astro,'hold','heart'),lambda:(p.hearts((64,90,12)),p.planet(108,22,8,'#7CC4FF',ring='#FFC1DC')),'float',('คิดถึงที่สุด','ຄິດຮອດທີ່ສຸດ','Miss you lots','想你到宇宙','우주만큼 보고파','Nhớ bạn lắm')),
+('mind',L(astro,'up','dot','o'),lambda:(p.planet(16,24,9,'#C9A2FF'),p.ufo(106,20)),'float',('หลุดโลก','ສຸດຍອດໄປເລີຍ','Mind blown','太不可思议','상상 초월','Đỉnh quá'))]),
+('money','หมูออมสิน','#B4235A',[
+('payday',L(pig,'up','star','open'),p.salary,'hop',('เงินเดือนออก','ເງິນເດືອນອອກ','Payday!','发工资啦','월급날','Lương về rồi')),
+('save',L(pig,'hold','happy'),p.jar,'bob',('ออมเงินกัน','ອອມເງິນກັນ','Let\'s save','一起存钱','같이 저축해','Tiết kiệm nào')),
+('split',L(pig,'hold','dot','smile'),p.split,'nod',('หารกันนะ','ຫານກັນເດີ້','Split the bill','AA制吧','더치페이','Chia đều nhé')),
+('treat',L(pig,'hold','wink','open'),p.card3,'bob',('เลี้ยงเอง','ຂ້ອຍລ້ຽງເອງ','My treat','我请客','내가 쏠게','Mình mời')),
+('broke',L(pig,'hold','sad','sad'),p.wallet,'bob',('เงินหมดแล้ว','ເງິນໝົດແລ້ວ','I\'m broke','没钱了','돈이 없어','Hết tiền rồi')),
+('growth',L(pig,'hold','happy','open'),p.chart,'hop',('ยอดขายพุ่ง','ຍອດຂາຍພຸ່ງ','Sales are up','业绩大涨','매출 상승','Doanh số tăng')),
+('rich',L(pig,'up','laugh','open'),p.coins,'hop',('รวยๆ เฮงๆ','ຮັ່ງມີໆ','Get rich','恭喜发财','부자 되세요','Phát tài')),
+('gem',L(pig,'hold','star'),p.gems,'bob',('ของมันต้องมี','ຂອງມັນຕ້ອງມີ','Must have','必须拥有','꼭 사야 해','Phải có thôi'))]),
+('festival','เทศกาล','#B42318',[
+('newyear',L(cat,'up','happy','open'),p.newyear,'hop',('สวัสดีปีใหม่','ສະບາຍດີປີໃໝ່','Happy New Year','新年快乐','새해 복 많이','Năm mới vui vẻ')),
+('songkran',L(bear,'hold','laugh','open'),p.gun,'sway',('สุขสันต์สงกรานต์','ສຸກສັນສົງການ','Happy Songkran','泼水节快乐','즐거운 송끄란','Songkran vui vẻ')),
+('pimailao',L(ele,'hold','happy','open','up'),p.bucket,'hop',('ปีใหม่ลาว','ສຸກສັນປີໃໝ່ລາວ','Happy Pi Mai','老挝新年快乐','라오스 새해','Tết Lào vui vẻ')),
+('thatluang',L(ele,'wai','happy'),p.thatluang,'nod',('บุญธาตุหลวง','ບຸນທາດຫຼວງ','That Luang Fest','塔銮节','탓루앙 축제','Lễ That Luang')),
+('loykrathong',L(flo,'hold','happy','smile','#FF7AA8','#FFA6C6'),p.krathong,'sway',('ลอยกระทง','ລອຍກະທົງ','Loy Krathong','水灯节快乐','러이끄라통','Loy Krathong')),
+('lunar',L(pig,'hold','happy','open'),p.cny,'bob',('สุขสันต์ตรุษจีน','ສຸກສັນກຸດຈີນ','Lunar New Year','春节快乐','설날 축하','Chúc mừng Tết')),
+('xmas',L(bear,'hold','happy','open'),p.xmas,'bob',('เมอร์รี่คริสต์มาส','ສຸກສັນຄຣິດສະມາດ','Merry Christmas','圣诞快乐','메리 크리스마스','Noel vui vẻ')),
+('love',L(cat,'hold','heart'),p.bouquet,'bob',('สุขสันต์วันรัก','ສຸກສັນວັນຮັກ','Happy Valentine','情人节快乐','발렌타인 축하','Valentine vui vẻ'))]),
+]
