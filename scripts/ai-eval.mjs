@@ -15,9 +15,14 @@ const { BRAIN_MODEL, buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, st
 const BRAIN_PRICES = B.BRAIN_PRICES ?? { [BRAIN_MODEL]: true };
 import { CASES } from "../eval/cases.ts";
 import { LAO_VOICE, PAIRS } from "../eval/pairs.ts";
+import { CALLS } from "../eval/calls.ts";
 import { checkReply } from "../eval/check.ts";
 // #voice-prompt-fix ไอเดีย 1: persona แบบ prod (fixture · ไม่อ่าน D1) · กิ่งเก่าที่ไม่มีไฟล์ = DEFAULT_PERSONA
 const persona = await import("../eval/persona.ts").then((m) => m.PROD_PERSONA_FIXTURE).catch(() => DEFAULT_PERSONA);
+
+// #kool-fix-calls: ชุดความรู้ตัวเดียวกับแอป (ใส่เฉพาะคำถามที่เกี่ยว)
+const { callHelp, settleSteps } = await import("../src/server/ai/call-help.ts");
+const { parseReply } = await import("../src/lib/say.ts");
 
 const key = process.env.ANTHROPIC_API_KEY;
 if (!key) {
@@ -33,15 +38,19 @@ const model = process.env.EVAL_MODEL && BRAIN_PRICES[process.env.EVAL_MODEL] ? p
 const voiceSet = process.env.EVAL_SET === "voice";
 // #ci-eval-scoped: EVAL_SET=scoped = ถอดเสียง/โหมดเสียง + ภาษาลาว + คู่ถอดเสียงจริง 12 ข้อ (eval/pairs.ts)
 const scoped = process.env.EVAL_SET === "scoped";
-const pool = scoped ? [...CASES.filter((c) => c.group === "stt" || c.voice || c.lang === "lo"), ...PAIRS, ...LAO_VOICE] : CASES;
+// EVAL_SET=calls = เฉพาะข้อสายเข้าไม่ดัง (eval/calls.ts)
+const pool = process.env.EVAL_SET === "calls" ? CALLS : scoped ? [...CASES.filter((c) => c.group === "stt" || c.voice || c.lang === "lo"), ...PAIRS, ...LAO_VOICE] : CASES;
 const cases = pool.filter((c) => (!only || only.has(c.id)) && (!voiceSet || c.group === "stt" || c.voice));
 
 let spentMicro = 0;
 let totalMs = 0;
 let answered = 0;
 const usage = emptyUsage();
+const inTokensOf = (u) => (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
 async function runOne(c) {
-  const { body } = buildRequest({ persona, lang: c.lang, history: [], kb: c.kb ?? [], question: c.q, userHash: "ai-eval", search: { available: false, teen: true }, voice: c.voice === true, model });
+  const history = c.history ?? [];
+  const help = callHelp(c.q, history, c.lang);
+  const { body } = buildRequest({ persona, lang: c.lang, history, callHelp: help?.block, kb: c.kb ?? [], question: c.q, userHash: "ai-eval", search: { available: false, teen: true }, voice: c.voice === true, model });
   for (let attempt = 0; ; attempt++) {
     try {
       const t0 = Date.now();
@@ -53,7 +62,16 @@ async function runOne(c) {
       totalMs += ms;
       answered++;
       for (const k of Object.keys(usage)) usage[k] += r.usage[k] ?? 0;
-      return { ...checkReply(c, r.text), lang: c.lang, group: c.group, text: r.text, ms, micro: one };
+      const raw = checkReply(c, r.text);
+      // ข้อที่มีวิธีแล้ว: วัด "สิ่งที่ผู้ใช้เห็น" (หลังตัวกันท้ายตัวเดียวกับแอป) แยกจากผลดิบของ AI (raw)
+      if (help?.kind === "steps") {
+        const p = parseReply(r.text);
+        const s = settleSteps(help, c.lang, { emotion: p.emotion, text: p.text, handoff: r.text.includes("[HANDOFF]") });
+        const shown = s.replaced ? s.text : `<${p.emotion}>${s.text}`;
+        const seen = checkReply({ ...c, voice: false, honorific: s.replaced ? false : c.honorific }, s.replaced ? `<neutral>${s.text}` : shown);
+        return { ...seen, raw: { ok: raw.ok, fails: raw.fails }, replaced: s.replaced, lang: c.lang, group: c.group, text: shown, ms, micro: one, inTokens: inTokensOf(r.usage) };
+      }
+      return { ...raw, lang: c.lang, group: c.group, text: r.text, ms, micro: one, inTokens: inTokensOf(r.usage) };
     } catch (e) {
       if (attempt >= 2) return { id: c.id, lang: c.lang, group: c.group, ok: false, fails: [`เรียก AI ไม่สำเร็จ: ${e instanceof Error ? e.message : e}`], text: "", failed: true };
       await new Promise((res) => setTimeout(res, 2000 * (attempt + 1)));
@@ -84,7 +102,7 @@ const lines = [`### ai-eval · ${model} · ผ่าน ${pass}/${results.length
 for (const r of results) lines.push(`| ${r.id} | ${r.ok ? "✅" : "❌"} | ${r.fails.join("; ").replaceAll("|", "\\|")} |`);
 const md = lines.join("\n");
 console.log(md);
-for (const r of results.filter((x) => !x.ok)) console.log(`\n--- ${r.id}\n${r.text}`);
+for (const r of results.filter((x) => !x.ok || x.replaced || x.raw?.ok === false || process.env.EVAL_SET === "calls")) console.log(`\n--- ${r.id}${r.replaced ? " · AI พลาด ใช้ข้อความต้นทาง" : ""}${r.raw?.fails.length ? ` · ดิบ: ${r.raw.fails.join("; ")}` : ""}\n${r.text}`);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md}\n`);
 const out = process.env.EVAL_OUT ?? "eval/out/report.json";
 mkdirSync(dirname(out), { recursive: true });

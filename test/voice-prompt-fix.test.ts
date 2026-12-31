@@ -52,7 +52,7 @@ describe("#voice-prompt-fix", () => {
   it("CI: PR ที่แก้ brain.ts รัน Haiku ก่อนแก้ (brain.ts ของ main) · เพดานรวม ≤ $0.38", () => {
     expect(scopedWf).toContain("git show FETCH_HEAD:src/server/ai/brain.ts > before-brain.ts");
     expect(scopedWf).toContain("EVAL_BRAIN=before-brain.ts EVAL_SET=scoped EVAL_MODEL=claude-haiku-5-5 EVAL_MAX_USD=0.06");
-    expect(scopedWf).toMatch(/0\.38-u\("out\/haiku\.json"\)-u\("out\/haiku-before\.json"\)-0\.04/);
+    expect(scopedWf).toMatch(/0\.38-u\("out\/haiku\.json"\)-u\("out\/haiku-before\.json"\)-u\("out\/calls\.json"\)-0\.04/);
     expect(evalScript).toContain("process.env.EVAL_BRAIN");
   });
 });

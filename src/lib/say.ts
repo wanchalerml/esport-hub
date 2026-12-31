@@ -19,6 +19,13 @@ export const SPEAK_MAX_CHARS = 600;
 const OPEN = "<say>";
 const CLOSE = "</say>";
 type ReplyEmotion = "happy" | "heart" | "neutral" | "sorry" | "surprised" | "confused";
+/** แท็กปิด (</confused>) ที่ AI เผลอใส่ท้ายคำตอบ — ไม่บันทึกลงแชท (เจอใน eval ของ PR 251) */
+const CLOSE_EMOTION_RE = /\s*<\/\s*(?:happy|heart|neutral|sorry|surprised|confused)\s*>/gi;
+/** แท็กปิดชื่ออื่นที่ค้างท้ายคำตอบ (เช่น </reasoning_effort>) ทั้งที่ไม่มีแท็กเปิด · </say> และโค้ด HTML ที่มีแท็กเปิดไม่โดน */
+function dropOrphanClose(raw: string): string {
+  const m = raw.match(/\s*<\/([a-z_]+)\s*>\s*$/i);
+  return m && !raw.toLowerCase().includes(`<${m[1].toLowerCase()}`) ? raw.slice(0, m.index) : raw;
+}
 const LEAD_EMOTION_RE = /^\s*<\s*(happy|heart|neutral|sorry|surprised|confused)\s*>\s*/i;
 /** ประโยคแรกจากสตรีม: อย่างน้อยกี่ตัวก่อนนับจุดจบ (กัน "1." / "ค่ะ!" สั้นเกิน) */
 export const AUTO_SAY_MIN_CHARS = 8;
@@ -80,11 +87,16 @@ export class SayStream {
   /** #say-fallback: ข้อความเต็มที่ส่งไปแล้วตอนยังไม่มี say (ใช้หาประโยคแรก) */
   private pending = "";
   private autoSay: boolean;
+  // ไม่ใช้ parameter property: สคริปต์ eval โหลดไฟล์นี้ใน Node แบบ strip-types
+  private onSay: (say: string) => void;
+  private onText: (text: string) => void;
   constructor(
-    private onSay: (say: string) => void,
-    private onText: (text: string) => void,
+    onSay: (say: string) => void,
+    onText: (text: string) => void,
     opts: { autoSay?: boolean } = {},
   ) {
+    this.onSay = onSay;
+    this.onText = onText;
     this.autoSay = !!opts.autoSay;
   }
 
@@ -184,7 +196,7 @@ export function firstSentenceEnd(text: string): number {
  */
 export function parseReply(raw: string): { emotion: ReplyEmotion; say: string; text: string } {
   let emotion: ReplyEmotion = "neutral";
-  let body = raw;
+  let body = dropOrphanClose(raw.replace(CLOSE_EMOTION_RE, ""));
   const m = body.match(LEAD_EMOTION_RE);
   if (m) {
     emotion = m[1].toLowerCase() as ReplyEmotion;

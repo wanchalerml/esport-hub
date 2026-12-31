@@ -167,6 +167,24 @@ describe("#notify-contract-v2", () => {
     expect(p).toMatchObject({ tag: rooms[0], room: rooms[0], mid: "m_123", badge: 5, kind: "message" });
   });
 
+  it("#sticker-auto-lang: สติกเกอร์ตัวเดียว แจ้งเตือนเป็นคำตามภาษาผู้รับ · ไม่มีภาษา = ไทย · ตัวเดิม/ข้อความปกติ = เหมือนเดิม", async () => {
+    const users = [await mkUser(), await mkUser(), await mkUser()];
+    const devs = await Promise.all(users.map(() => device()));
+    for (const [i, l] of ["th", "lo", null].entries()) {
+      await env.DB.prepare("UPDATE profiles SET ui_locale = ? WHERE id = ?").bind(l, users[i]).run();
+      await Push.subscribe(ctxOf(users[i]), devs[i], null);
+    }
+    const bodies = async (content: string) => {
+      const ps = pushService();
+      await Push.deliver(E, { users, room: "dm:x", title: "t", body: "🙂", text: Push.stickerPushText(content), url: "/c/x", urgent: true, ttl: 60 }, 40, ps.f);
+      return Promise.all(devs.map(async (d) => (await d.decrypt(ps.sent.find((x) => x.url === d.endpoint)!.body)).body));
+    };
+    expect((await bodies(Push.stickerPush("stk-3d-everyday-hello"))).slice(0, 2)).toEqual(["🙂 หวัดดี", "🙂 ສະບາຍດີ"]);
+    expect(await bodies(Push.stickerPush("stk-hype-gg"))).toEqual(["🙂", "🙂", "🙂"]);
+    expect(Push.stickerPushText("stk:stk-3d-everyday-hello")).toBeUndefined();
+    expect(Push.stickerPushText(null)).toBeUndefined();
+  });
+
   it("สาย: kind call ไม่มี badge", async () => {
     const u = await mkUser();
     const d = await device();

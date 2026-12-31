@@ -2,7 +2,7 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { isPublishedSticker, listStickerPacks } from "../src/server/services/stickers";
-import { KEYWORD_IDS } from "../src/stickers/keywords";
+import { KEYWORD_IDS, matchSticker } from "../src/stickers/keywords";
 import { ctxOf } from "./helpers";
 
 const files = import.meta.glob("../public/stickers/{hype,vibes}/**/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -49,8 +49,9 @@ describe("ไฟล์สติกเกอร์", () => {
 });
 
 describe("ข้อมูลสติกเกอร์", () => {
-  it("3 แพ็ก: Starter เดิม 12 + Arena Hype 12 + Vibes 12 · URL static · ภาพนิ่ง still/", async () => {
-    const packs = await listStickerPacks(ctxOf(null));
+  it("แพ็กเดิม 3 แพ็ก (ต่อจากชุด 3D · #stickers-3d): Starter 12 + Hype 12 + Vibes 12 · URL static · ภาพนิ่ง still/", async () => {
+    const packs = (await listStickerPacks(ctxOf(null))).filter((p) => !p.slug.startsWith("3d-"));
+    expect(packs.map((p) => p.name)).toEqual(["Starter", "Hype", "Vibes"]);
     expect(packs.map((p) => p.slug)).toEqual(["starter", "arena-hype", "vibes"]);
     expect(packs.map((p) => p.stickers.length)).toEqual([12, 12, 12]);
     const starter = packs[0].stickers[0];
@@ -66,7 +67,7 @@ describe("ข้อมูลสติกเกอร์", () => {
   it("ค้นหาได้ทุกภาษา (th/en/zh/ko/lo) · มีคำค้นครบทุกตัว", async () => {
     const packs = await listStickerPacks(ctxOf(null));
     const all = packs.flatMap((p) => p.stickers);
-    const find = (q: string) => all.filter((s) => s.keywords.includes(q.toLowerCase())).map((s) => s.id);
+    const find = (q: string) => all.filter((s) => matchSticker(s, q)).map((s) => s.id);
     expect(find("แลค")).toContain("stk-hype-lag");
     expect(find("ping")).toContain("stk-hype-lag");
     expect(find("卡")).toContain("stk-hype-lag");

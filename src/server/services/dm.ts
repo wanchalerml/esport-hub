@@ -56,8 +56,8 @@ export async function nameTapTarget(ctx: Ctx, otherId: string): Promise<NameTapT
   return (await canDmFromName(ctx.db, uid, otherId, ctx.now())) ? { kind: "draft" } : { kind: "profile" };
 }
 
-/** กลุ่ม DM สูงสุด 10 คน (รวมผู้สร้าง) · ผู้สร้างต้อง DM ทุกคนได้ */
-export async function createGroupDm(ctx: Ctx, userIds: string[], name?: string | null): Promise<string> {
+/** กลุ่ม DM สูงสุด 10 คน (รวมผู้สร้าง) · ผู้สร้างต้อง DM ทุกคนได้ · id กำหนดเองได้เฉพาะจาก service (#server-to-group) */
+export async function createGroupDm(ctx: Ctx, userIds: string[], name?: string | null, id = uuid()): Promise<string> {
   const uid = await requireActive(ctx);
   const others = [...new Set(userIds)].filter((x) => x !== uid);
   if (others.length < 2 || others.length > GROUP_DM_MAX - 1) throw invalid("group_size_invalid");
@@ -67,7 +67,6 @@ export async function createGroupDm(ctx: Ctx, userIds: string[], name?: string |
   }
   await assertGroupSafe(ctx, [uid], others);
   await assertDailyLimit(ctx, uid, "group_dms");
-  const id = uuid();
   const now = ctx.now();
   await ctx.db.batch([
     stmt(ctx.db, "INSERT INTO dm_threads (id, is_group, name, created_by, created_at) VALUES (?, 1, ?, ?, ?)", id, name ?? null, uid, now),

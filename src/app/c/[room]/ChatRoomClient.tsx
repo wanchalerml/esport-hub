@@ -24,6 +24,7 @@ import { PhotoGrid, PhotoSheet } from "./PhotoSheet";
 import { ChatSearch, Marked } from "./ChatSearch";
 import { Quote, ReactPill, ReactSheet, ReplyBar, type QuoteRules } from "./ReplyReact";
 import { PinBar } from "./PinBar";
+import { ToGroupBar, type ToGroup } from "./ToGroupBar";
 import { DirectCall } from "./DirectCall";
 import { CallSlot } from "@/components/CallSlot";
 import { callBusy, feed, heldIn, keep, onRoomSocket, queueCall, seatIn, seatOut, seatUpdate, startCall, subscribeLine, takeLeave, type Seat } from "@/lib/call-line";
@@ -73,6 +74,8 @@ interface Props {
   me: string;
   info: RoomInfo;
   back: string;
+  /** #server-to-group: ห้องเซิร์ฟเวอร์เดิม → กลุ่มแชท (null = ไม่มีแถบ) */
+  toGroup?: ToGroup | null;
   packs: StickerPack[];
   /** DM 1:1 (#esport-friends): คู่สนทนา + เป็นเพื่อนไหม + เวลาที่อีกฝ่ายอ่านล่าสุด (ติ๊กอ่านแล้ว) */
   peer?: { id: string; isFriend: boolean; readAt: number | null; deliveredAt?: number | null; iBlocked: boolean; lastSeen?: number | null } | null;
@@ -127,7 +130,7 @@ function Linkified({ text, hide, hiddenText, mark = null }: { text: string; hide
 
 const isPhoto = (f: File) => /^image\/(jpeg|png|webp|gif)$/.test(f.type);
 
-export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, sendText, me, info, back, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit, blockedIds }: Props) {
+export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, sendText, me, info, back, toGroup, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit, blockedIds }: Props) {
   const [autoTr, setAutoTr] = useState(false);
   useEffect(() => setAutoTr(readRoomAuto(info.room)), [info.room]);
   const [muted, setMuted] = useState(!!mutedInit);
@@ -516,7 +519,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/chat/api/rt/${encodeURIComponent(info.room)}?${q}`);
       ws.current = s;
       s.onopen = () => {
-        setStatus("");
+        // ต่อติด = ลบเฉพาะข้อความสถานะการเชื่อมต่อ · เหตุผลที่เพิ่งบอกผู้ใช้ (เช่น "กำลังโทรอยู่ …") ต้องยังอยู่
+        setStatus((x) => (x === "…" || x === "reconnecting…" ? "" : x));
         delay = 1000;
         callDelay = 300;
         // คำสั่งวางที่ค้างตอนหลุด → ส่งก่อนอย่างอื่น แล้วนับเวลาปิดตอนอยู่พื้นหลังใหม่
@@ -1352,6 +1356,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           onClose={() => setMediaOpen(false)}
         />
       )}
+      {!searching && toGroup && info.serverId && <ToGroupBar u={u} serverId={info.serverId} offer={toGroup} />}
       {!searching && <PinBar u={u} pins={pins} canPin={info.canPin} who={who} rulesFor={rulesFor} onGo={jumpTo} onUnpin={(id) => pinMsg(id, false)} />}
       {callbackAsk && info.kind === "dm" && !info.isGroup && (
         <div className="callback-ask" role="dialog" aria-label={u.callBackTo.replace("{name}", info.title)} data-testid="callback-ask">

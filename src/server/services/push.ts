@@ -21,6 +21,7 @@ import { safeEqual, sha256 } from "../auth/crypto";
 import type { UI } from "@/i18n/ui";
 import { APP_NAME } from "@/lib/logo";
 import { withBase } from "@/lib/base-path";
+import { stickerWord } from "@/stickers/three-d";
 import { navConfig } from "@/lib/shell-nav";
 
 export const MAX_SUBS_PER_USER = 10;
@@ -216,7 +217,7 @@ export interface PushJob {
   /** tag ของแจ้งเตือน (ค่าเริ่มต้น = ห้อง) · สาย = call-<id> */
   tag?: string;
   /** ข้อความตามภาษาผู้รับ (title/body/ปุ่ม) */
-  text?: (L: PushText) => { title?: string; body?: string; answer?: string; decline?: string; caller?: string; callBack?: string };
+  text?: (L: PushText, locale: string | null) => { title?: string; body?: string; answer?: string; decline?: string; caller?: string; callBack?: string };
   /** call_end พลาดสาย: ลิงก์ปุ่ม "โทรกลับ" (#call-ring-max) */
   callback?: string;
   /** สายเข้า: ข้อมูลให้ปุ่มปฏิเสธในแจ้งเตือน */
@@ -265,6 +266,18 @@ export function snippet(room: string | undefined, body: string): string {
 }
 
 const texts = new Map<Locale, PushText>();
+/** #sticker-auto-lang: push_outbox.content ของสติกเกอร์ = อักขระควบคุม + รหัส → คำบนสติกเกอร์ตามภาษาผู้รับตอนส่ง */
+const STICKER_MARK = "\u0001stk:";
+export const stickerPush = (id: string): string => STICKER_MARK + id;
+export function stickerPushText(content: string | null): PushJob["text"] {
+  if (!content?.startsWith(STICKER_MARK)) return undefined;
+  const id = content.slice(STICKER_MARK.length);
+  return (_, locale) => {
+    const w = stickerWord(id, locale ?? "th"); // ไม่มีภาษาในโปรไฟล์ = ไทย เหมือน textFor
+    return w ? { body: `🙂 ${w}` } : {};
+  };
+}
+
 async function textFor(locale: string | null): Promise<PushText> {
   const l: Locale = locale && isLocale(locale) ? locale : "th";
   if (!texts.has(l)) texts.set(l, (await loadLocale(l)).u.pushN);
@@ -381,7 +394,7 @@ async function deliverWeb(env: Env, keys: NonNullable<ReturnType<typeof pushKeys
   const ok: string[] = [];
   for (const s of subs) {
     // ไม่แสดงรูป · ซ่อนข้อความบนจอล็อกได้ · ข้อความตามภาษาผู้รับ
-    const L = job.text ? job.text(await textFor(s.locale)) : {};
+    const L = job.text ? job.text(await textFor(s.locale), s.locale) : {};
     const title = L.title ?? job.title;
     const body = snippet(job.room, L.body ?? job.body);
     const url = pushUrl(env, s.origin, job.url, job.site);
@@ -524,7 +537,7 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
   const gone: string[] = [];
   const ok: string[] = [];
   for (const r of rows) {
-    const L = job.text ? job.text(await textFor(r.locale)) : {};
+    const L = job.text ? job.text(await textFor(r.locale), r.locale) : {};
     const title = L.title ?? job.title;
     const body = snippet(job.room, L.body ?? job.body);
     const hide = !!r.hide;

@@ -55,6 +55,7 @@ import { completeOnboarding, ensureLocale, getMyProfile, setBirthDate, setMyLoca
 import { adminHideMessage, listMyReports, reviewQueue, reviewReport, submitReport } from "./services/reports";
 import { markRead, unreadRooms } from "./services/rooms";
 import * as S from "./services/servers";
+import { serverToGroup } from "./services/server-to-group";
 import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
 import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
 import { allowedOrigin, preflight, withSecurity } from "./security";
@@ -86,6 +87,7 @@ import * as SttLab from "./services/stt-lab";
 import * as SttAlert from "./services/stt-alert";
 import * as SttStats from "./services/stt-stats";
 import * as SttPairs from "./services/stt-pairs";
+import { userTotal } from "./services/user-total";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 import { BASE_PATH, withBase } from "@/lib/base-path";
 
@@ -335,6 +337,8 @@ on("GET", "/api/servers/:id", async (st, _r, p) => json(await S.getServer(st.ctx
 on("PATCH", "/api/servers/:id", async (st, req, p) => (await S.updateServer(st.ctx, p.id, await body(req)), ok()));
 on("DELETE", "/api/servers/:id", async (st, _r, p) => (await S.deleteServer(st.ctx, p.id), ok()));
 on("POST", "/api/servers/:id/leave", async (st, _r, p) => (await S.leaveServer(st.ctx, p.id), ok()));
+// #server-to-group: ห้องเดิม → กลุ่มแชท (เจ้าของเท่านั้น · กดซ้ำได้กลุ่มเดิม)
+on("POST", "/api/servers/:id/to-group", async (st, _r, p) => json({ id: await serverToGroup(st.ctx, p.id) }));
 on("GET", "/api/servers/:id/members", async (st, _r, p) => json(await S.listMembers(st.ctx, p.id)));
 on("PATCH", "/api/servers/:id/members/:uid", async (st, req, p) =>
   (await S.setMemberRole(st.ctx, p.id, p.uid, (await body<{ role: "admin" | "member" }>(req)).role), ok()),
@@ -727,7 +731,7 @@ on("GET", "/api/rooms/:room/messages/:id/contact", async (st, _req, p) => json(a
 on("POST", "/api/rooms/:room/messages/:id/contact/add", async (st, _req, p) => json(await Contacts.addFromContact(st.ctx, p.room, p.id)));
 
 // ───────── สติกเกอร์ / รายงาน / คิวรีวิว ─────────
-on("GET", "/api/stickers", async (st) => json(await listStickerPacks(st.ctx)));
+on("GET", "/api/stickers", async (st, req) => json(await listStickerPacks(st.ctx, new URL(req.url).searchParams.get("lang") ?? langCookieValue(req))));
 // #chat-composer-plus: นับปุ่มที่ใช้บ่อย (ต่อบัญชี) · แผนที่เล็กของการ์ดตำแหน่ง (tile OSM ผ่านเรา · ล็อกอินเท่านั้น ไม่เป็น proxy เปิด)
 on("POST", "/api/composer/usage", async (st, req) => {
   const b = await body<{ action: string }>(req);
@@ -1073,6 +1077,9 @@ export async function handleApi(req: Request, env: Env): Promise<Response | null
   const path = new URL(req.url).pathname;
   if (!path.startsWith("/api/") && !path.startsWith("/m/")) return null;
   if (req.method === "OPTIONS") return preflight(env, req);
+  // #user-total-api: สาธารณะ · ตอบก่อน loadRequest = ไม่อ่าน cookie/session และไม่แตะ D1 เมื่อมีผลที่เก็บไว้
+  if (path === "/api/public/user-total" && req.method === "GET")
+    return withSecurity(await userTotal(env).then((v) => json(v, 200, { "Cache-Control": "public, max-age=300" }), errorResponse), env, req, "api");
   return withSecurity(await routeApi(req, env), env, req, "api");
 }
 
