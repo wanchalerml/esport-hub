@@ -92,7 +92,7 @@ export function PushSettings({ u }: { u: UI }) {
             <button type="button" className="btn" disabled={busy} onClick={disable}>{u.pushDisable}</button>
           </>
         ) : (
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={enable}>{u.pushEnable}</button>
+          <button type="button" className="btn btn-primary btn-hero" disabled={busy} onClick={enable}>{u.pushEnable}</button>
         )
       )}
       {ios && (

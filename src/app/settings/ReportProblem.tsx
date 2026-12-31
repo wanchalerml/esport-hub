@@ -116,7 +116,7 @@ export function ReportProblem({ u }: { u: UI }) {
           <span>{t.autoErrors.replace("{n}", String(recent ?? "…"))}</span>
           <span>{t.privacy}</span>
         </div>
-        <button className="btn-sm primary" disabled={busy}>{busy ? t.sending : t.send}</button>
+        <button className="btn btn-primary btn-hero" disabled={busy}>{busy ? t.sending : t.send}</button>
         {sent && <p className="help" role="status">{t.sent}</p>}
         {err && <p className="err">{err}</p>}
       </form>

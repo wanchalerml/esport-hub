@@ -32,7 +32,7 @@ export function SafetySettings({ u, part }: { u: UI; part: "feedback" | "data" }
           <option value="feedback">{u.feedbackKind}</option>
         </select>
         <textarea name="message" required minLength={3} maxLength={2000} rows={3} aria-label={u.reportBug} style={{ width: "100%", font: "inherit", padding: 8, borderRadius: 10, border: "1px solid var(--line)", background: "var(--bg)", color: "var(--fg)" }} />
-        <button className="btn-sm primary">{u.reportBug}</button>
+        <button className="btn btn-primary btn-hero">{u.reportBug}</button>
         {sent && <p className="help" role="status">{u.sent}</p>}
         {err && <p className="err">{err}</p>}
       </form>
