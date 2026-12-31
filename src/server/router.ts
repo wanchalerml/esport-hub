@@ -87,6 +87,7 @@ import * as SttLab from "./services/stt-lab";
 import * as SttAlert from "./services/stt-alert";
 import * as SttStats from "./services/stt-stats";
 import * as SttPairs from "./services/stt-pairs";
+import { userTotal } from "./services/user-total";
 import { VOICE_TYPES, detectVoice, FILE_TYPES } from "./files/detect";
 import { BASE_PATH, withBase } from "@/lib/base-path";
 
@@ -1076,6 +1077,9 @@ export async function handleApi(req: Request, env: Env): Promise<Response | null
   const path = new URL(req.url).pathname;
   if (!path.startsWith("/api/") && !path.startsWith("/m/")) return null;
   if (req.method === "OPTIONS") return preflight(env, req);
+  // #user-total-api: สาธารณะ · ตอบก่อน loadRequest = ไม่อ่าน cookie/session และไม่แตะ D1 เมื่อมีผลที่เก็บไว้
+  if (path === "/api/public/user-total" && req.method === "GET")
+    return withSecurity(await userTotal(env).then((v) => json(v, 200, { "Cache-Control": "public, max-age=300" }), errorResponse), env, req, "api");
   return withSecurity(await routeApi(req, env), env, req, "api");
 }
 

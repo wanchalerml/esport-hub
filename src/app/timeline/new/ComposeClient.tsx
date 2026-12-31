@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
@@ -18,6 +18,13 @@ export function ComposeClient({ u, friends }: { u: UI; friends: Person[] }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // เน็ตช้า: หน้าขึ้นก่อนโค้ดพร้อม → คำที่พิมพ์ไปแล้วไม่หาย · ผู้เห็นเลือกได้เมื่อพร้อมเท่านั้น (เลือกก่อนจะเด้งกลับเป็น "เพื่อน" เอง)
+  const [live, setLive] = useState(false);
+  const words = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (words.current?.value) setBody(words.current.value);
+    setLive(true);
+  }, []);
   const id = useRef<string | null>(null); // กดซ้ำ/ส่งใหม่หลังเน็ตหลุด = โพสต์เดิม
   const change = <T,>(set: (v: T) => void) => (v: T) => {
     id.current = null; // แก้แล้ว = โพสต์ใหม่
@@ -54,10 +61,10 @@ export function ComposeClient({ u, friends }: { u: UI; friends: Person[] }) {
     <form className="tl" onSubmit={(e) => (e.preventDefault(), void send())}>
       <section className="tl-card">
         <label htmlFor="tl-words">{t.prompt}</label>
-        <textarea id="tl-words" rows={4} maxLength={MAX} value={body} disabled={busy} onChange={(e) => change(setBody)(e.target.value)} data-testid="post-body" />
+        <textarea ref={words} id="tl-words" rows={4} maxLength={MAX} value={body} disabled={busy} onChange={(e) => change(setBody)(e.target.value)} data-testid="post-body" />
         {body.length > MAX - 200 && <p className="help" role="status">{body.length}/{MAX}</p>}
       </section>
-      <fieldset className="tl-card" disabled={busy}>
+      <fieldset className="tl-card" disabled={busy || !live}>
         <legend>{t.who}</legend>
         {choices.map(([k, name, note]) => (
           <label key={k} className="tl-choice" data-on={who === k || undefined}>
