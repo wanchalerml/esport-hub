@@ -128,3 +128,19 @@ test("การ์ดหน้าตาแอป 6 ภาษา 320–1280: ไ�
     await p.context().close();
   }
 });
+
+test("กล่องแจ้งก่อนคุยกับ AI (ส่งข้อมูลออก) ทึบบนกระจก · หน้าย่อยที่ตัวหนังสือ 200% ไม่ล้น", async ({ browser }) => {
+  const p = await open(browser, { arena_look: "glass-b" });
+  await p.goto(`${BASE}/chat/support`);
+  const box = p.locator(".support-notice");
+  if (await box.count()) expect(await box.first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(255, 255, 255)");
+  await p.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.documentElement.style.setProperty("font-size", "200%")));
+  for (const width of [320, 390, 1280]) {
+    await p.setViewportSize({ width, height: 844 });
+    for (const path of ["/home", "/friends", "/friends/add", "/new/group", "/starred", "/timeline", "/timeline/new", "/support", "/settings", "/settings/privacy", "/settings/account"]) {
+      await p.goto(`${BASE}/chat${path}`);
+      expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path} ${width}`).toBeLessThanOrEqual(1);
+    }
+  }
+  await p.context().close();
+});
