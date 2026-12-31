@@ -33,9 +33,17 @@ function useAutoGrow(form: React.RefObject<HTMLFormElement | null>, text: string
     };
     fit();
     if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => el.offsetWidth !== width && fit());
+    // ปรับความสูงในเฟรมถัดไป: ปรับกลางรอบของ ResizeObserver = เบราว์เซอร์โยน "ResizeObserver loop" ทุกครั้งที่ตัวหนังสือใหญ่
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => el.offsetWidth !== width && fit());
+    });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [form, text]);
 }
 
