@@ -70,6 +70,19 @@ describe("#ui-refresh-chat", () => {
     }
   });
 
+  it("ไอคอนบนแผ่นมน (ขั้น 2): เส้นอ่านออก ≥ 4.5:1 บนพื้นแผ่น ทุกสีหมวด ทั้งสว่างและมืด", () => {
+    const tile = css.slice(css.indexOf(".ic-tile {"));
+    const tones = [...tile.matchAll(/--tone: (var\(--arena-[\w-]+, #[0-9A-Fa-f]{6}\))/g)].map((m) => m[1]);
+    expect(tones).toHaveLength(7);
+    const [, bg, ink] = tile.match(/background: color-mix\(in srgb, var\(--tone\) (\d+)%, var\(--card\)\); color: color-mix\(in srgb, var\(--tone\) (\d+)%, var\(--fg\)\)/)!;
+    for (const set of [light, dark])
+      for (const t of tones) {
+        const s = { ...set, "--tone": t };
+        const r = ratio(color(`color-mix(in srgb, var(--tone) ${ink}%, var(--fg))`, s), color(`color-mix(in srgb, var(--tone) ${bg}%, var(--card))`, s));
+        expect(r, t).toBeGreaterThanOrEqual(4.5);
+      }
+  });
+
   it("ภาพ 3D: อยู่ใน repo ครบคู่ จอใหญ่ ≤ 25 KB · มือถือ ≤ 12 KB", () => {
     expect(Object.keys(pics).map((f) => f.split("/").pop()).sort()).toEqual(["chat-m.webp", "chat.webp", "friends-m.webp", "friends.webp", "hello-m.webp", "hello.webp"]);
     for (const [f, data] of Object.entries(pics)) {

@@ -25,10 +25,12 @@ async function openRoom(page: Page, room: string) {
   await expect(page.locator(".msg").first()).toBeVisible();
 }
 
+/** ปัดที่ 0.01px: ตำแหน่งบนจอมีเศษ → เบราว์เซอร์คืนความสูง 44 เป็น 43.99997 */
+const px = (n: number) => Math.round(n * 100) / 100;
 async function expectHit44(loc: Locator) {
   const r = (await loc.boundingBox())!;
-  expect(r.height).toBeGreaterThanOrEqual(44);
-  expect(r.width).toBeGreaterThanOrEqual(44);
+  expect(px(r.height)).toBeGreaterThanOrEqual(44);
+  expect(px(r.width)).toBeGreaterThanOrEqual(44);
 }
 
 /** กดค้าง 650ms ด้วยนิ้ว (pointer events แบบ touch) */
@@ -134,7 +136,7 @@ for (const s of SCREENS) {
       await expect(items).toHaveCount(3);
       for (let i = 0; i < 3; i++) {
         await expect(items.nth(i)).toBeInViewport({ ratio: 1 });
-        expect((await items.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        expect(px((await items.nth(i).boundingBox())!.height)).toBeGreaterThanOrEqual(44);
       }
       await page.screenshot({ path: `${SHOTS}/menu-${s.w}.png` });
       await items.nth(2).click();

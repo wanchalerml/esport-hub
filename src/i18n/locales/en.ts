@@ -455,6 +455,22 @@ export const u: UI = {
   /** #chat-simple: ลิงก์เชิญเซิร์ฟเวอร์เก่า */
   inviteClosed: "This invite link is closed",
   inviteClosedHelp: "AaiixZ Chat no longer has servers. Keep talking in chats and groups.",
+  /** #server-to-group: ห้องเซิร์ฟเวอร์เดิม → กลุ่มแชท */
+  toGroup: {
+    open: "This room has a new group chat",
+    go: "Go to group",
+    offer: "Keep talking in a group chat",
+    convert: "Change to group chat",
+    dmOffer: "Only 2 people are left here",
+    dm: "Open private chat",
+    name: "You get a new group named “{name}” with the same members",
+    keep: "Old messages do not move. You can still read them in this room",
+    one: "If the old room has several channels, they become one group",
+    confirm: "Change now",
+    blocked: "This room can't be changed because some people can't be added. Try creating a group yourself from your friends list",
+    size: "A room needs 3–10 members to be changed",
+    dmBlocked: "You can't open a private chat with this person",
+  },
   groupMembers: "Group members",
   addToGroup: "Add friends",
   renameGroup: "Rename group",

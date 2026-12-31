@@ -5,6 +5,7 @@ import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { IconTile } from "@/components/IconTile";
 import { ForwardSheet, type Result } from "@/app/c/[room]/MsgSheet";
 
 export function ProfileActions({
@@ -31,7 +32,7 @@ export function ProfileActions({
       {/* เพื่อน (#esport-friends): ส่งคำขอ/รับ/ยกเลิก/เลิกเพื่อน */}
       {(rel === "can_request" || rel === "pending_in") && (
         <button
-          className="btn btn-primary"
+          className="btn btn-primary btn-hero"
           onClick={async () => {
             setErr(null);
             try {
@@ -52,10 +53,10 @@ export function ProfileActions({
           {requestId && <button className="btn-sm" onClick={async () => (await api(`/chat/api/friends/requests/${requestId}/cancel`, { method: "POST" }), setRel("can_request"))}>{u.friendCancel}</button>}
         </div>
       )}
-      {rel === "friends" && <p className="help" style={{ margin: 0 }}>✓ {u.isFriend}</p>}
+      {rel === "friends" && <p className="friend-chip"><Icon name="check" size={16} /> {u.isFriend}</p>}
       {!iBlocked && (
         <button
-          className="btn btn-primary"
+          className={rel === "can_request" || rel === "pending_in" ? "btn btn-primary" : "btn btn-primary btn-hero"}
           onClick={async () => {
             setErr(null);
             try {
@@ -66,24 +67,8 @@ export function ProfileActions({
             }
           }}
         >
-          {u.sendDm}
+          <Icon name="message-circle" size={20} /> {u.sendDm}
         </button>
-      )}
-      {/* #contact-card: แชร์การ์ดโปรไฟล์ของเพื่อน (ส่งไม่ได้ = ปุ่มจาง + "ให้เขาส่งคอนแทคเอง" ไม่บอกเหตุผล) */}
-      {rel === "friends" && (
-        <>
-          <button
-            type="button"
-            className="btn"
-            data-testid="share-contact"
-            aria-disabled={!contactShareable}
-            onClick={() => (contactShareable ? setSharing(true) : setErr(u.contact.askThem))}
-          >
-            <Icon name="users" size={20} /> {u.contact.share}
-          </button>
-          {!contactShareable && <p className="help" style={{ margin: 0 }}>{u.contact.askThem}</p>}
-          {shared && <p className="help" role="status" style={{ margin: 0 }}>{u.contact.sent}</p>}
-        </>
       )}
       {sharing && (
         <ForwardSheet
@@ -95,21 +80,37 @@ export function ProfileActions({
         />
       )}
       {err && <p className="err">{err}</p>}
-      <button
-        className="btn"
-        onClick={async () => {
-          await api(`/chat/api/blocks/${userId}`, { method: iBlocked ? "DELETE" : "PUT" });
-          chatReload();
-        }}
-      >
-        {iBlocked ? u.unblock : u.block}
-      </button>
-      {rel === "friends" && (
-        <button className="btn" onClick={async () => confirm(`${u.unfriend}?`) && (await api(`/chat/api/friends/${userId}`, { method: "DELETE" }), setRel("can_request"))}>
-          {u.unfriend}
+      <div className="act-list">
+        {/* #contact-card: แชร์การ์ดโปรไฟล์ของเพื่อน (ส่งไม่ได้ = ปุ่มจาง + "ให้เขาส่งคอนแทคเอง" ไม่บอกเหตุผล) */}
+        {rel === "friends" && (
+          <button
+            type="button"
+            className="btn"
+            data-testid="share-contact"
+            aria-disabled={!contactShareable}
+            onClick={() => (contactShareable ? setSharing(true) : setErr(u.contact.askThem))}
+          >
+            <IconTile name="share" tone="blue" /> {u.contact.share}
+          </button>
+        )}
+        <button
+          className="btn"
+          onClick={async () => {
+            await api(`/chat/api/blocks/${userId}`, { method: iBlocked ? "DELETE" : "PUT" });
+            chatReload();
+          }}
+        >
+          <IconTile name="lock" tone="orange" /> {iBlocked ? u.unblock : u.block}
         </button>
-      )}
-      <ReportButton u={u} targetType="user" targetId={userId} />
+        {rel === "friends" && (
+          <button className="btn" onClick={async () => confirm(`${u.unfriend}?`) && (await api(`/chat/api/friends/${userId}`, { method: "DELETE" }), setRel("can_request"))}>
+            <IconTile name="x" tone="pink" /> {u.unfriend}
+          </button>
+        )}
+      </div>
+      {rel === "friends" && !contactShareable && <p className="help" style={{ margin: 0 }}>{u.contact.askThem}</p>}
+      {rel === "friends" && shared && <p className="help" role="status" style={{ margin: 0 }}>{u.contact.sent}</p>}
+      <ReportButton u={u} targetType="user" targetId={userId} icon="circle-alert" />
     </div>
   );
 }

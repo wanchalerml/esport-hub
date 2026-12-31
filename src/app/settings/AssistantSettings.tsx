@@ -45,7 +45,7 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
           </label>
           <p className="help" style={{ margin: 0 }}>{a.nameHelp}</p>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn btn-primary">{a.save}</button>
+            <button className="btn btn-primary btn-hero">{a.save}</button>
             {d.custom && (
               <button type="button" className="btn-sm" onClick={() => (setName(""), void run(() => api("/chat/api/assistant/name", { method: "PUT", body: JSON.stringify({ name: null }) })))}>
                 {a.reset}

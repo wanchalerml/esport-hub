@@ -455,6 +455,22 @@ export const u: UI = {
   /** #chat-simple: ลิงก์เชิญเซิร์ฟเวอร์เก่า */
   inviteClosed: "Liên kết mời này đã đóng",
   inviteClosedHelp: "AaiixZ Chat không còn máy chủ nữa. Hãy tiếp tục trò chuyện trong chat và nhóm.",
+  /** #server-to-group: ห้องเซิร์ฟเวอร์เดิม → กลุ่มแชท */
+  toGroup: {
+    open: "Phòng này đã có nhóm chat mới",
+    go: "Đến nhóm",
+    offer: "Trò chuyện tiếp trong nhóm chat",
+    convert: "Chuyển thành nhóm chat",
+    dmOffer: "Phòng này chỉ còn 2 người",
+    dm: "Mở chat riêng",
+    name: "Bạn có nhóm mới tên “{name}” với các thành viên cũ",
+    keep: "Tin nhắn cũ không được chuyển sang, vẫn đọc được ở phòng cũ",
+    one: "Phòng cũ có nhiều kênh sẽ chỉ còn một nhóm",
+    confirm: "Xác nhận chuyển",
+    blocked: "Không chuyển được vì có người không thể thêm vào nhóm. Hãy tự tạo nhóm từ danh sách bạn bè",
+    size: "Chỉ chuyển được khi có 3–10 thành viên",
+    dmBlocked: "Không mở được chat riêng với người này",
+  },
   groupMembers: "Thành viên nhóm",
   addToGroup: "Thêm bạn",
   renameGroup: "Đổi tên nhóm",
