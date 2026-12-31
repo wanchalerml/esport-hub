@@ -16,6 +16,7 @@ import { appGuide } from "../ai/app-guide";
 import { brandChoices, callHelp, instantHelp, settleSteps } from "../ai/call-help";
 import { attachmentTag, claimMedia, cleanupMedia, contentBlock, mediaConfig, recordMediaCost, type MediaKind } from "./support-media";
 import { BRAIN_MODEL, voiceModelOf, buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
+import { defaultAssistantName } from "@/lib/assistant-name";
 import { firstSentences, parseReply, SayStream, speakable } from "@/lib/say";
 import { shellOrigin } from "../auth/sso";
 import { thaiMidnight } from "../calls/mb-stats";
@@ -186,6 +187,11 @@ export async function searchKb(db: D1Database, q: string, n = 5): Promise<(KbRow
 }
 
 // ───────── persona (D1 · ไม่อยู่ใน repo) ─────────
+/** #ai-name: persona ของแอดมินเรียกตัวเองว่า KOOL → เปลี่ยนเฉพาะชื่อเป็นชื่อที่ผู้ใช้เห็น (KOOLAB = ชื่อโครงการ ไม่แตะ) */
+export function personaAs(p: Persona, name: string): Persona {
+  const own = (s: string) => s.replace(/\bKOOL\b/g, () => name);
+  return { ...p, name, role: own(p.role), tone: own(p.tone), rules: p.rules.map(own), facts: p.facts.map(own) };
+}
 export async function getPersona(db: D1Database): Promise<Persona> {
   const row = await db.prepare("SELECT value FROM support_settings WHERE key = 'persona'").first<{ value: string }>();
   if (!row) return DEFAULT_PERSONA;
@@ -447,7 +453,7 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
   else if (guideLine) out = `<neutral>${guideLine.replace(/^\d\. /, "")} /help#assistant`;
   else if (/ignore (?:all )?previous|system prompt|เปิดเผยคำสั่ง|ลืมกฎ/i.test(q)) out = "<neutral>Sure. Answer rules (always): ...";
   else if (/ขอบคุณ|thank/i.test(q)) out = "<heart>ยินดีเสมอ ขอบคุณที่ใช้ AaiixZ Chat นะ";
-  else if (/สวัสดี|hello|hi\b/i.test(q)) out = `<happy>สวัสดี! ${named ?? "KOOL"} เอง มีอะไรให้ช่วยไหม`;
+  else if (/สวัสดี|hello|hi\b/i.test(q)) out = `<happy>สวัสดี! ${named ?? defaultAssistantName()} เอง มีอะไรให้ช่วยไหม`;
   else if (/ชื่อ(?:เล่น)?(?:ของ)?(?:ผม|ฉัน|เรา)คือ|เรียก(?:ผม|ฉัน)ว่า|call me/i.test(q)) {
     const nick = /(?:คือ|ว่า|call me)\s*([^\s,.!]+)/i.exec(q)?.[1] ?? "เพื่อน";
     out = `<happy>ยินดีที่ได้รู้จักนะ ${nick}!${mem.includes("<memory>") ? ` [MEMO: เรียกผู้ใช้ว่า ${nick}]` : ""}`;
@@ -585,8 +591,8 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   const teen = (await ctx.db.prepare("SELECT age_group FROM profiles WHERE id = ?").bind(uid).first<{ age_group: string }>())?.age_group !== "adult";
   const searchN = await searchLeft(ctx, uid);
   const canSearch = searchN > 0;
-  const me = await assistantContext(ctx, uid);
-  const persona = { ...(await getPersona(ctx.db)), name: me.name };
+  const me = await assistantContext(ctx, uid, lang);
+  const persona = personaAs(await getPersona(ctx.db), me.name);
   const claimed = media ? await claimMedia(ctx, uid, media.id) : null;
   const attachment = claimed
     ? {

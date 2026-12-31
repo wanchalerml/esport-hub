@@ -23,10 +23,10 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
     );
   }
   const initial = await mySupport(ctx);
-  const asst = await myAssistant(ctx);
+  const asst = await myAssistant(ctx, locale);
   const media = await mediaStatus(ctx);
   return (
-    <AppShell title={`${asst.name} · ${u.sup.title}`} titleNode={<AssistantTitle u={u} name={asst.name} />} actions={<AssistantCallButton u={u} />} back="/home" tab="chats" wide>
+    <AppShell title={`${asst.name} · AI`} titleNode={<AssistantTitle u={u} name={asst.name} />} actions={<AssistantCallButton u={u} />} back="/home" tab="chats" wide>
       <SupportChat u={u} locale={locale} initial={initial} sendLabel={t.send} media={media} assistantName={asst.name} />
     </AppShell>
   );

@@ -856,9 +856,9 @@ export const u: UI = {
   queuedOffline: "联网后自动发送",
   // ───── #esport-ai-admin (notice = ข้อความแจ้งการส่งข้อมูลไปต่างประเทศ: th/en เท่านั้น ห้ามแปลเอง) ─────
   asst: {
-    "settings": "AI 助手",
+    "settings": "和 AaiixZ 聊天",
     "nameLabel": "你的助手名字",
-    "nameHelp": "最多 20 个字符 · 默认 KOOL · 不能使用像管理员/工作人员的名字",
+    "nameHelp": "最多 20 个字符 · 默认 AaiixZ · 不能使用像管理员/工作人员的名字",
     "save": "保存",
     "reset": "使用默认名字",
     "memory": "记忆",
@@ -893,9 +893,9 @@ export const u: UI = {
   },
   sup: {
     shot: { row: "用截图提问", ask: "请看看这张截图：说明显示的是什么，如果有问题或错误，请一步步告诉我怎么解决。", pickHint: "从相册选择截图 · 还没有截图？先同时按电源键和音量减键截屏" },
-    "title": "AI 助手",
+    "title": "和 AaiixZ 聊天",
     "sub": "可以问应用相关或其他问题 · 即时回复 · 随时转人工管理员",
-    "pinned": "随时向 AI 助手提问",
+    "pinned": "随时向 AaiixZ 提问",
     "byAi": "AI 回答",
     "mayBeWrong": "AI 回答可能出错，重要事项请向人工管理员确认",
     "human": "联系人工管理员",
@@ -909,7 +909,7 @@ export const u: UI = {
     "up": "有帮助",
     "down": "不准确",
     "error": "AI 出现问题，请重试",
-    "entry": "AI 助手",
+    "entry": "和 AaiixZ 聊天",
     "credit": "AI 助手的机器人形象基于 KOOLAB 开放设计（文档 CC BY-SA 4.0）",
     "searching": "正在联网搜索…",
     "media": {
@@ -1191,7 +1191,7 @@ export const u: UI = {
       daily_limit: "今日次数已用完，请明天再试",
     },
   },
-  settingsAssistant: "AI 助手",
+  settingsAssistant: "和 AaiixZ 聊天",
   avatarLabel: "头像",
   avatarLetter: "字母",
   avatarGoogle: "Google 头像",

@@ -4,7 +4,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { RobotHead } from "@/components/RobotAvatar";
 
-type Data = { name: string; custom: boolean; speak?: "short" | "full"; input?: "auto" | "ptt"; caption?: boolean; memory: { on: boolean; consented: boolean; minor: boolean; allowed: boolean; notes: { id: string; note: string; created_at: number }[] } };
+type Data = { name: string; defaultName: string; custom: boolean; speak?: "short" | "full"; input?: "auto" | "ptt"; caption?: boolean; memory: { on: boolean; consented: boolean; minor: boolean; allowed: boolean; notes: { id: string; note: string; created_at: number }[] } };
 
 /** ตั้งค่าผู้ช่วย AI (#esport-ai-assistant): ชื่อ · สวิตช์ความจำ (ยินยอมก่อน · ผู้เยาว์ต้องผู้ปกครองยินยอม) · ดู/ลบสิ่งที่จำ */
 export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
@@ -41,7 +41,7 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
         >
           <label>
             {a.nameLabel}
-            <input value={name} maxLength={20} placeholder="KOOL" onChange={(e) => setName(e.target.value)} />
+            <input value={name} maxLength={20} placeholder={d.defaultName} onChange={(e) => setName(e.target.value)} />
           </label>
           <p className="help" style={{ margin: 0 }}>{a.nameHelp}</p>
           <div className="row" style={{ gap: 8 }}>

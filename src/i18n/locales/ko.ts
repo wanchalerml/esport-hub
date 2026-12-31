@@ -856,9 +856,9 @@ export const u: UI = {
   queuedOffline: "인터넷이 다시 연결되면 보낼게요",
   // ───── #esport-ai-admin (notice = ข้อความแจ้งการส่งข้อมูลไปต่างประเทศ: th/en เท่านั้น ห้ามแปลเอง) ─────
   asst: {
-    "settings": "AI 도우미",
+    "settings": "AaiixZ와 대화하기",
     "nameLabel": "도우미 이름",
-    "nameHelp": "최대 20자 · 기본 KOOL · 관리자/운영진처럼 보이는 이름은 안 돼요",
+    "nameHelp": "최대 20자 · 기본 AaiixZ · 관리자/운영진처럼 보이는 이름은 안 돼요",
     "save": "저장",
     "reset": "기본 이름 사용",
     "memory": "기억",
@@ -893,9 +893,9 @@ export const u: UI = {
   },
   sup: {
     shot: { row: "스크린샷으로 질문", ask: "이 스크린샷을 봐 주세요: 무엇인지 설명하고, 문제나 오류가 있으면 해결 방법을 단계별로 알려 주세요.", pickHint: "사진첩에서 스크린샷을 선택하세요 · 아직 없나요? 전원 + 볼륨 낮추기 버튼으로 먼저 캡처하세요" },
-    "title": "AI 도우미",
+    "title": "AaiixZ와 대화하기",
     "sub": "앱이나 그 밖의 질문 모두 가능 · 즉시 답변 · 언제든 실제 관리자 연결",
-    "pinned": "AI 도우미에게 언제든 질문하세요",
+    "pinned": "AaiixZ에게 언제든 질문하세요",
     "byAi": "AI 답변",
     "mayBeWrong": "AI 답변은 틀릴 수 있어요. 중요한 일은 실제 관리자에게 확인하세요",
     "human": "실제 관리자와 대화",
@@ -909,7 +909,7 @@ export const u: UI = {
     "up": "도움됨",
     "down": "정확하지 않음",
     "error": "AI에 문제가 있어요. 다시 시도해 주세요",
-    "entry": "AI 도우미",
+    "entry": "AaiixZ와 대화하기",
     "credit": "AI 도우미의 로봇 모습은 KOOLAB 오픈 디자인을 바탕으로 했어요 (문서 CC BY-SA 4.0)",
     "searching": "온라인 검색 중…",
     "media": {
@@ -1191,7 +1191,7 @@ export const u: UI = {
       daily_limit: "오늘 한도에 도달했어요. 내일 다시 시도하세요",
     },
   },
-  settingsAssistant: "AI 도우미",
+  settingsAssistant: "AaiixZ와 대화하기",
   avatarLabel: "프로필 사진",
   avatarLetter: "글자",
   avatarGoogle: "Google 사진",

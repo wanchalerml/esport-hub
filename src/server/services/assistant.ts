@@ -1,6 +1,6 @@
 /**
  * ผู้ช่วย AI ส่วนตัว (#esport-ai-assistant · Kelvin 3 ธ.ค. 2569): ตั้งชื่อเองได้ + ความจำเฉพาะคน
- * - ชื่อ ≤ 20 ตัว · ผ่านตัวกรองคำหยาบ · ห้ามชื่อแอบอ้างแอดมิน/ทีมงาน · ค่าเริ่ม KOOL
+ * - ชื่อ ≤ 20 ตัว · ผ่านตัวกรองคำหยาบ · ห้ามชื่อแอบอ้างแอดมิน/ทีมงาน · ค่าเริ่ม = น้อง AaiixZ ตามภาษา (src/lib/assistant-name.ts)
  * - ความจำ: บันทึกสั้นของสิ่งที่ผู้ใช้เล่า (ชื่อเรียก เกม ความชอบ งานค้าง) ≤ ~300 token ส่งใน prompt (cache) · ใช้กับเจ้าของเท่านั้น
  *   ผู้ใหญ่ = ยินยอมก่อนเปิดครั้งแรก · ผู้เยาว์ (< 18 / ไทย < 20) = ปิดเป็นค่าเริ่ม เปิดได้เมื่อผู้ปกครองยินยอมแล้ว (ระบบเดิม)
  *   ห้ามจำข้อมูลอ่อนไหว (สุขภาพ ศาสนา การเมือง เพศวิถี เลขบัตร/บัญชี รหัสผ่าน ที่อยู่ เบอร์ อีเมล)
@@ -8,9 +8,9 @@
 import { requireActive } from "../authz";
 import type { Ctx } from "../ctx";
 import { AppError } from "../errors";
+import { defaultAssistantName, isDefaultAssistantName } from "@/lib/assistant-name";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
 
-export const DEFAULT_ASSISTANT_NAME = "KOOL";
 export const NAME_MAX = 20;
 export const MEMORY_MAX_NOTES = 20;
 export const MEMORY_MAX_CHARS = 900; // ≈ 300 token (ไทย ~1 ตัว/token · อังกฤษ ~4 ตัว/token)
@@ -40,6 +40,11 @@ type Prefs = { name: string | null; memory_on: number; memory_consent_at: number
 async function prefsOf(ctx: Ctx, uid: string): Promise<Prefs> {
   return (await ctx.db.prepare("SELECT name, memory_on, memory_consent_at, voice_speak, voice_input, voice_caption FROM ai_assistant_prefs WHERE user_id = ?").bind(uid).first<Prefs>()) ?? { name: null, memory_on: 0, memory_consent_at: null };
 }
+/** ชื่อเริ่มต้นตามภาษาที่ผู้ใช้เลือกในแอป */
+async function defaultNameOf(ctx: Ctx, uid: string): Promise<string> {
+  const row = await ctx.db.prepare("SELECT coalesce(ui_locale, locale) AS l FROM profiles WHERE id = ?").bind(uid).first<{ l: string | null }>();
+  return defaultAssistantName(row?.l);
+}
 async function savePrefs(ctx: Ctx, uid: string, p: Prefs) {
   await ctx.db
     .prepare(
@@ -59,13 +64,15 @@ export async function memoryPolicy(ctx: Ctx, uid: string): Promise<{ minor: bool
 }
 
 /** ค่าของผู้ช่วยฉัน (หน้า Settings → ผู้ช่วย AI) */
-export async function myAssistant(ctx: Ctx) {
+export async function myAssistant(ctx: Ctx, locale?: string) {
   const uid = await requireActive(ctx);
   const p = await prefsOf(ctx, uid);
   const policy = await memoryPolicy(ctx, uid);
   const notes = (await ctx.db.prepare("SELECT id, note, created_at FROM ai_memory WHERE user_id = ? ORDER BY created_at").bind(uid).all<{ id: string; note: string; created_at: number }>()).results;
+  const defaultName = locale ? defaultAssistantName(locale) : await defaultNameOf(ctx, uid);
   return {
-    name: p.name ?? DEFAULT_ASSISTANT_NAME,
+    name: p.name ?? defaultName,
+    defaultName,
     custom: !!p.name,
     speak: (p.voice_speak === "full" ? "full" : "short") as "short" | "full",
     input: (p.voice_input === "ptt" ? "ptt" : "auto") as "auto" | "ptt",
@@ -78,12 +85,12 @@ export async function setAssistantName(ctx: Ctx, raw: string | null) {
   const uid = await requireActive(ctx);
   const p = await prefsOf(ctx, uid);
   const name = String(raw ?? "").replace(/\s+/g, " ").trim();
-  if (!name) {
+  if (!name || isDefaultAssistantName(name)) {
     await savePrefs(ctx, uid, { ...p, name: null });
-    return { name: DEFAULT_ASSISTANT_NAME };
+    return { name: await defaultNameOf(ctx, uid) };
   }
   if ([...name].length > NAME_MAX) throw new AppError("name_too_long");
-  if (IMPERSONATE.test(name) && name.toUpperCase() !== DEFAULT_ASSISTANT_NAME) throw new AppError("name_not_allowed");
+  if (IMPERSONATE.test(name)) throw new AppError("name_not_allowed");
   if (maskProfanity(name, (await loadSafetyLists(ctx.db, ctx.now())).words).masked) throw new AppError("name_not_allowed");
   await savePrefs(ctx, uid, { ...p, name });
   return { name };
@@ -158,12 +165,12 @@ export async function forgetFromChat(ctx: Ctx, uid: string, text: string): Promi
 }
 
 /** ข้อมูลผู้ช่วยสำหรับ prompt: ชื่อ + บันทึกความจำ (ถ้าเปิดและได้รับอนุญาต) */
-export async function assistantContext(ctx: Ctx, uid: string): Promise<{ name: string; memoryOn: boolean; notes: string[]; speak: "short" | "full" }> {
+export async function assistantContext(ctx: Ctx, uid: string, locale?: string): Promise<{ name: string; memoryOn: boolean; notes: string[]; speak: "short" | "full" }> {
   const p = await prefsOf(ctx, uid);
   const policy = await memoryPolicy(ctx, uid);
   const memoryOn = !!p.memory_on && policy.allowed;
   const notes = memoryOn ? (await ctx.db.prepare("SELECT note FROM ai_memory WHERE user_id = ? ORDER BY created_at").bind(uid).all<{ note: string }>()).results.map((r) => r.note) : [];
-  return { name: p.name ?? DEFAULT_ASSISTANT_NAME, memoryOn, notes, speak: p.voice_speak === "full" ? "full" : "short" };
+  return { name: p.name ?? (locale ? defaultAssistantName(locale) : await defaultNameOf(ctx, uid)), memoryOn, notes, speak: p.voice_speak === "full" ? "full" : "short" };
 }
 
 /** บันทึกสิ่งที่ AI ส่งมาใน [MEMO: …] (กรองข้อมูลอ่อนไหว · ไม่ซ้ำ · คุมขนาดรวม ≤ ~300 token) */

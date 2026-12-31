@@ -66,9 +66,9 @@ export const guide: GuideText = {
       steps: ["Trong \"Cài đặt\", nhấn \"Tải dữ liệu của tôi\" để nhận tệp dữ liệu của bạn, hoặc nhấn \"Xóa tài khoản của tôi\" và nhập để xác nhận"],
     },
     assistant: {
-      title: "Trợ lý AI: giọng nói, tệp và gọi video",
+      title: "Trò chuyện với AaiixZ: giọng nói, tệp và gọi video",
       steps: [
-        "Nhấn vào dòng \"Trợ lý AI\" được ghim ở đầu danh sách trò chuyện · nhấn tên trợ lý ở đầu cuộc trò chuyện để đổi tên · bật/tắt bộ nhớ hoặc xóa nó trong Cài đặt → Trợ lý AI",
+        "Nhấn vào dòng \"Trò chuyện với AaiixZ\" được ghim ở đầu danh sách trò chuyện · nhấn tên trợ lý ở đầu cuộc trò chuyện để đổi tên · bật/tắt bộ nhớ hoặc xóa nó trong Cài đặt → Trò chuyện với AaiixZ",
         "Nhấn {mic} cạnh ô nhập để nói bằng giọng (bạn nói và trợ lý trả lời thành tiếng; nhấn lần nữa để dừng) · nhấn {paperclip} để đính kèm ảnh, PDF (tối đa 10 trang) hoặc tệp văn bản cho trợ lý đọc",
         "Nhấn {ai-video} ở đầu cuộc trò chuyện để gọi video với trợ lý · bật camera và hỏi, ví dụ \"Đây là gì?\" — trợ lý xem một ảnh tĩnh cho mỗi câu hỏi (tài khoản dưới 18 tuổi không gửi ảnh camera cho AI)",
       ],

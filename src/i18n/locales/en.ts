@@ -854,9 +854,9 @@ export const u: UI = {
   queuedOffline: "Will send when you're back online",
   // ───── #esport-ai-admin (notice = ข้อความแจ้งการส่งข้อมูลไปต่างประเทศ: th/en เท่านั้น ห้ามแปลเอง) ─────
   asst: {
-    "settings": "AI assistant",
+    "settings": "Chat with AaiixZ",
     "nameLabel": "Your assistant's name",
-    "nameHelp": "Up to 20 characters · default KOOL · names that look like admins/staff aren't allowed",
+    "nameHelp": "Up to 20 characters · default AaiixZ · names that look like admins/staff aren't allowed",
     "save": "Save",
     "reset": "Use default name",
     "memory": "Memory",
@@ -891,9 +891,9 @@ export const u: UI = {
   },
   sup: {
     shot: { row: "Ask about a screenshot", ask: "Please look at this screenshot: explain what it shows, and if there is a problem or error, tell me how to fix it step by step.", pickHint: "Pick a screenshot from your photos · none yet? Press power + volume down to take one first" },
-    "title": "AI assistant",
+    "title": "Chat with AaiixZ",
     "sub": "Ask about the app or anything else · instant replies · reach a human admin any time",
-    "pinned": "Ask your AI assistant anything, 24/7",
+    "pinned": "Ask AaiixZ anything, 24/7",
     "byAi": "Answered by AI",
     "mayBeWrong": "AI answers can be wrong — check important things with a human admin",
     "human": "Talk to a human admin",
@@ -907,7 +907,7 @@ export const u: UI = {
     "up": "Helpful",
     "down": "Not right",
     "error": "The AI is having trouble. Please try again.",
-    "entry": "AI assistant",
+    "entry": "Chat with AaiixZ",
     "credit": "The AI assistant's robot look is based on KOOLAB open designs (documentation CC BY-SA 4.0)",
     "searching": "Searching online…",
     "media": {
@@ -1189,7 +1189,7 @@ export const u: UI = {
       daily_limit: "Daily limit reached. Try again tomorrow",
     },
   },
-  settingsAssistant: "AI assistant",
+  settingsAssistant: "Chat with AaiixZ",
   avatarLabel: "Profile picture",
   avatarLetter: "Letter",
   avatarGoogle: "Google photo",

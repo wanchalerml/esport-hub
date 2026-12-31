@@ -854,9 +854,9 @@ export const u: UI = {
   queuedOffline: "Sẽ gửi khi có mạng trở lại",
   // ───── #esport-ai-admin (notice = ข้อความแจ้งการส่งข้อมูลไปต่างประเทศ: th/en เท่านั้น ห้ามแปลเอง) ─────
   asst: {
-    "settings": "Trợ lý AI",
+    "settings": "Trò chuyện với AaiixZ",
     "nameLabel": "Tên trợ lý của bạn",
-    "nameHelp": "Tối đa 20 ký tự · mặc định KOOL · không dùng tên giống admin/nhân viên",
+    "nameHelp": "Tối đa 20 ký tự · mặc định AaiixZ · không dùng tên giống admin/nhân viên",
     "save": "Lưu",
     "reset": "Dùng tên mặc định",
     "memory": "Trí nhớ",
@@ -891,9 +891,9 @@ export const u: UI = {
   },
   sup: {
     shot: { row: "Hỏi từ ảnh chụp màn hình", ask: "Hãy xem ảnh chụp màn hình này: giải thích nội dung, và nếu có lỗi hoặc sự cố, hướng dẫn tôi cách khắc phục từng bước.", pickHint: "Chọn ảnh chụp màn hình từ thư viện ảnh · chưa có? Nhấn nút nguồn + giảm âm lượng để chụp trước" },
-    "title": "Trợ lý AI",
+    "title": "Trò chuyện với AaiixZ",
     "sub": "Hỏi về app hay bất cứ điều gì · trả lời ngay · liên hệ admin bất cứ lúc nào",
-    "pinned": "Hỏi trợ lý AI bất cứ điều gì, 24/7",
+    "pinned": "Hỏi AaiixZ bất cứ điều gì, 24/7",
     "byAi": "AI trả lời",
     "mayBeWrong": "AI có thể trả lời sai — hãy hỏi lại admin về những điều quan trọng",
     "human": "Nói chuyện với admin",
@@ -907,7 +907,7 @@ export const u: UI = {
     "up": "Hữu ích",
     "down": "Chưa đúng",
     "error": "AI đang gặp sự cố. Vui lòng thử lại.",
-    "entry": "Trợ lý AI",
+    "entry": "Trò chuyện với AaiixZ",
     "credit": "Ngoại hình robot của trợ lý AI dựa trên thiết kế mở KOOLAB (tài liệu CC BY-SA 4.0)",
     "searching": "Đang tìm trên mạng…",
     "media": {
@@ -1178,7 +1178,7 @@ export const u: UI = {
       daily_limit: "Đã đạt giới hạn hôm nay. Thử lại vào ngày mai",
     },
   },
-  settingsAssistant: "Trợ lý AI",
+  settingsAssistant: "Trò chuyện với AaiixZ",
   avatarLabel: "Ảnh đại diện",
   avatarLetter: "Chữ cái",
   avatarGoogle: "Ảnh Google",
