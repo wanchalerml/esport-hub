@@ -1,5 +1,5 @@
 import { AppShell } from "@/components/AppShell";
-import { Icon } from "@/components/Icon";
+import { IconTile } from "@/components/IconTile";
 import { L } from "@/components/L";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
@@ -24,22 +24,24 @@ export default async function SettingsPage() {
           <div className="settings-more">
             <SettingsNav u={u} />
           </div>
-          <L href="/support" className="btn" style={{ marginTop: 12 }} data-testid="settings-support">
-            <Icon name="message-circle" size={20} /> {u.sup.entry}
-          </L>
-          <L href="/help" className="btn" style={{ marginTop: 12 }}>
-            <Icon name="book-open" size={20} /> {u.guideLink}
-          </L>
-          {me.is_app_admin && (
-            <L href="/admin" className="btn" style={{ marginTop: 12 }}>
-              <Icon name="shield" size={20} /> {u.adminPanel}
+          <nav className="settings-nav settings-extra" aria-label={u.guideLink}>
+            <L href="/support" className="settings-link" data-testid="settings-support">
+              <IconTile name="message-circle" tone="teal" /> <span className="grow">{u.sup.entry}</span>
             </L>
-          )}
-          {me.is_app_admin && (
-            <L href="/admin/support" className="btn" style={{ marginTop: 12 }}>
-              <Icon name="message-circle" size={20} /> {u.sup.adminUi.title}
+            <L href="/help" className="settings-link">
+              <IconTile name="book-open" tone="green" /> <span className="grow">{u.guideLink}</span>
             </L>
-          )}
+            {me.is_app_admin && (
+              <L href="/admin" className="settings-link">
+                <IconTile name="shield" tone="violet" /> <span className="grow">{u.adminPanel}</span>
+              </L>
+            )}
+            {me.is_app_admin && (
+              <L href="/admin/support" className="settings-link">
+                <IconTile name="message-circle" tone="violet" /> <span className="grow">{u.sup.adminUi.title}</span>
+              </L>
+            )}
+          </nav>
         </div>
       </div>
     </AppShell>

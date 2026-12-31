@@ -36,7 +36,7 @@ test("ผู้ใช้แจ้งปัญหา + รูปหน้าจ�
   await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
   await form.screenshot({ path: `${SHOTS}/form-384.png` });
   const res = p.waitForResponse((r) => r.url().includes("/api/report-problem") && r.request().method() === "POST");
-  await form.locator("button.primary").click();
+  await form.locator("button.btn-primary").click();
   expect((await res).status()).toBe(201);
   await expect(form.getByRole("status")).toBeVisible();
   await expect(form.locator(".report-thumb")).toHaveCount(0);

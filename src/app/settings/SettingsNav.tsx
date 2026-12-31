@@ -1,4 +1,4 @@
-import { Icon } from "@/components/Icon";
+import { IconTile } from "@/components/IconTile";
 import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import { SETTINGS_SECTIONS, type SettingsSection } from "./sections";
@@ -9,7 +9,7 @@ export function SettingsNav({ u, active, rail }: { u: UI; active?: SettingsSecti
     <nav className={rail ? "settings-nav rail" : "settings-nav"} aria-label={u.navSettings}>
       {SETTINGS_SECTIONS.filter((s) => rail || s.key !== "profile").map((s) => (
         <L key={s.key} href={`/settings/${s.key}`} className={s.key === active ? "settings-link on" : "settings-link"} aria-current={s.key === active ? "page" : undefined}>
-          <Icon name={s.icon} size={20} />
+          <IconTile name={s.icon} tone={s.tone} size={rail ? 32 : 36} />
           <span className="grow">{u[s.label]}</span>
         </L>
       ))}
