@@ -457,6 +457,22 @@ export const u: UI = {
   /** #chat-simple: ลิงก์เชิญเซิร์ฟเวอร์เก่า */
   inviteClosed: "此邀请链接已关闭",
   inviteClosedHelp: "AaiixZ Chat 已不再提供服务器。请在私聊和群聊中继续交流。",
+  /** #server-to-group: ห้องเซิร์ฟเวอร์เดิม → กลุ่มแชท */
+  toGroup: {
+    open: "这个房间已有新的群聊",
+    go: "前往群聊",
+    offer: "到群聊里继续聊",
+    convert: "改为群聊",
+    dmOffer: "这里只剩 2 个人",
+    dm: "打开私聊",
+    name: "将新建名为“{name}”的群聊，成员不变",
+    keep: "旧消息不会移过去，仍可在原房间查看",
+    one: "原房间有多个频道时，会合并为一个群聊",
+    confirm: "确认更改",
+    blocked: "无法更改，因为有些人不能加入群聊。请从好友列表自行创建群聊",
+    size: "成员为 3–10 人时才能更改",
+    dmBlocked: "无法与此人私聊",
+  },
   groupMembers: "群成员",
   addToGroup: "添加好友到群",
   renameGroup: "修改群名称",

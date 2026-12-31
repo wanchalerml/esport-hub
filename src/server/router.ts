@@ -55,6 +55,7 @@ import { completeOnboarding, ensureLocale, getMyProfile, setBirthDate, setMyLoca
 import { adminHideMessage, listMyReports, reviewQueue, reviewReport, submitReport } from "./services/reports";
 import { markRead, unreadRooms } from "./services/rooms";
 import * as S from "./services/servers";
+import { serverToGroup } from "./services/server-to-group";
 import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
 import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
 import { allowedOrigin, preflight, withSecurity } from "./security";
@@ -336,6 +337,8 @@ on("GET", "/api/servers/:id", async (st, _r, p) => json(await S.getServer(st.ctx
 on("PATCH", "/api/servers/:id", async (st, req, p) => (await S.updateServer(st.ctx, p.id, await body(req)), ok()));
 on("DELETE", "/api/servers/:id", async (st, _r, p) => (await S.deleteServer(st.ctx, p.id), ok()));
 on("POST", "/api/servers/:id/leave", async (st, _r, p) => (await S.leaveServer(st.ctx, p.id), ok()));
+// #server-to-group: ห้องเดิม → กลุ่มแชท (เจ้าของเท่านั้น · กดซ้ำได้กลุ่มเดิม)
+on("POST", "/api/servers/:id/to-group", async (st, _r, p) => json({ id: await serverToGroup(st.ctx, p.id) }));
 on("GET", "/api/servers/:id/members", async (st, _r, p) => json(await S.listMembers(st.ctx, p.id)));
 on("PATCH", "/api/servers/:id/members/:uid", async (st, req, p) =>
   (await S.setMemberRole(st.ctx, p.id, p.uid, (await body<{ role: "admin" | "member" }>(req)).role), ok()),
