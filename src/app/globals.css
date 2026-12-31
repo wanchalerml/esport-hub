@@ -8,13 +8,14 @@
   --soft: var(--arena-blue-soft, #DDE7FF); --mine: var(--arena-blue-soft, #DDE7FF); --tick-read: var(--arena-blue, #1E4DD4);
   --navy: var(--arena-navy, #0A1020);
   --brand-grad: var(--arena-grad-3, linear-gradient(92deg, #22D3EE 0%, #7DF0C0 55%, #A3E635 100%));
-  color-scheme: light dark;
+  color-scheme: only light;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: var(--arena-navy, #0A1020); --fg: var(--arena-text, #F1F5F9); --ink2: var(--arena-ink2, #CBD5E1); --muted: var(--arena-on-navy-muted, #B9C2D3);
-    --card: var(--arena-card, #111A2E); --card-2: var(--arena-card-2, #16223A); --line: #24324D;
-    --accent: var(--arena-cyan, #22D3EE); --accent-fg: var(--arena-navy, #0A1020); --danger: var(--arena-red-ink, #FCA5A5); --tick-read: var(--arena-cyan, #22D3EE);
-    --soft: color-mix(in srgb, var(--btn) 38%, var(--card)); --mine: color-mix(in srgb, var(--btn) 46%, var(--card)); }
+/* #chat-light (issue #259): สว่างสำหรับทุกคน ไม่ตามโหมดของเครื่อง · ชุดมืดเก็บไว้หลัง data-arena-theme="dark" (ชื่อเดียวกับแอปหลัก) รอปุ่ม #theme-toggle ยังไม่มีอะไรตั้งค่านี้ · ห้ามใช้ prefers-color-scheme (เทสต์ล็อก) */
+html[data-arena-theme="dark"] {
+  color-scheme: dark; --bg: var(--arena-navy, #0A1020); --fg: var(--arena-text, #F1F5F9); --ink2: var(--arena-ink2, #CBD5E1); --muted: var(--arena-on-navy-muted, #B9C2D3);
+  --card: var(--arena-card, #111A2E); --card-2: var(--arena-card-2, #16223A); --line: #24324D;
+  --accent: var(--arena-cyan, #22D3EE); --accent-fg: var(--arena-navy, #0A1020); --danger: var(--arena-red-ink, #FCA5A5); --tick-read: var(--arena-cyan, #22D3EE);
+  --soft: color-mix(in srgb, var(--btn) 38%, var(--card)); --mine: color-mix(in srgb, var(--btn) 46%, var(--card));
 }
 /* #chat-text-size (Kelvin 27 ธ.ค.): ฐาน 100% · ทุกข้อความ ≥ 13px (ยกเว้นตัวเลขใน .tab-count/.unread-count) · รายการแชท ชื่อ 17 รอง 15 เวลา 13 รูป 48 · ในห้อง ข้อความ 17 ชื่อ/เวลา 13 · บรรทัดรองสีทึบ ไม่ใช้ opacity */
 * { box-sizing: border-box; }
@@ -43,7 +44,7 @@ input, select { width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12p
   border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; }
 .err { color: var(--danger); font-size: 14px; }
 .banner { background: #fff4d6; color: #5a4300; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
-@media (prefers-color-scheme: dark) { .banner { background: #3a2f10; color: #f3dea0; } }
+html[data-arena-theme="dark"] .banner { background: #3a2f10; color: #f3dea0; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
 .brand { font-weight: 800; font-size: 20px; display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
 .logo { display: block; flex: none; }
@@ -224,7 +225,7 @@ details > summary { cursor: pointer; min-height: 36px; display: flex; align-item
 :root {
   --bolt: #ffc53d; --glass: rgba(30, 77, 212, .07); --glass-line: rgba(30, 77, 212, .2); --glow: 0 0 0 2px var(--glass-line);
 }
-@media (prefers-color-scheme: dark) { :root { --glass: rgba(30, 77, 212, .26); --glass-line: rgba(34, 211, 238, .3); } }
+html[data-arena-theme="dark"] { --glass: rgba(30, 77, 212, .26); --glass-line: rgba(34, 211, 238, .3); }
 .icon { display: block; flex: none; }
 .icon:is([data-icon="message-circle"], [data-icon="house"], [data-icon="newspaper"], [data-icon="settings"], [data-icon="phone"], [data-icon="phone-d"], [data-icon="video"], [data-icon="video-call"],
   [data-icon="camera"], [data-icon="bell"], [data-icon="bookmark"], [data-icon="pin"], [data-icon="map-pin"], [data-icon="smile"],
@@ -482,7 +483,7 @@ input[type=range] { padding: 0; min-height: 32px; }
 
 /* ───── #esport-d1-apac: แถบแจ้งย้ายระบบ ───── */
 .maint-banner { position: sticky; top: 0; z-index: 70; padding: 8px 16px; text-align: center; font-size: 13px; background: #fff4d6; color: #5a4300; border-bottom: 1px solid #f0d58a; }
-@media (prefers-color-scheme: dark) { .maint-banner { background: #3a2f0b; color: #ffe9a8; border-color: #6b5413; } }
+html[data-arena-theme="dark"] .maint-banner { background: #3a2f0b; color: #ffe9a8; border-color: #6b5413; }
 
 .voice-live-bar { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border: 0; border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
@@ -648,10 +649,8 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 .gsi-btn .gsi-text { flex: 1; text-align: center; padding-right: 20px; }
 .gsi-btn:hover { background: #F8F9FA; box-shadow: 0 1px 2px rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15); }
 .gsi-btn:focus-visible { outline: 3px solid #4285F4; outline-offset: 2px; }
-@media (prefers-color-scheme: dark) {
-  .gsi-btn { background: #131314; color: #E3E3E3; border-color: #8E918F; }
-  .gsi-btn:hover { background: #1F1F20; }
-}
+html[data-arena-theme="dark"] .gsi-btn { background: #131314; color: #E3E3E3; border-color: #8E918F; }
+html[data-arena-theme="dark"] .gsi-btn:hover { background: #1F1F20; }
 
 /* #esport-open-external: แถบเปิดในเบราว์เซอร์ (เบราว์เซอร์ในแอปแชท) */
 .inapp-banner { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 70; display: grid; gap: 8px;
@@ -984,7 +983,7 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .admin-user-pager { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; }
 /* #admin-user-list-plus: ช่องทางสมัคร (สีเดียวกันทั้งกราฟ/จุด) */
 :root { --src-invite: #65A30D; --src-sso: #0891B2; --src-google: #7C3AED; --src-email: #D97706; --src-other: #64748B; --src-unknown: #CBD5E1; } /* token-ok: สีกราฟช่องทางสมัคร (ชุดสีกราฟ ไม่ผูกแบรนด์) */
-@media (prefers-color-scheme: dark) { :root { --src-invite: #A3E635; --src-sso: #22D3EE; --src-google: #A78BFA; --src-email: #FBBF24; --src-other: #94A3B8; --src-unknown: #475569; } } /* token-ok: สีกราฟ (โหมดมืด) */
+html[data-arena-theme="dark"] { --src-invite: #A3E635; --src-sso: #22D3EE; --src-google: #A78BFA; --src-email: #FBBF24; --src-other: #94A3B8; --src-unknown: #475569; } /* token-ok: สีกราฟ (โหมดมืด) */
 .src-invite { fill: var(--src-invite); background: var(--src-invite); }
 .src-sso { fill: var(--src-sso); background: var(--src-sso); }
 .src-google { fill: var(--src-google); background: var(--src-google); }
@@ -1030,7 +1029,7 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .lab textarea { width: 100%; font-size: 18px; }
 /* #stt-correct-rate: กราฟ % ถูกแก้ (ลำดับสีหมวดคงที่ต่อภาษา · ผ่านตัวตรวจสี dataviz) */
 .stt-rate { --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; } /* token-ok: ชุดสีกราฟ */
-@media (prefers-color-scheme: dark) { .stt-rate { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; } } /* token-ok: ชุดสีกราฟ */
+html[data-arena-theme="dark"] .stt-rate { --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-5: #e24d8b; --series-6: #0aac23; --series-7: #9887ef; } /* token-ok: ชุดสีกราฟ */
 .stt-rate-chart { width: 100%; height: auto; display: block; }
 .stt-rate-chart text { fill: var(--muted); font-size: 13px; }
 /* จอแคบ: viewBox 640 ถูกย่อ ~0.45 เท่า → ขยายตัวอักษรให้อ่านได้ (~10px) + เว้นป้ายสัปดาห์ทีละอัน */
@@ -1084,7 +1083,7 @@ html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .admin-report-group details li { display: grid; gap: 4px; justify-items: start; }
 /* #typing-status: "กำลังพิมพ์…/กำลังอัดเสียง…" สีเขียวชั่วคราว (หัวห้อง + รายการแชท) */
 :root { --typing: #15803D; }
-@media (prefers-color-scheme: dark) { :root { --typing: #4ADE80; } }
+html[data-arena-theme="dark"] { --typing: #4ADE80; }
 .preview.typing-now { color: var(--typing); font-weight: 600; }
 .app-top .peer-status.typing-now { color: var(--typing); font-weight: 600; }
 

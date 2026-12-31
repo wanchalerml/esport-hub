@@ -6,12 +6,14 @@
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { UA } from "./fixtures/ua";
+import { darkTheme } from "./theme";
 
 const BASE = "https://localhost:8790";
 const SHOTS = "docs/review/google-button";
 
 async function open(b: Browser, path: string, opts: { ua?: string; locale?: string; dark?: boolean } = {}) {
-  const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, userAgent: opts.ua, colorScheme: opts.dark ? "dark" : "light" });
+  const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, userAgent: opts.ua });
+  if (opts.dark) await darkTheme(ctx);
   await ctx.addCookies([{ name: "lang", value: opts.locale ?? "th", url: BASE }]);
   // จดการพาออกแทนการเปลี่ยนหน้าจริง (intent:// / x-safari-https:// เปิดในเครื่องทดสอบไม่ได้)
   await ctx.addInitScript(() => {
@@ -27,7 +29,7 @@ const navs = (p: Page) => p.evaluate(() => (window as unknown as { __navTo: { ur
 
 for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
   for (const dark of [false, true]) {
-    test(`ปุ่ม Google 384px ${locale} ${dark ? "dark" : "light"}`, async ({ browser, browserName }) => {
+    test(`ปุ่ม Google 384px ${locale} ${dark ? "dark" : "light"}`, async ({ browser }) => {
       const { ctx, page } = await open(browser, "/login", { locale, dark });
       const g = page.locator('[data-testid="google-btn"]');
       await expect(g).toBeVisible();
@@ -36,11 +38,7 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
       // อันดับแรก: อยู่เหนือช่องอีเมล
       expect(box.y).toBeLessThan((await page.locator("input[type=email]").boundingBox())!.y);
       await expect(g.locator("svg path[fill='#4285F4']")).toHaveCount(1);
-      // สีตามธีมของเครื่อง: ตรวจเมื่อเบราว์เซอร์รายงานธีมตรงกับที่จำลอง (Firefox headless บางครั้งไม่รับ colorScheme ที่จำลอง)
-      const darkActive = await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
-      if (darkActive === dark) {
-        await expect.poll(() => g.evaluate((el) => getComputedStyle(el).backgroundColor), { timeout: 5000 }).toBe(dark ? "rgb(19, 19, 20)" : "rgb(255, 255, 255)");
-      } else expect(browserName).toBe("firefox");
+      await expect.poll(() => g.evaluate((el) => getComputedStyle(el).backgroundColor), { timeout: 5000 }).toBe(dark ? "rgb(19, 19, 20)" : "rgb(255, 255, 255)");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await expect(page.locator('[data-testid="inapp-banner"], [data-testid="inapp-float"]')).toHaveCount(0);
       await page.screenshot({ path: `${SHOTS}/login-${locale}-${dark ? "dark" : "light"}-384.png` });

@@ -7,6 +7,7 @@
  */
 import { readFileSync } from "node:fs";
 import { chromium, expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { darkTheme } from "./theme";
 
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
@@ -54,7 +55,8 @@ test.beforeAll(async ({ browserName }) => {
 test.afterAll(async () => fake?.close());
 
 async function open(who: "tz1" | "tz2", path: string, zoom: number, dark = false): Promise<{ ctx: BrowserContext; page: Page }> {
-  const ctx = await fake.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 360, height: 740 }, storageState: `${STATE}/${who}.json`, permissions: ["microphone"], colorScheme: dark ? "dark" : "light" });
+  const ctx = await fake.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 360, height: 740 }, storageState: `${STATE}/${who}.json`, permissions: ["microphone"] });
+  if (dark) await darkTheme(ctx);
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
   await ctx.addInitScript(textZoom, zoom / 100);
   const page = await ctx.newPage();

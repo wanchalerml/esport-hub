@@ -1,5 +1,10 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #chat-light แชทสว่างสำหรับทุกคน (issue #259 · 31 ธ.ค. 2569)
+- ไม่ตามโหมดมืดของเครื่องแล้ว · ห้ามใช้ `prefers-color-scheme` ใน `src` และ `public` (เทสต์ `test/ui-refresh.test.ts` ล็อก)
+- ชุดสีมืดเดิมยังครบ อยู่หลัง `html[data-arena-theme="dark"]` ชื่อเดียวกับแอปหลัก · ยังไม่มีอะไรตั้งค่านี้ รอ #theme-toggle · e2e เปิดด้วย `darkTheme()` ใน `e2e/theme.ts`
+- `color-scheme: only light` กัน Chrome Android แปลงสีมืดให้เอง · theme-color ค่าเดียว `#FFFFFF` · service worker เปลี่ยน cache หน้าเป็น `arena-pages-v2` (ลบหน้าเก่าที่ผูก CSS เดิม) ชื่อนี้ใช้ใน `src/lib/local-store.ts` ด้วย
+
 ## #server-to-group ห้องเซิร์ฟเวอร์เดิม → กลุ่มแชท (issue #248 · Kelvin 31 ธ.ค. 2569)
 - แถบเดียวในห้องเดิม (`ToGroupBar`): เจ้าของที่มีคน 3–10 คน = เปลี่ยนเป็นกลุ่ม (ยืนยัน 1 ครั้ง) · 2 คน = เปิดแชทส่วนตัว (`startDm` เดิม) · 1 คนหรือเกิน 10 = ไม่มี · เปลี่ยนแล้ว สมาชิกของกลุ่มใหม่เห็นลิงก์
 - `services/server-to-group.ts` เรียก `createGroupDm` ตัวเดิม (canDm · `assertGroupSafe` · เพดาน 10 คน · 10 กลุ่มต่อวัน) + ตรวจเพิ่ม: ทุกบัญชีใช้งานได้ และไม่มีคู่ไหนบล็อกกัน เพราะปุ่มนี้รวมคนทีเดียวโดยไม่ได้เลือกเอง

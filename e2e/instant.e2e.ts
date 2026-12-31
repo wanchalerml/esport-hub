@@ -60,7 +60,7 @@ async function timeToChats(p: Page, path = "/home") {
   return Date.now() - t0;
 }
 const pageCached = (p: Page, path: string) =>
-  p.evaluate(async (path) => !!(await (await caches.open("arena-pages")).match(location.origin + (path.startsWith("/chat") ? path : "/chat" + path))), path);
+  p.evaluate(async (path) => !!(await (await caches.open("arena-pages-v2")).match(location.origin + (path.startsWith("/chat") ? path : "/chat" + path))), path);
 const idbRoom = (p: Page) =>
   p.evaluate(
     () =>
@@ -157,7 +157,7 @@ test("เปิดครั้งที่ 2 ตัดเน็ต → เห็
   await page.goto(`${BASE}/chat/settings/account`);
   await page.locator("button", { hasText: "ออกจากระบบ" }).click();
   await page.waitForURL((u) => u.pathname === "/chat" || u.pathname === "/chat/");
-  await expect.poll(() => page.evaluate(async () => (await caches.keys()).includes("arena-pages") && !!(await (await caches.open("arena-pages")).keys()).length), { timeout: 10_000 }).toBe(false);
+  await expect.poll(() => page.evaluate(async () => (await caches.keys()).includes("arena-pages-v2") && !!(await (await caches.open("arena-pages-v2")).keys()).length), { timeout: 10_000 }).toBe(false);
   expect(await idbRoom(page)).toBe(0);
   // ตัดเน็ตหลัง logout → ไม่มีแชทเหลือให้เห็น
   await ctx.setOffline(true);

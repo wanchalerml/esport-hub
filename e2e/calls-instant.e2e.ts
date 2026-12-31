@@ -1,5 +1,6 @@
 /** #calls-instant (issue #253): สายไม่ดัง → ระบบถามยี่ห้อพร้อมปุ่ม → กดแล้วได้คู่มือ · ไม่เรียก AI · 6 ภาษา 320/390/1280 */
 import { expect, test } from "@playwright/test";
+import { darkTheme } from "./theme";
 
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
@@ -11,7 +12,8 @@ for (const [lang, q] of Object.entries(Q))
   test(`ถามยี่ห้อ → กดปุ่ม → คู่มือ ${lang}`, async ({ browser, browserName }) => {
     test.skip(browserName !== "chromium", "state ร่วม — Chromium");
     const dark = lang === "lo" || lang === "ko";
-    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 390, height: 830 }, storageState: `${STATE}/hb.json`, colorScheme: dark ? "dark" : "light" });
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 390, height: 830 }, storageState: `${STATE}/hb.json` });
+    if (dark) await darkTheme(ctx);
     await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
     const p = await ctx.newPage();
     await p.goto(`${BASE}/support`);

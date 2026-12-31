@@ -2,6 +2,7 @@
  * 6 ภาษา × 320/360/390/768/1280 × ตัวหนังสือ 100/200% ไม่ล้นแนวนอน · ภาพ 3D มีขนาดล่วงหน้า · จำนวนแชทต่อจอไม่น้อยลง · เว้นรอยบาก iPhone */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { darkTheme } from "./theme";
 
 const BASE = "https://localhost:8790";
 const STATE = ".e2e/state";
@@ -88,9 +89,10 @@ test("รายการแชท 360×800: แถวสูงไม่เกิ
 const heroes = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll<HTMLElement>("a, button")].filter((e) => e.checkVisibility() && /34, 211, 238/.test(getComputedStyle(e).backgroundImage)).map((e) => e.className));
 
-for (const colorScheme of ["light", "dark"] as const) {
-  test(`แบบ ข ${colorScheme}: ปุ่มไล่สี 1 ปุ่มต่อหน้า (แชทใหม่ · เพิ่มเพื่อน · ส่งข้อความ)`, async ({ browser }) => {
-    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", colorScheme, storageState: `${STATE}/nok.json` });
+for (const theme of ["light", "dark"] as const) {
+  test(`แบบ ข ${theme}: ปุ่มไล่สี 1 ปุ่มต่อหน้า (แชทใหม่ · เพิ่มเพื่อน · ส่งข้อความ)`, async ({ browser }) => {
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", storageState: `${STATE}/nok.json` });
+    if (theme === "dark") await darkTheme(ctx);
     const page = await ctx.newPage();
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 844 });

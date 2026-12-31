@@ -105,7 +105,7 @@ export async function wipeLocal() {
 /** ล้างเฉพาะหน้าที่ service worker เก็บ (เช่น เปลี่ยนภาษา) */
 export async function swWipe() {
   try {
-    if ("caches" in globalThis) await caches.delete("arena-pages");
+    if ("caches" in globalThis) await Promise.all(["arena-pages", "arena-pages-v2"].map((k) => caches.delete(k))); // ชื่อเดียวกับ PAGES ใน sw.js (v1 = เครื่องที่ยังไม่อัปเดต SW)
     navigator.serviceWorker?.controller?.postMessage({ t: "wipe" });
   } catch {
     // ไม่มี SW

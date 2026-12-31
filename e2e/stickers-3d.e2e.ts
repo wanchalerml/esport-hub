@@ -1,6 +1,7 @@
 /** #stickers-3d (issue #254): คนไทยส่ง คนลาวเห็นลาว · ช่องเลือกโหลดเฉพาะชุดที่เปิด ≤ 250 KB · เทศกาลด้วยเวลาจำลอง · 6 ภาษา 320–1280 สว่าง/มืด */
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { darkTheme } from "./theme";
 
 const STATE = ".e2e/state";
 const SHOTS = "docs/review/stickers-3d";
@@ -10,9 +11,10 @@ const room = () => `/c/${encodeURIComponent((JSON.parse(readFileSync(`${STATE}/d
 async function open(b: Browser, who: string, lang: string, o: { width?: number; dark?: boolean; at?: string; reduced?: boolean } = {}): Promise<Page> {
   const ctx = await b.newContext({
     ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: o.width ?? 390, height: 800 }, storageState: `${STATE}/${who}.json`,
-    colorScheme: o.dark ? "dark" : "light", reducedMotion: o.reduced ? "reduce" : "no-preference",
+    reducedMotion: o.reduced ? "reduce" : "no-preference",
   });
   await ctx.addCookies([{ name: "lang", value: lang, url: "https://localhost:8790" }]);
+  if (o.dark) await darkTheme(ctx);
   const p = await ctx.newPage();
   if (o.at) await p.clock.setFixedTime(new Date(`${o.at}T12:00:00+07:00`));
   await p.goto(room());

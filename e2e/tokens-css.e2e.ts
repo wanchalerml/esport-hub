@@ -4,6 +4,7 @@
  * - ไฟล์ tokens ถูกจำลองด้วย page.route (ไม่พึ่งเน็ตจริง) */
 import { mkdirSync, readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { darkTheme } from "./theme";
 
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
@@ -51,10 +52,10 @@ async function open(browser: Browser, p: ReturnType<typeof pages>[number], viewp
     ignoreHTTPSErrors: true,
     serviceWorkers: "block",
     viewport,
-    colorScheme: scheme,
     reducedMotion: "reduce",
     ...(p.auth ? { storageState: `${STATE}/nok.json` } : {}),
   });
+  if (scheme === "dark") await darkTheme(ctx);
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
   await ctx.route("**/_shell/tokens.css", (r) => (tokens ? r.fulfill({ status: 200, contentType: "text/css", headers: { "access-control-allow-origin": "*" }, body: TOKENS_CSS }) : r.abort()));
   const page = await ctx.newPage();

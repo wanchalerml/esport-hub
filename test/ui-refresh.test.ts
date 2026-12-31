@@ -7,9 +7,11 @@ const src = import.meta.glob(["../src/app/**/*.tsx", "../src/components/**/*.tsx
 const pics = import.meta.glob("../public/ui-3d/*.webp", { query: "?inline", import: "default", eager: true }) as Record<string, string>;
 const tokens = tokensJson.tokens as Record<string, string>;
 
-/** ตัวแปรใน :root ของไฟล์ · dark = ทับด้วยบล็อก prefers-color-scheme: dark แรก */
+/** ตัวแปรใน :root ของไฟล์ · dark = ทับด้วยบล็อก html[data-arena-theme="dark"] แรก (#chat-light) */
 const head = css.slice(0, css.indexOf("* { box-sizing"));
-const [lightCss, darkCss] = [head.slice(0, head.indexOf("@media")), head.slice(head.indexOf("@media"))];
+const DARK = 'html[data-arena-theme="dark"]';
+const at = head.indexOf(`${DARK} {`);
+const [lightCss, darkCss] = [head.slice(0, at), head.slice(at)];
 const vars = (s: string) => Object.fromEntries([...s.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
 const light = vars(lightCss);
 const dark = { ...light, ...vars(darkCss) };
@@ -38,6 +40,23 @@ const ratio = (a: RGB, b: RGB) => {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
+
+const every = import.meta.glob(["../src/**/*.{ts,tsx,css}", "../public/**/*.{js,svg,css,html}"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+
+describe("#chat-light (issue #259)", () => {
+  it("ไม่มีที่ไหนใน src และ public เลือกสีตามโหมดของเครื่อง", () => {
+    expect(Object.keys(every).length).toBeGreaterThan(100);
+    expect(Object.entries(every).filter(([, s]) => /\(\s*prefers-color-scheme|color-scheme:\s*light dark|light-dark\(/.test(s)).map(([f]) => f)).toEqual([]);
+  });
+  it("ชุดมืดเดิมยังครบ 9 กฎ หลัง data-arena-theme=dark · ยังไม่มีโค้ดตั้งค่านี้ (รอ #theme-toggle)", () => {
+    const rules = [...css.matchAll(/^html\[data-arena-theme="dark"\]([^{]*)\{/gm)].map((m) => m[1].trim());
+    expect(rules).toEqual(["", ".banner", "", ".maint-banner", ".gsi-btn", ".gsi-btn:hover", "", ".stt-rate", ""]);
+    expect(lightCss).toContain("color-scheme: only light;");
+    expect(darkCss).toContain("color-scheme: dark;");
+    expect([dark["--bg"], dark["--card"]]).toEqual(["var(--arena-navy, #0A1020)", "var(--arena-card, #111A2E)"]);
+    expect(Object.entries(every).filter(([f, s]) => !f.endsWith(".css") && /arena-theme|arenaTheme/.test(s)).map(([f]) => f)).toEqual([]);
+  });
+});
 
 describe("#ui-refresh-chat", () => {
   it("ค่าหลักของโหมดสว่างตรงใบสั่ง: พื้น #F4F6FA · การ์ดขาว · ปุ่มหลัก #1E4DD4", () => {

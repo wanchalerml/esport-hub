@@ -29,7 +29,7 @@ async function open(who: "sw1" | "sw2" | "sw3"): Promise<{ c: BrowserContext; p:
   await expect.poll(() => p.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 10_000 }).toBe(true);
   return { c, p };
 }
-const cached = (p: Page) => p.evaluate(async () => ((await caches.keys()).includes("arena-pages") ? (await (await caches.open("arena-pages")).keys()).map((r) => new URL(r.url).pathname) : []));
+const cached = (p: Page) => p.evaluate(async () => ((await caches.keys()).includes("arena-pages-v2") ? (await (await caches.open("arena-pages-v2")).keys()).map((r) => new URL(r.url).pathname) : []));
 const swUser = (p: Page) => p.evaluate(async () => { const r = await (await caches.open("arena-meta")).match("/__user"); return r ? await r.json() : null; });
 async function cachePages(p: Page, paths: string[]) {
   for (const path of paths) {
@@ -93,7 +93,7 @@ test("session ดี: ข้อความแชทที่มีคำว่�
   await cachePages(p, ["/home", dm()]);
   // SW อ่านหน้า /home ที่มีข้อความนั้นแล้วเก็บไว้ (ไม่ล้าง)
   await p.goto(`${BASE}/chat/home`);
-  const cachedHome = () => p.evaluate(async () => (await (await (await caches.open("arena-pages")).match(location.origin + "/chat/home"))?.text()) ?? "");
+  const cachedHome = () => p.evaluate(async () => (await (await (await caches.open("arena-pages-v2")).match(location.origin + "/chat/home"))?.text()) ?? "");
   await expect.poll(async () => (await cachedHome()).includes("__next-page-redirect"), { timeout: 10_000 }).toBe(true);
   // เปิดซ้ำ (จากเครื่อง) ยังอยู่ในห้อง ไม่เด้ง login
   await p.reload();
@@ -123,7 +123,7 @@ test("ทาง warm: session หมดแล้ว SW เตรียมหน�
     .poll(async () => /<meta\b[^>]*id="__next-page-redirect"/.test(await (await p.request.get(`${BASE}/chat/timeline`, { maxRedirects: 0 })).text()), { timeout: 30_000, intervals: [2000] })
     .toBe(true);
   // เอา /chat/timeline ออกจากเครื่อง (แอป warm ไว้แล้ว · สด <30 นาที = ข้าม) → warm ยิงจริง
-  await p.evaluate(async () => (await caches.open("arena-pages")).delete(location.origin + "/chat/timeline"));
+  await p.evaluate(async () => (await caches.open("arena-pages-v2")).delete(location.origin + "/chat/timeline"));
   expect((await cached(p)).length).toBeGreaterThan(0);
   await p.evaluate(() => navigator.serviceWorker.controller!.postMessage({ t: "warm", paths: ["/chat/timeline"] }));
   await expect.poll(() => cached(p), { timeout: 15_000 }).toEqual([]);

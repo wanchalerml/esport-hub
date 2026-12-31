@@ -1,6 +1,7 @@
 /** #ui-refresh-chat (issue #241) ขั้น 2.1 — ตั้งค่า + โปรไฟล์: ไม่ล้น 320–1280 × ตัวหนังสือ 100/200% × 6 ภาษา · ไล่สีไม่เกิน 1 ปุ่มต่อหน้า · สวิตช์ใช้คีย์บอร์ดได้ ≥ 44px */
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { darkTheme } from "./theme";
 
 const BASE = "https://localhost:8790";
 const STATE = ".e2e/state";
@@ -11,8 +12,9 @@ const PAGES: [string, number][] = [
   ["/settings", 1], ["/settings/profile", 1], ["/settings/privacy", 1], ["/settings/notifications", 0], ["/settings/language", 1],
   ["/settings/account", 0], ["/settings/safety", 1], ["/settings/report", 1], ["/settings/assistant", 1],
 ];
-const open = async (browser: Browser, lang: string, colorScheme: "light" | "dark" = "light") => {
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", colorScheme, viewport: { width: 390, height: 844 }, storageState: `${STATE}/nok.json` });
+const open = async (browser: Browser, lang: string, theme: "light" | "dark" = "light") => {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 390, height: 844 }, storageState: `${STATE}/nok.json` });
+  if (theme === "dark") await darkTheme(ctx);
   await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
   return { ctx, page: await ctx.newPage() };
 };

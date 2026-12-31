@@ -50,7 +50,7 @@ const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#FFFFFF" }, { media: "(prefers-color-scheme: dark)", color: "#111A2E" }],
+  themeColor: "#FFFFFF", // #chat-light: สว่างสำหรับทุกคน
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
