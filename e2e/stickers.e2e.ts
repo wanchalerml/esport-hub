@@ -15,7 +15,7 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo"]) {
     await page.goto(room());
     await page.locator(".composer button:has(svg[data-icon^=sticker])").click();
     const picker = page.locator(".stk-picker");
-    await expect(picker.locator(".stk-tabs button")).toHaveCount(11); // 3D 8 ชุด + Starter + Hype + Vibes (ยังไม่มีล่าสุด)
+    await expect(picker.locator(".stk-tabs button")).toHaveCount(12); // 3D 8 ชุด + Starter + Hype + Vibes (ยังไม่มีล่าสุด)
     await picker.locator(".stk-tabs button", { hasText: "Hype" }).click();
     await expect(picker.locator(".stk-grid img").first()).toHaveAttribute("src", /\/still\//);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

@@ -7,3 +7,4 @@
 - แก้คำหรือภาพ: แก้ไฟล์ → `src/labels.py` → เพิ่ม `VERSION` ใน `scripts/stickers-3d.mjs` และ `src/stickers/three-d.ts`
 - `src/render.py` ปั้นใหม่ด้วย Blender (`pip install bpy`) → `src/shrink.py` ย่อเป็น 288 · ไม่ต้องรันใน CI
 - ตัวละครออกแบบเองทั้งหมด
+- ชุด `guide` (อิ๊กซี่ มาสคอต · #mascot-guide · issue #256) ต้นฉบับ 384 อยู่ในสาขา `claude/ixzy-assets` · ภาพย่อ 0.82 คำไม่เกิน 20 (`scale` / `font` ใน json) · มี 12 ตัว ช่องเลือกจึงใช้ภาพย่อ `-A-s` / `-B-s` ให้ทั้งชุดไม่เกิน 250 KB

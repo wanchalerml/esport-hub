@@ -170,4 +170,4 @@
 `u.timeline.party.*` — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `meetNote` (คำเตือนนัดเจอตัวจริง) และ `cant` (ต้องเป็นคำกลาง ๆ ไม่บอกเหตุผล)
 
 ## #stickers-3d (issue #254) — คำบนสติกเกอร์ ชื่อชุด และคำค้น (zh-Hans / ko / lo / vi = machine draft)
-`src/stickers/stickers-3d.json` (คำ 64 ตัว + ชื่อ 8 ชุด) · `src/stickers/keywords-3d.ts` (คำค้น) — ขอเจ้าของภาษาตรวจ โดยเฉพาะลาว: `space-mind` `festival-lunar` `festival-xmas` `work-wait` · แก้คำแล้วทำตาม `design/stickers-3d/README.md`
+`src/stickers/stickers-3d.json` (คำ 76 ตัว + ชื่อ 9 ชุด รวมอิ๊กซี่ #mascot-guide) · `src/stickers/keywords-3d.ts` (คำค้น) — ขอเจ้าของภาษาตรวจ โดยเฉพาะลาว: `space-mind` `festival-lunar` `festival-xmas` `work-wait` · แก้คำแล้วทำตาม `design/stickers-3d/README.md`

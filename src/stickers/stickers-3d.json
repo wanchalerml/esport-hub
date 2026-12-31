@@ -1,4 +1,18 @@
 [
+ {"slug": "guide", "col": "#0B5FA8", "scale": 0.82, "font": 20, "names": {"th": "อิ๊กซี่ พาใช้ AaiixZ", "en": "Ixzy's guide", "lo": "ອິກຊີ ພາໃຊ້ AaiixZ", "zh": "Ixzy 带你玩", "ko": "Ixzy 가이드", "vi": "Ixzy hướng dẫn"}, "stickers": [
+  {"name": "welcome", "anim": "sway", "words": {"th": "ยินดีต้อนรับ", "lo": "ຍິນດີຕ້ອນຮັບ", "en": "Welcome!", "zh": "欢迎你", "ko": "환영해요", "vi": "Chào mừng bạn"}},
+  {"name": "addfriend", "anim": "bob", "words": {"th": "แอดเพื่อนกัน", "lo": "ມາເປັນໝູ່ກັນ", "en": "Add me!", "zh": "加个好友", "ko": "친구 추가해요", "vi": "Kết bạn nhé"}},
+  {"name": "chat", "anim": "bob", "words": {"th": "ทักมาได้เลย", "lo": "ທັກມາໄດ້ເລີຍ", "en": "Chat with me", "zh": "来聊天吧", "ko": "채팅해요", "vi": "Nhắn mình nhé"}},
+  {"name": "group", "anim": "hop", "words": {"th": "ตั้งกลุ่มกัน", "lo": "ຕັ້ງກຸ່ມກັນ", "en": "Let's group up", "zh": "一起建群吧", "ko": "그룹 만들자", "vi": "Lập nhóm nào"}},
+  {"name": "call", "anim": "sway", "words": {"th": "โทรคุยกันฟรี", "lo": "ໂທຫາກັນຟຣີ", "en": "Call for free", "zh": "免费通话", "ko": "무료 통화해요", "vi": "Gọi miễn phí"}},
+  {"name": "ask", "anim": "nod", "words": {"th": "ถามผู้ช่วย AI", "lo": "ຖາມຜູ້ຊ່ວຍ AI", "en": "Ask the AI", "zh": "问问AI助手", "ko": "AI에게 물어봐", "vi": "Hỏi trợ lý AI"}},
+  {"name": "bell", "anim": "sway", "words": {"th": "เปิดแจ้งเตือนนะ", "lo": "ເປີດແຈ້ງເຕືອນເດີ້", "en": "Turn on alerts", "zh": "打开通知哦", "ko": "알림을 켜요", "vi": "Bật thông báo"}},
+  {"name": "ride", "anim": "ride", "words": {"th": "เรียกรถได้เลย", "lo": "ເອີ້ນລົດໄດ້ເລີຍ", "en": "Get a ride", "zh": "叫车出发", "ko": "차를 불러요", "vi": "Gọi xe thôi"}},
+  {"name": "food", "anim": "bob", "words": {"th": "สั่งอาหารกัน", "lo": "ສັ່ງອາຫານກັນ", "en": "Order food", "zh": "点外卖吧", "ko": "음식 주문해요", "vi": "Đặt món nào"}},
+  {"name": "timeline", "anim": "bob", "words": {"th": "ดูไทม์ไลน์สิ", "lo": "ເບິ່ງທາມລາຍແມ້", "en": "See my timeline", "zh": "看看动态", "ko": "타임라인 봐요", "vi": "Xem bảng tin"}},
+  {"name": "game", "anim": "hop", "words": {"th": "มาเล่นเกมกัน", "lo": "ມາຫຼິ້ນເກມກັນ", "en": "Let's play", "zh": "一起玩游戏", "ko": "같이 게임해요", "vi": "Chơi game nào"}},
+  {"name": "atoz", "anim": "hop", "words": {"th": "ครบ A ถึง Z", "lo": "ຄົບ A ເຖິງ Z", "en": "From A to Z", "zh": "从A到Z都有", "ko": "A부터 Z까지", "vi": "Đủ từ A đến Z"}}
+ ]},
  {"slug": "everyday", "col": "#C24A00", "names": {"th": "ส้มจี๊ด ทุกวัน", "en": "Everyday", "lo": "ທຸກມື້", "zh": "每天", "ko": "매일", "vi": "Mỗi ngày"}, "stickers": [
   {"name": "hello", "anim": "sway", "words": {"th": "หวัดดี", "lo": "ສະບາຍດີ", "en": "Hello", "zh": "你好", "ko": "안녕", "vi": "Xin chào"}},
   {"name": "thanks", "anim": "bob", "words": {"th": "ขอบใจนะ", "lo": "ຂອບໃຈເດີ້", "en": "Thank you", "zh": "谢谢", "ko": "고마워", "vi": "Cảm ơn nha"}},

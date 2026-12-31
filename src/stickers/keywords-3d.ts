@@ -3,6 +3,18 @@
  * ห้ามใส่คำทำนองยืนยันการโอนเงิน (issue #254)
  */
 export const K3D: Record<string, string> = {
+  "stk-3d-guide-welcome": "สวัสดี ยินดี|hi hello greet|你好 欢迎光临|안녕 어서와|ສະບາຍດີ ທັກທາຍ|xin chào",
+  "stk-3d-guide-addfriend": "เพิ่มเพื่อน เป็นเพื่อน คิวอาร์|add friend qr|添加好友 二维码|친구 QR|ເພີ່ມໝູ່ ຄິວອາ|thêm bạn mã qr",
+  "stk-3d-guide-chat": "แชท คุย ข้อความ|message talk text|聊天 消息|채팅 메시지|ແຊັດ ລົມກັນ|trò chuyện tin nhắn",
+  "stk-3d-guide-group": "กลุ่ม ชวนเพื่อน แก๊ง|group team friends|群 朋友们|그룹 단체|ກຸ່ມ ໝູ່|nhóm bạn bè",
+  "stk-3d-guide-call": "โทร โทรศัพท์ สาย|phone call ring|打电话 通话|전화 통화|ໂທ ໂທລະສັບ|gọi điện thoại",
+  "stk-3d-guide-ask": "ถาม ช่วย บอท|help question assistant|提问 帮助|질문 도움|ຖາມ ຊ່ວຍ|hỏi trợ giúp",
+  "stk-3d-guide-bell": "แจ้งเตือน กระดิ่ง|notification bell alert|通知 铃|알림 종|ແຈ້ງເຕືອນ ກະດິ່ງ|thông báo chuông",
+  "stk-3d-guide-ride": "รถ แท็กซี่ ไป|car taxi go|车 打车|택시 차|ລົດ ແທັກຊີ|xe taxi",
+  "stk-3d-guide-food": "หิว กิน อาหาร|hungry eat delivery|饿 吃 外卖|배고파 배달|ຫິວ ກິນ|đói ăn giao đồ ăn",
+  "stk-3d-guide-timeline": "โพสต์ ฟีด ไทม์ไลน์|post feed|帖子 动态|게시물 피드|ໂພສ ທາມລາຍ|bài đăng dòng thời gian",
+  "stk-3d-guide-game": "เล่นเกม จอย|play game gamer|游戏 打游戏|게임|ຫຼິ້ນເກມ|chơi game",
+  "stk-3d-guide-atoz": "ครบ ทุกอย่าง แอปเดียว|everything all in one|全部 一站式|전부 올인원|ຄົບ ທຸກຢ່າງ|tất cả mọi thứ",
   "stk-3d-everyday-hello": "สวัสดี ทักทาย ดีจ้า|hi hey greet|嗨 打招呼|하이 인사|ທັກທາຍ|chào hi",
   "stk-3d-everyday-thanks": "ขอบคุณ ขอบใจ แต๊งกิ้ว|thanks thx grateful|感谢 多谢|감사 땡큐|ຂອບໃຈຫຼາຍ|cám ơn biết ơn",
   "stk-3d-everyday-ok": "ตกลง ได้เลย เข้าใจ|okay sure yes agree|可以 行 同意|좋아 알겠어 응|ຕົກລົງ ໄດ້|được đồng ý ừ",

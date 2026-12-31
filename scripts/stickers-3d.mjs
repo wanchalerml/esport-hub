@@ -12,8 +12,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ART = join(ROOT, "design/stickers-3d/art");
 const OUT = join(ROOT, "public/stickers");
 const PX = 288; // ขนาดไฟล์ใน art
-const K = (128 / PX) * 0.86; // ภาพเต็มกรอบ → 110 หน่วย เว้นที่ให้คำด้านล่าง
-const OX = 64 - 64 * 0.86;
 const n1 = (v) => String(Math.round(v * 10) / 10);
 const MOVE = {
   bob: "0%,100%{transform:none}50%{transform:translateY(-5px)}",
@@ -27,7 +25,9 @@ const MOVE = {
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 /** 1 ตัว 1 ภาษา → SVG · still = ไม่มี CSS ขยับ */
-export function compose({ key, anim, word, col, meta, lang, art, still }) {
+export function compose({ key, anim, word, col, meta, lang, art, still, scale = 0.86 }) {
+  const K = (128 / PX) * scale; // ภาพเต็มกรอบ → 110 หน่วย เว้นที่ให้คำด้านล่าง
+  const OX = 64 - 64 * scale;
   const origin = (l, end) => {
     const [x0, y0, x1, y1] = meta.box[l];
     return `${n1(((x0 + x1) / 2) * K + OX)}px ${n1((end ? y1 : (y0 + y1) / 2) * K + 1)}px`;
@@ -59,10 +59,12 @@ export function build(out = OUT) {
     for (const s of p.stickers) {
       const key = `${p.slug}-${s.name}`;
       const meta = metas[key];
-      const art = Object.fromEntries(Object.keys(meta.box).map((l) => [l, readFileSync(join(ART, `${key}-${l}.webp`)).toString("base64")]));
+      const load = (tail) => Object.fromEntries(Object.keys(meta.box).map((l) => [l, readFileSync(join(ART, `${key}-${l}${tail}.webp`)).toString("base64")]));
+      const art = load("");
+      const small = existsSync(join(ART, `${key}-A-s.webp`)) ? load("-s") : art; // ชุดใหญ่: ช่องเลือกใช้ภาพย่อ
       for (const [lang, word] of Object.entries(s.words))
         for (const still of [false, true]) {
-          const svg = compose({ key, anim: s.anim, word, col: p.col, meta, lang, art, still });
+          const svg = compose({ key, anim: s.anim, word, col: p.col, meta, lang, art: still ? small : art, still, scale: p.scale });
           const f = join(out, `3d-${VERSION}`, lang, p.slug, still ? "still" : "", `${s.name}.svg`);
           mkdirSync(dirname(f), { recursive: true });
           writeFileSync(f, svg);

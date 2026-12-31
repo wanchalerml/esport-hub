@@ -1,4 +1,4 @@
-/** #stickers-3d (issue #254): 8 ชุด × 8 ตัว · คำตามภาษาผู้รับ (#sticker-auto-lang) · เทศกาล (#sticker-festival · เวลาจำลอง) · คำค้น 6 ภาษา */
+/** #stickers-3d (issue #254): 8 ชุด × 8 ตัว + อิ๊กซี่ 12 ตัว (#mascot-guide · issue #256) · คำตามภาษาผู้รับ (#sticker-auto-lang) · เทศกาล (#sticker-festival · เวลาจำลอง) · คำค้น 6 ภาษา */
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import labels from "../design/stickers-3d/labels.json";
@@ -17,10 +17,10 @@ const bkk = (s: string) => Date.parse(`${s}+07:00`);
 const F = (n: string) => `stk-3d-festival-${n}`;
 
 describe("ข้อมูลชุด 3D", () => {
-  it("8 ชุด ชุดละ 8 · อยู่ก่อนชุดเดิม · ฟรีและเผยแพร่ · คำและเส้นครบ 6 ภาษา", async () => {
+  it("อิ๊กซี่ 12 ตัวอยู่บนสุด · อีก 8 ชุด ชุดละ 8 · อยู่ก่อนชุดเดิม · ฟรีและเผยแพร่ · คำและเส้นครบ 6 ภาษา", async () => {
     const packs = await listStickerPacks(ctxOf(null), "th");
-    expect(packs.map((p) => p.slug)).toEqual([...["everyday", "xang", "bloom", "work", "ai", "space", "money", "festival"].map((s) => `3d-${s}`), "starter", "arena-hype", "vibes"]);
-    for (const p of packs.slice(0, 8)) expect(p.stickers.length, p.slug).toBe(8);
+    expect(packs.map((p) => p.slug)).toEqual([...["guide", "everyday", "xang", "bloom", "work", "ai", "space", "money", "festival"].map((s) => `3d-${s}`), "starter", "arena-hype", "vibes"]);
+    expect(packs.slice(0, 9).map((p) => p.stickers.length)).toEqual([12, 8, 8, 8, 8, 8, 8, 8, 8]);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM sticker_packs WHERE is_free = 0").first<{ n: number }>())!.n).toBe(0);
     for (const p of data)
       for (const s of p.stickers) {
@@ -50,7 +50,7 @@ describe("ข้อมูลชุด 3D", () => {
     const all = (await listStickerPacks(ctxOf(null), "ko")).flatMap((p) => p.stickers);
     const find = (q: string) => all.filter((s) => matchSticker(s, q)).map((s) => s.id);
     for (const p of data) for (const s of p.stickers) for (const w of Object.values(s.words)) expect(find(w), w).toContain(`stk-3d-${p.slug}-${s.name}`);
-    for (const [q, id] of [["จรวด", "space-launch"], ["ขออภัย", "everyday-sorry"], ["salary", "money-payday"], ["红包", "festival-lunar"], ["화이팅", "xang-susu"], ["ສາດນ້ຳ", "festival-pimailao"], ["giáng sinh", "festival-xmas"], ["tree christmas", "festival-xmas"]])
+    for (const [q, id] of [["จรวด", "space-launch"], ["แท็กซี่", "guide-ride"], ["qr", "guide-addfriend"], ["ขออภัย", "everyday-sorry"], ["salary", "money-payday"], ["红包", "festival-lunar"], ["화이팅", "xang-susu"], ["ສາດນ້ຳ", "festival-pimailao"], ["giáng sinh", "festival-xmas"], ["tree christmas", "festival-xmas"]])
       expect(find(q), q).toContain(`stk-3d-${id}`);
   });
 });
@@ -83,6 +83,13 @@ describe("#sticker-festival (เวลาไทย)", () => {
 });
 
 describe("ประกอบไฟล์ (scripts/stickers-3d.mjs)", () => {
+  it("#mascot-guide: ภาพ 0.82 (ชุดเดิม 0.86) ไม่ให้คำบังของที่ถือ", () => {
+    const g = data.find((p) => p.slug === "guide")!;
+    expect(g).toMatchObject({ scale: 0.82, font: 20 });
+    const x = (scale?: number) => compose({ key: "guide-chat", anim: "bob", word: "x", col: "#000", meta: (labels as unknown as Record<string, never>)["guide-chat"], lang: "th", art: { A: "A", B: "B" }, still: true, scale });
+    expect(x(0.82)).toContain('width="105"');
+    expect(x()).toContain('width="110.1"');
+  });
   const meta = (labels as unknown as Record<string, never>)["bloom-happy"];
   const make = (still: boolean, word = "มีความสุขนะ") => compose({ key: "bloom-happy", anim: "sway", word, col: "#C2185B", meta, lang: "th", art: { A: "AAAA", B: "BBBB" }, still });
   it("VERSION ตรงกันสองที่ · เพดานขนาดอยู่ในตัว build", () => {

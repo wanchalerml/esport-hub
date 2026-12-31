@@ -49,8 +49,7 @@ def rel(d):
             o.append((k if k!=last else ('' if t[0]=='-' else ' '))+t);last=k
     return ''.join(o)
 small=[]
-def label(tx,lang):
-    s=26
+def label(tx,lang,s=26):
     while path(tx,lang,s)[1]>116:s-=.5
     if s<14.5:small.append((lang,tx,s))
     d,w=path(tx,lang,s);p=BoundsPen(None);parse_path(d,p)
@@ -63,7 +62,7 @@ for pk in json.loads((R/'src/stickers/stickers-3d.json').read_text()):
         for l in 'AB':
             f=D/f'art/{k}-{l}.webp'
             if f.exists():box[l]=Image.open(f).convert('RGBA').getbbox()
-        out[k]=dict(box=box,label={g:label(s['words'][g],g) for g in LANG})
+        out[k]=dict(box=box,label={g:label(s['words'][g],g,pk.get('font',26)) for g in LANG})
         if i==0:
             im=Image.open(D/f'art/{k}-A.webp').convert('RGBA');im=im.crop(im.getbbox());im.thumbnail((72,72),Image.LANCZOS);im.save(R/f"public/stickers/3d-tab/{pk['slug']}.webp",quality=82,method=6)
 (D/'labels.json').write_text('{\n'+',\n'.join(f'{json.dumps(k)}:{json.dumps(v,ensure_ascii=False,separators=(",",":"))}' for k,v in out.items())+'\n}\n')

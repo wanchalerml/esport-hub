@@ -23,13 +23,16 @@ const pick = async (p: Page) => {
   await expect(p.locator(".stk-picker")).toBeVisible();
   return p.locator(".stk-picker");
 };
+const tab = (p: Page, name: string) => p.locator(".stk-tabs button", { hasText: name }).click();
 const names = (p: Page) => p.locator(".stk-grid button").evaluateAll((x) => x.map((e) => e.getAttribute("aria-label")));
 
 test("คนไทยส่ง คนลาวเห็นลาว · เปลี่ยนภาษาแล้วคำเปลี่ยน · ภาพโหลดได้จริง", async ({ browser }) => {
   const lao = await open(browser, "ton", "lo");
   await expect(lao.locator(".composer textarea")).toBeVisible();
   const thai = await open(browser, "nok", "th", { at: "2027-06-10" });
-  await (await pick(thai)).locator('.stk-grid button[aria-label="หวัดดี"]').click();
+  const k = await pick(thai);
+  await tab(thai, "ส้มจี๊ด"); // แท็บแรก = อิ๊กซี่ (#mascot-guide)
+  await k.locator('.stk-grid button[aria-label="หวัดดี"]').click();
   const sent = thai.locator(".msg .stk-play img").last();
   await expect(sent).toHaveAttribute("src", /\/stickers\/3d-\d+\/th\/everyday\/hello\.svg\?p=1/);
   const got = lao.locator(".msg .stk-play img").last();
@@ -49,32 +52,33 @@ test("ช่องเลือก 390: โหลดเฉพาะภาพน�
   const p = await open(browser, "nok", "th", { at: "2027-04-14", reduced: true }); // สงกรานต์ + ปีใหม่ลาว = มีตัวเทศกาลเพิ่ม 2 ตัว
   const got: { url: string; n: number }[] = [];
   p.on("response", async (r) => {
+    if (r.url().endsWith("/everyday/still/hello.svg")) return; // ข้อความในห้องจากเทสต์ก่อนหน้า ไม่ใช่ช่องเลือก
     if (/\/stickers\/3d-\d+\//.test(r.url())) got.push({ url: r.url(), n: (await r.body().catch(() => Buffer.alloc(0))).length });
   });
   await pick(p);
   await p.locator(".stk-grid button").last().scrollIntoViewIfNeeded();
   await expect.poll(() => p.locator(".stk-grid img").evaluateAll((x) => x.filter((e) => !(e as HTMLImageElement).naturalWidth).length)).toBe(0);
-  await expect.poll(() => got.length).toBeGreaterThanOrEqual(10);
+  await expect.poll(() => got.length).toBeGreaterThanOrEqual(14);
   expect(got.every((g) => g.url.includes("/th/") && g.url.includes("/still/"))).toBe(true);
-  expect(new Set(got.map((g) => g.url.split("/").at(-3)))).toEqual(new Set(["everyday", "festival"]));
+  expect(new Set(got.map((g) => g.url.split("/").at(-3)))).toEqual(new Set(["guide", "festival"]));
   expect(got.reduce((a, g) => a + g.n, 0)).toBeLessThanOrEqual(250 * 1024);
   for (const g of got) expect(g.n, g.url).toBeLessThanOrEqual(40 * 1024);
   await p.context().close();
 });
 
 test("เทศกาล: ก่อนช่วง = ลำดับปกติ · ในช่วง = ขึ้นบนสุดทุกแท็บ · หลังช่วง = กลับ · นอกช่วงยังเลือกได้", async ({ browser }) => {
-  const first = async (at: string, tab?: string) => {
+  const first = async (at: string, name?: string) => {
     const p = await open(browser, "nok", "th", { at });
-    const k = await pick(p);
-    if (tab) await k.locator(".stk-tabs button", { hasText: tab }).click();
+    await pick(p);
+    if (name) await tab(p, name);
     const n = await names(p);
     await p.context().close();
     return n;
   };
-  expect((await first("2027-04-05"))[0]).toBe("หวัดดี");
+  expect((await first("2027-04-05"))[0]).toBe("ยินดีต้อนรับ");
   expect((await first("2027-04-06"))[0]).toBe("สุขสันต์สงกรานต์");
   expect((await first("2027-04-14", "Hype")).slice(0, 3)).toEqual(["สุขสันต์สงกรานต์", "ปีใหม่ลาว", "GG"]);
-  expect((await first("2027-04-18"))[0]).toBe("หวัดดี");
+  expect((await first("2027-04-18"))[0]).toBe("ยินดีต้อนรับ");
   const all = await first("2027-06-10", "เทศกาล");
   expect(all).toHaveLength(8);
   expect(all).toContain("สุขสันต์สงกรานต์");
