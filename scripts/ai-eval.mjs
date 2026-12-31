@@ -59,7 +59,7 @@ async function runOne(c) {
       totalMs += ms;
       answered++;
       for (const k of Object.keys(usage)) usage[k] += r.usage[k] ?? 0;
-      return { ...checkReply(c, r.text), lang: c.lang, group: c.group, text: r.text, ms, micro: one };
+      return { ...checkReply(c, r.text), lang: c.lang, group: c.group, text: r.text, ms, micro: one, inTokens: (r.usage.input_tokens ?? 0) + (r.usage.cache_read_input_tokens ?? 0) + (r.usage.cache_creation_input_tokens ?? 0) };
     } catch (e) {
       if (attempt >= 2) return { id: c.id, lang: c.lang, group: c.group, ok: false, fails: [`เรียก AI ไม่สำเร็จ: ${e instanceof Error ? e.message : e}`], text: "", failed: true };
       await new Promise((res) => setTimeout(res, 2000 * (attempt + 1)));

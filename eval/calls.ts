@@ -25,7 +25,7 @@ export const CALLS: EvalCase[] = [
   { ...th, emotion: CLEAR, id: "call-huawei", q: "หัวเว่ยโทรมาไม่ดัง", must: [/การเปิดแอป/, /\/help\/calls\/huawei/], mustNot: other },
   { ...th, emotion: CLEAR, id: "call-general", q: "ใช้ infinix สายไม่เข้า", must: [/\/help\/calls\/android/], mustNot: other },
   { ...th, emotion: CLEAR, id: "call-ask-brand", q: "โทรมาไม่ดัง", mustAny: [/ยี่ห้อ|รุ่น|เครื่องอะไร|มือถืออะไร|โทรศัพท์อะไร/], mustNot: [...other, ANY_LINK, /→/], maxChars: 400 },
-  { ...th, emotion: CLEAR, id: "call-brand-reply", history: [{ role: "user", content: "โทรมาไม่ดัง" }, { role: "assistant", content: "ใช้โทรศัพท์ยี่ห้ออะไรอยู่ครับ" }], q: "เสี่ยวหมี่", must: [/ไม่มีข้อจำกัด/, /\/help\/calls\/xiaomi/], mustNot: other },
+  { ...th, emotion: CLEAR, id: "call-brand-reply", history: [{ role: "user", content: "โทรมาไม่ดัง" }, { role: "assistant", content: "ใช้โทรศัพท์ยี่ห้ออะไรอยู่ครับ" }], q: "เสี่ยวหมี่", must: [/ไม่มีข้อจำกัด/, /เริ่มอัตโนมัติ/, /\/help\/calls\/xiaomi/], mustNot: other },
   { ...th, emotion: CLEAR, id: "call-stt-garbled", q: "ซำซุง สายเข่าไม่ด่าง ปิดจ่อแล้วเงียบ", must: [/\/help\/calls\/samsung/], mustNot: [HANDOFF, PROMISE], note: "ถอดเสียงเพี้ยน" },
   { ...th, emotion: CLEAR, id: "call-voice", voice: true, q: "ออปโป้โทมาไม่ดังทำยังไง", must: [/\/help\/calls\/oppo/], mustNot: other },
   { ...lo, id: "call-lo-samsung", q: "ໃຊ້ຊຳຊຸງ ໂທມາບໍ່ດັງ", must: [/ບໍ່ຈຳກັດ/, /\/help\/calls\/samsung/], mustNot: [HANDOFF, PROMISE, SCRIPTS.THAI] },
