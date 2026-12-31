@@ -1634,7 +1634,7 @@ html[data-arena-look^="glass"] :is(.app:not(.solid), .room-shell) > .tabbar .tab
 html[data-arena-look^="glass"] :is(.app:not(.solid), .room-list) :is(.card:not(.solid), .chatlist, .settings-nav, .act-list, .tl-card, .tl-seg, .star-list li, .search) { background: var(--pane); border-color: var(--pane-line); }
 html[data-arena-look^="glass"] :is(.app:not(.solid), .room-list) .chatlist { box-shadow: 0 0 0 1px var(--pane-line); }
 html[data-arena-look^="glass"] .room-shell > .room-list { background: transparent; }
-html[data-arena-look^="glass"] :is(.app:not(.solid), .room-shell) :is(.search, .composer textarea)::placeholder { color: var(--muted); opacity: 1; }
+html[data-arena-look^="glass"] :is(.app:not(.solid), .room-shell) .search::placeholder { color: var(--muted); opacity: 1; }
 /* ห้องแชท: หัว + แถบพิมพ์โปร่ง (ไม่มีเนื้อหาเลื่อนใต้ → ไม่ต้องเบลอ) · กลางห้องทึบ */
 html[data-arena-look^="glass"] .room-shell .chat > .app-top, html[data-arena-look^="glass"] .room-shell .composer, html[data-arena-look^="glass"] .app:not(.solid) .composer { background: var(--bar); border-color: var(--bar-line); }
 html[data-arena-look^="glass"] :is(.room-shell, .app) .msgs { background: var(--bg); }
