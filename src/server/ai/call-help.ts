@@ -38,7 +38,7 @@ const latin = (b: string) =>
     .join("|");
 const BRAND_RE = (Object.keys(ALIASES) as (keyof typeof ALIASES)[]).map((b) => [b, new RegExp(`${latin(b)}|${ALIASES[b]}`, "gi")] as const);
 /** Android ยี่ห้ออื่นที่ต้นทางไม่มีหน้าเฉพาะ → หน้า Android ทั่วไป */
-const OTHER_RE = /\b(?:infinix|tecno|itel|pixel|motorola|moto|nokia|honor|oneplus|sony|xperia|asus|rog|zte|nubia|lenovo|tcl|nothing phone|wiko|lava|sharp|alcatel)|อินฟินิก|เทคโน่|พิกเซล|โมโตโรล่า|โนเกีย|ออเนอร์|ฮอนเนอร์|วันพลัส|เอซุส|(?:android|แอนดรอยด์|แอนดรอย|ແອນດຣອຍ|安卓|안드로이드)\s*(?:ยี่ห้อ|รุ่น)?อื่น|荣耀|一加|아너/gi;
+const OTHER_RE = /\b(?:infinix|tecno|itel|pixel|motorola|moto|nokia|honor|oneplus|sony|xperia|asus|rog|zte|nubia|lenovo|tcl|nothing phone|wiko|lava|sharp|alcatel)|อินฟินิก|เทคโน่|พิกเซล|โมโตโรล่า|โนเกีย|ออเนอร์|ฮอนเนอร์|วันพลัส|เอซุส|(?:android|แอนดรอยด์|แอนดรอย|ແອນດຣອຍ|安卓|안드로이드)\s*(?:ยี่ห้อ|รุ่น)?อื่น|android ຍີ່ຫໍ້ອື່ນ|other android|android khác|其他安卓|다른 android|荣耀|一加|아너/gi;
 const IPHONE_RE = /iphone|ipad|\bios\b|ไอโฟน|ไอแพด|ໄອໂຟນ|苹果手机|아이폰/gi;
 
 export type Phone = Brand | "iphone";
@@ -104,6 +104,16 @@ export function helpSections(brand: Brand, lang: string): { title: string; body:
   return CHECKS.map((c) => ({ title: named(l[c].title), body: named(l[c].body) }));
 }
 
+/** คำที่พูดถึงปุ่มในหน้าคู่มือ (มีเฉพาะ OPPO และ Android อื่น) → คำที่ใช้ในแชท · test ตรวจครบ 6 ภาษา */
+const BUTTON: Record<FileLang, [RegExp, string]> = {
+  th: [/ปุ่มด้านล่าง/, "ลิงก์ด้านล่าง"],
+  lo: [/ປຸ່ມດ້ານລຸ່ມ/, "ລິ້ງດ້ານລຸ່ມ"],
+  en: [/the button below/, "the link below"],
+  vi: [/nút bên dưới/, "liên kết bên dưới"],
+  zh: [/下面的按钮/, "下面的链接"],
+  ko: [/아래 버튼/, "아래 링크"],
+};
+
 const LANG_NAME: Record<FileLang, string> = { th: "Thai", lo: "Lao (Lao script)", en: "English", vi: "Vietnamese", zh: "Simplified Chinese", ko: "Korean" };
 const wrap = (body: string) => `<call_help>\n${body}\n</call_help>`;
 
@@ -146,6 +156,9 @@ export function callHelp(question: string, history: Turn[], lang: string, origin
     ].join("\n"),
   );
   const [battery, screen] = helpSections(phone, lang);
+  // #calls-instant: ต้นทางพูดถึง "ปุ่มด้านล่าง" (ปุ่มอยู่ในหน้าคู่มือ) → ในแชทคือลิงก์ท้ายข้อความ
+  const [from, to] = BUTTON[l];
+  battery.body = battery.body.replace(from, to).replace("링크을", "링크를").replace("링크이", "링크가");
   const verified = [`${battery.title}\n${battery.body}`, `${screen.title}\n${screen.body}`, named(index.ui[l].test), link].join("\n\n");
   return { kind: "steps", brand: phone, link, block, verified };
 }
@@ -163,4 +176,49 @@ export function settleSteps(help: CallHelp & { kind: "steps" }, lang: string, r:
   if (missedSteps(lang, r)) return { text: help.verified, replaced: true };
   if (r.text.includes(`${LINK}${help.brand}`)) return { text: r.text, replaced: false };
   return { text: `${r.text.replace(/https?:\/\/\S*\/help\/calls\S*\s*$/, "").trimEnd()}\n\n${help.link}`, replaced: false };
+}
+
+// ═════════════ #calls-instant (issue #253): ตอบจากคู่มือทันที ไม่เรียก AI ═════════════
+/** ถามยี่ห้อ 1 ครั้ง (lo/zh/ko/vi = ร่าง · docs/i18n-review.md) */
+const ASK: Record<FileLang, string> = {
+  th: "ใช้โทรศัพท์ยี่ห้ออะไรอยู่ การตั้งค่าให้สายเข้าดังต่างกันตามยี่ห้อ เลือกด้านล่างหรือพิมพ์บอกได้เลย",
+  lo: "ໃຊ້ໂທລະສັບຍີ່ຫໍ້ໃດຢູ່ ການຕັ້ງຄ່າໃຫ້ສາຍເຂົ້າດັງຕ່າງກັນຕາມຍີ່ຫໍ້ ເລືອກດ້ານລຸ່ມ ຫຼືພິມບອກໄດ້ເລີຍ",
+  en: "Which phone brand do you use? The settings that make calls ring differ by brand. Choose below or type it.",
+  vi: "Bạn đang dùng điện thoại hãng nào? Cài đặt để cuộc gọi đổ chuông khác nhau theo hãng. Chọn bên dưới hoặc nhập tên hãng.",
+  zh: "你用的是哪个品牌的手机？让来电响铃的设置因品牌而异。请在下面选择或直接输入。",
+  ko: "어떤 브랜드의 휴대폰을 쓰세요? 전화가 울리게 하는 설정은 브랜드마다 달라요. 아래에서 고르거나 입력해 주세요.",
+};
+export const askBrandText = (lang: string) => ASK[fileLang(lang)];
+/** ปุ่มเลือกยี่ห้อใต้คำถามของระบบ (กด = ส่งชื่อนั้นเป็นข้อความ) · ข้อความอื่น = undefined */
+export function brandChoices(content: string): string[] | undefined {
+  const l = (Object.keys(ASK) as FileLang[]).find((k) => ASK[k] === content);
+  return l && [...index.brands.map((b) => (b.brand === "android" ? index.ui[l].other : b.name)), "iPhone"];
+}
+
+/** มีเรื่องอื่นปน · แอปอื่น · อุปกรณ์เสริม · อาการเฉพาะบางเวลา → ให้ AI/แอดมินตอบ (จับเกินได้ จับขาดไม่ได้) */
+const MIXED_RE =
+  /แล้วก็|และ|อีกเรื่อง|อีกอย่าง|นอกจาก|แต่|บัญชี|รหัส|ล็อกอิน|เข้าสู่ระบบ|เปลี่ยน|ลบ|สติกเกอร์|กลุ่ม|ข้อความ|แชท|ทักมา|รูป|วิดีโอ|กล้อง|ไมค์|เน็ต|อัปเดต|อัพเดท|โหลด|เงิน|ซื้อ|ราคา|อากาศ|แปล|ภาษา|ไลน์|เฟส|วอทส|เทเลแกรม|บลูทูธ|หูฟัง|ลำโพง|นาฬิกา|ซิม|เบอร์|บางครั้ง|บางที|บางคน|ค้าง|กระตุก|เด้งออก|แล้วก้|ແລະ|ແຕ່|ນອກຈາກ|ອີກເລື່ອງ|ບັນຊີ|ລະຫັດ|ປ່ຽນ|ລຶບ|ສະຕິກເກີ|ກຸ່ມ|ຂໍ້ຄວາມ|ແຊັດ|ຮູບ|ວິດີໂອ|ກ້ອງ|ເງິນ|ຊື້|ພາສາ|ບາງຄັ້ງ|ຫູຟັງ|ຊິມ|ໄລນ໌|\b(?:and|also|but|except|account|password|log ?in|change|delete|sticker|group|message|chat|photo|picture|video|camera|network|wi-?fi|update|download|money|buy|price|weather|translat\w*|language|line|whatsapp|messenger|facebook|telegram|zalo|kakao\w*|bluetooth|headphones?|earbuds?|watch|sim|sometimes|crash\w*|refund)\b|(?<!\p{L})(?:và|nhưng|tài khoản|mật khẩu|đổi|xóa|nhóm|tin nhắn|ảnh|tiền|mua|thỉnh thoảng|tai nghe)(?!\p{L})|另外|还有|而且|但|账号|密码|修改|删除|贴纸|群|消息|聊天|图片|照片|视频|钱|买|语言|微信|蓝牙|耳机|有时|그리고|하지만|근데|계정|비밀번호|변경|삭제|스티커|그룹|메시지|채팅|사진|영상|돈|구매|언어|카톡|카카오|블루투스|이어폰|가끔/iu;
+/** บอกว่าทำ/ลองไปแล้ว */
+const DONE_RE = /(?:ทำ|ตั้ง|เปิด|ลอง|แก้|ปรับ|เช็ก|เช็ค)[^?]{0,24}แล้ว|แล้ว(?:ก็)?ยัง|ครบแล้ว|(?:ເຮັດ|ຕັ້ງ|ເປີດ|ລອງ).{0,24}ແລ້ວ|\b(?:already|tried|did (?:it|that|everything|all)|still)\b|已经|试过|설정했|해봤|이미|(?<!\p{L})đã(?!\p{L})/iu;
+const QUICK_MAX = 90;
+const plain = (q: string) => [...q].length <= QUICK_MAX && !MIXED_RE.test(q) && !DONE_RE.test(q) && !STILL_RE.test(q) && !DUNNO_RE.test(q) && !/[?？][^?？]*[^\s?？][^?？]*[?？]/.test(q);
+/** พูดถึงเครื่องมากกว่า 1 ยี่ห้อ = ไม่แน่ใจว่าเครื่องไหน */
+const phonesIn = (q: string) => [...BRAND_RE.map(([, re]) => re), OTHER_RE, IPHONE_RE].filter((re) => q.match(re)).length;
+/** ต้องพูดถึง "สาย" ด้วย: ถามแค่ที่ตั้งแบต/เริ่มอัตโนมัติ = ให้ AI ตอบเฉพาะข้อที่ถาม */
+const aboutCalls = (q: string) => {
+  const s = loose(q);
+  return RING_TH.test(s) || RING_LO.test(s) || (isCallRingQuestion(q) && /สาย|โท[รม]|ສາຍ|ໂທ|\bcalls?\b|\brings?(?:ing)?\b|来电|来電|电话|전화|수신|cuộc gọi|gọi/i.test(q));
+};
+
+export type Instant = { kind: "steps"; brand: Brand; text: string } | { kind: "ask"; text: string };
+/** ตอบเองได้ทันทีไหม · null = ไปทางเดิม (AI/แอดมิน) */
+export function instantHelp(help: CallHelp | null, question: string, history: Turn[], lang: string): Instant | null {
+  if (!help || help.kind === "handoff" || help.kind === "iphone" || !plain(question) || phonesIn(question) > 1) return null;
+  const recent = history.slice(-RECENT);
+  const lastAi = recent.findLast((t) => t.role === "assistant")?.content ?? "";
+  if (help.kind === "ask") return aboutCalls(question) && !brandChoices(lastAi) ? { kind: "ask", text: askBrandText(lang) } : null;
+  if (help.kind !== "steps" || phonesIn(question) !== 1 || lastAi.includes(LINK)) return null; // ยี่ห้อต้องมาจากข้อความนี้ · เพิ่งได้วิธีไปแล้ว = ถามต่อ ให้ AI ตอบ
+  if (isCallRingQuestion(question)) return aboutCalls(question) ? { kind: "steps", brand: help.brand, text: help.verified } : null;
+  const asked = recent.findLast((t) => t.role === "user")?.content ?? ""; // ตอบแค่ยี่ห้อ → คำถามก่อนหน้าต้องเป็นเรื่องสายล้วน ๆ ด้วย
+  return aboutCalls(asked) && plain(asked) ? { kind: "steps", brand: help.brand, text: help.verified } : null;
 }
