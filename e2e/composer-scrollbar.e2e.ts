@@ -48,3 +48,27 @@ test("ช่องว่าง/สั้น = ไม่มีแถบ · โต
   }
   await b.close();
 });
+
+test("ตัวหนังสือ 130–150% จอแคบ: ปรับความสูงช่องพิมพ์แล้วไม่มี error วนของ ResizeObserver", async ({ browser }) => {
+  const dm = (JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string }).dm;
+  for (const zoom of [130, 150]) {
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 344, height: 740 }, storageState: `${STATE}/nok.json` });
+    const p = await ctx.newPage();
+    await p.addInitScript((z) => {
+      const w = window as unknown as { errs: string[] };
+      w.errs = [];
+      addEventListener("error", (e) => w.errs.push(e.message));
+      document.addEventListener("DOMContentLoaded", () => document.documentElement.style.setProperty("font-size", `${z}%`));
+    }, zoom);
+    await p.goto(`${BASE}/chat/c/${encodeURIComponent(dm)}`);
+    const box = p.locator(".composer textarea");
+    await box.waitFor();
+    for (const t of ["ข้อความยาว ".repeat(8), ""]) {
+      await box.fill(t);
+      await p.setViewportSize({ width: t ? 320 : 412, height: 740 });
+      await p.waitForTimeout(300);
+    }
+    expect(await p.evaluate(() => (window as unknown as { errs: string[] }).errs), `${zoom}%`).toEqual([]);
+    await ctx.close();
+  }
+});
