@@ -1,5 +1,10 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #ai-name (issue #262 · 1 ม.ค. 2570) — "ผู้ช่วย AI" → "คุยกับน้อง AaiixZ"
+- ชื่อทางเข้าเปลี่ยน 6 ภาษา + คู่มือ · หัวห้อง = ชื่อบรรทัดบน + "AI" บรรทัดล่าง · ป้าย AI / "ตอบโดย AI" / คำเตือน คงเดิม
+- ชื่อเริ่มต้น `src/lib/assistant-name.ts` ตามภาษา · คนตั้งชื่อเองแล้วไม่เปลี่ยน ไม่มี migration · persona ใน D1 ยังชื่อ KOOL: `personaAs` เปลี่ยนเฉพาะชื่อตอนส่ง AI · เสียงไทยอ่าน "อิ๊กซี่" (`spokenNames`)
+- ค้าง: รูปหน้าจอในคู่มือ /help ยังเป็นชื่อเดิม (ถ่ายใหม่พร้อม #glass-ui)
+
 ## #chat-light แชทสว่างสำหรับทุกคน (issue #259 · 31 ธ.ค. 2569)
 - ไม่ตามโหมดมืดของเครื่องแล้ว · ห้ามใช้ `prefers-color-scheme` ใน `src` และ `public` (เทสต์ `test/ui-refresh.test.ts` ล็อก)
 - ชุดสีมืดเดิมยังครบ อยู่หลัง `html[data-arena-theme="dark"]` ชื่อเดียวกับแอปหลัก · ยังไม่มีอะไรตั้งค่านี้ รอ #theme-toggle · e2e เปิดด้วย `darkTheme()` ใน `e2e/theme.ts`
