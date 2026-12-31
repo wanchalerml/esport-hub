@@ -53,7 +53,7 @@ test("ปุ่มไล่สีไม่เกิน 1 ปุ่มต่อ�
     await page.locator(ready).first().waitFor();
     await expect.poll(() => heroes(page), { message: path }).toBe(n);
     for (const el of await page.locator("main :is(.btn, .pick-row, .share-row, .chatrow)").locator("visible=true").all())
-      expect((await el.boundingBox())!.height, path).toBeGreaterThanOrEqual(44);
+      expect(Math.round((await el.boundingBox())!.height * 100) / 100, path).toBeGreaterThanOrEqual(44); // Firefox คืน 43.99994 สำหรับ 44 พอดี
   }
   await ctx.close();
 });
