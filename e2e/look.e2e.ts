@@ -1,4 +1,5 @@
 /** #theme-toggle (issue #260): การ์ด "หน้าตาแอป" · จำค่า · ตามเครื่องเปลี่ยนทันที · หน้าแรกจากเซิร์ฟเวอร์ถูกสีตั้งแต่ภาพแรก */
+import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 const STATE = ".e2e/state";
@@ -15,7 +16,7 @@ const state = (p: Page) =>
     bar: document.querySelector('meta[name="theme-color"]')?.getAttribute("content"),
   }));
 const LIGHT = { theme: null, fg: "rgb(10, 16, 32)", bar: "#FFFFFF" };
-const DARK = { theme: "dark", fg: "rgb(241, 245, 249)", bar: "#111A2E" };
+const DARK = { theme: "dark", fg: "rgb(241, 245, 249)", bar: "#0A1020" };
 const pick = (p: Page, value: string) => p.getByTestId("look-card").locator(`input[value="${value}"]`).check();
 
 test("ไม่เคยเลือก/ค่าแปลก บนเครื่องโหมดมืด = สว่าง · dark = มืดจากเซิร์ฟเวอร์ · auto = ตามเครื่องและเปลี่ยนตามทันที", async ({ browser }) => {
@@ -52,4 +53,78 @@ test("การ์ดในตั้งค่า: เปลี่ยนทัน
   await pick(p, "light");
   await expect.poll(() => state(p)).toEqual(LIGHT);
   await p.context().close();
+});
+
+/** #glass-ui (issue #252) */
+const surface = (p: Page) =>
+  p.evaluate(() => {
+    const cs = (s: string, pseudo?: string) => (document.querySelector(s) ? getComputedStyle(document.querySelector(s)!, pseudo) : null);
+    const alpha = (c?: string) => (c?.startsWith("rgba") ? Number(c.split(",")[3].replace(")", "")) : c ? 1 : null);
+    const sky = cs(".app, .room-shell", "::before")?.backgroundImage;
+    const shown = [...document.querySelectorAll(".app *, .room-shell *")].filter((e) => { const f = getComputedStyle(e).backdropFilter; return f && f !== "none"; });
+    return { look: document.documentElement.getAttribute("data-arena-look"), sky: !!sky && sky !== "none", list: alpha(cs(".chatlist")?.backgroundColor), nav: alpha(cs(".tabbar")?.backgroundColor), msgs: alpha(cs(".msgs")?.backgroundColor), bubble: alpha(cs(".msg .bubble")?.backgroundColor), composer: alpha(cs(".composer")?.backgroundColor), rowBlur: shown.filter((e) => e.closest(".chatlist, .msgs, .composer")).length };
+  });
+
+test("พื้นผิว: ไม่เคยเลือก/ค่าแปลก = กระจก ข มากับหน้าแรก · ทึบ = ทึบ · ห้องแชทพื้นกับฟองทึบ · ไม่เบลอต่อแถว", async ({ browser }) => {
+  const room = (JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string }).dm;
+  for (const [cookie, want] of [[undefined, "glass-b"], ["neon", "glass-b"], ["glass-a", "glass-a"], ["solid", "solid"]] as const) {
+    const p = await open(browser, cookie ? { arena_look: cookie } : {});
+    expect(await (await p.request.get(`${BASE}/chat/home`)).text()).toContain(`data-arena-look="${want}"`);
+    const glass = want !== "solid";
+    await p.goto(`${BASE}/chat/home`);
+    await p.locator(".chatrow").first().waitFor();
+    const home = await surface(p);
+    expect(home).toMatchObject({ look: want, sky: glass, rowBlur: 0 });
+    expect([home.list! < 1, home.nav! < 1]).toEqual([glass, glass]);
+    await p.goto(`${BASE}/chat/c/${encodeURIComponent(room)}`);
+    await p.locator(".msg .bubble").first().waitFor();
+    const r = await surface(p);
+    expect(r).toMatchObject({ look: want, bubble: 1 });
+    if (glass) expect([r.msgs, r.composer! < 1, r.rowBlur]).toEqual([1, true, 0]);
+    await p.context().close();
+  }
+});
+
+test("เครื่องขอเพิ่มความต่างสี = ทึบเอง · หน้าล็อกอินไม่มีกระจก", async ({ browser }) => {
+  const p = await open(browser);
+  await p.emulateMedia({ contrast: "more" });
+  await p.goto(`${BASE}/chat/home`);
+  await p.locator(".chatrow").first().waitFor();
+  expect(await surface(p)).toMatchObject({ look: "solid", sky: false, list: 1, nav: 1 });
+  await p.context().clearCookies();
+  await p.emulateMedia({ contrast: "no-preference" });
+  await p.goto(`${BASE}/chat/login`);
+  expect(await p.locator(".app, .room-shell").count()).toBe(0);
+  expect(await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe("rgb(244, 246, 250)");
+  await p.context().close();
+});
+
+test("การ์ดหน้าตาแอป 6 ภาษา 320–1280: ไม่ล้น ปุ่ม ≥ 44px · เปลี่ยนพื้นผิวทันที · เมนูลอยไม่บังปุ่มแชทใหม่และแถวสุดท้าย", async ({ browser }) => {
+  for (const width of [320, 390, 1280]) {
+    const p = await open(browser, {}, "light", width);
+    for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
+      await p.context().addCookies([{ name: "lang", value: lang, url: BASE }]);
+      await p.goto(`${BASE}/chat/settings`);
+      const opts = p.locator(".look-opt");
+      await expect(opts).toHaveCount(6);
+      await expect(opts.last()).toBeVisible(); // หน้าสตรีม: รอให้เนื้อหาจริงขึ้นก่อนวัด
+      const bad = await opts.evaluateAll((els) => els.filter((e) => { const o = e.getBoundingClientRect(), t = e.querySelector(".look-t")!.getBoundingClientRect(); return o.height < 44 || o.width < 44 || t.left < o.left || t.right > o.right || t.bottom > o.bottom; }).map((e) => `${e.textContent} ${JSON.stringify([e.getBoundingClientRect(), e.querySelector(".look-t")!.getBoundingClientRect()].map((r) => [r.left, r.top, r.right, r.bottom].map(Math.round)))}`));
+      expect(bad, `${lang} ${width}`).toEqual([]);
+      expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${lang} ${width} ล้น`).toBeLessThanOrEqual(0);
+    }
+    await pick(p, "solid");
+    await expect.poll(async () => (await surface(p)).look).toBe("solid");
+    await pick(p, "glass-a");
+    await expect.poll(async () => (await surface(p)).look).toBe("glass-a");
+    await p.goto(`${BASE}/chat/home`);
+    await p.locator(".chatrow").first().waitFor();
+    const box = async (s: string) => (await p.locator(s).last().boundingBox())!;
+    const [nav, fab] = [await box(".tabbar"), await box(".fab")];
+    if (width < 1024) {
+      expect(fab.y + fab.height).toBeLessThanOrEqual(nav.y);
+      await p.evaluate(() => scrollTo(0, 1e6));
+      expect((await box(".chatrow")).y + (await box(".chatrow")).height).toBeLessThanOrEqual((await box(".tabbar")).y);
+    }
+    await p.context().close();
+  }
 });

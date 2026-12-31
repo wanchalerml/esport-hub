@@ -5,7 +5,7 @@ import { L } from "@/components/L";
 import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { myProfileSettings } from "@/server/services/profile-settings";
-import { asTheme, THEME_COOKIE } from "@/lib/look";
+import { asLook, asTheme, LOOK_COOKIE, THEME_COOKIE } from "@/lib/look";
 import { LookCard } from "./LookCard";
 import { ProfileForm } from "./ProfileForm";
 import { SettingsNav } from "./SettingsNav";
@@ -24,7 +24,7 @@ export default async function SettingsPage() {
         <SettingsNav u={u} active="profile" rail />
         <div className="settings-body">
           <ProfileForm u={u} initial={s} displayNameLabel={t.displayName} />
-          <LookCard u={u} theme={asTheme(jar.get(THEME_COOKIE)?.value)} />
+          <LookCard u={u} theme={asTheme(jar.get(THEME_COOKIE)?.value)} look={asLook(jar.get(LOOK_COOKIE)?.value)} />
           <h2 className="section-title settings-more">{u.navSettings}</h2>
           <div className="settings-more">
             <SettingsNav u={u} />

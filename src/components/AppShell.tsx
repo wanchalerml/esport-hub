@@ -22,12 +22,15 @@ export async function AppShell({
   split,
   titleNode,
   actions,
+  solid,
 }: {
   title: string;
   /** หัวแบบกดได้ (เช่น แตะชื่อผู้ช่วยเพื่อเปลี่ยนชื่อ) — แทน title ในหัว แต่ title ยังใช้เป็นชื่อหน้า */
   titleNode?: React.ReactNode;
   /** ปุ่มเพิ่มที่หัว (เช่น วิดีโอคอลกับผู้ช่วย) */
   actions?: React.ReactNode;
+  /** #glass-ui: หน้าที่ต้องทึบเสมอ (แอดมิน · ยินยอม) */
+  solid?: boolean;
   back?: string;
   tab: Tab;
   isAdmin?: boolean;
@@ -40,7 +43,7 @@ export async function AppShell({
   // #reviewer-banner: แถบบางบอกว่าเป็นบัญชีผู้ตรวจ Google Play (ธงจาก cookie ตอนล็อกอินผู้ตรวจ · แสดงผลอย่างเดียว ไม่ใช่สิทธิ์)
   const reviewer = (await cookies()).get(REVIEWER_FLAG_COOKIE)?.value === "1";
   return (
-    <div className="app">
+    <div className={solid ? "app solid" : "app"}>
       <header className={back ? "app-top has-back" : "app-top"}>
         {/* data-arena-logo: โหมด Super Apps → nav.js ของ shell ผูกให้กลับหน้าหลัก app.aaiixz.com (#arena-nav-chat) · เว็บปกติ = /home เหมือนเดิม */}
         {back ? (

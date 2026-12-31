@@ -1584,14 +1584,63 @@ button.quote { cursor: pointer; }
 .look-row { border: 0; margin: 0; padding: 0; min-width: 0; }
 .look-row + .look-row { margin-top: 12px; }
 .look-row legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--ink2); }
-.look-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(96px, 100%), 1fr)); gap: 8px; }
-.look-opt { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: 8px 6px; border: 2px solid var(--line); border-radius: 16px; background: var(--card); cursor: pointer; text-align: center; }
+.look-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.look-opt { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: 8px 4px; border: 2px solid var(--line); border-radius: 16px; background: var(--card); cursor: pointer; text-align: center; }
 .look-opt input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
 .look-opt:has(input:checked) { border-color: var(--accent); background: var(--soft); color: var(--fg); }
 .look-opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .look-opt:has(input:checked)::after { content: "✓"; position: absolute; top: 4px; right: 8px; font-size: 14px; font-weight: 700; color: var(--accent); }
 html[data-arena-theme="dark"] .look-opt:has(input:checked)::after { color: var(--fg); }
-.look-t { font-size: 14px; line-height: 1.4; }
+.look-t { max-width: 100%; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .look-sw { width: 44px; height: 30px; border-radius: 9px; border: 1px solid var(--line); background: var(--arena-l-bg, #F4F6FA); }
 .look-dark { background: var(--arena-navy, #0A1020); }
 .look-auto { background: linear-gradient(115deg, var(--arena-l-bg, #F4F6FA) 50%, var(--arena-navy, #0A1020) 50%); }
+.look-glass-b { background: linear-gradient(140deg, #7FB2FF, #8BE8F6 40%, #FFC4A8 70%, #C9B4FF); }
+.look-glass-a { background: linear-gradient(140deg, #C4DAFF, #CFF5FA 40%, #FFE3D6 70%, #E5DBFF); }
+.look-solid { background: var(--card-2); }
+
+/* ═══ #glass-ui (issue #252): หน้าตาโปร่งแสงชุดเดียวกับแอป · html[data-arena-look] = glass-b (ค่าเริ่มต้น) | glass-a | solid (src/lib/look.ts) ═══
+   - ค่าสี/ความโปร่ง/ขนาดแถบ = docs/look-contract.md + app.css + nav.js ของ arena-superapp ห้ามออกแบบใหม่ · เปลี่ยนต้องเปลี่ยนสองฝั่ง
+   - พื้นไล่สีวาดครั้งเดียว ติดจอ (::before) · การ์ด/แถวรายการ = ขาวโปร่งเฉย ๆ ไม่มี backdrop-filter ต่อแถว · เบลอเฉพาะแถบที่เนื้อหาเลื่อนผ่านใต้ (หัว · แท็บบน · เมนูล่าง)
+   - ห้องแชท: พื้นห้องและฟองทึบ (อ่านง่าย) · หัวห้องกับแถบพิมพ์โปร่งเห็นไล่สีด้านหลัง
+   - ทึบเสมอ: จอโทร · กล่องยินยอม (.solid) · กฎหมาย · ล็อกอิน · แอดมิน (AppShell solid) — หน้าที่ไม่มี .app/.room-shell ไม่ได้รับชุดนี้
+   - ตัวอักษรบนพื้นไล่สี/แถบเข้มขึ้น 1 ขั้น (--muted --accent) → ≥ 4.5:1 ที่จุดแย่สุด (test/glass-ui.test.ts) */
+html[data-arena-look^="glass"] { background: var(--bg); }
+html[data-arena-look^="glass"] body { background: transparent; }
+html[data-arena-look^="glass"] :is(.app:not(.solid), .room-shell) {
+  --bar: rgba(255, 255, 255, .84); --bar-line: rgba(255, 255, 255, .9); --pane: rgba(255, 255, 255, .66); --pane-line: rgba(255, 255, 255, .92); --tab: var(--arena-l-muted, #475569); --tab-on: var(--arena-blue, #1E4DD4);
+  --blur: blur(18px) saturate(170%); --lift: 0 8px 26px rgba(10, 16, 32, .18);
+  --muted: var(--ink2); --accent: color-mix(in srgb, var(--arena-blue, #1E4DD4) 66%, var(--navy));
+  --sky: radial-gradient(46vmax 40vmax at 4% 6%, var(--g1), transparent 68%), radial-gradient(40vmax 36vmax at 104% 26%, var(--g2), transparent 68%), radial-gradient(46vmax 40vmax at -6% 66%, var(--g3), transparent 66%), radial-gradient(44vmax 40vmax at 104% 92%, var(--g4), transparent 68%);
+}
+html[data-arena-look="glass-b"] { --g1: #7FB2FF; --g2: #8BE8F6; --g3: #FFC4A8; --g4: #C9B4FF; }
+html[data-arena-look="glass-a"] { --g1: #C4DAFF; --g2: #CFF5FA; --g3: #FFE3D6; --g4: #E5DBFF; }
+html[data-arena-theme="dark"][data-arena-look="glass-b"] { --g1: rgba(30, 77, 212, .5); --g2: rgba(17, 155, 204, .3); --g3: rgba(124, 58, 237, .3); --g4: rgba(30, 77, 212, .4); }
+html[data-arena-theme="dark"][data-arena-look="glass-a"] { --g1: rgba(30, 77, 212, .3); --g2: rgba(17, 155, 204, .18); --g3: rgba(124, 58, 237, .18); --g4: rgba(30, 77, 212, .24); }
+html[data-arena-theme="dark"][data-arena-look^="glass"] :is(.app:not(.solid), .room-shell) {
+  --bar: rgba(10, 16, 32, .84); --bar-line: rgba(255, 255, 255, .14); --pane: rgba(22, 34, 58, .66); --pane-line: rgba(255, 255, 255, .16); --tab: var(--arena-on-navy-muted, #B9C2D3); --tab-on: var(--arena-cyan, #22D3EE); --accent: var(--arena-cyan, #22D3EE);
+}
+/* ถอยเป็นทึบ (เบลอไม่ได้ · ขอลดความโปร่งใส/เพิ่มความต่างสี): สคริปต์ใน look.ts ตั้ง data-arena-look="solid" ก่อนวาด เหมือน nav.js */
+html[data-arena-look^="glass"] :is(.app:not(.solid), .room-shell)::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--sky); }
+/* แถบ: สี+เบลออยู่ที่ ::before ของแถบ (backdrop-filter บนตัวแถบเองทำให้ลูกที่ position: fixed ผิดที่) */
+html[data-arena-look^="glass"] .app:not(.solid) > .app-top, html[data-arena-look^="glass"] .app:not(.solid) > .wa-toptabs { background: transparent; border-bottom-color: transparent; }
+html[data-arena-look^="glass"] .app:not(.solid) > :is(.app-top, .wa-toptabs)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bar); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: inset 0 -1px 0 var(--bar-line); }
+html[data-arena-look^="glass"] .app:not(.solid) > .app-top:has(+ .wa-toptabs)::before { box-shadow: none; }
+html[data-arena-look^="glass"] :is(.app:not(.solid), .room-shell) .ibtn-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-arena-look^="glass"] :is(.app:not(.solid), .room-shell) > .tabbar { background: var(--bar); border-color: var(--bar-line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+html[data-arena-look^="glass"] :is(.app:not(.solid), .room-shell) > .tabbar .tab { color: var(--tab); }
+html[data-arena-look^="glass"] :is(.app:not(.solid), .room-shell) > .tabbar .tab.on { color: var(--tab-on); }
+/* การ์ดและรายการ */
+html[data-arena-look^="glass"] :is(.app:not(.solid), .room-list) :is(.card:not(.solid), .chatlist, .settings-nav, .act-list, .tl-card, .tl-seg, .star-list li, .search) { background: var(--pane); border-color: var(--pane-line); }
+html[data-arena-look^="glass"] :is(.app:not(.solid), .room-list) .chatlist { box-shadow: 0 0 0 1px var(--pane-line); }
+html[data-arena-look^="glass"] .room-shell > .room-list { background: transparent; }
+html[data-arena-look^="glass"] :is(.app:not(.solid), .room-shell) :is(.search, .composer textarea)::placeholder { color: var(--muted); opacity: 1; }
+/* ห้องแชท: หัว + แถบพิมพ์โปร่ง (ไม่มีเนื้อหาเลื่อนใต้ → ไม่ต้องเบลอ) · กลางห้องทึบ */
+html[data-arena-look^="glass"] .room-shell .chat > .app-top, html[data-arena-look^="glass"] .room-shell .composer, html[data-arena-look^="glass"] .app:not(.solid) .composer { background: var(--bar); border-color: var(--bar-line); }
+html[data-arena-look^="glass"] :is(.room-shell, .app) .msgs { background: var(--bg); }
+/* เมนู 4 ปุ่มลอย (มือถือ/แท็บเล็ต) เหมือนแถบล่างของแอป */
+@media (max-width: 1023px) {
+  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) > .tabbar { left: max(10px, calc(50% - 280px)); right: max(10px, calc(50% - 280px)); bottom: calc(6px + env(safe-area-inset-bottom)); min-height: 60px; padding: 0 4px; border: 1px solid var(--bar-line); border-radius: 26px; box-shadow: var(--lift); }
+  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) > .app-main { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  html[data-arena-look^="glass"]:not(.wa-mode) .app:not(.solid) .fab { bottom: calc(80px + env(safe-area-inset-bottom)); }
+}

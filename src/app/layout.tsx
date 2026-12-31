@@ -15,7 +15,7 @@ import { navConfig } from "@/lib/shell-nav";
 import { getDict, getLocale } from "@/i18n/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { cookies, headers } from "next/headers";
-import { asTheme, htmlLook, LOOK_SCRIPT, THEME_COLOR, THEME_COOKIE } from "@/lib/look";
+import { asLook, asTheme, htmlLook, LOOK_COOKIE, LOOK_SCRIPT, THEME_COOKIE } from "@/lib/look";
 import { isArenaApp } from "@/lib/arena-app";
 import { APP_NAME } from "@/lib/logo";
 import "./globals.css";
@@ -50,13 +50,8 @@ const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** #theme-toggle: แถบสถานะตามสีที่ผู้ใช้เลือก (ตามเครื่อง = LOOK_SCRIPT ปรับบนเครื่อง) */
-export async function generateViewport(): Promise<Viewport> {
-  const theme = asTheme((await cookies()).get(THEME_COOKIE)?.value);
-  return { ...viewport, themeColor: THEME_COLOR[theme === "dark" ? "dark" : "light"] };
-}
-
-const viewport: Viewport = {
+export const viewport: Viewport = {
+  // theme-color ไม่อยู่ที่นี่: LOOK_SCRIPT สร้างตามสีที่ผู้ใช้เลือก (React จับคู่ meta ด้วยค่า — แก้ค่าทีหลังจะได้ meta ซ้ำ)
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -73,9 +68,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const inApp = isArenaApp((await headers()).get("user-agent"));
   const jar = await cookies();
   return (
-    <html lang={locale} suppressHydrationWarning {...htmlLook(asTheme(jar.get(THEME_COOKIE)?.value))} data-arena-app={inApp ? "1" : undefined}>
+    <html lang={locale} suppressHydrationWarning {...htmlLook(asTheme(jar.get(THEME_COOKIE)?.value), asLook(jar.get(LOOK_COOKIE)?.value))} data-arena-app={inApp ? "1" : undefined}>
       <head>
-        {/* #theme-toggle: สีที่ผู้ใช้เลือก ก่อนวาดหน้า */}
+        {/* #theme-toggle · #glass-ui: สีและพื้นผิวที่ผู้ใช้เลือก ก่อนวาดหน้า */}
         <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
         {/* #tokens-css: สีกลางของ Arena (--arena-*) จาก shell · globals.css ใช้ var(--arena-x, ค่าเดิม) → ไฟล์โหลดไม่ขึ้น = หน้าตาเท่าเดิม */}
         <link rel="stylesheet" href={navConfig(env as unknown as Record<string, string>).tokensCss} />

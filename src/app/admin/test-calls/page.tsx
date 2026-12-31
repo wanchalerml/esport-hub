@@ -15,7 +15,7 @@ export default async function AdminTestCallsPage() {
   const rows = await testCallSummary(ctx);
   const sec = (ms: number | null) => (ms === null ? "—" : `${(ms / 1000).toFixed(1)} s`);
   return (
-    <AppShell title={t.title} back="/admin" tab="settings" isAdmin wide>
+    <AppShell solid title={t.title} back="/admin" tab="settings" isAdmin wide>
       <section className="card stack" data-testid="admin-test-calls">
         <p className="help" style={{ margin: 0 }}>{t.help}</p>
         {rows.length === 0 ? (

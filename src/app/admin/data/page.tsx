@@ -44,7 +44,7 @@ export default async function AdminDataPage() {
     </div>
   );
   return (
-    <AppShell title={t.title} back="/admin" tab="settings" isAdmin wide>
+    <AppShell solid title={t.title} back="/admin" tab="settings" isAdmin wide>
       <section className="card stack" data-testid="admin-data">
         <p className="help" style={{ margin: 0 }}>{t.help}</p>
         <h3 style={{ margin: 0 }}>{t.onlyUser} ({withUser.length} {t.count})</h3>

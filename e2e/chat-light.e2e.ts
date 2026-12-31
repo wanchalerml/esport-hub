@@ -27,7 +27,7 @@ const watchBg = () => {
 };
 const open = async (b: Browser, auth: boolean, dark = false) => {
   const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", colorScheme: dark ? "light" : "dark", viewport: { width: 390, height: 844 }, ...(auth ? { storageState: `${STATE}/nok.json` } : {}) });
-  await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
+  await ctx.addCookies([{ name: "lang", value: "th", url: BASE }, { name: "arena_look", value: "solid", url: BASE }]); // สีล้วน · กระจกตรวจใน look.e2e + theme-rrevx
   await ctx.addInitScript(watchBg);
   if (dark) await darkTheme(ctx);
   return ctx.newPage();

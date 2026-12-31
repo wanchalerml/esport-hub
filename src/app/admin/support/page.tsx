@@ -13,7 +13,7 @@ export default async function AdminSupportPage() {
   const { ctx, me } = await requirePage("/admin/support");
   if (!me.is_app_admin) notFound();
   return (
-    <AppShell title={u.sup.adminUi.title} back="/admin" tab="settings" isAdmin wide>
+    <AppShell solid title={u.sup.adminUi.title} back="/admin" tab="settings" isAdmin wide>
       <AdminSupport u={u} initial={JSON.parse(JSON.stringify(await adminSupportOverview(ctx)))} />
     </AppShell>
   );

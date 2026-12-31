@@ -15,7 +15,7 @@ export default async function AdminReviewerPage() {
   if (!(await isSuperAdmin(ctx))) notFound();
   const status = await reviewerAdminStatus(ctx);
   return (
-    <AppShell title={u.adminReviewer.title} back="/admin" tab="settings" isAdmin>
+    <AppShell solid title={u.adminReviewer.title} back="/admin" tab="settings" isAdmin>
       <ReviewerAdmin u={u} initial={status} />
     </AppShell>
   );

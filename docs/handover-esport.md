@@ -1,5 +1,10 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #glass-ui (issue #252 · 1 ม.ค. 2570) — ลองดู ยังไม่ครบทุกเกณฑ์
+- `html[data-arena-look]` = glass-b (ค่าเริ่มต้น) | glass-a | solid · cookie `arena_look` · ค่าสี/ความโปร่ง/แถบลอย = `docs/look-contract.md` ใน arena-superapp (ห้ามแก้ฝั่งเดียว) · CSS ท้าย `globals.css` · `src/lib/look.ts` ตั้งค่าก่อนวาด + `window.arenaLook.get/set` แบบเดียวกับ nav.js
+- เบลอเฉพาะหัวหน้าและเมนู 4 ปุ่ม · การ์ดโปร่งไม่เบลอ · ห้องแชท: พื้นกับฟองทึบ หัวกับแถบพิมพ์โปร่ง · ทึบเสมอ: จอโทร กฎหมาย ล็อกอิน แอดมิน (`<AppShell solid>`) กล่องยินยอมเก็บเสียง (`.solid`)
+- เทสต์: `test/glass-ui.test.ts` (contrast จุดแย่สุด + ค่าตรงสัญญา) · `e2e/look.e2e.ts` · `e2e/theme-rrevx.e2e.ts` (3 พื้นผิว × สว่าง/มืด)
+
 ## #theme-toggle สีของแอป สว่าง/มืด/ตามเครื่อง (issue #260 · 1 ม.ค. 2570)
 - ที่เดียว: `src/lib/look.ts` · cookie `arena_theme` = light|dark|auto (host-only · Path=/ · 1 ปี) ใช้ร่วมกับแอปบน app.aaiixz.com · ไม่มี/ค่าแปลก = สว่าง
 - เซิร์ฟเวอร์ใส่ `data-arena-theme="dark"` มาในหน้าแรก + `LOOK_SCRIPT` ใน `<head>` อ่าน cookie ซ้ำก่อนวาด (หน้าที่ service worker เก็บไว้ · ตามเครื่อง) · CSP เดิม

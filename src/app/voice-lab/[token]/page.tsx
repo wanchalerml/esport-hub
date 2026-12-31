@@ -19,7 +19,7 @@ export default async function VoiceLabPage({ params }: { params: Promise<{ token
     if (!(e instanceof AppError) || e.status !== 404) throw e;
   }
   return (
-    <AppShell title={u.labTitle} back="/home" tab={null}>
+    <AppShell solid title={u.labTitle} back="/home" tab={null}>
       {status ? <LabClient u={u} locale={locale} token={token} initial={status} /> : <p className="help" data-testid="lab-invalid">{u.labInvalid}</p>}
     </AppShell>
   );

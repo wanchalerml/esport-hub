@@ -49,7 +49,7 @@ describe("#chat-light (issue #259)", () => {
     expect(Object.entries(every).filter(([, s]) => /\(\s*prefers-color-scheme|color-scheme:\s*light dark|light-dark\(/.test(s)).map(([f]) => f)).toEqual(["../src/lib/look.ts"]);
   });
   it("ชุดมืดอยู่หลัง data-arena-theme=dark ทั้งหมด · ตั้งค่านี้จาก look.ts ที่เดียว", () => {
-    const rules = [...css.matchAll(/^html\[data-arena-theme="dark"\]([^{]*)\{/gm)].map((m) => m[1].trim());
+    const rules = [...css.matchAll(/^html\[data-arena-theme="dark"\]([^{]*)\{/gm)].map((m) => m[1].trim()).filter((r) => !r.startsWith("[data-arena-look")); // #glass-ui มีเทสต์ของตัวเอง
     expect(rules).toEqual(["", ".banner", "", ".maint-banner", ".gsi-btn", ".gsi-btn:hover", "", ".stt-rate", "", ".look-opt:has(input:checked)::after"]);
     expect(lightCss).toContain("color-scheme: only light;");
     expect(darkCss).toContain("color-scheme: dark;");

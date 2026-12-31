@@ -25,7 +25,7 @@ export default async function LumivaraLinkPage({ searchParams }: { searchParams:
     errCode = e instanceof AppError ? e.code : "link_invalid";
   }
   return (
-    <AppShell title={u.guildTitle} tab={null} isAdmin={me.is_app_admin}>
+    <AppShell solid title={u.guildTitle} tab={null} isAdmin={me.is_app_admin}>
       <section className="card stack" style={{ textAlign: "center" }}>
         {!st ? (
           <p className="err">{errCode === "link_not_configured" ? u.guildNotConfigured : u.guildLinkBad}</p>
