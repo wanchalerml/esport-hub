@@ -9,6 +9,7 @@
  */
 import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { oldServer } from "./local-d1";
 
 const STATE = ".e2e/state";
 const BASE = "https://localhost:8790";
@@ -404,11 +405,9 @@ test("เปิดรูปจากข้อความเก่าที่�
   test.setTimeout(150_000);
   const o = await open(browser, "pso");
   // ห้องของข้อนี้เอง (ข้อความคั่นเยอะ ไม่ให้ดันรูปของข้ออื่นพ้นหน้าแรก)
-  const srv = JSON.parse((await call(o.page, "POST", "/chat/api/servers", { name: "Swipe jump", country_zone: "la", is_discoverable: true })).body) as { id: string };
-  const chans = JSON.parse((await call(o.page, "GET", `/chat/api/servers/${srv.id}/channels`)).body) as { id: string }[];
-  const room = `channel:${chans[0].id}`;
   const v0 = await open(browser, "psv");
-  expect((await call(v0.page, "POST", `/chat/api/servers/${srv.id}/join`, {})).status).toBeLessThan(300);
+  const uid = async (x: typeof o) => (JSON.parse((await call(x.page, "GET", "/chat/api/me")).body) as { id: string }).id;
+  const room = oldServer("Swipe jump", "la", await uid(o), [await uid(v0)]).channel;
   const [m1, m2, m3] = [await sendPhotos(o.page, room, 1), await sendPhotos(o.page, room, 2), await sendPhotos(o.page, room, 1)];
   await o.page.goto(`/chat/c/${encodeURIComponent(room)}`);
   await o.page.locator(`.msg[data-mid="${m2.id}"]`).locator(".stamp").click({ button: "right" });

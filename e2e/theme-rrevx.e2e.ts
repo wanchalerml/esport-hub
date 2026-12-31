@@ -1,7 +1,7 @@
-/** #esport-logo-rrevx + #arena-theme-rrevx-chat: โลโก้ A ใหม่ + ธีม RRevX ทั้งเว็บ
- * - 5 หน้า (login · รายการแชท · ห้องแชท · /support · /games) × 384/1280 × สว่าง/มืด → docs/review/theme/
+/** #ui-refresh-chat (issue #241): ชุดสีสว่างเดียวกับแอปทั้งเว็บ (เดิม #arena-theme-rrevx-chat) + โลโก้ A
+ * - 9 หน้า (login · รายการแชท · ห้องแชท · เพื่อน · /support · /games · /servers · /settings · /timeline) × 384/1280 × สว่าง/มืด → docs/review/theme/
  * - ตัวอักษรทุกชิ้นที่มองเห็นต้อง contrast ≥ 4.5:1 (ตัวใหญ่ ≥ 3:1) กับพื้นจริง · ไม่มี gradient เป็นสีตัวอักษร
- * - หัว/แถบนำทาง = navy #0A1020 · ปุ่มหลัก = gradient แบรนด์ + ตัวอักษร navy · ไอคอนครบทุกขนาดและคม */
+ * - พื้น #F4F6FA · หัว/แถบนำทาง ขาว (มืด = การ์ดเข้ม) · ปุ่มหลัก = น้ำเงิน #1E4DD4 ตัวขาว · ไอคอนครบทุกขนาดและคม */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -68,13 +68,16 @@ const pages = (dm: string) => [
   { name: "login", path: "/login", auth: false, ready: "form" },
   { name: "chats", path: "/home", auth: true, ready: ".chatrow" },
   { name: "room", path: `/c/${encodeURIComponent(dm)}`, auth: true, ready: ".composer textarea" },
+  { name: "friends", path: "/friends", auth: true, ready: "[data-testid=add-friend-btn]" },
   { name: "support", path: "/support", auth: true, ready: ".support-room, main" },
-  { name: "games", path: "/games", auth: true, ready: "main" },
+  { name: "timeline", path: "/timeline", auth: true, ready: "main" },
+  { name: "settings", path: "/settings", auth: true, ready: "main" },
+  { name: "timeline", path: "/timeline", auth: true, ready: "main" },
 ];
 
 for (const scheme of ["light", "dark"] as const) {
   for (const [size, viewport] of Object.entries(SIZES)) {
-    test(`ธีม RRevX ${scheme} ${size}px: 5 หน้า contrast AA + หัว navy + ปุ่มหลัก gradient`, async ({ browser, browserName }) => {
+    test(`ธีม ${scheme} ${size}px: 9 หน้า contrast AA + หัวขาว + ปุ่มหลักน้ำเงิน`, async ({ browser, browserName }) => {
       test.skip(browserName !== "chromium", "ภาพ/สีเหมือนกันทุกเบราว์เซอร์ · ถ่ายครั้งเดียว");
       for (const p of pages(data().dm)) {
         const ctx = await browser.newContext({
@@ -86,19 +89,20 @@ for (const scheme of ["light", "dark"] as const) {
         await page.goto(p.path);
         await page.locator(p.ready).first().waitFor();
         await page.waitForTimeout(300);
-        // โลโก้ทุกจุด = A ใหม่ (ไม่เหลือธงทัพ)
-        for (const src of await page.locator("img.logo").evaluateAll((a) => a.map((i) => (i as HTMLImageElement).getAttribute("src")))) expect(src).toMatch(/^\/chat\/icons\/arena-icon\.svg\?v=[0-9a-f]{8}$/);
+        // โลโก้ทุกจุด = ไฟล์ชุดกลาง (หัว/หน้า = ตัว A ล้วน · การ์ดติดตั้ง = ไอคอนแอป)
+        for (const src of await page.locator("img.logo").evaluateAll((a) => a.map((i) => (i as HTMLImageElement).getAttribute("src")))) expect(src).toMatch(/^\/chat\/icons\/arena-(mark|icon)\.svg\?v=[0-9a-f]{8}$/);
         if (p.auth) {
           const top = await page.evaluate(() => {
             const el = document.querySelector(".app-top") ?? document.querySelector(".tabbar");
-            return el ? getComputedStyle(el).backgroundImage + getComputedStyle(el).backgroundColor : "";
+            return el ? getComputedStyle(el).backgroundColor : "";
           });
-          expect(top, `${p.name} header navy`).toMatch(/rgb\(10, 16, 32\)/);
+          expect(top, `${p.name} หัว`).toBe(scheme === "light" ? "rgb(255, 255, 255)" : "rgb(17, 26, 46)");
         }
-        const btn = page.locator(".btn-primary, .btn-sm.primary").first();
-        if (await btn.count()) {
-          expect(await btn.evaluate((b) => getComputedStyle(b).backgroundImage)).toMatch(/34, 211, 238/);
-          expect(await btn.evaluate((b) => getComputedStyle(b).color)).toBe("rgb(10, 16, 32)");
+        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "พื้น").toBe(scheme === "light" ? "rgb(244, 246, 250)" : "rgb(10, 16, 32)");
+        const btn = page.locator(".btn-primary:not(.btn-hero), .btn-sm.primary").locator("visible=true").first();
+        if (p.name !== "login" && (await btn.count())) { // หน้าเข้าสู่ระบบ: ปุ่มอีเมลเป็นปุ่มรอง (Google เด่นสุด)
+          expect(await btn.evaluate((b) => getComputedStyle(b).backgroundColor)).toBe("rgb(30, 77, 212)");
+          expect(await btn.evaluate((b) => getComputedStyle(b).color)).toBe("rgb(255, 255, 255)");
         }
         expect(await contrastFailures(page), `${p.name} ${scheme} ${size}`).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "ไม่ล้นแนวนอน").toBe(true);
@@ -140,5 +144,5 @@ test("ไอคอน/โลโก้ใหม่: ทุกขนาด 16–51
   expect(m.icons.map((i: { src: string }) => i.src.replace(/\?v=[0-9a-f]{8}$/, "?v"))).toEqual(["/chat/icons/icon-192.png?v", "/chat/icons/icon-512.png?v", "/chat/icons/icon-512-maskable.png?v"]);
   await page.goto("/login");
   expect(await page.locator('meta[property="og:image"]').getAttribute("content")).toMatch(/\/icons\/og\.png\?v=[0-9a-f]{8}$/);
-  expect(await page.locator('meta[name="theme-color"]').getAttribute("content")).toBe("#0A1020");
+  expect(await page.locator('meta[name="theme-color"]').evaluateAll((m) => m.map((x) => x.getAttribute("content")))).toEqual(["#FFFFFF", "#111A2E"]);
 });

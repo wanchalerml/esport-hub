@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 const STATE = ".e2e/state";
 const ORIGIN = "https://localhost:8790";
 const dm = () => (JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string }).dm;
-const pages = () => ["/home", "/games", "/friends", "/friends/add", "/servers", "/settings", "/settings/games", `/c/${encodeURIComponent(dm())}`];
+const pages = () => ["/home", "/timeline", "/friends", "/friends/add", "/settings", `/c/${encodeURIComponent(dm())}`];
 
 test("ไม่มี cookie: ทุกหน้าในรายการ = 307 → /chat/login?next=<เส้นทาง+query> · header ความปลอดภัยครบ · ?app=superapp ติดไป", async ({ playwright }) => {
   const r = await playwright.request.newContext({ baseURL: ORIGIN, ignoreHTTPSErrors: true });
@@ -29,10 +29,10 @@ test("ไม่มี cookie: ทุกหน้าในรายการ = 30
   expect(s.status()).toBe(307);
   expect(new URL(s.headers().location, ORIGIN).searchParams.get("app")).toBe("superapp");
   // HEAD ก็ 307 · ไม่ตาม redirect แล้วหน้า login ตอบ 200 และ next ไปถึงฟอร์ม
-  expect((await r.head("/chat/games", { maxRedirects: 0 })).status()).toBe(307);
-  const login = await r.get("/chat/games");
+  expect((await r.head("/chat/timeline", { maxRedirects: 0 })).status()).toBe(307);
+  const login = await r.get("/chat/timeline");
   expect(login.status()).toBe(200);
-  expect(login.url()).toContain("/chat/login?next=%2Fgames");
+  expect(login.url()).toContain("/chat/login?next=%2Ftimeline");
   await r.dispose();
 });
 

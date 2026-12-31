@@ -302,7 +302,8 @@ describe("anon (ไม่ได้ล็อกอิน)", () => {
       headers: { Origin: "https://example.com" },
       body: JSON.stringify({ name: "x1", country_zone: "th" }),
     });
-    expect(res.status).toBe(401);
+    expect(res.status).toBe(410); // #chat-simple: ปิดทุกคน
+    await expect(S.createServer(ctxOf(null), { name: "x1", country_zone: "th" })).rejects.toEqual(code("not_authenticated"));
   });
   it("[56] anon อ่านโซนประเทศได้", async () => {
     expect((await listZones(ctxOf(null))).length).toBeGreaterThan(0);

@@ -13,7 +13,6 @@ export const GUIDE_ICON_LABEL: Record<string, StrKey> = {
   ellipsis: "moreActions",
   phone: "callAudio",
   video: "callVideo",
-  "volume-2": "voiceRoom",
   mic: "aiMic",
   paperclip: "aiAttach",
   "ai-video": "aiVideo",

@@ -1,5 +1,5 @@
 import { Header } from "@/components/Header";
-import { Logo } from "@/components/Logo";
+import { Pic3d } from "@/components/Pic3d";
 import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { isBeta } from "@/server/services/safety-admin";
@@ -18,9 +18,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="wrap">
       <Header />
       <WipeLocal />
-      <section className="card stack">
-        <Logo size={72} className="hero-logo" />
-        <h1 style={{ margin: 0, fontSize: 22 }}>{t.login}</h1>
+      <section className="card stack login">
+        <Pic3d name="chat" width={132} eager />
+        <h1 style={{ margin: "4px 0 0", fontSize: 24, textAlign: "center" }}>{t.login}</h1>
         {sp.error && <p className="err">{(t.errors as Record<string, string>)[sp.error] ?? `${t.errors.generic} (${sp.error})`}</p>}
         <LoginForm
           next={next}

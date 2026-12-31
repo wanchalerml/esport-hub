@@ -33,7 +33,7 @@ const metadata: Metadata = {
   title: APP_NAME,
   applicationName: APP_NAME,
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
   icons: {
     icon: [
       { url: iconUrl("/chat/favicon.ico"), sizes: "16x16 32x32 48x48" },
@@ -50,7 +50,7 @@ const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0A1020",
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#FFFFFF" }, { media: "(prefers-color-scheme: dark)", color: "#111A2E" }],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

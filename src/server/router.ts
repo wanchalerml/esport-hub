@@ -41,13 +41,12 @@ import {
 import { blockUser, listMyBlocks, unblockUser } from "./services/blocks";
 import * as F from "./services/friends";
 import { listChats, setFollow, setPin, shellUnread } from "./services/chats";
-import { invitePreview, listContacts, usageReport } from "./services/directory";
+import { listContacts, usageReport } from "./services/directory";
 import * as Calls from "./services/calls";
 import * as Presence from "./services/presence";
 import { hubOf, kickUser } from "./hub";
 import * as Games from "./services/games";
 import * as Lfg from "./services/lfg";
-import * as Party from "./services/party";
 import * as Posts from "./services/posts";
 import { guildCreate, guildJoin, guildState } from "./services/guild";
 import { decideParentConsent, getParentRequest, getWithdrawInfo, myConsentStatus, purgeExpiredConsents, requestParentConsent, withdrawConsent } from "./services/consent";
@@ -309,13 +308,33 @@ on("PATCH", "/api/me", async (st, req) => json(await updateMyProfile(st.ctx, awa
 on("GET", "/api/users/:id", async (st, _r, p) => json(await getPublicProfile(st.ctx, p.id)));
 
 // ───────── เซิร์ฟเวอร์ ─────────
+// #chat-simple (issue #247): เลิกระบบเซิร์ฟเวอร์ · เกม · ชวนเข้าตี้ → ทางสร้าง/ค้นหา/เข้าร่วมตอบ 410 ทุกคน
+// ห้องเดิมใช้ต่อได้ (อ่าน ส่ง ออก ดูแลห้อง) · service เดิมยังอยู่เพราะห้องเดิม บัญชีผู้ตรวจ Play และกิลด์ใช้
+for (const [m, p] of [
+  ["POST", "/api/servers"],
+  ["GET", "/api/discover"],
+  ["POST", "/api/servers/:id/join"],
+  ["POST", "/api/servers/:id/invites"],
+  ["GET", "/api/invites/:code"],
+  ["POST", "/api/invites/:code/join"],
+  ["POST", "/api/games/:slug/join-group"],
+  ["PUT", "/api/me/playing"],
+  ["PUT", "/api/me/favorites"],
+  ["PUT", "/api/me/game-handles/:game"],
+  ["POST", "/api/lfg"],
+  ["POST", "/api/lfg/:id/join"],
+  ["POST", "/api/lfg/:id/group"],
+  ["POST", "/api/posts/:id/join"],
+  ["POST", "/api/posts/:id/close"],
+] as const)
+  on(m, p, async () => {
+    throw new AppError("feature_closed", 410);
+  });
+
 on("GET", "/api/servers", async (st) => json(await S.listMyServers(st.ctx)));
-on("POST", "/api/servers", async (st, req) => json({ id: await S.createServer(st.ctx, await body(req)) }, 201));
-on("GET", "/api/discover", async (st, req) => json(await S.discoverServers(st.ctx, new URL(req.url).searchParams.get("zone"))));
 on("GET", "/api/servers/:id", async (st, _r, p) => json(await S.getServer(st.ctx, p.id)));
 on("PATCH", "/api/servers/:id", async (st, req, p) => (await S.updateServer(st.ctx, p.id, await body(req)), ok()));
 on("DELETE", "/api/servers/:id", async (st, _r, p) => (await S.deleteServer(st.ctx, p.id), ok()));
-on("POST", "/api/servers/:id/join", async (st, _r, p) => json({ id: await S.joinDiscoverableServer(st.ctx, p.id) }));
 on("POST", "/api/servers/:id/leave", async (st, _r, p) => (await S.leaveServer(st.ctx, p.id), ok()));
 on("GET", "/api/servers/:id/members", async (st, _r, p) => json(await S.listMembers(st.ctx, p.id)));
 on("PATCH", "/api/servers/:id/members/:uid", async (st, req, p) =>
@@ -326,9 +345,7 @@ on("PATCH", "/api/servers/:id/me", async (st, req, p) =>
   (await S.setMyNickname(st.ctx, p.id, (await body<{ nickname: string | null }>(req)).nickname), ok()),
 );
 on("GET", "/api/servers/:id/invites", async (st, _r, p) => json(await S.listInvites(st.ctx, p.id)));
-on("POST", "/api/servers/:id/invites", async (st, req, p) => json({ code: await S.createInvite(st.ctx, p.id, await body(req)) }, 201));
 on("DELETE", "/api/invites/:code", async (st, _r, p) => (await S.revokeInvite(st.ctx, p.code), ok()));
-on("GET", "/api/invites/:code", async (st, _r, p) => json(await invitePreview(st.ctx, p.code)));
 on("GET", "/api/contacts", async (st) => json(await listContacts(st.ctx)));
 on("GET", "/api/admin/usage", async (st) => json(await usageReport(st.ctx)));
 on("GET", "/api/admin/media", async (st) => json(await Calls.mediaReport(st.ctx)));
@@ -346,10 +363,7 @@ on("GET", "/api/games/picker", async (st, req) => json(await Games.pickerCatalog
 on("GET", "/api/games/ranking", async (st, req) => json(await Games.zoneRanking(st.ctx, new URL(req.url).searchParams.get("zone") ?? "th")));
 on("GET", "/api/games/affiliates", async (st) => json(await Games.affiliateGames(st.ctx)));
 on("GET", "/api/games/:slug", async (st, req, p) => json(await Games.gamePage(st.ctx, p.slug, new URL(req.url).searchParams.get("zone") ?? "th")));
-on("POST", "/api/games/:slug/join-group", async (st, req, p) => json({ id: await Games.joinGameGroup(st.ctx, p.slug, (await body<{ zone: string }>(req)).zone) }));
 on("GET", "/api/me/games", async (st) => json(await Games.myGames(st.ctx)));
-on("PUT", "/api/me/playing", async (st, req) => (await Games.setPlaying(st.ctx, (await body<{ game_id: string | null }>(req)).game_id ?? null), ok()));
-on("PUT", "/api/me/favorites", async (st, req) => (await Games.setFavorites(st.ctx, (await body<{ game_ids: string[] }>(req)).game_ids ?? []), ok()));
 on("GET", "/api/servers/:id/events", async (st, _r, p) => json(await Games.listServerEvents(st.ctx, p.id)));
 on("POST", "/api/servers/:id/events", async (st, req, p) => json({ id: await Games.createEvent(st.ctx, p.id, await body(req)) }, 201));
 on("DELETE", "/api/events/:id", async (st, _r, p) => (await Games.deleteEvent(st.ctx, p.id), ok()));
@@ -357,9 +371,6 @@ on("GET", "/api/lfg", async (st, req) => {
   const q = new URL(req.url).searchParams;
   return json(await Lfg.listLfg(st.ctx, q.get("game") ?? "", q.get("zone") ?? "th"));
 });
-on("POST", "/api/lfg", async (st, req) => json({ id: await Lfg.createLfg(st.ctx, await body(req)) }, 201));
-on("POST", "/api/lfg/:id/join", async (st, _r, p) => json(await Lfg.joinLfg(st.ctx, p.id)));
-on("POST", "/api/lfg/:id/group", async (st, _r, p) => json(await Lfg.lfgGroup(st.ctx, p.id)));
 on("GET", "/api/lfg/:id/joiners", async (st, _r, p) => json(await Lfg.lfgJoiners(st.ctx, p.id)));
 on("POST", "/api/lfg/:id/close", async (st, _r, p) => (await Lfg.closeLfg(st.ctx, p.id), ok()));
 on("POST", "/api/lumivara/link", async (st, req) => {
@@ -402,7 +413,6 @@ on("POST", "/api/calls/voice/pull", async (st, req) => json(await Calls.voicePul
 on("POST", "/api/calls/voice/renegotiate", async (st, req) => json(await Calls.voiceRenegotiate(st.ctx, await body(req))));
 on("POST", "/api/calls/voice/unpublish", async (st, req) => json(await Calls.voiceUnpublish(st.ctx, await body(req))));
 on("POST", "/api/calls/voice/leave", async (st, req) => json(await Calls.voiceLeave(st.ctx, (await body<{ room: string }>(req)).room)));
-on("POST", "/api/invites/:code/join", async (st, _r, p) => json({ id: await S.joinServer(st.ctx, p.code) }));
 on("GET", "/api/servers/:id/roles", async (st, _r, p) => json(await S.listRoles(st.ctx, p.id)));
 on("PATCH", "/api/servers/:id/roles/:key", async (st, req, p) =>
   (await S.updateRole(st.ctx, p.id, p.key as ServerRole, await body(req)), ok()),
@@ -643,10 +653,6 @@ on("PUT", "/api/me/username", async (st, req) => json(await PS.changeUsername(st
 on("PUT", "/api/me/avatar-mode", async (st, req) => json(await PS.setAvatarMode(st.ctx, String((await body<{ mode: string }>(req)).mode ?? ""))));
 on("POST", "/api/me/avatar", async (st, req) => json(await PS.uploadAvatar(st.ctx, await req.arrayBuffer())));
 on("DELETE", "/api/me/avatar", async (st) => json(await PS.deleteAvatar(st.ctx)));
-on("PUT", "/api/me/game-handles/:game", async (st, req, p) => {
-  const b = await body<{ handle: string | null; visibility: string }>(req);
-  return json(await PS.setGameHandle(st.ctx, p.game, b.handle ?? null, String(b.visibility ?? "friends")));
-});
 on("PUT", "/api/me/privacy", async (st, req) => json(await PS.setPrivacy(st.ctx, await body<PS.PrivacyPatch>(req))));
 on("GET", "/api/profiles/:id", async (st, req, p) => json(await PS.profileView(st.ctx, p.id, { asStranger: new URL(req.url).searchParams.get("as") === "public" })));
 // รูปโปรไฟล์ = URL ลับ + cache สาธารณะ (แบบรูปแนบ /m/ → Cloudflare CSAM Scanning Tool สแกนได้)
@@ -740,8 +746,6 @@ on("GET", "/api/posts", async (st, req) => {
 });
 on("POST", "/api/posts", async (st, req) => json(await Posts.createPost(st.ctx, await body(req)), 201));
 on("DELETE", "/api/posts/:id", async (st, _r, p) => (await Posts.deletePost(st.ctx, p.id), ok()));
-on("POST", "/api/posts/:id/join", async (st, _r, p) => json(await Party.joinParty(st.ctx, p.id)));
-on("POST", "/api/posts/:id/close", async (st, _r, p) => (await Party.closeParty(st.ctx, p.id), ok()));
 on("POST", "/api/admin/posts/:id/hide", async (st, _r, p) => (await Posts.adminHidePost(st.ctx, p.id), ok()));
 
 on("POST", "/api/reports", async (st, req) => json({ id: await submitReport(st.ctx, await body(req)) }, 201));

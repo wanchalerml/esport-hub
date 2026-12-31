@@ -47,7 +47,7 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
       </p>
       {tooMany && (
         <p className="err" style={{ margin: 0 }}>
-          {u.groupTooBig} · <L href="/servers">{u.createServerInstead}</L>
+          {u.groupTooBig}
         </p>
       )}
       <section className="chatlist">

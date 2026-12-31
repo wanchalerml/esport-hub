@@ -60,7 +60,7 @@ function keepAppMode(req: Request, res: Response): Response {
  * ดูแค่ "มี cookie ไหม" — ห้ามใช้อนุญาตใคร · มี cookie (จริง/ปลอม/หมดอายุ) = ส่งต่อให้ requirePage() ตรวจจริงเหมือนเดิม
  * ข้าม: POST ฯลฯ · คำขอ RSC/prefetch ของ router (Next จัดการ redirect ใน payload เอง)
  */
-const LOGIN_GATED = /^\/(home|games|servers|friends(\/[^/]+)?|settings(\/[^/]+)?|c\/[^/]+)\/?$/;
+const LOGIN_GATED = /^\/(home|timeline(\/new)?|friends(\/[^/]+)?|settings(\/[^/]+)?|c\/[^/]+)\/?$/;
 function loginGate(req: Request, url: URL): Response | null {
   if (req.method !== "GET" && req.method !== "HEAD") return null;
   if (req.headers.has("RSC") || req.headers.has("Next-Router-Prefetch") || url.searchParams.has("_rsc")) return null;

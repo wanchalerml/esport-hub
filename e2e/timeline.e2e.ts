@@ -28,7 +28,8 @@ async function write(p: Page, text: string, who = "friends", then?: () => Promis
 test("โพสต์ → เพื่อนเห็น · เฉพาะฉันและซ่อนจากเพื่อน = เพื่อนไม่เห็น · ลบแล้วหาย", async ({ browser }, info) => {
   const br = info.project.name;
   const a = await open(browser, "tl", br, "/chat/friends");
-  await a.getByTestId("timeline-link").click();
+  await expect(a.locator(".tabbar")).toHaveCount(1); // โครงระหว่างโหลดมีแถบของตัวเอง → รอหน้าจริงแทนที่
+  await a.locator(".tabbar .tab-timeline").click();
   await expect(a.getByTestId("timeline")).toBeVisible();
   const n = Date.now();
   await write(a, `วันนี้อากาศดี ${n}`);
@@ -65,6 +66,24 @@ test("เน็ตหลุดหลังเซิร์ฟเวอร์ร�
   await expect(a.getByTestId("post-body")).toHaveValue(text);
   await a.getByTestId("post-send").click();
   await expect(card(a, text)).toHaveCount(1);
+});
+
+test("เน็ตช้า หน้าขึ้นก่อนโค้ดพร้อม: คำที่พิมพ์ไม่หาย · ยังเลือกผู้เห็นไม่ได้ (ไม่เด้งกลับเป็นเพื่อนเอง)", async ({ browser }, info) => {
+  const a = await (await browser.newContext({ storageState: `${STATE}/tl-${info.project.name}.json`, serviceWorkers: "block" })).newPage();
+  let go!: () => void;
+  const gate = new Promise<void>((r) => (go = r));
+  await a.route("**/_next/static/**/*.js*", async (r) => {
+    await gate;
+    await r.continue();
+  });
+  await a.goto("/chat/timeline/new", { waitUntil: "commit" });
+  await a.getByTestId("post-body").last().fill("พิมพ์ก่อน");
+  await expect(a.getByTestId("who-me").last()).toBeDisabled();
+  go();
+  await a.getByTestId("who-me").check();
+  await expect(a.getByTestId("post-body")).toHaveValue("พิมพ์ก่อน");
+  await expect(a.getByTestId("post-send")).toBeEnabled();
+  await expect(a.getByTestId("who-me")).toBeChecked();
 });
 
 test("เพื่อนรายงานโพสต์ได้ · โหลดฟีดไม่สำเร็จ = บอก + ลองใหม่ได้", async ({ browser }, info) => {

@@ -15,6 +15,11 @@ const nextConfig: NextConfig = {
   // #arena-chat-same-origin: แชทอยู่ใต้ /chat ทั้ง app.aaiixz.com/chat/* และ arena.aaiixz.com/chat/* (src/lib/base-path.ts)
   basePath: "/chat",
   poweredByHeader: false,
+  // #chat-simple: หน้าเซิร์ฟเวอร์และเกมปิดแล้ว → ลิงก์/ที่คั่นหน้าเก่าไปหน้าแชท (ไม่ถาวร = เปิดกลับได้)
+  redirects: async () => [
+    ...["/servers", "/discover", "/games", "/g/:path*"].map((source) => ({ source, destination: "/home", permanent: false })),
+    { source: "/settings/games", destination: "/settings", permanent: false },
+  ],
   // หัว sw.js (no-cache + Service-Worker-Allowed) อยู่ใน .open-next/assets/_headers (scripts/assets-base.mjs) — ไฟล์ static ไม่ผ่าน Next
 };
 

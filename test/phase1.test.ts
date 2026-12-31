@@ -1,6 +1,6 @@
 /** #esport-p1: สติกเกอร์ฟรี static, รูปแนบสำรองไม่ใช้ R2, ลิงก์เชิญ, รายชื่อ DM, ข้อมูลห้อง, ตัวนับคำขอ */
 import { stripBase } from "@/lib/base-path";
-import { env, SELF } from "cloudflare:test";
+import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSession } from "../src/server/auth/session";
 import { makeCtx } from "../src/server/ctx";
@@ -92,7 +92,6 @@ describe("ลิงก์เชิญ / รายชื่อ DM / ข้อม�
     const c = await S.createInvite(ctxOf(owner), server);
     const viewer = await mkUser();
     expect((await invitePreview(ctxOf(viewer), c)).name).toBe("P1 test");
-    expect((await SELF.fetch(`${ORIGIN}/api/invites/${c}`, { headers: await headers(viewer) })).status).toBe(200);
     await S.revokeInvite(ctxOf(owner), c);
     await expect(invitePreview(ctxOf(viewer), c)).rejects.toEqual(code("invite_invalid"));
   });
