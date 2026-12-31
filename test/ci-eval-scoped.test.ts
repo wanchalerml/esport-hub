@@ -41,6 +41,10 @@ describe("แนะนำรุ่น", () => {
 });
 
 describe("workflow AI eval", () => {
+  it("#kool-fix-calls: ชุดสายเข้าไม่ดังรัน Haiku รุ่นเดียว และหักจากเพดานรวมเดิม $0.38", () => {
+    expect(wf).toContain("EVAL_SET=calls EVAL_MODEL=claude-haiku-5-5 EVAL_MAX_USD=0.03");
+    expect(wf).toContain('0.38-u("out/haiku.json")-u("out/haiku-before.json")-u("out/calls.json")-0.04');
+  });
   it("รันเฉพาะ PR ที่แตะไฟล์เสียง/STT/ผู้ช่วย + กดเอง · ไม่มีรอบตั้งเวลา", () => {
     expect(wf).toMatch(/pull_request:\n    paths:/);
     for (const p of ["src/server/ai/**", "src/server/services/support-voice.ts", "src/server/translate/stt.ts", "eval/**", "scripts/ai-eval*.mjs"]) expect(wf).toContain(`"${p}"`);
@@ -53,7 +57,7 @@ describe("workflow AI eval", () => {
     expect(wf).not.toMatch(/^\s*schedule:/m);
   });
   it("เพดาน $0.38/รอบ · เดือน $5 · คอมเมนต์ $ ใน PR · ไม่ echo คีย์", () => {
-    expect(wf).toContain("0.38-u(\"out/haiku.json\")-u(\"out/haiku-before.json\")-0.04");
+    expect(wf).toContain("0.38-u(\"out/haiku.json\")-u(\"out/haiku-before.json\")-u(\"out/calls.json\")-0.04");
     expect(wf).toContain("+ 0.38 > 5");
     expect(wf).toContain("/issues/${{ github.event.pull_request.number }}/comments");
     expect(wf).not.toMatch(/echo[^\n]*ANTHROPIC_API_KEY/);

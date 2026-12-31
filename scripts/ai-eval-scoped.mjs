@@ -88,7 +88,15 @@ if (typeof process !== "undefined" && process.argv?.[1] && import.meta.url === `
     for (const id of ids) L.push(`| ${id} | ${runs.map(([, r]) => { const x = r?.results.find((y) => y.id === id); return !x ? "—" : x.skipped ? "ข้าม" : x.failed ? "เรียกไม่สำเร็จ" : x.ok ? "✅" : `❌ ${x.fails.join("; ").replaceAll("|", "\\|").slice(0, 100)}`; }).join(" | ")} |`);
     L.push("", "</details>");
   }
-  const run = runs.reduce((n, [, r]) => n + (r?.usd ?? 0), 0);
+  // #kool-fix-calls: ชุดสายเข้าไม่ดัง (Haiku) — ผลรายข้อ + ตัวอย่างถาม–ตอบจริง
+  const calls = load("calls.json");
+  if (calls) {
+    const c = stat(calls);
+    L.push("", `**สายเข้าไม่ดัง (#kool-fix-calls) Haiku: ${cell(c)}** · $${calls.usd.toFixed(4)} · ≈ $${c.per1000.toFixed(2)}/1,000 คำตอบ`, "", "<details><summary>สายเข้าไม่ดัง รายข้อ + คำตอบ</summary>", "");
+    for (const r of calls.results) L.push(`- ${r.ok ? "✅" : "❌"} ${r.id}${r.fails.length ? ` · ${r.fails.join("; ").slice(0, 160)}` : ""}`, "", ...String(r.text ?? "").split("\n").map((x) => `  > ${x.replaceAll("<", "&lt;")}`), "");
+    L.push("</details>");
+  }
+  const run = runs.reduce((n, [, r]) => n + (r?.usd ?? 0), 0) + (calls?.usd ?? 0);
   const prev = sumUsd(prevDir);
   const month = prev.usd + run;
   L.push("", "#### ค่าใช้จ่าย (คำนวณจาก usage จริง: input/output/cache tokens × ราคาใน `BRAIN_PRICES`)",

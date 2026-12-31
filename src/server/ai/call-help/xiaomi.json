@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "brand": "xiaomi",
+  "name": "Xiaomi · Redmi · POCO",
+  "checked": "2026-12-13",
+  "checks": [
+    "battery",
+    "fullScreen",
+    "notify",
+    "ringtone"
+  ],
+  "lang": {
+    "en": {
+      "battery": {
+        "title": "1. Battery: let {app} run in the background",
+        "body": "Settings → Apps → Manage apps → {app} → Battery saver → “No restrictions”. On the same page, turn on “Autostart”."
+      },
+      "fullScreen": {
+        "title": "2. Show calls over the lock screen",
+        "body": "Android 14 and newer may stop apps from showing a call over the lock screen. Settings → Apps → Special app access → Full-screen notifications → {app} → allow. On Android 13 and older nothing is needed."
+      },
+      "notify": {
+        "title": "3. Notifications on",
+        "body": "Settings → Apps → {app} → Notifications → allow. In the list inside, “Calls” must be on and allowed to make sound and pop up. Xiaomi also has “Lock screen” and “Floating notifications” switches on the same page — turn both on."
+      },
+      "ringtone": {
+        "title": "4. Ringtone loud enough",
+        "body": "Press the volume key and turn up the ring volume. Check that Do Not Disturb is off or lets calls through. In {app}’s notifications → Calls, the sound must not be “Silent”."
+      }
+    },
+    "th": {
+      "battery": {
+        "title": "1. แบตเตอรี่: ให้ {app} ทำงานเบื้องหลังได้",
+        "body": "ตั้งค่า → แอป → จัดการแอป → {app} → ตัวประหยัดแบตเตอรี่ → “ไม่มีข้อจำกัด” และในหน้าเดียวกันเปิด “เริ่มอัตโนมัติ”"
+      },
+      "fullScreen": {
+        "title": "2. แสดงสายเข้าบนหน้าล็อก",
+        "body": "Android 14 ขึ้นไปอาจไม่ให้แอปแสดงสายเข้าบนหน้าล็อก ตั้งค่า → แอป → การเข้าถึงพิเศษของแอป → การแจ้งเตือนแบบเต็มหน้าจอ → {app} → อนุญาต ถ้าเป็น Android 13 หรือต่ำกว่า ไม่ต้องทำข้อนี้"
+      },
+      "notify": {
+        "title": "3. เปิดการแจ้งเตือน",
+        "body": "ตั้งค่า → แอป → {app} → การแจ้งเตือน → อนุญาต ในรายการด้านใน “สายเข้า” ต้องเปิด และให้มีเสียงและเด้งขึ้นได้ Xiaomi มีสวิตช์ “หน้าล็อก” และ “การแจ้งเตือนแบบลอย” ในหน้าเดียวกัน ให้เปิดทั้งสองอัน"
+      },
+      "ringtone": {
+        "title": "4. เสียงเรียกเข้าดังพอ",
+        "body": "กดปุ่มเสียงแล้วเพิ่มระดับเสียงเรียกเข้า เช็กว่าโหมดห้ามรบกวนปิดอยู่หรืออนุญาตให้สายเข้าได้ และในการแจ้งเตือนของ {app} → สายเข้า เสียงต้องไม่ใช่ “ปิดเสียง”"
+      }
+    },
+    "lo": {
+      "battery": {
+        "title": "1. ແບັດເຕີຣີ: ໃຫ້ {app} ເຮັດວຽກເບື້ອງຫຼັງໄດ້",
+        "body": "ການຕັ້ງຄ່າ → ແອັບ → ຈັດການແອັບ → {app} → ປະຢັດແບັດເຕີຣີ → “ບໍ່ມີຂໍ້ຈຳກັດ” ແລະໃນໜ້າດຽວກັນເປີດ “ເລີ່ມອັດຕະໂນມັດ”"
+      },
+      "fullScreen": {
+        "title": "2. ສະແດງສາຍເຂົ້າເທິງໜ້າລັອກ",
+        "body": "Android 14 ຂຶ້ນໄປອາດບໍ່ໃຫ້ແອັບສະແດງສາຍເຂົ້າເທິງໜ້າລັອກ ການຕັ້ງຄ່າ → ແອັບ → ການເຂົ້າເຖິງພິເສດ → ການແຈ້ງເຕືອນແບບເຕັມຈໍ → {app} → ອະນຸຍາດ ຖ້າເປັນ Android 13 ຫຼືຕ່ຳກວ່າ ບໍ່ຕ້ອງເຮັດຂໍ້ນີ້"
+      },
+      "notify": {
+        "title": "3. ເປີດການແຈ້ງເຕືອນ",
+        "body": "ການຕັ້ງຄ່າ → ແອັບ → {app} → ການແຈ້ງເຕືອນ → ອະນຸຍາດ ໃນລາຍການດ້ານໃນ “ສາຍເຂົ້າ” ຕ້ອງເປີດ ແລະໃຫ້ມີສຽງ ແລະເດັ້ງຂຶ້ນໄດ້ Xiaomi ມີສະວິດ “ໜ້າລັອກ” ແລະ “ການແຈ້ງເຕືອນແບບລອຍ” ໃນໜ້າດຽວກັນ ໃຫ້ເປີດທັງສອງ"
+      },
+      "ringtone": {
+        "title": "4. ສຽງເອີ້ນເຂົ້າດັງພໍ",
+        "body": "ກົດປຸ່ມສຽງແລ້ວເພີ່ມລະດັບສຽງເອີ້ນເຂົ້າ ກວດວ່າໂໝດຫ້າມລົບກວນປິດຢູ່ ຫຼືອະນຸຍາດໃຫ້ສາຍເຂົ້າໄດ້ ແລະໃນການແຈ້ງເຕືອນຂອງ {app} → ສາຍເຂົ້າ ສຽງຕ້ອງບໍ່ແມ່ນ “ປິດສຽງ”"
+      }
+    },
+    "vi": {
+      "battery": {
+        "title": "1. Pin: cho {app} chạy nền",
+        "body": "Cài đặt → Ứng dụng → Quản lý ứng dụng → {app} → Trình tiết kiệm pin → “Không hạn chế”. Trên cùng trang, bật “Tự khởi động”."
+      },
+      "fullScreen": {
+        "title": "2. Hiện cuộc gọi trên màn hình khóa",
+        "body": "Android 14 trở lên có thể chặn ứng dụng hiện cuộc gọi trên màn hình khóa. Cài đặt → Ứng dụng → Quyền truy cập đặc biệt → Thông báo toàn màn hình → {app} → cho phép. Android 13 trở xuống không cần làm."
+      },
+      "notify": {
+        "title": "3. Bật thông báo",
+        "body": "Cài đặt → Ứng dụng → {app} → Thông báo → cho phép. Trong danh sách bên trong, mục “Cuộc gọi” phải bật và được phát âm thanh, hiện bật lên. Xiaomi còn có công tắc “Màn hình khóa” và “Thông báo nổi” trên cùng trang — bật cả hai."
+      },
+      "ringtone": {
+        "title": "4. Nhạc chuông đủ to",
+        "body": "Bấm phím âm lượng và tăng âm lượng chuông. Kiểm tra chế độ Không làm phiền đang tắt hoặc cho phép cuộc gọi. Trong thông báo của {app} → Cuộc gọi, âm thanh không được là “Im lặng”."
+      }
+    },
+    "zh": {
+      "battery": {
+        "title": "1. 电池：允许 {app} 后台运行",
+        "body": "设置 → 应用设置 → 应用管理 → {app} → 省电策略 →“无限制”。在同一页面打开“自启动”。"
+      },
+      "fullScreen": {
+        "title": "2. 在锁屏上显示来电",
+        "body": "Android 14 及以上可能禁止应用在锁屏上显示来电。设置 → 应用 → 特殊应用权限 → 全屏通知 → {app} → 允许。Android 13 及以下无需设置。"
+      },
+      "notify": {
+        "title": "3. 开启通知",
+        "body": "设置 → 应用 → {app} → 通知 → 允许。在里面的类别中，“来电”必须开启，并允许响铃和弹出。 小米在同一页面还有“锁屏通知”和“悬浮通知”开关，请都打开。"
+      },
+      "ringtone": {
+        "title": "4. 铃声足够响",
+        "body": "按音量键调高铃声音量。确认勿扰模式已关闭或允许来电。在 {app} 的通知 → 来电中，声音不能是“静音”。"
+      }
+    },
+    "ko": {
+      "battery": {
+        "title": "1. 배터리: {app}가 백그라운드에서 실행되게",
+        "body": "설정 → 앱 → 앱 관리 → {app} → 배터리 세이버 → “제한 없음”. 같은 화면에서 “자동 시작”을 켜세요."
+      },
+      "fullScreen": {
+        "title": "2. 잠금 화면에 전화 표시",
+        "body": "Android 14 이상은 앱이 잠금 화면에 전화를 띄우지 못하게 할 수 있습니다. 설정 → 앱 → 특별한 접근 → 전체 화면 알림 → {app} → 허용. Android 13 이하는 할 필요 없습니다."
+      },
+      "notify": {
+        "title": "3. 알림 켜기",
+        "body": "설정 → 앱 → {app} → 알림 → 허용. 안쪽 목록에서 “전화”가 켜져 있고 소리와 팝업이 허용되어야 합니다. Xiaomi는 같은 화면에 “잠금 화면”과 “플로팅 알림” 스위치가 있습니다 — 둘 다 켜세요."
+      },
+      "ringtone": {
+        "title": "4. 벨소리 충분히 크게",
+        "body": "음량 버튼을 눌러 벨소리 음량을 올리세요. 방해 금지 모드가 꺼져 있거나 전화를 허용하는지 확인하세요. {app} 알림 → 전화의 소리가 “무음”이면 안 됩니다."
+      }
+    }
+  }
+}

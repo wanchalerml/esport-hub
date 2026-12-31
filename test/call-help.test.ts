@@ -1,0 +1,158 @@
+/** #kool-fix-calls (issue #250 ขั้น 1): ชุดความรู้สายเข้าไม่ดัง — ตรงต้นทาง · ใส่เฉพาะที่เกี่ยว · ยี่ห้อถูก · ส่งแอดมินเมื่อทำแล้วไม่หาย (ไม่เรียก AI จริง) */
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { CALLS, OFF_TOPIC } from "../eval/calls";
+import android from "../src/server/ai/call-help/android.json?raw";
+import huawei from "../src/server/ai/call-help/huawei.json?raw";
+import index from "../src/server/ai/call-help/index.json?raw";
+import oppo from "../src/server/ai/call-help/oppo.json?raw";
+import samsung from "../src/server/ai/call-help/samsung.json?raw";
+import source from "../src/server/ai/call-help/source.json";
+import vivo from "../src/server/ai/call-help/vivo.json?raw";
+import xiaomi from "../src/server/ai/call-help/xiaomi.json?raw";
+import { buildRequest, DEFAULT_PERSONA, estimateTokens } from "../src/server/ai/brain";
+import { BRANDS, callHelp, helpSections, isCallRingQuestion, phoneOf } from "../src/server/ai/call-help";
+import { makeCtx } from "../src/server/ctx";
+import type { Env } from "../src/server/env";
+import * as S from "../src/server/services/support";
+import { mkUser } from "./helpers";
+
+const LANGS = ["th", "en", "lo", "vi", "zh-Hans", "ko"];
+const steps = (q: string, lang = "th", history: Parameters<typeof callHelp>[1] = []) => {
+  const h = callHelp(q, history, lang);
+  if (h?.kind !== "steps") throw new Error(`${q} → ${h?.kind ?? "null"}`);
+  return h;
+};
+
+describe("ข้อความต้นทาง (arena-superapp)", () => {
+  it("ทุกไฟล์ตรงกับต้นทางแบบไบต์ต่อไบต์ (git blob sha ใน source.json)", async () => {
+    const files: Record<string, string> = { "android.json": android, "huawei.json": huawei, "index.json": index, "oppo.json": oppo, "samsung.json": samsung, "vivo.json": vivo, "xiaomi.json": xiaomi };
+    expect(Object.keys(source.blobs).sort()).toEqual(Object.keys(files).sort());
+    for (const [name, sha] of Object.entries(source.blobs)) {
+      const body = new TextEncoder().encode(files[name]);
+      const head = new TextEncoder().encode(`blob ${body.length}\0`);
+      const all = new Uint8Array(head.length + body.length);
+      all.set(head);
+      all.set(body, head.length);
+      const hex = [...new Uint8Array(await crypto.subtle.digest("SHA-1", all))].map((b) => b.toString(16).padStart(2, "0")).join("");
+      expect(hex, name).toBe(sha);
+    }
+  });
+  it("ครบ 6 ยี่ห้อ × 6 ภาษา × 4 ข้อ · ไม่เหลือ {app}", () => {
+    expect(BRANDS).toHaveLength(6);
+    for (const b of BRANDS) for (const l of LANGS) {
+      const x = helpSections(b, l);
+      expect(x).toHaveLength(4);
+      for (const s of x) expect(s.title && s.body && !`${s.title}${s.body}`.includes("{app}"), `${b} ${l}`).toBe(true);
+    }
+  });
+});
+
+describe("จับคำถาม", () => {
+  it.each([
+    "สายไม่เข้า", "สายเข้าไม่ดัง", "โทรมาไม่ดัง", "โทมาไม่ดัง", "ปิดจอแล้วไม่มีสาย", "ตั้งแบตตรงไหน", "ตั้งค่าแบตที่ไหน", "เพื่อนโทรมาแล้วไม่เด้ง", "มีคนโทรเข้าแต่เครื่องเงียบ",
+    "สายเข่าไม่ด่าง", "ซายเข้าไม่ดัง", "ล็อกจอแล้วโทรไม่ดัง", "โทรศัพท์ไม่ดังเวลาแฟนโทรมา", "เปิดเริ่มอัตโนมัติยังไง", "โทมาบ่ดัง", "สายบ่เข้า", "เสียงเรียกเข้าไม่ดัง",
+    "ສາຍເຂົ້າບໍ່ດັງ", "ໂທມາບໍ່ດັງ", "ປິດຈໍແລ້ວບໍ່ມີສາຍເຂົ້າ", "ຕັ້ງຄ່າແບັດຢູ່ໃສ", "ສາຍບໍ່ເຂົ້າ",
+    "calls don't ring", "My phone doesn't ring when someone calls", "I miss calls when the screen is locked", "where is the battery setting", "incoming calls don't show on my lock screen",
+    "来电不响", "锁屏后收不到来电", "전화가 와도 안 울려요", "cuộc gọi đến không đổ chuông", "tắt màn hình không có cuộc gọi",
+  ])("เกี่ยว: %s", (q) => expect(isCallRingQuestion(q)).toBe(true));
+  it.each([
+    "สวัสดี", "ทำไมแบตมือถือซัมซุงหมดไวจัง", "นาฬิกาปลุกมือถือไม่ดัง ทำไงดี", "ระหว่างคุยเสียงเพื่อนไม่ดัง", "โทรออกไม่ได้", "ลำโพงโทรศัพท์ไม่ดัง", "ไมค์ไม่ดังตอนโทร", "เปลี่ยนรูปโปรไฟล์ยังไง",
+    "ซัมซุงกับไอโฟนอันไหนดี", "เมืองหลวงของญี่ปุ่นคืออะไร", "สายการบินไหนถูกสุด", "เพิ่มเพื่อนยังไง", "โทรทัศน์ไม่มีเสียง", "ราคาทองวันนี้",
+    "How do I call my friend?", "my alarm doesn't ring", "best battery for a car", "ສະບາຍດີ", "ເພີ່ມໝູ່ແນວໃດ", "你好", "안녕하세요", "Xin chào",
+  ])("ไม่เกี่ยว: %s", (q) => {
+    expect(isCallRingQuestion(q)).toBe(false);
+    expect(callHelp(q, [], "th")).toBeNull();
+  });
+  it("ยี่ห้อ: ชื่ออังกฤษ ไทย ลาว จีน เกาหลี · คำหลังสุดชนะ · ยี่ห้ออื่น = android", () => {
+    for (const [q, p] of [["Galaxy A54", "samsung"], ["ซัมซุง", "samsung"], ["ຊຳຊຸງ", "samsung"], ["三星", "samsung"], ["삼성", "samsung"], ["POCO X6", "xiaomi"], ["เสี่ยวหมี่", "xiaomi"], ["เรียลมี", "oppo"], ["ออปโป้", "oppo"], ["iQOO", "vivo"], ["วีโว่", "vivo"], ["หัวเว่ย", "huawei"], ["华为", "huawei"], ["Infinix", "android"], ["Pixel 8", "android"], ["ไอโฟน", "iphone"], ["ไม่ใช่ซัมซุง เป็นวีโว่", "vivo"]]) expect(phoneOf(q), q).toBe(p);
+    expect(phoneOf("โทรมาไม่ดัง")).toBeNull();
+  });
+});
+
+describe("ชุดความรู้ต่อคำถาม", () => {
+  it("ใส่เฉพาะยี่ห้อที่รู้ · เมนู Samsung ไม่ปนยี่ห้ออื่น · มีลิงก์และวิธีทดสอบ", () => {
+    for (const [q, b] of [["ซัมซุงสายเข้าไม่ดัง", "samsung"], ["เสี่ยวหมี่สายเข้าไม่ดัง", "xiaomi"], ["oppo สายเข้าไม่ดัง", "oppo"], ["vivo สายเข้าไม่ดัง", "vivo"], ["huawei สายเข้าไม่ดัง", "huawei"], ["infinix สายเข้าไม่ดัง", "android"]]) for (const l of LANGS) {
+      const h = steps(q, l);
+      expect(h.brand).toBe(b);
+      for (const s of helpSections(h.brand, l)) expect(h.block).toContain(s.body);
+      for (const o of BRANDS) if (o !== b) {
+        expect(h.block).not.toContain(helpSections(o, l)[0].body);
+        expect(h.block).not.toContain(`/help/calls/${o}`);
+      }
+      expect(h.block).toContain(`https://app.aaiixz.com/help/calls/${b}?lang=${l === "zh-Hans" ? "zh" : l}`);
+    }
+    expect(steps("ซัมซุงสายเข้าไม่ดัง").block).toContain("ทดสอบสายเข้า");
+  });
+  it("ไม่รู้ยี่ห้อ = ให้ถามกลับ ไม่มีเมนู · ตอบยี่ห้อ/ไม่รู้ รอบถัดไป = ได้วิธี", () => {
+    const ask = callHelp("โทรมาไม่ดัง", [], "th");
+    expect(ask?.kind).toBe("ask");
+    expect(ask && "block" in ask && ask.block).not.toContain("→");
+    const h = [{ role: "user" as const, content: "โทรมาไม่ดัง" }, { role: "assistant" as const, content: "ใช้โทรศัพท์ยี่ห้ออะไรครับ" }];
+    expect(steps("เสี่ยวหมี่", "th", h).brand).toBe("xiaomi");
+    expect(steps("ไม่รู้เหมือนกัน", "th", h).brand).toBe("android");
+    expect(callHelp("เมืองหลวงของญี่ปุ่นคืออะไร", h, "th")).toBeNull();
+    expect(callHelp("ไอโฟน", h, "th")?.kind).toBe("iphone");
+  });
+  it("จำยี่ห้อที่บอกไว้ก่อนหน้า · ถามต่อเรื่องเมนู = ได้วิธีเดิม · เปลี่ยนเรื่อง = ไม่ใส่", () => {
+    const h = [{ role: "user" as const, content: "vivo สายเข้าไม่ดัง" }, { role: "assistant" as const, content: "…\nhttps://app.aaiixz.com/help/calls/vivo?lang=th" }];
+    expect(steps("ข้อ 2 หาไม่เจอ", "th", h).brand).toBe("vivo");
+    expect(callHelp("ขอบคุณ", h, "th")).toBeNull();
+    expect(callHelp("เล่าเรื่องตลกหน่อย", h, "th")).toBeNull();
+  });
+  it("ทำแล้วยังไม่ดัง 1 รอบ = ส่งแอดมิน · ยังไม่ได้ทำ/เปลี่ยนเครื่อง = ไม่ส่ง", () => {
+    const h = [{ role: "user" as const, content: "vivo สายเข้าไม่ดัง" }, { role: "assistant" as const, content: "…/help/calls/vivo?lang=th" }];
+    for (const q of ["ทำแล้วยังไม่ดัง", "ตั้งครบแล้วก็ไม่ดังเหมือนเดิม", "ยังเงียบอยู่เลย", "still doesn't ring", "ຍັງບໍ່ດັງ", "还是不响", "vẫn không kêu"]) expect(callHelp(q, h, "th")?.kind, q).toBe("handoff");
+    expect(callHelp("ยังไม่ได้ทำเลย ตั้งค่าตรงไหน", h, "th")?.kind).toBe("steps");
+    expect(steps("อีกเครื่องเป็นซัมซุง ยังไม่ดัง", "th", h).brand).toBe("samsung");
+    expect(callHelp("สายเข้ายังไม่ดัง", [], "th")?.kind).toBe("ask"); // ยังไม่เคยได้วิธี
+  });
+  it("token: ชุดที่ใส่ ≤ 1,900 (ประมาณแบบเผื่อ) · คำถามไม่เกี่ยวเท่าเดิม · system ที่ cache ไม่เปลี่ยน", () => {
+    let max = 0;
+    for (const b of BRANDS) for (const l of LANGS) max = Math.max(max, estimateTokens(steps(`${b === "android" ? "infinix" : b} สายเข้าไม่ดัง`, l).block));
+    expect(max).toBeLessThanOrEqual(1900);
+    const base = { persona: DEFAULT_PERSONA, lang: "th", history: [], kb: [], userHash: "x" };
+    const off = buildRequest({ ...base, question: "สวัสดี", callHelp: undefined });
+    const on = buildRequest({ ...base, question: "สวัสดี", callHelp: steps("ซัมซุงสายเข้าไม่ดัง").block });
+    expect(on.body.system).toEqual(off.body.system);
+    expect(JSON.stringify(off.body.messages)).not.toContain("call_help");
+    expect(JSON.stringify(on.body.messages.at(-1))).toContain("call_help");
+  });
+});
+
+describe("ชุด eval", () => {
+  it("≥ 12 ข้อ · 5 ยี่ห้อ + ไม่รู้ยี่ห้อ · ไทย/ลาว/อังกฤษ · ข้อไม่เกี่ยวไม่ใส่ชุดความรู้ ข้อที่เหลือใส่", () => {
+    expect(CALLS.length).toBeGreaterThanOrEqual(12);
+    expect(new Set(CALLS.map((c) => c.id)).size).toBe(CALLS.length);
+    expect(new Set(CALLS.map((c) => c.lang))).toEqual(new Set(["th", "lo", "en"]));
+    const kinds = CALLS.map((c) => ({ id: c.id, h: callHelp(c.q, c.history ?? [], c.lang) }));
+    for (const { id, h } of kinds) expect(h === null, id).toBe(OFF_TOPIC.includes(id));
+    const brands = new Set(kinds.flatMap(({ h }) => (h?.kind === "steps" ? [h.brand] : [])));
+    for (const b of BRANDS) expect(brands.has(b), b).toBe(true);
+    expect(kinds.filter(({ h }) => h?.kind === "ask").length).toBeGreaterThanOrEqual(2);
+    // เมนูที่ข้อ eval ต้องมี/ห้ามมี ตรงกับต้นทางจริง
+    for (const c of CALLS) {
+      const h = callHelp(c.q, c.history ?? [], c.lang);
+      if (h?.kind === "steps") for (const r of c.must ?? []) expect(r.test(h.block), `${c.id} ${r}`).toBe(true);
+    }
+  });
+});
+
+describe("askSupport", () => {
+  const mEnv = { ...env, AI_MOCK: "1", DEV_EMAIL_ECHO: "1", AI_ADMIN_ENABLED: "1" } as Env;
+  const ask = async (id: string, text: string) => {
+    const evs: S.AskEvent[] = [];
+    await S.askSupport(makeCtx(mEnv, id), { text, lang: "th" }, (e) => evs.push(e));
+    return evs.find((e) => e.t === "done") as Extract<S.AskEvent, { t: "done" }>;
+  };
+  it("คำตอบมีลิงก์ยี่ห้อเสมอ · ทำแล้วยังไม่ดัง = เข้าคิวแอดมิน", async () => {
+    const id = await mkUser();
+    await S.ackNotice(makeCtx(mEnv, id));
+    const a = await ask(id, "vivo สายเข้าไม่ดัง");
+    expect(a.message!.content).toContain("https://app.aaiixz.com/help/calls/vivo?lang=th");
+    expect(a.handoff).toBeNull();
+    const b = await ask(id, "ทำแล้วยังไม่ดัง");
+    expect(b.handoff).toBe("nomatch");
+    expect(b.message!.content).toContain("แอดมิน");
+  });
+});

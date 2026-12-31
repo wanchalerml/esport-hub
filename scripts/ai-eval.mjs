@@ -15,9 +15,13 @@ const { BRAIN_MODEL, buildRequest, costMicroUsd, DEFAULT_PERSONA, emptyUsage, st
 const BRAIN_PRICES = B.BRAIN_PRICES ?? { [BRAIN_MODEL]: true };
 import { CASES } from "../eval/cases.ts";
 import { LAO_VOICE, PAIRS } from "../eval/pairs.ts";
+import { CALLS } from "../eval/calls.ts";
 import { checkReply } from "../eval/check.ts";
 // #voice-prompt-fix ไอเดีย 1: persona แบบ prod (fixture · ไม่อ่าน D1) · กิ่งเก่าที่ไม่มีไฟล์ = DEFAULT_PERSONA
 const persona = await import("../eval/persona.ts").then((m) => m.PROD_PERSONA_FIXTURE).catch(() => DEFAULT_PERSONA);
+
+// #kool-fix-calls: ชุดความรู้ตัวเดียวกับแอป (ใส่เฉพาะคำถามที่เกี่ยว)
+const { callHelp } = await import("../src/server/ai/call-help.ts");
 
 const key = process.env.ANTHROPIC_API_KEY;
 if (!key) {
@@ -33,7 +37,8 @@ const model = process.env.EVAL_MODEL && BRAIN_PRICES[process.env.EVAL_MODEL] ? p
 const voiceSet = process.env.EVAL_SET === "voice";
 // #ci-eval-scoped: EVAL_SET=scoped = ถอดเสียง/โหมดเสียง + ภาษาลาว + คู่ถอดเสียงจริง 12 ข้อ (eval/pairs.ts)
 const scoped = process.env.EVAL_SET === "scoped";
-const pool = scoped ? [...CASES.filter((c) => c.group === "stt" || c.voice || c.lang === "lo"), ...PAIRS, ...LAO_VOICE] : CASES;
+// EVAL_SET=calls = เฉพาะข้อสายเข้าไม่ดัง (eval/calls.ts)
+const pool = process.env.EVAL_SET === "calls" ? CALLS : scoped ? [...CASES.filter((c) => c.group === "stt" || c.voice || c.lang === "lo"), ...PAIRS, ...LAO_VOICE] : CASES;
 const cases = pool.filter((c) => (!only || only.has(c.id)) && (!voiceSet || c.group === "stt" || c.voice));
 
 let spentMicro = 0;
@@ -41,7 +46,8 @@ let totalMs = 0;
 let answered = 0;
 const usage = emptyUsage();
 async function runOne(c) {
-  const { body } = buildRequest({ persona, lang: c.lang, history: [], kb: c.kb ?? [], question: c.q, userHash: "ai-eval", search: { available: false, teen: true }, voice: c.voice === true, model });
+  const history = c.history ?? [];
+  const { body } = buildRequest({ persona, lang: c.lang, history, callHelp: callHelp(c.q, history, c.lang)?.block, kb: c.kb ?? [], question: c.q, userHash: "ai-eval", search: { available: false, teen: true }, voice: c.voice === true, model });
   for (let attempt = 0; ; attempt++) {
     try {
       const t0 = Date.now();

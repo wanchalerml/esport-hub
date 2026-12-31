@@ -170,14 +170,14 @@ export type Attachment = { block: Record<string, unknown>; tokens: number };
 export const IMAGE_TOKENS = 1600;
 export const PDF_PAGE_TOKENS = 2500;
 
-export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean; left?: number }; memory?: { on: boolean; notes: string[] }; guide?: string; attachment?: Attachment; voice?: boolean; /** โหมดพูดเต็ม (H): ไม่ต้องให้ AI เขียน <say> */ say?: boolean; model?: string }) {
+export function buildRequest(opts: { persona: Persona; lang: string; history: Turn[]; kb: KbItem[]; question: string; userHash: string; search?: { available: boolean; teen: boolean; left?: number }; memory?: { on: boolean; notes: string[] }; guide?: string; /** #kool-fix-calls: ชุดความรู้สายเข้าไม่ดัง (เฉพาะคำถามที่เกี่ยว) */ callHelp?: string; attachment?: Attachment; voice?: boolean; /** โหมดพูดเต็ม (H): ไม่ต้องให้ AI เขียน <say> */ say?: boolean; model?: string }) {
   const system = systemPrompt(opts.persona, opts.lang);
   const mem = memoryBlock(opts.memory);
   const guide = opts.guide ?? "";
   let history = opts.history.slice(-HISTORY_TURNS * 2);
   let kb = opts.kb.slice(0, 5);
   const q = opts.question.slice(0, 2000);
-  const size = () => estimateTokens(system) + estimateTokens(guide) + (opts.attachment?.tokens ?? 0) + estimateTokens(mem ?? "") + estimateTokens(knowledgeBlock(kb)) + history.reduce((a, t) => a + estimateTokens(t.content), 0) + estimateTokens(q) + (opts.voice ? (opts.say === false ? 60 : 160) : 0) + 50;
+  const size = () => estimateTokens(system) + estimateTokens(guide) + estimateTokens(opts.callHelp ?? "") + (opts.attachment?.tokens ?? 0) + estimateTokens(mem ?? "") + estimateTokens(knowledgeBlock(kb)) + history.reduce((a, t) => a + estimateTokens(t.content), 0) + estimateTokens(q) + (opts.voice ? (opts.say === false ? 60 : 160) : 0) + 50;
   while (size() > PROMPT_TOKEN_TARGET && history.length) history = history.slice(2);
   while (size() > PROMPT_TOKEN_TARGET && kb.length > 1) kb = kb.slice(0, -1);
   // ประวัติต้องเริ่มด้วย user
@@ -186,7 +186,7 @@ export function buildRequest(opts: { persona: Persona; lang: string; history: Tu
   const messages: { role: "user" | "assistant" | "system"; content: string | Record<string, unknown>[] }[] = [
     ...history.map((t) => ({ role: t.role, content: t.content })),
     { role: "user", content: opts.attachment ? [opts.attachment.block, { type: "text", text: wrapped }] : wrapped },
-    { role: "system", content: [knowledgeBlock(kb), searchNote(!!opts.search?.available), voiceNote(opts.voice, opts.say !== false)].filter(Boolean).join("\n") },
+    { role: "system", content: [knowledgeBlock(kb), opts.callHelp ?? "", searchNote(!!opts.search?.available), voiceNote(opts.voice, opts.say !== false)].filter(Boolean).join("\n") },
   ];
   const body = {
     model: opts.model ?? BRAIN_MODEL,
