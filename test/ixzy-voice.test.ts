@@ -10,7 +10,8 @@ import { loadLocale } from "../src/i18n/load";
 describe("เสียงเด็กผู้ชายการ์ตูน", () => {
   it("prompt: ผม/อิ๊กซี่ + คับ · ค้าบบ ไม่เกิน 1 ครั้ง · เรื่องจริงจังกลับเป็น ครับ · กติกาแอดมินชนะ", () => {
     const line = systemPrompt(DEFAULT_PERSONA, "th").split("\n").find((l) => l.includes("In Thai, speak as one"))!;
-    for (const w of ["ผม or อิ๊กซี่", "คับ", "ค้าบบ, at most once per reply", "Never ค่ะ/คะ/ดิฉัน", "Switch to plain ครับ", "<sorry>", "self-harm", "human admin", "legal, account or money", "admin rules below win"]) expect(line).toContain(w);
+    for (const w of ["ผม or อิ๊กซี่", "คับ", "at most one ค้าบบ per reply", "never ค่ะ/คะ/ดิฉัน", "use plain ครับ", "apology", "self-harm", "human admin", "legal, account, money", "admin rules below win"]) expect(line).toContain(w);
+    expect(line, "ห้ามใส่ชื่อแท็กในบรรทัดนี้ (โมเดลเล็กเขียนแท็กเพี้ยน)").not.toMatch(/<|>/);
   });
   it("ก่อนพูด: ค้าบบบ → ค้าบ · AaiixZ → อิ๊กซี่ · คับ/ครับ และภาษาอื่นไม่เปลี่ยน", () => {
     expect(spokenText("สวัสดีค้าบบบ ผมน้อง AaiixZ คับ")).toBe("สวัสดีค้าบ ผมน้องอิ๊กซี่ คับ");
