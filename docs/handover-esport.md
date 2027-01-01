@@ -1,6 +1,12 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
-## #glass-ui (issue #252 · 1 ม.ค. 2570) · PR รวม #chat-light + #ai-name + กระจก
+## #text-size-web ขนาดตัวหนังสือ 70–150% (issue #244 · 1 ม.ค. 2570) · คู่กับ arena-superapp issue #156 (PR 160)
+- `src/lib/text-size.ts`: localStorage `aaiixz-text-size` = 70|80|90|100|115|130|150 (อื่น ๆ = 100) · จำในเครื่อง ไม่ส่งเซิร์ฟเวอร์ ไม่มี migration · สคริปต์ใน `<head>` ตั้ง `--arena-ts` ก่อนวาดหน้า กติกาเดียวกับ `textScale()` ใน nav.js ของแอป
+- **font-size ใหม่ทุกจุดต้องคูณ** `calc(Npx * var(--arena-ts, 1))` · ใน React ใช้ `ts(N)` · `test/text-size.test.ts` แดงถ้าลืม · ไม่ใช้ `zoom`
+- แอป Android = ไม่คูณ + ซ่อนการ์ด (TextZoom ของแอปทำแล้ว) · หน้าสายตั้ง `--arena-ts: 1` เพราะมี 4 ระดับของตัวเอง · ช่องพิมพ์ ≥ 16px · แถบล่าง ≥ 10px และมีเพดานตามความกว้างจอ ชื่อจึงไม่ถูกตัด
+- กติกา "ทุกข้อความ ≥ 13px" ใช้ที่ 100% ขึ้นไป · การ์ดอยู่หน้าตั้งค่าใต้ "หน้าตาแอป" · arena กับ app คนละโดเมน จำแยกกัน
+
+## #glass-ui (issue #252 · 1 ม.ค. 2570) · PR #264 เข้า main แล้ว (f7a7055) ขึ้นคู่กับแอป PR 173
 - `html[data-arena-look]` = glass-b (ค่าเริ่มต้น) | glass-a | solid · cookie `arena_look` · ค่าสี/ความโปร่ง/แถบลอย = `docs/look-contract.md` ใน arena-superapp (ห้ามแก้ฝั่งเดียว) · CSS ท้าย `globals.css` · `src/lib/look.ts` ตั้งค่าก่อนวาด + `window.arenaLook.get/set` แบบเดียวกับ nav.js
 - เบลอเฉพาะหัวหน้าและเมนู 4 ปุ่ม · การ์ดโปร่งไม่เบลอ · ห้องแชท: พื้นกับฟองทึบ หัวกับแถบพิมพ์โปร่ง · ทึบเสมอ: จอโทร กฎหมาย ล็อกอิน แอดมิน (`<AppShell solid>`) กล่องยินยอมเก็บเสียง (`.solid`) ป๊อปอัปทุกแผ่น
 - เทสต์: `test/glass-ui.test.ts` (contrast จุดแย่สุด + ค่าตรงสัญญา) · `e2e/look.e2e.ts` · `e2e/theme-rrevx.e2e.ts` (3 พื้นผิว × สว่าง/มืด)

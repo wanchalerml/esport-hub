@@ -7,6 +7,7 @@ import { GUIDE_ICON_LABEL, guidePlain, splitGuide } from "@/guide/icons";
 import { getDict } from "@/i18n/server";
 import { GUIDE_TOPICS, guideImage } from "@/guide/topics";
 import { loadGuide } from "@/guide/text";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export default async function HelpPage() {
       <Header />
       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
         <Logo size={48} />
-        <h1 style={{ fontSize: 22, margin: 0 }}>{g.title}</h1>
+        <h1 style={{ fontSize: ts(22), margin: 0 }}>{g.title}</h1>
       </div>
       <p className="help" style={{ marginTop: 0 }}>{g.intro}</p>
       <nav className="card" aria-label={g.toc}>

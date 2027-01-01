@@ -1159,6 +1159,7 @@ export const u: UI = {
   settingsProfile: "프로필",
   settingsPrivacy: "개인정보",
   settingsNotifications: "알림",
+  textSize: { title: "글자 크기", "70": "가장 작게", "80": "더 작게", "90": "작게", "100": "보통", "115": "크게", "130": "더 크게", "150": "가장 크게", sample: "예시: 안녕하세요, 오늘 어디 갈까요?", hint: "이 기기에만 저장됩니다 · 통화 화면은 더보기에서 따로 조절합니다" },
   look: { title: "앱 모양", color: "색", light: "밝게", dark: "어둡게", auto: "기기 설정", surface: "질감", "glass-b": "색 유리", "glass-a": "투명 유리", solid: "불투명", hint: "휴대폰이 느리거나 읽기 어려우면 불투명을 고르세요" },
   settingsLanguage: "언어 / 지역",
   settingsAccount: "계정",

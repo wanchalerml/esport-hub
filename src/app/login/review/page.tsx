@@ -4,6 +4,7 @@ import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { reviewerLoginEnabled } from "@/server/auth/reviewer-login";
 import { ReviewerLoginForm } from "./ReviewerLoginForm";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export default async function ReviewerLoginPage() {
     <main className="wrap">
       <Header />
       <section className="card stack">
-        <h1 style={{ margin: 0, fontSize: 20 }}>{u.reviewerLoginTitle}</h1>
+        <h1 style={{ margin: 0, fontSize: ts(20) }}>{u.reviewerLoginTitle}</h1>
         <p className="muted">{u.reviewerLoginNote}</p>
         <ReviewerLoginForm u={u} />
       </section>

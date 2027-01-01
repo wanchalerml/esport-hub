@@ -1146,6 +1146,7 @@ export const u: UI = {
   settingsProfile: "Hồ sơ",
   settingsPrivacy: "Quyền riêng tư",
   settingsNotifications: "Thông báo",
+  textSize: { title: "Cỡ chữ", "70": "Nhỏ nhất", "80": "Nhỏ hơn", "90": "Nhỏ", "100": "Bình thường", "115": "Lớn", "130": "Rất lớn", "150": "Lớn nhất", sample: "Ví dụ: Xin chào, hôm nay đi đâu?", hint: "Lưu trên máy này · Màn hình cuộc gọi có cỡ chữ riêng trong mục Thêm" },
   look: { title: "Giao diện", color: "Màu", light: "Sáng", dark: "Tối", auto: "Theo máy", surface: "Bề mặt", "glass-b": "Kính màu", "glass-a": "Kính trong", solid: "Đặc", hint: "Máy chậm hoặc khó đọc thì chọn Đặc" },
   settingsLanguage: "Ngôn ngữ / khu vực",
   settingsAccount: "Tài khoản",

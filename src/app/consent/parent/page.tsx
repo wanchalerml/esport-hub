@@ -4,6 +4,7 @@ import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { getParentRequest } from "@/server/services/consent";
 import { ParentDecision } from "./ParentDecision";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export default async function ParentConsentPage({ searchParams }: { searchParams
           <>
             {req.consent.draft && <p className="banner">{t.draftBanner}</p>}
             {legal !== locale && t.legalFallbackNote && <p className="banner" lang={locale}>{t.legalFallbackNote}</p>}
-            <h1 style={{ margin: 0, fontSize: 20 }}>{req.consent[legal].title}</h1>
+            <h1 style={{ margin: 0, fontSize: ts(20) }}>{req.consent[legal].title}</h1>
             <p className="help">
               {t.account}: @{req.username} · {t.version} {req.consent.version}
             </p>
