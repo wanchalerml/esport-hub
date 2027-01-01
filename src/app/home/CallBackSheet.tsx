@@ -20,18 +20,21 @@ export function CallBackSheet({ u, row, media, onClose }: { u: UI; row: ChatRow;
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const went = useRef(false); // แตะรัว = โทรครั้งเดียว
-  useBackLayer(true, onClose);
+  const [going, setGoing] = useState(false);
+  useBackLayer(!going, onClose);
   useEscape(true, onClose);
   const title = u.callBackTo.replace("{name}", () => row.title);
   const go = () => {
     if (went.current) return;
     if (callBusy()) return setBusy(true);
     went.current = true;
-    flushSync(onClose);
+    // แผ่นยังบังจออยู่จนห้องเปิด: แตะรัวครั้งที่สองต้องไม่ทะลุไปโดนเมนู/แถวข้างล่าง
+    flushSync(() => setGoing(true));
     // รอขั้น history ของแผ่นนี้ถอยจบก่อน ไม่งั้น back ดึงห้องที่เพิ่งเปิดทิ้ง
     void backSettled().then(() => {
       setCallTicket(row.room, media);
       router.push(`/c/${encodeURIComponent(row.room)}?call=${media}`);
+      setTimeout(onClose, 400); // คอม: รายการแชทอยู่ต่อข้างห้อง
     });
   };
   return (

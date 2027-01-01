@@ -265,7 +265,13 @@ async function tapPage(browser: Browser, br: string, o: { width?: number; theme?
     ws!.send(JSON.stringify({ t: "ev", seq: ++seq, badge: { total: 0, rooms: {} }, ev: { t: "chat", room, at: Date.now(), preview, author: "x", authorName: "Tap B", mine } }));
   };
   const row = (room: string) => p.locator(".chatrow-wrap", { has: p.locator(`a[href$="${encodeURIComponent(room)}"]`) });
-  return { ctx, p, nav, say, row, calls: () => p.evaluate(() => (window as unknown as { __calls: boolean[] }).__calls), tap: (room: string) => row(room).getByTestId("chatrow-call"), sheet: p.getByTestId("row-callback"), go: p.getByTestId("row-callback-go") };
+  /** สายที่ไม่ได้รับเข้ามา → ปุ่มขึ้น (หน้าเพิ่งเปิด รายการอาจยังไม่ฟัง hub = ส่งซ้ำ) */
+  const missed = (room: string, icon: "📞" | "📹" = "📞") =>
+    expect(async () => {
+      await say(room, icon);
+      await expect(row(room).getByTestId("chatrow-call")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+  return { ctx, p, nav, say, missed, row, calls: () => p.evaluate(() => (window as unknown as { __calls: boolean[] }).__calls), tap: (room: string) => row(room).getByTestId("chatrow-call"), sheet: p.getByTestId("row-callback"), go: p.getByTestId("row-callback-go") };
 }
 async function dmOf({ p, nav }: { p: Page; nav: (url: string) => Promise<void> }, user: string) {
   await nav("/chat/home");
@@ -285,11 +291,14 @@ test("#tap-callback: แตะไอคอน → ถาม → โทรกล�
   const room = await dmOf(t, d.tb);
   await t.nav("/chat/home");
   for (const [r, text, mine] of [[room, "📞", true], [room, "\u2060📞", false], [room, "🎤 0:12", false], [d.group, "📞", false]] as const) {
-    await t.say(r, text, mine);
-    await expect(t.row(r).locator(".preview")).not.toHaveText("");
+    await expect(async () => {
+      await t.say(r, text, mine);
+      if (text.includes("\u2060")) await expect(t.row(r).locator(".preview")).toHaveText(/📞/, { timeout: 1000 });
+      else await expect(t.row(r).getByTestId("row-kind")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     await expect(t.tap(r), `${text} ${mine}`).toHaveCount(0);
   }
-  await t.say(room, "📞");
+  await t.missed(room);
   await expect(t.tap(room)).toHaveAccessibleName(/^โทรกลับ Tap B/);
   expect(await p.locator("a button").count()).toBe(0);
   const shut: [string, () => Promise<unknown>][] = [
@@ -327,7 +336,7 @@ test("#tap-callback: แตะไอคอน → ถาม → โทรกล�
 
   for (const [icon, video] of [["📞", false], ["📹", true]] as const) {
     await t.nav("/chat/home");
-    await t.say(room, icon);
+    await t.missed(room, icon);
     await t.tap(room).click();
     await t.go.dblclick();
     await p.waitForURL(/\/chat\/c\/dm/);
@@ -344,7 +353,7 @@ test("#tap-callback: แตะไอคอน → ถาม → โทรกล�
   }
   // แตะที่อื่นของแถว = เข้าห้อง ไม่โทร
   await t.nav("/chat/home");
-  await t.say(room, "📞");
+  await t.missed(room);
   await t.row(room).locator(".title").click();
   await p.waitForURL(/\/chat\/c\/dm/);
   await p.waitForTimeout(600);
@@ -358,7 +367,7 @@ test("#tap-callback คอม: ห้องเดียวกันเปิด�
   const { p } = t;
   const room = await dmOf(t, d.tb);
   await expect(p.locator(".composer textarea")).toBeEnabled();
-  await t.say(room, "📞");
+  await t.missed(room);
   await t.tap(room).click();
   await t.go.click();
   await expect.poll(t.calls, { timeout: 15_000 }).toEqual([false]);
@@ -378,8 +387,9 @@ test("#tap-callback คอม: ห้องเดียวกันเปิด�
   expect(await block("PUT")).toBeLessThan(300);
   try {
     await t.nav("/chat/home");
-    await t.say(room, "📞");
+    await expect(p.locator(".chatrow").first()).toBeVisible();
     if (await t.row(room).count()) {
+      await t.missed(room);
       await t.tap(room).click();
       await t.go.click();
       await p.waitForURL(/\/chat\/c\/dm/);
@@ -400,11 +410,12 @@ test("#tap-callback หน้าตา: แตะได้ ≥ 44px ตรงก
     const t = await tapPage(browser, browserName, { width, theme, ts });
     const room = await dmOf(t, d.tb);
     await t.nav("/chat/home");
-    await t.say(room, "📞", true);
-    const kind = t.row(room).getByTestId("row-kind");
-    await expect(kind).toBeVisible();
+    await expect(async () => {
+      await t.say(room, "📞", true);
+      await expect(t.row(room).getByTestId("row-kind")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     const before = (await t.row(room).boundingBox())!.height;
-    await t.say(room, "📞");
+    await t.missed(room);
     await expect(t.tap(room)).toBeVisible();
     const r = await t.row(room).evaluate((e) => {
       const b = e.querySelector(".chatrow-call")!.getBoundingClientRect();
