@@ -1090,6 +1090,7 @@ export const u: UI = {
   callStatusMore: "点按查看详情",
   callStay: { busy: "正在通话中，请先挂断再试", noRec: "正在通话中，挂断后可以录音", noPlay: "正在通话中，挂断后可以播放语音消息" },
   callUi: { minimize: "返回聊天", expand: "返回通话界面", expandShort: "展开", leaveAsk: "离开聊天会挂断通话。要离开吗？", more: "更多", textSize: "文字大小", smaller: "缩小文字", larger: "放大文字", glyph: "字", s0: "小", s1: "标准", s2: "大", s3: "特大", mutedNote: "麦克风已关闭" },
+  callRec: { ask: "录制通话声音", waiting: "等待 {name} 允许录音…", cancel: "取消", stop: "停止录音", stopShort: "停止", ending: "正在停止…", on: "正在录音", askTitle: "{name} 想把这次通话录音保存在对方的设备上", askNote: "允许后，双方屏幕都会显示录音标记，你可以随时停止", allow: "允许", deny: "不允许", denied: "{name} 没有允许录音", no: "此通话无法录音", old: "{name} 的聊天页面还没收到请求，请对方更新或重新打开聊天后再试", failed: "此设备无法开始录音，请重试", soon: "距离录音时长上限还有 1 分钟", kept: "录音已停止，挂断后可以收听或保存文件", stopped: "录音已停止", trayTitle: "通话录音", trayNote: "文件只在此设备上，不保存的话关闭页面后会丢失", save: "保存到设备", saved: "文件已发送到设备", del: "删除", delAsk: "这个文件还没保存，要删除吗？" },
   dataSaverSetting: "通话省流量",
   dataSaverHelp: "略微降低视频和语音质量以减少流量 · 自动 = 使用移动数据或开启省流量模式时自动开启",
   dataSaverOpts: { auto: "自动", on: "开启", off: "关闭" },

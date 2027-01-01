@@ -1090,6 +1090,7 @@ export const u: UI = {
   callStatusMore: "탭하여 자세히",
   callStay: { busy: "통화 중이에요. 통화를 끝내고 다시 시도하세요", noRec: "통화 중이에요. 통화가 끝나면 녹음할 수 있어요", noPlay: "통화 중이에요. 통화가 끝나면 음성 메시지를 들을 수 있어요" },
   callUi: { minimize: "채팅으로 돌아가기", expand: "통화 화면으로 돌아가기", expandShort: "펼치기", leaveAsk: "채팅을 나가면 통화가 끝나요. 나갈까요?", more: "더보기", textSize: "글자 크기", smaller: "글자 작게", larger: "글자 크게", glyph: "가", s0: "작게", s1: "보통", s2: "크게", s3: "아주 크게", mutedNote: "마이크가 꺼져 있음" },
+  callRec: { ask: "통화 음성 녹음", waiting: "{name}님의 녹음 허용을 기다리는 중…", cancel: "취소", stop: "녹음 중지", stopShort: "중지", ending: "중지하는 중…", on: "녹음 중", askTitle: "{name}님이 이 대화를 자신의 기기에 녹음하려고 합니다", askNote: "허용하면 양쪽 화면에 녹음 표시가 나타나며 언제든지 중지할 수 있습니다", allow: "허용", deny: "허용 안 함", denied: "{name}님이 녹음을 허용하지 않았습니다", no: "이 통화는 녹음할 수 없습니다", old: "{name}님의 채팅이 아직 요청을 받지 못했습니다. 업데이트하거나 채팅을 다시 연 뒤 시도하세요", failed: "이 기기에서 녹음을 시작할 수 없습니다. 다시 시도하세요", soon: "최대 녹음 시간까지 1분 남았습니다", kept: "녹음을 중지했습니다. 전화를 끊으면 듣거나 저장할 수 있습니다", stopped: "녹음이 중지되었습니다", trayTitle: "통화 녹음", trayNote: "파일은 이 기기에만 있으며 저장하지 않으면 페이지를 닫을 때 사라집니다", save: "기기에 저장", saved: "파일을 기기로 보냈습니다", del: "삭제", delAsk: "아직 저장하지 않은 파일입니다. 삭제할까요?" },
   dataSaverSetting: "통화 데이터 절약",
   dataSaverHelp: "영상·음성 품질을 조금 낮춰 데이터를 덜 써요 · 자동 = 모바일 데이터나 데이터 절약 모드일 때 켜짐",
   dataSaverOpts: { auto: "자동", on: "켜기", off: "끄기" },

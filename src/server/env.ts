@@ -103,6 +103,8 @@ export interface Env {
   /** เพดานข้อมูลขาออกต่อวัน (GB) ค่าเริ่มต้น 100 · "1" = เปิดวิดีโอพรีเมียม (ปิดไว้ ยังไม่ขาย) */
   MEDIA_DAILY_CAP_GB?: string;
   PREMIUM_VIDEO_ENABLED?: string;
+  /** #call-record: "1" = เปิดปุ่มบันทึกเสียงสาย 1:1 · ปิดไว้จนข้อความนโยบายได้รับอนุมัติ */
+  CALL_RECORD_ENABLED?: string;
   /** ทดสอบ TURN ในเครื่อง (coturn) เท่านั้น */
   DEV_TURN_URL?: string;
   DEV_TURN_USER?: string;

@@ -112,10 +112,21 @@ export type ClientMsg =
   /** #call-answer-silent: คนรับกดรับแล้ว กำลังเปิดไมค์/เตรียมต่อ (accept ตามมาเมื่อพร้อม) · หน้าเก่าไม่ส่ง = เหมือนเดิม */
   | { t: "call"; action: "answering"; callId: string }
   | { t: "call"; action: "signal"; callId: string; data: CallSignal }
+  /** #call-record: ขอ/ตอบ/หยุดบันทึกเสียงสาย 1:1 (ไม่มีเสียงผ่านเซิร์ฟเวอร์) — DO ตัดสินและส่งต่อ */
+  | { t: "call"; action: "rec"; callId: string; op: RecOp }
   // ───── รายงานไบต์ที่วัดจาก getStats (มิเตอร์ข้อมูล) ─────
   | { t: "media_stats"; kind: "sfu" | "turn" | "p2p"; bytes: number }
   /** #call-mb-health: ตัวเลขท้ายสาย (ไบต์รวมส่ง+รับ · โหมด · ชนิดเน็ต · เส้นทาง) — DO ตรวจว่าเป็นคู่สายที่เพิ่งจบ */
   | { t: "call_mb"; callId: string; bytes: number; mode: "normal" | "saver" | "saver3g"; net: "cellular" | "wifi" | null; route: "p2p" | "turn"; video: boolean };
+
+/** ask = ขอ · seen = หน้าของอีกฝั่งขึ้นแผ่นถามแล้ว (หน้าเก่าไม่ส่ง) · allow/deny = คำตอบ · stop = หยุด/ยกเลิกคำขอ (ฝั่งไหนก็ได้) */
+export type RecOp = "ask" | "seen" | "allow" | "deny" | "stop";
+/** ask/seen = ส่งต่อ · deny = อีกฝั่งไม่อนุญาต · no = สายนี้บันทึกไม่ได้ (ไม่บอกเหตุ) · on = เริ่มได้ (ทั้งสองฝั่ง) · off = ไม่ได้บันทึก (ทั้งสองฝั่ง) */
+export type RecState = "ask" | "seen" | "deny" | "no" | "on" | "off";
+/** ไม่ตอบภายในเท่านี้ = ไม่อนุญาต */
+export const REC_ASK_MS = 20_000;
+/** ขอได้กี่ครั้งต่อสาย (กันกดขอรัว) */
+export const REC_ASKS_MAX = 3;
 
 export interface CallSignal {
   sdp?: { type: "offer" | "answer"; sdp: string };
@@ -213,6 +224,8 @@ export type ServerMsg =
   | { t: "call"; action: "accepted"; callId: string }
   | { t: "call"; action: "signal"; callId: string; from: string; data: CallSignal }
   | { t: "call"; action: "end"; callId: string; reason: string }
+  /** #call-record: by = คนอัด (เฉพาะ on) */
+  | { t: "call"; action: "rec"; callId: string; op: RecState; by?: string }
   // #call-bg-keep: คู่สาย socket หลุด (away) รอต่อกลับ ≤ 30 วิ · ต่อกลับแล้ว (back)
   | { t: "call"; action: "away" | "back"; callId: string; from: string }
   // สายที่มีผู้เยาว์: relay เท่านั้น · video=false = ถึงเพดานข้อมูลวันนี้ เหลือเสียง (#esport-teen-relay)

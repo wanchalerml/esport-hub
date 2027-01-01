@@ -5,6 +5,7 @@
  * ไฟล์: AAC/MP4 32 kbps เมื่ออัดได้ (เล่นได้ทุกเครื่อง) · ไม่งั้น Opus (webm/ogg) 24 kbps · ส่งผ่านระบบไฟล์ (ตรวจ magic bytes + เพดานต่อวัน + 90 วัน)
  * เล่น: ฟองเสียง (เล่น/หยุด · คลื่นเสียงลากเลื่อน · เวลา · 1x/1.5x/2x · จุดยังไม่ฟัง) · เล่นทีละคลิป · ถอดเป็นข้อความเมื่อกดเท่านั้น
  */
+import { pickMime } from "@/lib/rec-mime";
 import { callBusy, subscribeLine } from "@/lib/call-line";
 import { useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
@@ -36,15 +37,6 @@ const unb64u = (s: string) => {
     return new Uint8Array();
   }
 };
-function pickMime(): string {
-  const MR = typeof MediaRecorder !== "undefined" ? MediaRecorder : null;
-  if (!MR) return "";
-  // #esport-voice-play-bug: AAC/MP4 ก่อน = ไฟล์ที่ iPhone/Android/คอมเล่นได้ในตัวทุกเครื่อง (Chrome 126+ และ Safari อัดได้)
-  // อัด MP4 ไม่ได้ (Firefox/Chrome เก่า) = Opus เหมือนเดิม · เครื่องที่เปิด Opus ไม่ได้ ตัวเล่นถอดรหัสเองด้วย Web Audio
-  // "audio/mp4" เฉย ๆ ไว้ท้าย: Chrome ที่ไม่มีตัวเข้ารหัส AAC จะใส่ Opus ใน MP4 (ไม่ใช่ไฟล์สากล) · Safari รุ่นเก่าตอบได้แค่ชื่อนี้
-  for (const m of ["audio/mp4;codecs=mp4a.40.2", "audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]) if (MR.isTypeSupported(m)) return m;
-  return "";
-}
 function shrinkWave(levels: number[]): Uint8Array {
   const out = new Uint8Array(WAVE_N);
   if (!levels.length) return out;

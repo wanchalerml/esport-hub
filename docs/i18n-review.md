@@ -186,3 +186,5 @@
 
 ## #links-tap-outside (issue #268) — ถามก่อนเปิดลิงก์จากคนที่ยังไม่ใช่เพื่อน (zh-Hans / ko / lo / vi = machine draft)
 `u.linkAsk` ("เปิด {host} ไหม") · `u.linkOpen` ("เปิด") · ข้อความเตือนใต้หัวข้อ = `u.leavingBody` เดิม
+
+`u.callRec.*` (#call-record ขออนุญาตและบันทึกเสียงสาย 1:1) — zh/ko/lo/vi เป็นร่างจากเครื่อง ขอเจ้าของภาษาตรวจ โดยเฉพาะคำขออนุญาต `askTitle` `askNote`
