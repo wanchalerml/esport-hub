@@ -68,7 +68,7 @@ function rig(o: Opt) {
   };
 }
 const open = async (who: "rec1" | "rec2", o: Opt, lang = "th", ua?: string) => {
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", acceptDownloads: true, viewport: { width: 390, height: 844 }, storageState: `${STATE}/${who}.json`, permissions: ["microphone"], ...(ua ? { userAgent: ua } : {}) });
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", acceptDownloads: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: process.env.SHOTS_2X ? 2 : 1, storageState: `${STATE}/${who}.json`, permissions: ["microphone"], ...(ua ? { userAgent: ua } : {}) });
   await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
   await ctx.addInitScript(rig, o);
   const page = await ctx.newPage();
@@ -275,7 +275,31 @@ test("แอป Android = ไม่มีปุ่ม · สวิตช์ป�
   await t1.a.locator(".call-more-x").click();
   await ask(t1.b);
   await expect(t1.a.getByTestId("rec-ask")).toBeVisible();
+  await t1.a.keyboard.press("Escape"); // Esc = ไม่อนุญาต สายอยู่ต่อ
+  await expect(t1.b.getByTestId("rec-note")).toContainText("ไม่ได้อนุญาต");
+  await expect(t1.a.locator(".call-ui[data-phase=active]:not([data-mini])")).toBeVisible();
   await t1.close();
+  // สวิตช์ปิด = /calls/ice ไม่มี record
+  const off = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", storageState: `${STATE}/rec1.json`, permissions: ["microphone"] });
+  const B = await open("rec2", { hz: [B_HZ] });
+  await off.addInitScript(rig, { hz: [A_HZ] });
+  const a = await off.newPage();
+  await a.route("**/api/calls/ice**", async (r) => {
+    const res = await r.fetch();
+    const { record, ...rest } = (await res.json()) as { record?: boolean };
+    expect(record).toBe(true);
+    await r.fulfill({ response: res, json: rest });
+  });
+  await a.goto(`${BASE}${dm()}`);
+  await a.waitForFunction(() => (window as unknown as W).__rt.some((s) => s.readyState === 1));
+  await a.locator(".app-top button.ibtn-accent").first().click();
+  await B.page.locator(".call-btn.ok").click({ timeout: 15_000 });
+  await expect(a.locator(".call-ui[data-phase=active]")).toBeVisible({ timeout: 20_000 });
+  await a.getByTestId("call-more").click();
+  await expect(a.getByTestId("call-share")).toBeVisible();
+  await expect(a.getByTestId("call-rec")).toHaveCount(0);
+  await off.close();
+  await B.ctx.close();
 });
 
 for (const [l, d] of Object.entries(DICTS))

@@ -98,7 +98,7 @@ export function RecAsk({ u, name, onAnswer }: { u: UI; name: string; onAnswer: (
     box.current?.focus({ preventScroll: true });
     const esc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       no.current(false);
     };
     window.addEventListener("keydown", esc, true);
