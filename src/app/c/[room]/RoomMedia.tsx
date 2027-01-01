@@ -1,8 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ExtLink } from "@/components/ExtLink";
 import { Icon, IconButton } from "@/components/Icon";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { extLink } from "@/lib/ext-link";
 import { useBackLayer } from "@/lib/use-back-layer";
 import { useEscape } from "@/lib/use-escape";
 import type { MediaItem, MediaKind, MediaPage } from "@/realtime/protocol";
@@ -12,7 +14,7 @@ const KINDS: MediaKind[] = ["photo", "file", "link"];
 type Tab = { items: MediaItem[]; next: number | null };
 
 /** #room-media (issue #208 PR 2): รูป/ไฟล์/ลิงก์ของห้อง แยกตามเดือน ใหม่ก่อน · แตะ = ไปที่ข้อความ */
-export function RoomMedia({ u, room, locale, who, src, revealed, removed, onGo, onClose }: {
+export function RoomMedia({ u, room, locale, who, src, revealed, removed, linkSafe, onAskLink, onGo, onClose }: {
   u: UI;
   room: string;
   locale: string;
@@ -22,6 +24,9 @@ export function RoomMedia({ u, room, locale, who, src, revealed, removed, onGo, 
   revealed: ReadonlySet<string>;
   /** ข้อความที่เพิ่งถูกลบระหว่างเปิดหน้านี้ */
   removed: string | null;
+  /** #links-tap-outside: คนส่งนี้เปิดลิงก์ได้ทันทีไหม · ไม่ = ถามก่อน */
+  linkSafe: (author: string) => boolean;
+  onAskLink: (raw: string) => void;
   onGo: (m: { id: string; seq: number }) => void;
   onClose: () => void;
 }) {
@@ -128,10 +133,10 @@ export function RoomMedia({ u, room, locale, who, src, revealed, removed, onGo, 
                   }
                   if (!i.links) return [row("hidden", "link", u.linkHidden)];
                   return i.links.map((l) =>
-                    row(l, "link", l, "", (
-                      <a className="ibtn ibtn-glass" href={`/chat/out?url=${encodeURIComponent(l)}`} rel="noopener noreferrer nofollow" aria-label={`${t.open} ${l}`} title={t.open}>
+                    row(l, "link", extLink(l)?.label ?? l, "", (
+                      <ExtLink className="ibtn ibtn-glass" raw={l} onAsk={linkSafe(i.author_id) && !extLink(l)?.tricky ? undefined : onAskLink} aria-label={`${t.open} ${extLink(l)?.label ?? l}`} title={t.open}>
                         <Icon name="external-link" />
-                      </a>
+                      </ExtLink>
                     )),
                   );
                 })}

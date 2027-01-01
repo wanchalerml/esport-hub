@@ -1,12 +1,13 @@
 "use client";
 import { chatGo, chatReload } from "@/lib/chat-go";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { L } from "@/components/L";
 import { ReportButton } from "@/components/ReportButton";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { IconButton } from "@/components/Icon";
+import { useOutsideClose } from "@/lib/use-outside-close";
 import { useEscape } from "@/lib/use-escape";
 
 type Member = { id: string; username: string | null; display_name: string | null; avatar_url?: string | null; is_creator: boolean };
@@ -21,11 +22,13 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin, onSearch, onMe
   const [picked, setPicked] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const errText = (x: unknown) => u.groupErrors[x instanceof Error ? x.message : ""] ?? u.error;
-  useEscape(open !== null, () => setOpen(null));
+  useEscape(open === "members" || open === "add", () => setOpen(null));
+  const box = useRef<HTMLSpanElement | null>(null);
+  useOutsideClose(open === "menu", () => setOpen(null), [box]);
   const loadMembers = async () => setMembers(await api(`/chat/api/dms/${threadId}/members`));
 
   return (
-    <span className="menu">
+    <span className="menu" ref={box}>
       <IconButton name="ellipsis" label={u.moreActions} aria-expanded={open === "menu"} onClick={() => setOpen((x) => (x ? null : "menu"))} />
       {open === "menu" && (
         <span className="menu-pop" role="menu">
@@ -74,7 +77,7 @@ export function GroupMenu({ u, threadId, me, pinned, onTogglePin, onSearch, onMe
         </span>
       )}
       {(open === "members" || open === "add") && (
-        <div className="install-sheet" role="dialog" aria-modal="true" onClick={() => setOpen(null)}>
+        <div className="install-sheet" role="dialog" aria-modal="true" onClick={() => !(open === "add" && picked.length) && setOpen(null)}>
           <div className="card stack sheet-panel" data-testid="group-sheet" onClick={(e) => e.stopPropagation()}>
             {open === "members" && members && (
               <>

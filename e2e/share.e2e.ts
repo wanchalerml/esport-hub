@@ -59,7 +59,7 @@ test("แชร์ลิงก์ RRevX → เลือกห้อง → ส�
   await page.waitForURL(`**/c/${encodeURIComponent(room)}`);
   const card = page.getByTestId("link-card").last();
   await expect(card).toContainText("rrevx.com/p/e2e-share");
-  expect(await card.getAttribute("href")).toBe(`/out?url=${encodeURIComponent(LINK)}`);
+  await expect(card).toHaveAttribute("href", LINK); // กดจริง → e2e/links-tap-outside
   await page.screenshot({ path: "docs/review/share/chat-card-384.png" });
   await ctx.close();
 });

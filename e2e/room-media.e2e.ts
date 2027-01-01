@@ -154,7 +154,7 @@ test("ห้องว่าง = บอกว่ายังไม่มี · �
   await expect(items).toContainText("ตารางแข่งรอบชิงชนะเลิศ");
   await a.page.getByTestId("media-link").tap();
   await expect(items).toHaveCount(2);
-  await expect(items.first().locator("a")).toHaveAttribute("href", `/chat/out?url=${encodeURIComponent("https://example.com/bracket")}`);
+  await expect(items.first().locator("a")).toHaveAttribute("href", "https://example.com/bracket");
   await wsDelete(b.page, link);
   await expect(items).toHaveCount(1);
   await a.page.getByTestId("media-photo").tap();
