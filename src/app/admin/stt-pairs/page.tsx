@@ -13,7 +13,7 @@ export default async function AdminSttPairsPage() {
   const { ctx, me } = await requirePage("/admin/stt-pairs");
   if (!me.is_app_admin) notFound();
   return (
-    <AppShell title={u.sttAdminTitle} back="/admin" tab="settings" isAdmin wide>
+    <AppShell solid title={u.sttAdminTitle} back="/admin" tab="settings" isAdmin wide>
       <AdminSttPairs u={u} initial={await listPairs(ctx, "pending")} />
     </AppShell>
   );

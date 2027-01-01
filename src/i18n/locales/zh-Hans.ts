@@ -1159,6 +1159,7 @@ export const u: UI = {
   settingsProfile: "个人资料",
   settingsPrivacy: "隐私",
   settingsNotifications: "通知",
+  look: { title: "应用外观", color: "颜色", light: "浅色", dark: "深色", auto: "跟随设备", surface: "质感", "glass-b": "彩色玻璃", "glass-a": "透明玻璃", solid: "实色", hint: "手机较慢或看不清时，请选实色" },
   settingsLanguage: "语言 / 地区",
   settingsAccount: "账户",
   settingsSafety: "安全",

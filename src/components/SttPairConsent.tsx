@@ -103,7 +103,7 @@ export function SttPairSettings({ u, locale }: { u: UI; locale: string }) {
     }
   };
   return (
-    <section className="card stack" style={{ marginTop: 12 }} data-testid="stt-pair-settings">
+    <section className="card stack solid" style={{ marginTop: 12 }} data-testid="stt-pair-settings">
       <h2 style={{ margin: 0, fontSize: 16 }}>{u.sttPairTitle}</h2>
       <p className="help" style={{ margin: 0 }} data-testid="stt-pair-state">
         {s.consented ? u.sttPairOn.replace("{n}", String(s.pairs)) : s.minor ? u.sttPairMinor : !s.enabled ? u.sttPairDisabled : u.sttPairOff}

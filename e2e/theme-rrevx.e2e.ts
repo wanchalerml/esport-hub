@@ -28,15 +28,31 @@ function contrastFailures(page: Page) {
     };
     // พื้นจริง: ไล่ขึ้นไปหาพื้นทึบ · พื้น gradient = ใช้สีที่สว่างและมืดสุดของ gradient (ต้องผ่านทั้งคู่)
     const bgs = (el: Element | null): number[][] => {
+      // #glass-ui: ชั้นโปร่งที่ผ่านมา (บนสุดก่อน) → ผสมลงบนพื้นจริงทุกสีที่เป็นไปได้
+      const veil: number[][] = [];
+      const mix = (base: number[][]) => base.map((b) => veil.reduceRight((under, v) => [0, 1, 2].map((i) => v[i] * v[3] + under[i] * (1 - v[3])), b));
       for (let e = el; e; e = e.parentElement) {
         const s = getComputedStyle(e);
         const img = s.backgroundImage;
         if (img && img.includes("gradient")) {
           const stops = img.match(/(rgba?|color)\([^)]+\)/g)?.map(parse).filter((c) => c[3] === undefined || c[3] > 0.5);
-          if (stops?.length) return stops;
+          if (stops?.length) return mix(stops);
         }
         const c = parse(s.backgroundColor);
-        if (c.length >= 3 && (c[3] === undefined || c[3] > 0.9)) return [c];
+        if (c.length >= 3 && (c[3] === undefined || c[3] > 0.9)) return mix([c]);
+        if (c[3] > 0) veil.push(c);
+        const under = parse(getComputedStyle(e, "::before").backgroundColor);
+        if (e.matches(".app-top, .wa-toptabs") && under[3] > 0) veil.push(under);
+        // แถบที่เนื้อหาเลื่อนผ่านใต้: แย่สุด = ดำ/ขาวล้วนอยู่ข้างหลัง
+        if (e.matches(".app > .app-top, .tabbar") && veil.length) return mix([[0, 0, 0], [255, 255, 255]]);
+        if (e.matches(".app, .room-shell")) {
+          const sky = getComputedStyle(e, "::before").backgroundImage;
+          if (sky.includes("gradient")) {
+            const base = parse(getComputedStyle(document.documentElement).backgroundColor);
+            const glow = (sky.match(/rgba?\([^)]+\)/g) ?? []).map(parse).filter((c) => c[3] !== 0);
+            return mix([base, ...glow.map((c) => [0, 1, 2].map((i) => c[i] * (c[3] ?? 1) + base[i] * (1 - (c[3] ?? 1))))]);
+          }
+        }
       }
       return [[255, 255, 255]];
     };
@@ -76,9 +92,9 @@ const pages = (dm: string) => [
   { name: "timeline", path: "/timeline", auth: true, ready: "main" },
 ];
 
-for (const scheme of ["light", "dark"] as const) {
+for (const [scheme, lookOf] of [["light", "solid"], ["dark", "solid"], ["light", "glass-b"], ["dark", "glass-b"], ["light", "glass-a"], ["dark", "glass-a"]] as const) {
   for (const [size, viewport] of Object.entries(SIZES)) {
-    test(`ธีม ${scheme} ${size}px: 9 หน้า contrast AA + หัวขาว + ปุ่มหลักน้ำเงิน`, async ({ browser, browserName }) => {
+    test(`ธีม ${scheme} ${lookOf} ${size}px: 9 หน้า contrast AA + หัวขาว + ปุ่มหลักน้ำเงิน`, async ({ browser, browserName }) => {
       test.skip(browserName !== "chromium", "ภาพ/สีเหมือนกันทุกเบราว์เซอร์ · ถ่ายครั้งเดียว");
       for (const p of pages(data().dm)) {
         const ctx = await browser.newContext({
@@ -86,29 +102,29 @@ for (const scheme of ["light", "dark"] as const) {
           ...(p.auth ? { storageState: `${STATE}/nok.json` } : {}),
         });
         if (scheme === "dark") await darkTheme(ctx);
-        await ctx.addCookies([{ name: "lang", value: "th", url: "https://localhost:8790" }]);
+        await ctx.addCookies([{ name: "lang", value: "th", url: "https://localhost:8790" }, { name: "arena_look", value: lookOf, url: "https://localhost:8790" }]);
         const page = await ctx.newPage();
         await page.goto(p.path);
         await page.locator(p.ready).first().waitFor();
         await page.waitForTimeout(300);
         // โลโก้ทุกจุด = ไฟล์ชุดกลาง (หัว/หน้า = ตัว A ล้วน · การ์ดติดตั้ง = ไอคอนแอป)
         for (const src of await page.locator("img.logo").evaluateAll((a) => a.map((i) => (i as HTMLImageElement).getAttribute("src")))) expect(src).toMatch(/^\/chat\/icons\/arena-(mark|icon)\.svg\?v=[0-9a-f]{8}$/);
-        if (p.auth) {
+        if (p.auth && lookOf === "solid") {
           const top = await page.evaluate(() => {
             const el = document.querySelector(".app-top") ?? document.querySelector(".tabbar");
             return el ? getComputedStyle(el).backgroundColor : "";
           });
           expect(top, `${p.name} หัว`).toBe(scheme === "light" ? "rgb(255, 255, 255)" : "rgb(17, 26, 46)");
         }
-        expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "พื้น").toBe(scheme === "light" ? "rgb(244, 246, 250)" : "rgb(10, 16, 32)");
+        expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), "พื้น").toBe(scheme === "light" ? "rgb(244, 246, 250)" : "rgb(10, 16, 32)");
         const btn = page.locator(".btn-primary:not(.btn-hero), .btn-sm.primary").locator("visible=true").first();
         if (p.name !== "login" && (await btn.count())) { // หน้าเข้าสู่ระบบ: ปุ่มอีเมลเป็นปุ่มรอง (Google เด่นสุด)
           expect(await btn.evaluate((b) => getComputedStyle(b).backgroundColor)).toBe("rgb(30, 77, 212)");
           expect(await btn.evaluate((b) => getComputedStyle(b).color)).toBe("rgb(255, 255, 255)");
         }
-        expect(await contrastFailures(page), `${p.name} ${scheme} ${size}`).toEqual([]);
+        expect(await contrastFailures(page), `${p.name} ${scheme} ${lookOf} ${size}`).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "ไม่ล้นแนวนอน").toBe(true);
-        await page.screenshot({ path: `docs/review/theme/${p.name}-${size}-${scheme}.png` });
+        await page.screenshot({ path: `docs/review/theme/${p.name}-${size}-${scheme}${lookOf === "solid" ? "" : `-${lookOf}`}.png` });
         await ctx.close();
       }
     });

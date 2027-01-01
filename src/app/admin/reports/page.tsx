@@ -29,7 +29,7 @@ export default async function AdminReportsPage({ searchParams }: { searchParams:
   const href = (p: number) => `/admin/reports?${new URLSearchParams({ ...(list.state && { s: list.state }), p: String(p) })}`;
   const total = list.counts.new + list.counts.reviewing + list.counts.fixed;
   return (
-    <AppShell title={t.title} tab="settings" isAdmin>
+    <AppShell solid title={t.title} tab="settings" isAdmin>
       <nav className="report-tabs" aria-label={t.setState}>
         <L href="/admin/reports" className={`chip${list.state ? "" : " on"}`} aria-current={list.state ? undefined : "page"}>{t.all} {total}</L>
         {REPORT_STATES.map((s) => (

@@ -6,7 +6,7 @@ import { chromium, expect, test, type Page } from "@playwright/test";
 const STATE = ".e2e/state";
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string };
 const VIEW = { width: 384, height: 830 };
-const bg = () => getComputedStyle(document.body).backgroundColor;
+const bg = () => getComputedStyle(document.documentElement).backgroundColor; // กระจก: สีพื้นอยู่ที่ html (body โปร่งให้เห็นแสงฟุ้ง)
 
 for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
   test(`โหมด Super Apps 384px ${locale}`, async ({ browser }) => {

@@ -21,7 +21,7 @@ export default async function AdminFcmDevicesPage({ searchParams }: { searchPara
   const res = q ? await fcmDevicesForAdmin(ctx, q) : null;
   const cell = (v: boolean | null) => (v === null ? t.unknown : v ? "✅" : "❌");
   return (
-    <AppShell title={t.title} back="/admin" tab="settings" isAdmin wide>
+    <AppShell solid title={t.title} back="/admin" tab="settings" isAdmin wide>
       <section className="card stack" data-testid="admin-fcm-devices">
         <p className="help" style={{ margin: 0 }}>{t.help}</p>
         <FcmDryRun t={t} />

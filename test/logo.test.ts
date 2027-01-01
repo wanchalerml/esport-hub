@@ -1,4 +1,5 @@
 /** #esport-logo / #esport-logo-rrevx / #arena-logo-v3-chat / #chat-logo: โลโก้ arena-icon.svg ในหน้าสำคัญ + alt + อีเมลล็อกอินโหลดรูปจากโดเมนแอปเท่านั้น */
+import { THEME_COLOR } from "../src/lib/look";
 import { describe, expect, it } from "vitest";
 import { loginEmailHtml } from "../src/server/auth/email";
 import { LOGO_ALT, LOGO_MARK_SRC, LOGO_SRC, logoSrc } from "../src/lib/logo";
@@ -36,7 +37,7 @@ describe("โลโก้ AaiixZ Chat", () => {
     }
     expect(code["../src/app/manifest.webmanifest/route.ts"]).toMatch(/background_color: "#0A1020",\s*theme_color: "#0A1020"/);
     // #ui-refresh-chat: แถบสถานะของเครื่อง = สีหัวเว็บ (ขาว · #chat-light) · หัวขาวต้องใช้ตัวหนังสือสถานะสีเข้มบน iOS
-    expect(src["../src/app/layout.tsx"]).toContain('themeColor: "#FFFFFF"');
+    expect(THEME_COLOR.light).toBe("#FFFFFF"); // theme-color ตั้งจาก LOOK_SCRIPT
     expect(src["../src/app/layout.tsx"]).toContain('statusBarStyle: "default"');
     expect(code["../public/sw.js"]).toContain('badge: B + "/icons/badge-96.png?v=" + ICON_V');
     expect(code["../public/sw.js"]).toContain(`const ICON_V = "${ICON_V}";`); // make-icons.py เขียนค่าเดียวกัน

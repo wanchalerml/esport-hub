@@ -29,7 +29,7 @@ export default async function SttRatePage() {
   const base = [...Object.entries(d.baseline.cer).map(([l, v]) => `${name(l)} CER ${v}%`), ...Object.entries(d.baseline.wer).map(([l, v]) => `${name(l)} WER ${v}%`)].join(" · ");
   const fmt = (v: number | null) => (v == null ? "–" : `${v}%`);
   return (
-    <AppShell title={u.sttRateTitle} back="/admin" tab="settings" isAdmin wide>
+    <AppShell solid title={u.sttRateTitle} back="/admin" tab="settings" isAdmin wide>
       <div className="stack stt-rate" data-testid="stt-rate">
         <p className="help" style={{ margin: 0 }}>{u.sttRateHelp}</p>
         <SttAlerts u={u} alerts={d.alerts} names={Object.fromEntries([...d.langs, ...d.alerts.map((a) => a.lang)].map((l) => [l, name(l)]))} />

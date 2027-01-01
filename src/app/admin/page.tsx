@@ -21,7 +21,7 @@ export default async function AdminPage() {
   if (!me.is_app_admin) notFound();
   const [open, reviewing, usage, media, isSuper] = await Promise.all([reviewQueue(ctx, "open"), reviewQueue(ctx, "reviewing"), usageReport(ctx), mediaReport(ctx), isSuperAdmin(ctx)]);
   return (
-    <AppShell title={u.navAdmin} tab="settings" isAdmin>
+    <AppShell solid title={u.navAdmin} tab="settings" isAdmin>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
         <L href="/admin/users" className="btn">{u.adminUsers.open}</L>
         <L href="/admin/reports" className="btn" data-testid="admin-reports-link">{u.adminReports.open}</L>
