@@ -497,9 +497,13 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     void saveQueue(me, info.room, pending.filter((p) => p.queued && !p.failed).map(({ nonce, content, at, reply }) => ({ nonce, content, at, ...(reply ? { reply } : {}) })));
   }, [pending, me, info.room]);
 
-  const sendWs = (m: unknown) => {
-    if (ws.current?.readyState === WebSocket.OPEN) return ws.current.send(JSON.stringify(m));
+  const sendWs = (m: unknown): boolean => {
+    if (ws.current?.readyState === WebSocket.OPEN) {
+      ws.current.send(JSON.stringify(m));
+      return true;
+    }
     queueCall(endQueue.current, m);
+    return false;
   };
   const sendWsRef = useRef(sendWs);
   sendWsRef.current = sendWs;

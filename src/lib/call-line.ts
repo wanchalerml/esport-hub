@@ -28,8 +28,8 @@ export interface Seat {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   Comp: ComponentType<any>;
   props: SeatProps;
-  /** ส่งบน socket ของห้อง (ห้องเก็บคำสั่งวางไว้เองตอนหลุด) */
-  send(m: unknown): void;
+  /** ส่งบน socket ของห้อง (ห้องเก็บคำสั่งวางไว้เองตอนหลุด) · false = socket ยังไม่เปิด (เข้าคิวถ้าเป็นคำสั่งที่ต้องไม่หาย) */
+  send(m: unknown): boolean | void;
 }
 export interface Line {
   key: number;
@@ -41,7 +41,7 @@ export interface Line {
   leave: { current: (() => unknown) | null };
   held: { current: string | null };
   handle: { current: CallHandle | null };
-  send(m: unknown): void;
+  send(m: unknown): boolean | void;
 }
 type Inner = Line & { seat: Seat | null; own: CallSocket | null; closing: CallSocket | null; ready: boolean; pending: ServerMsg[]; queue: unknown[]; onReady: (() => void) | null };
 
@@ -97,6 +97,7 @@ function newLine(s: Seat): Inner {
       if (l.seat) return l.seat.send(m);
       if (l.closing) return l.closing.send(m);
       if (l.busy) l.queue.push(m); // ระหว่างเปลี่ยนหน้า (ห้องถอดแล้ว ยังไม่ได้รับ socket มา)
+      return false;
     },
   };
   return l;
@@ -235,13 +236,26 @@ export function takeWant(callId: string): boolean {
 /**
  * socket ยังไม่เปิด (เพิ่งเข้าห้อง/เน็ตหลุด): คำสั่งที่ต้องไม่หาย = เก็บเข้าคิว ส่งทันทีที่ต่อได้
  * - โทรออก: ไม่เก็บ = ผู้โทรได้ยินเสียงรอสายแต่อีกฝั่งไม่ดังเลย · วางก่อนที่โทรออกจะถูกส่ง = ถอนออก ไม่ส่งทั้งคู่ (อีกฝั่งไม่ดังแล้วหาย)
+ * - รับสาย (#call-answer-silent): กดรับตอนเน็ตหลุด = เก็บ answering/accept (อย่างละครั้ง) แล้วตามด้วย SDP/ICE ตามลำดับ ·
+ *   วางหรือเริ่มสายอื่น = ทิ้งของสายเดิม ไม่รับย้อนหลัง · สัญญาณชั่วขณะ (ดูภาพ/กล้อง/พื้นหลัง) ไม่เก็บ
  */
+type Queued = { t?: string; action?: string; callId?: string; data?: { sdp?: unknown; candidate?: unknown } };
+const isAnswer = (x: Queued) => x.action === "answering" || x.action === "accept" || x.action === "signal";
 export function queueCall(q: unknown[], m: unknown): void {
-  const c = m as { t?: string; action?: string; callId?: string };
+  const c = m as Queued;
   if (c.t !== "call") return;
-  if (c.action === "invite") q.push(m);
-  else if (c.action === "hangup" || c.action === "decline") {
-    const i = q.findIndex((x) => (x as typeof c).action === "invite" && (x as typeof c).callId === c.callId);
+  const drop = (f: (x: Queued) => boolean) => q.splice(0, q.length, ...q.filter((x) => !f(x as Queued)));
+  if (c.action === "signal") {
+    if (c.data?.sdp || c.data?.candidate !== undefined) q.push(m);
+  } else if (c.action === "answering" || c.action === "accept") {
+    drop((x) => isAnswer(x) && (x.callId !== c.callId || x.action === c.action));
+    q.push(m);
+  } else if (c.action === "invite") {
+    drop((x) => isAnswer(x) && x.callId !== c.callId);
+    q.push(m);
+  } else if (c.action === "hangup" || c.action === "decline") {
+    drop((x) => isAnswer(x) && x.callId === c.callId);
+    const i = q.findIndex((x) => (x as Queued).action === "invite" && (x as Queued).callId === c.callId);
     if (i >= 0) q.splice(i, 1);
     else q.push(m);
   }
@@ -271,9 +285,13 @@ class CallSocket {
       if (ws.readyState === WebSocket.OPEN) this.opened(ws);
     } else this.open();
   }
-  send(m: unknown) {
-    if (this.ws?.readyState === WebSocket.OPEN) return this.ws.send(JSON.stringify(m));
+  send(m: unknown): boolean {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(m));
+      return true;
+    }
     queueCall(this.queue, m);
+    return false;
   }
   finish() {
     this.ending = Date.now();

@@ -215,4 +215,22 @@ describe("สายที่สอง", () => {
     L.queueCall(q, m("decline", "c2"));
     expect(q).toHaveLength(2);
   });
+
+  it("#call-answer-silent: กดรับตอนเน็ตหลุด = เก็บครั้งเดียว ตามด้วย SDP/ICE ตามลำดับ · วาง/สายอื่น = ทิ้ง ไม่รับย้อนหลัง", () => {
+    const q: unknown[] = [];
+    const m = (action: string, callId = "c1", data?: unknown) => ({ t: "call", action, callId, ...(data ? { data } : {}) });
+    const sdp = m("signal", "c1", { sdp: { type: "offer", sdp: "v=0" } });
+    const ice = m("signal", "c1", { candidate: null });
+    for (const x of [m("answering"), m("accept"), m("accept"), sdp, ice, m("signal", "c1", { view: "off" })]) L.queueCall(q, x);
+    expect(q).toEqual([m("answering"), m("accept"), sdp, ice]);
+    L.queueCall(q, m("answering", "c2")); // รับสายใหม่ = ของสายเก่าทิ้ง
+    expect(q).toEqual([m("answering", "c2")]);
+    L.queueCall(q, m("accept", "c2"));
+    L.queueCall(q, m("hangup", "c2"));
+    expect(q).toEqual([m("hangup", "c2")]);
+    const r: unknown[] = [];
+    L.queueCall(r, m("accept", "c3"));
+    L.queueCall(r, m("invite", "c4"));
+    expect(r).toEqual([m("invite", "c4")]);
+  });
 });

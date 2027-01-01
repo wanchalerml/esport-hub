@@ -195,6 +195,8 @@ export const u = {
   direct: "ต่อตรง",
   callEnded: "จบการโทร",
   callPeerReconnecting: "กำลังเชื่อมต่อใหม่…",
+  callAnswering: "รับสายแล้ว กำลังต่อ…",
+  callLate: "สายนี้จบก่อนต่อติด",
   callBackBlocked: "กำลังโทรอยู่ กดวางสายเพื่อจบ",
   dataUsed: "ข้อมูล",
   voiceRoom: "ห้องเสียง",
