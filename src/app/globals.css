@@ -958,12 +958,28 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 /* #chat-pin: แถวแชทมีปุ่ม ⋯ (คอม: โผล่ตอนชี้/โฟกัส · มือถือ: กดค้าง) + ไอคอนหมุด · แผ่นเมนูใช้ .sheet-panel/.sheet-actions */
 .chatrow-wrap { position: relative; }
 .chatrow-wrap > .chatrow { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-.chatrow .row-pin { color: var(--muted); flex: none; margin: 0; }
-.chatrow-more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 22px; border: 0; background: var(--card); color: inherit; display: none; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.chatrow .row-pin { color: var(--accent); flex: none; margin: 0; }
+.chatrow-more { position: absolute; right: 4px; top: 0; width: 44px; height: 44px; border-radius: 22px; border: 0; background: none; color: inherit; display: none; align-items: center; justify-content: center; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) {
-  .chatrow-wrap:hover > .chatrow-more, .chatrow-wrap:focus-within > .chatrow-more { display: inline-flex; }
+  /* #chat-list-icons: ชี้/โฟกัส = ⋯ มาแทนเวลาตรงนั้น · เวลากว้างเท่าปุ่มไว้ก่อน หมุดจึงไม่โดนทับและแถวไม่ขยับ */
+  .chatrow-wrap .time { min-width: 44px; text-align: right; }
+  .chatrow-wrap:hover > .chatrow-more, .chatrow-wrap:has(:focus-visible) > .chatrow-more { display: inline-flex; }
+  .chatrow-wrap:hover .time, .chatrow-wrap:has(:focus-visible) .time { visibility: hidden; }
 }
-.chatrow-more:focus-visible { display: inline-flex; outline: 2px solid var(--accent); }
+.chatrow-more:focus-visible { display: inline-flex; outline: 2px solid var(--accent); outline-offset: -6px; }
+
+/* #chat-list-icons (issue #271): แผ่นไอคอนชนิดข้อความล่าสุด · --pv = สีเข้มของแผ่น (ใช้ในลายของไอคอนด้วย) */
+.pv-tile { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 6px; border-radius: 8px; vertical-align: middle; background: linear-gradient(135deg, var(--pv-a), var(--pv)); }
+.pv-voice { --pv-a: var(--arena-cyan, #22D3EE); --pv: var(--arena-blue, #1E4DD4); }
+.pv-missed { --pv-a: #FF7A8A; --pv: #D91E4A; }
+.pv-missedVideo { --pv-a: #FF9A6B; --pv: #D91E4A; }
+.pv-photo { --pv-a: var(--arena-mark-green, #6ED78B); --pv: #0D8C7A; }
+.pv-file { --pv-a: #8FA8FF; --pv: #4A3FD6; }
+.pv-location { --pv-a: #FFC45C; --pv: #E0561B; }
+.pv-contact { --pv-a: #FF9EC4; --pv: #C02A86; }
+.pv-sticker { --pv-a: #D9A2FF; --pv: #7B2FE0; }
+.pv-wave { margin-right: 6px; vertical-align: middle; }
+.pv-word.missed { color: var(--missed); font-weight: 600; }
 html.wa-mode .chatrow-wrap[data-kind="channel"] { display: none; }
 .pin-sheet-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .pin-sheet-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1106,8 +1122,8 @@ html[data-arena-theme="dark"] .stt-rate { --series-1: #338ced; --series-2: #e766
 .admin-report-group .btn { min-height: 44px; width: auto; flex: 0 0 auto; padding-inline: 16px; }
 .admin-report-group details li { display: grid; gap: 4px; justify-items: start; }
 /* #typing-status: "กำลังพิมพ์…/กำลังอัดเสียง…" สีเขียวชั่วคราว (หัวห้อง + รายการแชท) */
-:root { --typing: #15803D; }
-html[data-arena-theme="dark"] { --typing: #4ADE80; }
+:root { --typing: #15803D; --missed: #B3123B; }
+html[data-arena-theme="dark"] { --typing: #4ADE80; --missed: #FF9DAB; }
 .preview.typing-now { color: var(--typing); font-weight: 600; }
 .app-top .peer-status.typing-now { color: var(--typing); font-weight: 600; }
 

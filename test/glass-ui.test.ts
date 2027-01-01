@@ -33,8 +33,8 @@ const sky = (sel: string, base: RGB) => {
 
 const ink2 = { light: hex("#1E293B"), dark: hex("#CBD5E1") };
 const TONES = {
-  light: { base: hex("#F4F6FA"), under: [0, 0, 0] as RGB, vars: block(`html[data-arena-look^="glass"] ${S}`), fg: NAVY, muted: ink2.light, accent: over(hex("#1E4DD4"), 0.66, NAVY), tab: hex("#475569"), tabOn: hex("#1E4DD4"), pre: "html" },
-  dark: { base: NAVY, under: [255, 255, 255] as RGB, vars: block(`html[data-arena-theme="dark"][data-arena-look^="glass"] ${S}`), fg: hex("#F1F5F9"), muted: ink2.dark, accent: hex("#22D3EE"), tab: hex("#B9C2D3"), tabOn: hex("#22D3EE"), pre: 'html[data-arena-theme="dark"]' },
+  light: { base: hex("#F4F6FA"), under: [0, 0, 0] as RGB, vars: block(`html[data-arena-look^="glass"] ${S}`), fg: NAVY, muted: ink2.light, accent: over(hex("#1E4DD4"), 0.66, NAVY), missed: hex("#B3123B"), tab: hex("#475569"), tabOn: hex("#1E4DD4"), pre: "html" },
+  dark: { base: NAVY, under: [255, 255, 255] as RGB, vars: block(`html[data-arena-theme="dark"][data-arena-look^="glass"] ${S}`), fg: hex("#F1F5F9"), muted: ink2.dark, accent: hex("#22D3EE"), missed: hex("#FF9DAB"), tab: hex("#B9C2D3"), tabOn: hex("#22D3EE"), pre: 'html[data-arena-theme="dark"]' },
 };
 
 describe("#glass-ui", () => {
@@ -51,6 +51,7 @@ describe("#glass-ui", () => {
             need(`${look} ${k} บนพื้น`, t[k], s);
             need(`${look} ${k} บนการ์ด`, t[k], over(pane.c, pane.a, s));
           }
+        for (const s of spots) need(`${look} สายที่ไม่ได้รับ บนการ์ดรายการแชท`, t.missed, over(pane.c, pane.a, s)); // #chat-list-icons
       }
       const under = over(bar.c, bar.a, t.under);
       for (const k of ["fg", "muted", "accent", "tab", "tabOn"] as const) need(`${k} บนแถบ`, t[k], under);

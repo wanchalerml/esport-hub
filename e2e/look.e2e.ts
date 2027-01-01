@@ -191,11 +191,17 @@ test("ป๊อปอัปบนกระจกทึบเสมอ: แผ่
     await p.goto(`${BASE}/chat/home`);
     await p.locator(".chatrow").first().waitFor();
     // การ์ดธรรมดาโปร่ง แต่การ์ดในป๊อปอัปทึบ
-    await p.evaluate(() => {
-      for (const html of ['<section class="card" id="t-pane">x</section>', '<div class="install-sheet" role="dialog" id="t-sheet" style="display:none"><div class="card" id="t-pop">x<input class="search" id="t-in"></div></div>']) document.querySelector(".app-main")!.insertAdjacentHTML("beforeend", html);
+    // วาดและวัดในจังหวะเดียว: ถ้าแยกขั้น React อาจวาดหน้าทับก่อนวัด การ์ดทดลองหลุดจากหน้า แล้วอ่านสีได้ค่าว่าง (WebKit บน CI)
+    const bg = await p.evaluate(() => {
+      const main = document.querySelector(".app-main")!;
+      main.insertAdjacentHTML("beforeend", '<section class="card" id="t-pane">x</section><div class="install-sheet" role="dialog" id="t-sheet" style="display:none"><div class="card" id="t-pop">x<input class="search" id="t-in"></div></div>');
+      const of = (id: string) => getComputedStyle(document.getElementById(id)!).backgroundColor;
+      const r = { pane: of("t-pane"), pop: of("t-pop"), input: of("t-in") };
+      for (const id of ["t-pane", "t-sheet"]) document.getElementById(id)!.remove();
+      return r;
     });
-    expect(await solid("#t-pane"), theme).toMatch(/^rgba/);
-    for (const s of ["#t-pop", "#t-in"]) expect(await solid(s), `${theme} ${s}`).toMatch(/^rgb\(/);
+    expect(bg.pane, theme).toMatch(/^rgba/);
+    for (const v of [bg.pop, bg.input]) expect(v, theme).toMatch(/^rgb\(/);
     await p.locator('.chatrow[data-kind="dm"]').first().click({ button: "right" });
     await p.getByTestId("pin-sheet").waitFor();
     expect(await solid('[data-testid="pin-sheet"] > *'), `${theme} แผ่นเมนูแชท`).toMatch(/^rgb\(/);

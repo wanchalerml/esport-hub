@@ -1,5 +1,11 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #chat-list-icons ไอคอนข้อความล่าสุด (issue #271 · 1 ม.ค. 2570) · รวมในใบเดียวกับ #ixzy-assistant + #links-tap-outside + #text-size-web (PR #270)
+- D1/ห้องยังเก็บข้อความสั้นเดิม (`🎤 0:12` `📞` `📷 3` …) และ push ใช้ค่านั้น · หน้าเว็บแยกชนิดด้วย `parsePreview` ใน `src/lib/chat-preview.ts` ที่เดียว · เพิ่มชนิดใหม่ใน `chat-room.ts` = เพิ่มที่นี่ + รูปใน `src/components/PreviewLine.tsx` + สี `.pv-*`
+- ข้อความที่คนพิมพ์เองแต่หน้าตาเหมือนของระบบ นำหน้าด้วย U+2060 (`typedPreview`) ทั้งตอนส่งและแก้ไข · ใช้กับรายการแชทเท่านั้น ห้ามส่งเข้า push
+- `ChatRow.preview_mine` = ฉันเป็นคนส่ง/คนโทร → สายที่โทรไปแล้วไม่รับขึ้น "ไม่มีผู้รับสาย" ไม่ใช่ "สายที่ไม่ได้รับ"
+- คอม: ชี้/โฟกัสแถว ปุ่ม ⋯ มาแทนเวลา (เวลากว้าง ≥ 44px ไว้ก่อน แถวจึงไม่ขยับ) · เทสต์ `test/chat-preview.test.ts` · `e2e/chat-list-icons.e2e.ts`
+
 ## #ixzy-assistant น้อง AaiixZ = อิ๊กซี่ (issue #267 · 1 ม.ค. 2570)
 - `src/components/IxzyFace.tsx`: `IxzyFace` (ตัวเต็ม) + `IxzyHead` (ครอปหน้า 48 px) รับ props ชุดเดียวกับ `RobotFace`/`RobotHead` · ตัว = `public/ai/ixzy-body.webp` ปั้นจาก `src/mascot.py` (สาขา `claude/ixzy-assets`) ท่า wave แบบไม่เรียกตาและปาก ห้ามวาดหรือแก้สีเอง · ตาและปาก = ทรงของ `face()` วาดทับเป็น SVG ครบ 11 โหมด
 - หุ่นเดิมเหลือในหน้าแอดมินและ `/support?preview=eyes` (เปิดดูได้ทุกบัญชี) → เครดิตหุ่นใน /help ยังต้องอยู่

@@ -121,7 +121,7 @@ test.describe("อัด/ส่ง (Chromium + ไมค์จำลอง)", ()
     fakeMic = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
   });
 
-  test("กดค้างอัด → ปล่อยส่ง → อีกฝั่งเห็นในรายการแชททันที ('🎤 0:0x') และเล่นได้", async () => {
+  test("กดค้างอัด → ปล่อยส่ง → อีกฝั่งเห็นในรายการแชททันที (ไอคอนเสียง 0:0x) และเล่นได้", async () => {
     const reader = await open(fakeMic!, "ton", "/home");
     await reader.page.waitForTimeout(1500); // realtime ต่อแล้ว
     const s = await open(fakeMic!, "nok", roomPath(data().dm));
@@ -130,7 +130,7 @@ test.describe("อัด/ส่ง (Chromium + ไมค์จำลอง)", ()
     const before = await bubbles(s.page);
     await hold(s.page, 1800);
     await expect.poll(() => bubbles(s.page), { timeout: 8000 }).toBe(before + 1);
-    await expect(reader.page.locator(".chatrow:not(.pinned-ai)").first()).toContainText("🎤 0:0", { timeout: 3000 });
+    await expect(reader.page.locator(".chatrow:not(.pinned-ai)").first().locator('[data-testid=row-kind][data-kind=voice]')).toContainText("0:0", { timeout: 3000 });
     await s.page.screenshot({ path: `${SHOTS}/sent-384.png` });
     // อีกฝั่งเปิดห้องแล้วเล่น
     await reader.page.goto(`${BASE}${roomPath(data().dm)}`);

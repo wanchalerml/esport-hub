@@ -15,6 +15,7 @@ import { utcDay } from "@/server/usage";
 import { callKey, mbRow, parseMbReport, thaiDay, thaiMidnight } from "@/server/calls/mb-stats";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
+import { typedPreview } from "@/lib/chat-preview";
 import { deliver, fcmAccount, messageRecipients, reactionNotifiers, PUSH_BUDGET, pushKeys, pushOn, stickerPush, stickerPushText, type PushStats } from "@/server/services/push";
 import { recordCallPush, resultFromStats, settleCallPush } from "@/server/services/call-push-log";
 import { STT_REDO_MAX, STT_SHARE, STT_USER_SECONDS, runWhisper, sttTurboNeurons } from "@/server/translate/stt";
@@ -628,12 +629,14 @@ export class ChatRoom extends DurableObject<Env> {
             : input.sticker_id
               ? "🙂"
               : "";
-    this.setLastPreview({ id, author: userId, text: preview });
+    // #chat-list-icons: คนพิมพ์ 📞 เองต้องไม่ขึ้นเป็นสายที่ไม่ได้รับ · รายการแชทเท่านั้น push ใช้ preview เดิม
+    const listPreview = safeContent && !opts.contact ? typedPreview(preview) : preview;
+    this.setLastPreview({ id, author: userId, text: listPreview });
     // นับข้อความต่อเกม (#esport-p3): สะสมใน DO แล้วเขียน D1 ครั้งเดียวตอน alarm
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
     await this.queuePush("msg", userId, id, preview === "🙂" && input.sticker_id ? stickerPush(input.sticker_id) : preview); // target = id ข้อความ (mid ใน payload · #icon-badge-count-chat)
     // รายการแชทของสมาชิกอัปเดตเองทันที (#esport-realtime) — ไม่รอ push/ไม่ต้องรีเฟรช
-    this.ctx.waitUntil(this.notifyChat(userId, now, preview, safeContent).catch(() => {}));
+    this.ctx.waitUntil(this.notifyChat(userId, now, listPreview, safeContent).catch(() => {}));
     await this.scheduleFlush();
     return m;
   }
@@ -656,7 +659,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (this.isPinned(id)) this.pinsChanged();
     const lp = this.lastPreview();
     if (lp?.id === id && m.content) {
-      this.setLastPreview({ ...lp, text: m.content.replace(/\s+/g, " ").slice(0, 80) });
+      this.setLastPreview({ ...lp, text: typedPreview(m.content.replace(/\s+/g, " ").slice(0, 80)) });
       await this.scheduleFlush();
     }
     return m;
