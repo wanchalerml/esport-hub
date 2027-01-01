@@ -3,7 +3,6 @@
  * ซ้อนกัน = ตัวที่วันจริงใกล้กว่า (25 ธ.ค. = คริสต์มาส) · ลอยกระทงขึ้นเองเมื่อมีวันทางการในปฏิทินสติกเกอร์ ห้ามเดา
  */
 import { festivalSpans } from "@/stickers/festivals";
-import type { EyeMode } from "@/components/RobotAvatar";
 
 export const SEASONS = ["newyear", "cny", "love", "songkran", "halloween", "xmas", "loykrathong"] as const;
 export type Season = (typeof SEASONS)[number];
@@ -19,4 +18,4 @@ export function ixzySeason(now: number): Season | null {
 }
 
 /** พลุและหัวใจไม่เข้ากับหน้าขอโทษ/หลับ */
-export const seasonHidden = (s: Season, eye: EyeMode): boolean => (s === "newyear" || s === "love") && (eye === "sorry" || eye === "sleep");
+export const seasonHidden = (s: Season, eye: string): boolean => (s === "newyear" || s === "love") && (eye === "sorry" || eye === "sleep");

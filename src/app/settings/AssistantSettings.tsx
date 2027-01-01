@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { IxzySmall } from "@/components/IxzyFace";
-import { readVoiceStyle, saveVoiceStyle, speakDevice, type VoiceStyle } from "@/lib/ixzy-voice";
+import { readVoiceStyle, saveVoiceStyle, speakDevice } from "@/lib/ixzy-speak";
+import type { VoiceStyle } from "@/lib/ixzy-voice";
 import { clipUrl } from "@/lib/voice-clips";
 import { callBusy } from "@/lib/call-line";
 

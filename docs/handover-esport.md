@@ -1,5 +1,11 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #ixzy-voice + #ixzy-season เสียงการ์ตูนและชุดเทศกาล (issue #272 · 1 ม.ค. 2570)
+- เสียง: ค่า pitch/rate ทั้งหมดอยู่ที่ `VOICE` ใน `src/lib/ixzy-voice.ts` · พูดจริงใน `src/lib/ixzy-speak.ts` (เบราว์เซอร์ → หรือ `ArenaAndroid.speak` ผลกลับเป็น event `arena-speak` detail `{id, state}`) · เรื่องจริงจัง (`isSerious`) = เสียงปกติเสมอ · ผู้ใช้เลือกใน ตั้งค่าผู้ช่วย จำใน localStorage `aaiixz-ixzy-voice`
+- คลิปสำเร็จรูป: วางไฟล์ที่ `public/ai/voice/th/<id>.mp3` แล้วเติม id ใน `CLIP_FILES` (`src/lib/voice-clips.ts`) · ข้อความต้องตรง i18n (มี test) · ห้ามเรียก API เสียงภายนอก/ใส่คีย์
+- คำลงท้ายไทย คับ/ค้าบบ อยู่ใน `brain.ts` แต่กติกาแอดมินใน D1 (/admin/support) ชนะ → ต้องแก้ค่า "ลงท้าย ครับ" ที่นั่นตอนขึ้นจริง
+- ชุดเทศกาล: `src/lib/ixzy-season.ts` ใช้ปฏิทินสติกเกอร์ `festivalSpans` · ภาพ `public/ai/season/` จากสาขา `claude/ixzy-assets` · กรอบวาง `DRESS` ใน `IxzyFace.tsx` วัดจากการซ้อนภาพต้นแบบ (ไม่ใช่ 0 0 128 128) · ลอยกระทงขึ้นเองเมื่อเติมวันทางการใน `festivals.ts` · ดูทุกชุดที่ `/support?preview=eyes`
+
 ## #chat-list-icons ไอคอนข้อความล่าสุด (issue #271 · 1 ม.ค. 2570) · รวมในใบเดียวกับ #ixzy-assistant + #links-tap-outside + #text-size-web (PR #270)
 - D1/ห้องยังเก็บข้อความสั้นเดิม (`🎤 0:12` `📞` `📷 3` …) และ push ใช้ค่านั้น · หน้าเว็บแยกชนิดด้วย `parsePreview` ใน `src/lib/chat-preview.ts` ที่เดียว · เพิ่มชนิดใหม่ใน `chat-room.ts` = เพิ่มที่นี่ + รูปใน `src/components/PreviewLine.tsx` + สี `.pv-*`
 - ข้อความที่คนพิมพ์เองแต่หน้าตาเหมือนของระบบ นำหน้าด้วย U+2060 (`typedPreview`) ทั้งตอนส่งและแก้ไข · ใช้กับรายการแชทเท่านั้น ห้ามส่งเข้า push

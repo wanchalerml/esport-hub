@@ -42,7 +42,7 @@ export function EyeGallery() {
         ))}
       </section>
       {/* ชุดเทศกาล (#ixzy-season) ทุกชุด · ปกติ และหน้าขอโทษ (ซ่อนพลุ/หัวใจ) */}
-      <section className="eye-grid" data-testid="season-grid">
+      <section className="eye-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" }} data-testid="season-grid">
         {SEASONS.flatMap((s) => (["happy", "sorry"] as const).map((m) => (
           <figure key={s + m} data-dress={s}>
             <IxzyFace height={120} mode={m} gesture={null} season={s} />
