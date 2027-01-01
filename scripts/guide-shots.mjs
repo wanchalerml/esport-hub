@@ -88,6 +88,8 @@ const ONLY = process.env.GUIDE_ONLY;
 
 /** ไฮไลต์ + เบลอ QR/แทนลิงก์จริง แล้วถ่าย → webp */
 async function shot(p, locale, name, sel) {
+  const lang = await p.evaluate(() => document.documentElement.lang);
+  if (lang !== locale) throw new Error(`${locale}/${name}: หน้านี้เป็นภาษา ${lang}`);
   await p.addStyleTag({ content: `.qr{filter:blur(7px)} .install-icon{visibility:visible}` });
   await p.evaluate(() => document.querySelectorAll("code").forEach((c) => /\/f\//.test(c.textContent ?? "") && (c.textContent = "https://arena.aaiixz.com/f/xxxxxxxx")));
   // ล้างไฮไลต์ของรูปก่อนหน้า (หน้าเดียวกัน)
@@ -166,11 +168,16 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await shot(p, L, "install-1", ".install-banner button.primary");
     const ip = await ios.newPage();
     await ip.goto(`${BASE}/home`);
+    await ip.waitForTimeout(600); // รอบแรก = หน้าที่เก็บไว้ (ภาษาก่อนหน้า) → เปิดซ้ำ
+    await ip.goto(`${BASE}/home`);
     await ip.click(".install-banner button.primary");
     await shot(ip, L, "install-2", ".install-steps");
     await ip.close();
     // เพื่อน
     await p.goto(`${BASE}/friends`);
+    await p.waitForTimeout(600); // ครั้งแรกอาจเป็นหน้าที่ service worker เตรียมไว้ก่อนมีเพื่อน → เปิดซ้ำได้หน้าล่าสุด
+    await p.goto(`${BASE}/friends`);
+    await p.locator(".friend-row, .person").first().waitFor();
     await shot(p, L, "friends-1", "[data-testid=add-friend-btn]");
     await p.goto(`${BASE}/friends/add`);
     await p.fill("input[type=search]", "fah");
