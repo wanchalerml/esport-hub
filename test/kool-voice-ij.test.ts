@@ -39,7 +39,7 @@ describe("I: สัญญาณค้นเว็บ → ประโยคค�
       expect(new Set(f).size, loc).toBe(3);
       for (const t of f) expect(t.trim().length, loc).toBeGreaterThan(3);
     }
-    expect((await loadLocale("th")).u.sup.voice.filler1).toContain("ครับ"); // ไทย: ผม/ครับ
+    expect((await loadLocale("th")).u.sup.voice.filler1).toContain("คับ"); // #ixzy-voice: เด็กผู้ชายการ์ตูน
   });
 });
 

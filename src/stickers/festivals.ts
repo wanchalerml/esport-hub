@@ -30,16 +30,19 @@ const LUNAR: [string, string, string][] = [
 const dayNo = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / DAY;
 const parse = (s: string) => Date.parse(`${s}T00:00:00Z`) / DAY;
 
-/** รหัสสติกเกอร์เทศกาลที่กำลังอยู่ในช่วง เรียงตามวันแรกของเทศกาล */
-export function festivalStickers(now: number): string[] {
+/** เทศกาลที่กำลังอยู่ในช่วง เรียงตามวันแรก · away = ห่างวันจริงกี่วัน (0 = วันจริง) · extra = วันที่แน่นอนที่ไม่มีสติกเกอร์ */
+export function festivalSpans(now: number, extra: [string, number, number, number][] = []): { id: string; away: number }[] {
   const today = Math.floor((now + 7 * 3_600_000) / DAY);
   const year = new Date(today * DAY).getUTCFullYear();
   const spans = [
-    ...[year, year + 1].flatMap((y) => FIXED.map(([id, m, a, b]) => [id, dayNo(y, m, a), dayNo(y, m, b)] as const)),
+    ...[year, year + 1].flatMap((y) => [...FIXED, ...extra].map(([id, m, a, b]) => [id, dayNo(y, m, a), dayNo(y, m, b)] as const)),
     ...LUNAR.map(([id, a, b]) => [id, parse(a), parse(b)] as const),
   ];
   return spans
     .filter(([, a, b]) => today >= a - LEAD && today <= b + TAIL)
     .sort((x, y) => x[1] - y[1])
-    .map(([id]) => id);
+    .map(([id, a, b]) => ({ id, away: Math.max(a - today, today - b, 0) }));
 }
+
+/** รหัสสติกเกอร์เทศกาลที่กำลังอยู่ในช่วง เรียงตามวันแรกของเทศกาล */
+export const festivalStickers = (now: number): string[] => festivalSpans(now).map((x) => x.id);

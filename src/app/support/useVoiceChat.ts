@@ -12,19 +12,19 @@ import { callBusy } from "@/lib/call-line";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { csrfToken } from "@/lib/api";
 import { attachOutput, outputState, subscribeOutput } from "@/lib/audio-output";
-import { spokenNames } from "@/lib/assistant-name";
+import { cartoonFile, isSerious, readVoiceStyle, speakDevice } from "@/lib/ixzy-voice";
+import { clipUrl } from "@/lib/voice-clips";
 import { BargeDetector, EchoCalibrator, firstSentences, isReadMore, pickFiller, pttVerdict, speakable, speechChunks } from "@/lib/say";
 import type { AskVoice } from "./media";
 import { trimLead } from "./trim";
 
 export type VoicePhase = "off" | "listening" | "transcribing" | "heard" | "thinking" | "speaking" | "ptt";
-type Hooks = { __voiceAutoStopMs?: number; __voiceHeardMs?: number; /** E2E: false = ปิดการฟังแทรก (ไมค์จำลองมีเสียงตลอด) */ __voiceBarge?: boolean; /** E2E: จำลองผู้ใช้พูดแทรกหลังเริ่มฟังแทรกกี่ ms */ __voiceBargeAt?: number };
+type Hooks = { /** E2E: คลิปที่ถือว่ามีไฟล์ (#ixzy-voice) */ __voiceClips?: string[]; __voiceAutoStopMs?: number; __voiceHeardMs?: number; /** E2E: false = ปิดการฟังแทรก (ไมค์จำลองมีเสียงตลอด) */ __voiceBarge?: boolean; /** E2E: จำลองผู้ใช้พูดแทรกหลังเริ่มฟังแทรกกี่ ms */ __voiceBargeAt?: number };
 /** ฟังแทรกรอบละกี่ ms ก่อนเริ่มอัดใหม่ (ไม่ให้คลิปมีเสียง AI หลุดนำหน้ายาว) */
 const BARGE_CYCLE_MS = 3000;
 /** เวลาโชว์คำที่ได้ยินก่อนส่ง AI (กด "พูดใหม่" ได้ในช่วงนี้) */
 export const HEARD_MS = 1500;
 
-const SPEECH_LANG: Record<string, string> = { th: "th-TH", en: "en-US", "zh-Hans": "zh-CN", ko: "ko-KR", lo: "lo-LA", vi: "vi-VN" };
 const SILENCE_MS = 1100;
 const MAX_MS = 15_000;
 const START_RMS = 0.035;
@@ -239,81 +239,77 @@ export function useVoiceChat(opts: { lang: string; speakMode?: "short" | "full";
       cancelSpeak.current = null;
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** #ixzy-voice: เสียงของประโยคนี้ — เรื่องจริงจัง (ขอโทษ ความปลอดภัย แอดมิน กฎหมาย บัญชี เงิน) = เสียงปกติเสมอ */
+  const emotionRef = useRef<string | null>(null);
+  const styleOf = (text: string) => (isSerious(text, emotionRef.current) ? "normal" : readVoiceStyle());
+  /** เล่นไฟล์เสียง (MeloTTS หรือคลิปสำเร็จรูป) · ปากขยับตามเสียงจริง · false = เล่นไม่ได้ (ไม่ใช่ถูกตัด) */
+  const playFile = useCallback(async (url: string, cartoon: boolean): Promise<boolean> => {
+    const a = new Audio(url);
+    if (cartoon) cartoonFile(a);
+    audioEl.current = a;
+    detachOut.current?.();
+    detachOut.current = attachOutput(a); // ตามปุ่มลำโพง (#esport-call-speaker)
+    const ac = ctxRef.current;
+    let an: AnalyserNode | null = null;
+    if (ac) {
+      try {
+        an = ac.createAnalyser();
+        an.fftSize = 512;
+        const src = ac.createMediaElementSource(a);
+        src.connect(an);
+        an.connect(ac.destination);
+        sinkCtx(ac); // เสียงผ่าน AudioContext → ตั้งเสียงออกที่ context ด้วย (Chrome 110+)
+      } catch {
+        an = null;
+      }
+    }
+    const buf = new Uint8Array(512);
+    const ok = await new Promise<boolean>((resolve) => {
+      cancelSpeak.current = () => (a.pause(), resolve(true));
+      const tick = () => {
+        if (an) {
+          an.getByteTimeDomainData(buf);
+          let peak = 0;
+          for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+          setLevel(Math.min(1, peak / 48));
+        }
+        if (!a.paused && on.current) raf.current = requestAnimationFrame(tick);
+      };
+      a.onplay = () => (raf.current = requestAnimationFrame(tick));
+      a.onended = () => resolve(true);
+      a.onerror = () => resolve(false);
+      void a.play().catch(() => resolve(false));
+    });
+    setLevel(0);
+    return ok;
+  }, []);
+  /** คลิปสำเร็จรูปของประโยคนี้ (ไทย · เสียงการ์ตูน) → true = พูดแล้ว/ถูกตัด */
+  const playClip = useCallback(
+    async (text: string, lang: string) => {
+      const url = styleOf(text) === "cartoon" ? clipUrl(text, lang, (window as unknown as Hooks).__voiceClips) : null;
+      return url ? (await playFile(url, false)) || stopped.current || !on.current : false;
+    },
+    [playFile],
+  );
   const speakInner = useCallback(async (text: string, lang: string) => {
+    if (await playClip(text, lang)) return;
     const res = await fetch("/chat/api/support/voice/tts", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() }, body: JSON.stringify({ text, lang }) }).catch(() => null);
     if (stopped.current) return;
+    const style = styleOf(text);
     if (res?.status === 200) {
       setEngine("workers-ai");
       const url = URL.createObjectURL(await res.blob());
-      const a = new Audio(url);
-      audioEl.current = a;
-      detachOut.current?.();
-      detachOut.current = attachOutput(a); // ตามปุ่มลำโพง (#esport-call-speaker)
-      const ac = ctxRef.current;
-      let an: AnalyserNode | null = null;
-      if (ac) {
-        try {
-          an = ac.createAnalyser();
-          an.fftSize = 512;
-          const src = ac.createMediaElementSource(a);
-          src.connect(an);
-          an.connect(ac.destination);
-          sinkCtx(ac); // เสียงผ่าน AudioContext → ตั้งเสียงออกที่ context ด้วย (Chrome 110+)
-        } catch {
-          an = null;
-        }
-      }
-      const buf = new Uint8Array(512);
-      await new Promise<void>((resolve) => {
-        cancelSpeak.current = () => (a.pause(), resolve());
-        const tick = () => {
-          if (an) {
-            an.getByteTimeDomainData(buf);
-            let peak = 0;
-            for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
-            setLevel(Math.min(1, peak / 48));
-          }
-          if (!a.paused && on.current) raf.current = requestAnimationFrame(tick);
-        };
-        a.onplay = () => (raf.current = requestAnimationFrame(tick));
-        a.onended = a.onerror = () => resolve();
-        void a.play().catch(() => resolve());
-      });
+      if (!stopped.current && on.current) await playFile(url, style === "cartoon");
       URL.revokeObjectURL(url);
-      setLevel(0);
       return;
     }
     // เบราว์เซอร์พูดเอง (ฟรี ในเครื่อง) — ไม่มีเสียงภาษานั้น = ตอบเป็นข้อความอย่างเดียว
-    const synth = typeof speechSynthesis !== "undefined" ? speechSynthesis : null;
-    const code = SPEECH_LANG[lang] ?? "en-US";
-    const voice = synth?.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(code.slice(0, 2).toLowerCase()));
-    if (!synth || (!voice && synth.getVoices().length > 0)) {
-      setEngine("none");
-      return;
-    }
+    const s = speakDevice(text, lang, style, setLevel);
+    if (!s) return setEngine("none");
     setEngine("browser");
-    await new Promise<void>((resolve) => {
-      cancelSpeak.current = () => (synth.cancel(), resolve());
-      const u = new SpeechSynthesisUtterance(spokenNames(text));
-      u.lang = code;
-      try {
-        if (voice) u.voice = voice;
-      } catch {
-        // เบราว์เซอร์ไม่ยอมรับ voice นี้ = ใช้ค่าเริ่มของภาษา
-      }
-      let decay: ReturnType<typeof setInterval> | undefined;
-      u.onboundary = () => setLevel(0.9);
-      u.onstart = () => {
-        decay = setInterval(() => setLevel((l) => Math.max(0.15, l * 0.6)), 90);
-      };
-      u.onend = u.onerror = () => {
-        clearInterval(decay);
-        setLevel(0);
-        resolve();
-      };
-      synth.speak(u);
-    });
-  }, []);
+    cancelSpeak.current = s.cancel;
+    await s.done;
+  }, [playClip, playFile]);
 
   /** หยุดเสียง + ตัดสตรีมของรอบนี้ทันที (ปุ่มหยุด / พูดแทรก) */
   const cutTurn = useCallback(() => {
@@ -327,30 +323,27 @@ export function useVoiceChat(opts: { lang: string; speakMode?: "short" | "full";
   /** #kool-voice-short I: ประโยคคั่นตอนค้นเว็บ — เสียงเบราว์เซอร์ทุกภาษา (ไม่เรียก MeloTTS = ไม่กินโควตา) · ตัดกลางได้ (พูดแทรก/กดหยุด) */
   const speakFiller = useCallback(async (text: string) => {
     if (stopped.current || !on.current) return;
-    const synth = typeof speechSynthesis !== "undefined" ? speechSynthesis : null;
-    const code = SPEECH_LANG[optsRef.current.lang] ?? "en-US";
-    const voice = synth?.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase().startsWith(code.slice(0, 2).toLowerCase()));
-    if (!synth || (!voice && synth.getVoices().length > 0)) return; // ไม่มีเสียงภาษานี้ = เงียบ (ไม่แปลงเป็นภาษาอื่น)
-    setFiller(text);
-    setCaption(text);
-    setPhase("speaking");
-    aiSpeaking.current = true;
-    await new Promise<void>((resolve) => {
-      cancelSpeak.current = () => (synth.cancel(), resolve());
-      const u = new SpeechSynthesisUtterance(spokenNames(text));
-      u.lang = code;
-      try {
-        if (voice) u.voice = voice;
-      } catch {
-        // ใช้ค่าเริ่มของภาษา
-      }
-      u.onend = u.onerror = () => resolve();
-      synth.speak(u);
-    });
+    const { lang } = optsRef.current;
+    const show = () => {
+      setFiller(text);
+      setCaption(text);
+      setPhase("speaking");
+      aiSpeaking.current = true;
+    };
+    const clip = clipUrl(text, lang, (window as unknown as Hooks).__voiceClips);
+    if (clip) show();
+    if (!clip || !(await playClip(text, lang))) {
+      const s = speakDevice(text, lang, styleOf(text), setLevel);
+      if (s) {
+        show();
+        cancelSpeak.current = s.cancel;
+        await s.done;
+      } else if (!clip) return; // ไม่มีเสียงภาษานี้ = เงียบ (ไม่แปลงเป็นภาษาอื่น)
+    }
     aiSpeaking.current = false;
     cancelSpeak.current = null;
     if (on.current && !stopped.current) setPhase("thinking");
-  }, []);
+  }, [playClip]);
 
   /** #kool-voice-short J: กดค้าง = หยุด AI ทันที (เหมือนพูดแทรก) + เริ่มอัด */
   const releaseRef = useRef<(cancel: boolean) => void>(() => {});
@@ -514,10 +507,12 @@ export function useVoiceChat(opts: { lang: string; speakMode?: "short" | "full";
       let cutoff: string | null = null; // คำตอบชนเพดาน token แล้วถูกตัด → พูดบอกว่ายังมีต่อ
       let fill: Promise<void> | null = null; // I: ประโยคคั่นตอนค้นเว็บ (ครั้งเดียวต่อคำถาม)
       setFiller(null);
+      emotionRef.current = null;
       fullRef.current = "";
       setFull("");
       const answer = await optsRef.current.ask(text, {
         signal: ac.signal,
+        onEmotion: (e) => (emotionRef.current = e),
         onFull: (f) => {
           fullRef.current = f;
           setFull(f);

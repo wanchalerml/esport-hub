@@ -1,13 +1,16 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { IxzySmall } from "@/components/IxzyFace";
+import { readVoiceStyle, saveVoiceStyle, speakDevice, type VoiceStyle } from "@/lib/ixzy-voice";
+import { clipUrl } from "@/lib/voice-clips";
+import { callBusy } from "@/lib/call-line";
 
 type Data = { name: string; defaultName: string; custom: boolean; speak?: "short" | "full"; input?: "auto" | "ptt"; caption?: boolean; memory: { on: boolean; consented: boolean; minor: boolean; allowed: boolean; notes: { id: string; note: string; created_at: number }[] } };
 
 /** ตั้งค่าผู้ช่วย AI (#esport-ai-assistant): ชื่อ · สวิตช์ความจำ (ยินยอมก่อน · ผู้เยาว์ต้องผู้ปกครองยินยอม) · ดู/ลบสิ่งที่จำ */
-export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
+export function AssistantSettings({ u, locale, initial }: { u: UI; locale: string; initial: Data }) {
   const a = u.asst;
   const [d, setD] = useState(initial);
   const [name, setName] = useState(initial.custom ? initial.name : "");
@@ -66,6 +69,7 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
           ))}
         </div>
       </section>
+      <VoiceStyleCard u={u} locale={locale} />
       {/* #kool-voice-short J: วิธีรับเสียง · จำต่อผู้ใช้ */}
       <section className="card stack" data-testid="assistant-input">
         <strong>{a.inputMode}</strong>
@@ -140,5 +144,78 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
         {err && <p className="err">{err}</p>}
       </section>
     </div>
+  );
+}
+
+/** #ixzy-voice: เสียงการ์ตูน/ปกติ + ลองฟัง · จำในเครื่อง · ลองฟังใช้คลิปหรือเสียงของเครื่อง (ไม่เรียกเซิร์ฟเวอร์ = ไม่กินโควตา) */
+function VoiceStyleCard({ u, locale }: { u: UI; locale: string }) {
+  const a = u.asst;
+  const [style, setStyle] = useState<VoiceStyle>("cartoon");
+  const [playing, setPlaying] = useState(false);
+  const [none, setNone] = useState(false);
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    setStyle(readVoiceStyle());
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.getVoices(); // โหลดรายชื่อเสียงไว้ก่อน
+    return () => stop.current?.();
+  }, []);
+  const play = async (s: VoiceStyle) => {
+    stop.current?.();
+    setNone(false);
+    if (callBusy()) return; // ไม่พูดทับสายที่คุยอยู่
+    let dead = false;
+    let cut = () => {};
+    const mine = () => ((dead = true), cut());
+    stop.current = mine;
+    setPlaying(true);
+    const device = async () => {
+      const d = speakDevice(a.voiceSample, locale, s);
+      if (!d) return setNone(true);
+      cut = d.cancel;
+      await d.done;
+    };
+    const url = s === "cartoon" ? clipUrl(a.voiceSample, locale) : null;
+    if (url) {
+      const el = new Audio(url);
+      const ok = await new Promise<boolean>((r) => {
+        cut = () => (el.pause(), r(true));
+        el.onended = () => r(true);
+        el.onerror = () => r(false);
+        void el.play().catch(() => r(false));
+      });
+      if (!ok && !dead) await device();
+    } else await device();
+    if (stop.current === mine) {
+      stop.current = null;
+      setPlaying(false);
+    }
+  };
+  return (
+    <section className="card stack" data-testid="assistant-voice-style">
+      <strong>{a.voiceStyle}</strong>
+      <p className="help" style={{ margin: 0 }}>{a.voiceHelp}</p>
+      <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+        {(["cartoon", "normal"] as const).map((m) => (
+          <label key={m} className="check">
+            <input
+              type="radio"
+              name="voice-style"
+              checked={style === m}
+              data-testid={`voice-${m}`}
+              onChange={() => {
+                setStyle(m);
+                saveVoiceStyle(m);
+                stop.current?.();
+              }}
+            />{" "}
+            {m === "cartoon" ? a.voiceCartoon : a.voiceNormal}
+          </label>
+        ))}
+      </div>
+      <button type="button" className="btn" data-testid="voice-try" aria-pressed={playing} onClick={() => (playing ? stop.current?.() : void play(style))}>
+        {playing ? a.voiceStop : a.voiceTry}
+      </button>
+      {none && <p className="help" role="status" style={{ margin: 0 }} data-testid="voice-none">{u.sup.voice.noVoice}</p>}
+    </section>
   );
 }
