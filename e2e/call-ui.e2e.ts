@@ -229,6 +229,11 @@ test("แผ่นเพิ่มเติม: ย้อนกลับ/Esc/ป�
   await expect(sheet).toBeVisible();
   await p.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+  // #links-tap-outside: แตะที่ว่างในหน้าสาย = ปิดแผ่นอย่างเดียว สายอยู่
+  await openMore(p);
+  await p.mouse.click(8, 200);
+  await expect(sheet).toHaveCount(0);
+  await expect(p.getByTestId("call-timer")).toBeVisible();
   await openMore(p);
   expect(await p.evaluate(() => (window as unknown as { __arenaBack: () => string }).__arenaBack())).toBe("handled");
   await expect(sheet).toHaveCount(0);

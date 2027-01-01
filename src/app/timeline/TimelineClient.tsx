@@ -9,6 +9,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { relTime } from "@/lib/rel-time";
 import type { PostItem, PostPage } from "@/server/services/posts";
+import { useOutsideClose } from "@/lib/use-outside-close";
 
 /** ข้อความสั้น = ตัวใหญ่บนพื้นสี */
 const isShort = (s: string) => [...s].length <= 80 && s.split("\n").length <= 3;
@@ -71,6 +72,9 @@ function Post({ u, locale, p, onGone }: { u: UI; locale: string; p: PostItem; on
   const t = u.timeline;
   const [menu, setMenu] = useState(false);
   const [ask, setAsk] = useState(false);
+  const dots = useRef<HTMLButtonElement | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  useOutsideClose(menu, () => setMenu(false), [box, dots]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
   const who = nameOf(p.author);
@@ -94,15 +98,15 @@ function Post({ u, locale, p, onGone }: { u: UI; locale: string; p: PostItem; on
           <h2><L href={`/u/${p.author.id}`}>{who}</L></h2>
           <p><time dateTime={new Date(p.created_at).toISOString()}>{relTime(p.created_at, Date.now(), locale)}</time> · {seen}</p>
         </div>
-        <button type="button" className="tl-dots" aria-label={t.menu} title={t.menu} aria-expanded={menu} onClick={() => (setMenu(!menu), setAsk(false))} data-testid="post-menu"><Icon name="ellipsis" size={24} /></button>
+        <button ref={dots} type="button" className="tl-dots" aria-label={t.menu} title={t.menu} aria-expanded={menu} onClick={() => (setMenu(!menu), setAsk(false))} data-testid="post-menu"><Icon name="ellipsis" size={24} /></button>
       </header>
       {menu && (
-        <div className="tl-menu">
+        <div className="tl-menu" ref={box}>
           {!p.mine && <ReportButton u={u} targetType="post" targetId={p.id} />}
           {p.mine && !ask && <button type="button" className="btn-sm danger" onClick={() => setAsk(true)} data-testid="post-delete"><Icon name="trash" size={18} /> {u.delete}</button>}
           {p.mine && ask && (
             <>
-              <p>{t.deleteAsk}</p>
+              <p data-hold>{t.deleteAsk}</p>
               <button type="button" className="btn-sm danger" disabled={busy} onClick={() => void remove()} data-testid="post-delete-yes">{u.delete}</button>
               <button type="button" className="btn-sm" disabled={busy} onClick={() => setAsk(false)}>{u.cancel}</button>
             </>

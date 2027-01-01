@@ -180,3 +180,6 @@
 
 ## #ai-name (issue #262) — "คุยกับน้อง AaiixZ" (zh-Hans / ko / lo / vi = machine draft)
 `u.sup.title` · `u.sup.entry` · `u.sup.pinned` · `u.settingsAssistant` · `u.asst.settings` · หัวข้อ assistant ใน `src/guide/text/*` · ชื่อเริ่มต้นใน `src/lib/assistant-name.ts` (th "น้อง AaiixZ" · lo "ນ້ອງ AaiixZ" · อื่น "AaiixZ") — ขอเจ้าของภาษาตรวจ
+
+## #links-tap-outside (issue #268) — ถามก่อนเปิดลิงก์จากคนที่ยังไม่ใช่เพื่อน (zh-Hans / ko / lo / vi = machine draft)
+`u.linkAsk` ("เปิด {host} ไหม") · `u.linkOpen` ("เปิด") · ข้อความเตือนใต้หัวข้อ = `u.leavingBody` เดิม

@@ -46,6 +46,9 @@ const RoomMedia = dynamic(() => import("./RoomMedia").then((m) => m.RoomMedia), 
 const GroupMenu = dynamic(() => import("./GroupMenu").then((m) => m.GroupMenu), { ssr: false });
 import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/Icon";
 import { ComposerBar, useComposerCan, type PlusRow } from "@/components/ComposerBar";
+import { ExtLink, LinkAsk } from "@/components/ExtLink";
+import { extLink } from "@/lib/ext-link";
+import { useOutsideClose } from "@/lib/use-outside-close";
 import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { relTime } from "@/lib/rel-time";
@@ -96,8 +99,8 @@ interface Props {
 const LINK_RE = /(https?:\/\/[^\s<>"']+)/g;
 const mediaSrc = (key: string, capability: boolean) => (capability ? `/chat/m/${key.split("/").pop()}` : `/chat/api/media/${key}`);
 
-/** ข้อความ + ลิงก์ (ผ่านหน้าเตือน /out) · วัยรุ่น: ลิงก์จากคนนอก trusted ถูกซ่อน */
-function Linkified({ text, hide, hiddenText, mark = null }: { text: string; hide: boolean; hiddenText: string; mark?: string | null }) {
+/** ข้อความ + ลิงก์ (เปิดหน้าใหม่ · onAsk = ถามก่อนเปิด) · วัยรุ่น: ลิงก์จากคนนอก trusted ถูกซ่อน */
+function Linkified({ text, hide, hiddenText, mark = null, safe, ask }: { text: string; hide: boolean; hiddenText: string; mark?: string | null; safe: boolean; ask: (raw: string) => void }) {
   const parts = text.split(LINK_RE);
   // #arena-share-target: การ์ดตัวอย่างสำหรับลิงก์แรกที่มาจากเว็บในเครือ (SHARE_SITES) เท่านั้น
   const first = parts.find((p, i) => i % 2 === 1 && shareCard(p));
@@ -109,20 +112,20 @@ function Linkified({ text, hide, hiddenText, mark = null }: { text: string; hide
           hide ? (
             <em key={i} className="help">{hiddenText}</em>
           ) : (
-            <a key={i} href={`/chat/out?url=${encodeURIComponent(p)}`} rel="noopener noreferrer nofollow">{p}</a>
+            <ExtLink key={i} raw={p} onAsk={safe && !extLink(p)?.tricky ? undefined : ask} />
           )
         ) : (
           <span key={i}><Marked text={p} q={mark} /></span>
         ),
       )}
       {!hide && card && (
-        <a className="link-card" href={`/out?url=${encodeURIComponent(card.href)}`} rel="noopener noreferrer nofollow" data-testid="link-card">
+        <ExtLink className="link-card" raw={card.href} onAsk={safe ? undefined : ask} data-testid="link-card">
           <img src={iconUrl("/chat/icons/icon-48.png")} alt="" width={36} height={36} />
           <span className="link-card-body">
             <strong>{card.site}</strong>
             <span className="help">{card.label}</span>
           </span>
-        </a>
+        </ExtLink>
       )}
     </div>
   );
@@ -150,6 +153,11 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const [pinned, setPinned] = useState(!!following);
   const oneToOne = info.kind === "dm" && !info.isGroup;
   const trusted = useMemo(() => new Set(info.trusted), [info.trusted]);
+  // #links-tap-outside: ลิงก์จากเพื่อน/คนเซิร์ฟเวอร์เดียวกัน/ของตัวเอง = เปิดทันที · คนอื่น = ถามก่อน
+  const friends = useMemo(() => new Set(info.friends), [info.friends]);
+  const linkSafe = (id: string) => id === me || trusted.has(id) || friends.has(id);
+  const [askLink, setAskLink] = useState<string | null>(null);
+  const closeAskLink = useCallback(() => setAskLink(null), []);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const blocked = useMemo(() => new Set([...(blockedIds ?? []), ...(peer?.iBlocked ? [peer.id] : [])]), [blockedIds, peer?.iBlocked, peer?.id]);
   const [nsfwOk, setNsfwOk] = useState(() => {
@@ -794,14 +802,11 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     return () => clearTimeout(t);
   }, [flash]);
 
-  // Esc ปิดเมนู/ตัวเลือกสติกเกอร์/เมนูข้อความ (#esport-responsive)
+  // Esc ปิดเมนูข้อความ (#esport-responsive) · เมนูอื่น = useOutsideClose
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      setMenu(false);
-      setPicker(false);
       setSelected(null);
-      setNameMenu(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -843,12 +848,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const [nameMenu, setNameMenu] = useState<{ user: string; msg: string } | null>(null);
   // #photo-viewer ข้อ 2: ปุ่มย้อนกลับของแอป (window.__arenaBack) ปิดแผ่น/เมนูที่เปิดอยู่ก่อน ไม่ออกจากห้อง
   const sheets = useRef({ open: false, close: () => {} });
-  sheets.current.open = menu || picker || !!nameMenu || attachMenu || locOpen || !!callAsk || !!callbackAsk;
+  sheets.current.open = locOpen || !!callAsk || !!callbackAsk;
   sheets.current.close = () => {
-    setMenu(false);
-    setPicker(false);
-    setNameMenu(null);
-    setAttachMenu(false);
     setLocOpen(false);
     setCallAsk(null);
     setCallbackAsk(null);
@@ -899,15 +900,15 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       setNameMenu({ user: userId, msg: msgId });
     },
   });
-  useEffect(() => {
-    if (!nameMenu) return;
-    const close = () => setNameMenu(null);
-    const t = setTimeout(() => document.addEventListener("click", close), 0);
-    return () => {
-      clearTimeout(t);
-      document.removeEventListener("click", close);
-    };
-  }, [nameMenu]);
+  // #links-tap-outside: แตะที่ว่าง/Esc/ย้อนกลับ = ปิด · เปิดได้ครั้งละ 1 เมนู
+  const menuBox = useRef<HTMLSpanElement | null>(null);
+  const nameBox = useRef<HTMLDivElement | null>(null);
+  const attachBox = useRef<HTMLDivElement | null>(null);
+  const pickerBox = useRef<HTMLDivElement | null>(null);
+  useOutsideClose(menu, () => setMenu(false), [menuBox]);
+  useOutsideClose(!!nameMenu, () => setNameMenu(null), [nameBox]);
+  useOutsideClose(attachMenu, () => setAttachMenu(false), [attachBox, "[data-testid=attach-btn]"]);
+  useOutsideClose(picker, () => setPicker(false), [pickerBox, "[data-testid=quick-sticker]"]);
   const mention = (userId: string) => {
     const name = people.get(userId)?.username;
     setNameMenu(null);
@@ -1221,7 +1222,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         {info.kind === "channel" && <IconButton name="images" label={u.roomMedia.title} className="hdr-wide" onClick={() => setMediaOpen(true)} data-testid="media-open" />}
         {/* #chat-search: หัวห้องเซิร์ฟเวอร์จอแคบไม่มีที่พอ → ติดตาม + ค้นหา อยู่ในเมนู ⋯ */}
         {info.kind === "channel" && (
-          <span className="menu hdr-more">
+          <span className="menu hdr-more" ref={menuBox}>
             <IconButton name="ellipsis" label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)} />
             {menu && (
               <span className="menu-pop" role="menu">
@@ -1259,7 +1260,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         )}
         {info.kind === "dm" && info.isGroup && <GroupMenu u={u} threadId={info.room.slice(3)} me={me} pinned={chatPinned} onTogglePin={togglePin} onSearch={() => setSearching(true)} onMedia={() => setMediaOpen(true)} />}
         {oneToOne && peer && (
-          <span className="menu">
+          <span className="menu" ref={menuBox}>
             <IconButton name="ellipsis" label={u.moreActions} aria-expanded={menu} onClick={() => setMenu((x) => !x)} />
             {menu && (
               <span className="menu-pop" role="menu">
@@ -1343,6 +1344,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           room={info.room}
           locale={locale}
           who={who}
+          linkSafe={linkSafe}
+          onAskLink={setAskLink}
           src={(k) => mediaSrc(k, info.capabilityMedia)}
           revealed={revealed}
           removed={removed}
@@ -1421,7 +1424,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                         mine={mine}
                         locale={locale}
                         auto={autoTr}
-                        render={(t) => <Linkified text={t} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} mark={mark} />}
+                        render={(t) => <Linkified text={t} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} mark={mark} ask={setAskLink} safe={linkSafe(m.author_id)} />}
                       />
                     );
           return (
@@ -1452,7 +1455,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                       <strong>{who(m.author_id)}</strong>
                     </button>
                     {nameMenu?.msg === m.id && (
-                      <div className="name-menu" role="menu" aria-label={u.nameTap.menu.replace("{name}", who(m.author_id))} data-testid="name-menu" onClick={(e) => e.stopPropagation()}>
+                      <div ref={nameBox} className="name-menu" role="menu" aria-label={u.nameTap.menu.replace("{name}", who(m.author_id))} data-testid="name-menu" onClick={(e) => e.stopPropagation()}>
                         <button type="button" role="menuitem" onClick={() => (keepPlace(m.id), setNameMenu(null), router.push(`/u/${m.author_id}?from=${encodeURIComponent(info.room)}`))}>
                           {u.nameTap.profile}
                         </button>
@@ -1628,6 +1631,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           />
         );
       })()}
+      {askLink && <LinkAsk u={u} raw={askLink} onClose={closeAskLink} />}
       {whoFor && (
         <ReactSheet
           u={u}
@@ -1704,18 +1708,20 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
               </button>
             ))}
             {picker && (
-              <StickerPicker
-                u={u}
-                packs={packs}
-                onPick={(s) => {
-                  sendWs({ t: "send", nonce: crypto.randomUUID(), sticker_id: s.id, ...takeReply() });
-                  setPicker(false);
-                  stick.current = true;
-                }}
-              />
+              <div ref={pickerBox}>
+                <StickerPicker
+                  u={u}
+                  packs={packs}
+                  onPick={(s) => {
+                    sendWs({ t: "send", nonce: crypto.randomUUID(), sticker_id: s.id, ...takeReply() });
+                    setPicker(false);
+                    stick.current = true;
+                  }}
+                />
+              </div>
             )}
             {attachMenu && (
-              <div className="attach-menu" role="menu" aria-label={u.attach} data-testid="attach-menu">
+              <div ref={attachBox} className="attach-menu" role="menu" aria-label={u.attach} data-testid="attach-menu">
                 <button type="button" role="menuitem" onClick={() => { setAttachMenu(false); doAction("camera"); }}>
                   <Icon name="camera-phone" size={20} /> {u.takePhoto}
                 </button>
