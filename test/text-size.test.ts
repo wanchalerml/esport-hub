@@ -1,79 +1,73 @@
-/**
- * #chat-text-size (Kelvin 27 ธ.ค. 00:27): ขนาดตัวอักษรขั้นต่ำ + ขนาดหลักของรายการแชท/ในห้อง
- * ทุก font-size ใน globals.css และ style inline ใน TSX ≥ 13px (ยกเว้นตัวเลขใน badge .tab-count/.unread-count)
- * บรรทัดรอง/เวลา/ชื่อผู้ส่ง = สีทึบ ไม่ใช้ opacity · ตรวจภาพจริงที่ 360px 100/130/150% ใน e2e/chat-text-size.e2e.ts
- */
+/** #text-size-web (issue #244): ขนาดตัวหนังสือที่เลือกไว้ในเครื่อง — สัญญาเดียวกับแอป (arena-superapp issue #156) */
 import { describe, expect, it } from "vitest";
+import css from "../src/app/globals.css?raw";
+import * as EN from "../src/i18n/locales/en";
+import * as KO from "../src/i18n/locales/ko";
+import * as LO from "../src/i18n/locales/lo";
+import * as TH from "../src/i18n/locales/th";
+import * as VI from "../src/i18n/locales/vi";
+import * as ZH from "../src/i18n/locales/zh-Hans";
+import { asTextSize, TEXT_SIZE_KEY, TEXT_SIZE_SCRIPT, TEXT_SIZES, ts } from "@/lib/text-size";
 
-const css = (import.meta.glob("../src/app/globals.css", { query: "?raw", import: "default", eager: true }) as Record<string, string>)["../src/app/globals.css"];
-const tsx = import.meta.glob(["../src/app/**/*.tsx", "../src/components/**/*.tsx"], { query: "?raw", import: "default", eager: true }) as Record<string, string>;
-const BADGE = /^\.(tab-count|unread-count)\b/;
-const MIN = 13;
+const tsx = (import.meta as unknown as { glob: (p: string, o: object) => Record<string, string> }).glob("../src/**/*.tsx", { query: "?raw", import: "default", eager: true });
 
-/** กฎ CSS ระดับบนสุดและใน @media: [selector, body] */
-function rules(s: string): [string, string][] {
-  const out: [string, string][] = [];
-  const re = /([^{}]+)\{([^{}]*)\}/g;
-  const t = s.replace(/\/\*[\s\S]*?\*\//g, "");
-  for (let m = re.exec(t); m; m = re.exec(t)) out.push([m[1].trim().replace(/^@media[^{]*\{\s*/, ""), m[2]]);
-  return out;
+/** รันสคริปต์ใน <head> กับเบราว์เซอร์จำลอง → ค่า --arena-ts */
+function run(stored: string | null | Error, over: Record<string, unknown> = {}, ua = "Mozilla/5.0") {
+  const style = new Map<string, string>();
+  const on: Record<string, (e: unknown) => void> = {};
+  const ls = { value: stored, getItem: () => { if (ls.value instanceof Error) throw ls.value; return ls.value; } };
+  const w = { localStorage: ls, addEventListener: (k: string, f: (e: unknown) => void) => (on[k] = f), ...over };
+  const d = { documentElement: { style: { setProperty: (k: string, v: string) => style.set(k, v), removeProperty: (k: string) => style.delete(k) } } };
+  new Function("window", "document", "navigator", TEXT_SIZE_SCRIPT)(w, d, { userAgent: ua });
+  return { get: () => style.get("--arena-ts") ?? "1", ls, on };
 }
-const px = (v: string): number | null => {
-  const m = v.trim().match(/^(\d*\.?\d+)(px|rem|em)$/);
-  if (!m) return null;
-  return m[2] === "px" ? Number(m[1]) : Number(m[1]) * 16; // rem/em คิดจากฐาน 16 (ขนาดหลักของหน้า)
-};
-const sizeOf = (sel: string) => {
-  const r = rules(css).filter(([s]) => s.split(",").map((x) => x.trim()).includes(sel));
-  const v = r.map(([, b]) => b.match(/font-size:\s*([^;]+)/)?.[1]).filter(Boolean).at(-1);
-  return v ? px(v) : null;
-};
 
-describe("#chat-text-size", () => {
-  it("globals.css: ทุก font-size ≥ 13px ยกเว้นตัวเลขใน badge", () => {
-    const small: string[] = [];
-    for (const [sel, body] of rules(css)) {
-      if (BADGE.test(sel)) continue;
-      for (const m of body.matchAll(/font-size:\s*([^;]+)/g)) {
-        const n = px(m[1]);
-        if (n !== null && n < MIN) small.push(`${sel} → ${m[1]}`);
-      }
-      const f = body.match(/(?:^|;)\s*font:\s*[^;]*?(\d*\.?\d+px)/);
-      if (f && Number.parseFloat(f[1]) < MIN) small.push(`${sel} → font ${f[1]}`);
-    }
-    expect(small).toEqual([]);
+describe("#text-size-web", () => {
+  it("รับเฉพาะ 7 ขนาด · ไม่มี/เพี้ยน/อ่านไม่ได้ = 100", () => {
+    expect(TEXT_SIZE_KEY).toBe("aaiixz-text-size");
+    expect(TEXT_SIZES).toEqual(["70", "80", "90", "100", "115", "130", "150"]);
+    for (const v of TEXT_SIZES) expect(run(v).get()).toBe(String(Number(v) / 100));
+    for (const v of [null, "", "60", "151", "1.5", "150%", "abc", new Error("ปิดที่เก็บ")]) expect(run(v).get(), String(v)).toBe("1");
+    expect([asTextSize("70"), asTextSize("71"), asTextSize(null)]).toEqual(["70", "100", "100"]);
   });
-
-  it("TSX: style inline fontSize ≥ 13 (Avatar คิดจากขนาดรูปต้องมีขั้นต่ำ)", () => {
-    const small: string[] = [];
-    for (const [f, s] of Object.entries(tsx))
-      for (const m of s.matchAll(/fontSize:\s*(\d+(?:\.\d+)?)\b(?!\s*\*)/g)) if (Number(m[1]) < MIN) small.push(`${f}: ${m[0]}`);
-    expect(small).toEqual([]);
-    expect(tsx["../src/components/Avatar.tsx"]).toMatch(/fontSize: Math\.max\(13, /);
+  it("ในแอป Android ไม่ใช้ค่านี้ (แอปขยายให้แล้ว) ทั้งแบบมีสะพานและแบบดูจาก User-Agent", () => {
+    expect(run("150", { ArenaAndroid: {} }).get()).toBe("1");
+    expect(run("150", {}, "Mozilla/5.0 (Linux; Android 15) ArenaApp/1.0").get()).toBe("1");
   });
-
-  it("รายการแชท: ชื่อ 17 · บรรทัดรอง 15 · เวลา 13 · รูป 48 · ในห้อง: ข้อความ 17 · ชื่อ/เวลา 13", () => {
-    expect(sizeOf(".chatrow .title")).toBe(17);
-    expect(sizeOf(".chatrow .preview")).toBe(15);
-    expect(sizeOf(".chatrow .time")).toBe(13);
-    expect(sizeOf(".msg .text")).toBe(17);
-    expect(sizeOf(".msg .meta")).toBe(13);
-    expect(sizeOf(".msg .stamp")).toBe(13);
-    const list = tsx["../src/app/home/ChatList.tsx"];
-    expect(list).toMatch(/<Avatar name=\{c\.title\} src=\{c\.avatar_url\} size=\{48\} \/>/);
-    expect(list).toMatch(/<IxzyHead size=\{48\} \/>/);
-  });
-
-  it("ข้อความรอง (บรรทัดรอง เวลา ชื่อผู้ส่ง ป้ายใต้ปุ่มโทร หน้าสายเข้า) = สีทึบ ไม่ใช้ opacity", () => {
-    for (const sel of [".chatrow .preview", ".chatrow .time", ".msg .meta", ".msg .stamp", ".call-btn-sub", ".audio-dev small", ".ring-center p", ".call-ring-note"]) {
-      const bodies = rules(css).filter(([s]) => s.split(",").map((x) => x.trim()).includes(sel)).map(([, b]) => b);
-      expect(bodies.length, sel).toBeGreaterThan(0);
-      for (const b of bodies) expect(b, sel).not.toMatch(/(?:^|;)\s*opacity:/);
+  it("เปลี่ยนในหน้านี้ แท็บอื่น หรือกลับมาหน้าที่พักไว้ = ใช้ทันที", () => {
+    const r = run(null);
+    for (const [ev, v, e] of [["arena:text-size", "150", {}], ["storage", "70", { key: TEXT_SIZE_KEY }], ["pageshow", "115", { persisted: true }]] as const) {
+      r.ls.value = v;
+      r.on[ev]!(e);
+      expect(r.get(), ev).toBe(String(Number(v) / 100));
     }
   });
-
-  it("แถบล่าง: ป้ายบรรทัดเดียว (150% ไม่ขึ้น 2 บรรทัดจนทับปุ่มลอย)", () => {
-    expect(tsx["../src/components/MainNav.tsx"]).toContain('<span className="tab-label">{x.label}</span>');
-    expect(rules(css).find(([s]) => s === ".tab-label")?.[1]).toMatch(/white-space: nowrap;[\s\S]*text-overflow: ellipsis/);
+  it("ทุก font-size ใน globals.css คูณ --arena-ts (ยกเว้นขนาดที่อิงตัวแม่ และหน้าสายที่มี 4 ระดับของตัวเอง)", () => {
+    const bad = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:font-size|font): ?([^;}]+)/g)].map((m) => m[1]!)
+      .filter((v) => /[\d.](px|rem)/.test(v) && !v.includes("var(--arena-ts, 1)") && !/^max\(1[36]px, \.?[\d.]+em\)$/.test(v) && !v.includes("var(--t)"));
+    expect(bad).toEqual([]);
+    expect(css).toMatch(/\.call-ui, \.call-overlay, \.call-ended \{ --arena-ts: 1; \}/);
+    expect(css).not.toMatch(/[{;\s]zoom:/);
+  });
+  it("ขนาดใน style ของ React ใช้ ts() เท่านั้น", () => {
+    expect(ts(22)).toBe("calc(22px * var(--arena-ts, 1))");
+    const bad = Object.entries(tsx).filter(([, s]) => /fontSize: ?["'`]?\d/.test(s)).map(([f]) => f);
+    expect(bad).toEqual([]);
+  });
+  it("คำในการ์ดตรงกับแอปครบ 6 ภาษา", () => {
+    // คัดจาก src/i18n.ts ของแอป (ts*)
+    const app = [
+      [TH, "ขนาดตัวหนังสือ|เล็กสุด|เล็กกว่า|เล็ก|ปกติ|ใหญ่|ใหญ่มาก|ใหญ่สุด"],
+      [EN, "Text size|Smallest|Smaller|Small|Normal|Large|Larger|Largest"],
+      [ZH, "字体大小|最小|较小|小|标准|大|很大|最大"],
+      [KO, "글자 크기|가장 작게|더 작게|작게|보통|크게|더 크게|가장 크게"],
+      [LO, "ຂະໜາດຕົວໜັງສື|ນ້ອຍທີ່ສຸດ|ນ້ອຍກວ່າ|ນ້ອຍ|ປົກກະຕິ|ໃຫຍ່|ໃຫຍ່ຫຼາຍ|ໃຫຍ່ທີ່ສຸດ"],
+      [VI, "Cỡ chữ|Nhỏ nhất|Nhỏ hơn|Nhỏ|Bình thường|Lớn|Rất lớn|Lớn nhất"],
+    ] as const;
+    for (const [L, words] of app) {
+      const t = L.u.textSize;
+      expect([t.title, ...TEXT_SIZES.map((v) => t[v])].join("|")).toBe(words);
+      expect(t.hint.length).toBeGreaterThan(5);
+    }
   });
 });

@@ -9,6 +9,7 @@ import { asLook, asTheme, LOOK_COOKIE, THEME_COOKIE } from "@/lib/look";
 import { LookCard } from "./LookCard";
 import { ProfileForm } from "./ProfileForm";
 import { SettingsNav } from "./SettingsNav";
+import { TextSizeCard } from "./TextSizeCard";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ export default async function SettingsPage() {
         <div className="settings-body">
           <ProfileForm u={u} initial={s} displayNameLabel={t.displayName} />
           <LookCard u={u} theme={asTheme(jar.get(THEME_COOKIE)?.value)} look={asLook(jar.get(LOOK_COOKIE)?.value)} />
+          <TextSizeCard u={u} />
           <h2 className="section-title settings-more">{u.navSettings}</h2>
           <div className="settings-more">
             <SettingsNav u={u} />

@@ -12,6 +12,7 @@ import { InviteOpenOutside } from "./InviteOpenOutside";
 import { friendLinkOrigin, friendLinkUrl } from "@/lib/friend-link";
 import { iconUrl } from "@/lib/icon-version";
 import type { Metadata } from "next";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +72,7 @@ export default async function FriendLinkPage({ params }: { params: Promise<{ tok
             <div style={{ display: "flex", justifyContent: "center" }}>
               <Avatar name={name} size={72} />
             </div>
-            <h1 style={{ margin: 0, fontSize: 20 }}>{name}</h1>
+            <h1 style={{ margin: 0, fontSize: ts(20) }}>{name}</h1>
             <p className="help" style={{ margin: 0 }}>
               @{info.person.username} · {info.relation === "self" ? u.thisIsYou : u.linkInviteTitle}
             </p>

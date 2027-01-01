@@ -3,6 +3,7 @@ import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { getWithdrawInfo } from "@/server/services/consent";
 import { WithdrawButton } from "./WithdrawButton";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export default async function WithdrawPage({ searchParams }: { searchParams: Pro
     <main className="wrap">
       <Header />
       <section className="card stack">
-        <h1 style={{ margin: 0, fontSize: 22 }}>{t.withdrawTitle}</h1>
+        <h1 style={{ margin: 0, fontSize: ts(22) }}>{t.withdrawTitle}</h1>
         {!info ? (
           <p className="err">{t.linkInvalid}</p>
         ) : info.status === "withdrawn" ? (

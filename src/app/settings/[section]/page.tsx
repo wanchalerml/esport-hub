@@ -26,6 +26,7 @@ import { SttPairSettings } from "@/components/SttPairConsent";
 import { SettingsClient } from "../SettingsClient";
 import { SettingsNav } from "../SettingsNav";
 import { isSection, SETTINGS_SECTIONS } from "../sections";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +68,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
     body = (
       <>
         <section className="card stack">
-          <h2 style={{ margin: 0, fontSize: 16 }}>{t.language}</h2>
+          <h2 style={{ margin: 0, fontSize: ts(16) }}>{t.language}</h2>
           <LangSwitch locale={locale} label={t.language} wide />
           {locale !== "th" && locale !== "en" && <p className="help" style={{ margin: 0 }}>{t.langNote}</p>}
           <AutoTranslateDefault u={u} />

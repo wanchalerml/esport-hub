@@ -5,6 +5,7 @@ import { getDict } from "@/i18n/server";
 import { requirePage } from "@/lib/page-ctx";
 import { sttRate } from "@/server/services/stt-stats";
 import { SttAlerts } from "./SttAlerts";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export default async function SttRatePage() {
           <p className="help" data-testid="stt-rate-empty">{u.sttRateEmpty}</p>
         ) : (
           <section className="card stack">
-            <h2 style={{ margin: 0, fontSize: 16 }}>{u.sttRateRate}</h2>
+            <h2 style={{ margin: 0, fontSize: ts(16) }}>{u.sttRateRate}</h2>
             <ul className="stt-rate-legend" aria-hidden>
               {d.langs.map((l) => (
                 <li key={l}>
@@ -76,7 +77,7 @@ export default async function SttRatePage() {
           </section>
         )}
         <section className="card stack" style={{ overflowX: "auto" }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>{u.sttRateTable}</h2>
+          <h2 style={{ margin: 0, fontSize: ts(16) }}>{u.sttRateTable}</h2>
           <table className="stt-rate-table" data-testid="stt-rate-table">
             <thead>
               <tr>

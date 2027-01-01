@@ -5,6 +5,7 @@ import { getDict } from "@/i18n/server";
 import { pageCtx } from "@/lib/page-ctx";
 import { previewLoginEnabled } from "@/server/auth/preview-login";
 import { PreviewLoginForm } from "./PreviewLoginForm";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function PreviewLoginPage() {
     <main className="wrap">
       <Header />
       <section className="card stack">
-        <h1 style={{ margin: 0, fontSize: 20 }}>{u.previewLoginTitle}</h1>
+        <h1 style={{ margin: 0, fontSize: ts(20) }}>{u.previewLoginTitle}</h1>
         <p className="banner">{u.previewLoginNote}</p>
         <PreviewLoginForm u={u} />
       </section>

@@ -5,6 +5,7 @@ import { legalLocale } from "@/i18n/dict";
 import { getDict } from "@/i18n/server";
 import { ACCOUNT_DELETION_TEXT } from "@/legal/account-deletion";
 import { pageCtx } from "@/lib/page-ctx";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export default async function AccountDeletePage({ searchParams }: { searchParams
     <main className="wrap">
       <Header />
       <article className="card stack" data-testid="account-delete">
-        <h1 style={{ margin: 0, fontSize: 22 }}>{u.acctDelTitle}</h1>
+        <h1 style={{ margin: 0, fontSize: ts(22) }}>{u.acctDelTitle}</h1>
         {done ? (
           <p role="status" data-testid="account-delete-done">{u.acctDelDone}</p>
         ) : (
@@ -41,7 +42,7 @@ export default async function AccountDeletePage({ searchParams }: { searchParams
           </>
         )}
         <section lang={legal}>
-          <h2 style={{ fontSize: 16, margin: "8px 0 4px" }}>{u.acctDelDataTitle}</h2>
+          <h2 style={{ fontSize: ts(16), margin: "8px 0 4px" }}>{u.acctDelDataTitle}</h2>
           {text.length ? text.map((p, i) => <p key={i} style={{ margin: "0 0 6px" }}>{p}</p>) : <p className="help" style={{ margin: 0 }} data-testid="account-delete-pending">{u.acctDelDataPending}</p>}
         </section>
       </article>

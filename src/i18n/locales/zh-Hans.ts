@@ -1160,6 +1160,7 @@ export const u: UI = {
   settingsProfile: "个人资料",
   settingsPrivacy: "隐私",
   settingsNotifications: "通知",
+  textSize: { title: "字体大小", "70": "最小", "80": "较小", "90": "小", "100": "标准", "115": "大", "130": "很大", "150": "最大", sample: "示例：你好，今天去哪儿？", hint: "仅保存在本设备 · 通话界面可在“更多”中单独调整" },
   look: { title: "应用外观", color: "颜色", light: "浅色", dark: "深色", auto: "跟随设备", surface: "质感", "glass-b": "彩色玻璃", "glass-a": "透明玻璃", solid: "实色", hint: "手机较慢或看不清时，请选实色" },
   settingsLanguage: "语言 / 地区",
   settingsAccount: "账户",

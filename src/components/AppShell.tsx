@@ -54,7 +54,7 @@ export async function AppShell({
         ) : (
           <L href="/home" className="brand-sm" data-arena-logo data-testid="arena-logo"><Logo size={36} /></L>
         )}
-        <h1 className="app-title">{titleNode ?? title}</h1>
+        <h1 className={titleNode ? "app-title" : "app-title page-title"}>{titleNode ?? title}</h1>
         {actions}
         <InstallIcon u={u} />
         <LangSwitch locale={locale} label={t.language} />

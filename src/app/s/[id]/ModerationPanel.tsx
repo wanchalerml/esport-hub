@@ -3,6 +3,7 @@ import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { chatReload } from "@/lib/chat-go";
 import { Icon } from "@/components/Icon";
+import { ts } from "@/lib/text-size";
 
 interface Props {
   u: UI;
@@ -32,7 +33,7 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
           {u.profanityFilter}
         </label>
         <div>
-          <strong style={{ fontSize: 14 }}>{u.nsfwToggle}</strong>
+          <strong style={{ fontSize: ts(14) }}>{u.nsfwToggle}</strong>
           <div className="inline" style={{ marginTop: 6 }}>
             {channels.map((c) => (
               <button
@@ -51,7 +52,7 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
         </div>
         <div>
           {/* #esport-files: เจ้าของ/แอดมินปิดแนบไฟล์รายห้อง */}
-          <strong style={{ fontSize: 14 }}>{u.allowFilesToggle}</strong>
+          <strong style={{ fontSize: ts(14) }}>{u.allowFilesToggle}</strong>
           <div className="inline" style={{ marginTop: 6 }}>
             {channels.map((c) => (
               <button
@@ -69,7 +70,7 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
           </div>
         </div>
         <div>
-          <strong style={{ fontSize: 14 }}>{u.bans} ({bans.length})</strong>
+          <strong style={{ fontSize: ts(14) }}>{u.bans} ({bans.length})</strong>
           {bans.map((b) => (
             <div key={b.user_id} className="row">
               <span className="grow">
@@ -89,7 +90,7 @@ export function ModerationPanel({ u, serverId, filterOn, bans, log, channels }: 
           ))}
         </div>
         <div>
-          <strong style={{ fontSize: 14 }}>{u.modLog}</strong>
+          <strong style={{ fontSize: ts(14) }}>{u.modLog}</strong>
           {log.length === 0 && <p className="help">—</p>}
           {log.map((l) => (
             <p key={l.id} className="help" style={{ margin: "4px 0" }}>

@@ -5,6 +5,7 @@ import { pageCtx } from "@/lib/page-ctx";
 import { myConsentStatus } from "@/server/services/consent";
 import { getMyProfile } from "@/server/services/profiles";
 import { ConsentRequestForm } from "./ConsentRequestForm";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -24,12 +25,12 @@ export default async function ConsentPage() {
       <section className="card stack">
         {me.account_status === "suspended" ? (
           <>
-            <h1 style={{ margin: 0, fontSize: 22 }}>{t.suspendedTitle}</h1>
+            <h1 style={{ margin: 0, fontSize: ts(22) }}>{t.suspendedTitle}</h1>
             <p>{t.suspendedBody}</p>
           </>
         ) : (
           <>
-            <h1 style={{ margin: 0, fontSize: 22 }}>{t.consentWaitTitle}</h1>
+            <h1 style={{ margin: 0, fontSize: ts(22) }}>{t.consentWaitTitle}</h1>
             <p>{t.consentWaitBody}</p>
             {st && (
               <p className="banner">

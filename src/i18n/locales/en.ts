@@ -1158,6 +1158,7 @@ export const u: UI = {
   settingsProfile: "Profile",
   settingsPrivacy: "Privacy",
   settingsNotifications: "Notifications",
+  textSize: { title: "Text size", "70": "Smallest", "80": "Smaller", "90": "Small", "100": "Normal", "115": "Large", "130": "Larger", "150": "Largest", sample: "Sample: Hello, where to today?", hint: "Kept on this device · The call screen has its own size under More" },
   look: { title: "App look", color: "Colour", light: "Light", dark: "Dark", auto: "Device", surface: "Surface", "glass-b": "Colour glass", "glass-a": "Clear glass", solid: "Solid", hint: "If your phone is slow or text is hard to read, choose Solid" },
   settingsLanguage: "Language / zone",
   settingsAccount: "Account",
