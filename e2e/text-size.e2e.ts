@@ -89,10 +89,11 @@ for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
       // หน้าโครงชั่วคราว (TabLoading) ต้องถูกแทนด้วยหน้าจริงก่อนวัด
       await p.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
       await expect.poll(() => p.evaluate(() => `${document.readyState} ${document.fonts.status}`)).toBe("complete loaded");
+      await expect(p.locator(".sk-line, .sk-avatar, .sk-bubble")).toHaveCount(0);
       for (const width of [320, 390, 1280]) {
         await p.setViewportSize({ width, height: 844 });
         const low = new Map<string, Set<string>>();
-        for (const size of ["100", "70", "150"]) {
+        for (const size of ["70", "150", "100"]) {
           const r = await p.evaluate(
             async ([k, v]) => {
               localStorage.setItem(k, v);
@@ -120,8 +121,8 @@ for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
           );
           low.set(size, new Set(r.low));
           for (const x of r.out) bad.push(`${path} ${width} ${size}%: ${x}`);
-          for (const x of r.low) if (!low.get("100")!.has(x)) bad.push(`${path} ${width} ${size}%: ปุ่มเตี้ยลง ${x}`);
         }
+        for (const size of ["70", "150"]) for (const x of low.get(size)!) if (!low.get("100")!.has(x)) bad.push(`${path} ${width} ${size}%: ปุ่มเตี้ยลง ${x}`);
       }
     }
     expect(bad).toEqual([]);
