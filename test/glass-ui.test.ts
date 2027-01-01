@@ -1,6 +1,12 @@
 /** #glass-ui (issue #252): contrast ที่จุดแย่สุด + กติกาพื้นที่ทึบ */
 import { describe, expect, it } from "vitest";
 import css from "../src/app/globals.css?raw";
+import * as EN from "../src/i18n/locales/en";
+import * as KO from "../src/i18n/locales/ko";
+import * as LO from "../src/i18n/locales/lo";
+import * as TH from "../src/i18n/locales/th";
+import * as VI from "../src/i18n/locales/vi";
+import * as ZH from "../src/i18n/locales/zh-Hans";
 import { asLook, asTheme, htmlLook, LOOK_SCRIPT, LOOKS, THEMES } from "../src/lib/look";
 
 type RGB = [number, number, number];
@@ -76,5 +82,21 @@ describe("#glass-ui", () => {
     for (const q of ["prefers-reduced-transparency: reduce", "prefers-contrast: more", "forced-colors: active", "backdrop-filter:blur(1px)"]) expect(LOOK_SCRIPT).toContain(q);
     expect(part).toMatch(/\.msgs \{ background: var\(--bg\); \}/);
     expect(part).not.toMatch(/call-ui|\.bubble/);
+  });
+
+  it("คำในการ์ดหน้าตาแอปตรงกับแอปทุกภาษา (arena-superapp src/i18n.ts คีย์ look*)", () => {
+    const app = {
+      th: ["หน้าตาแอป", "สี", "สว่าง", "มืด", "ตามเครื่อง", "พื้นผิว", "กระจกสี", "กระจกใส", "ทึบ", "ถ้ามือถือช้าหรืออ่านยาก ให้เลือก ทึบ"],
+      en: ["App look", "Colour", "Light", "Dark", "Device", "Surface", "Colour glass", "Clear glass", "Solid", "If your phone is slow or text is hard to read, choose Solid"],
+      "zh-Hans": ["应用外观", "颜色", "浅色", "深色", "跟随设备", "质感", "彩色玻璃", "透明玻璃", "实色", "手机较慢或看不清时，请选实色"],
+      ko: ["앱 모양", "색", "밝게", "어둡게", "기기 설정", "질감", "색 유리", "투명 유리", "불투명", "휴대폰이 느리거나 읽기 어려우면 불투명을 고르세요"],
+      lo: ["ໜ້າຕາແອັບ", "ສີ", "ສະຫວ່າງ", "ມືດ", "ຕາມເຄື່ອງ", "ພື້ນຜິວ", "ແກ້ວສີ", "ແກ້ວໃສ", "ທຶບ", "ຖ້າມືຖືຊ້າ ຫຼື ອ່ານຍາກ ໃຫ້ເລືອກ ທຶບ"],
+      vi: ["Giao diện", "Màu", "Sáng", "Tối", "Theo máy", "Bề mặt", "Kính màu", "Kính trong", "Đặc", "Máy chậm hoặc khó đọc thì chọn Đặc"],
+    };
+    const chat = { th: TH, en: EN, "zh-Hans": ZH, ko: KO, lo: LO, vi: VI };
+    for (const [l, want] of Object.entries(app)) {
+      const k = chat[l as keyof typeof chat].u.look;
+      expect([k.title, k.color, k.light, k.dark, k.auto, k.surface, k["glass-b"], k["glass-a"], k.solid, k.hint], l).toEqual(want);
+    }
   });
 });

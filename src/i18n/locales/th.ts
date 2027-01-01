@@ -1158,7 +1158,7 @@ export const u = {
   settingsProfile: "โปรไฟล์",
   settingsPrivacy: "ความเป็นส่วนตัว",
   settingsNotifications: "การแจ้งเตือน",
-  look: { title: "หน้าตาแอป", color: "สี", light: "สว่าง", dark: "มืด", auto: "ตามเครื่อง", surface: "พื้นผิว", "glass-b": "กระจก ข", "glass-a": "กระจก ก", solid: "ทึบ" },
+  look: { title: "หน้าตาแอป", color: "สี", light: "สว่าง", dark: "มืด", auto: "ตามเครื่อง", surface: "พื้นผิว", "glass-b": "กระจกสี", "glass-a": "กระจกใส", solid: "ทึบ", hint: "ถ้ามือถือช้าหรืออ่านยาก ให้เลือก ทึบ" },
   settingsLanguage: "ภาษา / โซน",
   settingsAccount: "บัญชี",
   settingsSafety: "ความปลอดภัย",

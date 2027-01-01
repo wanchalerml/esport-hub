@@ -46,6 +46,7 @@ export function LookCard({ u, theme: t0, look: l0 }: { u: UI; theme: Theme; look
       <h2 id="look-h">{u.look.title}</h2>
       <Row name="arena-theme" label={u.look.color} value={theme} options={THEMES.map((v) => [v, u.look[v]] as const)} onPick={pickTheme} />
       <Row name="arena-look" label={u.look.surface} value={look} options={LOOKS.map((v) => [v, u.look[v]] as const)} onPick={pickLook} />
+      <p className="look-hint">{u.look.hint}</p>
     </section>
   );
 }

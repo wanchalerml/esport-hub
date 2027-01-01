@@ -1159,7 +1159,7 @@ export const u: UI = {
   settingsProfile: "ໂປຣໄຟລ໌",
   settingsPrivacy: "ຄວາມເປັນສ່ວນຕົວ",
   settingsNotifications: "ການແຈ້ງເຕືອນ",
-  look: { title: "ໜ້າຕາແອັບ", color: "ສີ", light: "ແຈ້ງ", dark: "ມືດ", auto: "ຕາມເຄື່ອງ", surface: "ພື້ນຜິວ", "glass-b": "ແກ້ວ ຂ", "glass-a": "ແກ້ວ ກ", solid: "ທຶບ" },
+  look: { title: "ໜ້າຕາແອັບ", color: "ສີ", light: "ສະຫວ່າງ", dark: "ມືດ", auto: "ຕາມເຄື່ອງ", surface: "ພື້ນຜິວ", "glass-b": "ແກ້ວສີ", "glass-a": "ແກ້ວໃສ", solid: "ທຶບ", hint: "ຖ້າມືຖືຊ້າ ຫຼື ອ່ານຍາກ ໃຫ້ເລືອກ ທຶບ" },
   settingsLanguage: "ພາສາ / ເຂດ",
   settingsAccount: "ບັນຊີ",
   settingsSafety: "ຄວາມປອດໄພ",

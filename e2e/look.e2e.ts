@@ -118,6 +118,7 @@ test("การ์ดหน้าตาแอป 6 ภาษา 320–1280: ไ�
       await expect(opts.last()).toBeVisible(); // หน้าสตรีม: รอให้เนื้อหาจริงขึ้นก่อนวัด
       const bad = await opts.evaluateAll((els) => els.filter((e) => { const o = e.getBoundingClientRect(), t = e.querySelector(".look-t")!.getBoundingClientRect(); return o.height < 44 || o.width < 44 || t.left < o.left || t.right > o.right || t.bottom > o.bottom; }).map((e) => `${e.textContent} ${JSON.stringify([e.getBoundingClientRect(), e.querySelector(".look-t")!.getBoundingClientRect()].map((r) => [r.left, r.top, r.right, r.bottom].map(Math.round)))}`));
       expect(bad, `${lang} ${width}`).toEqual([]);
+      await expect(p.locator(".look-hint")).toBeVisible();
       expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${lang} ${width} ล้น`).toBeLessThanOrEqual(0);
     }
     await pick(p, "solid");
@@ -180,5 +181,24 @@ test("service worker: หน้าที่เก็บไว้ในเคร�
     expect(await p.evaluate(() => document.documentElement.getAttribute("data-arena-look"))).toBe("solid");
   } finally {
     await b.close();
+  }
+});
+
+test("ป๊อปอัปบนกระจกทึบเสมอ: แผ่นเมนูแชท · แผ่นติดตั้งแอป", async ({ browser }) => {
+  for (const theme of ["light", "dark"]) {
+    const p = await open(browser, { arena_look: "glass-b", arena_theme: theme });
+    const solid = (s: string) => p.locator(s).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    await p.goto(`${BASE}/chat/home`);
+    await p.locator(".chatrow").first().waitFor();
+    // การ์ดธรรมดาโปร่ง แต่การ์ดในป๊อปอัปทึบ
+    await p.evaluate(() => {
+      for (const html of ['<section class="card" id="t-pane">x</section>', '<div class="install-sheet" role="dialog" id="t-sheet" style="display:none"><div class="card" id="t-pop">x<input class="search" id="t-in"></div></div>']) document.querySelector(".app-main")!.insertAdjacentHTML("beforeend", html);
+    });
+    expect(await solid("#t-pane"), theme).toMatch(/^rgba/);
+    for (const s of ["#t-pop", "#t-in"]) expect(await solid(s), `${theme} ${s}`).toMatch(/^rgb\(/);
+    await p.locator('.chatrow[data-kind="dm"]').first().click({ button: "right" });
+    await p.getByTestId("pin-sheet").waitFor();
+    expect(await solid('[data-testid="pin-sheet"] > *'), `${theme} แผ่นเมนูแชท`).toMatch(/^rgb\(/);
+    await p.context().close();
   }
 });
