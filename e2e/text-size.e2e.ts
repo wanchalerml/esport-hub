@@ -86,7 +86,9 @@ for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
     const bad: string[] = [];
     for (const path of ["/home", "/friends", "/timeline", "/settings", "/settings/privacy", "/new/group", `/c/${data().dm}`]) {
       await p.goto(`${BASE}/chat${path}`);
-      await p.waitForLoadState("load");
+      // หน้าโครงชั่วคราว (TabLoading) ต้องถูกแทนด้วยหน้าจริงก่อนวัด
+      await p.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
+      await expect.poll(() => p.evaluate(() => `${document.readyState} ${document.fonts.status}`)).toBe("complete loaded");
       for (const width of [320, 390, 1280]) {
         await p.setViewportSize({ width, height: 844 });
         const low = new Map<string, Set<string>>();
