@@ -4,7 +4,7 @@ import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
 import { useHub } from "@/lib/use-hub";
 import { emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
-import { RobotFace } from "@/components/RobotFace";
+import { IxzyFace } from "@/components/IxzyFace";
 import { Icon } from "@/components/Icon";
 import { ReportOutcome, type ReportLink } from "./ReportOutcome";
 import { canGrabScreen, grabScreen } from "@/lib/screen-grab";
@@ -302,7 +302,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
     return (
       <section className="stack" data-testid="support-notice">
         <div className="support-hero">
-          <RobotFace mode="happy" gesture="wave" height={150} label={u.sup.title} />
+          <IxzyFace mode="happy" gesture="wave" height={150} label={u.sup.title} />
           <strong>{u.sup.title}</strong>
           <p className="help" style={{ margin: 0 }}>{u.sup.sub}</p>
         </div>
@@ -324,9 +324,9 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
   }
   return (
     <div className="room support-room">
-      {/* หัวหุ่นติดด้านบนตลอด (อยู่นอกส่วนที่เลื่อน) · แชทพิมพ์เล็กกว่า คุยสดใหญ่ขึ้น */}
+      {/* อิ๊กซี่ติดด้านบนตลอด (อยู่นอกส่วนที่เลื่อน) · แชทพิมพ์เล็กกว่า คุยสดใหญ่ขึ้น */}
       <div className="support-face" data-testid="support-face">
-        <RobotFace mode={eye} gesture={gesture} height={240} label={u.sup.title} />
+        <IxzyFace mode={eye} gesture={gesture} height={240} label={u.sup.title} />
         <p className="support-face-line">
           <span className="badge" data-status={data.status}>{u.sup.status[data.status]}</span>
           <span className="help">{u.sup.mayBeWrong}</span>

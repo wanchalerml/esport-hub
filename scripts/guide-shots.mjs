@@ -150,6 +150,13 @@ open(sys.argv[2],"wb").write(b.getvalue())
     for (const c of [nok.ctx, logged, ios]) await c.addCookies([{ name: "lang", value: L, url: BASE }]);
     const p = nok.p;
     if (L === LOCALES[0]) await api(p, "/api/support/notice", {});
+    // ถ่ายเฉพาะผู้ช่วย: เปิดห้องก่อน 1 ครั้ง รายการแชทจะได้ไม่มีเลขยังไม่อ่านค้าง
+    if (ONLY === "assistant" && L === LOCALES[0])
+      for (const r of [dmTon, `dm:${grp.id}`]) {
+        await p.goto(`${BASE}/c/${encodeURIComponent(r)}`);
+        await p.waitForSelector(".bubble");
+        await p.waitForTimeout(800);
+      }
     if (ONLY === "assistant") {
       await assistantShots(p, L);
       console.log(`guide shots (assistant): ${L} ✓`);

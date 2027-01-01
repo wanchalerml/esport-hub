@@ -1,5 +1,11 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #ixzy-assistant น้อง AaiixZ = อิ๊กซี่ (issue #267 · 1 ม.ค. 2570)
+- `src/components/IxzyFace.tsx`: `IxzyFace` (ตัวเต็ม) + `IxzyHead` (ครอปหน้า 48 px) รับ props ชุดเดียวกับ `RobotFace`/`RobotHead` · ตัว = `public/ai/ixzy-body.webp` ปั้นจาก `src/mascot.py` (สาขา `claude/ixzy-assets`) ท่า wave แบบไม่เรียกตาและปาก ห้ามวาดหรือแก้สีเอง · ตาและปาก = ทรงของ `face()` วาดทับเป็น SVG ครบ 11 โหมด
+- หุ่นเดิมเหลือในหน้าแอดมินและ `/support?preview=eyes` (เปิดดูได้ทุกบัญชี) → เครดิตหุ่นใน /help ยังต้องอยู่
+- ห้องผู้ช่วย: คำเตือน "AI อาจผิดพลาด" ขึ้นบรรทัดใหม่ได้ ห้ามกลับไปตัดท้าย · พื้นแถบพิมพ์ต่อถึงขอบล่างด้วย `.support-room .composer::after`
+- เทสต์: `e2e/ixzy-assistant.e2e.ts` · `e2e/robot-face.e2e.ts` · ภาพคู่มือ assistant-1..3 ถ่ายใหม่ 6 ภาษา
+
 ## #glass-ui (issue #252 · 1 ม.ค. 2570) · PR รวม #chat-light + #ai-name + กระจก
 - `html[data-arena-look]` = glass-b (ค่าเริ่มต้น) | glass-a | solid · cookie `arena_look` · ค่าสี/ความโปร่ง/แถบลอย = `docs/look-contract.md` ใน arena-superapp (ห้ามแก้ฝั่งเดียว) · CSS ท้าย `globals.css` · `src/lib/look.ts` ตั้งค่าก่อนวาด + `window.arenaLook.get/set` แบบเดียวกับ nav.js
 - เบลอเฉพาะหัวหน้าและเมนู 4 ปุ่ม · การ์ดโปร่งไม่เบลอ · ห้องแชท: พื้นกับฟองทึบ หัวกับแถบพิมพ์โปร่ง · ทึบเสมอ: จอโทร กฎหมาย ล็อกอิน แอดมิน (`<AppShell solid>`) กล่องยินยอมเก็บเสียง (`.solid`) ป๊อปอัปทุกแผ่น

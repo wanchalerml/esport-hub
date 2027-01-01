@@ -1,5 +1,6 @@
 import { EMOTIONS, EYE_MODES, RobotFull, RobotHead, emotionEye, emotionGesture, type Gesture } from "@/components/RobotAvatar";
 import { RobotFace } from "@/components/RobotFace";
+import { IxzyFace, IxzyHead } from "@/components/IxzyFace";
 
 const GESTURES: Exclude<Gesture, null>[] = ["breathe", "tilt", "nod", "shake", "wave", "bow", "back"];
 
@@ -25,6 +26,16 @@ export function EyeGallery() {
         {EYE_MODES.map((m) => (
           <figure key={m} data-eye={m}>
             <RobotHead size={72} mode={m} />
+            <figcaption>{m}</figcaption>
+          </figure>
+        ))}
+      </section>
+      {/* อิ๊กซี่ (#ixzy-assistant) ที่ผู้ใช้เห็นจริง: ตัวเต็ม + ครอปหน้า 48 px ทุกโหมด */}
+      <section className="eye-grid" data-testid="ixzy-grid">
+        {EYE_MODES.map((m) => (
+          <figure key={m} data-ixzy={m}>
+            <IxzyFace height={120} mode={m} gesture={null} level={m === "talk" ? 0.7 : undefined} />
+            <IxzyHead size={48} mode={m} />
             <figcaption>{m}</figcaption>
           </figure>
         ))}

@@ -61,7 +61,7 @@ describe("#chat-text-size", () => {
     expect(sizeOf(".msg .stamp")).toBe(13);
     const list = tsx["../src/app/home/ChatList.tsx"];
     expect(list).toMatch(/<Avatar name=\{c\.title\} src=\{c\.avatar_url\} size=\{48\} \/>/);
-    expect(list).toMatch(/<RobotHead size=\{48\} \/>/);
+    expect(list).toMatch(/<IxzyHead size=\{48\} \/>/);
   });
 
   it("ข้อความรอง (บรรทัดรอง เวลา ชื่อผู้ส่ง ป้ายใต้ปุ่มโทร หน้าสายเข้า) = สีทึบ ไม่ใช้ opacity", () => {

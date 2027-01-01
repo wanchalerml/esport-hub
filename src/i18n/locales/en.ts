@@ -871,7 +871,7 @@ export const u: UI = {
     "inputPtt": "Hold to talk",
     "inputHelp": "Hold to talk = the mic is on only while you hold the button; automatic listening and voice interrupt are off (good in noisy places) · holding stops the assistant right away",
     "captionMode": "Live captions",
-    "captionHelp": "Show what the assistant is saying under the robot on the voice call (reuses the existing text — no extra AI call)",
+    "captionHelp": "Show what the assistant is saying under the assistant's picture on the voice call (reuses the existing text — no extra AI call)",
     "captionOn": "Show captions",
     "consentTitle": "Allow your assistant to remember",
     "consentBody": "When on, short notes about what you tell your assistant are stored in our system and sent with your questions to Anthropic (United States) each time you chat. View or delete them here anytime, or type \"forget …\" in the chat. Turn off anytime. (Draft, pending legal review)",

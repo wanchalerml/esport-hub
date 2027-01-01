@@ -1,5 +1,5 @@
 /**
- * #esport-ai-robot-face — หัวหุ่นหน้าตรงติดบนจอตลอด (แชทพิมพ์ + คุยสด) · ตาเปลี่ยนตามสถานะ · ภาพ 384px ทุกโหมดตา
+ * #esport-ai-robot-face · #ixzy-assistant (หัวหุ่น → อิ๊กซี่) — หน้าผู้ช่วยติดบนจอตลอด (แชทพิมพ์ + คุยสด) · ตาเปลี่ยนตามสถานะ · ภาพ 384px ทุกโหมดตา
  */
 import { mkdirSync } from "node:fs";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
@@ -43,7 +43,7 @@ async function open(width: number, height: number, path = "/support", who = "qb"
 
 /** หัวอยู่ในจอทั้งหมด (บนสุด) และสูงพอเห็นตาชัด */
 async function faceOnScreen(page: Page, minH: number) {
-  const face = page.locator('[data-testid="support-face"] .robot-face');
+  const face = page.locator('[data-testid="support-face"] .ixzy-face');
   await expect(face).toBeVisible();
   const box = (await face.boundingBox())!;
   const vh = page.viewportSize()!.height;
@@ -59,7 +59,7 @@ for (const [label, w, h, who] of [["384", 384, 830, "ton"], ["desktop", 1280, 90
     await faceOnScreen(page, 110);
     // ทั้งหน้าไม่ล้นจอ (เดิมเดาความสูง -150px → CI ฟอนต์ต่าง ล้น 3px แล้วหัวเลื่อนตาม)
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
-    const before = (await page.locator('[data-testid="support-face"] .robot-face').boundingBox())!;
+    const before = (await page.locator('[data-testid="support-face"] .ixzy-face').boundingBox())!;
     const box = page.locator(".composer textarea");
     let sawThink = false;
     // นับข้อความของผู้ใช้ (บัญชีทดสอบใช้ร่วม: เกินโควตา AI/วัน = ตอบจากคลัง/ส่งแอดมิน ก็ยังต้องเห็นหัวเหมือนเดิม)
@@ -112,10 +112,13 @@ test("คุยสด 384 (ปุ่มหัวห้อง): หัวหุ�
   // ภาพตอนพูด: ตา talk อยู่ ~1 วิ ต่อรอบ → รอทุกเฟรม (raf) ไม่ใช่วนเช็คทุก 1 วิ
   await page.waitForFunction(() => document.querySelector('[data-testid="asst-call-screen"] .robot:is([data-eye="talk"], [data-eye="happy"], [data-eye="heart"])'), null, { polling: "raf", timeout: 15_000 });
   await page.screenshot({ path: `${SHOTS}/voice-talk-384.png` });
-  const box = (await face.locator(".robot-face").boundingBox())!;
+  const box = (await face.locator(".ixzy-face").boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(830);
   expect(box.height).toBeGreaterThanOrEqual(150);
+  // ตัวละครไม่ทับข้อความข้างล่าง (คำบรรยาย/คำที่ได้ยิน)
+  const gap = await face.locator(".asst-call-robot").evaluate((e) => (e.nextElementSibling ? e.nextElementSibling.getBoundingClientRect().top : innerHeight) - e.querySelector("svg")!.getBoundingClientRect().bottom);
+  expect(gap).toBeGreaterThanOrEqual(-1);
   await page.locator('[data-testid="call-end"]').click();
   await ctx.close();
 });
@@ -128,5 +131,8 @@ test("ภาพหัวหุ่น 384px ทุกโหมดตา", async (
   for (const m of ["sleep", "blink", "listen", "think", "talk", "happy", "heart", "think_slow", "sorry", "surprised", "confused"]) {
     await page.locator(`[data-face="${m}"]`).screenshot({ path: `${SHOTS}/face-${m}.png` });
   }
+  // ตัวที่ผู้ใช้เห็นจริง = อิ๊กซี่ ครบ 11 โหมด (ตัวเต็ม + ครอปหน้า)
+  await expect(page.locator('[data-testid="ixzy-grid"] figure')).toHaveCount(11);
+  await page.locator('[data-testid="ixzy-grid"]').screenshot({ path: `${SHOTS}/ixzy-384.png` });
   await ctx.close();
 });

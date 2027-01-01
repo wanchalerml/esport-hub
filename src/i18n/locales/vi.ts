@@ -871,7 +871,7 @@ export const u: UI = {
     "inputPtt": "Giữ để nói",
     "inputHelp": "Giữ để nói = micro chỉ bật khi bạn giữ nút; tắt tự động nghe và ngắt lời bằng giọng nói (hợp nơi ồn) · giữ nút sẽ dừng trợ lý ngay",
     "captionMode": "Phụ đề trực tiếp",
-    "captionHelp": "Hiện lời trợ lý đang nói bên dưới robot trong cuộc gọi thoại (dùng lại văn bản có sẵn — không gọi thêm AI)",
+    "captionHelp": "Hiện lời trợ lý đang nói bên dưới hình nhân vật trong cuộc gọi thoại (dùng lại văn bản có sẵn — không gọi thêm AI)",
     "captionOn": "Hiện phụ đề",
     "consentTitle": "Cho phép trợ lý ghi nhớ",
     "consentBody": "Khi bật, các ghi chú ngắn về những gì bạn kể với trợ lý sẽ được lưu trong hệ thống của chúng tôi và gửi kèm câu hỏi đến Anthropic (Hoa Kỳ) mỗi lần trò chuyện. Xem hoặc xóa ở đây bất cứ lúc nào, hoặc gõ \"quên …\" trong chat. Tắt bất cứ lúc nào. (Bản nháp, đang chờ luật sư xem xét)",

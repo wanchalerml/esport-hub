@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
 import { emotionEye, emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
-import { RobotFace } from "@/components/RobotFace";
+import { IxzyFace } from "@/components/IxzyFace";
 import { Icon } from "@/components/Icon";
 import { HEARD_MS, useVoiceChat } from "./useVoiceChat";
 import { SpeakerButton } from "@/components/SpeakerButton";
@@ -217,7 +217,7 @@ export function AssistantCall(props: {
         {voice.active && <span className="badge" data-testid="call-phase" data-phase={voice.phase}>{u.sup.voice[voice.phase as Exclude<typeof voice.phase, "off">]}</span>}
       </div>
       <div className="asst-call-robot">
-        <RobotFace mode={eye} gesture={gesture} height={300} label={name} level={voice.phase === "speaking" ? voice.level : undefined} />
+        <IxzyFace mode={eye} gesture={gesture} height={300} label={name} level={voice.phase === "speaking" ? voice.level : undefined} />
       </div>
       {/* #kool-voice-short2 2: คำบรรยายสด = ข้อความที่กำลังพูด (ใช้ <say>/ท่อนที่พูดอยู่ ไม่เรียก AI เพิ่ม) */}
       {captionOn && voice.caption && voice.phase === "speaking" && (

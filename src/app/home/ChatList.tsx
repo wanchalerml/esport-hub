@@ -9,7 +9,7 @@ import { compareChats } from "@/lib/chat-sort";
 import { csrfToken } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { Pic3d } from "@/components/Pic3d";
-import { RobotHead } from "@/components/RobotAvatar";
+import { IxzyHead } from "@/components/IxzyFace";
 import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
 import { canPreload } from "@/lib/local-store";
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
@@ -181,7 +181,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
         <section className="chatlist">
           {/* แชทแอดมิน AI ปักหมุดบนสุด (#esport-ai-admin) */}
           <L href="/support" className={active === "support" ? "chatrow pinned-ai on" : "chatrow pinned-ai"} data-testid="support-row">
-            <RobotHead size={48} />
+            <IxzyHead size={48} />
             <span className="grow">
               <span className="line1">
                 <strong className="title">{u.sup.title} <span className="ai-chip">AI</span></strong>

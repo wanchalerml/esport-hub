@@ -594,6 +594,14 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 @keyframes rb-back { 0%, 100% { transform: translateY(0) scale(1); } 25%, 60% { transform: translateY(-2%) scale(.95); } }
 @keyframes rb-pop { from { transform: scale(.6); } to { transform: scale(1); } }
 @keyframes rb-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4%); } }
+/* อิ๊กซี่ (#ixzy-assistant): ใช้ท่าทางชุดเดียวกับหุ่น + ปากขยับ + ตามองขึ้น */
+.ixzy-head { border-radius: 50%; overflow: hidden; }
+.robot .ix-talk, .robot .ix-talk-live { transform-box: fill-box; transform-origin: 50% 0; }
+.robot .ix-talk { animation: ix-talk .3s ease-in-out infinite alternate; }
+.robot .ix-look { animation: ix-look 1.6s ease-in-out infinite alternate; }
+.robot .ix-slow { animation-duration: 3s; }
+@keyframes ix-talk { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+@keyframes ix-look { from { transform: translateX(-1.2px); } to { transform: translateX(1.6px); } }
 /* หัวหุ่นหน้าตรง (#esport-ai-robot-face): ว่าง = กะพริบจังหวะสุ่ม (JS ใส่ data-blinking) แทนจังหวะคงที่ · หัวขยับจากคอ */
 .robot-face .rb-blink { animation: none; transition: transform .07s; }
 .robot-face .rb-face-eyes[data-blinking] .rb-eyes { transform: scaleY(.1); }
@@ -626,8 +634,13 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 /* หัวหุ่นติดบนสุดของห้องแชทผู้ช่วย (นอกส่วนที่เลื่อน) · ~22% จอ (คุยสดอยู่หน้าโทร) */
 .support-face { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 16px 6px; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); background: radial-gradient(ellipse at 50% 40%, rgba(31,91,255,.10), transparent 70%); }
 .support-face .robot-face { height: clamp(120px, 22vh, 190px); width: auto; transition: height .25s ease; }
-.support-face-line { margin: 0; display: flex; gap: 6px; align-items: center; justify-content: center; max-width: 100%; white-space: nowrap; overflow: hidden; font-size: 13px; }
-.support-face-line .help { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+/* #ixzy-assistant: คำเตือน "AI อาจผิดพลาด" ต้องอ่านได้ครบ (เดิมตัดท้าย) */
+.support-face-line { margin: 0; display: flex; gap: 2px 6px; align-items: center; justify-content: center; max-width: 100%; font-size: 13px; line-height: 1.5; }
+.support-face-line .badge { flex: none; }
+.support-face-line .help { margin: 0; min-width: 0; text-wrap: balance; }
+/* พื้นแถบพิมพ์ต่อถึงขอบล่างจอ (เดิมเป็นเส้นตรงแล้วเห็นพื้นม่วงของธีมกระจกใต้แถบ) */
+.app:has(.support-room) { overflow: clip; }
+.support-room .composer::after { content: ""; position: absolute; top: 100%; left: 0; right: 0; height: 100vh; background: inherit; pointer-events: none; }
 .support-hello { text-align: center; padding: 8px 0; }
 @media (prefers-reduced-motion: reduce) { .support-face .robot-face { transition: none; } }
 /* #ai-composer-same: ช่องพิมพ์ห้องผู้ช่วยใช้สไตล์ .composer ชุดเดียวกับแชทปกติ (ไม่มีกฎเฉพาะห้องนี้) */
@@ -683,9 +696,9 @@ html[data-arena-theme="dark"] .gsi-btn:hover { background: #1F1F20; }
 .asst-call { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); background: radial-gradient(circle at 50% 35%, #15223B 0%, var(--arena-navy, #0A1020) 70%); color: var(--arena-white, #fff); overflow: hidden; }
 .asst-call-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; width: 100%; }
 .asst-call-top .badge { background: rgba(255,255,255,.14); color: var(--arena-white, #fff); border-color: transparent; }
-.asst-call-robot { flex: 1; display: grid; place-items: center; min-height: 0; }
+.asst-call-robot { flex: 1; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; min-height: 0; }
 .asst-call-robot .robot-full { max-height: 52vh; width: auto; }
-.asst-call-robot .robot-face { height: min(40vh, 340px); width: auto; filter: drop-shadow(0 10px 30px rgba(31,91,255,.25)); }
+.asst-call-robot .robot-face { height: min(40vh, 340px); max-height: 100%; width: auto; filter: drop-shadow(0 10px 30px rgba(31,91,255,.25)); }
 .asst-call-self { position: absolute; right: 14px; top: 64px; width: 96px; height: 128px; object-fit: cover; border-radius: 14px; border: 2px solid rgba(255,255,255,.7); background: #000; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
 .asst-call-note { margin: 0; font-size: 13px; text-align: center; color: rgba(255,255,255,.8); max-width: 420px; }
 /* #ai-retry-speak: ใต้คำตอบที่ AI ไม่เข้าใจ */
