@@ -16,7 +16,7 @@ const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as Dat
 async function open(b: Browser, who: string, path: string, { w = 390, h = 800, lang = "th" } = {}) {
   const ctx = await b.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: w, height: h }, hasTouch: true, storageState: `${STATE}/${who}.json` });
   await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
-  for (const site of [`${SITE}/**`, "https://rrevx.com/**"]) await ctx.route(site, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: "<h1>ปลายทาง</h1>" }));
+  for (const site of [`${SITE}/**`, "https://rrevx.com/**"]) await ctx.route(site, (r) => r.fulfill({ contentType: "text/html", body: "<h1>landed</h1>" }));
   const p = await ctx.newPage();
   await p.goto(path);
   return { ctx, p };
@@ -31,34 +31,69 @@ const send = (p: Page, room: string, content: string) =>
     },
     [room, content],
   );
+const call = (p: Page, path: string, method = "GET", body?: unknown): Promise<any> => // eslint-disable-line @typescript-eslint/no-explicit-any
+  p.evaluate(
+    async ([path, method, body]) => {
+      const csrf = decodeURIComponent(document.cookie.match(/__Host-eh_csrf=([^;]+)/)?.[1] ?? "");
+      return (await fetch(`/chat/api/${path}`, { method: method as string, headers: { "Content-Type": "application/json", "x-csrf-token": csrf }, body: body ? JSON.stringify(body) : undefined })).json();
+    },
+    [path, method, body] as const,
+  );
+async function befriend(from: Page, to: Page) {
+  await call(from, "friends/requests", "POST", { token: (await call(to, "friends")).link.token });
+  for (const r of (await call(to, "friends")).requests.incoming) await call(to, `friends/requests/${r.request_id}/accept`, "POST", {});
+}
 /** แตะแล้วต้องมีหน้าใหม่ที่ปลายทางนี้ · หน้าเดิมอยู่ที่เดิม */
 async function opens(ctx: BrowserContext, p: Page, tap: () => Promise<void>, url: string) {
   const here = p.url();
   const [tab] = await Promise.all([ctx.waitForEvent("page"), tap()]);
-  await expect(tab.locator("h1")).toHaveText("ปลายทาง");
+  await expect(tab.locator("h1")).toHaveText("landed");
   expect(tab.url()).toBe(url);
   await tab.close();
   expect(p.url()).toBe(here);
 }
 const ask = (p: Page) => p.getByTestId("link-ask");
+/** โหลดห้องใหม่แบบคนใช้จริง: แผ่นปิดและขั้นย้อนกลับของแผ่นคืนเรียบร้อยก่อน (ไม่งั้น history.back() ที่ค้างมาปิดแผ่นในหน้าใหม่) */
+async function reload(p: Page) {
+  if (await ask(p).count()) await p.keyboard.press("Escape");
+  await expect(ask(p)).toHaveCount(0);
+  await p.waitForFunction(() => !history.state?.__arenaLayer);
+  await p.reload();
+}
+/** แตะหลังห้องหยุดเลื่อน (ประวัติมาถึง → ห้องเลื่อนลงล่างเอง) */
+async function tapStill(l: Locator) {
+  await expect(l).toBeVisible();
+  let was = "";
+  await expect.poll(async () => {
+    await l.scrollIntoViewIfNeeded();
+    const now = JSON.stringify(await l.boundingBox());
+    const same = now === was;
+    was = now;
+    return same;
+  }, { intervals: [150] }).toBe(true);
+  await l.click();
+}
 
 test("ลิงก์จากเพื่อน/ของตัวเอง = หน้าใหม่ทันที (ข้อความ · การ์ด · หน้ารวม) · เลิกเป็นเพื่อน = ถามก่อนพร้อมโดเมน · แอปมี openLink = ใช้ตัวนั้น", async ({ browser }, info) => {
   const { room, peer } = data().linkDm[info.project.name];
   const b = await open(browser, `lm-${info.project.name}`, roomPath(room));
+  const a = await open(browser, `lk-${info.project.name}`, roomPath(room));
+  const { ctx, p } = a;
+  await befriend(b.p, p); // รอบลองใหม่: รอบก่อนอาจเลิกเป็นเพื่อนไปแล้ว
+  await p.reload();
   await send(b.p, room, `ดูกติกา ${SITE}/rules?a=1&b=2 นะ`);
   await send(b.p, room, CARD);
   await send(b.p, room, "หลอกตา https://аpple.com/id");
-  const { ctx, p } = await open(browser, `lk-${info.project.name}`, roomPath(room));
   await send(p, room, `ของฉัน ${SITE}/mine`);
   const link = (t: string) => p.locator(".msg .text a", { hasText: t }).first();
   await opens(ctx, p, () => link("/rules").click(), `${SITE}/rules?a=1&b=2`);
   await opens(ctx, p, () => link("/mine").click(), `${SITE}/mine`);
-  await opens(ctx, p, () => p.getByTestId("link-card").click(), CARD);
+  await opens(ctx, p, () => p.getByTestId("link-card").first().click(), CARD);
   await expect(link("/id")).toHaveText("https://xn--pple-43d.com/id");
   await p.locator("header .menu > button:visible").click();
   await p.getByTestId("menu-media").click();
   await p.getByTestId("media-link").click();
-  await opens(ctx, p, () => p.getByTestId("media-item").filter({ hasText: "/rules" }).locator("a").click(), `${SITE}/rules?a=1&b=2`);
+  await opens(ctx, p, () => p.getByTestId("media-item").filter({ hasText: "/rules" }).first().locator("a").click(), `${SITE}/rules?a=1&b=2`);
 
   // แอป Android รุ่นที่มีสะพาน: เรียก openLink ไม่เปิดหน้าใหม่เอง
   await p.getByTestId("media-close").click();
@@ -73,18 +108,18 @@ test("ลิงก์จากเพื่อน/ของตัวเอง = �
     const csrf = decodeURIComponent(document.cookie.match(/__Host-eh_csrf=([^;]+)/)?.[1] ?? "");
     await fetch(`/chat/api/friends/${id}`, { method: "DELETE", headers: { "x-csrf-token": csrf } });
   }, peer);
-  await p.reload();
+  await reload(p);
   await opens(ctx, p, () => link("/mine").click(), `${SITE}/mine`);
-  await link("/rules").click();
+  await tapStill(link("/rules"));
   await expect(ask(p)).toContainText("เปิด links.example ไหม");
   await ask(p).getByRole("button", { name: "ยกเลิก" }).click();
   await expect(ask(p)).toHaveCount(0);
   expect(ctx.pages()).toHaveLength(1);
-  await link("/id").click();
+  await tapStill(link("/id"));
   await expect(ask(p)).toContainText("เปิด xn--pple-43d.com ไหม");
   await p.keyboard.press("Escape");
   await expect(ask(p)).toHaveCount(0);
-  await p.getByTestId("link-card").click();
+  await tapStill(p.getByTestId("link-card").first());
   await expect(ask(p)).toContainText("เปิด rrevx.com ไหม");
   await opens(ctx, p, () => p.getByTestId("link-ask-open").click(), CARD);
   await expect(ask(p)).toHaveCount(0);
@@ -92,11 +127,11 @@ test("ลิงก์จากเพื่อน/ของตัวเอง = �
   // แผ่นถาม: 6 ภาษา × 320/360/390/1280 ไม่ล้น ปุ่ม ≥ 44
   for (const lang of ["th", "en", "zh-Hans", "ko", "lo", "vi"]) {
     await ctx.addCookies([{ name: "lang", value: lang, url: BASE }]);
-    await p.reload();
-    await link("/rules").click();
+    await reload(p);
+    await tapStill(link("/rules"));
     for (const w of [320, 360, 390, 1280]) {
       await p.setViewportSize({ width: w, height: 760 });
-      await expect(ask(p)).toContainText("links.example");
+      await expect(ask(p), `${lang} ${w} · แท็บ ${ctx.pages().length} · ${p.url()}`).toContainText("links.example");
       const bad = await ask(p).evaluate((e) => [...e.querySelectorAll<HTMLElement>(".card, .card *")].filter((x) => x.getBoundingClientRect().right > innerWidth + 1 || x.scrollWidth > x.clientWidth + 1 || (x.matches(".btn") && x.getBoundingClientRect().height < 43.5)).map((x) => x.textContent));
       expect(bad, `${lang} ${w}`).toEqual([]);
     }
