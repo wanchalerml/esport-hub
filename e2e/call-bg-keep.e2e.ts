@@ -47,8 +47,9 @@ function quirks(o: Init) {
     return send.apply(this, a);
   };
   if (o.mute) {
-    const on = Object.getOwnPropertyDescriptor(WebSocket.prototype, "onmessage")!;
-    Object.defineProperty(WebSocket.prototype, "onmessage", { ...on, set(this: WebSocket, f: (e: MessageEvent) => void) { on.set!.call(this, (e: MessageEvent) => (/"action":"(answering|accepted)"/.test(String(e.data)) ? undefined : f(e))); } });
+    const base = Object.getPrototypeOf(WebSocket.prototype) as WebSocket; // WebSocket ของหน้าถูกครอบไว้แล้วใน open()
+    const on = Object.getOwnPropertyDescriptor(base, "onmessage")!;
+    Object.defineProperty(base, "onmessage", { ...on, set(this: WebSocket, f: (e: MessageEvent) => void) { on.set!.call(this, (e: MessageEvent) => (/"action":"(answering|accepted)"/.test(String(e.data)) ? undefined : f(e))); } });
   }
 }
 
