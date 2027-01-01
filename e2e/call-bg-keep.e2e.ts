@@ -19,9 +19,44 @@ test.beforeAll(async ({ browserName }) => {
 });
 test.afterAll(async () => browser?.close());
 
+/** #call-answer-silent: ย่นเวลา + ความผิดปกติของเครื่อง/หน้ารุ่นเก่า · gum = ไมค์ช้ากี่ ms · mute = หน้าไม่รู้จัก answering · lose = accept ครั้งแรกหาย (socket ตายแล้วแต่ยังดูเหมือนเปิด) · twice = accept ไปถึงสองครั้ง */
+type Init = { ringMs?: number; answerMs?: number; gum?: number; mute?: boolean; lose?: boolean; twice?: boolean };
+function quirks(o: Init) {
+  const w = window as unknown as { __ringMs?: number; __answerMs?: number; __tracks: MediaStreamTrack[] };
+  w.__ringMs = o.ringMs;
+  w.__answerMs = o.answerMs;
+  w.__tracks = [];
+  const md = navigator.mediaDevices;
+  const gum = md.getUserMedia.bind(md);
+  md.getUserMedia = async (c) => {
+    if (o.gum) await new Promise((r) => setTimeout(r, o.gum));
+    const s = await gum(c);
+    w.__tracks.push(...s.getTracks());
+    return s;
+  };
+  const send = WebSocket.prototype.send;
+  let lost = !o.lose;
+  WebSocket.prototype.send = function (this: WebSocket, ...a: Parameters<WebSocket["send"]>) {
+    const d = typeof a[0] === "string" ? a[0] : "";
+    if (o.mute && d.includes('"action":"answering"')) return;
+    if (!lost && d.includes('"action":"accept"')) {
+      lost = true;
+      setTimeout(() => this.close(4000, "net"), 300);
+      return;
+    }
+    if (o.twice && d.includes('"action":"accept"')) send.apply(this, a);
+    return send.apply(this, a);
+  };
+  if (o.mute) {
+    const base = Object.getPrototypeOf(WebSocket.prototype) as WebSocket; // WebSocket ของหน้าถูกครอบไว้แล้วใน open()
+    const on = Object.getOwnPropertyDescriptor(base, "onmessage")!;
+    Object.defineProperty(base, "onmessage", { ...on, set(this: WebSocket, f: (e: MessageEvent) => void) { on.set!.call(this, (e: MessageEvent) => (/"action":"(answering|accepted)"/.test(String(e.data)) ? undefined : f(e))); } });
+  }
+}
+
 type W = { __rtLog: string[]; __blockRt: boolean; __rt: WebSocket[] };
 
-async function open(who: "bg1" | "bg2", from?: string) {
+async function open(who: "bg1" | "bg2", from?: string, init?: Init, stay = false) {
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/${who}.json`, permissions: ["camera", "microphone"] });
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
   // พื้นหลัง 800ms = ปิด socket (ของจริง 60 วิ) · บันทึกเปิด/ปิด socket ของห้อง · __blockRt = จำลองเน็ตหลุด (ต่อห้องไม่ได้)
@@ -45,7 +80,12 @@ async function open(who: "bg1" | "bg2", from?: string) {
       }
     };
   });
+  if (init) await ctx.addInitScript(quirks, init);
   const page = await ctx.newPage();
+  if (stay) {
+    await page.goto(`${BASE}${from}`);
+    return { ctx, page };
+  }
   if (from) await page.goto(`${BASE}${from}`);
   await page.goto(`${BASE}${dmPath()}`);
   await page.waitForSelector(".composer textarea");
@@ -303,6 +343,117 @@ test("ระหว่างสาย __arenaBack() = background (แอปพั
   await connected(caller.page);
   await caller.page.getByTestId("call-mini-end").click();
   await expect(callee.page.locator(".call-overlay")).toHaveCount(0, { timeout: 5000 });
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+// ───── #call-answer-silent (issue #277): กดรับแล้วต้องได้คุย หรือรู้ว่าทำไมไม่ติด ─────
+async function ring(a: Init = {}, b: Init = {}) {
+  const callee = await open("bg2", undefined, b);
+  const caller = await open("bg1", undefined, a);
+  await expect(caller.page.locator(".peer-status")).toHaveText("ออนไลน์", { timeout: 10_000 });
+  await caller.page.locator(".app-top button.ibtn-accent").first().click();
+  await expect(callee.page.locator(".call-overlay")).toContainText("สายเรียกเข้า", { timeout: 10_000 });
+  return { caller, callee, a: caller.page, b: callee.page, close: async () => (await caller.ctx.close(), await callee.ctx.close()) };
+}
+const answer = (p: Page) => p.getByRole("button", { name: "รับสาย" }).click();
+const slowIce = (p: Page, ms: number) =>
+  p.route("**/api/calls/ice**", async (r) => {
+    await new Promise((x) => setTimeout(x, ms));
+    await r.continue().catch(() => {});
+  });
+const talking = async (c: Awaited<ReturnType<typeof ring>>) => {
+  await connected(c.a);
+  await connected(c.b);
+  await c.a.locator(".call-btn.end").click();
+  await expect(c.b.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
+  await c.close();
+};
+
+test("#call-answer-silent: กดรับตอน socket หลุด → เน็ตกลับ = คุยได้ · accept หายกลางทาง → ส่งซ้ำเอง = คุยได้ · accept ถึงสองครั้ง = สายไม่ถูกปิด", async () => {
+  test.setTimeout(90_000);
+  const c = await ring();
+  await dropNet(c.b);
+  await answer(c.b);
+  await expect(c.b.getByTestId("call-status")).toContainText("รับสายแล้ว กำลังต่อ…");
+  await c.b.waitForTimeout(2500);
+  await restoreNet(c.b);
+  await talking(c);
+  const d = await ring({}, { lose: true });
+  await answer(d.b);
+  await talking(d);
+  const e = await ring({}, { twice: true });
+  await answer(e.b);
+  await talking(e);
+});
+
+test("#call-answer-silent: ไมค์ช้า / เส้นทางช้า เกินเวลาที่คนโทรรอ = คนโทรเห็นว่ารับแล้ว ไม่วางเอง → คุยได้", async () => {
+  test.setTimeout(90_000);
+  for (const slow of ["ice", "gum"] as const) {
+    const c = await ring({ ringMs: 4000 }, slow === "gum" ? { gum: 7000 } : {});
+    if (slow === "ice") await slowIce(c.b, 7000);
+    await answer(c.b);
+    await expect(c.a.getByTestId("call-status"), slow).toContainText("รับสายแล้ว กำลังต่อ…", { timeout: 3000 });
+    await c.a.waitForTimeout(5000); // เลยเวลาเรียกแล้ว
+    await expect(c.a.locator(".call-overlay"), slow).toBeVisible();
+    await talking(c);
+  }
+});
+
+test("#call-answer-silent: คนโทรวางก่อนต่อติด = บอกเหตุ + ปุ่มโทรกลับ ไม่ฟื้นสาย ไม่เปิดไมค์ค้าง · เตรียมไม่ทันเพดาน = จบทั้งสองฝั่ง", async () => {
+  test.setTimeout(90_000);
+  const c = await ring({}, { gum: 3000 });
+  await answer(c.b);
+  await expect(c.a.getByTestId("call-status")).toContainText("รับสายแล้ว");
+  await c.a.locator(".call-btn.end").click();
+  await expect(c.b.getByTestId("call-ended")).toContainText("สายนี้จบก่อนต่อติด", { timeout: 5000 });
+  await c.b.waitForTimeout(3500); // ไมค์เพิ่งได้มาหลังสายจบ
+  await expect(c.b.locator(".call-overlay")).toHaveCount(0);
+  await expect(c.a.locator(".call-overlay")).toHaveCount(0);
+  expect(await c.b.evaluate(() => (window as unknown as { __tracks: MediaStreamTrack[] }).__tracks.map((t) => t.readyState))).toEqual(["ended"]);
+  const redial = c.b.getByTestId("call-redial");
+  expect((await redial.boundingBox())!.height).toBeGreaterThanOrEqual(43.9);
+  if (process.env.OUT) await c.b.screenshot({ path: `${process.env.OUT}/late.png` });
+  await redial.click();
+  await expect(c.a.locator(".call-overlay")).toContainText("สายเรียกเข้า", { timeout: 10_000 });
+  await c.b.locator(".call-btn.end").click();
+  await expect(c.a.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
+  await c.close();
+
+  const d = await ring({ answerMs: 1000 }, { answerMs: 2500 });
+  await slowIce(d.b, 30_000);
+  await answer(d.b);
+  if (process.env.OUT) {
+    await expect(d.a.getByTestId("call-status")).toContainText("รับสายแล้ว");
+    await d.a.screenshot({ path: `${process.env.OUT}/a.png` });
+    await d.b.screenshot({ path: `${process.env.OUT}/b.png` });
+  }
+  await expect(d.b.getByTestId("call-ended")).toContainText("สายนี้จบก่อนต่อติด", { timeout: 6000 });
+  await expect(d.a.locator(".call-overlay")).toHaveCount(0, { timeout: 3000 });
+  await d.close();
+});
+
+test("#call-answer-silent: หน้ารุ่นเก่าคู่กับหน้าใหม่ (สลับฝั่ง) = รับสายได้เหมือนเดิม", async () => {
+  test.setTimeout(90_000);
+  for (const old of ["caller", "callee"] as const) {
+    const c = await ring(old === "caller" ? { mute: true } : {}, old === "callee" ? { mute: true } : {});
+    await answer(c.b);
+    await talking(c);
+  }
+});
+
+test("#call-answer-silent: รับจากจอสายเข้าหน้าอื่น (?answer=) แล้วเส้นทางช้า = ยังต่อติด", async () => {
+  test.setTimeout(60_000);
+  const callee = await open("bg2", "/home", undefined, true);
+  await slowIce(callee.page, 7000);
+  const caller = await open("bg1", undefined, { ringMs: 5000 });
+  await caller.page.locator(".app-top button.ibtn-accent").first().click();
+  await callee.page.getByRole("button", { name: "รับ", exact: true }).or(callee.page.getByRole("button", { name: "รับสาย" })).first().click({ timeout: 10_000 });
+  await expect(caller.page.getByTestId("call-status")).toContainText("รับสายแล้ว", { timeout: 5000 });
+  await connected(caller.page);
+  await connected(callee.page);
+  await callee.page.locator(".call-btn.end").click();
+  await expect(caller.page.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
   await caller.ctx.close();
   await callee.ctx.close();
 });

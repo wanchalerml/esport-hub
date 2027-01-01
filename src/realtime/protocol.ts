@@ -109,6 +109,8 @@ export type ClientMsg =
   // ───── โทร 1:1 (DM) — signaling ผ่าน WebSocket เดิม ─────
   | { t: "call"; action: "invite"; callId: string; video: boolean }
   | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string; reason?: "no_answer" }
+  /** #call-answer-silent: คนรับกดรับแล้ว กำลังเปิดไมค์/เตรียมต่อ (accept ตามมาเมื่อพร้อม) · หน้าเก่าไม่ส่ง = เหมือนเดิม */
+  | { t: "call"; action: "answering"; callId: string }
   | { t: "call"; action: "signal"; callId: string; data: CallSignal }
   // ───── รายงานไบต์ที่วัดจาก getStats (มิเตอร์ข้อมูล) ─────
   | { t: "media_stats"; kind: "sfu" | "turn" | "p2p"; bytes: number }
@@ -206,6 +208,9 @@ export type ServerMsg =
   | { t: "error"; code: string; nonce?: string }
   | { t: "call"; action: "invite"; callId: string; from: string; video: boolean }
   | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string; from: string }
+  // #call-answer-silent: answering = คนรับกดรับแล้ว (ถึงคนโทร) · accepted = server รับ accept แล้ว (ตอบคนรับ)
+  | { t: "call"; action: "answering"; callId: string; from: string }
+  | { t: "call"; action: "accepted"; callId: string }
   | { t: "call"; action: "signal"; callId: string; from: string; data: CallSignal }
   | { t: "call"; action: "end"; callId: string; reason: string }
   // #call-bg-keep: คู่สาย socket หลุด (away) รอต่อกลับ ≤ 30 วิ · ต่อกลับแล้ว (back)
@@ -226,3 +231,6 @@ export const ATTACHMENT_MIME: Record<string, string> = {
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 /** ไม่มี R2: เก็บรูปใน SQLite ของห้อง (Durable Object) ชั่วคราว ≤ 1 MB/รูป (client ย่อรูปก่อนส่ง) */
 export const MAX_FALLBACK_BYTES = 1024 * 1024;
+
+/** #call-answer-silent: กดรับแล้วต้องพร้อมภายในเท่านี้ (เปิดไมค์ + ขอเส้นทาง + เน็ตกลับ) · เกิน = จบสายพร้อมบอกเหตุ · คนโทรรอนานกว่า 5 วิ server 10 วิ */
+export const ANSWER_MS = 30_000;

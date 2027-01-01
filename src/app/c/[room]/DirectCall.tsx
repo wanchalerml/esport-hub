@@ -17,7 +17,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { startRingback, startRinging, stopRinging } from "@/lib/ring";
 import { Avatar } from "@/components/Avatar";
 import type { UI } from "@/i18n/ui";
-import type { CallSignal, ServerMsg } from "@/realtime/protocol";
+import { ANSWER_MS, type CallSignal, type ServerMsg } from "@/realtime/protocol";
 import { Icon } from "@/components/Icon";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { SpeakerButton } from "@/components/SpeakerButton";
@@ -69,7 +69,8 @@ interface Props {
   peerName: string;
   /** รูปโปรไฟล์คู่สาย (#chat-buttons-check) · ไม่มี = ตัวอักษร */
   peerAvatar?: string | null;
-  sendWs: (m: unknown) => void;
+  /** false = socket ยังไม่เปิด (คำสั่งสำคัญเข้าคิว) */
+  sendWs: (m: unknown) => boolean | void;
   bus: EventTarget;
   /** #android-share-fallback: ภาพจากคู่สาย (author = peerId) ระหว่างโทร → ขึ้นเต็มพื้นที่วิดีโอ · shotSrc = URL ภาพจาก key */
   peerId?: string;
@@ -143,8 +144,11 @@ export async function readStats(pc: RTCPeerConnection): Promise<{ received: numb
   return { received, sent, relay };
 }
 
+type Taken = { id: string; at: number; sent: boolean; queued: boolean; acked: boolean };
 /** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
 export const RING_MS = 30_000;
+/** รับสายแล้ว (accept ถึง server) แต่ WebRTC ยังไม่ติดภายในเท่านี้ = จบพร้อมบอกเหตุ (เผื่อ ICE restart 1 ครั้ง) */
+const CONNECT_MS = 45_000;
 
 export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u, room, peerName, peerAvatar, sendWs, bus, peerId, shotSrc, onLive, onBusy, leaveRef, holdRef, here, toRoom, place }, ref) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -273,6 +277,16 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   // #call-expand-btn: ภาพอีกฝ่ายมาถึงจริงแล้ว (มีเฟรมให้วาด) — ก่อนหน้านั้นโชว์รูปโปรไฟล์ ไม่ใช่ปุ่ม ▶ ของ WebView
   const [remoteFrame, setRemoteFrame] = useState(false);
   const seeFrame = (e: { currentTarget: HTMLVideoElement }) => setRemoteFrame(e.currentTarget.videoWidth > 0 && e.currentTarget.readyState >= 2);
+  // ── #call-answer-silent (issue #277) ──
+  /** เพิ่มทุกครั้งที่สายจบ: งานที่รอไมค์/เส้นทางเทียบเลขนี้ก่อนทำต่อ */
+  const gen = useRef(0);
+  /** สายที่เรากดรับ: sent = ส่ง accept แล้ว · queued = ส่งตอน socket หลุด · acked = server รับแล้ว */
+  const taken = useRef<Taken | null>(null);
+  const answerTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const audioTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** คนโทร: อีกฝั่งกดรับแล้ว รอ accept */
+  const [answering, setAnswering] = useState(false);
+  const [redial, setRedial] = useState(false);
   const shareTracks = useRef<MediaStreamTrack[]>([]);
   const camBefore = useRef<MediaStreamTrack | null>(null);
   const uiTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -368,8 +382,15 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
     }
   }, [sendWs]);
 
+  /** redial = จบก่อนต่อติด → การ์ดจบสายมีปุ่มโทรกลับ */
   const cleanup = useCallback(
-    async (msg?: string) => {
+    async (msg?: string, redial = false) => {
+      gen.current++; // งานของสายนี้ที่ยังรออยู่ (ไมค์/เส้นทาง) ต้องเลิก ไม่เปิดไมค์ทิ้งไว้หลังสายจบ
+      taken.current = null;
+      clearTimeout(answerTimer.current);
+      clearTimeout(audioTimer.current);
+      setAnswering(false);
+      setRedial(redial);
       // สรุปท้ายสาย (getStats ในเครื่อง) — ก่อนล้างตัวนับ
       if (pc.current && startedAt.current) {
         const st = await readStats(pc.current).catch(() => null);
@@ -510,12 +531,31 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   const fixSoundRef = useRef(fixSound);
   fixSoundRef.current = fixSound;
 
+  /** ยังไม่ต่อติดในเวลานี้ = วาง + บอกเหตุ + ปุ่มโทรกลับ (ไม่ค้างเงียบ) */
+  const giveUpIn = (ms: number, code: string) => {
+    const id = callId.current;
+    clearTimeout(answerTimer.current);
+    answerTimer.current = setTimeout(() => {
+      if (!id || callId.current !== id) return;
+      reportClientError({ area: "call", code });
+      sendWs({ t: "call", action: "hangup", callId: id });
+      void cleanup(u.callLate, true);
+    }, ms);
+  };
+  const answerMs = () => (window as unknown as { __answerMs?: number }).__answerMs ?? ANSWER_MS;
+
   const getMedia = async (withVideo: boolean) => {
+    const g = gen.current;
     setSaver(dataSaverLevel());
     // เริ่มที่ 360p (ยังไม่รู้เส้นทาง) → ต่อตรง P2P ได้ค่อยขยับขึ้น 720p
     const c = videoCaps({ relay: true, saver: saver.current });
     const cfg = withVideo ? { width: { ideal: c.width }, height: { ideal: c.height }, frameRate: { ideal: c.frameRate } } : false;
-    local.current = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: cfg });
+    const got = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints(), video: cfg });
+    if (gen.current !== g) {
+      for (const t of got.getTracks()) t.stop();
+      throw new Error("stale");
+    }
+    local.current = got;
     // ไมค์ของสายเปลี่ยนได้ (Android: เลือกไมค์ "อุปกรณ์สื่อสาร" = สลับลำโพง/หูฟังโทรศัพท์/บลูทูธ · #call-audio-output)
     unregMic.current?.();
     unregMic.current = registerMic({
@@ -529,13 +569,16 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
     if (withVideo) hadVideo.current = true;
     if (withVideo) void countCams();
     // เสียงออก: โทรเสียง = ลำโพงหู · วิดีโอ = ลำโพง (เครื่องที่สลับได้) — หลังได้สิทธิ์ไมค์ ชื่ออุปกรณ์จึงอ่านได้
-    await startOutput(withVideo).catch(() => {});
+    // สลับอุปกรณ์เสียงช้าในบางเครื่อง → ไม่ให้ถ่วงการรับสาย (สลับเสร็จทีหลังได้ ไมค์ใหม่เข้าแทนใน sender เอง)
+    await Promise.race([startOutput(withVideo).catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
   };
 
   const makePc = async () => {
+    const g = gen.current;
     const res = await fetch(`/chat/api/calls/ice?room=${encodeURIComponent(room)}`);
     if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "not_allowed");
     const { iceServers, forceRelay } = (await res.json()) as { iceServers: RTCIceServer[]; forceRelay?: boolean };
+    if (gen.current !== g) throw new Error("stale");
     const p = new RTCPeerConnection({ iceServers, iceTransportPolicy: forceRelay ? "relay" : "all" });
     pc.current = p;
     relayOnly.current = !!forceRelay;
@@ -569,7 +612,20 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
         if (restartTimer.current) clearTimeout(restartTimer.current);
         restartTimer.current = null;
         setPhase("active");
-        if (!startedAt.current) startedAt.current = Date.now();
+        clearTimeout(answerTimer.current);
+        if (!startedAt.current) {
+          startedAt.current = Date.now();
+          // ต่อติดแล้วแต่ 5 วิแรกไม่มีเสียงเข้าเลย = บันทึกรหัส (ตัวเลขในเครื่อง ไม่มีเสียง/เนื้อหา)
+          audioTimer.current = setTimeout(() => {
+            void p.getStats().then((st) => {
+              let n = 0;
+              st.forEach((x) => {
+                if (x.type === "inbound-rtp" && x.kind === "audio") n += x.packetsReceived ?? 0;
+              });
+              if (!n && pc.current === p) reportClientError({ area: "call", code: "no_audio_5s" });
+            }).catch(() => {});
+          }, 5000);
+        }
         void report();
         if (!statsTimer.current) statsTimer.current = setInterval(() => void report(), STATS_EVERY_MS);
         if (!uiTimer.current) uiTimer.current = setInterval(() => void report(false), 5000);
@@ -703,13 +759,38 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
         void cleanup(u.callErrors[m.code] ?? m.code);
         return;
       }
+      if (m.t === "error" && callId.current && phase === "connecting") {
+        if (m.code === "no_call" && taken.current?.acked) return; // คำตอบของ accept ที่ส่งซ้ำ (เน็ตช้า ตัวแรกถึงแล้ว) = สายยังดีอยู่
+        // กดรับแล้วแต่ server ไม่มีสายนี้ (อีกฝั่งวาง/หมดเวลาไปก่อน) = ปิดจอพร้อมบอกเหตุ
+        reportClientError({ area: "call", code: errorCode(m.code, "call_error") });
+        void cleanup(u.callErrors[m.code] ?? u.callLate, true);
+        return;
+      }
       if (m.t !== "call") return;
       if (m.action === "invite") {
+        const mine = taken.current;
+        if (mine?.id === m.callId) {
+          // ต่อ socket ใหม่แล้ว server ยังเรียกอยู่ = คำสั่งรับไปไม่ถึง (ส่งลง socket ที่ตายแล้ว) → ส่งซ้ำถ้ายังไม่ได้คำตอบ
+          if (!mine.sent) sendWs({ t: "call", action: "answering", callId: mine.id });
+          else
+            setTimeout(() => {
+              if (taken.current !== mine || mine.acked) return;
+              reportClientError({ area: "call", code: "accept_lost" });
+              sendWs({ t: "call", action: "accept", callId: mine.id });
+            }, 1500);
+          return;
+        }
+        if (mine) {
+          // สายที่เรากดรับจบไปแล้วระหว่างหลุด และเขาโทรมาใหม่ → ปิดสายเก่า แล้วให้สายใหม่ดัง
+          void cleanup().then(() => bus.dispatchEvent(new CustomEvent("msg", { detail: m })));
+          return;
+        }
         if (callId.current) return; // ติดสายอยู่
         callId.current = m.callId;
         setVideo(m.video);
         setNote(null);
         setSummary(null);
+        setRedial(false);
         setPhase("incoming");
         announceIncomingCall(); // #photo-viewer-fix1: ปิดรูป/ตัวดูที่ทับอยู่ ให้เห็นปุ่มรับ/ปฏิเสธ
         // กดรับจากจอสายเข้าหน้าอื่นมาแล้ว (?answer=) = รับเลย ไม่ต้องกดซ้ำ
@@ -742,14 +823,35 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
         }
         return;
       }
+      if (m.action === "answering") {
+        // อีกฝั่งกดรับแล้ว กำลังเปิดไมค์/เตรียมต่อ → เลิกนับ 30 วิของการเรียก
+        if (phase !== "outgoing") return;
+        stopRinging();
+        if (ringTimer.current) clearTimeout(ringTimer.current);
+        ringTimer.current = null;
+        setRingNote(null);
+        setAnswering(true);
+        giveUpIn(answerMs() + 5000, "peer_answer_timeout");
+        return;
+      }
+      if (m.action === "accepted" || m.action === "signal") {
+        const t = taken.current;
+        if (t && !t.acked) {
+          t.acked = true;
+          if (t.queued) reportClientError({ area: "call", code: "accept_offline" });
+        }
+      }
       if (m.action === "accept") {
         stopRinging();
+        giveUpIn(CONNECT_MS, "connect_timeout");
         if (ringTimer.current) clearTimeout(ringTimer.current);
         ringTimer.current = null;
         setRingNote(null);
         void (async () => {
           setPhase("connecting");
+          const g = gen.current;
           const p = await makePc().catch(async (e: Error) => {
+            if (gen.current !== g) return null;
             reportClientError({ area: "call", code: errorCode(e, "not_allowed") });
             await cleanup(u.callErrors[e.message] ?? u.callErrors.not_allowed);
             sendWs({ t: "call", action: "hangup", callId: m.callId });
@@ -766,14 +868,16 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
         setPeerAway(false);
         setPeerBg(false); // ต่อใหม่ได้ = หน้าแอปเปิดอยู่ (สัญญาณ bg:off อาจหายไปกับ socket เก่า)
       }
-      else if (m.action === "decline" || m.action === "hangup") void cleanup(u.callEnded);
-      else if (m.action === "end") void cleanup(u.callErrors[m.reason] ?? u.callEnded);
+      else if (m.action === "decline" || m.action === "hangup" || m.action === "end") {
+        const late = !!taken.current && phase === "connecting"; // กดรับแล้วแต่ไม่ทันต่อติด
+        void cleanup((m.action === "end" ? u.callErrors[m.reason] : undefined) ?? (late ? u.callLate : u.callEnded), late);
+      }
     };
     bus.addEventListener("msg", h);
     return () => bus.removeEventListener("msg", h);
   });
 
-  useImperativeHandle(ref, () => ({
+  const handle: CallHandle = {
     expand,
     end: () => {
       if (!callId.current) return;
@@ -786,6 +890,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
         try {
           setNote(null);
           setSummary(null);
+          setRedial(false);
           setVideo(withVideo);
           await getMedia(withVideo);
           callId.current = crypto.randomUUID();
@@ -798,13 +903,14 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
             if (callId.current !== id) return;
             sendWs({ t: "call", action: "hangup", callId: id, reason: "no_answer" });
             void cleanup(u.noAnswer);
-          }, RING_MS);
+          }, (window as unknown as { __ringMs?: number }).__ringMs ?? RING_MS);
         } catch {
           await cleanup(u.callErrors.permission);
         }
       })();
     },
-  }));
+  };
+  useImperativeHandle(ref, () => handle);
 
   const renegotiate = async (p: RTCPeerConnection) => {
     const offer = await p.createOffer();
@@ -982,13 +1088,27 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   );
 
   const accept = async () => {
+    const id = callId.current;
+    if (!id || taken.current) return; // แตะรัว = รับครั้งเดียว
+    const t: Taken = { id, at: Date.now(), sent: false, queued: false, acked: false };
+    taken.current = t;
+    const g = gen.current;
     stopRinging();
+    setPhase("connecting");
+    // #call-answer-silent: บอกคนโทรทันทีว่ากดรับแล้ว · accept (เริ่มส่ง SDP/เสียง) ยังรอไมค์ + ตรวจสิทธิ์ที่ /calls/ice เหมือนเดิม
+    sendWs({ t: "call", action: "answering", callId: id });
+    giveUpIn(answerMs(), "answer_timeout");
     try {
       await getMedia(video);
-      setPhase("connecting");
       await makePc();
-      sendWs({ t: "call", action: "accept", callId: callId.current });
+      if (gen.current !== g) return;
+      t.queued = sendWs({ t: "call", action: "accept", callId: id }) === false;
+      t.sent = true;
+      const s = (Date.now() - t.at) / 1000;
+      if (s >= 2) reportClientError({ area: "call", code: `accept_slow:${s < 5 ? "2_5" : s < 10 ? "5_10" : s < 20 ? "10_20" : "20_30"}` });
+      giveUpIn(CONNECT_MS, "connect_timeout");
     } catch (e) {
+      if (gen.current !== g) return; // สายจบไปแล้วระหว่างรอ
       sendWs({ t: "call", action: "decline", callId: callId.current });
       reportClientError({ area: "call", code: errorCode(e, e instanceof Error && /^[A-Za-z]{1,40}$/.test(e.name) ? `start:${e.name.toLowerCase()}` : "start_failed") });
       await cleanup(u.callErrors[e instanceof Error ? e.message : ""] ?? u.callErrors.permission);
@@ -1025,6 +1145,11 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
             <Icon name="phone-off" size={18} />
             {note}
           </p>
+        )}
+        {redial && here && (
+          <button type="button" className="btn btn-primary call-redial" data-testid="call-redial" onClick={() => handle.start(video)}>
+            <Icon name={video ? VIDEO_ICON : PHONE_ICON} size={18} /> {u.callBack}
+          </button>
         )}
         {summary && (
           // #call-data-saver-2: สรุปท้ายสาย (คำนวณในเครื่อง) · ผู้ใช้เลือกเปิดประหยัดเอง
@@ -1124,7 +1249,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
               <span className="call-mini-tx">
                 <b>{peerName}</b>
                 <span className="call-mini-st" data-testid="call-mini-status">
-                  {peerAway ? u.callPeerReconnecting : phase === "active" ? <CallTimer t0={liveAt} testId="call-mini-timer" /> : phase === "outgoing" ? u.calling : "…"}
+                  {peerAway ? u.callPeerReconnecting : phase === "active" ? <CallTimer t0={liveAt} testId="call-mini-timer" /> : phase === "outgoing" && !answering ? u.calling : "…"}
                 </span>
               </span>
             </div>
@@ -1217,7 +1342,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
             </span>
           )}
           <button type="button" className="call-status-line" aria-expanded={phase === "active" ? statusFull : undefined} disabled={phase !== "active"} title={u.callStatusMore} onClick={() => setStatusFull((v) => !v)}>
-            {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" ? u.calling : phase === "connecting" ? "…" : u.connected}
+            {phase === "incoming" ? (video ? u.incomingVideo : u.incomingCall) : phase === "outgoing" && !answering ? u.calling : phase === "active" ? u.connected : u.callAnswering}
             {phase === "active" && relay !== null && ` · ${relay ? u.viaTurn : u.direct} · ${statusFull ? `${u.dataUsed} ` : ""}${usedMb} MB`}
             {phase === "active" && relay !== null && rateMb !== null && <span data-testid="call-rate"> · {rateMb} {u.mbPerMin}</span>}
             {sharing && ` · ${u.sharingScreen}`}
