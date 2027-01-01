@@ -1,5 +1,11 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #link-preview-yt + #link-daily-check การ์ดคลิป YouTube และตัวตรวจลิงก์ (issue #273 · 1 ม.ค. 2570)
+- การ์ด: `youtubeId` (`src/lib/youtube.ts`) → `ClipCard.tsx` → `GET /api/rooms/:room/yt/:id` และ `/cover` (`src/server/services/link-preview.ts`) · ต้องอยู่ในห้อง · 120 คำขอ/นาที/คน (นับใน isolate) · แคช edge 24 ชม. ไม่ลง D1/R2 · เบราว์เซอร์ไม่ต่อ Google เอง · ไม่ฝัง iframe
+- ไม่ใช่เพื่อน = ไม่โหลดปกและถามก่อนเปิด · วัยรุ่นที่ถูกซ่อนลิงก์ = ไม่มีการ์ด · YouTube อยู่ใน blocked_domains = ไม่มีการ์ด · การ์ดสูงคงที่ทุกสถานะ
+- ตัวตรวจลิงก์: `scripts/link-check.mjs` (ส่วนคำนวณ `link-check-lib.mjs`) รัน `link-check.yml` 06:17 ทุกวัน เฉพาะเมื่ออยู่ใน main · เสีย = issue เดียว `[link-check]` ปิดเองเมื่อเขียว · repo เป็น public จึงใช้เครื่อง GitHub ที่ฟรี ไม่ใช้ kool-oracle
+- เพิ่มหน้าใหม่ที่มีตัวแปร `[x]` = ใส่ค่าสมมติใน `SAMPLE` · หน้าที่ปิดด้วยสวิตช์ = `SWITCHED_OFF` · `test/links-exist.test.ts` ทำให้ CI แดงเมื่อโค้ดสร้างลิงก์ไปหน้าที่ไม่มี (เคส /chat/out)
+
 ## #ixzy-voice + #ixzy-season เสียงการ์ตูนและชุดเทศกาล (issue #272 · 1 ม.ค. 2570)
 - เสียง: ค่า pitch/rate ทั้งหมดอยู่ที่ `VOICE` ใน `src/lib/ixzy-voice.ts` · พูดจริงใน `src/lib/ixzy-speak.ts` (เบราว์เซอร์ → หรือ `ArenaAndroid.speak` ผลกลับเป็น event `arena-speak` detail `{id, state}`) · เรื่องจริงจัง (`isSerious`) = เสียงปกติเสมอ · ผู้ใช้เลือกใน ตั้งค่าผู้ช่วย จำใน localStorage `aaiixz-ixzy-voice`
 - คลิปสำเร็จรูป: วางไฟล์ที่ `public/ai/voice/th/<id>.mp3` แล้วเติม id ใน `CLIP_FILES` (`src/lib/voice-clips.ts`) · ข้อความต้องตรง i18n (มี test) · ห้ามเรียก API เสียงภายนอก/ใส่คีย์

@@ -294,3 +294,77 @@ test("เมนูกลุ่ม · เมนูชื่อผู้ส่ง 
   await expect(card).toHaveCount(0);
   await t.ctx.close();
 });
+
+/** #link-preview-yt (issue #273): ชื่อ/ปกจำลองที่เซิร์ฟเวอร์เรา · เบราว์เซอร์ห้ามต่อ Google เอง */
+test("การ์ดคลิป YouTube: เพื่อน = มีปก เปิดทันที · ไม่ใช่เพื่อน = ไม่มีปก ถามก่อน · ดึงไม่ได้ = ลิงก์ธรรมดา สูงเท่าเดิม · 320/390/1280 · 150%", async ({ browser }, info) => {
+  const { room, peer } = data().linkDm[info.project.name];
+  const b = await open(browser, `lm-${info.project.name}`, roomPath(room));
+  const { ctx, p } = await open(browser, `lk-${info.project.name}`, roomPath(room));
+  await befriend(b.p, p);
+  const google: string[] = [];
+  const asked: string[] = [];
+  ctx.on("request", (r) => /(youtube|ytimg|youtu\.be|google)/.test(new URL(r.url()).host) && !r.isNavigationRequest() && google.push(r.url()));
+  await ctx.route(/^https:\/\/(www\.youtube\.com|youtu\.be)\//, (r) => r.fulfill({ contentType: "text/html", body: "<h1>landed</h1>" }));
+  const cover = readFileSync("public/icons/icon-192.png");
+  await ctx.route("**/chat/api/rooms/*/yt/**", async (r) => {
+    const u = r.request().url();
+    asked.push(u.split("/yt/")[1]);
+    if (u.includes("PRIVATECLIP")) return r.fulfill({ status: 404, json: { error: "not_found" } });
+    if (u.endsWith("/cover")) return r.fulfill({ contentType: "image/png", body: cover });
+    return r.fulfill({ json: { title: '<img src=x onerror="window.__xss=1"> ไฮไลต์รอบชิงชนะเลิศ ตอนจบที่ไม่มีใครคาดคิด ยาวมาก ๆ', channel: "ช่องทดสอบ" } });
+  });
+  const url = "https://youtu.be/dQw4w9WgXcQ?si=abcdef";
+  await send(b.p, room, `ดูคลิปนี้ ${url} เด็ดมาก`);
+  await send(b.p, room, "https://www.youtube.com/shorts/PRIVATECLIP");
+  await send(b.p, room, `สองคลิป https://www.youtube.com/watch?v=aaaaaaaaaaa https://youtu.be/bbbbbbbbbbb`);
+  await p.reload();
+  const msg = (t: string) => p.locator(".msg", { hasText: t }).last();
+  const clip = msg("ดูคลิปนี้").getByTestId("clip");
+  await expect(clip.locator("strong")).toContainText("<img src=x");
+  expect(await p.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+  await expect(clip.locator(".clip-cover img")).toBeVisible();
+  await expect(clip.getByTestId("clip-link")).toHaveText("youtu.be/dQw4w9WgXcQ");
+  await expect(msg("ดูคลิปนี้").locator(".text")).toContainText("เด็ดมาก");
+  // ดึงไม่ได้ = ลิงก์เต็ม · กล่องสูงเท่าการ์ด
+  const plain = p.getByTestId("clip-plain").last();
+  await expect(plain.locator("a")).toHaveText("https://www.youtube.com/shorts/PRIVATECLIP");
+  const h = async (l: Locator) => Math.round((await l.boundingBox())!.height);
+  expect(Math.abs((await h(plain)) - (await h(clip)))).toBeLessThanOrEqual(1);
+  // การ์ดเดียวต่อข้อความ
+  await expect(msg("สองคลิป").getByTestId("clip")).toHaveCount(1);
+  await expect(msg("สองคลิป").getByTestId("clip-link")).toHaveText("youtube.com/watch?v=aaaaaaaaaaa");
+  await expect(msg("สองคลิป").locator("a", { hasText: "bbbbbbbbbbb" })).toHaveText("https://youtu.be/bbbbbbbbbbb");
+  await expect(p.locator("iframe")).toHaveCount(0);
+  await opens(ctx, p, () => tapStill(clip.getByTestId("clip-link")), url);
+  await opens(ctx, p, () => clip.getByTestId("clip-card").click(), url);
+
+  for (const scale of [100, 150]) {
+    await p.evaluate((v) => document.documentElement.style.setProperty("--arena-ts", String(v / 100)), scale);
+    for (const w of [320, 390, 1280]) {
+      await p.setViewportSize({ width: w, height: 800 });
+      const r = await clip.evaluate((e) => {
+        const c = e.querySelector(".clip-card")!.getBoundingClientRect();
+        const s = e.querySelector(".clip-body strong")!.getBoundingClientRect();
+        const by = e.querySelector(".clip-by")!.getBoundingClientRect();
+        return { fit: c.right <= innerWidth && s.top >= c.top - 0.5 && by.bottom <= c.bottom + 0.5, page: document.documentElement.scrollWidth - innerWidth, tap: c.height };
+      });
+      expect([r.fit, r.page, r.tap >= 44], `${scale}% ${w}`).toEqual([true, 0, true]);
+    }
+  }
+
+  await p.evaluate(async (id) => {
+    const csrf = decodeURIComponent(document.cookie.match(/__Host-eh_csrf=([^;]+)/)?.[1] ?? "");
+    await fetch(`/chat/api/friends/${id}`, { method: "DELETE", headers: { "x-csrf-token": csrf } });
+  }, peer);
+  asked.length = 0;
+  await reload(p);
+  await expect(clip.locator("strong")).toContainText("ไฮไลต์");
+  await expect(clip.locator(".clip-cover img")).toHaveCount(0);
+  expect(asked.filter((x) => x.endsWith("/cover"))).toEqual([]);
+  await tapStill(clip.getByTestId("clip-card"));
+  await expect(ask(p)).toContainText("เปิด youtu.be ไหม");
+  await opens(ctx, p, () => p.getByTestId("link-ask-open").click(), url);
+  expect(google, "เบราว์เซอร์ไม่ต่อ Google เอง").toEqual([]);
+  await ctx.close();
+  await b.ctx.close();
+});

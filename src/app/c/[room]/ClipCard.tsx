@@ -33,7 +33,8 @@ export function ClipCard({ u, room, id, raw, cover, onAsk }: { u: UI; room: stri
     return () => void (on = false);
   }, [room, id]);
   const l = extLink(raw);
-  const short = l ? `${l.host}${new URL(l.href).pathname}` : raw;
+  const path = l ? new URL(l.href).pathname : "";
+  const short = l ? `${l.host.replace(/^www\./, "")}${path}${path === "/watch" ? `?v=${id}` : ""}` : raw;
   if (clip === null)
     return (
       <span className="clip" data-testid="clip-plain">

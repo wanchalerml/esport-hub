@@ -11,6 +11,7 @@ const src = import.meta.glob(["../src/**/*.{ts,tsx}", "!../src/**/*.gen.ts", "!.
 const OTHER: [RegExp, RegExp, string][] = [
   [/^\/(issues|sessions)([/?]|$)/, /src\/server\//, "API ของ GitHub / Cloudflare Realtime"],
   [/^\/_shell\//, /src\/server\//, "ทางล็อกอินร่วมระหว่าง shell กับแชท (Worker ตอบเอง ไม่ใช่หน้า)"],
+  [/^\/watch$/, /ClipCard\.tsx$/, "เส้นทางของ youtube.com (เทียบ ไม่ใช่ลิงก์)"],
   [/^\/help\/calls\//, /ai\/call-help\.ts$/, "หน้าช่วยเหลือของ shell app.aaiixz.com"],
   [/^\/__share\//, /./, "ชื่อช่องแคชของไฟล์ที่แชร์เข้าแอป"],
   [/^\/still\//, /services\/stickers\.ts$/, "ส่วนของที่อยู่ไฟล์สติกเกอร์"],

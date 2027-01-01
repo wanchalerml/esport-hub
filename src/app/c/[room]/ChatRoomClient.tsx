@@ -121,7 +121,8 @@ function Linkified({ u, room, text, hide, hiddenText, mark = null, safe, ask }: 
             <ExtLink key={i} raw={p} onAsk={safe && !extLink(p)?.tricky ? undefined : ask} />
           )
         ) : (
-          <span key={i}><Marked text={p} q={mark} /></span>
+          // ชิดการ์ดคลิป (เป็นบล็อก) = ตัดช่องว่างฝั่งที่ติดกัน ไม่ให้เหลือบรรทัดว่าง
+          <span key={i}><Marked text={clipAt < 0 || hide ? p : i === clipAt - 1 ? p.trimEnd() : i === clipAt + 1 ? p.trimStart() : p} q={mark} /></span>
         ),
       )}
       {!hide && card && (
