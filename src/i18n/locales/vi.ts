@@ -251,6 +251,7 @@ export const u: UI = {
   waitlistDone: "Bạn đã có tên trong danh sách. Chúng tôi sẽ gửi email khi mở đăng ký.",
   linkAsk: "Mở {host}?",
   linkOpen: "Mở",
+  clipPlay: "Phát trên YouTube",
   leavingBody: "Link này dẫn đến trang bên ngoài mà AaiixZ Chat chưa kiểm tra. Cẩn thận với yêu cầu mật khẩu hoặc thông tin cá nhân.",
   continue: "Tiếp tục",
   linkHidden: "[Đã ẩn link: người gửi không chung máy chủ với bạn]",

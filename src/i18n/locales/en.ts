@@ -251,6 +251,7 @@ export const u: UI = {
   waitlistDone: "You're on the list. We'll email you when sign-ups open.",
   linkAsk: "Open {host}?",
   linkOpen: "Open",
+  clipPlay: "Play on YouTube",
   leavingBody: "This link goes to an external site AaiixZ Chat hasn't checked. Watch out for requests for passwords or personal info.",
   continue: "Continue",
   linkHidden: "[Link hidden: sender is not in a server with you]",

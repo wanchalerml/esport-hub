@@ -47,6 +47,8 @@ const GroupMenu = dynamic(() => import("./GroupMenu").then((m) => m.GroupMenu), 
 import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/Icon";
 import { ComposerBar, useComposerCan, type PlusRow } from "@/components/ComposerBar";
 import { ExtLink, LinkAsk } from "@/components/ExtLink";
+import { youtubeId } from "@/lib/youtube";
+import { ClipCard } from "./ClipCard";
 import { extLink } from "@/lib/ext-link";
 import { useOutsideClose } from "@/lib/use-outside-close";
 import { BackLink } from "@/components/BackLink";
@@ -100,17 +102,21 @@ const LINK_RE = /(https?:\/\/[^\s<>"']+)/g;
 const mediaSrc = (key: string, capability: boolean) => (capability ? `/chat/m/${key.split("/").pop()}` : `/chat/api/media/${key}`);
 
 /** ข้อความ + ลิงก์ (เปิดหน้าใหม่ · onAsk = ถามก่อนเปิด) · วัยรุ่น: ลิงก์จากคนนอก trusted ถูกซ่อน */
-function Linkified({ text, hide, hiddenText, mark = null, safe, ask }: { text: string; hide: boolean; hiddenText: string; mark?: string | null; safe: boolean; ask: (raw: string) => void }) {
+function Linkified({ u, room, text, hide, hiddenText, mark = null, safe, ask }: { u: UI; room: string; text: string; hide: boolean; hiddenText: string; mark?: string | null; safe: boolean; ask: (raw: string) => void }) {
   const parts = text.split(LINK_RE);
   // #arena-share-target: การ์ดตัวอย่างสำหรับลิงก์แรกที่มาจากเว็บในเครือ (SHARE_SITES) เท่านั้น
   const first = parts.find((p, i) => i % 2 === 1 && shareCard(p));
   const card = first ? { href: first, ...shareCard(first)! } : null;
+  // #link-preview-yt: การ์ดคลิปใบเดียวต่อข้อความ (ลิงก์ YouTube อันแรก) · ลิงก์ถัดไป = ลิงก์ธรรมดา
+  const clipAt = parts.findIndex((p, i) => i % 2 === 1 && youtubeId(p));
   return (
     <div className="text">
       {parts.map((p, i) =>
         i % 2 === 1 ? (
           hide ? (
             <em key={i} className="help">{hiddenText}</em>
+          ) : i === clipAt ? (
+            <ClipCard key={i} u={u} room={room} id={youtubeId(p)!} raw={p} cover={safe} onAsk={safe ? undefined : ask} />
           ) : (
             <ExtLink key={i} raw={p} onAsk={safe && !extLink(p)?.tricky ? undefined : ask} />
           )
@@ -1424,7 +1430,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                         mine={mine}
                         locale={locale}
                         auto={autoTr}
-                        render={(t) => <Linkified text={t} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} mark={mark} ask={setAskLink} safe={linkSafe(m.author_id)} />}
+                        render={(t) => <Linkified u={u} room={info.room} text={t} hide={info.viewerTeen && !trusted.has(m.author_id)} hiddenText={u.linkHidden} mark={mark} ask={setAskLink} safe={linkSafe(m.author_id)} />}
                       />
                     );
           return (

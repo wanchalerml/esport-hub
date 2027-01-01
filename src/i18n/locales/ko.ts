@@ -253,6 +253,7 @@ export const u: UI = {
   waitlistDone: "명단에 등록되었어요. 가입이 열리면 이메일로 알려드릴게요.",
   linkAsk: "{host}을(를) 열까요?",
   linkOpen: "열기",
+  clipPlay: "YouTube에서 재생",
   leavingBody: "이 링크는 AaiixZ Chat이 확인하지 않은 외부 사이트로 이동해요. 비밀번호나 개인정보를 요구하면 조심하세요.",
   continue: "계속",
   linkHidden: "[링크 숨김: 보낸 사람이 나와 같은 서버에 있지 않아요]",

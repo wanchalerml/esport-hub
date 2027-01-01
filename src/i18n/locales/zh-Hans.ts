@@ -253,6 +253,7 @@ export const u: UI = {
   waitlistDone: "你已加入名单。开放注册时我们会发邮件通知你。",
   linkAsk: "打开 {host}？",
   linkOpen: "打开",
+  clipPlay: "在 YouTube 播放",
   leavingBody: "此链接指向 AaiixZ Chat 未检查过的外部网站。请警惕索要密码或个人信息的请求。",
   continue: "继续",
   linkHidden: "[链接已隐藏：发送者与你不在同一服务器]",
