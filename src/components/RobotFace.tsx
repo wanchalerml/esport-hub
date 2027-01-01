@@ -6,7 +6,8 @@
  * โหมดตา/แท็กอารมณ์ชุดเดียวกับหุ่นจริง (brain.py · EYE_MODES · RobotAvatar) → ใช้ซ้ำใน Super App Laos/จอหุ่นได้ทันที
  * ว่าง (blink) = กะพริบจังหวะสุ่ม 2–6 วิ · prefers-reduced-motion = ไม่กะพริบ/ไม่ขยับหัว (CSS .robot)
  */
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import { useRandomBlink } from "@/lib/use-random-blink";
 import { Eyes, type EyeMode, type Gesture } from "./RobotAvatar";
 
 const FACE = "/chat/ai/robot-face.webp";
@@ -14,19 +15,7 @@ const EYES_AT = "translate(-12 -7.2) scale(1.2)";
 
 export function RobotFace({ mode = "blink", gesture = "breathe", height = 160, label, level }: { mode?: EyeMode; gesture?: Gesture; height?: number; label?: string; level?: number }) {
   const eyes = useRef<SVGGElement>(null);
-  useEffect(() => {
-    if (mode !== "blink" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    let t = 0;
-    const next = () => {
-      t = window.setTimeout(() => {
-        eyes.current?.setAttribute("data-blinking", "1");
-        window.setTimeout(() => eyes.current?.removeAttribute("data-blinking"), 150);
-        next();
-      }, 2000 + Math.random() * 4000);
-    };
-    next();
-    return () => window.clearTimeout(t);
-  }, [mode]);
+  useRandomBlink(eyes, mode === "blink");
   return (
     <svg
       className="robot robot-face"

@@ -6,6 +6,7 @@ import { isBeta } from "@/server/services/safety-admin";
 import { LoginForm } from "./LoginForm";
 import { WipeLocal } from "@/components/WipeLocal";
 import { AgeConfirmLine } from "@/components/AgeConfirmLine";
+import { ts } from "@/lib/text-size";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <WipeLocal />
       <section className="card stack login">
         <Pic3d name="chat" width={132} eager />
-        <h1 style={{ margin: "4px 0 0", fontSize: 24, textAlign: "center" }}>{t.login}</h1>
+        <h1 style={{ margin: "4px 0 0", fontSize: ts(24), textAlign: "center" }}>{t.login}</h1>
         {sp.error && <p className="err">{(t.errors as Record<string, string>)[sp.error] ?? `${t.errors.generic} (${sp.error})`}</p>}
         <LoginForm
           next={next}

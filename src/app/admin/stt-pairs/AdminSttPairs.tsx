@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { ts } from "@/lib/text-size";
 
 type Pair = { id: string; lang: string | null; dur_ms: number; orig: string; fixed: string; review: string; source?: string; script_id?: string | null; updated_at: number };
 type Data = { review: string; pairs: Pair[]; counts: Record<string, number> };
@@ -91,7 +92,7 @@ function LabInvites({ u }: { u: UI }) {
   }, []);
   return (
     <section className="card stack" data-testid="lab-invites">
-      <h2 style={{ margin: 0, fontSize: 16 }}>{u.labInvites}</h2>
+      <h2 style={{ margin: 0, fontSize: ts(16) }}>{u.labInvites}</h2>
       <form
         className="row"
         style={{ gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}

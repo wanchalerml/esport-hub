@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { withBase } from "@/lib/base-path";
 import { csrfToken } from "@/lib/api";
+import { ts } from "@/lib/text-size";
 
 type Labels = { title: string; body: string; label: string; save: string; cancel: string; errors: Record<string, string>; generic: string };
 
@@ -69,7 +70,7 @@ export function AgeGate({ l }: { l: Labels }) {
   return (
     <div className="age-sheet-backdrop" onClick={(e) => e.target === e.currentTarget && close(false)}>
       <form className="age-sheet card stack sheet-panel" role="dialog" aria-modal="true" aria-labelledby="age-sheet-title" onSubmit={save} data-testid="age-sheet">
-        <h2 id="age-sheet-title" style={{ margin: 0, fontSize: 18 }}>{l.title}</h2>
+        <h2 id="age-sheet-title" style={{ margin: 0, fontSize: ts(18) }}>{l.title}</h2>
         <p className="help" style={{ margin: 0 }}>{l.body}</p>
         <label>
           {l.label}

@@ -1,12 +1,30 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #chat-list-icons ไอคอนข้อความล่าสุด (issue #271 · 1 ม.ค. 2570) · รวมในใบเดียวกับ #ixzy-assistant + #links-tap-outside + #text-size-web (PR #270)
+- D1/ห้องยังเก็บข้อความสั้นเดิม (`🎤 0:12` `📞` `📷 3` …) และ push ใช้ค่านั้น · หน้าเว็บแยกชนิดด้วย `parsePreview` ใน `src/lib/chat-preview.ts` ที่เดียว · เพิ่มชนิดใหม่ใน `chat-room.ts` = เพิ่มที่นี่ + รูปใน `src/components/PreviewLine.tsx` + สี `.pv-*`
+- ข้อความที่คนพิมพ์เองแต่หน้าตาเหมือนของระบบ นำหน้าด้วย U+2060 (`typedPreview`) ทั้งตอนส่งและแก้ไข · ใช้กับรายการแชทเท่านั้น ห้ามส่งเข้า push
+- `ChatRow.preview_mine` = ฉันเป็นคนส่ง/คนโทร → สายที่โทรไปแล้วไม่รับขึ้น "ไม่มีผู้รับสาย" ไม่ใช่ "สายที่ไม่ได้รับ"
+- คอม: ชี้/โฟกัสแถว ปุ่ม ⋯ มาแทนเวลา (เวลากว้าง ≥ 44px ไว้ก่อน แถวจึงไม่ขยับ) · เทสต์ `test/chat-preview.test.ts` · `e2e/chat-list-icons.e2e.ts`
+
+## #ixzy-assistant น้อง AaiixZ = อิ๊กซี่ (issue #267 · 1 ม.ค. 2570)
+- `src/components/IxzyFace.tsx`: `IxzyFace` (ตัวเต็ม) + `IxzySmall` (เต็มตัว 48×56 px ใช้ `ixzy-body-sm.webp` ย่อจากตัวใหญ่ · #ixzy-full Kelvin ขอเต็มตัวทุกจุด ห้ามกลับไปครอปหน้า) รับ props ชุดเดียวกับ `RobotFace` · ตัว = `public/ai/ixzy-body.webp` ปั้นจาก `src/mascot.py` (สาขา `claude/ixzy-assets`) ท่า wave แบบไม่เรียกตาและปาก ห้ามวาดหรือแก้สีเอง · ตาและปาก = ทรงของ `face()` วาดทับเป็น SVG ครบ 11 โหมด
+- หุ่นเดิมเหลือใน `/support?preview=eyes` (เปิดดูได้ทุกบัญชี) → เครดิตหุ่นใน /help ยังต้องอยู่
+- ห้องผู้ช่วย: คำเตือน "AI อาจผิดพลาด" ขึ้นบรรทัดใหม่ได้ ห้ามกลับไปตัดท้าย · พื้นแถบพิมพ์ต่อถึงขอบล่างด้วย `.support-room .composer::after`
+- เทสต์: `e2e/ixzy-assistant.e2e.ts` · `e2e/robot-face.e2e.ts` · ภาพคู่มือ assistant-1..3 ถ่ายใหม่ 6 ภาษา
+
 ## #links-tap-outside ลิงก์ในแชท + แตะที่ว่าง = เมนูปิด (issue #268 · 1 ม.ค. 2570)
 - หน้า `/out` ไม่เคยขึ้นเว็บจริง เพราะ `.gitignore` เขียน `out/` (ตัดทุกโฟลเดอร์ชื่อ out) → แก้เป็น `/out/` และเลิกใช้หน้านี้ · ลิงก์ทุกจุดใช้ `src/components/ExtLink.tsx` ชี้ปลายทางจริง เปิดหน้าใหม่ ห้องและสายอยู่ที่เดิม · แอป Android = `ArenaAndroid.openLink` ก่อน
 - เปิดทันที: ของตัวเอง · เพื่อน (`RoomInfo.friends`) · ห้องที่ผู้ส่งอยู่ใน `trusted` · นอกนั้นแผ่นถาม "เปิด <โดเมน> ไหม" (โดเมนเป็น punycode · ลิงก์ที่มี user@ หน้าโดเมนถามเสมอ)
 - เมนูลอยทุกตัวใช้ `src/lib/use-outside-close.ts`: แตะนอก = ปิดอย่างเดียว ไม่กดสิ่งใต้นิ้ว · แถบพิมพ์ (`.composer`) ทำงานต่อในแตะเดียว · เปิดได้ครั้งละ 1 · Esc/ย้อนกลับของแอปปิดแล้วโฟกัสกลับปุ่ม · ฟอร์มหรือการยืนยันที่ค้าง (`form`, `data-hold`) ไม่ปิดเอง · **เมนูใหม่ต้องใช้ hook นี้**
 - เทสต์กดจริง: `e2e/links-tap-outside.e2e.ts` (ห้ามกลับไปเทียบแค่ href) · `test/ext-link.test.ts`
 
-## #glass-ui (issue #252 · 1 ม.ค. 2570) · PR รวม #chat-light + #ai-name + กระจก
+## #text-size-web ขนาดตัวหนังสือ 70–150% (issue #244 · 1 ม.ค. 2570) · คู่กับ arena-superapp issue #156 (PR 160)
+- `src/lib/text-size.ts`: localStorage `aaiixz-text-size` = 70|80|90|100|115|130|150 (อื่น ๆ = 100) · จำในเครื่อง ไม่ส่งเซิร์ฟเวอร์ ไม่มี migration · สคริปต์ใน `<head>` ตั้ง `--arena-ts` ก่อนวาดหน้า กติกาเดียวกับ `textScale()` ใน nav.js ของแอป
+- **font-size ใหม่ทุกจุดต้องคูณ** `calc(Npx * var(--arena-ts, 1))` · ใน React ใช้ `ts(N)` · `test/text-size.test.ts` แดงถ้าลืม · ไม่ใช้ `zoom`
+- แอป Android = ไม่คูณ + ซ่อนการ์ด (TextZoom ของแอปทำแล้ว) · หน้าสายตั้ง `--arena-ts: 1` เพราะมี 4 ระดับของตัวเอง · ช่องพิมพ์ ≥ 16px · แถบล่าง ≥ 10px และมีเพดานตามความกว้างจอ ชื่อจึงไม่ถูกตัด
+- กติกา "ทุกข้อความ ≥ 13px" ใช้ที่ 100% ขึ้นไป · การ์ดอยู่หน้าตั้งค่าใต้ "หน้าตาแอป" · arena กับ app คนละโดเมน จำแยกกัน
+
+## #glass-ui (issue #252 · 1 ม.ค. 2570) · PR #264 เข้า main แล้ว (f7a7055) ขึ้นคู่กับแอป PR 173
 - `html[data-arena-look]` = glass-b (ค่าเริ่มต้น) | glass-a | solid · cookie `arena_look` · ค่าสี/ความโปร่ง/แถบลอย = `docs/look-contract.md` ใน arena-superapp (ห้ามแก้ฝั่งเดียว) · CSS ท้าย `globals.css` · `src/lib/look.ts` ตั้งค่าก่อนวาด + `window.arenaLook.get/set` แบบเดียวกับ nav.js
 - เบลอเฉพาะหัวหน้าและเมนู 4 ปุ่ม · การ์ดโปร่งไม่เบลอ · ห้องแชท: พื้นกับฟองทึบ หัวกับแถบพิมพ์โปร่ง · ทึบเสมอ: จอโทร กฎหมาย ล็อกอิน แอดมิน (`<AppShell solid>`) กล่องยินยอมเก็บเสียง (`.solid`) ป๊อปอัปทุกแผ่น
 - เทสต์: `test/glass-ui.test.ts` (contrast จุดแย่สุด + ค่าตรงสัญญา) · `e2e/look.e2e.ts` · `e2e/theme-rrevx.e2e.ts` (3 พื้นผิว × สว่าง/มืด)

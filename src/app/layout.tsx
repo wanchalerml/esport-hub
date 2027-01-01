@@ -16,6 +16,7 @@ import { getDict, getLocale } from "@/i18n/server";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { cookies, headers } from "next/headers";
 import { asLook, asTheme, htmlLook, LOOK_COOKIE, LOOK_SCRIPT, THEME_COOKIE } from "@/lib/look";
+import { TEXT_SIZE_SCRIPT } from "@/lib/text-size";
 import { isArenaApp } from "@/lib/arena-app";
 import { APP_NAME } from "@/lib/logo";
 import "./globals.css";
@@ -72,6 +73,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         {/* #theme-toggle · #glass-ui: สีและพื้นผิวที่ผู้ใช้เลือก ก่อนวาดหน้า */}
         <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
+        {/* #text-size-web: ขนาดตัวหนังสือที่เลือกไว้ในเครื่องนี้ ก่อนวาดหน้า */}
+        <script dangerouslySetInnerHTML={{ __html: TEXT_SIZE_SCRIPT }} />
         {/* #tokens-css: สีกลางของ Arena (--arena-*) จาก shell · globals.css ใช้ var(--arena-x, ค่าเดิม) → ไฟล์โหลดไม่ขึ้น = หน้าตาเท่าเดิม */}
         <link rel="stylesheet" href={navConfig(env as unknown as Record<string, string>).tokensCss} />
         {/* #esport-open-external: เปิดจากแอปแชท (Messenger/LINE/FB ฯลฯ) → พาออกไปเบราว์เซอร์หลักก่อนหน้าโหลด */}

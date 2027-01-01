@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { useHub } from "@/lib/use-hub";
-import { RobotHead } from "@/components/RobotAvatar";
+import { IxzySmall } from "@/components/IxzyFace";
 
 type Kb = { id: string; lang: string; question: string; answer: string; link: string | null };
 type Overview = {
@@ -56,7 +56,7 @@ export function AdminSupport({ u, initial }: { u: UI; initial: Overview }) {
     <div className="stack">
       <section className="card stack" data-testid="ai-spend">
         <div className="row" style={{ gap: 10, alignItems: "center" }}>
-          <RobotHead size={40} mode={ov.config.switchOn && ov.config.hasKey ? "blink" : "sleep"} />
+          <IxzySmall mode={ov.config.switchOn && ov.config.hasKey ? "blink" : "sleep"} />
           <strong>{a.switch}: {ov.config.switchOn ? a.on : a.off}</strong>
           {!ov.config.hasKey && <span className="badge">{a.noKey}</span>}
         </div>

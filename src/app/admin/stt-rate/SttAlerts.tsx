@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
+import { ts } from "@/lib/text-size";
 
 type EvalResult = { clips: number; models: { id: string; cer: number | null; failed: number }[] };
 type Alert = { week: string; lang: string; rate: number; sample: number; issue_number: number | null; eval: EvalResult | null };
@@ -25,7 +26,7 @@ export function SttAlerts({ u, alerts, names }: { u: UI; alerts: Alert[]; names:
   };
   return (
     <section className="card stack stt-alerts" data-testid="stt-alerts" role="alert">
-      <h2 style={{ margin: 0, fontSize: 16 }}>⚠️ {u.sttAlertTitle}</h2>
+      <h2 style={{ margin: 0, fontSize: ts(16) }}>⚠️ {u.sttAlertTitle}</h2>
       <p className="help" style={{ margin: 0 }}>{u.sttAlertHelp}</p>
       {list.map((a) => (
         <div key={`${a.week}:${a.lang}`} className="stack" style={{ gap: 6 }} data-testid="stt-alert" data-lang={a.lang}>

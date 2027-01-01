@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import type { ClientErrorDay } from "@/server/services/client-errors";
 import { PhotoThumb } from "@/components/PhotoViewer";
+import { ts } from "@/lib/text-size";
 
 interface Props {
   u: UI;
@@ -72,7 +73,7 @@ export function AdminSafety({ u, feedback, errors, clientErrors, lists, codes, w
           <div key={e.day + e.key} className="row" style={{ alignItems: "flex-start" }}>
             <span className="badge">{e.count}</span>
             <span className="grow" style={{ whiteSpace: "normal" }}>
-              <code style={{ fontSize: 13 }}>{e.key}</code>
+              <code style={{ fontSize: ts(13) }}>{e.key}</code>
               <br />
               <span className="help">{e.day} · {e.last_message}</span>
             </span>

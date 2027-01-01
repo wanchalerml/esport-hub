@@ -19,6 +19,8 @@ export interface ChatRow {
   subtitle: string | null;
   preview: string | null;
   preview_author: string | null;
+  /** ฉันเป็นคนส่ง/คนโทร (#chat-list-icons: "ไม่มีผู้รับสาย" ไม่ใช่ "สายที่ไม่ได้รับ") */
+  preview_mine: boolean;
   last_at: number | null;
   unread: boolean;
   /** #chat-pin: เวลาที่ปักหมุด (null = ไม่ได้ปัก) · ห้องที่ปักอยู่บนสุด เรียงปักล่าสุดก่อน */
@@ -31,7 +33,7 @@ export interface ChatRow {
 export const MAX_PINS = 5;
 
 export async function listChats(ctx: Ctx): Promise<ChatRow[]> {
-  return (await chatRows(ctx)).map((r) => ({ room: r.room, kind: r.kind, title: r.title, subtitle: r.subtitle, preview: r.preview, preview_author: r.preview_author, last_at: r.last_at, unread: r.unread, pinned_at: r.pinned_at, avatar_url: r.avatar_url }));
+  return (await chatRows(ctx)).map((r) => ({ room: r.room, kind: r.kind, title: r.title, subtitle: r.subtitle, preview: r.preview, preview_author: r.preview_author, preview_mine: r.preview_mine, last_at: r.last_at, unread: r.unread, pinned_at: r.pinned_at, avatar_url: r.avatar_url }));
 }
 
 type InternalRow = ChatRow & { sort: number; read_at: number };
@@ -79,6 +81,7 @@ async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
       subtitle: d.is_group === 1 ? d.others : null,
       preview: d.last_preview,
       preview_author: d.last_author === uid ? null : d.author_name,
+      preview_mine: d.last_author === uid,
       last_at: d.last_message_at,
       unread: !!d.last_message_at && d.last_author !== uid && d.last_message_at > (d.last_read_at ?? 0),
       pinned_at: null as number | null,
@@ -93,6 +96,7 @@ async function chatRows(ctx: Ctx): Promise<InternalRow[]> {
       subtitle: `#${c.name}`,
       preview: c.last_preview,
       preview_author: c.last_author === uid ? null : c.author_name,
+      preview_mine: c.last_author === uid,
       last_at: c.last_message_at,
       unread: !!c.last_message_at && c.last_author !== uid && c.last_message_at > (c.last_read_at ?? 0),
       pinned_at: null as number | null,

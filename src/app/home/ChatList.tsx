@@ -8,8 +8,10 @@ import type { ChatRow } from "@/server/services/chats";
 import { compareChats } from "@/lib/chat-sort";
 import { csrfToken } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { PinMark, PreviewLine } from "@/components/PreviewLine";
+import { parsePreview, previewLabel } from "@/lib/chat-preview";
 import { Pic3d } from "@/components/Pic3d";
-import { RobotHead } from "@/components/RobotAvatar";
+import { IxzySmall } from "@/components/IxzyFace";
 import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
 import { canPreload } from "@/lib/local-store";
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
@@ -144,7 +146,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
           queueMicrotask(reload); // ห้องใหม่ที่ยังไม่อยู่ในรายการ
           return cur;
         }
-        const next = { ...row, last_at: ev.at, preview: ev.preview, preview_author: ev.authorName, unread: !ev.mine && ev.room !== active };
+        const next = { ...row, last_at: ev.at, preview: ev.preview, preview_author: ev.authorName, preview_mine: ev.mine, unread: !ev.mine && ev.room !== active };
         return [next, ...cur.filter((c) => c.room !== ev.room)].sort(compareChats); // หมุดอยู่บนสุดเสมอ
       });
     }
@@ -165,7 +167,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
     };
   }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
   const term = q.trim().toLowerCase();
-  const rows = term ? list.filter((c) => `${c.title} ${c.subtitle ?? ""} ${c.preview ?? ""}`.toLowerCase().includes(term)) : list;
+  const rows = term ? list.filter((c) => `${c.title} ${c.subtitle ?? ""} ${c.preview === null ? "" : previewLabel(parsePreview(c.preview), u, c.preview_mine)}`.toLowerCase().includes(term)) : list;
   return (
     <>
       <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u.chatSearch} aria-label={u.chatSearch} />
@@ -181,11 +183,11 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
         <section className="chatlist">
           {/* แชทแอดมิน AI ปักหมุดบนสุด (#esport-ai-admin) */}
           <L href="/support" className={active === "support" ? "chatrow pinned-ai on" : "chatrow pinned-ai"} data-testid="support-row">
-            <RobotHead size={48} />
+            <IxzySmall />
             <span className="grow">
               <span className="line1">
                 <strong className="title">{u.sup.title} <span className="ai-chip">AI</span></strong>
-                <Icon name="pin" size={14} className="icon-inline" />
+                <PinMark />
               </span>
               <span className="line2">
                 <span className="preview">{u.sup.pinned}</span>
@@ -226,7 +228,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
                     {c.kind === "channel" ? <Icon name="house" size={16} className="icon-inline" /> : c.kind === "group" ? <Icon name="users" size={16} className="icon-inline" /> : null}
                     {c.title}
                   </strong>
-                  {c.pinned_at !== null && <Icon name="pin" size={14} className="icon-inline row-pin" />}
+                  {c.pinned_at !== null && <PinMark />}
                   <span className={c.unread ? "time unread" : "time"}>{when(c.last_at)}</span>
                 </span>
                 <span className="line2">
@@ -239,7 +241,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
                     <span className="preview">
                       {c.subtitle && <>{c.subtitle} · </>}
                       {c.preview !== null && c.preview_author && c.kind !== "dm" ? `${c.preview_author}: ` : ""}
-                      {c.preview ?? ""}
+                      {c.preview !== null && <PreviewLine u={u} text={c.preview} mine={c.preview_mine} />}
                     </span>
                   )}
                   {badge.rooms[c.room] ? (
