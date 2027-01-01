@@ -19,8 +19,8 @@ test.beforeAll(async ({ browserName }) => {
 });
 test.afterAll(async () => browser?.close());
 
-/** #call-answer-silent: ย่นเวลา + ความผิดปกติของเครื่อง/หน้ารุ่นเก่า · gum = ไมค์ช้ากี่ ms · mute = หน้าไม่รู้จัก answering · lose = accept ครั้งแรกหาย (socket ตายแล้วแต่ยังดูเหมือนเปิด) */
-type Init = { ringMs?: number; answerMs?: number; gum?: number; mute?: boolean; lose?: boolean };
+/** #call-answer-silent: ย่นเวลา + ความผิดปกติของเครื่อง/หน้ารุ่นเก่า · gum = ไมค์ช้ากี่ ms · mute = หน้าไม่รู้จัก answering · lose = accept ครั้งแรกหาย (socket ตายแล้วแต่ยังดูเหมือนเปิด) · twice = accept ไปถึงสองครั้ง */
+type Init = { ringMs?: number; answerMs?: number; gum?: number; mute?: boolean; lose?: boolean; twice?: boolean };
 function quirks(o: Init) {
   const w = window as unknown as { __ringMs?: number; __answerMs?: number; __tracks: MediaStreamTrack[] };
   w.__ringMs = o.ringMs;
@@ -44,6 +44,7 @@ function quirks(o: Init) {
       setTimeout(() => this.close(4000, "net"), 300);
       return;
     }
+    if (o.twice && d.includes('"action":"accept"')) send.apply(this, a);
     return send.apply(this, a);
   };
   if (o.mute) {
@@ -369,7 +370,7 @@ const talking = async (c: Awaited<ReturnType<typeof ring>>) => {
   await c.close();
 };
 
-test("#call-answer-silent: กดรับตอน socket หลุด → เน็ตกลับ = คุยได้ · accept หายกลางทาง → ส่งซ้ำเอง = คุยได้", async () => {
+test("#call-answer-silent: กดรับตอน socket หลุด → เน็ตกลับ = คุยได้ · accept หายกลางทาง → ส่งซ้ำเอง = คุยได้ · accept ถึงสองครั้ง = สายไม่ถูกปิด", async () => {
   test.setTimeout(90_000);
   const c = await ring();
   await dropNet(c.b);
@@ -381,6 +382,9 @@ test("#call-answer-silent: กดรับตอน socket หลุด → เ�
   const d = await ring({}, { lose: true });
   await answer(d.b);
   await talking(d);
+  const e = await ring({}, { twice: true });
+  await answer(e.b);
+  await talking(e);
 });
 
 test("#call-answer-silent: ไมค์ช้า / เส้นทางช้า เกินเวลาที่คนโทรรอ = คนโทรเห็นว่ารับแล้ว ไม่วางเอง → คุยได้", async () => {

@@ -144,8 +144,8 @@ export async function readStats(pc: RTCPeerConnection): Promise<{ received: numb
   return { received, sent, relay };
 }
 
-/** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
 type Taken = { id: string; at: number; sent: boolean; queued: boolean; acked: boolean };
+/** ฝั่งโทรรอสายนานเท่านี้ก่อนวางเอง (server ตัดที่ 45 วิ) */
 export const RING_MS = 30_000;
 /** รับสายแล้ว (accept ถึง server) แต่ WebRTC ยังไม่ติดภายในเท่านี้ = จบพร้อมบอกเหตุ (เผื่อ ICE restart 1 ครั้ง) */
 const CONNECT_MS = 45_000;
@@ -760,6 +760,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
         return;
       }
       if (m.t === "error" && callId.current && phase === "connecting") {
+        if (m.code === "no_call" && taken.current?.acked) return; // คำตอบของ accept ที่ส่งซ้ำ (เน็ตช้า ตัวแรกถึงแล้ว) = สายยังดีอยู่
         // กดรับแล้วแต่ server ไม่มีสายนี้ (อีกฝั่งวาง/หมดเวลาไปก่อน) = ปิดจอพร้อมบอกเหตุ
         reportClientError({ area: "call", code: errorCode(m.code, "call_error") });
         void cleanup(u.callErrors[m.code] ?? u.callLate, true);

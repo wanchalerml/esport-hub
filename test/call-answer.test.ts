@@ -151,6 +151,18 @@ describe("#call-answer-silent", () => {
     expect(B2.has((m) => m.t === "error")).toBe(false);
   });
 
+  it("accept ซ้ำ (เน็ตช้า) = accepted มาก่อน no_call เสมอ · คนโทรได้ accept ครั้งเดียว สายไม่จบ", async () => {
+    const { A, B, room } = await ringing();
+    B.send(call("accept"));
+    B.send(call("accept"));
+    await B.waitFor("error", (m) => m.code === "no_call");
+    const at = (f: (m: ServerMsg) => boolean) => B.msgs.findIndex(f);
+    expect(at(is("accepted"))).toBeGreaterThanOrEqual(0);
+    expect(at(is("accepted"))).toBeLessThan(at((m) => m.t === "error"));
+    expect(A.msgs.filter(is("accept"))).toHaveLength(1);
+    expect(JSON.parse((await callOf(room))!).state).toBe("active");
+  });
+
   it("ถูกบล็อกหลังเริ่มเรียก: กดรับ = จบสาย ไม่มี answering/accept ถึงคนโทร", async () => {
     const { A, B, a, b, room } = await ringing();
     await env.DB.prepare("INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, 0)").bind(a, b).run();
