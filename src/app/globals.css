@@ -982,6 +982,13 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
   .chatrow-wrap:hover .time, .chatrow-wrap:has(:focus-visible) .time { visibility: hidden; }
 }
 .chatrow-more:focus-visible { display: inline-flex; outline: 2px solid var(--accent); outline-offset: -6px; }
+/* #tap-callback (issue #274): พื้นที่แตะ 44px ทับไอคอนสายที่ไม่ได้รับพอดี (ไอคอนยัง 24px ในแถว · แถวไม่สูงขึ้น) — พี่น้องของลิงก์ ไม่ซ้อนใน <a> */
+.chatrow-call { position: absolute; left: 54px; bottom: 1px; width: 44px; height: max(44px, calc(20px + 22.5px * var(--arena-ts, 1))); padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.chatrow-call::before { content: ""; width: 24px; height: 24px; border-radius: 8px; }
+.chatrow-call:active::before { box-shadow: 0 0 0 3px var(--accent); }
+.chatrow-call:focus-visible { outline: none; }
+.chatrow-call:focus-visible::before { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .chatrow-call:hover::before { box-shadow: 0 0 0 3px var(--accent); } }
 
 /* #chat-list-icons (issue #271): แผ่นไอคอนชนิดข้อความล่าสุด · --pv = สีเข้มของแผ่น (ใช้ในลายของไอคอนด้วย) */
 .pv-tile { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 6px; border-radius: 8px; vertical-align: middle; background: linear-gradient(135deg, var(--pv-a), var(--pv)); }

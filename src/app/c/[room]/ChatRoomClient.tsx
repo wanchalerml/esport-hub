@@ -48,6 +48,7 @@ import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/I
 import { ComposerBar, useComposerCan, type PlusRow } from "@/components/ComposerBar";
 import { ExtLink, LinkAsk } from "@/components/ExtLink";
 import { youtubeId } from "@/lib/youtube";
+import { setCallTicket, takeCallTicket } from "@/lib/call-ticket";
 import { ClipCard } from "./ClipCard";
 import { extLink } from "@/lib/ext-link";
 import { useOutsideClose } from "@/lib/use-outside-close";
@@ -55,7 +56,7 @@ import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
 import { relTime } from "@/lib/rel-time";
 import { errorCode, reportClientError } from "@/lib/client-errors";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { anchorKey } from "@/lib/room-from";
 import { stickAfter, type ScrollAt } from "@/lib/chat-stick";
 
@@ -344,6 +345,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   // มาจากลิงก์ (คนอื่นส่ง ?call= มา) = ขึ้นปุ่ม "โทรหา <ชื่อ>" ให้แตะยืนยันก่อน — กันหลอกเปิดไมค์/กล้อง
   const autoCall = useRef<"voice" | "video" | null>(null);
   const [callAsk, setCallAsk] = useState<"voice" | "video" | null>(null);
+  const callParam = useSearchParams().get("call"); // #tap-callback: ห้องที่เปิดอยู่แล้วก็ได้ ?call= ใหม่จากรายการแชทข้าง ๆ
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     const c = q.get("call");
@@ -352,9 +354,10 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     history.replaceState(history.state, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
     const ticket = takeCallTicket();
     if (!canCall || (c !== "voice" && c !== "video")) return;
-    if (ticket && ticket.media === c && ticket.to === peer?.id) autoCall.current = c;
-    else setCallAsk(c);
-  }, [canCall]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!ticket || ticket.media !== c || (ticket.to !== peer?.id && ticket.to !== info.room)) setCallAsk(c);
+    else if (live) startCallHere(c === "video");
+    else autoCall.current = c;
+  }, [canCall, callParam]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!live || !autoCall.current) return;
     const video = autoCall.current === "video";
@@ -1863,26 +1866,4 @@ function Tick({ u, state }: { u: UI; state: "sent" | "delivered" | "read" }) {
       {state === "sent" ? "✓" : "✓✓"}
     </span>
   );
-}
-
-/** #chat-pr-sweep-fix173: ตั๋วโทรเองใช้ครั้งเดียว (แท็บนี้เท่านั้น · อายุ 30 วิ) — ตั้งจากเมนูชื่อในแอป ลิงก์จากภายนอกไม่มีตั๋ว */
-const CALL_TICKET = "arena:call-ticket";
-const CALL_TICKET_MS = 30_000;
-function setCallTicket(to: string, media: "voice" | "video") {
-  try {
-    sessionStorage.setItem(CALL_TICKET, JSON.stringify({ to, media, at: Date.now() }));
-  } catch {}
-}
-function takeCallTicket(): { to: string; media: "voice" | "video" } | null {
-  try {
-    const raw = sessionStorage.getItem(CALL_TICKET);
-    sessionStorage.removeItem(CALL_TICKET);
-    if (!raw) return null;
-    const t = JSON.parse(raw) as { to?: unknown; media?: unknown; at?: unknown };
-    if (typeof t.to !== "string" || (t.media !== "voice" && t.media !== "video") || typeof t.at !== "number") return null;
-    if (Date.now() - t.at > CALL_TICKET_MS || t.at > Date.now()) return null;
-    return { to: t.to, media: t.media };
-  } catch {
-    return null;
-  }
 }

@@ -3,7 +3,7 @@
 // กดค้าง/คลิกขวา = เมนู ดูโปรไฟล์ / โทร / @กล่าวถึง · พื้นที่แตะ ≥ 44 · ย้อนกลับ = ห้องกลุ่มตำแหน่งเดิม · 360 / 1280
 // ห้อง DM ที่สร้างเป็นของบัญชี → บัญชีแยกต่อเบราว์เซอร์ (ta/tb-<browser>) และรันเรียงในไฟล์นี้
 import { mkdirSync, readFileSync } from "node:fs";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 
 test.describe.configure({ mode: "serial" });
 
@@ -224,4 +224,208 @@ test("ลิงก์ ?call=voice ตรง ๆ: ไม่ขอไมค์ · 
   await expect.poll(async () => (await counts(page)).gum, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
   await expect(page.getByTestId("call-ask")).toHaveCount(0);
   await ctx.close();
+});
+
+// ───── #tap-callback (issue #274): แตะไอคอนสายที่ไม่ได้รับในรายการแชท → ถาม → โทรกลับ ─────
+/** ta มองรายการแชทผ่านสาย realtime จำลอง · ไมค์/กล้องจำลอง · ข้อความโทรถูกนับแล้วทิ้ง (ไม่โทรหา tb จริง) */
+async function tapPage(browser: Browser, br: string, o: { width?: number; theme?: string; ts?: string } = {}) {
+  const ctx = await browser.newContext({ storageState: `${STATE}/ta-${br}.json`, ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: o.width ?? 390, height: 844 } });
+  await ctx.addCookies([["lang", "th"], ["arena_theme", o.theme ?? "light"]].map(([name, value]) => ({ name, value, url: "https://localhost:8790" })));
+  await ctx.addInitScript((ts) => {
+    const w = window as unknown as { __calls: boolean[] };
+    w.__calls = [];
+    localStorage.setItem("mic-explained", "1");
+    if (ts) localStorage.setItem("aaiixz-text-size", ts);
+    if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: {} });
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { configurable: true, value: async () => new MediaStream() });
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (this: WebSocket, ...a: Parameters<WebSocket["send"]>) {
+      if (typeof a[0] === "string" && a[0].includes('"t":"call"')) {
+        const m = JSON.parse(a[0]) as { action: string; video: boolean };
+        if (m.action === "invite") w.__calls.push(m.video);
+        return; // ทุกข้อความของสาย: ส่งบางส่วน = server ตอบ no_call แล้วสายจบ
+      }
+      return send.apply(this, a);
+    };
+  }, o.ts ?? "");
+  const p = await ctx.newPage();
+  let ws: WebSocketRoute | undefined;
+  let seq = 0;
+  await p.routeWebSocket(/\/api\/hub/, (r) => {
+    ws = r;
+    r.send(JSON.stringify({ t: "hello", seq, badge: { total: 0, rooms: {} } }));
+  });
+  /** เปิดหน้าใหม่ทั้งหน้า = สาย realtime เส้นใหม่ */
+  const nav = async (url: string) => {
+    ws = undefined;
+    await p.goto(url);
+    await expect.poll(() => !!ws).toBe(true);
+  };
+  const say = async (room: string, preview: string, mine = false) => {
+    ws!.send(JSON.stringify({ t: "ev", seq: ++seq, badge: { total: 0, rooms: {} }, ev: { t: "chat", room, at: Date.now(), preview, author: "x", authorName: "Tap B", mine } }));
+  };
+  const row = (room: string) => p.locator(".chatrow-wrap", { has: p.locator(`a[href$="${encodeURIComponent(room)}"]`) });
+  return { ctx, p, nav, say, row, calls: () => p.evaluate(() => (window as unknown as { __calls: boolean[] }).__calls), tap: (room: string) => row(room).getByTestId("chatrow-call"), sheet: p.getByTestId("row-callback"), go: p.getByTestId("row-callback-go") };
+}
+async function dmOf({ p, nav }: { p: Page; nav: (url: string) => Promise<void> }, user: string) {
+  await nav("/chat/home");
+  const id = await p.evaluate(async (user_id) => {
+    const csrf = decodeURIComponent(document.cookie.match(/__Host-eh_csrf=([^;]+)/)?.[1] ?? "");
+    return ((await (await fetch("/chat/api/dms", { method: "POST", headers: { "Content-Type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify({ user_id }) })).json()) as { id: string }).id;
+  }, user);
+  await nav(roomUrl(`dm:${id}`));
+  return `dm:${id}`;
+}
+
+test("#tap-callback: แตะไอคอน → ถาม → โทรกลับครั้งเดียวชนิดตรง · ยกเลิก/Esc/แตะนอก/ย้อนกลับ = ไม่โทร · กลุ่ม โทรเอง พิมพ์อิโมจิ = ไม่มีปุ่ม · รีโหลด = ไม่โทรซ้ำ", async ({ browser, browserName }) => {
+  test.setTimeout(90_000);
+  const d = data().nameTap[browserName];
+  const t = await tapPage(browser, browserName);
+  const { p } = t;
+  const room = await dmOf(t, d.tb);
+  await t.nav("/chat/home");
+  for (const [r, text, mine] of [[room, "📞", true], [room, "\u2060📞", false], [room, "🎤 0:12", false], [d.group, "📞", false]] as const) {
+    await t.say(r, text, mine);
+    await expect(t.row(r).locator(".preview")).not.toHaveText("");
+    await expect(t.tap(r), `${text} ${mine}`).toHaveCount(0);
+  }
+  await t.say(room, "📞");
+  await expect(t.tap(room)).toHaveAccessibleName(/^โทรกลับ Tap B/);
+  expect(await p.locator("a button").count()).toBe(0);
+  const shut: [string, () => Promise<unknown>][] = [
+    ["ยกเลิก", () => t.sheet.getByRole("button", { name: "ยกเลิก" }).click()],
+    ["Esc", () => p.keyboard.press("Escape")],
+    ["แตะนอก", () => p.mouse.click(195, 20)],
+    ["ย้อนกลับของแอป", () => p.evaluate(() => (window as unknown as { __arenaBack: () => string }).__arenaBack())],
+  ];
+  for (const [how, close] of shut) {
+    await t.tap(room).click();
+    await expect(t.sheet, how).toContainText("โทรกลับ Tap B");
+    await close();
+    await expect(t.sheet, how).toHaveCount(0);
+    await p.waitForFunction(() => !history.state?.__arenaLayer);
+    expect(p.url(), how).toMatch(/\/chat\/home$/);
+  }
+  // คีย์บอร์ด · คลิกขวา = แผ่นปักหมุด ไม่ใช่แผ่นโทร
+  await t.tap(room).focus();
+  await p.keyboard.press("Enter");
+  await expect(t.sheet).toBeVisible();
+  await p.keyboard.press("Escape");
+  await expect(t.sheet).toHaveCount(0);
+  await longPress(p, t.tap(room));
+  await expect(p.getByTestId("pin-sheet")).toBeVisible();
+  await expect(t.sheet).toHaveCount(0);
+  await p.keyboard.press("Escape");
+  await expect(p.getByTestId("pin-sheet")).toHaveCount(0);
+  await t.tap(room).click(); // คลิกของการปล่อยนิ้วหลังกดค้าง = ไม่นับ
+  await expect(t.sheet).toHaveCount(0);
+  await t.tap(room).click({ button: "right" });
+  await expect(p.getByTestId("pin-sheet")).toBeVisible();
+  await expect(t.sheet).toHaveCount(0);
+  await p.keyboard.press("Escape");
+  expect(await t.calls()).toEqual([]);
+
+  for (const [icon, video] of [["📞", false], ["📹", true]] as const) {
+    await t.nav("/chat/home");
+    await t.say(room, icon);
+    await t.tap(room).click();
+    await t.go.dblclick();
+    await p.waitForURL(/\/chat\/c\/dm/);
+    await expect.poll(t.calls, { timeout: 15_000 }).toEqual([video]);
+    await p.waitForTimeout(800);
+    expect(await t.calls()).toEqual([video]);
+    await expect(p).not.toHaveURL(/call=/);
+    await expect(p.getByTestId("call-ask")).toHaveCount(0);
+    await p.reload();
+    await expect(p.locator(".composer textarea")).toBeVisible();
+    await p.waitForTimeout(1200);
+    expect(await t.calls(), "รีโหลด").toEqual([]);
+    await expect(p.getByTestId("call-ask")).toHaveCount(0);
+  }
+  // แตะที่อื่นของแถว = เข้าห้อง ไม่โทร
+  await t.nav("/chat/home");
+  await t.say(room, "📞");
+  await t.row(room).locator(".title").click();
+  await p.waitForURL(/\/chat\/c\/dm/);
+  await p.waitForTimeout(600);
+  expect(await t.calls()).toEqual([]);
+  await t.ctx.close();
+});
+
+test("#tap-callback คอม: ห้องเดียวกันเปิดอยู่ก็โทรได้ · ติดสายอยู่ = บอก ไม่โทรซ้อน · บล็อกแล้ว = เข้าห้องเฉย ๆ", async ({ browser, browserName }) => {
+  const d = data().nameTap[browserName];
+  const t = await tapPage(browser, browserName, { width: 1280 });
+  const { p } = t;
+  const room = await dmOf(t, d.tb);
+  await expect(p.locator(".composer textarea")).toBeEnabled();
+  await t.say(room, "📞");
+  await t.tap(room).click();
+  await t.go.click();
+  await expect.poll(t.calls, { timeout: 15_000 }).toEqual([false]);
+  // จอโทรเต็มจอบังรายการแชทอยู่ → ย่อสายก่อนจึงแตะได้
+  await p.getByTestId("call-minimize").click();
+  await expect(p.getByTestId("call-mini")).toBeVisible();
+  await t.tap(room).click({ timeout: 5000 });
+  await t.go.click();
+  await expect(p.getByTestId("row-callback-busy")).toHaveText("กำลังโทรอยู่ วางสายก่อนแล้วลองใหม่");
+  expect(await t.calls()).toEqual([false]);
+  const block = (method: "PUT" | "DELETE") =>
+    p.evaluate(async ([id, method]) => {
+      const csrf = decodeURIComponent(document.cookie.match(/__Host-eh_csrf=([^;]+)/)?.[1] ?? "");
+      return (await fetch(`/chat/api/blocks/${id}`, { method, headers: { "x-csrf-token": csrf } })).status;
+    }, [d.tb, method]);
+  await t.nav("/chat/home");
+  expect(await block("PUT")).toBeLessThan(300);
+  try {
+    await t.nav("/chat/home");
+    await t.say(room, "📞");
+    if (await t.row(room).count()) {
+      await t.tap(room).click();
+      await t.go.click();
+      await p.waitForURL(/\/chat\/c\/dm/);
+      await p.waitForTimeout(1500);
+      await expect(p.getByTestId("call-ask")).toHaveCount(0);
+    }
+    expect(await t.calls()).toEqual([]);
+  } finally {
+    expect(await block("DELETE")).toBeLessThan(300);
+  }
+  await t.ctx.close();
+});
+
+test("#tap-callback หน้าตา: แตะได้ ≥ 44px ตรงกลางไอคอน · แถวไม่สูงขึ้น ไม่ล้น · 320/390/1280 สว่าง/มืด · ตัวหนังสือ 70/100/150%", async ({ browser, browserName }) => {
+  test.setTimeout(90_000);
+  const d = data().nameTap[browserName];
+  for (const [width, theme, ts] of [[320, "light", "150"], [320, "dark", "100"], [390, "dark", "150"], [390, "light", "70"], [1280, "light", "100"], [1280, "dark", "150"]] as const) {
+    const t = await tapPage(browser, browserName, { width, theme, ts });
+    const room = await dmOf(t, d.tb);
+    await t.nav("/chat/home");
+    await t.say(room, "📞", true);
+    const kind = t.row(room).getByTestId("row-kind");
+    await expect(kind).toBeVisible();
+    const before = (await t.row(room).boundingBox())!.height;
+    await t.say(room, "📞");
+    await expect(t.tap(room)).toBeVisible();
+    const r = await t.row(room).evaluate((e) => {
+      const b = e.querySelector(".chatrow-call")!.getBoundingClientRect();
+      const i = e.querySelector(".pv-tile")!.getBoundingClientRect();
+      const w = e.getBoundingClientRect();
+      return { w: b.width, h: b.height, dx: Math.abs(b.x + b.width / 2 - i.x - i.width / 2), dy: Math.abs(b.y + b.height / 2 - i.y - i.height / 2), tile: i.width, inside: b.top >= w.top - 0.5 && b.bottom <= w.bottom + 0.5, row: w.height, page: document.documentElement.scrollWidth - innerWidth };
+    });
+    const at = `${width} ${theme} ${ts} ${JSON.stringify(r)}`;
+    expect(Math.min(r.w, r.h), at).toBeGreaterThanOrEqual(44);
+    expect(Math.max(r.dx, r.dy), at).toBeLessThanOrEqual(3);
+    expect([r.tile, r.inside, r.page, Math.abs(r.row - before) < 0.6], at).toEqual([24, true, 0, true]);
+    await t.tap(room).click();
+    const bad = await t.sheet.evaluate((e) => [...e.querySelectorAll<HTMLElement>(".card, .btn")].filter((x) => x.getBoundingClientRect().right > innerWidth + 1 || x.scrollWidth > x.clientWidth + 1 || (x.matches(".btn") && x.getBoundingClientRect().height < 43.5)).map((x) => x.textContent));
+    expect(bad, at).toEqual([]);
+    if (process.env.OUT) {
+      await t.p.screenshot({ path: `${process.env.OUT}/s-${width}-${theme}-${ts}.png` });
+      await t.p.keyboard.press("Escape");
+      await expect(t.sheet).toHaveCount(0);
+      await t.tap(room).hover();
+      await t.p.screenshot({ path: `${process.env.OUT}/r-${width}-${theme}-${ts}.png` });
+    }
+    await t.ctx.close();
+  }
 });
