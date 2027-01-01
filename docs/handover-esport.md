@@ -1,14 +1,19 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
-## #glass-ui (issue #252 · 1 ม.ค. 2570) — ลองดู ยังไม่ครบทุกเกณฑ์
+## #glass-ui (issue #252 · 1 ม.ค. 2570) · PR รวม #chat-light + #ai-name + กระจก
 - `html[data-arena-look]` = glass-b (ค่าเริ่มต้น) | glass-a | solid · cookie `arena_look` · ค่าสี/ความโปร่ง/แถบลอย = `docs/look-contract.md` ใน arena-superapp (ห้ามแก้ฝั่งเดียว) · CSS ท้าย `globals.css` · `src/lib/look.ts` ตั้งค่าก่อนวาด + `window.arenaLook.get/set` แบบเดียวกับ nav.js
-- เบลอเฉพาะหัวหน้าและเมนู 4 ปุ่ม · การ์ดโปร่งไม่เบลอ · ห้องแชท: พื้นกับฟองทึบ หัวกับแถบพิมพ์โปร่ง · ทึบเสมอ: จอโทร กฎหมาย ล็อกอิน แอดมิน (`<AppShell solid>`) กล่องยินยอมเก็บเสียง (`.solid`)
+- เบลอเฉพาะหัวหน้าและเมนู 4 ปุ่ม · การ์ดโปร่งไม่เบลอ · ห้องแชท: พื้นกับฟองทึบ หัวกับแถบพิมพ์โปร่ง · ทึบเสมอ: จอโทร กฎหมาย ล็อกอิน แอดมิน (`<AppShell solid>`) กล่องยินยอมเก็บเสียง (`.solid`) ป๊อปอัปทุกแผ่น
 - เทสต์: `test/glass-ui.test.ts` (contrast จุดแย่สุด + ค่าตรงสัญญา) · `e2e/look.e2e.ts` · `e2e/theme-rrevx.e2e.ts` (3 พื้นผิว × สว่าง/มืด)
 
 ## #theme-toggle สีของแอป สว่าง/มืด/ตามเครื่อง (issue #260 · 1 ม.ค. 2570)
 - ที่เดียว: `src/lib/look.ts` · cookie `arena_theme` = light|dark|auto (host-only · Path=/ · 1 ปี) ใช้ร่วมกับแอปบน app.aaiixz.com · ไม่มี/ค่าแปลก = สว่าง
 - เซิร์ฟเวอร์ใส่ `data-arena-theme="dark"` มาในหน้าแรก + `LOOK_SCRIPT` ใน `<head>` อ่าน cookie ซ้ำก่อนวาด (หน้าที่ service worker เก็บไว้ · ตามเครื่อง) · CSP เดิม
 - `prefers-color-scheme` มีได้เฉพาะ look.ts (เทสต์ล็อก) · การ์ด `LookCard` ในตั้งค่า เปลี่ยนแล้วเรียก `swWipe()` · e2e: `e2e/look.e2e.ts`
+
+## #ai-name (issue #262 · 1 ม.ค. 2570) — "ผู้ช่วย AI" → "คุยกับน้อง AaiixZ"
+- ชื่อทางเข้าเปลี่ยน 6 ภาษา + คู่มือ · หัวห้อง = ชื่อบรรทัดบน + "AI" บรรทัดล่าง · ป้าย AI / "ตอบโดย AI" / คำเตือน คงเดิม
+- ชื่อเริ่มต้น `src/lib/assistant-name.ts` ตามภาษา · คนตั้งชื่อเองแล้วไม่เปลี่ยน ไม่มี migration · persona ใน D1 ยังชื่อ KOOL: `personaAs` เปลี่ยนเฉพาะชื่อตอนส่ง AI · เสียงไทยอ่าน "อิ๊กซี่" (`spokenNames`)
+- รูปคู่มือ /help ถ่ายใหม่แล้ว 6 ภาษา (หน้าตากระจก + ชื่อใหม่ · `scripts/guide-shots.mjs`)
 
 ## #chat-light แชทสว่างสำหรับทุกคน (issue #259 · 31 ธ.ค. 2569)
 - ไม่ตามโหมดมืดของเครื่องแล้ว · ห้ามใช้ `prefers-color-scheme` ใน `src` และ `public` (เทสต์ `test/ui-refresh.test.ts` ล็อก)

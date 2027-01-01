@@ -661,10 +661,11 @@ html[data-arena-theme="dark"] .gsi-btn:hover { background: #1F1F20; }
   background: var(--accent); color: var(--accent-fg, var(--arena-white, #fff)); border: 0; font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.3); }
 
 /* ───────── ผู้ช่วย AI: แตะชื่อ · แนบไฟล์ · วิดีโอคอล (#esport-ai-media) ───────── */
-.asst-title { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* #ai-name: ชื่อบรรทัดบน (จอ 320 ขึ้นได้ 2 บรรทัด) · AI + ดินสอบรรทัดล่าง ไม่ถูกตัด — ผู้ใช้ต้องรู้ว่าคุยกับ AI */
+.asst-title { all: unset; cursor: pointer; display: inline-flex; flex-direction: column; align-items: flex-start; max-width: 100%; min-height: 44px; justify-content: center; white-space: normal; line-height: 1.2; }
 .asst-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.asst-title .asst-name { text-decoration: underline dotted; text-underline-offset: 3px; flex-shrink: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
-.asst-title .asst-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.asst-title .asst-name { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.asst-title .asst-sub { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .asst-title svg { flex-shrink: 0; }
 .asst-rename { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .asst-rename input { flex: 1; min-width: 0; max-width: 220px; font: inherit; font-size: 15px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--fg); }

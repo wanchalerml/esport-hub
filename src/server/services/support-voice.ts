@@ -7,6 +7,7 @@
  * - เสียงตอบใช้ข้อความเดียวกับคำตอบ AI (ผ่านตัวกันเดิมแล้ว) · Haiku ยังอยู่ในเพดาน $30 เดิม
  */
 import { spokenLang } from "./speech-lang";
+import { spokenNames } from "@/lib/assistant-name";
 import { speakable as speakableText } from "@/lib/say";
 import { requireActive } from "../authz";
 import type { Ctx } from "../ctx";
@@ -124,7 +125,7 @@ export function speechFile(b: Uint8Array): "webm" | "ogg" | "m4a" | "mp3" | "wav
 }
 
 /** ข้อความสำหรับพูด: ตัดลิงก์/แหล่งที่มา/อีโมจิ (ตัวเดียวกับหน้าเว็บ · src/lib/say.ts) */
-export const speakable = (text: string): string => speakableText(text, TTS_MAX_CHARS);
+export const speakable = (text: string): string => spokenNames(speakableText(text, TTS_MAX_CHARS));
 
 /** WAV เงียบ 0.4 วิ (ตัวจำลองใน dev/E2E) */
 function silentWav(ms = 400): Uint8Array {

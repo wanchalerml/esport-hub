@@ -235,7 +235,7 @@ test("คู่มือ /help มีหัวข้อผู้ช่วย AI 
   const page = await ctx.newPage();
   await page.goto(`${BASE}/help#assistant`);
   const sec = page.locator("section#assistant");
-  await expect(sec.locator("h2")).toContainText("ผู้ช่วย AI");
+  await expect(sec.locator("h2")).toContainText("คุยกับน้อง AaiixZ");
   await expect(sec.locator(".guide-steps li")).toHaveCount(3);
   await expect(sec.locator('.guide-icon[aria-label="ไมค์ (คุยด้วยเสียง)"]')).toBeVisible();
   await ctx.close();
