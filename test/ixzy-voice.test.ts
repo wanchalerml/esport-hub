@@ -39,7 +39,7 @@ describe("คลิปเสียงสำเร็จรูป", () => {
     expect(CLIPS_TH).toEqual({ hello: u.sup.hello, filler1: u.sup.voice.filler1, filler2: u.sup.voice.filler2, filler3: u.sup.voice.filler3, sample: u.asst.voiceSample });
   });
   it("รายการตรงกับไฟล์จริงใน public/ai/voice/th", () => {
-    const files = Object.keys(import.meta.glob("../public/ai/voice/th/*", {})).map((p) => p.split("/").pop()!);
+    const files = Object.keys(import.meta.glob("../public/ai/voice/th/*", { query: "?url", import: "default", eager: false })).map((p) => p.split("/").pop()!);
     expect(files.sort()).toEqual(CLIP_FILES.map((id) => `${id}.mp3`).sort());
   });
   it("ไม่มีไฟล์/ภาษาอื่น/คำไม่ตรง = ไม่ใช้คลิป", () => {
