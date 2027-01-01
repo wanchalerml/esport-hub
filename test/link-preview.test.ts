@@ -52,7 +52,7 @@ describe("ดึงผ่านเซิร์ฟเวอร์", () => {
 describe("สิทธิ์", () => {
   it("ไม่ล็อกอิน 401 · คนนอกห้อง 403 · รหัสผิด 422 · เกินอัตรา 429 · YouTube อยู่ในรายการดำ = ไม่มีการ์ด", async () => {
     const [a, b] = [await mkUser(), await mkUser()];
-    const id = await S.createServer(ctxOf(a), { name: "yt", country_zone: "TH" });
+    const id = await S.createServer(ctxOf(a), { name: "yt", country_zone: "th" });
     const ch = (await env.DB.prepare("SELECT id FROM channels WHERE server_id = ? LIMIT 1").bind(id).first<{ id: string }>())!.id;
     const room = `channel:${ch}`;
     const clip = rid();
