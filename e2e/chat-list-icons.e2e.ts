@@ -120,8 +120,8 @@ test("320/390/1280 · ตัวหนังสือ 70 และ 150% · 6 ภ�
     await say(group, WORDS.photo, { count: 120 });
     for (const v of [WORDS.missedVideo, WORDS.file, WORDS.voice]) {
       await say(dm, v, { count: 120 });
-      const box = (await row(dm).locator(".preview").boundingBox())!;
-      const tile = (await row(dm).locator(".pv-tile").boundingBox())!;
+      // วัดพร้อมกันในเฟรมเดียว (แถวเลื่อนขึ้นบนสุดระหว่างวัดทีละตัว = เทียบคนละตำแหน่ง)
+      const [box, tile] = await row(dm).locator(".preview:has(.pv-tile)").evaluate((el) => [el, el.querySelector(".pv-tile")!].map((x) => x.getBoundingClientRect().toJSON() as DOMRect));
       const tag = `${c.lang} ${c.width} ${c.size}% ${v}`;
       expect(tile.x + tile.width, tag).toBeLessThanOrEqual(box.x + box.width);
       expect(tile.y + 0.5, tag).toBeGreaterThanOrEqual(box.y);

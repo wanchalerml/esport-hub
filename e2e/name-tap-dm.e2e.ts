@@ -237,7 +237,8 @@ async function tapPage(browser: Browser, br: string, o: { width?: number; theme?
     localStorage.setItem("mic-explained", "1");
     if (ts) localStorage.setItem("aaiixz-text-size", ts);
     if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: {} });
-    Object.defineProperty(navigator.mediaDevices, "getUserMedia", { configurable: true, value: async () => new MediaStream() });
+    // แปะที่ prototype: WebKit เก็บขยะตัว navigator.mediaDevices แล้วสร้างใหม่ได้ ค่าที่แปะบนตัวมันหาย = ไปเรียกไมค์จริง (ไม่มีในเครื่อง CI) สายไม่ออก
+    Object.defineProperty(typeof MediaDevices === "undefined" ? navigator.mediaDevices : MediaDevices.prototype, "getUserMedia", { configurable: true, value: async () => new MediaStream() });
     const send = WebSocket.prototype.send;
     WebSocket.prototype.send = function (this: WebSocket, ...a: Parameters<WebSocket["send"]>) {
       if (typeof a[0] === "string" && a[0].includes('"t":"call"')) {
