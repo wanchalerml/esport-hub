@@ -67,6 +67,9 @@ test("เมนูอังกฤษ พิมพ์ไทย → ถอดเ�
   await expect(text(a, id)).toContainText("lang=th");
   await bubble(a, id).getByTestId("voice-lang").click();
   await expect(bubble(a, id).getByTestId("voice-lang-th")).toBeDisabled();
+  await text(a, id).click(); // #links-tap-outside: แตะนอกรายการภาษา = ปิด
+  await expect(bubble(a, id).getByTestId("voice-lang-th")).toHaveCount(0);
+  await bubble(a, id).getByTestId("voice-lang").click();
   await bubble(a, id).getByTestId("voice-lang-lo").click();
   await expect(text(a, id)).toContainText("lang=lo");
   await expect(bubble(a, id)).toContainText("Next time we'll use");

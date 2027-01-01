@@ -15,6 +15,7 @@ import { Icon, IconButton } from "@/components/Icon";
 import { LOCALE_NAMES, locales, type Locale } from "@/i18n/dict";
 import { askedRecently, SttPairAsk } from "@/components/SttPairConsent";
 import { LONG_PRESS_MS } from "./MsgSheet";
+import { useOutsideClose } from "@/lib/use-outside-close";
 
 export const VOICE_MAX_MS = 5 * 60_000;
 const MIN_MS = 1000;
@@ -851,6 +852,8 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
   // #stt-spoken-lang: เลือกภาษาที่พูดจริงแล้วถอดใหม่ · confirm = เคยแก้คำเองไว้ → ถามก่อนทับ
   const [lang, setLang] = useState<string | null>(null);
   const [pickLang, setPickLang] = useState(false);
+  const langBox = useRef<HTMLDivElement | null>(null);
+  useOutsideClose(pickLang, () => setPickLang(false), [langBox]);
   const [confirm, setConfirm] = useState<Locale | null>(null);
   const reload = useRef<() => void>(() => {});
   const shown = text !== null;
@@ -977,7 +980,7 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
           </button>
         )}
         {mine && text !== null && draft === null && (
-          <div className="voice-lang" onClick={(e) => e.stopPropagation()}>
+          <div className="voice-lang" ref={langBox} onClick={(e) => e.stopPropagation()}>
             <button type="button" className="tr-link" aria-expanded={pickLang} data-testid="voice-lang" onClick={() => (setPickLang(!pickLang), setConfirm(null))}>
               {u.speechLang.wrong}
             </button>
@@ -992,7 +995,7 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
             )}
             {pickLang && busy && <p className="help" role="status">{u.voiceTranscribing}</p>}
             {pickLang && confirm && !busy && (
-              <div className="voice-lang-ask" role="alert" data-testid="voice-lang-ask">
+              <div className="voice-lang-ask" role="alert" data-hold data-testid="voice-lang-ask">
                 <p>{u.speechLang.replace}</p>
                 <button type="button" className="btn-sm btn-primary" onClick={() => void transcribe({ lang: confirm, replace: true })}>
                   {u.speechLang.redo.replace("{lang}", LOCALE_NAMES[confirm])}

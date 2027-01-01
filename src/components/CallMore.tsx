@@ -4,6 +4,7 @@ import type { UI } from "@/i18n/ui";
 import { CALL_TEXT_MAX } from "@/lib/call-text-size";
 import { useBackLayer } from "@/lib/use-back-layer";
 import { useEscape } from "@/lib/use-escape";
+import { useOutsideClose } from "@/lib/use-outside-close";
 import { Icon } from "./Icon";
 
 /**
@@ -13,11 +14,13 @@ import { Icon } from "./Icon";
 export function CallMore({ u, size, onSize, onClose, children }: { u: UI; size: number; onSize: (n: number) => void; onClose: () => void; children: ReactNode }) {
   useBackLayer(true, onClose);
   useEscape(true, onClose);
+  const box = useRef<HTMLElement | null>(null);
+  useOutsideClose(true, onClose, [box], { keys: false });
   const x = useRef<HTMLButtonElement | null>(null);
   useEffect(() => x.current?.focus({ preventScroll: true }), []);
   const names = [u.callUi.s0, u.callUi.s1, u.callUi.s2, u.callUi.s3];
   return (
-    <section className="call-more" role="dialog" aria-label={u.callUi.more} data-testid="call-more-sheet">
+    <section ref={box} className="call-more" role="dialog" aria-label={u.callUi.more} data-testid="call-more-sheet">
       <header>
         <h2>{u.callUi.more}</h2>
         <button ref={x} type="button" className="call-more-x" aria-label={u.close} title={u.close} onClick={onClose}>

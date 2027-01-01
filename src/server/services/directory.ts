@@ -63,6 +63,8 @@ export interface RoomInfo {
   viewerTeen: boolean;
   /** คนที่อยู่เซิร์ฟเวอร์เดียวกับผู้ดู (ห้องในเซิร์ฟเวอร์ = ทุกคน) */
   trusted: string[];
+  /** เพื่อนของผู้ดูที่อยู่ในห้องนี้ (#links-tap-outside: ลิงก์จากเพื่อนเปิดได้ทันที) · ห้องในเซิร์ฟเวอร์ = ว่าง เพราะ trusted ครบแล้ว */
+  friends: string[];
   nsfw: boolean;
   /** รูปแนบใช้ URL สุ่ม /m/ (MEDIA_CAPABILITY_URLS) */
   capabilityMedia: boolean;
@@ -104,6 +106,7 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
       people,
       viewerTeen: await isTeen(ctx),
       trusted: people.map((p) => p.id),
+      friends: [],
       nsfw: !!a.nsfw,
       capabilityMedia: ctx.env.MEDIA_CAPABILITY_URLS === "1",
       files: filesInfo(ctx, await filesAllowedIn(ctx.db, "channel", a.id)),
@@ -124,6 +127,12 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
     `SELECT DISTINCT m2.user_id AS id FROM members m1 JOIN members m2 ON m2.server_id = m1.server_id WHERE m1.user_id = ?`,
     uid,
   );
+  const friends = await all<{ id: string }>(
+    ctx.db,
+    `SELECT d.user_id AS id FROM dm_members d JOIN friendships f ON f.user_a = min(?1, d.user_id) AND f.user_b = max(?1, d.user_id) WHERE d.thread_id = ?2`,
+    uid,
+    a.id,
+  );
   return {
     room,
     kind: "dm",
@@ -137,6 +146,7 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
     people,
     viewerTeen: await isTeen(ctx),
     trusted: [uid, ...trusted.map((x) => x.id)],
+    friends: friends.map((x) => x.id),
     nsfw: false,
     capabilityMedia: ctx.env.MEDIA_CAPABILITY_URLS === "1",
     files: filesInfo(ctx, true),

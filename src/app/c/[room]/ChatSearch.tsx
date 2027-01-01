@@ -7,6 +7,7 @@ import { cleanQuery, matchRanges, SEARCH_MAX } from "@/lib/chat-search";
 import { useBackLayer } from "@/lib/use-back-layer";
 import { useEscape } from "@/lib/use-escape";
 import type { SearchHit, SearchPage } from "@/realtime/protocol";
+import { useOutsideClose } from "@/lib/use-outside-close";
 
 /** ข้อความ + ไฮไลต์คำค้น */
 export function Marked({ text, q }: { text: string; q: string | null }) {
@@ -60,6 +61,9 @@ export function ChatSearch({
   const q = cleanQuery(text);
   useBackLayer(true, onClose);
   useEscape(true, onClose);
+  const box = useRef<HTMLDivElement | null>(null);
+  const shown = list && !!res && (res.hits.length > 0 || !!res.next);
+  useOutsideClose(shown, () => setList(false), [box], { keys: false });
   useEffect(() => {
     input.current?.focus();
     return () => onQuery(null);
@@ -120,7 +124,7 @@ export function ChatSearch({
   const count = res ? u.roomSearch.count.replace("{i}", String(Math.max(0, at + 1))).replace("{n}", `${hits.length}${res.next ? "+" : ""}`) : "";
 
   return (
-    <div className="chat-search" role="search" data-testid="chat-search">
+    <div ref={box} className="chat-search" role="search" data-testid="chat-search">
       <form
         className="search-row"
         onSubmit={(e) => {
@@ -141,6 +145,7 @@ export function ChatSearch({
           aria-label={u.roomSearch.label}
           onChange={(e) => setText(e.target.value)}
           onFocus={() => setList(true)}
+          onClick={() => setList(true)}
         />
         <IconButton name="x" label={u.roomSearch.close} onClick={onClose} />
       </form>

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, IconButton, type IconName } from "@/components/Icon";
 import { SEND_ICON } from "@/lib/icon-style";
+import { useOutsideClose } from "@/lib/use-outside-close";
 
 /** แถวในแผ่น + (#84-plus-menu) · ห้องไหนมีแถวไหนให้ผู้เรียกเลือกเอง (ห้อง AI = เอกสาร/รูป/กล้อง/ไฟล์เสียง) */
 export type PlusKey = "file" | "library" | "camera" | "audio" | "location" | "sticker" | "screenshot" | "contact";
@@ -173,19 +174,8 @@ export function ComposerBar({
   useEffect(() => {
     if (!open) return;
     menu.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (menu.current?.contains(t) || (t instanceof Element && form.current?.contains(t) && t.closest("[data-testid=plus-btn]"))) return;
-      setOpen(false);
-    };
-    const onEsc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onEsc);
-    return () => {
-      document.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onEsc);
-    };
   }, [open]);
+  useOutsideClose(open, () => setOpen(false), [menu, "[data-testid=plus-btn]"]);
   function keys(e: React.KeyboardEvent<HTMLDivElement>) {
     const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
     const i = items.indexOf(document.activeElement as HTMLButtonElement);

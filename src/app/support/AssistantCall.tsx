@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
 import { emotionEye, emotionGesture, eyeFor, type Emotion, type Gesture } from "@/components/RobotAvatar";
+import { ExtLink } from "@/components/ExtLink";
 import { RobotFace } from "@/components/RobotFace";
 import { Icon } from "@/components/Icon";
 import { HEARD_MS, useVoiceChat } from "./useVoiceChat";
@@ -30,7 +31,7 @@ function LinkedText({ text }: { text: string }) {
         i % 2 === 0 ? (
           p
         ) : /^https?:/i.test(p) ? (
-          <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p}</a>
+          <ExtLink key={i} raw={p} />
         ) : (
           <a key={i} href={`/chat${p}`}>{p}</a>
         ),

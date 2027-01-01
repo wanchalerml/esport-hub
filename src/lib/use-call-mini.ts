@@ -87,8 +87,8 @@ export function useMiniVideo(bar: RefObject<HTMLDivElement | null>, on: boolean,
 }
 
 const REACT_KEY = /^__react/;
-/** หน้าในแชท (เปลี่ยนหน้าแล้วสายไม่หลุด) · /chat/out = ออกเว็บนอก · /chat/api = ไฟล์ */
-export const inChat = (to: URL, origin: string): boolean => to.origin === origin && (to.pathname === BASE_PATH || to.pathname.startsWith(`${BASE_PATH}/`)) && !/^\/chat\/(out|api)(\/|$)/.test(to.pathname);
+/** หน้าในแชท (เปลี่ยนหน้าแล้วสายไม่หลุด) · /chat/api = ไฟล์ */
+export const inChat = (to: URL, origin: string): boolean => to.origin === origin && (to.pathname === BASE_PATH || to.pathname.startsWith(`${BASE_PATH}/`)) && !/^\/chat\/api(\/|$)/.test(to.pathname);
 
 /**
  * #call-stay: ระหว่างโทร ลิงก์ในแชทกดได้ตามปกติ (สายตามไป) · ลิงก์ออกนอกแชท = หน้าใหม่ทั้งหน้า สายหลุด → ถามก่อน ห้ามวางให้เงียบ ๆ
