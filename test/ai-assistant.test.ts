@@ -1,4 +1,5 @@
 /** #esport-ai-assistant: ตั้งชื่อ (กรองคำหยาบ/แอบอ้าง) · ความจำ (ยินยอมก่อน · ผู้เยาว์ปิด · ไม่จำข้อมูลอ่อนไหว · ลืม/ลบ · เจ้าของเท่านั้น · export) */
+import { spokenNames } from "../src/lib/assistant-name";
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { makeCtx } from "../src/server/ctx";
@@ -22,12 +23,27 @@ async function adult() {
 }
 
 describe("ชื่อผู้ช่วย", () => {
-  it("ค่าเริ่ม KOOL · ตั้งชื่อได้ · ใช้ใน prompt (AI แทนตัวเองด้วยชื่อนั้น)", async () => {
+  it("ค่าเริ่ม น้อง AaiixZ · ตั้งชื่อได้ · ใช้ใน prompt (AI แทนตัวเองด้วยชื่อนั้น)", async () => {
     const id = await adult();
-    expect((await A.myAssistant(c(id))).name).toBe("KOOL");
+    expect(await A.myAssistant(c(id))).toMatchObject({ name: "น้อง AaiixZ", custom: false, defaultName: "น้อง AaiixZ" });
+    expect((await A.myAssistant(c(id), "en")).name).toBe("AaiixZ");
+    expect((await ask(id, "สวัสดี")).content).toContain("น้อง AaiixZ");
     await A.setAssistantName(c(id), "น้องบอท");
     expect((await A.myAssistant(c(id))).name).toBe("น้องบอท");
     expect((await ask(id, "สวัสดี")).content).toContain("น้องบอท");
+  });
+  it("#ai-name: ตั้งชื่อเองแล้วไม่เปลี่ยน (แม้ชื่อ KOOL) · พิมพ์ชื่อเริ่มต้น = กลับเป็นค่าเริ่ม · ชื่อแอบอ้างที่มี AaiixZ ยังห้าม", async () => {
+    const id = await adult();
+    await A.setAssistantName(c(id), "KOOL");
+    expect(await A.myAssistant(c(id))).toMatchObject({ name: "KOOL", custom: true });
+    await A.setAssistantName(c(id), "น้อง aaiixz");
+    expect(await A.myAssistant(c(id))).toMatchObject({ name: "น้อง AaiixZ", custom: false });
+    await expect(A.setAssistantName(c(id), "ทีม AaiixZ")).rejects.toThrow("name_not_allowed");
+  });
+  it("#ai-name: persona ของแอดมินเปลี่ยนแค่ชื่อ (KOOLAB ไม่แตะ) · เสียงไทยอ่าน อิ๊กซี่ เฉพาะข้อความไทย", () => {
+    const p = { name: "KOOL", role: "ผู้ช่วย AI", tone: "สุภาพ", rules: ["เรียกตัวเองว่า KOOL เสมอ"], facts: ["หุ่นอ้างอิง KOOLAB"] };
+    expect(S.personaAs(p, "น้อง AaiixZ")).toEqual({ ...p, name: "น้อง AaiixZ", rules: ["เรียกตัวเองว่า น้อง AaiixZ เสมอ"] });
+    expect([spokenNames("ผมน้อง AaiixZ ครับ"), spokenNames("I am AaiixZ")]).toEqual(["ผมน้องอิ๊กซี่ ครับ", "I am AaiixZ"]);
   });
   it("ห้ามยาวเกิน 20 · ห้ามแอบอ้างแอดมิน/ทีมงาน", async () => {
     const id = await adult();

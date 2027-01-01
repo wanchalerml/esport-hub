@@ -16,6 +16,37 @@ export function enterToSend(e: React.KeyboardEvent<HTMLTextAreaElement>) {
   e.currentTarget.form?.requestSubmit();
 }
 
+/** สูงสุดของช่องพิมพ์ (= max-height ของ .composer textarea) */
+const INPUT_MAX = 160;
+/** #contact-color: ช่องพิมพ์สูงตามข้อความ · แถบเลื่อนขึ้นเฉพาะเมื่อข้อความสูงเกิน 160px (รวมเส้นขอบ ไม่งั้น Chrome Windows ขึ้นแถบทั้งที่ว่าง) · ความกว้างเปลี่ยน = วัดใหม่ */
+function useAutoGrow(form: React.RefObject<HTMLFormElement | null>, text: string) {
+  useEffect(() => {
+    const el = form.current?.querySelector("textarea");
+    if (!el) return;
+    let width = -1;
+    const fit = () => {
+      width = el.offsetWidth;
+      el.style.height = "auto";
+      const need = el.scrollHeight + el.offsetHeight - el.clientHeight;
+      el.style.height = `${Math.min(need, INPUT_MAX)}px`;
+      el.style.overflowY = need > INPUT_MAX ? "auto" : "hidden";
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    // ปรับความสูงในเฟรมถัดไป: ปรับกลางรอบของ ResizeObserver = เบราว์เซอร์โยน "ResizeObserver loop" ทุกครั้งที่ตัวหนังสือใหญ่
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => el.offsetWidth !== width && fit());
+    });
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [form, text]);
+}
+
 /** #84-plus-menu: เครื่องไม่มีกล้อง (คอมส่วนใหญ่) / ไม่มี geolocation = ซ่อนแถวนั้น */
 export function useComposerCan(): { camera: boolean; location: boolean } {
   const [can, setCan] = useState<{ camera: boolean; location: boolean }>({ camera: true, location: true });
@@ -129,6 +160,7 @@ export function ComposerBar({
   const form = useRef<HTMLFormElement | null>(null);
   const visible = rows.filter((r) => !r.hidden);
   const fit = useComposerFit(form, quick.length, placeholder, placeholderShort);
+  useAutoGrow(form, text);
 
   function toggle(next: boolean) {
     setOpen(next);

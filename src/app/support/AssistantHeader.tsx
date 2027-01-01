@@ -17,8 +17,7 @@ export function AssistantTitle({ u, name: initial }: { u: UI; name: string }) {
     return (
       <button type="button" className="asst-title" onClick={() => (setErr(null), setEdit(name))} title={u.sup.rename} aria-label={`${name} · ${u.sup.rename}`} data-testid="asst-title">
         <span className="asst-name">{name}</span>
-        <span className="asst-sub">· {u.sup.title}</span>
-        <Icon name="square-pen" size={14} />
+        <span className="asst-sub">AI <Icon name="square-pen" size={14} /></span>
       </button>
     );
   }

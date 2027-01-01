@@ -4,6 +4,7 @@
  * - พื้น #F4F6FA · หัว/แถบนำทาง ขาว (มืด = การ์ดเข้ม) · ปุ่มหลัก = น้ำเงิน #1E4DD4 ตัวขาว · ไอคอนครบทุกขนาดและคม */
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { darkTheme } from "./theme";
 
 const STATE = ".e2e/state";
 const data = () => JSON.parse(readFileSync(`${STATE}/data.json`, "utf8")) as { dm: string };
@@ -81,9 +82,10 @@ for (const scheme of ["light", "dark"] as const) {
       test.skip(browserName !== "chromium", "ภาพ/สีเหมือนกันทุกเบราว์เซอร์ · ถ่ายครั้งเดียว");
       for (const p of pages(data().dm)) {
         const ctx = await browser.newContext({
-          ignoreHTTPSErrors: true, serviceWorkers: "block", viewport, colorScheme: scheme,
+          ignoreHTTPSErrors: true, serviceWorkers: "block", viewport, colorScheme: scheme === "light" ? "dark" : "light", // #chat-light: โหมดของเครื่องต้องไม่มีผล
           ...(p.auth ? { storageState: `${STATE}/nok.json` } : {}),
         });
+        if (scheme === "dark") await darkTheme(ctx);
         await ctx.addCookies([{ name: "lang", value: "th", url: "https://localhost:8790" }]);
         const page = await ctx.newPage();
         await page.goto(p.path);
@@ -144,5 +146,5 @@ test("ไอคอน/โลโก้ใหม่: ทุกขนาด 16–51
   expect(m.icons.map((i: { src: string }) => i.src.replace(/\?v=[0-9a-f]{8}$/, "?v"))).toEqual(["/chat/icons/icon-192.png?v", "/chat/icons/icon-512.png?v", "/chat/icons/icon-512-maskable.png?v"]);
   await page.goto("/login");
   expect(await page.locator('meta[property="og:image"]').getAttribute("content")).toMatch(/\/icons\/og\.png\?v=[0-9a-f]{8}$/);
-  expect(await page.locator('meta[name="theme-color"]').evaluateAll((m) => m.map((x) => x.getAttribute("content")))).toEqual(["#FFFFFF", "#111A2E"]);
+  expect(await page.locator('meta[name="theme-color"]').evaluateAll((m) => m.map((x) => x.getAttribute("content")))).toEqual(["#FFFFFF"]);
 });

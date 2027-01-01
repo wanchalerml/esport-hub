@@ -45,6 +45,7 @@ for (const s of [
       expect(r.x + r.width).toBeLessThanOrEqual(s.w + 0.5);
       expect(r.y + r.height).toBeLessThanOrEqual(s.h + 0.5);
       await expect(page.getByTestId(id).locator(".plus-ico")).toBeVisible();
+      expect(await page.getByTestId(id).locator(".plus-ico").evaluate((e) => getComputedStyle(e).backgroundColor), `${id} มีวงสี`).not.toBe("rgba(0, 0, 0, 0)");
     }
     const mb = (await menu(page).boundingBox())!;
     const bb = (await btn.boundingBox())!;

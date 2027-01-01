@@ -12,6 +12,7 @@ import { callBusy } from "@/lib/call-line";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { csrfToken } from "@/lib/api";
 import { attachOutput, outputState, subscribeOutput } from "@/lib/audio-output";
+import { spokenNames } from "@/lib/assistant-name";
 import { BargeDetector, EchoCalibrator, firstSentences, isReadMore, pickFiller, pttVerdict, speakable, speechChunks } from "@/lib/say";
 import type { AskVoice } from "./media";
 import { trimLead } from "./trim";
@@ -293,7 +294,7 @@ export function useVoiceChat(opts: { lang: string; speakMode?: "short" | "full";
     setEngine("browser");
     await new Promise<void>((resolve) => {
       cancelSpeak.current = () => (synth.cancel(), resolve());
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(spokenNames(text));
       u.lang = code;
       try {
         if (voice) u.voice = voice;
@@ -336,7 +337,7 @@ export function useVoiceChat(opts: { lang: string; speakMode?: "short" | "full";
     aiSpeaking.current = true;
     await new Promise<void>((resolve) => {
       cancelSpeak.current = () => (synth.cancel(), resolve());
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(spokenNames(text));
       u.lang = code;
       try {
         if (voice) u.voice = voice;

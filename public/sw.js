@@ -7,7 +7,7 @@ const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 // v2 (#esport-logo-rrevx): ไอคอนชื่อเดิมแต่เปลี่ยนเป็นโลโก้ใหม่ → เปลี่ยนชื่อ cache ให้ activate ลบของเก่า
 const STATIC = "static-v2";
 const STATIC_MAX = 400;
-const PAGES = "arena-pages"; // เนื้อหาของผู้ใช้ที่ล็อกอินอยู่ (มี tag ผู้ใช้ใน meta)
+const PAGES = "arena-pages-v2"; // v2 (#chat-light): ทิ้งหน้าเก่าที่ผูก CSS มืดตามเครื่อง · เนื้อหาของผู้ใช้ที่ล็อกอินอยู่ (มี tag ผู้ใช้ใน meta)
 const PAGES_MAX = 40;
 const META = "arena-meta";
 // #android-share-fallback: ภาพที่แชร์เข้าแอป (เมนูแชร์ของ Android) รอหน้า /share หยิบไปส่ง · เก็บแค่ชุดล่าสุด ไม่ส่งออกไปไหนเอง
@@ -21,7 +21,7 @@ const ICON_V = "f503d634";
 const TAB_PATHS = ["/home", "/friends", "/timeline", "/settings"].map((p) => B + p);
 const OFFLINE_HTML =
   '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<title>Offline</title><body style="font-family:system-ui;padding:24px;background:#0A1020;color:#EEF2F8">' +
+  '<title>Offline</title><body style="font-family:system-ui;padding:24px;background:#F4F6FA;color:#0A1020">' +
   "<h1>ออฟไลน์ / Offline</h1><p>ไม่มีอินเทอร์เน็ต ลองใหม่อีกครั้ง<br>No connection. Please try again.</p></body>";
 
 function isPage(path) {

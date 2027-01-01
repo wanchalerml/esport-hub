@@ -3,6 +3,8 @@ import { iconUrl } from "@/lib/icon-version";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChatPicker, type PickChat } from "@/components/ChatPicker";
+import { Icon } from "@/components/Icon";
+import { IconTile } from "@/components/IconTile";
 import type { UI } from "@/i18n/ui";
 import { api, csrfToken } from "@/lib/api";
 import { findCallRoom } from "@/lib/call-presence";
@@ -61,7 +63,8 @@ export function ShareClient({ u, share, chats, inbox = null, lost = false }: { u
   const hasShots = !!shots?.length;
   if (!share.url && !inbox) {
     return (
-      <div className="card stack" data-testid="share-blocked">
+      <div className="card stack empty" data-testid="share-blocked">
+        <IconTile name="link" tone="orange" size={64} />
         <p className="err" role="alert">{lost ? u.shareImgLost : share.blocked ? u.shareBlocked : u.shareNoLink}</p>
       </div>
     );
@@ -106,7 +109,8 @@ export function ShareClient({ u, share, chats, inbox = null, lost = false }: { u
 
   if (sentBack) {
     return (
-      <div className="card stack" data-testid="share-sent-back">
+      <div className="card stack empty" data-testid="share-sent-back">
+        <IconTile name="check" tone="green" size={64} />
         <p role="status">{u.shareSentBack}</p>
       </div>
     );
@@ -135,19 +139,23 @@ export function ShareClient({ u, share, chats, inbox = null, lost = false }: { u
           </div>
         </div>
       )}
+      <section className="card stack">
       <label>
         {u.shareMessage}
         <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1500} rows={2} />
       </label>
+      </section>
       <div className="section-title">{u.shareTo}</div>
       {chats.length === 0 ? (
         <p className="help">{u.shareNoChats}</p>
       ) : (
+        <section className="card stack share-to">
         <ChatPicker chats={chats} value={room ? [room] : []} onChange={(v) => setRoom(v[0] ?? null)} label={u.shareTo} searchLabel={u.shareSearch} />
+        </section>
       )}
       {err && <p className="err" role="alert">{err}</p>}
-      <button type="button" className="btn btn-primary" disabled={busy || chats.length === 0 || (!!inbox && !hasShots && !share.url)} onClick={send} data-testid="share-send">
-        {busy ? u.shareSending : u.shareSend}
+      <button type="button" className="btn btn-primary btn-hero" disabled={busy || chats.length === 0 || (!!inbox && !hasShots && !share.url)} onClick={send} data-testid="share-send">
+        <Icon name="send" size={20} /> {busy ? u.shareSending : u.shareSend}
       </button>
     </div>
   );

@@ -731,7 +731,7 @@ on("GET", "/api/rooms/:room/messages/:id/contact", async (st, _req, p) => json(a
 on("POST", "/api/rooms/:room/messages/:id/contact/add", async (st, _req, p) => json(await Contacts.addFromContact(st.ctx, p.room, p.id)));
 
 // ───────── สติกเกอร์ / รายงาน / คิวรีวิว ─────────
-on("GET", "/api/stickers", async (st) => json(await listStickerPacks(st.ctx)));
+on("GET", "/api/stickers", async (st, req) => json(await listStickerPacks(st.ctx, new URL(req.url).searchParams.get("lang") ?? langCookieValue(req))));
 // #chat-composer-plus: นับปุ่มที่ใช้บ่อย (ต่อบัญชี) · แผนที่เล็กของการ์ดตำแหน่ง (tile OSM ผ่านเรา · ล็อกอินเท่านั้น ไม่เป็น proxy เปิด)
 on("POST", "/api/composer/usage", async (st, req) => {
   const b = await body<{ action: string }>(req);

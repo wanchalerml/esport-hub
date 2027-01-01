@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { UI } from "@/i18n/ui";
 import type { StickerPack } from "@/server/services/stickers";
-import { reduced, type Sticker } from "./Stickers";
+import { festivalStickers } from "@/stickers/festivals";
+import { matchSticker } from "@/stickers/keywords";
+import { is3d, reduced, type Sticker } from "./Stickers";
 
 const RECENT_KEY = "stk-recent";
 const RECENT_MAX = 16;
@@ -25,7 +27,7 @@ function pushRecent(id: string) {
   }
 }
 
-/** ตัวเลือกสติกเกอร์: แท็บแพ็ก + ใช้ล่าสุด + ค้นหา 5 ภาษา · ภาพนิ่ง เล่นตัวอย่างตอน hover / กดค้าง */
+/** ตัวเลือกสติกเกอร์: แท็บแพ็ก + ใช้ล่าสุด + ค้นหา 6 ภาษา · #sticker-festival: ตัวเทศกาลขึ้นบนสุดในช่วงเทศกาล · ภาพนิ่ง เล่นตัวอย่างตอน hover / กดค้าง */
 export function StickerPicker({ u, packs, onPick }: { u: UI; packs: StickerPack[]; onPick: (s: Sticker) => void }) {
   const all = useMemo(() => new Map(packs.flatMap((p) => p.stickers.map((s) => [s.id, s] as const))), [packs]);
   const [recent, setRecent] = useState<string[]>([]);
@@ -40,11 +42,14 @@ export function StickerPicker({ u, packs, onPick }: { u: UI; packs: StickerPack[
   }, [all]);
 
   const term = q.trim().toLowerCase();
-  const list: Sticker[] = term
-    ? [...all.values()].filter((s) => s.keywords.includes(term))
+  const [fest] = useState(() => festivalStickers(Date.now()));
+  const shown: Sticker[] = term
+    ? [...all.values()].filter((s) => matchSticker(s, term))
     : tab === "recent"
       ? recent.map((id) => all.get(id)!).filter(Boolean)
       : (packs.find((p) => p.id === tab)?.stickers ?? []);
+  const top = term ? [] : fest.map((id) => all.get(id)!).filter(Boolean);
+  const list = top.length ? [...top, ...shown.filter((s) => !fest.includes(s.id))] : shown;
   const anim = !reduced();
 
   return (
@@ -59,13 +64,13 @@ export function StickerPicker({ u, packs, onPick }: { u: UI; packs: StickerPack[
           )}
           {packs.map((p) => (
             <button key={p.id} type="button" role="tab" aria-selected={tab === p.id} onClick={() => setTab(p.id)}>
-              <img src={p.stickers[0]?.still ?? p.stickers[0]?.url} alt="" width={24} height={24} />
+              <img src={p.icon} alt="" width={24} height={24} />
               <span>{p.name}</span>
             </button>
           ))}
         </div>
       )}
-      <div className="stk-grid" role="tabpanel">
+      <div className={list.some(is3d) ? "stk-grid stk-grid-3d" : "stk-grid"} role="tabpanel">
         {list.length === 0 && <p className="help">{u.noMatches}</p>}
         {list.map((s) => (
           <button

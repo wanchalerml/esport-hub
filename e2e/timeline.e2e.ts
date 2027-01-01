@@ -4,6 +4,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { darkTheme } from "./theme";
 
 const STATE = ".e2e/state";
 const SHOTS = "docs/review/timeline";
@@ -134,10 +135,12 @@ test("ภาพหน้าจอ", async ({ browser }, info) => {
   const a = await open(browser, "tl", "chromium");
   await write(a, `ตี้ใคร ตี้มัน แต่ขอขิงข้าว 😆 ${Date.now() % 1000}`);
   for (const scheme of ["light", "dark"] as const) {
-    const b = await open(browser, "tm", "chromium", "/chat/timeline", { deviceScaleFactor: 2, colorScheme: scheme });
+    const b = await open(browser, "tm", "chromium", "/chat/timeline", { deviceScaleFactor: 2 });
+    if (scheme === "dark") await darkTheme(b).then(() => b.reload());
     await expect(b.getByTestId("post").first()).toBeVisible();
     await b.screenshot({ path: `${SHOTS}/feed-${scheme}.png` });
-    const c = await open(browser, "tl", "chromium", "/chat/timeline/new", { deviceScaleFactor: 2, colorScheme: scheme });
+    const c = await open(browser, "tl", "chromium", "/chat/timeline/new", { deviceScaleFactor: 2 });
+    if (scheme === "dark") await darkTheme(c).then(() => c.reload());
     await c.getByTestId("who-some").check();
     await c.getByTestId("post-body").fill("เสาร์นี้ใครว่างบ้าง");
     await c.locator(".tl-person input").first().check();

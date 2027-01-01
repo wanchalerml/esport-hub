@@ -519,7 +519,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       const s = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/chat/api/rt/${encodeURIComponent(info.room)}?${q}`);
       ws.current = s;
       s.onopen = () => {
-        setStatus("");
+        // ต่อติด = ลบเฉพาะข้อความสถานะการเชื่อมต่อ · เหตุผลที่เพิ่งบอกผู้ใช้ (เช่น "กำลังโทรอยู่ …") ต้องยังอยู่
+        setStatus((x) => (x === "…" || x === "reconnecting…" ? "" : x));
         delay = 1000;
         callDelay = 300;
         // คำสั่งวางที่ค้างตอนหลุด → ส่งก่อนอย่างอื่น แล้วนับเวลาปิดตอนอยู่พื้นหลังใหม่
@@ -914,12 +915,6 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     setText((t) => `${t}${t && !/\s$/.test(t) ? " " : ""}@${name} `);
     requestAnimationFrame(() => input.current?.focus());
   };
-  useEffect(() => {
-    const el = input.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [text]);
 
   /** คอม (เมาส์/คีย์บอร์ด): Enter ส่ง · Shift+Enter ขึ้นบรรทัด · จอสัมผัส: Enter ขึ้นบรรทัด กดปุ่มส่ง · ไม่ส่งระหว่างพิมพ์ IME */
   /** ส่งแบบ optimistic (#esport-realtime): ขึ้นทันที → ยืนยันเมื่อ server ตอบ · ไม่ได้คำตอบ 10 วิ/ถูกปฏิเสธ = ส่งไม่สำเร็จ แตะเพื่อส่งใหม่ */

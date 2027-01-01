@@ -168,3 +168,12 @@
 `u.timeline.entry` · `u.timeline.emptyHint` (#timeline-open) — ขอเจ้าของภาษาตรวจ
 
 `u.timeline.party.*` — ขอเจ้าของภาษาตรวจ โดยเฉพาะ `meetNote` (คำเตือนนัดเจอตัวจริง) และ `cant` (ต้องเป็นคำกลาง ๆ ไม่บอกเหตุผล)
+
+## #calls-instant (issue #253) — คำถามยี่ห้อโทรศัพท์และคำว่า "ลิงก์ด้านล่าง" (zh-Hans / ko / lo / vi = machine draft)
+`ASK` และ `BUTTON` ใน `src/server/ai/call-help.ts` — ขอเจ้าของภาษาตรวจ
+
+## #stickers-3d (issue #254) — คำบนสติกเกอร์ ชื่อชุด และคำค้น (zh-Hans / ko / lo / vi = machine draft)
+`src/stickers/stickers-3d.json` (คำ 76 ตัว + ชื่อ 9 ชุด รวมอิ๊กซี่ #mascot-guide) · `src/stickers/keywords-3d.ts` (คำค้น) — ขอเจ้าของภาษาตรวจ โดยเฉพาะลาว: `space-mind` `festival-lunar` `festival-xmas` `work-wait` · แก้คำแล้วทำตาม `design/stickers-3d/README.md`
+
+## #ai-name (issue #262) — "คุยกับน้อง AaiixZ" (zh-Hans / ko / lo / vi = machine draft)
+`u.sup.title` · `u.sup.entry` · `u.sup.pinned` · `u.settingsAssistant` · `u.asst.settings` · หัวข้อ assistant ใน `src/guide/text/*` · ชื่อเริ่มต้นใน `src/lib/assistant-name.ts` (th "น้อง AaiixZ" · lo "ນ້ອງ AaiixZ" · อื่น "AaiixZ") — ขอเจ้าของภาษาตรวจ

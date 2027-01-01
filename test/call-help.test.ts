@@ -13,7 +13,8 @@ import source from "../src/server/ai/call-help/source.json";
 import vivo from "../src/server/ai/call-help/vivo.json?raw";
 import xiaomi from "../src/server/ai/call-help/xiaomi.json?raw";
 import { buildRequest, DEFAULT_PERSONA, estimateTokens } from "../src/server/ai/brain";
-import { BRANDS, callHelp, helpSections, isCallRingQuestion, phoneOf, settleSteps } from "../src/server/ai/call-help";
+import { firstSentences, speakable } from "../src/lib/say";
+import { askBrandText, BRANDS, brandChoices, callHelp, helpSections, instantHelp, isCallRingQuestion, phoneOf, settleSteps } from "../src/server/ai/call-help";
 import { makeCtx } from "../src/server/ctx";
 import type { Env } from "../src/server/env";
 import * as S from "../src/server/services/support";
@@ -184,5 +185,83 @@ describe("askSupport", () => {
     const b = await ask(id, "ทำแล้วยังไม่ดัง");
     expect(b.handoff).toBe("nomatch");
     expect(b.message!.content).toContain("แอดมิน");
+  });
+});
+
+describe("#calls-instant (issue #253): ตอบจากคู่มือโดยไม่เรียก AI", () => {
+  const LANGS = ["th", "lo", "en", "vi", "zh-Hans", "ko"];
+  type H = Parameters<typeof callHelp>[1];
+  const quick = (q: string, lang = "th", h: H = []) => instantHelp(callHelp(q, h, lang), q, h, lang);
+  it.each([
+    ["vivo สายเข้าไม่ดัง", "th", "vivo"], ["ใช้ซัมซุงอยู่ เพื่อนโทรมาแล้วเครื่องไม่ดังเลย", "th", "samsung"], ["redmi ปิดจอแล้วไม่มีสายเข้า", "th", "xiaomi"], ["มือถือออปโป้ ตั้งแบตตรงไหนให้สายเข้าดัง", "th", "oppo"],
+    ["ใช้ infinix สายไม่เข้า", "th", "android"], ["ซำซุง สายเข่าไม่ด่าง ปิดจ่อแล้วเงียบ", "th", "samsung"], ["ໃຊ້ຊຳຊຸງ ໂທມາບໍ່ດັງ", "lo", "samsung"], ["วีโว่ โทมาบ่ดัง เฮ็ดแนวใด๋", "lo", "vivo"],
+    ["My Huawei doesn't ring when someone calls and the screen is off", "en", null], ["Huawei calls don't ring", "en", "huawei"], ["小米来电不响", "zh-Hans", "xiaomi"], ["삼성 전화가 와도 안 울려요", "ko", "samsung"], ["Samsung cuộc gọi đến không đổ chuông", "vi", "samsung"],
+  ])("รู้ยี่ห้อ: %s", (q, lang, brand) => {
+    const r = quick(q, lang);
+    expect(r?.kind === "steps" ? r.brand : null).toBe(brand);
+    if (r?.kind === "steps") expect(r.text).toContain(`/help/calls/${brand}?lang=`);
+  });
+  it.each([["โทรมาไม่ดัง", "th"], ["ປິດຈໍແລ້ວບໍ່ມີສາຍເຂົ້າ", "lo"], ["incoming calls don't show on my lock screen", "en"], ["来电不响", "zh-Hans"], ["전화가 와도 안 울려요", "ko"], ["cuộc gọi đến không đổ chuông", "vi"]])("ไม่รู้ยี่ห้อ = ถามเอง 1 ครั้ง: %s", (q, lang) => {
+    expect(quick(q, lang)).toEqual({ kind: "ask", text: askBrandText(lang) });
+    const h: H = [{ role: "user", content: q }, { role: "assistant", content: askBrandText(lang) }];
+    expect(quick(q, lang, h)).toBeNull(); // ถามไปแล้ว ไม่ถามซ้ำ
+    // ทุกปุ่มใช้ได้จริง: ยี่ห้อ Android = ได้วิธีของยี่ห้อนั้น · iPhone = ไป AI (ไม่มีคู่มือที่ตรวจแล้ว)
+    const got = brandChoices(askBrandText(lang))!.map((b) => { const r = quick(b, lang, h); return r?.kind === "steps" ? r.brand : null; });
+    expect(got).toEqual([...BRANDS, null]);
+  });
+  it.each([
+    "vivo สายเข้าไม่ดัง แล้วก็เปลี่ยนชื่อยังไง", "oppo สายไม่เข้า ลบบัญชีตรงไหน", "vivo ทำตามแล้วสายยังไม่ดัง", "ซัมซุง ลองตั้งแบตแล้ว สายเข้าไม่ดัง", "สายเข้าไลน์ไม่ดัง oppo", "ซัมซุงสายเข้าไม่ดังแต่ไอโฟนดัง", "ใช้ซัมซุงกับออปโป้ สายเข้าไม่ดัง",
+    "ไอโฟนสายเข้าไม่ดัง", "ต่อหูฟังแล้วสายเข้าไม่ดัง vivo", "ข้อความไม่เด้ง สายเข้าไม่ดัง", "ซัมซุงตั้งแบตตรงไหน", "ไม่แน่ใจว่ายี่ห้ออะไร สายเข้าไม่ดัง", "vivo สายเข้าไม่ดังทำไง? ส่งรูปได้ไหม?", "samsung calls don't ring and I can't log in",
+    `vivo สายเข้าไม่ดัง ${"รบกวนช่วยหน่อย ".repeat(8)}`,
+  ])("หลายเรื่อง/ทำแล้ว/ไม่แน่ใจ = ทางเดิม: %s", (q) => expect(quick(q)).toBeNull());
+  it("คำถามเดิมทั้งชุดไม่เข้าทางลัดผิด", () => {
+    for (const c of [...CASES, ...PAIRS, ...LAO_VOICE, ...CALLS.filter((x) => OFF_TOPIC.includes(x.id))]) expect(quick(c.q, c.lang), c.id).toBeNull();
+  });
+  it("ต่อเนื่อง: เพิ่งได้วิธีแล้วถามต่อ = AI · คำถามก่อนหน้ามีหลายเรื่อง แล้วตอบยี่ห้อ = AI", () => {
+    const had: H = [{ role: "user", content: "vivo สายเข้าไม่ดัง" }, { role: "assistant", content: "…/help/calls/vivo?lang=th" }];
+    expect(quick("ข้อ 2 หาไม่เจอ", "th", had)).toBeNull();
+    expect(quick("สายเข้าไม่ดัง vivo", "th", had)).toBeNull();
+    expect(quick("vivo", "th", [{ role: "user", content: "สายเข้าไม่ดัง แล้วก็เปลี่ยนรหัสยังไง" }, { role: "assistant", content: "ใช้ยี่ห้ออะไรครับ" }])).toBeNull();
+    expect(quick("vivo", "th", [{ role: "user", content: "สวัสดี" }, { role: "assistant", content: "สวัสดีครับ" }])).toBeNull();
+  });
+  it("ข้อความในแชทไม่พูดถึงปุ่มด้านล่าง (OPPO · Android อื่น) ครบ 6 ภาษา · ต้นทางไม่ถูกแก้", () => {
+    const button = /ปุ่มด้านล่าง|ປຸ່ມດ້ານລຸ່ມ|button below|nút bên dưới|下面的按钮|아래 버튼/;
+    const link = /ลิงก์ด้านล่าง|ລິ້ງດ້ານລຸ່ມ|link below|liên kết bên dưới|下面的链接|아래 링크[를가]/;
+    for (const lang of LANGS)
+      for (const b of BRANDS) {
+        const h = callHelp(b === "android" ? "infinix สายเข้าไม่ดัง" : `${b} สายเข้าไม่ดัง`, [], lang);
+        const text = h?.kind === "steps" ? h.verified : "";
+        expect(text.length, `${lang} ${b}`).toBeGreaterThan(100);
+        expect(text).not.toMatch(button);
+        if (b === "oppo" || b === "android") {
+          expect(text, `${lang} ${b}`).toMatch(link);
+          expect(helpSections(b, lang)[0].body).toMatch(button);
+        }
+        expect(firstSentences(speakable(text)).length, `เสียง ${lang} ${b}`).toBeGreaterThan(10);
+      }
+  });
+  it("askSupport: ไม่เรียก AI ไม่ใช้โควตา · ได้แม้ปิด AI · มีปุ่มยี่ห้อ · นับครั้งในตัวนับเดิม", async () => {
+    for (const on of ["1", "0"]) {
+      await env.DB.prepare("DELETE FROM ai_admin_usage_model_daily").run();
+      const before = await env.DB.prepare("SELECT coalesce(sum(requests), 0) AS n FROM ai_admin_usage_monthly").first<{ n: number }>();
+      const id = await mkUser();
+      const ctx = makeCtx({ ...env, AI_MOCK: "1", DEV_EMAIL_ECHO: "1", AI_ADMIN_ENABLED: on } as Env, id);
+      await S.ackNotice(ctx);
+      const ask = async (text: string, lang: string, voice = false) => {
+        const evs: S.AskEvent[] = [];
+        await S.askSupport(ctx, { text, lang, voice }, (e) => evs.push(e));
+        return evs.find((e) => e.t === "done") as Extract<S.AskEvent, { t: "done" }>;
+      };
+      const a = await ask("ໂທມາບໍ່ດັງ", "lo");
+      expect(a.message).toMatchObject({ source: "guide", content: askBrandText("lo") });
+      expect(a.message!.choices).toHaveLength(7);
+      const b = await ask("OPPO · realme", "lo", true);
+      expect(b.message).toMatchObject({ source: "guide", choices: undefined });
+      expect(b.message!.content).toContain("/help/calls/oppo?lang=lo");
+      expect([a.handoff, b.handoff]).toEqual([null, null]);
+      const rows = (await env.DB.prepare("SELECT model, requests, cost_micro FROM ai_admin_usage_model_daily ORDER BY model").all()).results;
+      expect(rows).toEqual([{ model: "call-guide:ask", requests: 1, cost_micro: 0 }, { model: "call-guide:steps", requests: 1, cost_micro: 0 }]);
+      expect(await env.DB.prepare("SELECT coalesce(sum(requests), 0) AS n FROM ai_admin_usage_monthly").first()).toEqual(before);
+    }
   });
 });

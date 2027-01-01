@@ -4,6 +4,7 @@
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { darkTheme } from "./theme";
 
 const SHOTS = "docs/review/timeline-open";
 mkdirSync(SHOTS, { recursive: true });
@@ -84,7 +85,8 @@ test("ภาพหน้าจอ", async ({ browser }, info) => {
       ["feed-dark", "tm-chromium", "/chat/timeline", "[data-testid=post]", 360, "dark"],
       ["feed-1280", "tm-chromium", "/chat/timeline", "[data-testid=post]", 1280, "light"],
     ] as const) {
-      const p = await open(browser, state, "/chat/login", { ...big, viewport: { width: w, height: 800 }, colorScheme: scheme });
+      const p = await open(browser, state, "/chat/login", { ...big, viewport: { width: w, height: 800 } });
+      if (scheme === "dark") await darkTheme(p);
       await lang(p, l);
       await p.goto(path);
       await expect(p.locator(wait).first()).toBeVisible();

@@ -26,7 +26,7 @@ export default async function RoomPage({ params, searchParams }: { params: Promi
   // คำขอ D1 ที่ไม่พึ่งกันยิงพร้อมกัน (#esport-speed) — สิทธิ์ห้องยังตรวจใน roomInfo ก่อนใช้ผลอื่น
   const [info, packs, muted, following, quick, pinned, myBlocks] = await Promise.all([
     roomInfo(ctx, room).catch(() => null),
-    listStickerPacks(ctx),
+    listStickerPacks(ctx, locale),
     isMuted(ctx, room).catch(() => false),
     room.startsWith("channel:") ? isFollowing(ctx, room).catch(() => false) : Promise.resolve(false),
     quickActions(ctx).catch(() => undefined),

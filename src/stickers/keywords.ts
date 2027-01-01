@@ -2,6 +2,9 @@
  * คำค้นสติกเกอร์ 6 ภาษา (#esport-anim-stickers) — ค้นได้ทุกภาษาพร้อมกัน ไม่แสดงบนจอ
  * zh-Hans / ko / lo / vi = MACHINE DRAFT (รอคนตรวจ · docs/i18n-review.md)
  */
+import data from "./stickers-3d.json";
+import { K3D } from "./keywords-3d";
+
 type KW = { th: string; en: string; zh: string; ko: string; lo: string; vi: string };
 const K: Record<string, KW> = {
   "stk-hype-gg": { th: "จีจี เกมดี ชนะ จบเกม", en: "gg good game win", zh: "好局 赢了", ko: "지지 굿게임 승리", lo: "ເກມດີ ຊະນະ", vi: "gg trận hay thắng" },
@@ -30,10 +33,19 @@ const K: Record<string, KW> = {
   "stk-vibes-ok": { th: "โอเค ได้ ตกลง พยักหน้า", en: "ok yes agree nod", zh: "好的 同意", ko: "오케이 좋아", lo: "ໂອເຄ ຕົກລົງ", vi: "ok đồng ý được" },
 };
 
+const WORDS3D = new Map<string, string>(data.flatMap((p) => p.stickers.map((s) => [`stk-3d-${p.slug}-${s.name}`, Object.values(s.words).join(" ")] as const)));
+
+/** ทุกคำที่พิมพ์ต้องเจอในชื่อหรือคำค้น (ภาษาไหนก็ได้ สลับลำดับได้) */
+export function matchSticker(s: { id: string; name: string }, q: string): boolean {
+  const text = `${s.name.toLowerCase()} ${stickerKeywords(s.id)}`;
+  return q.toLowerCase().split(/\s+/).every((w) => text.includes(w));
+}
+
 /** คำค้นทั้งหมดของสติกเกอร์ (ทุกภาษา รวมเป็นข้อความเดียว ตัวพิมพ์เล็ก) */
 export function stickerKeywords(id: string): string {
   const k = K[id];
+  if (!k && K3D[id]) return `${WORDS3D.get(id) ?? ""} ${K3D[id].replaceAll("|", " ")}`.toLowerCase();
   return k ? `${k.th} ${k.en} ${k.zh} ${k.ko} ${k.lo} ${k.vi}`.toLowerCase() : "";
 }
 
-export const KEYWORD_IDS = Object.keys(K);
+export const KEYWORD_IDS = [...Object.keys(K), ...Object.keys(K3D)];

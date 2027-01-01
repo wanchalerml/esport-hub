@@ -6,6 +6,7 @@ import { L } from "@/components/L";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
+import { IconTile } from "@/components/IconTile";
 
 const MAX_OTHERS = 9;
 
@@ -18,8 +19,9 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
   if (friends.length === 0)
     return (
       <section className="card stack empty">
+        <IconTile name="users" tone="violet" size={64} />
         <p className="help" style={{ margin: 0 }}>{u.noFriends}</p>
-        <L href="/friends/add" className="btn btn-primary"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
+        <L href="/friends/add" className="btn btn-primary btn-hero"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
       </section>
     );
   return (
@@ -38,10 +40,13 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
         }
       }}
     >
-      <label>
-        {u.groupName}
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
-      </label>
+      <section className="card group-name">
+        <IconTile name="users" tone="violet" size={48} />
+        <label className="grow">
+          {u.groupName}
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+        </label>
+      </section>
       <p className="help" style={{ margin: 0 }}>
         {u.selectFriends} · {u.selectedCount} {picked.length}
       </p>
@@ -52,12 +57,11 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
       )}
       <section className="chatlist">
         {friends.map((f) => (
-          <label key={f.id} className="chatrow" style={{ cursor: "pointer", fontWeight: 400 }}>
+          <label key={f.id} className="chatrow pick-row">
             <Avatar name={f.name} src={f.avatar_url} />
             <span className="grow">{f.name}</span>
             <input
               type="checkbox"
-              style={{ width: 22, height: 22, minHeight: 0, flex: "none" }}
               checked={picked.includes(f.id)}
               onChange={(e) => setPicked((p) => (e.target.checked ? [...p, f.id] : p.filter((x) => x !== f.id)))}
             />
@@ -65,7 +69,7 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
         ))}
       </section>
       {err && <p className="err">{err}</p>}
-      <button className="btn btn-primary" disabled={busy || picked.length < 2 || tooMany}>
+      <button className="btn btn-primary btn-hero" disabled={busy || picked.length < 2 || tooMany}>
         <Icon name="users" size={20} /> {u.createGroup}
       </button>
     </form>

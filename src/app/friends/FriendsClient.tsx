@@ -175,9 +175,9 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
           <>
             <QrCode value={url} label={u.myQr} />
             <p className="help" style={{ margin: 0 }}>{u.myQrHint}</p>
-            <div className="inline" style={{ justifyContent: "center", flexWrap: "wrap", gap: 8 }}>
+            <div className="btn-pair">
               <button
-                className="btn-sm primary"
+                className="btn btn-primary btn-hero"
                 onClick={async () => {
                   const nav = navigator as Navigator & { share?: (d: { url: string; title?: string }) => Promise<void> };
                   if (nav.share) await nav.share({ url, title: "AaiixZ Chat" }).catch(() => {});
@@ -187,19 +187,19 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
                   }
                 }}
               >
-                {u.shareLink}
+                <Icon name="share" size={20} /> {u.shareLink}
               </button>
               <button
-                className="btn-sm"
+                className="btn"
                 onClick={async () => {
                   await navigator.clipboard?.writeText(url).catch(() => {});
                   setMsg(u.copied);
                 }}
               >
-                {u.copyLink}
+                <Icon name="link" size={20} /> {u.copyLink}
               </button>
             </div>
-            <code className="help" style={{ wordBreak: "break-all" }}>{url}</code>
+            <code className="help link-chip">{url}</code>
           </>
         ) : (
           <p className="help">{u.linkIsOff}</p>

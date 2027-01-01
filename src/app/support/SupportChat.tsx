@@ -37,7 +37,7 @@ function audioDurationMs(f: File): Promise<number | null> {
 }
 
 type Attachment = { id: string; kind: "image" | "frame" | "pdf" | "text"; name: string; pages: number | null; url: string | null };
-type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number; report?: ReportLink };
+type Msg = { id: string; role: "user" | "ai" | "admin" | "system"; content: string; emotion: Emotion | null; source: string | null; attachment?: Attachment | null; rating: number | null; created_at: number; report?: ReportLink; choices?: string[] };
 export type MediaState = { notice: boolean; cameraToAi: boolean; left: { image: number; pdf: number; text: number; frame: number }; callSecondsLeft: number };
 type Data = { status: "ai" | "new" | "open" | "closed"; notice: boolean; ai: boolean; messages: Msg[]; unread: number };
 type Ev = { t: "mode"; mode: string } | { t: "searching" } | { t: "emotion"; emotion: Emotion } | { t: "say"; text: string } | { t: "cutoff"; note: string } | { t: "delta"; text: string } | { t: "done"; message: Msg | null; status: Data["status"]; handoff: string | null } | { t: "error"; code: string };
@@ -352,6 +352,14 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
                     <button type="button" aria-pressed={m.rating === -1} onClick={() => void rate(m.id, -1)}>👎 {u.sup.down}</button>
                     <button type="button" className="talk-human" onClick={() => void human()}>{u.sup.human}</button>
                   </div>
+                  {/* #calls-instant: ระบบถามยี่ห้อ → กดเลือก = ส่งเป็นข้อความ */}
+                  {m.choices && i === data.messages.length - 1 && !stream && data.status === "ai" && (
+                    <div className="support-choices" data-testid="support-choices">
+                      {m.choices.map((c) => (
+                        <button key={c} type="button" className="btn btn-sm" disabled={busy} onClick={() => void askText(c)}>{c}</button>
+                      ))}
+                    </div>
+                  )}
                   {/* #ai-retry-speak (Kelvin 22:55 10 ธ.ค.): AI ไม่เข้าใจ (แท็ก <confused> · เช่นถอดเสียงผิดภาษา) → พูดใหม่ = เปิดคุยด้วยเสียง (ผ่านหน้าแจ้งเดิม) · เฉพาะคำตอบล่าสุด */}
                   {m.emotion === "confused" && i === data.messages.length - 1 && !stream && (
                     <button type="button" className="btn btn-sm ai-retry-speak" data-testid="ai-retry-speak" onClick={() => window.dispatchEvent(new Event(CALL_EVENT))}>

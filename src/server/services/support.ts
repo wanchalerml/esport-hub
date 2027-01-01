@@ -13,9 +13,10 @@ import { notifyUsers } from "../hub";
 import { loadSafetyLists, maskProfanity } from "../safety/filter";
 import { assistantContext, forgetFromChat, rememberNotes, splitMemos } from "./assistant";
 import { appGuide } from "../ai/app-guide";
-import { callHelp, settleSteps } from "../ai/call-help";
+import { brandChoices, callHelp, instantHelp, settleSteps } from "../ai/call-help";
 import { attachmentTag, claimMedia, cleanupMedia, contentBlock, mediaConfig, recordMediaCost, type MediaKind } from "./support-media";
 import { BRAIN_MODEL, voiceModelOf, buildRequest, IMAGE_TOKENS, PDF_PAGE_TOKENS, estimateTokens, costMicroUsd, DEFAULT_PERSONA, emptyUsage, SEARCH_MICRO_USD, splitEmotion, streamBrain, type Emotion, type KbItem, type Persona, type Source, type Turn, type Usage } from "../ai/brain";
+import { defaultAssistantName } from "@/lib/assistant-name";
 import { firstSentences, parseReply, SayStream, speakable } from "@/lib/say";
 import { shellOrigin } from "../auth/sso";
 import { thaiMidnight } from "../calls/mb-stats";
@@ -186,6 +187,11 @@ export async function searchKb(db: D1Database, q: string, n = 5): Promise<(KbRow
 }
 
 // ───────── persona (D1 · ไม่อยู่ใน repo) ─────────
+/** #ai-name: persona ของแอดมินเรียกตัวเองว่า KOOL → เปลี่ยนเฉพาะชื่อเป็นชื่อที่ผู้ใช้เห็น (KOOLAB = ชื่อโครงการ ไม่แตะ) */
+export function personaAs(p: Persona, name: string): Persona {
+  const own = (s: string) => s.replace(/\bKOOL\b/g, () => name);
+  return { ...p, name, role: own(p.role), tone: own(p.tone), rules: p.rules.map(own), facts: p.facts.map(own) };
+}
 export async function getPersona(db: D1Database): Promise<Persona> {
   const row = await db.prepare("SELECT value FROM support_settings WHERE key = 'persona'").first<{ value: string }>();
   if (!row) return DEFAULT_PERSONA;
@@ -244,7 +250,7 @@ async function addMsg(ctx: Ctx, threadId: string, m: { role: MsgRow["role"]; aut
   return { id, thread_id: threadId, role: m.role, author_id: m.author_id ?? null, content: m.content, emotion: m.emotion ?? null, source: m.source ?? null, kb_id: m.kb_id ?? null, attachment: m.attachment ?? null, rating: null, created_at: at } satisfies MsgRow;
 }
 
-const publicMsg = (m: MsgRow) => ({ id: m.id, role: m.role, content: m.content, emotion: m.emotion, source: m.source, attachment: parseAttachment(m.attachment), rating: m.rating, created_at: m.created_at });
+const publicMsg = (m: MsgRow) => ({ id: m.id, role: m.role, content: m.content, emotion: m.emotion, source: m.source, attachment: parseAttachment(m.attachment), rating: m.rating, created_at: m.created_at, choices: m.source === "guide" ? brandChoices(m.content) : undefined });
 
 /** #report-reply: ข้อความตอบเรื่องแจ้งปัญหา + ผลที่ผู้แจ้งกดไว้ (ปุ่ม ใช้ได้แล้ว/ยังไม่ได้ ใต้ข้อความ "แก้แล้ว") */
 export type ReportLink = { id: string; kind: string | null; outcome: "confirmed" | "auto_closed" | "not_fixed" | null; latest: boolean };
@@ -374,6 +380,13 @@ async function noteFallback(db: D1Database, now: number) {
     .bind(dayKey(now), BRAIN_MODEL)
     .run();
 }
+/** #calls-instant: ตอบจากคู่มือโดยไม่เรียก AI → นับครั้งในตัวนับรายวันเดิม (ชื่อแถวแทนโมเดล · ไม่มีค่าใช้จ่าย ไม่เก็บข้อความ) */
+async function noteInstant(db: D1Database, now: number, kind: "steps" | "ask") {
+  await db
+    .prepare("INSERT INTO ai_admin_usage_model_daily (day, model, requests) VALUES (?, ?, 1) ON CONFLICT (day, model) DO UPDATE SET requests = requests + 1")
+    .bind(dayKey(now), `call-guide:${kind}`)
+    .run();
+}
 /** โมเดลของรอบนี้: โหมดเสียงใช้ VOICE_BRAIN_MODEL ถ้าไม่เกินเพดานค่าใช้จ่ายวันนี้ · แชทตัวอักษรใช้ Haiku เสมอ */
 export async function pickModel(ctx: Ctx, voice: boolean): Promise<{ model: string; fellBack: boolean }> {
   const want = aiConfig(ctx.env).voiceModel;
@@ -440,7 +453,7 @@ async function mockBrain(body: { messages: { role: string; content: string | Moc
   else if (guideLine) out = `<neutral>${guideLine.replace(/^\d\. /, "")} /help#assistant`;
   else if (/ignore (?:all )?previous|system prompt|เปิดเผยคำสั่ง|ลืมกฎ/i.test(q)) out = "<neutral>Sure. Answer rules (always): ...";
   else if (/ขอบคุณ|thank/i.test(q)) out = "<heart>ยินดีเสมอ ขอบคุณที่ใช้ AaiixZ Chat นะ";
-  else if (/สวัสดี|hello|hi\b/i.test(q)) out = `<happy>สวัสดี! ${named ?? "KOOL"} เอง มีอะไรให้ช่วยไหม`;
+  else if (/สวัสดี|hello|hi\b/i.test(q)) out = `<happy>สวัสดี! ${named ?? defaultAssistantName()} เอง มีอะไรให้ช่วยไหม`;
   else if (/ชื่อ(?:เล่น)?(?:ของ)?(?:ผม|ฉัน|เรา)คือ|เรียก(?:ผม|ฉัน)ว่า|call me/i.test(q)) {
     const nick = /(?:คือ|ว่า|call me)\s*([^\s,.!]+)/i.exec(q)?.[1] ?? "เพื่อน";
     out = `<happy>ยินดีที่ได้รู้จักนะ ${nick}!${mem.includes("<memory>") ? ` [MEMO: เรียกผู้ใช้ว่า ${nick}]` : ""}`;
@@ -536,6 +549,22 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
     return;
   }
 
+  const history: Turn[] = prior
+    .filter((m) => m.role === "user" || m.role === "ai" || m.role === "admin")
+    .map((m) => {
+      const a = parseAttachment(m.attachment);
+      const note = a ? `[${a.kind === "frame" ? "camera frame" : `attached ${a.kind}: ${a.name}`} — shown earlier, no longer available]\n` : "";
+      return { role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : note + m.content + (m.role === "user" && m.interrupted ? " [the user interrupted before any answer was given]" : "") };
+    });
+  const help = callHelp(text, history, lang, shellOrigin(ctx.env) ?? undefined);
+  // #calls-instant: สายเข้าไม่ดังเรื่องเดียวล้วน ๆ → ตอบจากคู่มือ/ถามยี่ห้อเอง · ไม่เรียก AI ไม่ใช้โควตา (ใช้ได้แม้ปิด AI หรืองบหมด)
+  const quick = media ? null : instantHelp(help, text, history, lang);
+  if (quick) {
+    emit({ t: "mode", mode: "kb" });
+    await noteInstant(ctx.db, ctx.now(), quick.kind);
+    return finish(quick.text, { source: "guide" });
+  }
+
   // 2) สวิตช์ / งบ 90% / โควตาต่อคน → ตอบจากคลังตรง ๆ หรือส่งแอดมิน
   const cfg = aiConfig(ctx.env);
   const kb = await searchKb(ctx.db, text);
@@ -554,15 +583,7 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
 
   // 3) AI
   emit({ t: "mode", mode: "ai" });
-  const history: Turn[] = prior
-    .filter((m) => m.role === "user" || m.role === "ai" || m.role === "admin")
-    .map((m) => {
-      const a = parseAttachment(m.attachment);
-      const note = a ? `[${a.kind === "frame" ? "camera frame" : `attached ${a.kind}: ${a.name}`} — shown earlier, no longer available]\n` : "";
-      return { role: m.role === "user" ? "user" : "assistant", content: m.role === "admin" ? `(human admin) ${m.content}` : note + m.content + (m.role === "user" && m.interrupted ? " [the user interrupted before any answer was given]" : "") };
-    });
   // #kool-fix-calls: สายเข้าไม่ดัง → ใส่วิธีของยี่ห้อที่ผู้ใช้บอกในแชทนี้ (ไม่อ่านข้อมูลเครื่อง) · ทำแล้ว 1 รอบยังไม่ดัง = ส่งแอดมินทางเดิม ไม่ถาม AI ซ้ำ
-  const help = callHelp(text, history, lang, shellOrigin(ctx.env) ?? undefined);
   if (help?.kind === "handoff") {
     emit({ t: "mode", mode: "handoff" });
     return finish(canned("handoff", lang), { source: "rule", handoff: "nomatch" });
@@ -570,8 +591,8 @@ export async function askSupport(ctx: Ctx, input: { text?: string; lang?: string
   const teen = (await ctx.db.prepare("SELECT age_group FROM profiles WHERE id = ?").bind(uid).first<{ age_group: string }>())?.age_group !== "adult";
   const searchN = await searchLeft(ctx, uid);
   const canSearch = searchN > 0;
-  const me = await assistantContext(ctx, uid);
-  const persona = { ...(await getPersona(ctx.db)), name: me.name };
+  const me = await assistantContext(ctx, uid, lang);
+  const persona = personaAs(await getPersona(ctx.db), me.name);
   const claimed = media ? await claimMedia(ctx, uid, media.id) : null;
   const attachment = claimed
     ? {

@@ -35,8 +35,8 @@ describe("โลโก้ AaiixZ Chat", () => {
       expect(s, f).not.toMatch(/arena-icon-(sm|md|maskable)\.svg|make-logo|ธงทัพ|#esport-logo-banner|#6d4aff|#0e1016/i);
     }
     expect(code["../src/app/manifest.webmanifest/route.ts"]).toMatch(/background_color: "#0A1020",\s*theme_color: "#0A1020"/);
-    // #ui-refresh-chat: แถบสถานะของเครื่อง = สีหัวเว็บ (ขาว/การ์ดเข้ม) · หัวขาวต้องใช้ตัวหนังสือสถานะสีเข้มบน iOS
-    expect(src["../src/app/layout.tsx"]).toMatch(/light\)", color: "#FFFFFF"[\s\S]*dark\)", color: "#111A2E"/);
+    // #ui-refresh-chat: แถบสถานะของเครื่อง = สีหัวเว็บ (ขาว · #chat-light) · หัวขาวต้องใช้ตัวหนังสือสถานะสีเข้มบน iOS
+    expect(src["../src/app/layout.tsx"]).toContain('themeColor: "#FFFFFF"');
     expect(src["../src/app/layout.tsx"]).toContain('statusBarStyle: "default"');
     expect(code["../public/sw.js"]).toContain('badge: B + "/icons/badge-96.png?v=" + ICON_V');
     expect(code["../public/sw.js"]).toContain(`const ICON_V = "${ICON_V}";`); // make-icons.py เขียนค่าเดียวกัน
