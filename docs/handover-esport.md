@@ -7,8 +7,8 @@
 - คอม: ชี้/โฟกัสแถว ปุ่ม ⋯ มาแทนเวลา (เวลากว้าง ≥ 44px ไว้ก่อน แถวจึงไม่ขยับ) · เทสต์ `test/chat-preview.test.ts` · `e2e/chat-list-icons.e2e.ts`
 
 ## #ixzy-assistant น้อง AaiixZ = อิ๊กซี่ (issue #267 · 1 ม.ค. 2570)
-- `src/components/IxzyFace.tsx`: `IxzyFace` (ตัวเต็ม) + `IxzyHead` (ครอปหน้า 48 px) รับ props ชุดเดียวกับ `RobotFace`/`RobotHead` · ตัว = `public/ai/ixzy-body.webp` ปั้นจาก `src/mascot.py` (สาขา `claude/ixzy-assets`) ท่า wave แบบไม่เรียกตาและปาก ห้ามวาดหรือแก้สีเอง · ตาและปาก = ทรงของ `face()` วาดทับเป็น SVG ครบ 11 โหมด
-- หุ่นเดิมเหลือในหน้าแอดมินและ `/support?preview=eyes` (เปิดดูได้ทุกบัญชี) → เครดิตหุ่นใน /help ยังต้องอยู่
+- `src/components/IxzyFace.tsx`: `IxzyFace` (ตัวเต็ม) + `IxzySmall` (เต็มตัว 48×56 px ใช้ `ixzy-body-sm.webp` ย่อจากตัวใหญ่ · #ixzy-full Kelvin ขอเต็มตัวทุกจุด ห้ามกลับไปครอปหน้า) รับ props ชุดเดียวกับ `RobotFace` · ตัว = `public/ai/ixzy-body.webp` ปั้นจาก `src/mascot.py` (สาขา `claude/ixzy-assets`) ท่า wave แบบไม่เรียกตาและปาก ห้ามวาดหรือแก้สีเอง · ตาและปาก = ทรงของ `face()` วาดทับเป็น SVG ครบ 11 โหมด
+- หุ่นเดิมเหลือใน `/support?preview=eyes` (เปิดดูได้ทุกบัญชี) → เครดิตหุ่นใน /help ยังต้องอยู่
 - ห้องผู้ช่วย: คำเตือน "AI อาจผิดพลาด" ขึ้นบรรทัดใหม่ได้ ห้ามกลับไปตัดท้าย · พื้นแถบพิมพ์ต่อถึงขอบล่างด้วย `.support-room .composer::after`
 - เทสต์: `e2e/ixzy-assistant.e2e.ts` · `e2e/robot-face.e2e.ts` · ภาพคู่มือ assistant-1..3 ถ่ายใหม่ 6 ภาษา
 

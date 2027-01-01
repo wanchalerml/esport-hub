@@ -11,7 +11,7 @@ import { Icon } from "@/components/Icon";
 import { PinMark, PreviewLine } from "@/components/PreviewLine";
 import { parsePreview, previewLabel } from "@/lib/chat-preview";
 import { Pic3d } from "@/components/Pic3d";
-import { IxzyHead } from "@/components/IxzyFace";
+import { IxzySmall } from "@/components/IxzyFace";
 import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
 import { canPreload } from "@/lib/local-store";
 import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
@@ -183,7 +183,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
         <section className="chatlist">
           {/* แชทแอดมิน AI ปักหมุดบนสุด (#esport-ai-admin) */}
           <L href="/support" className={active === "support" ? "chatrow pinned-ai on" : "chatrow pinned-ai"} data-testid="support-row">
-            <IxzyHead size={48} />
+            <IxzySmall />
             <span className="grow">
               <span className="line1">
                 <strong className="title">{u.sup.title} <span className="ai-chip">AI</span></strong>

@@ -38,23 +38,56 @@ async function seam(p: Page) {
   }, png);
 }
 
-test("ทุกจุดเป็นอิ๊กซี่ ไม่มีหัวหุ่นเหลือ · ตัวเต็มมีขนาดกันหน้ากระโดด · แถวรายการครอปหน้า 48 px", async ({ browser }) => {
+test("ทุกจุดเป็นอิ๊กซี่ ไม่มีหัวหุ่นเหลือ · ตัวเต็มมีขนาดกันหน้ากระโดด · ตัวเล็กในแถวเต็มตัว", async ({ browser }) => {
   const { ctx, p } = await open(browser, "/chat/home");
   const row = p.getByTestId("support-row");
-  await expect(row.locator(".ixzy-head")).toBeVisible();
-  expect(await row.locator(".ixzy-head").boundingBox()).toMatchObject({ width: 48, height: 48 });
+  await expect(row.locator(".ixzy-small")).toBeVisible();
+  expect(await row.locator(".ixzy-small").boundingBox()).toMatchObject({ width: 48, height: 56 });
   for (const path of ["/chat/home", "/chat/support", "/chat/settings/assistant"]) {
     await p.goto(path);
-    await expect(p.locator(".ixzy-face, .ixzy-head").first()).toBeVisible();
+    await expect(p.locator(".ixzy-face, .ixzy-small").first()).toBeVisible();
     expect(await p.locator('image[href*="robot-"]').count(), path).toBe(0);
   }
   await p.goto("/chat/support?preview=eyes");
   await expect(p.locator('[data-testid="ixzy-grid"] figure')).toHaveCount(11);
   const faces = await p.locator('[data-testid="ixzy-grid"] .ixzy-face').evaluateAll((els) => els.map((e) => e.querySelector(".rb-eyes")!.innerHTML.replace(/id="[^"]*"|url\([^)]*\)/g, "") + e.querySelector(".ix-mouth")!.innerHTML.replace(/id="[^"]*"|url\([^)]*\)/g, "")));
   expect(new Set(faces).size, "11 โหมด หน้าไม่ซ้ำกัน").toBe(11);
-  const sizes = await p.evaluate(async () => Promise.all(["body", "head"].map(async (n) => (await (await fetch(`/chat/ai/ixzy-${n}.webp`)).blob()).size)));
+  const sizes = await p.evaluate(async () => Promise.all(["body", "body-sm"].map(async (n) => (await (await fetch(`/chat/ai/ixzy-${n}.webp`)).blob()).size)));
   expect(sizes[0]).toBeLessThanOrEqual(20 * 1024);
+  expect(sizes[1]).toBeLessThanOrEqual(8 * 1024);
   await ctx.close();
+});
+
+test("#ixzy-full: แถวผู้ช่วยเห็นเต็มตัวไม่ถูกตัด · แถวสูงเท่ารูป 48 px เดิม · ชื่อตรงแนวกับแถวอื่น", async ({ browser }) => {
+  for (const theme of ["light", "dark"])
+    for (const size of ["70", "100", "150"]) {
+      const { ctx, p } = await open(browser, "/chat/home", { theme });
+      await p.evaluate((v) => localStorage.setItem("aaiixz-text-size", v), size);
+      for (const w of [320, 390, 1280]) {
+        await p.setViewportSize({ width: w, height: 800 });
+        await p.goto("/chat/home");
+        await expect(p.getByTestId("support-row").locator(".ixzy-small")).toBeVisible();
+        const r = await p.evaluate(() => {
+          const row = document.querySelector<HTMLElement>('[data-testid="support-row"]')!;
+          const pic = row.querySelector<SVGSVGElement>(".ixzy-small")!;
+          const [a, b, im] = [row, pic, pic.querySelector("image")!].map((e) => e.getBoundingClientRect());
+          // ไล่ขึ้นไปทุกชั้นที่ตัดขอบ: ตัวอิ๊กซี่ต้องอยู่ในกรอบทั้งตัว
+          let cut = false;
+          for (let e: Element | null = pic; e && e !== document.body; e = e.parentElement) {
+            const q = e.getBoundingClientRect();
+            if (getComputedStyle(e).overflow !== "visible" && (im.top < q.top - 0.5 || im.bottom > q.bottom + 0.5 || im.left < q.left - 0.5 || im.right > q.right + 0.5)) cut = true;
+          }
+          const inside = b.top >= a.top && b.bottom <= a.bottom && b.left >= a.left;
+          const radius = getComputedStyle(pic).borderRadius;
+          const x = [...document.querySelectorAll(".chatrow .title")].filter((t) => t.getBoundingClientRect().width > 0).map((t) => Math.round(t.getBoundingClientRect().left));
+          const h = a.height;
+          pic.style.cssText = "height:48px;margin:0";
+          return { cut, inside, radius, x: [...new Set(x)].length, grow: Math.abs(h - row.getBoundingClientRect().height), wide: document.documentElement.scrollWidth - innerWidth };
+        });
+        expect(r, `${theme} ${size}% ${w}`).toEqual({ cut: false, inside: true, radius: "0px", x: 1, grow: 0, wide: 0 });
+      }
+      await ctx.close();
+    }
 });
 
 test("ปิดการเคลื่อนไหวของเครื่อง = อิ๊กซี่นิ่ง", async ({ browser }) => {

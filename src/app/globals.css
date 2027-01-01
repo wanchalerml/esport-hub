@@ -602,7 +602,8 @@ a, button, input, select, textarea, label, summary, [role="button"] { touch-acti
 @keyframes rb-pop { from { transform: scale(.6); } to { transform: scale(1); } }
 @keyframes rb-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4%); } }
 /* อิ๊กซี่ (#ixzy-assistant): ใช้ท่าทางชุดเดียวกับหุ่น + ปากขยับ + ตามองขึ้น */
-.ixzy-head { border-radius: 50%; overflow: hidden; }
+/* #ixzy-full: สูง 56 แต่กินที่ 48 เท่ารูปโปรไฟล์ แถวจึงสูงเท่าเดิม */
+.ixzy-small { flex: none; margin-block: -4px; }
 .robot .ix-talk, .robot .ix-talk-live { transform-box: fill-box; transform-origin: 50% 0; }
 .robot .ix-talk { animation: ix-talk .3s ease-in-out infinite alternate; }
 .robot .ix-look { animation: ix-look 1.6s ease-in-out infinite alternate; }

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
-import { IxzyHead } from "@/components/IxzyFace";
+import { IxzySmall } from "@/components/IxzyFace";
 
 type Data = { name: string; defaultName: string; custom: boolean; speak?: "short" | "full"; input?: "auto" | "ptt"; caption?: boolean; memory: { on: boolean; consented: boolean; minor: boolean; allowed: boolean; notes: { id: string; note: string; created_at: number }[] } };
 
@@ -29,7 +29,7 @@ export function AssistantSettings({ u, initial }: { u: UI; initial: Data }) {
     <div className="stack" data-testid="assistant-settings">
       <section className="card stack">
         <div className="row" style={{ gap: 10, alignItems: "center" }}>
-          <IxzyHead size={48} mode="happy" />
+          <IxzySmall mode="happy" />
           <strong data-testid="assistant-name">{d.name}</strong>
         </div>
         <form

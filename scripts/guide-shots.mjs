@@ -75,6 +75,7 @@ async function assistantShots(p, L) {
   await p.goto(`${BASE}/home`); // หน้าแรกหลังเปลี่ยนภาษายังเป็นภาษาก่อน (cookie lang ตั้งระหว่างโหลด) → โหลดซ้ำ
   await p.goto(`${BASE}/home?guide=${L}`);
   await shot(p, L, "assistant-1", "[data-testid=support-row]");
+  if (ONLY === "home") return;
   await p.goto(`${BASE}/support?guide=${L}`);
   // #ai-composer-same: ห้อง AI ใช้ช่องพิมพ์เดียวกับแชท (ไม่มี attach-toggle) · แจ้งเตือนครั้งแรก = กดรับทราบ
   const notice = p.locator('[data-testid="support-notice"] button.btn-primary');
@@ -83,7 +84,22 @@ async function assistantShots(p, L) {
   await shot(p, L, "assistant-2", ".composer form");
   await shot(p, L, "assistant-3", "[data-testid=asst-call]");
 }
-// GUIDE_ONLY=assistant = ถ่ายเฉพาะหัวข้อผู้ช่วย AI (ไม่ต้องถ่ายใหม่ทั้งชุด)
+/** ติดตั้งแอป (พื้นหลังเห็นรายการแชท) */
+async function installShots(p, ios, L) {
+  await p.goto(`${BASE}/home`);
+  await p.evaluate(() => { try { localStorage.removeItem("install-banner-dismissed-at"); } catch {} });
+  await p.reload();
+  await fireInstall(p);
+  await shot(p, L, "install-1", ".install-banner button.primary");
+  const ip = await ios.newPage();
+  await ip.goto(`${BASE}/home`);
+  await ip.waitForTimeout(600); // รอบแรก = หน้าที่เก็บไว้ (ภาษาก่อนหน้า) → เปิดซ้ำ
+  await ip.goto(`${BASE}/home`);
+  await ip.click(".install-banner button.primary");
+  await shot(ip, L, "install-2", ".install-steps");
+  await ip.close();
+}
+// GUIDE_ONLY=assistant = ถ่ายเฉพาะหัวข้อผู้ช่วย AI · GUIDE_ONLY=home = เฉพาะรูปที่เห็นแถวผู้ช่วยในรายการแชท (install-1, install-2, assistant-1)
 const ONLY = process.env.GUIDE_ONLY;
 
 /** ไฮไลต์ + เบลอ QR/แทนลิงก์จริง แล้วถ่าย → webp */
@@ -151,15 +167,16 @@ open(sys.argv[2],"wb").write(b.getvalue())
     const p = nok.p;
     if (L === LOCALES[0]) await api(p, "/api/support/notice", {});
     // ถ่ายเฉพาะผู้ช่วย: เปิดห้องก่อน 1 ครั้ง รายการแชทจะได้ไม่มีเลขยังไม่อ่านค้าง
-    if (ONLY === "assistant" && L === LOCALES[0])
+    if (ONLY && L === LOCALES[0])
       for (const r of [dmTon, `dm:${grp.id}`]) {
         await p.goto(`${BASE}/c/${encodeURIComponent(r)}`);
         await p.waitForSelector(".bubble");
         await p.waitForTimeout(800);
       }
-    if (ONLY === "assistant") {
+    if (ONLY) {
+      if (ONLY === "home") await installShots(p, ios, L);
       await assistantShots(p, L);
-      console.log(`guide shots (assistant): ${L} ✓`);
+      console.log(`guide shots (${ONLY}): ${L} ✓`);
       continue;
     }
     // สมัคร / ล็อกอิน
@@ -167,19 +184,7 @@ open(sys.argv[2],"wb").write(b.getvalue())
     await shot(anon, L, "login-1", 'a[href*="/api/auth/google/start"]');
     await anon.fill("input[type=email]", "you@example.com");
     await shot(anon, L, "login-2", "form button.btn-primary");
-    // ติดตั้งแอป
-    await p.goto(`${BASE}/home`);
-    await p.evaluate(() => { try { localStorage.removeItem("install-banner-dismissed-at"); } catch {} });
-    await p.reload();
-    await fireInstall(p);
-    await shot(p, L, "install-1", ".install-banner button.primary");
-    const ip = await ios.newPage();
-    await ip.goto(`${BASE}/home`);
-    await ip.waitForTimeout(600); // รอบแรก = หน้าที่เก็บไว้ (ภาษาก่อนหน้า) → เปิดซ้ำ
-    await ip.goto(`${BASE}/home`);
-    await ip.click(".install-banner button.primary");
-    await shot(ip, L, "install-2", ".install-steps");
-    await ip.close();
+    await installShots(p, ios, L);
     // เพื่อน
     await p.goto(`${BASE}/friends`);
     await p.waitForTimeout(600); // ครั้งแรกอาจเป็นหน้าที่ service worker เตรียมไว้ก่อนมีเพื่อน → เปิดซ้ำได้หน้าล่าสุด

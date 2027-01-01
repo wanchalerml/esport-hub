@@ -1,6 +1,6 @@
 "use client";
 /**
- * อิ๊กซี่ (#ixzy-assistant · issue #267) — หน้าของน้อง AaiixZ แทนหัวหุ่น · props ชุดเดียวกับ RobotFace/RobotHead
+ * อิ๊กซี่ (#ixzy-assistant · issue #267) — หน้าของน้อง AaiixZ แทนหัวหุ่น · props ชุดเดียวกับ RobotFace
  * ตัว = ภาพปั้นจากต้นแบบ (สาขา claude/ixzy-assets · design/ixzy/src/mascot.py ท่า wave ไม่เรียกตาและปาก) ห้ามวาดเอง/แก้สี
  * ตาและปาก = ทรงเดียวกับ face() ในต้นแบบ วาดทับเป็น SVG · หน่วย viewBox = หน่วยของต้นแบบ (ตาที่ 64±13, 66 · ปากที่ 64, 76)
  */
@@ -9,7 +9,7 @@ import { useRandomBlink } from "@/lib/use-random-blink";
 import type { EyeMode, Gesture } from "./RobotAvatar";
 
 const BODY = { href: "/chat/ai/ixzy-body.webp", x: 19.86, y: 0.12, w: 91.27, h: 106.16 };
-const HEAD = { href: "/chat/ai/ixzy-head.webp", x: 33.95, y: 38.98, w: 59.99, h: 59.99 };
+const SMALL = "/chat/ai/ixzy-body-sm.webp"; // กว้าง 144 px = 48 px ที่จอ 3x
 const [LEFT, RIGHT, EYE_Y] = [51, 77, 66];
 // สีที่ได้จากภาพปั้นจริง (หมึก #2B1836 · ปาก #8E1F41 · ลิ้น #FF7E97 หลังโดนแสง)
 const [INK_TOP, INK, MOUTH, TONGUE, HEART] = ["#574D5E", "#3F3349", "#9D3F58", "#F17A95", "#FF3D74"];
@@ -131,11 +131,11 @@ export function IxzyFace({ mode = "blink", gesture = "breathe", height = 160, la
   );
 }
 
-/** แถวรายการ: ครอปเฉพาะหน้าเป็นวงกลม ให้ตากับปากชัดที่ 48 px */
-export function IxzyHead({ size = 48, mode = "blink", label }: { size?: number; mode?: EyeMode; label?: string }) {
+/** ตัวเล็กเต็มตัว 48×56 px (#ixzy-full): แถวรายการแชท · ตั้งค่าผู้ช่วย · แอดมิน — ไม่ครอป ไม่มีวงกลม · ภาพย่อจากไฟล์เดียวกับตัวใหญ่ */
+export function IxzySmall({ mode = "blink", label }: { mode?: EyeMode; label?: string }) {
   return (
-    <svg className="robot robot-face ixzy-head" data-eye={mode} width={size} height={size} viewBox={`${HEAD.x} ${HEAD.y} ${HEAD.w} ${HEAD.h}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
-      <image href={HEAD.href} x={HEAD.x} y={HEAD.y} width={HEAD.w} height={HEAD.h} />
+    <svg className="robot robot-face ixzy-small" data-eye={mode} width={48} height={56} viewBox={`${BODY.x} ${BODY.y} ${BODY.w} ${BODY.h}`} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      <image href={SMALL} x={BODY.x} y={BODY.y} width={BODY.w} height={BODY.h} />
       <Face mode={mode} />
     </svg>
   );
