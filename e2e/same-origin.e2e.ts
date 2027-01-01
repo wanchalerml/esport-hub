@@ -103,8 +103,12 @@ for (const [w, h] of VIEWS) {
     await expect(page.locator(".chatrow").first()).toBeVisible();
     expect(await noHScroll(page)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/app-origin-home-${w}x${h}-${browserName}.png` });
-    await page.goto(`${APP}/chat/c/${encodeURIComponent(data().dm)}`);
-    await expect(page.locator(".composer textarea")).toBeVisible();
+    const res = await page.goto(`${APP}/chat/c/${encodeURIComponent(data().dm)}`);
+    await expect(page.locator(".composer textarea")).toBeVisible().catch(async (e: Error) => {
+      // เคยแดงใน CI (WebKit) โดยไม่รู้ว่าหน้าที่ได้คืออะไร → บอกรหัส ที่อยู่ และข้อความบนจอไว้ใน log
+      e.message += `\nหน้าที่ได้: ${res?.status()} ${page.url()} · ${(await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 400)}`;
+      throw e;
+    });
     await expect(page).toHaveURL(new RegExp(`^${APP}/chat/c/`));
     // จอ ≥1024: แถบซ้ายของ shell โหลดหลัง hydrate แล้วดันหน้าไปขวา 96px → รอให้มาก่อน ไม่งั้นปุ่มขยับหนีระหว่างกดลงกับปล่อย (กดไม่ติด)
     await expect(page.locator("html")).toHaveClass(/has-arena-nav/, { timeout: 12_000 });

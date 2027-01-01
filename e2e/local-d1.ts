@@ -9,7 +9,16 @@ const ARGS = ["wrangler", "d1", "execute", "esport-hub", "--local", "--config", 
 export function localSql<T = Record<string, unknown>>(sql: string): T[][] {
   const args = [...ARGS, "--command", sql];
   if (args.includes("--remote") || !args.includes("--local")) throw new Error("e2e local-d1: ห้ามแตะ D1 remote");
-  const out = execFileSync("npx", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  // หลาย worker เขียนไฟล์ฐานเดียวกันพร้อมกัน = SQLITE_BUSY (คำสั่งนั้นไม่ได้เขียนเลย) → ลองใหม่เฉพาะเหตุนี้
+  let out = "";
+  for (let i = 0; ; i++) {
+    try {
+      out = execFileSync("npx", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      break;
+    } catch (e) {
+      if (i >= 4 || !/SQLITE_BUSY/.test(String((e as { stdout?: unknown }).stdout))) throw e;
+    }
+  }
   return (JSON.parse(out) as { results: T[] }[]).map((r) => r.results);
 }
 
