@@ -1545,6 +1545,7 @@ button.quote { cursor: pointer; }
 .call-ended p { margin: 0; color: inherit; font-size: inherit; }
 .call-ended-note { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .call-ended-note .icon { flex: none; color: var(--danger); }
+.call-redial { min-height: 44px; align-self: flex-start; font-size: inherit; }
 .call-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .call-summary > span { flex: 1 1 180px; min-width: 0; }
 .call-saver { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card-2); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }

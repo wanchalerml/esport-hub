@@ -27,7 +27,7 @@ import { PinBar } from "./PinBar";
 import { ToGroupBar, type ToGroup } from "./ToGroupBar";
 import { DirectCall } from "./DirectCall";
 import { CallSlot } from "@/components/CallSlot";
-import { callBusy, feed, heldIn, keep, onRoomSocket, queueCall, seatIn, seatOut, seatUpdate, startCall, subscribeLine, takeLeave, type Seat } from "@/lib/call-line";
+import { callBusy, feed, heldIn, isCallError, keep, onRoomSocket, queueCall, seatIn, seatOut, seatUpdate, startCall, subscribeLine, takeLeave, type Seat } from "@/lib/call-line";
 import { chatReload } from "@/lib/chat-go";
 import { StickerImg } from "./Stickers";
 import { readRoomAuto, TranslatableText, writeRoomAuto } from "./Translate";
@@ -507,9 +507,13 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     void saveQueue(me, info.room, pending.filter((p) => p.queued && !p.failed).map(({ nonce, content, at, reply }) => ({ nonce, content, at, ...(reply ? { reply } : {}) })));
   }, [pending, me, info.room]);
 
-  const sendWs = (m: unknown) => {
-    if (ws.current?.readyState === WebSocket.OPEN) return ws.current.send(JSON.stringify(m));
+  const sendWs = (m: unknown): boolean => {
+    if (ws.current?.readyState === WebSocket.OPEN) {
+      ws.current.send(JSON.stringify(m));
+      return true;
+    }
     queueCall(endQueue.current, m);
+    return false;
   };
   const sendWsRef = useRef(sendWs);
   sendWsRef.current = sendWs;
@@ -574,7 +578,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         if (m.t === "pong") return;
         // #android-share-fallback: ภาพจากคู่สายระหว่างโทร → DirectCall ขึ้นเต็มพื้นที่วิดีโอ (ข้อความยังเข้าแชทตามปกติ)
         if (oneToOneRef.current && m.t === "message") feed(info.room, m);
-        if (m.t === "call" || m.t === "voice" || (m.t === "error" && /^(call_|peer_|no_call)/.test(m.code))) {
+        if (m.t === "call" || m.t === "voice" || isCallError(m)) {
           if (oneToOneRef.current && m.t !== "voice") feed(info.room, m);
           bus.dispatchEvent(new CustomEvent("msg", { detail: m }));
           if (m.t !== "error") return;

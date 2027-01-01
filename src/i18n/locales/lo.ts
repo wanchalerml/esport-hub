@@ -196,6 +196,8 @@ export const u: UI = {
   direct: "ໂດຍກົງ",
   callEnded: "ວາງສາຍແລ້ວ",
   callPeerReconnecting: "ກຳລັງເຊື່ອມຕໍ່ໃໝ່…",
+  callAnswering: "ຮັບສາຍແລ້ວ ກຳລັງຕໍ່…",
+  callLate: "ສາຍນີ້ຈົບກ່ອນຕໍ່ຕິດ",
   callBackBlocked: "ກຳລັງໂທຢູ່ ກົດວາງສາຍເພື່ອຈົບ",
   dataUsed: "ຂໍ້ມູນ",
   voiceRoom: "ຫ້ອງສຽງ",

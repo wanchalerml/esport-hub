@@ -194,6 +194,8 @@ export const u: UI = {
   direct: "direct",
   callEnded: "Call ended",
   callPeerReconnecting: "Reconnecting…",
+  callAnswering: "Answered, connecting…",
+  callLate: "The call ended before it connected",
   callBackBlocked: "You're on a call. Tap Hang up to end it.",
   dataUsed: "Data",
   voiceRoom: "Voice room",

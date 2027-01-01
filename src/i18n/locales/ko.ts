@@ -196,6 +196,8 @@ export const u: UI = {
   direct: "직접 연결",
   callEnded: "통화 종료",
   callPeerReconnecting: "다시 연결하는 중…",
+  callAnswering: "전화를 받았어요, 연결 중…",
+  callLate: "연결되기 전에 통화가 끝났어요",
   callBackBlocked: "통화 중입니다. 끝내려면 통화 종료를 누르세요",
   dataUsed: "데이터",
   voiceRoom: "음성 채널",

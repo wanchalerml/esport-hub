@@ -7,6 +7,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { blockedMap, canDm, isActive, roomAccess } from "@/server/authz";
+import { ANSWER_MS } from "./protocol";
 import type { FileMeta } from "./protocol";
 import { MAX_VIDEO_TILES } from "@/server/calls/config";
 import { addMediaBytes, isVideoCapped } from "@/server/calls/meter";
@@ -65,6 +66,8 @@ interface ActiveCall {
   at: number;
   /** ส่ง push สายเข้าไปแล้ว → จบโดยไม่ได้รับ = ส่ง call_end ไปแทนที่ */
   pushed?: boolean;
+  /** #call-answer-silent: เวลาที่คนรับกดรับ (ยัง ringing จนกว่า accept มา) → ยืดเวลาหมดอายุ */
+  answering?: number;
 }
 const RING_TIMEOUT_MS = 45_000;
 /** #call-bg-keep: socket หลุดระหว่างสายที่รับแล้ว/ห้องเสียง = รอต่อกลับก่อนจบสาย (กดวาง/ถอนสิทธิ์/บล็อก = จบทันที) */
@@ -1495,7 +1498,7 @@ export class ChatRoom extends DurableObject<Env> {
     const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call'").toArray()[0];
     if (!r) return null;
     const c = JSON.parse(r.value) as ActiveCall;
-    if (c.state === "ringing" && Date.now() - c.at > RING_TIMEOUT_MS) {
+    if (c.state === "ringing" && Date.now() > Math.max(c.at + RING_TIMEOUT_MS, c.answering ? c.answering + ANSWER_MS + 10_000 : 0)) {
       this.sql.exec("DELETE FROM meta WHERE key = 'call'");
       this.missedCall(c, "no_answer");
       this.ctx.waitUntil(notifyUsers(this.env, [c.callee], { t: "call", action: "end", room: this.room ?? "", callId: c.id, reason: "timeout" }));
@@ -1915,14 +1918,27 @@ export class ChatRoom extends DurableObject<Env> {
     const c = this.getCall();
     if (!c || c.id !== msg.callId || (c.caller !== userId && c.callee !== userId)) return fail("no_call");
     const other = c.caller === userId ? c.callee : c.caller;
-    if (msg.action === "accept") {
-      if (userId !== c.callee || c.state !== "ringing") return fail("no_call");
-      if (!(await this.callAllowed(userId, other))) {
+    if (msg.action === "accept" || msg.action === "answering") {
+      const soon = msg.action === "answering";
+      if (userId !== c.callee || c.state !== "ringing") return soon ? undefined : fail("no_call");
+      const allowed = await this.callAllowed(userId, other);
+      // ระหว่างตรวจสิทธิ์ (D1) อีกฝั่งวาง/หมดเวลา/รับจากเครื่องอื่นไปแล้ว = ห้ามฟื้นสาย
+      const now = this.getCall();
+      if (now?.id !== c.id || now.state !== "ringing") return soon ? undefined : fail("no_call");
+      if (!allowed) {
         this.endCall("not_allowed");
         return;
       }
-      this.setCall({ ...c, state: "active", at: Date.now() });
+      if (soon) {
+        if (now.answering) return;
+        this.sql.exec("DELETE FROM push_outbox WHERE kind = 'call'"); // กดรับแล้ว = ไม่ส่งสายเข้าซ้ำ
+        this.setCall({ ...now, answering: Date.now() });
+        this.sendTo(other, { t: "call", action: "answering", callId: c.id, from: userId });
+        return;
+      }
+      this.setCall({ ...now, state: "active", at: Date.now() });
       this.sendTo(other, { t: "call", action: "accept", callId: c.id, from: userId });
+      this.send(ws, { t: "call", action: "accepted", callId: c.id });
       return;
     }
     if (msg.action === "decline" || msg.action === "hangup") {
@@ -1936,6 +1952,7 @@ export class ChatRoom extends DurableObject<Env> {
       return;
     }
     if (msg.action === "signal") {
+      if (c.state !== "active") return; // ยังไม่รับสาย/ยังไม่ผ่านการตรวจสิทธิ์ตอนรับ = ไม่ส่ง SDP/ICE ต่อ
       // ส่งต่อเฉพาะช่องที่รู้จัก (#esport-call-quality เพิ่ม view) — ไม่ส่งต่อข้อมูลอื่นที่ client แนบมา
       const raw = (msg.data ?? {}) as CallSignal;
       const data: CallSignal = {};

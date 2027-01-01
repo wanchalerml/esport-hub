@@ -194,6 +194,8 @@ export const u: UI = {
   direct: "trực tiếp",
   callEnded: "Cuộc gọi đã kết thúc",
   callPeerReconnecting: "Đang kết nối lại…",
+  callAnswering: "Đã nghe máy, đang kết nối…",
+  callLate: "Cuộc gọi kết thúc trước khi kết nối",
   callBackBlocked: "Đang trong cuộc gọi. Nhấn Gác máy để kết thúc",
   dataUsed: "Dữ liệu",
   voiceRoom: "Phòng thoại",

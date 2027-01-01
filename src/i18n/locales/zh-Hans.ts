@@ -196,6 +196,8 @@ export const u: UI = {
   direct: "直连",
   callEnded: "通话已结束",
   callPeerReconnecting: "正在重新连接…",
+  callAnswering: "已接听，正在连接…",
+  callLate: "通话在接通前已结束",
   callBackBlocked: "正在通话中，点“挂断”结束",
   dataUsed: "流量",
   voiceRoom: "语音房间",

@@ -1,5 +1,14 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #call-answer-silent กดรับแล้วเงียบ ขึ้นเป็นสายที่ไม่ได้รับ (issue #277 · 2 ม.ค. 2570)
+- จำลองได้บนโค้ดเดิม 3 ทาง: กดรับตอน socket หลุด (accept ถูกทิ้ง) · `/calls/ice` ช้า 20 วิ · ไมค์ช้า 20 วิ → คนโทรครบ 30 วิแล้ววาง การ์ด "สายที่ไม่ได้รับ" · ไม่รู้ว่าเครื่องจริงเจอทางไหน ให้ดูรหัสใน client_errors
+- ลำดับใหม่: กดรับ → `answering` ทันที (คนโทรเลิกนับ 30 วิ เห็น "รับสายแล้ว กำลังต่อ…") → ไมค์ + เส้นทาง → `accept` → server ตอบคนรับ `accepted` · เพดาน `ANSWER_MS` 30 วิ (คนโทร +5 · server +10) · หลัง accept ต้องติดใน 45 วิ · เกิน = จบพร้อมบอกเหตุ + ปุ่มโทรกลับ
+- server: answering/accept ตรวจสิทธิ์ชุดเดียวกัน แล้วอ่านสถานะซ้ำหลังตรวจ (ห้ามฟื้นสายที่วางไปแล้ว) · SDP/ICE ก่อน accept = ทิ้ง · กติกา relay ของผู้เยาว์ไม่เปลี่ยน
+- `queueCall` เก็บ answering/accept/SDP/ICE ของสายเดียว วาง/สายอื่น = ทิ้ง · socket ที่ตายแล้วแต่ดูเหมือนเปิด: ต่อใหม่แล้ว server ยังเรียก = ส่ง accept ซ้ำ · `gen` ใน DirectCall กันไมค์เปิดค้างหลังสายจบ
+- รหัสใน client_errors (area call): `accept_slow:2_5|5_10|10_20|20_30` · `accept_offline` · `accept_lost` · `answer_timeout` · `peer_answer_timeout` · `connect_timeout` · `no_audio_5s` · `no_call`
+- เทสต์: `test/call-answer.test.ts` · `test/call-line.test.ts` · `e2e/call-bg-keep.e2e.ts` (หัวข้อ #call-answer-silent)
+- error ของข้อความแชท (มี nonce เช่น rate_limited) ไม่ใช่ของสาย → `isCallError` ใน `src/lib/call-line.ts` ที่เดียว
+
 ## #tap-callback แตะไอคอนสายที่ไม่ได้รับ แล้วโทรกลับ (issue #274 · 1 ม.ค. 2570)
 - รายการแชท: DM ที่ข้อความล่าสุดเป็นสายที่เราไม่ได้รับ → ไอคอนแตะได้ (`.chatrow-call` 44 px พี่น้องของลิงก์ แถวไม่สูงขึ้น) → แผ่น "โทรกลับ <ชื่อ>" (`home/CallBackSheet.tsx`) → เปิดห้องแล้วโทรด้วยชนิดสายเดิม · เงื่อนไขอยู่ที่ `missedFrom` ใน `lib/chat-preview.ts`
 - ทางโทรเดิมทั้งหมด: ตั๋วใช้ครั้งเดียวย้ายไป `lib/call-ticket.ts` และรับได้ทั้ง id คู่สนทนาหรือรหัสห้อง · ลิงก์ `?call=` จากข้างนอกยังต้องกดยืนยัน · ไม่แตะ server ไม่มี migration
