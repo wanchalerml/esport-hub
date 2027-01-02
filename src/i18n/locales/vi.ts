@@ -1230,7 +1230,7 @@ export const u: UI = {
   done: "Xong",
   removeItem: "Gỡ",
   back: "Quay lại",
-  pushN: { reacted: "{name} đã bày tỏ {e} với tin nhắn của bạn", reactedMany: "{name} và {n} người khác đã bày tỏ cảm xúc với tin nhắn của bạn", callFrom: "Cuộc gọi đến từ {name}", videoFrom: "Cuộc gọi video đến từ {name}", missedFrom: "Cuộc gọi nhỡ từ {name}", answered: "Đã trả lời cuộc gọi", answer: "Trả lời", decline: "Từ chối", tap: "Chạm để trả lời", test: "Thông báo thử — đã hoạt động", testCaller: "Cuộc gọi thử", callBack: "Gọi lại" },
+  pushN: { pVoice: "Tin nhắn thoại {t}", pPhoto: "Đã gửi ảnh", pPhotos: "Đã gửi {n} ảnh", pFile: "Tệp {name}", pSticker: "Nhãn dán", pLocation: "Vị trí", pContact: "Liên hệ", pCall: "Cuộc gọi thoại", pVideo: "Cuộc gọi video", reacted: "{name} đã bày tỏ {e} với tin nhắn của bạn", reactedMany: "{name} và {n} người khác đã bày tỏ cảm xúc với tin nhắn của bạn", callFrom: "Cuộc gọi đến từ {name}", videoFrom: "Cuộc gọi video đến từ {name}", missedFrom: "Cuộc gọi nhỡ từ {name}", answered: "Đã trả lời cuộc gọi", answer: "Trả lời", decline: "Từ chối", tap: "Chạm để trả lời", test: "Thông báo thử — đã hoạt động", testCaller: "Cuộc gọi thử", callBack: "Gọi lại" },
   pushCalls: "Thông báo cuộc gọi đến",
   pushMsgs: "Thông báo tin nhắn",
   pushCta: "Bật thông báo để biết cuộc gọi và tin nhắn mới khi đóng ứng dụng hoặc tắt màn hình",

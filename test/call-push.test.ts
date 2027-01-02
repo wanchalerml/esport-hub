@@ -12,6 +12,7 @@ import { makeCtx } from "../src/server/ctx";
 import { startDm } from "../src/server/services/dm";
 import * as S from "../src/server/services/servers";
 import type { ServerMsg } from "../src/realtime/protocol";
+import { maybeAlert } from "../src/server/services/client-error-alert";
 import { ctxOf, mkUser } from "./helpers";
 
 const ORIGIN = "https://example.com";
@@ -315,6 +316,7 @@ describe("#arena-call-push: สายเข้า", () => {
     const last = (await got(dev)).at(-1)!;
     expect(last).toMatchObject({ kind: "call_end", tag: "call-p2", ended: "missed" });
     expect(String(last.title)).toMatch(/^สายที่ไม่ได้รับจาก /);
+    expect(last.body).toBe("สายเสียง"); // #notify-look: คำแทน 📵
     expect(last.actions).toEqual({ callback: "โทรกลับ" });
     expect(last.callback).toBe(`${last.url}?callback=voice`); // ลิงก์เดียวกับ url ของห้อง (มี basePath /chat)
     ca.ws.close();
@@ -463,7 +465,7 @@ describe("#call-push-fcm: token ของแอป", () => {
 describe("#call-push-fcm: สายเข้า", () => {
   it("แอป Android อย่างเดียว (ไม่มี VAPID): สายเข้า = FCM data ครบ · HIGH TTL 45s collapse call-<id> · JWT RS256 ถูกต้อง · ส่งรอบเดียว · ปฏิเสธ = call_end declined", async () => {
     const { a, b, room, stub, token } = await setup({ web: false, fcm: true });
-    await env.DB.prepare("UPDATE profiles SET avatar_url = '/api/avatars/nok.png' WHERE id = ?").bind(a).run();
+    await env.DB.prepare("UPDATE profiles SET avatar_url = '/api/avatars/nok.png', avatar_mode = 'google' WHERE id = ?").bind(a).run();
     const ca = await connect(a, room);
     ca.send({ t: "call", action: "invite", callId: "f1", video: true });
     const ringing = await ca.waitFor("call", (m) => m.action === "ringing");
@@ -586,6 +588,95 @@ describe("#call-push-fcm: ข้อความ + token ตาย", () => {
     await msg();
     expect(await fcmRows(b)).toHaveLength(0);
     expect(oauth).toHaveLength(1); // access token cache ข้ามหลายรอบ
+  });
+});
+
+// ═════════════════════ #notify-look (issue #281): คำแทนอิโมจี · คนส่ง · ชนิด ═════════════════════
+
+describe("#notify-look", () => {
+  const LOOK: Record<string, string[]> = {
+    th: ["ข้อความเสียง 0:38", "ส่งรูป", "ส่งรูป 3 รูป", "ไฟล์ บิล $& มกรา.pdf", "สติกเกอร์ · หวัดดี", "ตำแหน่ง", "คอนแทค"],
+    en: ["Voice message 0:38", "Sent a photo", "Sent 3 photos", "File บิล $& มกรา.pdf", "Sticker · ", "Location", "Contact"],
+    "zh-Hans": ["语音消息 0:38", "发送了照片", "发送了 3 张照片", "文件 บิล $& มกรา.pdf", "贴图 · ", "位置", "联系人"],
+    ko: ["음성 메시지 0:38", "사진을 보냈습니다", "사진 3장을 보냈습니다", "파일 บิล $& มกรา.pdf", "스티커 · ", "위치", "연락처"],
+    lo: ["ຂໍ້ຄວາມສຽງ 0:38", "ສົ່ງຮູບ", "ສົ່ງຮູບ 3 ຮູບ", "ໄຟລ໌ บิล $& มกรา.pdf", "ສະຕິກເກີ · ສະບາຍດີ", "ຕຳແໜ່ງ", "ຄອນແທັກ"],
+    vi: ["Tin nhắn thoại 0:38", "Đã gửi ảnh", "Đã gửi 3 ảnh", "Tệp บิล $& มกรา.pdf", "Nhãn dán · ", "Vị trí", "Liên hệ"],
+  };
+  const CONTENT = ["🎤 0:38", "📷", "📷 3", "📎 บิล $& มกรา.pdf", Push.stickerPush("stk-3d-everyday-hello"), "📍", "👤 คอนแทค"];
+  const PTYPE = ["voice", "photo", "photo", "file", "sticker", "location", "text"];
+  const bytes = (o: unknown) => new TextEncoder().encode(JSON.stringify(o)).length;
+  const long = "ก".repeat(60);
+
+  it("ทุกชนิด × 6 ภาษา: คำแทนอิโมจี · sender/room_name/ptype · icon ของ web push · data ≤ 4 KB · ซ่อนเนื้อหา = ไม่มีข้อมูลคนส่ง", async () => {
+    const { a, b, room, dev, token } = await setup({ fcm: true });
+    const E = { ...env, ...VK, FCM_SERVICE_ACCOUNT: SA.json } as Env;
+    const from = { id: a, name: "ก".repeat(40), avatar: "/chat/m/a/tok?v=2" };
+    const send = (content: string) => Push.deliver(E, { users: [b], room, title: `${from.name} · ${long}`, ...Push.messagePush(content), from, roomName: long, url: `/c/${encodeURIComponent(room)}`, urgent: true, ttl: 60, mid: "m" });
+    for (const [l, words] of Object.entries(LOOK)) {
+      await env.DB.prepare("UPDATE profiles SET ui_locale = ? WHERE id = ?").bind(l, b).run();
+      for (const [i, c] of CONTENT.entries()) {
+        fcmSent = [];
+        sent = [];
+        await send(c);
+        const d = fcmOf(token)[0].message.data;
+        expect(d.body.startsWith(words[i]), `${l} ${c} → ${d.body}`).toBe(true);
+        expect(d.body).not.toMatch(/[🎤📷📎📍🙂👤]/u);
+        expect(d).toMatchObject({ t: "message", ptype: PTYPE[i], room_name: long });
+        expect(JSON.parse(d.sender)).toEqual({ id: a, name: from.name, avatar: "https://app.aaiixz.com/chat/m/a/tok?v=2" });
+        expect(bytes(d)).toBeLessThanOrEqual(4096);
+        expect((await got(dev))[0]).toMatchObject({ body: d.body, icon: "/chat/m/a/tok?v=2" });
+      }
+    }
+    fcmSent = [];
+    sent = [];
+    await Push.setPrefs(ctxOf(b), { hide_content: true });
+    for (const c of CONTENT) await send(c);
+    for (const { message } of fcmOf(token)) {
+      expect(message.data).toMatchObject({ title: "AaiixZ Chat", body: "", hidden: "1" });
+      for (const k of ["sender", "room_name", "ptype"]) expect(message.data).not.toHaveProperty(k);
+    }
+    for (const p of await got(dev)) expect(p).not.toHaveProperty("icon");
+  });
+
+  it("อิโมจีที่คนพิมพ์เอง = ตามที่พิมพ์ + ptype text · รูปใช้ตามที่เจ้าตัวเลือก (ตัวอักษร = ไม่ส่งรูป Google) · DM ไม่มี room_name · กลุ่มมี", async () => {
+    const { a, room, stub, token } = await setup({ web: false, fcm: true });
+    const avatar = (mode: string) => env.DB.prepare("UPDATE profiles SET avatar_url = 'https://lh3.googleusercontent.com/a/x', avatar_mode = ? WHERE id = ?").bind(mode, a).run();
+    const push = async (content: string, n: number) => {
+      await stub.sendMessage(room, a, { content });
+      await until(async () => (await outbox(stub)).some((j) => j.kind === "msg"));
+      await fastForward(stub, 0);
+      await fcmFor(stub, token, n);
+      return fcmOf(token)[n - 1].message.data;
+    };
+    await avatar("letter");
+    const d = await push("📷 2", 1);
+    expect(d).toMatchObject({ body: "📷 2", ptype: "text", title: "Nok" });
+    expect(JSON.parse(d.sender)).toEqual({ id: a, name: "Nok", avatar: null });
+    expect(d).not.toHaveProperty("room_name");
+    await avatar("google");
+    await env.DB.prepare("UPDATE dm_threads SET is_group = 1, pair_key = NULL, name = 'ทีม' WHERE id = ?").bind(room.slice(3)).run();
+    const g = await push("หวัดดี", 2);
+    expect(g).toMatchObject({ body: "หวัดดี", ptype: "text", room_name: "ทีม", title: "Nok · ทีม" });
+    expect(JSON.parse(g.sender).avatar).toBe("https://lh3.googleusercontent.com/a/x");
+  });
+
+  it("แจ้งเตือนระบบของแอดมิน: หัวข้อไม่มีอิโมจี · ptype alert · ไม่มีข้อมูลคนส่ง", async () => {
+    const admin = await mkUser({ admin: true });
+    const token = fcmToken("alert");
+    await Push.registerFcm(ctxOf(admin), { token, ...APP });
+    const now = Date.now();
+    await env.DB.prepare("INSERT INTO client_errors (at, day, area, code, user_hash) VALUES (?, ?, 'call', 'no_call', 'h')").bind(now, new Date(now).toISOString().slice(0, 10)).run();
+    expect(await maybeAlert({ ...ctxOf(admin), env: { ...env, FCM_SERVICE_ACCOUNT: SA.json } as Env }, "call", "no_call", undefined, { threshold: 0 })).toBe("opened");
+    const d = fcmOf(token)[0].message.data;
+    expect(d).toMatchObject({ title: "AaiixZ Chat error", ptype: "alert", url: "https://app.aaiixz.com/chat/admin" });
+    expect(d).not.toHaveProperty("sender");
+  });
+
+  it("รูปที่ไม่ใช่ https/path ของเรา หรือยาวผิดปกติ = ไม่ส่งรูป", async () => {
+    const { a, b, room, token } = await setup({ web: false, fcm: true });
+    const E = { ...env, FCM_SERVICE_ACCOUNT: SA.json } as Env;
+    for (const avatar of ["http://x.test/a.png", "//x.test/a.png", "javascript:1", `https://x.test/${"a".repeat(400)}`]) await Push.deliver(E, { users: [b], room, title: "t", body: "b", url: "/", from: { id: a, name: "Nok", avatar } });
+    expect(fcmOf(token).map((m) => JSON.parse(m.message.data.sender).avatar)).toEqual([null, null, null, null]);
   });
 });
 
