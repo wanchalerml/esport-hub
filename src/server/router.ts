@@ -474,7 +474,7 @@ on("POST", "/api/rooms/:room/transcribe", async (st, req, p, env) => {
   if (r.was) await SttStats.countRedo(st.ctx.db, r.was, r.lang ?? null, r.text);
   else if (!r.cached) await SttStats.countTranscribed(st.ctx.db, r.lang ?? null, r.text); // #stt-correct-rate
   if (redo) await SpeechLang.setSpeechLang(st.ctx, b.lang);
-  return json({ text: r.text, cached: r.cached, edited: r.edited, lang: r.lang ?? null });
+  return json({ text: r.text, cached: r.cached, edited: r.edited, lang: r.lang ?? null, raw: r.raw ?? null });
 });
 // #stt-correct: เจ้าของข้อความเสียงแก้คำถอด (ปุ่มแก้คำเปิดได้เลย) · เก็บคู่ เสียง+คำเดิม+คำแก้ เฉพาะผู้ที่ยินยอมแยก + ผู้ใหญ่ + สวิตช์เปิด
 on("POST", "/api/rooms/:room/transcribe/correct", async (st, req, p, env) => {

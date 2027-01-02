@@ -831,6 +831,8 @@ export const u: UI = {
   sttRateTable: "表格",
   voiceTranscribing: "转写中…",
   voiceTranscriptTag: "自动转写",
+  voiceAiFixed: "AI 已调整 · 查看原文",
+  voiceShowFixed: "原始转写 · 查看调整后",
   voiceNoSpeech: "（未检测到语音）",
   voiceTranscribeQuota: "今日转写额度已用完——仍可播放语音",
   voiceTranscribeUserLimit: "你今天的转写额度已用完",

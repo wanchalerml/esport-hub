@@ -831,6 +831,8 @@ export const u: UI = {
   sttRateTable: "ຕາຕະລາງ",
   voiceTranscribing: "ກຳລັງຖອດສຽງ…",
   voiceTranscriptTag: "ຖອດສຽງອັດຕະໂນມັດ",
+  voiceAiFixed: "AI ປັບຄຳ · ເບິ່ງຄຳເດີມ",
+  voiceShowFixed: "ຄຳເດີມຈາກເຄື່ອງ · ເບິ່ງທີ່ປັບແລ້ວ",
   voiceNoSpeech: "(ບໍ່ໄດ້ຍິນຄຳເວົ້າ)",
   voiceTranscribeQuota: "ມື້ນີ້ຖອດຄວາມຄົບແລ້ວ — ຟັງສຽງໄດ້ຕາມປົກກະຕິ",
   voiceTranscribeUserLimit: "ມື້ນີ້ທ່ານຖອດຄວາມຄົບໂຄຕາແລ້ວ",

@@ -829,6 +829,8 @@ export const u: UI = {
   sttRateTable: "Bảng",
   voiceTranscribing: "Đang chuyển thành chữ…",
   voiceTranscriptTag: "Chép lời tự động",
+  voiceAiFixed: "AI đã chỉnh · xem bản gốc",
+  voiceShowFixed: "Bản chép gốc · xem bản đã chỉnh",
   voiceNoSpeech: "(không nghe thấy lời nói)",
   voiceTranscribeQuota: "Đã hết lượt chuyển giọng nói thành chữ hôm nay — bạn vẫn nghe được âm thanh",
   voiceTranscribeUserLimit: "Bạn đã chạm giới hạn chuyển chữ hôm nay",

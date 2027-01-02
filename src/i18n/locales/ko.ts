@@ -831,6 +831,8 @@ export const u: UI = {
   sttRateTable: "표",
   voiceTranscribing: "받아쓰는 중…",
   voiceTranscriptTag: "자동 받아쓰기",
+  voiceAiFixed: "AI가 다듬음 · 원문 보기",
+  voiceShowFixed: "원래 받아쓰기 · 다듬은 글 보기",
   voiceNoSpeech: "(말소리가 없어요)",
   voiceTranscribeQuota: "오늘 받아쓰기 한도에 도달했어요 — 음성은 계속 들을 수 있어요",
   voiceTranscribeUserLimit: "오늘 받아쓰기 한도를 다 썼어요",

@@ -830,6 +830,8 @@ export const u = {
   sttRateTable: "ตาราง",
   voiceTranscribing: "กำลังถอดเสียง…",
   voiceTranscriptTag: "ถอดเสียงอัตโนมัติ",
+  voiceAiFixed: "ปรับคำโดย AI · ดูคำเดิม",
+  voiceShowFixed: "คำเดิมจากเครื่อง · ดูที่ปรับแล้ว",
   voiceNoSpeech: "(ไม่ได้ยินคำพูด)",
   voiceTranscribeQuota: "วันนี้ถอดความครบแล้ว — ฟังเสียงได้ตามปกติ",
   voiceTranscribeUserLimit: "วันนี้คุณถอดความครบโควตาแล้ว",

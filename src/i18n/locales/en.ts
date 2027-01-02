@@ -829,6 +829,8 @@ export const u: UI = {
   sttRateTable: "Table",
   voiceTranscribing: "Transcribing…",
   voiceTranscriptTag: "Auto transcript",
+  voiceAiFixed: "Adjusted by AI · see original",
+  voiceShowFixed: "Original transcript · see adjusted",
   voiceNoSpeech: "(no speech detected)",
   voiceTranscribeQuota: "Today's transcription limit is reached — you can still play the audio",
   voiceTranscribeUserLimit: "You've reached your transcription limit for today",

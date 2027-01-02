@@ -843,6 +843,9 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
   const [ask, setAsk] = useState(false);
   // #stt-spoken-lang: เลือกภาษาที่พูดจริงแล้วถอดใหม่ · confirm = เคยแก้คำเองไว้ → ถามก่อนทับ
   const [lang, setLang] = useState<string | null>(null);
+  // #stt-room-accuracy: คำดิบก่อนปรับโดย AI · แตะป้ายเพื่อสลับดู
+  const [raw, setRaw] = useState<string | null>(null);
+  const [showRaw, setShowRaw] = useState(false);
   const [pickLang, setPickLang] = useState(false);
   const langBox = useRef<HTMLDivElement | null>(null);
   useOutsideClose(pickLang, () => setPickLang(false), [langBox]);
@@ -876,11 +879,12 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
         headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
         body: JSON.stringify({ key: f.key, ...redo }),
       });
-      const j = (await r.json()) as { text?: string; error?: string; edited?: boolean; lang?: string | null };
+      const j = (await r.json()) as { text?: string; error?: string; edited?: boolean; lang?: string | null; raw?: string | null };
       if (typeof j.text === "string") {
         setText(j.text || u.voiceNoSpeech);
         setEdited(!!j.edited);
         setLang(j.lang ?? null);
+        setRaw(j.raw ?? null);
         if (redo) {
           setPickLang(false);
           setAsk(false);
@@ -907,6 +911,7 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
       if (!r.ok || typeof j.text !== "string") throw new Error();
       setText(j.text);
       setEdited(!!j.edited);
+      if (j.edited) setRaw(null);
       setDraft(null);
       if (j.stored) setNote(u.sttPairSaved);
       setAsk(!!j.ask_consent && !askedRecently());
@@ -957,7 +962,13 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
           </form>
         ) : text !== null ? (
           <p className="voice-transcript" data-testid="voice-transcript">
-            <span className="tr-tag">{u.voiceTranscriptTag}</span> {text}
+            <span className="tr-tag">{u.voiceTranscriptTag}</span> {raw && showRaw ? raw : text}
+            {raw && (
+              <button type="button" className="tr-link" data-testid="voice-raw" aria-pressed={showRaw} onClick={(e) => (e.stopPropagation(), setShowRaw(!showRaw))}>
+                {" "}
+                {showRaw ? u.voiceShowFixed : u.voiceAiFixed}
+              </button>
+            )}
             {edited && <span className="help" data-testid="voice-fixed-tag"> · {u.voiceFixedTag}</span>}
             {mine && (
               <button type="button" className="tr-link" data-testid="voice-fix" onClick={(e) => (e.stopPropagation(), setDraft(text === u.voiceNoSpeech ? "" : text))}>

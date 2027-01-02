@@ -130,6 +130,27 @@ test("เจ้าของแก้คำถอด (ลาว) → ถามย
   await st.ctx.close();
 });
 
+// #stt-room-accuracy: คำที่ปรับโดย AI ต้องบอกบนจอ และแตะดูคำเดิมจากเครื่องได้ (คำตอบ API จำลอง — ขั้นเกลาปิดเป็นค่าเริ่ม)
+test("ป้ายปรับคำโดย AI: แตะสลับดูคำเดิม · ไม่ล้นจอ 6 ภาษา", async () => {
+  for (const [i, locale] of ["th", "en", "zh-Hans", "ko", "lo", "vi"].entries()) {
+    const s = await open(fakeMic!, "stc", `/c/${encodeURIComponent(room())}`, i % 2 ? 1280 : 320, locale);
+    await s.page.route(/\/transcribe$/, (r) => r.fulfill({ json: { text: "ตัวที่แปลอัตโนมัติ", raw: "ตัวที่แปรอัตโนมัติ", cached: true, edited: false, lang: "th" } }));
+    await inRoom(s.page);
+    await historyLoaded(s.page);
+    const b = s.page.locator(".msg.mine[data-mid] .voice-bubble").last();
+    await b.locator(".voice-text button.tr-link").first().click();
+    await expect(b.getByTestId("voice-transcript")).toContainText("ตัวที่แปลอัตโนมัติ");
+    const raw = b.getByTestId("voice-raw");
+    await expect(raw).toHaveAttribute("aria-pressed", "false");
+    await raw.click();
+    await expect(b.getByTestId("voice-transcript")).toContainText("ตัวที่แปรอัตโนมัติ");
+    await expect(raw).toHaveAttribute("aria-pressed", "true");
+    expect(await noHScroll(s.page)).toBe(true);
+    await s.page.screenshot({ path: `${SHOTS}/ai-fixed-${locale}.png` });
+    await s.ctx.close();
+  }
+});
+
 test("แอดมินตรวจคู่: ฟัง/เทียบ → ใช้ได้ · ไม่แสดงตัวตนผู้อัด", async () => {
   for (const width of [360, 1280]) {
     const a = await open(fakeMic!, "nok", "/admin/stt-pairs", width, "th");
