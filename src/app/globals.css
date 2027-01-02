@@ -997,7 +997,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .pv-missedVideo { --pv-a: #FF9A6B; --pv: #D91E4A; }
 .pv-photo { --pv-a: var(--arena-mark-green, #6ED78B); --pv: #0D8C7A; }
 .pv-file { --pv-a: #8FA8FF; --pv: #4A3FD6; }
-.pv-location { --pv-a: #FFC45C; --pv: #E0561B; }
+.pv-location, .pv-live, .pv-arrived { --pv-a: #FFC45C; --pv: #E0561B; }
 .pv-contact { --pv-a: #FF9EC4; --pv: #C02A86; }
 .pv-sticker { --pv-a: #D9A2FF; --pv: #7B2FE0; }
 .pv-wave { margin-right: 6px; vertical-align: middle; }

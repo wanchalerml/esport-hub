@@ -47,6 +47,20 @@ const ART: Record<PreviewKind, ReactNode> = {
       <circle cx="12" cy="9.5" r="2.7" fill="var(--pv)" />
     </>
   ),
+  live: (
+    <>
+      <path d="M12 2.5a7 7 0 0 0-7 7c0 4.8 7 12 7 12s7-7.2 7-12a7 7 0 0 0-7-7z" fill="#fff" />
+      <path d="M9 11.5a4.2 4.2 0 0 1 0-4.5M15 11.5a4.2 4.2 0 0 0 0-4.5" {...line} stroke="var(--pv)" strokeWidth="1.6" />
+      <circle cx="12" cy="9.3" r="1.5" fill="var(--pv)" />
+    </>
+  ),
+  arrived: (
+    <>
+      <path d="M6 3v18" {...line} stroke="#fff" strokeWidth="2.4" />
+      <path d="M7.5 4h10.2c.8 0 1.2.9.7 1.5L16 8.5l2.4 3c.5.6.1 1.5-.7 1.5H7.5z" fill="#fff" />
+      <path d="M10 8.3l1.6 1.6 2.6-2.8" {...line} stroke="var(--pv)" strokeWidth="1.6" />
+    </>
+  ),
   contact: (
     <>
       <circle cx="12" cy="8" r="4.3" fill="#fff" />

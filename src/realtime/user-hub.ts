@@ -39,7 +39,16 @@ export type HubServerMsg =
   | { t: "ev"; seq: number; ev: HubEvent; badge: Badge }
   | { t: "sync"; seq: number; events: { seq: number; ev: HubEvent }[]; full: boolean; badge: Badge }
   | { t: "pulse"; ev: HubPulse }
+  /** #live-location: แถบ "กำลังแชร์ตำแหน่ง" ของคนแชร์ ทุกหน้าทุกเครื่อง · null = ไม่ได้แชร์ · ไม่มีพิกัด */
+  | { t: "live"; live: HubLive | null }
   | { t: "pong" };
+
+export interface HubLive {
+  id: string;
+  room: string;
+  name: string;
+  left: number;
+}
 
 /** #msg-pin-star */
 export type StarRef = { n: number; room: string; message_id: string; at: number };
@@ -58,6 +67,8 @@ export class UserHub extends DurableObject<Env> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS unread (room TEXT PRIMARY KEY, n INTEGER NOT NULL)`);
     // #msg-pin-star: ข้อความที่เจ้าของ hub ติดดาว — เก็บแค่ห้อง + id + เวลา (ห้ามเก็บเนื้อหา)
     this.sql.exec(`CREATE TABLE IF NOT EXISTS stars (n INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL, message_id TEXT NOT NULL, at INTEGER NOT NULL, UNIQUE (room, message_id))`);
+    // #live-location: กำลังแชร์ตำแหน่งสดในห้องไหน (ชุดเดียวต่อคน) · ไม่มีพิกัด
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS live (k INTEGER PRIMARY KEY CHECK (k = 1), id TEXT NOT NULL, uid TEXT NOT NULL, room TEXT NOT NULL, name TEXT NOT NULL, until INTEGER NOT NULL)`);
     // #call-push-fcm: สายทดสอบที่โทรหาตัวเอง (ผู้ใช้ของ hub นี้คนเดียว) · waiting → ringing → ended
     this.sql.exec(
       `CREATE TABLE IF NOT EXISTS test_calls (id TEXT PRIMARY KEY, uid TEXT NOT NULL, at INTEGER NOT NULL, ring_at INTEGER NOT NULL,
@@ -97,11 +108,13 @@ export class UserHub extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ away: request.headers.get("x-eh-away") === "1", at: Date.now() });
     server.send(JSON.stringify({ t: "hello", seq: this.seq(), badge: this.badge() } satisfies HubServerMsg));
+    const live = this.hubLive();
+    if (live) server.send(JSON.stringify({ t: "live", live } satisfies HubServerMsg));
     return new Response(null, { status: 101, webSocket: client });
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    let m: { t?: string; after?: number; hidden?: boolean };
+    let m: { t?: string; after?: number; hidden?: boolean; id?: unknown; p?: unknown };
     try {
       m = JSON.parse(typeof raw === "string" ? raw : new TextDecoder().decode(raw));
     } catch {
@@ -110,6 +123,17 @@ export class UserHub extends DurableObject<Env> {
     // #arena-call-push: หน้าแอปซ่อน (จอดับ/สลับแอป) = ไม่นับว่า "เห็นอยู่" → สาย/ข้อความไป push แทน
     if (m.t === "vis") {
       ws.serializeAttachment({ away: !!m.hidden, at: Date.now() });
+      return;
+    }
+    // #live-location: เปิดหน้าอื่นอยู่ก็ส่งจุดใหม่ได้ → ห้องตรวจสิทธิ์และเก็บ (hub ไม่เก็บพิกัด)
+    if (m.t === "live") {
+      const l = this.liveRow();
+      if (!l || l.id !== m.id) return ws.send(JSON.stringify({ t: "live", live: this.hubLive() } satisfies HubServerMsg));
+      const now = Date.now();
+      if (now - this.liveAt < 5_000) return; // กันยิงรัว (ห้องมีเพดานของตัวเองอีกชั้น)
+      this.liveAt = now;
+      const on = await this.env.CHAT_ROOM.get(this.env.CHAT_ROOM.idFromName(l.room)).liveUpdate(l.room, l.uid, l.id, m.p).catch(() => true);
+      if (!on) await this.liveClear(l.id);
       return;
     }
     if (m.t === "sync") {
@@ -186,8 +210,45 @@ export class UserHub extends DurableObject<Env> {
     return n;
   }
 
-  /** ออกจากระบบ/ถูกระงับ = ตัดทุกแท็บ */
+  // ═════════════════════ #live-location ═════════════════════
+
+  private liveAt = 0;
+  private liveRow() {
+    return this.sql.exec<{ id: string; uid: string; room: string; name: string; until: number }>("SELECT * FROM live WHERE until > ?", Date.now()).toArray()[0] ?? null;
+  }
+  private hubLive(): HubLive | null {
+    const l = this.liveRow();
+    return l ? { id: l.id, room: l.room, name: l.name, left: l.until - Date.now() } : null;
+  }
+  private tellLive() {
+    const data = JSON.stringify({ t: "live", live: this.hubLive() } satisfies HubServerMsg);
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(data);
+      } catch {
+        // socket ปิดแล้ว
+      }
+    }
+  }
+  /** ChatRoom จองก่อนเริ่ม · false = กำลังแชร์ชุดอื่นอยู่ */
+  async liveSet(l: { id: string; uid: string; room: string; name: string; until: number }): Promise<boolean> {
+    if (this.liveRow()) return false;
+    this.sql.exec("INSERT OR REPLACE INTO live (k, id, uid, room, name, until) VALUES (1, ?, ?, ?, ?, ?)", l.id, l.uid, l.room, l.name, l.until);
+    this.tellLive();
+    return true;
+  }
+  async liveClear(id: string): Promise<void> {
+    if (!this.sql.exec("SELECT 1 FROM live WHERE id = ?", id).toArray().length) return;
+    this.sql.exec("DELETE FROM live");
+    this.liveAt = 0;
+    this.tellLive();
+  }
+
+  /** ออกจากระบบ/ถูกระงับ = ตัดทุกแท็บ + หยุดแชร์ตำแหน่งสด */
   async kick(reason = "session_ended"): Promise<number> {
+    const l = this.liveRow();
+    if (l) await this.env.CHAT_ROOM.get(this.env.CHAT_ROOM.idFromName(l.room)).liveStop(l.room, l.uid, l.id).catch(() => {});
+    if (l) this.sql.exec("DELETE FROM live");
     const sockets = this.ctx.getWebSockets();
     for (const ws of sockets) {
       try {

@@ -105,6 +105,8 @@ export interface Env {
   PREMIUM_VIDEO_ENABLED?: string;
   /** #call-record: "1" = เปิดปุ่มบันทึกเสียงสาย 1:1 · ปิดไว้จนข้อความนโยบายได้รับอนุมัติ */
   CALL_RECORD_ENABLED?: string;
+  /** #live-location: "1" = เปิดแชร์ตำแหน่งสด · ปิดไว้จนข้อความนโยบายได้รับอนุมัติ */
+  LIVE_LOCATION_ENABLED?: string;
   /** ทดสอบ TURN ในเครื่อง (coturn) เท่านั้น */
   DEV_TURN_URL?: string;
   DEV_TURN_USER?: string;

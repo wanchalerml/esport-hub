@@ -66,6 +66,7 @@ import * as TestCallResults from "./services/test-call-results";
 import * as Files from "./services/files";
 import * as Forward from "./services/forward";
 import * as Contacts from "./services/contacts";
+import * as Live from "./services/live";
 import { whoReacted } from "./services/reactions";
 import { listStars, setStar } from "./services/stars";
 import { searchRoom } from "./services/chat-search";
@@ -743,6 +744,10 @@ on("GET", "/api/map/tile/:z/:x/:y", async (st, _req, p) => {
   await requireActive(st.ctx);
   return MapTiles.fetchTile(MapTiles.tilePath(p.z, p.x, p.y));
 });
+// #live-location: เริ่ม/หยุด/ถึงแล้ว (จุดใหม่ส่งทาง WebSocket เดิม)
+on("POST", "/api/rooms/:room/live", async (st, req, p) => json(await Live.startLive(st.ctx, decodeURIComponent(p.room), await body(req)), 201));
+on("DELETE", "/api/rooms/:room/live/:id", async (st, _req, p) => (await Live.stopLive(st.ctx, decodeURIComponent(p.room), p.id), ok()));
+on("POST", "/api/rooms/:room/live/:id/arrive", async (st, _req, p) => json(await Live.arriveLive(st.ctx, decodeURIComponent(p.room), p.id)));
 // #link-preview-yt: ชื่อ/ช่อง/ภาพปกคลิป YouTube ผ่านเรา (ล็อกอิน + อยู่ในห้องนั้น · รับแค่รหัสคลิป)
 on("GET", "/api/rooms/:room/yt/:id", async (st, _req, p) => json(await LinkPreview.clipInfo(await LinkPreview.checkClip(st.ctx, decodeURIComponent(p.room), p.id))));
 on("GET", "/api/rooms/:room/yt/:id/cover", async (st, _req, p) => LinkPreview.clipCover(await LinkPreview.checkClip(st.ctx, decodeURIComponent(p.room), p.id)));

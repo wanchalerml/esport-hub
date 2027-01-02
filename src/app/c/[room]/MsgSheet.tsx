@@ -15,7 +15,7 @@ export const FORWARD_MAX = 5;
 
 /** ส่งต่อได้ไหม: ข้อความที่ลบแล้ว/การ์ดสาย = ไม่ได้ · ตำแหน่ง = เฉพาะของตัวเอง */
 export function canForward(m: Message, me: string): boolean {
-  if (m.deleted_at || m.call || m.callLog) return false;
+  if (m.deleted_at || m.call || m.callLog || m.live) return false;
   if (m.location && m.author_id !== me) return false;
   return true;
 }

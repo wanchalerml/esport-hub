@@ -45,7 +45,39 @@ export interface Message {
   contact?: { id: string } | null;
   /** แชร์ตำแหน่งครั้งเดียว (#chat-composer-plus) · ไม่ติดตามสด · null เมื่อถูกลบ */
   location?: GeoPoint | null;
+  /** #live-location: การ์ดแชร์ตำแหน่งสด / ข้อความ "ถึงแล้ว" · ไม่มีพิกัดที่นี่เสมอ (พิกัดมาทาง t:"live" ตอนยังแชร์อยู่เท่านั้น) · null เมื่อถูกลบ */
+  live?: LiveCard | LiveArrived | null;
 }
+
+/** end = เวลาที่จบ (ไม่มี = เซิร์ฟเวอร์ยังไม่ปิด) */
+export interface LiveCard {
+  until: number;
+  end?: number;
+}
+export interface LiveArrived {
+  arrive: true;
+}
+/** จุดล่าสุดของการแชร์สด 1 ชุด · age/left = ms นับจากเวลาเซิร์ฟเวอร์ (ไม่ต้องเชื่อนาฬิกาเครื่อง) · dest เฉพาะเมื่อคนแชร์เปิดให้เห็น */
+export interface LivePoint {
+  id: string;
+  p: GeoPoint;
+  age: number;
+  left: number;
+  dest?: { lat: number; lng: number };
+}
+/** เลือกได้เท่านี้ (นาที) ไม่มีแบบไม่จำกัด */
+export const LIVE_MINUTES = [15, 60, 480] as const;
+/** ความถี่ที่เครื่องคนแชร์ส่ง: ขยับเกิน 20 ม. ไม่ถี่กว่า 15 วิ · อยู่กับที่ทุก 60 วิ */
+export const LIVE_MOVE_M = 20;
+export const LIVE_MOVE_MS = 15_000;
+export const LIVE_IDLE_MS = 60_000;
+/** เซิร์ฟเวอร์ทิ้งจุดที่ถี่กว่านี้ (หลายแท็บ/หน้าเว็บที่ถูกแก้) */
+export const LIVE_MIN_MS = 10_000;
+/** เงียบเกินนี้ = ไม่แสดงว่ายังสด */
+export const LIVE_STALE_MS = 120_000;
+/** ถึงแล้ว: รัศมี + ความแม่นแย่สุดที่นับ */
+export const ARRIVE_M = 100;
+export const ARRIVE_ACC_M = 100;
 
 /** #msg-reply: deleted = ต้นฉบับถูกลบ (ไม่ส่งเนื้อหา) · seq ไว้โหลดประวัติไปหาต้นฉบับ (ไม่มี = ต้นฉบับไม่อยู่แล้ว) */
 export interface ReplyPreview {
@@ -106,6 +138,8 @@ export type ClientMsg =
   | { t: "send"; nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null }
   | { t: "edit"; id: string; content: string }
   | { t: "delete"; id: string }
+  /** #live-location: จุดใหม่ของการแชร์ที่ฉันเริ่มไว้ (id = ข้อความการ์ด) */
+  | { t: "live"; id: string; p: GeoPoint }
   // ───── โทร 1:1 (DM) — signaling ผ่าน WebSocket เดิม ─────
   | { t: "call"; action: "invite"; callId: string; video: boolean }
   | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string; reason?: "no_answer" }
@@ -196,7 +230,9 @@ export interface SearchPage {
 
 export type ServerMsg =
   /** pins (#msg-pin-star): ไม่มีช่องนี้ = ไม่มีหมุด */
-  | { t: "hello"; room: string; history: Message[]; online: string[]; pins?: ReplyPreview[] }
+  | { t: "hello"; room: string; history: Message[]; online: string[]; pins?: ReplyPreview[]; live?: LivePoint[] }
+  /** #live-location: จุดล่าสุด · จบแล้วมาเป็น t:"update" (live.end) */
+  | { t: "live"; live: LivePoint }
   | { t: "pins"; pins: ReplyPreview[] }
   /** ข้อความที่ฉันติดดาวในห้องนี้ (ส่งให้เจ้าของคนเดียว) */
   | { t: "stars"; ids: string[] }

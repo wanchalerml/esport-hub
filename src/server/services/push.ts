@@ -278,6 +278,15 @@ export function stickerPushText(content: string | null): PushJob["text"] {
   };
 }
 
+/** #live-location: แจ้งเตือนบอกแค่ว่าแชร์ตำแหน่งสด/ถึงแล้ว — ไม่มีพิกัดหรือชื่อสถานที่ */
+const LIVE_MARK = "\u0001live:";
+export const livePush = (kind: "share" | "arrive"): string => LIVE_MARK + kind;
+export function livePushText(content: string | null, name: string): PushJob["text"] {
+  if (!content?.startsWith(LIVE_MARK)) return undefined;
+  const arrive = content.endsWith("arrive");
+  return (L) => ({ body: (arrive ? L.liveArrived : L.liveShare).replace("{name}", () => name) });
+}
+
 async function textFor(locale: string | null): Promise<PushText> {
   const l: Locale = locale && isLocale(locale) ? locale : "th";
   if (!texts.has(l)) texts.set(l, (await loadLocale(l)).u.pushN);
