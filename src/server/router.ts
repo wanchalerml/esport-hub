@@ -82,6 +82,7 @@ import * as ReportDedupe from "./services/report-dedupe";
 import * as SupportMedia from "./services/support-media";
 import * as Composer from "./services/composer";
 import * as MapTiles from "./services/map-tiles";
+import * as LinkPreview from "./services/link-preview";
 import * as SpeechLang from "./services/speech-lang";
 import * as SttLab from "./services/stt-lab";
 import * as SttAlert from "./services/stt-alert";
@@ -742,6 +743,9 @@ on("GET", "/api/map/tile/:z/:x/:y", async (st, _req, p) => {
   await requireActive(st.ctx);
   return MapTiles.fetchTile(MapTiles.tilePath(p.z, p.x, p.y));
 });
+// #link-preview-yt: ชื่อ/ช่อง/ภาพปกคลิป YouTube ผ่านเรา (ล็อกอิน + อยู่ในห้องนั้น · รับแค่รหัสคลิป)
+on("GET", "/api/rooms/:room/yt/:id", async (st, _req, p) => json(await LinkPreview.clipInfo(await LinkPreview.checkClip(st.ctx, decodeURIComponent(p.room), p.id))));
+on("GET", "/api/rooms/:room/yt/:id/cover", async (st, _req, p) => LinkPreview.clipCover(await LinkPreview.checkClip(st.ctx, decodeURIComponent(p.room), p.id)));
 // #timeline (issue #213 T1): TIMELINE_ENABLED ไม่ใช่ "1" = 404 ทุกทาง
 on("GET", "/api/posts", async (st, req) => {
   const q = new URL(req.url).searchParams;

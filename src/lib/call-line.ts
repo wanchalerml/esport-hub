@@ -150,6 +150,10 @@ export const takeLeave = (room: string): unknown => (onRoomSocket(room) ? line!.
 export const callBusy = (): boolean => !!line?.busy;
 export const busyElsewhere = (room: string): boolean => !!line?.busy && line.room !== room;
 
+/** error ของสาย · ที่มี nonce = ของข้อความแชท (เช่น rate_limited) ต้องไม่จบสาย */
+export function isCallError(m: ServerMsg): boolean {
+  return m.t === "error" && !m.nonce && /^(call_|peer_|no_call)/.test(m.code);
+}
 /** ข้อความโทร/ข้อความแชทจาก socket ของห้อง 1:1 → สายของห้องนั้น */
 export function feed(room: string, m: ServerMsg): void {
   if (line?.room === room) {
@@ -321,7 +325,7 @@ class CallSocket {
     s.onopen = () => this.opened(s);
     s.onmessage = (e) => {
       const m = JSON.parse(e.data as string) as ServerMsg;
-      if (m.t === "message" || m.t === "call" || (m.t === "error" && /^(call_|peer_|no_call)/.test(m.code))) this.onMsg(m);
+      if (m.t === "message" || m.t === "call" || isCallError(m)) this.onMsg(m);
     };
     s.onclose = (e) => {
       if (this.ws !== s) return;

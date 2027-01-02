@@ -7,6 +7,25 @@
 - `queueCall` เก็บ answering/accept/SDP/ICE ของสายเดียว วาง/สายอื่น = ทิ้ง · socket ที่ตายแล้วแต่ดูเหมือนเปิด: ต่อใหม่แล้ว server ยังเรียก = ส่ง accept ซ้ำ · `gen` ใน DirectCall กันไมค์เปิดค้างหลังสายจบ
 - รหัสใน client_errors (area call): `accept_slow:2_5|5_10|10_20|20_30` · `accept_offline` · `accept_lost` · `answer_timeout` · `peer_answer_timeout` · `connect_timeout` · `no_audio_5s` · `no_call`
 - เทสต์: `test/call-answer.test.ts` · `test/call-line.test.ts` · `e2e/call-bg-keep.e2e.ts` (หัวข้อ #call-answer-silent)
+- error ของข้อความแชท (มี nonce เช่น rate_limited) ไม่ใช่ของสาย → `isCallError` ใน `src/lib/call-line.ts` ที่เดียว
+
+## #tap-callback แตะไอคอนสายที่ไม่ได้รับ แล้วโทรกลับ (issue #274 · 1 ม.ค. 2570)
+- รายการแชท: DM ที่ข้อความล่าสุดเป็นสายที่เราไม่ได้รับ → ไอคอนแตะได้ (`.chatrow-call` 44 px พี่น้องของลิงก์ แถวไม่สูงขึ้น) → แผ่น "โทรกลับ <ชื่อ>" (`home/CallBackSheet.tsx`) → เปิดห้องแล้วโทรด้วยชนิดสายเดิม · เงื่อนไขอยู่ที่ `missedFrom` ใน `lib/chat-preview.ts`
+- ทางโทรเดิมทั้งหมด: ตั๋วใช้ครั้งเดียวย้ายไป `lib/call-ticket.ts` และรับได้ทั้ง id คู่สนทนาหรือรหัสห้อง · ลิงก์ `?call=` จากข้างนอกยังต้องกดยืนยัน · ไม่แตะ server ไม่มี migration
+- แผ่นถามค้างบังจอจนห้องเปิด (แตะรัวครั้งที่สองเคยทะลุไปโดนเมนูล่าง) · ติดสายอยู่ = `u.callStay.busy` ในแผ่น · บล็อก/โทรไม่ได้ = เข้าห้องเฉย ๆ
+- ห้องที่เปิดอยู่แล้ว (จอคอม) รับ `?call=` ใหม่ได้ผ่าน `useSearchParams`
+
+## #link-preview-yt + #link-daily-check การ์ดคลิป YouTube และตัวตรวจลิงก์ (issue #273 · 1 ม.ค. 2570)
+- การ์ด: `youtubeId` (`src/lib/youtube.ts`) → `ClipCard.tsx` → `GET /api/rooms/:room/yt/:id` และ `/cover` (`src/server/services/link-preview.ts`) · ต้องอยู่ในห้อง · 120 คำขอ/นาที/คน (นับใน isolate) · แคช edge 24 ชม. ไม่ลง D1/R2 · เบราว์เซอร์ไม่ต่อ Google เอง · ไม่ฝัง iframe
+- ไม่ใช่เพื่อน = ไม่โหลดปกและถามก่อนเปิด · วัยรุ่นที่ถูกซ่อนลิงก์ = ไม่มีการ์ด · YouTube อยู่ใน blocked_domains = ไม่มีการ์ด · การ์ดสูงคงที่ทุกสถานะ
+- ตัวตรวจลิงก์: `scripts/link-check.mjs` (ส่วนคำนวณ `link-check-lib.mjs`) รัน `link-check.yml` 06:17 ทุกวัน เฉพาะเมื่ออยู่ใน main · เสีย = issue เดียว `[link-check]` ปิดเองเมื่อเขียว · repo เป็น public จึงใช้เครื่อง GitHub ที่ฟรี ไม่ใช้ kool-oracle
+- เพิ่มหน้าใหม่ที่มีตัวแปร `[x]` = ใส่ค่าสมมติใน `SAMPLE` · หน้าที่ปิดด้วยสวิตช์ = `SWITCHED_OFF` · `test/links-exist.test.ts` ทำให้ CI แดงเมื่อโค้ดสร้างลิงก์ไปหน้าที่ไม่มี (เคส /chat/out)
+
+## #ixzy-voice + #ixzy-season เสียงการ์ตูนและชุดเทศกาล (issue #272 · 1 ม.ค. 2570)
+- เสียง: ค่า pitch/rate ทั้งหมดอยู่ที่ `VOICE` ใน `src/lib/ixzy-voice.ts` · พูดจริงใน `src/lib/ixzy-speak.ts` (เบราว์เซอร์ → หรือ `ArenaAndroid.speak` ผลกลับเป็น event `arena-speak` detail `{id, state}`) · เรื่องจริงจัง (`isSerious`) = เสียงปกติเสมอ · ผู้ใช้เลือกใน ตั้งค่าผู้ช่วย จำใน localStorage `aaiixz-ixzy-voice`
+- คลิปสำเร็จรูป: วางไฟล์ที่ `public/ai/voice/th/<id>.mp3` แล้วเติม id ใน `CLIP_FILES` (`src/lib/voice-clips.ts`) · ข้อความต้องตรง i18n (มี test) · ห้ามเรียก API เสียงภายนอก/ใส่คีย์
+- คำลงท้ายไทย คับ/ค้าบบ อยู่ใน `brain.ts` แต่กติกาแอดมินใน D1 (/admin/support) ชนะ → ต้องแก้ค่า "ลงท้าย ครับ" ที่นั่นตอนขึ้นจริง
+- ชุดเทศกาล: `src/lib/ixzy-season.ts` ใช้ปฏิทินสติกเกอร์ `festivalSpans` · ภาพ `public/ai/season/` จากสาขา `claude/ixzy-assets` · กรอบวาง `DRESS` ใน `IxzyFace.tsx` วัดจากการซ้อนภาพต้นแบบ (ไม่ใช่ 0 0 128 128) · ลอยกระทงขึ้นเองเมื่อเติมวันทางการใน `festivals.ts` · ดูทุกชุดที่ `/support?preview=eyes`
 
 ## #chat-list-icons ไอคอนข้อความล่าสุด (issue #271 · 1 ม.ค. 2570) · รวมในใบเดียวกับ #ixzy-assistant + #links-tap-outside + #text-size-web (PR #270)
 - D1/ห้องยังเก็บข้อความสั้นเดิม (`🎤 0:12` `📞` `📷 3` …) และ push ใช้ค่านั้น · หน้าเว็บแยกชนิดด้วย `parsePreview` ใน `src/lib/chat-preview.ts` ที่เดียว · เพิ่มชนิดใหม่ใน `chat-room.ts` = เพิ่มที่นี่ + รูปใน `src/components/PreviewLine.tsx` + สี `.pv-*`

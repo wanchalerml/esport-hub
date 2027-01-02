@@ -394,6 +394,12 @@ test("#call-answer-silent: ไมค์ช้า / เส้นทางช้�
     if (slow === "ice") await slowIce(c.b, 7000);
     await answer(c.b);
     await expect(c.a.getByTestId("call-status"), slow).toContainText("รับสายแล้ว กำลังต่อ…", { timeout: 3000 });
+    // error ของข้อความแชทระหว่างกำลังต่อ (พิมพ์รัว) = สายไม่จบ
+    for (const p of [c.a, c.b])
+      await p.evaluate(() => {
+        const ws = (window as unknown as W).__rt.at(-1)!;
+        for (const code of ["rate_limited", "call_not_allowed", "no_call"]) ws.dispatchEvent(new MessageEvent("message", { data: JSON.stringify({ t: "error", code, nonce: "n1" }) }));
+      });
     await c.a.waitForTimeout(5000); // เลยเวลาเรียกแล้ว
     await expect(c.a.locator(".call-overlay"), slow).toBeVisible();
     await talking(c);

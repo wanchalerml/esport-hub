@@ -9,7 +9,8 @@ import { compareChats } from "@/lib/chat-sort";
 import { csrfToken } from "@/lib/api";
 import { Icon } from "@/components/Icon";
 import { PinMark, PreviewLine } from "@/components/PreviewLine";
-import { parsePreview, previewLabel } from "@/lib/chat-preview";
+import { missedFrom, parsePreview, previewLabel } from "@/lib/chat-preview";
+import { CallBackSheet } from "./CallBackSheet";
 import { Pic3d } from "@/components/Pic3d";
 import { IxzySmall } from "@/components/IxzyFace";
 import { useBadge, useHub, useHubConnected } from "@/lib/use-hub";
@@ -96,6 +97,9 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
   useEffect(() => setList(chats), [chats]);
   // #chat-pin: กดค้าง (มือถือ) / คลิกขวา / ปุ่ม ⋯ (คอม) → แผ่นเมนูปักหมุด
   const [sheet, setSheet] = useState<ChatRow | null>(null);
+  // #tap-callback: แตะไอคอนสายที่ไม่ได้รับ → ถามก่อนโทรกลับ
+  const [callRow, setCallRow] = useState<ChatRow | null>(null);
+  const callMedia = callRow && missedFrom(callRow);
   const press = useRef<{ t: number; x: number; y: number; fired: boolean } | null>(null);
   const startPress = (c: ChatRow, e: React.PointerEvent) => {
     if (e.pointerType === "mouse") return;
@@ -121,6 +125,25 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
       press.current = null;
     }
   };
+  /** กดค้าง/คลิกขวา = แผ่นเมนู · ปล่อยหลังกดค้าง = ไม่นับเป็นแตะ (แถวและไอคอนโทรกลับใช้ร่วมกัน) */
+  const pressProps = (c: ChatRow) => ({
+    onPointerDown: (e: React.PointerEvent) => startPress(c, e),
+    onPointerMove: movePress,
+    onPointerUp: endPress,
+    onPointerCancel: endPress,
+    onClickCapture: (e: React.MouseEvent) => {
+      if (press.current?.fired) {
+        e.preventDefault();
+        e.stopPropagation();
+        press.current = null;
+      }
+    },
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      endPress();
+      setSheet(c);
+    },
+  });
   const reload = () => (refresh ? refresh() : router.refresh());
   usePreloadTop(list.map((c) => c.room), (href) => router.prefetch(href, { kind: PrefetchKind.FULL }));
   // #typing-status: คนกำลังพิมพ์/อัดเสียงต่อห้อง (ชั่วคราว 5 วิ · ข้อความเข้า = ล้าง)
@@ -204,22 +227,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
               data-kind={c.kind}
               data-pinned={c.pinned_at !== null ? "1" : undefined}
               aria-current={c.room === active ? "page" : undefined}
-              onPointerDown={(e: React.PointerEvent) => startPress(c, e)}
-              onPointerMove={movePress}
-              onPointerUp={endPress}
-              onPointerCancel={endPress}
-              onClickCapture={(e: React.MouseEvent) => {
-                if (press.current?.fired) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  press.current = null;
-                }
-              }}
-              onContextMenu={(e: React.MouseEvent) => {
-                e.preventDefault();
-                endPress();
-                setSheet(c);
-              }}
+              {...pressProps(c)}
             >
               <Avatar name={c.title} src={c.avatar_url} size={48} />
               <span className="grow">
@@ -254,6 +262,9 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
                 </span>
               </span>
             </L>
+            {missedFrom(c) && !typingIn[c.room] && (
+              <button type="button" className="chatrow-call" aria-label={u.callBackTo.replace("{name}", () => c.title)} title={u.callBack} {...pressProps(c)} onClick={() => setCallRow(c)} data-testid="chatrow-call" />
+            )}
             <button type="button" className="chatrow-more" aria-label={`${u.chatOptions}: ${c.title}`} title={u.chatOptions} onClick={() => setSheet(c)} data-testid="chatrow-more">
               <Icon name="ellipsis" size={20} />
             </button>
@@ -261,6 +272,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
           ))}
         </section>
       )}
+      {callRow && callMedia && <CallBackSheet u={u} row={callRow} media={callMedia} onClose={() => setCallRow(null)} />}
       {sheet && (
         <PinSheet
           u={u}

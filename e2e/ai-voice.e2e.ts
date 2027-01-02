@@ -260,7 +260,7 @@ test("#kool-voice-short F: ปุ่มหยุด ตัดเสียงแ�
   await ctx.close();
 });
 
-const FILLERS_TH = ["ขอเช็กข้อมูลแป๊บนะครับ", "รอสักครู่นะครับ ผมกำลังค้นข้อมูลให้", "เดี๋ยวผมหาข้อมูลให้ดูนะครับ"];
+const FILLERS_TH = ["ขอเช็กข้อมูลแป๊บนะคับ", "รอสักครู่นะคับ ผมกำลังค้นข้อมูลให้", "เดี๋ยวผมหาข้อมูลให้ดูนะคับ"];
 test("#kool-voice-short I: ค้นเว็บ = พูดประโยคคั่น 1 ครั้ง (เสียงเบราว์เซอร์) ก่อนคำตอบ · คำถามที่ไม่ค้น = ไม่พูดคั่น", async () => {
   test.setTimeout(90_000);
   const { ctx, page } = await open("th");
@@ -277,6 +277,61 @@ test("#kool-voice-short I: ค้นเว็บ = พูดประโยค�
   expect((await spokenOf(page)).filter((t) => FILLERS_TH.includes(t))).toHaveLength(1);
   await expect(screenOf(page)).not.toHaveAttribute("data-filler", /.+/);
   await ctx.close();
+});
+
+/** WAV โทน 440 Hz ยาว sec วินาที (แทนไฟล์คลิปที่ยังไม่มี) */
+function tone(sec: number): Buffer {
+  const n = Math.round(8000 * sec);
+  const b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(12000 * Math.sin((i * 2 * Math.PI * 440) / 8000)), 44 + i * 2);
+  return b;
+}
+for (const how of ["เล่นคลิป", "คลิปเสีย", "กดหยุด"] as const)
+  test(`#ixzy-voice คลิปสำเร็จรูป: ${how}`, async () => {
+    test.setTimeout(60_000);
+    const { ctx, page } = await open("th");
+    let hits = 0;
+    await page.route("**/ai/voice/th/*.mp3", (r) => (hits++, how === "คลิปเสีย" ? r.abort() : r.fulfill({ contentType: "audio/wav", body: tone(how === "กดหยุด" ? 20 : 1) })));
+    await scriptTranscripts(page, ["อากาศกรุงเทพวันนี้เป็นไง"]);
+    await page.evaluate(() => Object.assign(window, { __voiceHeardMs: 200, __voiceClips: ["filler1", "filler2", "filler3"] }));
+    await page.locator('[data-testid="asst-call"]').click();
+    await expect(screenOf(page)).toHaveAttribute("data-filler", /.+/, { timeout: 30_000 });
+    expect(hits).toBe(1);
+    const filler = (await screenOf(page).getAttribute("data-filler"))!;
+    if (how === "กดหยุด") {
+      // ปากขยับตามระดับเสียงของคลิป แล้วกดหยุด = ตัดคลิป 20 วิทันที กลับไปฟัง
+      await expect.poll(() => page.locator(".asst-call .ix-talk-live").count()).toBe(1);
+      await page.getByTestId("call-stop-speak").click();
+      await expect(phase(page)).toHaveAttribute("data-phase", /listening/, { timeout: 8000 });
+      expect(await spokenOf(page)).toEqual([]);
+    } else {
+      await expect.poll(async () => (await spokenOf(page)).some((t) => t.includes("กรุงเทพ")), { timeout: 30_000 }).toBe(true);
+      expect((await spokenOf(page)).includes(filler), "คลิปเสีย = เสียงเบราว์เซอร์พูดแทน").toBe(how === "คลิปเสีย");
+    }
+    await ctx.close();
+  });
+
+test("#ixzy-voice ไฟล์ MeloTTS (อังกฤษ): เร่ง 1.15 ไม่รักษาความสูงเสียง · เลือกเสียงปกติ = ไฟล์เดิม", async () => {
+  test.setTimeout(60_000);
+  for (const style of ["cartoon", "normal"]) {
+    const { ctx, page } = await open("en");
+    await page.evaluate((v) => {
+      localStorage.setItem("aaiixz-ixzy-voice", v);
+      const w = window as unknown as { __rates: [number, boolean][]; __voiceHeardMs: number };
+      w.__rates = [];
+      w.__voiceHeardMs = 200;
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        if (this.src.startsWith("blob:")) w.__rates.push([this.playbackRate, this.preservesPitch]);
+        return play.call(this);
+      };
+    }, style);
+    await scriptTranscripts(page, ["hello there"]);
+    await page.locator('[data-testid="asst-call"]').click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __rates: unknown[] }).__rates[0]), { timeout: 20_000 }).toEqual(style === "cartoon" ? [1.15, false] : [1, true]);
+    await ctx.close();
+  }
 });
 
 async function center(loc: ReturnType<Page["locator"]>) {

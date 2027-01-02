@@ -4,12 +4,18 @@
  * ตัว = ภาพปั้นจากต้นแบบ (สาขา claude/ixzy-assets · design/ixzy/src/mascot.py ท่า wave ไม่เรียกตาและปาก) ห้ามวาดเอง/แก้สี
  * ตาและปาก = ทรงเดียวกับ face() ในต้นแบบ วาดทับเป็น SVG · หน่วย viewBox = หน่วยของต้นแบบ (ตาที่ 64±13, 66 · ปากที่ 64, 76)
  */
-import { useId, useRef, type ReactNode } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ixzySeason, seasonHidden, type Season } from "@/lib/ixzy-season";
 import { useRandomBlink } from "@/lib/use-random-blink";
 import type { EyeMode, Gesture } from "./RobotAvatar";
 
 const BODY = { href: "/chat/ai/ixzy-body.webp", x: 19.86, y: 0.12, w: 91.27, h: 106.16 };
 const SMALL = "/chat/ai/ixzy-body-sm.webp"; // กว้าง 144 px = 48 px ที่จอ 3x
+/** #ixzy-season: กรอบ 128×128 ของชุดเทศกาลเทียบกับตัวในหน่วยนี้ (วัดจากการซ้อนภาพต้นแบบ 512 px กับ ixzy-body.webp) */
+const DRESS = { x: 3.24, y: -0.29, s: 121.7 };
+/** ล่างสุดของของประกอบที่ยื่นเลยเท้า → ขยายกรอบเฉพาะชุดนั้น (ตัวเล็กลงไม่เกิน ~10%) */
+const DRESS_BOTTOM: Partial<Record<Season, number>> = { cny: 114.6, xmas: 114.6, halloween: 109.4, loykrathong: 118.4 };
+const noSub = () => () => {};
 const [LEFT, RIGHT, EYE_Y] = [51, 77, 66];
 // สีที่ได้จากภาพปั้นจริง (หมึก #2B1836 · ปาก #8E1F41 · ลิ้น #FF7E97 หลังโดนแสง)
 const [INK_TOP, INK, MOUTH, TONGUE, HEART] = ["#574D5E", "#3F3349", "#9D3F58", "#F17A95", "#FF3D74"];
@@ -109,22 +115,29 @@ function Face({ mode, level }: { mode: EyeMode; level?: number }) {
   );
 }
 
-/** ตัวเต็ม (หัวห้องผู้ช่วย · จอทักทาย · วิดีโอคอล) สูงเท่าหัวหุ่นเดิม */
-export function IxzyFace({ mode = "blink", gesture = "breathe", height = 160, label, level }: { mode?: EyeMode; gesture?: Gesture; height?: number; label?: string; level?: number }) {
+/** ตัวเต็ม (หัวห้องผู้ช่วย · จอทักทาย · วิดีโอคอล) · ใส่ชุดเทศกาลเองตามวันที่เวลาไทย (season = บังคับชุด, null = ไม่ใส่) */
+export function IxzyFace({ mode = "blink", gesture = "breathe", height = 160, label, level, season }: { mode?: EyeMode; gesture?: Gesture; height?: number; label?: string; level?: number; season?: Season | null }) {
+  const auto = useSyncExternalStore(noSub, () => ixzySeason(Date.now()), () => null);
+  const [broken, setBroken] = useState<Season | null>(null); // ภาพโหลดไม่ขึ้น = ตัวปกติ
+  const want = season === undefined ? auto : season;
+  const wear = want && want !== broken ? want : null;
+  const box = wear ? { x: DRESS.x - 0.5, y: BODY.y, w: DRESS.s + 1, h: (DRESS_BOTTOM[wear] ?? BODY.y + BODY.h) - BODY.y } : BODY;
   return (
     <svg
       className="robot robot-face ixzy-face"
       data-eye={mode}
+      data-season={wear ?? undefined}
       data-gesture={gesture ?? undefined}
       height={height}
-      width={Math.round((height * BODY.w) / BODY.h)}
-      viewBox={`${BODY.x} ${BODY.y} ${BODY.w} ${BODY.h}`}
+      width={Math.round((height * box.w) / box.h)}
+      viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
       <g className="rb-all">
         <image href={BODY.href} x={BODY.x} y={BODY.y} width={BODY.w} height={BODY.h} />
+        {wear && !seasonHidden(wear, mode) && <image className="ix-dress" href={`/chat/ai/season/${wear}.webp`} x={DRESS.x} y={DRESS.y} width={DRESS.s} height={DRESS.s} onError={() => setBroken(wear)} />}
         <Face mode={mode} level={level} />
       </g>
     </svg>

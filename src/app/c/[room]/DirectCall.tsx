@@ -52,7 +52,7 @@ import { errorCode, reportClientError } from "@/lib/client-errors";
 import { nativeCallState, onNativeHangup } from "@/lib/native-call";
 import { useCallBackGuard } from "@/lib/use-call-back-guard";
 import { announceIncomingCall, markInCall, pushLayer } from "@/lib/back-layers";
-import { takeWant, type CallHandle } from "@/lib/call-line";
+import { isCallError, takeWant, type CallHandle } from "@/lib/call-line";
 import { useLeaveAsk, useMiniVideo } from "@/lib/use-call-mini";
 import { takeIosCallNote, useWakeLock } from "@/lib/use-call-ios";
 
@@ -754,6 +754,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   useEffect(() => {
     const h = (e: Event) => {
       const m = (e as CustomEvent<ServerMsg>).detail;
+      if (m.t === "error" && !isCallError(m)) return; // error ของข้อความแชท (nonce · rate_limited) ต้องไม่จบสาย
       if (m.t === "error" && callId.current && phase === "outgoing") {
         reportClientError({ area: "call", code: errorCode(m.code, "call_error") });
         void cleanup(u.callErrors[m.code] ?? m.code);

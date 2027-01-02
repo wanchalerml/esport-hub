@@ -1,6 +1,7 @@
 import { EMOTIONS, EYE_MODES, RobotFull, RobotHead, emotionEye, emotionGesture, type Gesture } from "@/components/RobotAvatar";
 import { RobotFace } from "@/components/RobotFace";
 import { IxzyFace, IxzySmall } from "@/components/IxzyFace";
+import { SEASONS } from "@/lib/ixzy-season";
 
 const GESTURES: Exclude<Gesture, null>[] = ["breathe", "tilt", "nod", "shake", "wave", "bow", "back"];
 
@@ -34,11 +35,20 @@ export function EyeGallery() {
       <section className="eye-grid" data-testid="ixzy-grid">
         {EYE_MODES.map((m) => (
           <figure key={m} data-ixzy={m}>
-            <IxzyFace height={120} mode={m} gesture={null} level={m === "talk" ? 0.7 : undefined} />
+            <IxzyFace height={120} mode={m} gesture={null} season={null} level={m === "talk" ? 0.7 : undefined} />
             <IxzySmall mode={m} />
             <figcaption>{m}</figcaption>
           </figure>
         ))}
+      </section>
+      {/* ชุดเทศกาล (#ixzy-season) ทุกชุด · ปกติ และหน้าขอโทษ (ซ่อนพลุ/หัวใจ) */}
+      <section className="eye-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))" }} data-testid="season-grid">
+        {SEASONS.flatMap((s) => (["happy", "sorry"] as const).map((m) => (
+          <figure key={s + m} data-dress={s}>
+            <IxzyFace height={120} mode={m} gesture={null} season={s} />
+            <figcaption>{s} · {m}</figcaption>
+          </figure>
+        )))}
       </section>
       {/* หัวหุ่นหน้าตรง (#esport-ai-robot-face) ทุกโหมดตา */}
       <section className="eye-grid" data-testid="face-grid">

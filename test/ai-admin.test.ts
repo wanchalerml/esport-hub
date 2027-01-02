@@ -195,11 +195,11 @@ describe("#esport-ai-general: เรื่องทั่วไป + ค้น�
     expect(p).toContain("answer helpfully and fully from your own knowledge");
     expect(p).toContain("[HANDOFF]");
   });
-  it("#kool-smarter: ไม่รู้ให้ค้น · เดาคำที่ถอดเสียงผิด · ไทยใช้ ผม/ครับ · ตอบยาวได้เมื่อเป็นคำถามความรู้", () => {
+  it("#kool-smarter: ไม่รู้ให้ค้น · เดาคำที่ถอดเสียงผิด · ไทยใช้ ผม/คับ · ตอบยาวได้เมื่อเป็นคำถามความรู้", () => {
     const p = systemPrompt(DEFAULT_PERSONA, "th");
     expect(p).toContain("research it rather than guessing");
     expect(p).toContain("speech-to-text");
-    expect(p).toContain("ผม/ครับ");
+    expect(p).toMatch(/call yourself ผม or อิ๊กซี่.*use plain ครับ/);
     expect(p).toContain("up to about 8 sentences");
     const body = buildRequest({ persona: DEFAULT_PERSONA, lang: "th", history: [], kb: [], question: "x", userHash: "h", search: { available: true, teen: false } }).body as unknown as { messages: { content: unknown }[]; max_tokens: number };
     expect(JSON.stringify(body.messages.at(-1))).toContain("do not know or are not confident");

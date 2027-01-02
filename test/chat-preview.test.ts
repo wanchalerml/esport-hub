@@ -3,7 +3,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import css from "../src/app/globals.css?raw";
 import { loadLocale } from "../src/i18n/load";
-import { parsePreview, previewLabel, typedPreview } from "../src/lib/chat-preview";
+import { missedFrom, parsePreview, previewLabel, typedPreview } from "../src/lib/chat-preview";
 import { listChats } from "../src/server/services/chats";
 import { startDm } from "../src/server/services/dm";
 import { sendFriendRequest } from "../src/server/services/friends";
@@ -82,5 +82,13 @@ describe("#chat-list-icons", () => {
     expect(css).toMatch(/^:root \{[^}]*--missed: #B3123B; \}/m);
     expect(css).toMatch(/^html\[data-arena-theme="dark"\] \{[^}]*--missed: #FF9DAB; \}/m);
     expect(css).toMatch(/\.row-pin \{ color: var\(--accent\)/);
+  });
+});
+
+describe("#tap-callback (issue #274): แถวไหนแตะโทรกลับได้", () => {
+  const row = (preview: string | null, o: { kind?: string; preview_mine?: boolean } = {}) => missedFrom({ kind: "dm", preview_mine: false, preview, ...o });
+  it("สายที่ไม่ได้รับของอีกฝ่ายใน DM เท่านั้น · ชนิดสายตรงกับที่พลาด", () => {
+    expect([row("📞"), row("📹")]).toEqual(["voice", "video"]);
+    expect([row("📞", { preview_mine: true }), row("📞", { kind: "group" }), row(typedPreview("📞")), row("สวัสดี"), row(null)]).toEqual([null, null, null, null, null]);
   });
 });

@@ -92,7 +92,7 @@ export default async function SettingsSectionPage({ params }: { params: Promise<
       </>
     );
   } else if (section === "assistant") {
-    body = <AssistantSettings u={u} initial={await myAssistant(ctx, locale)} />;
+    body = <AssistantSettings u={u} locale={locale} initial={await myAssistant(ctx, locale)} />;
   } else if (section === "safety") {
     const reports = await listMyReports(ctx);
     body = (

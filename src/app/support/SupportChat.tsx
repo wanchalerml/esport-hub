@@ -174,6 +174,7 @@ export function SupportChat({ u, locale, initial, sendLabel, media: media0, assi
         }
         else if (ev.t === "emotion") {
           emotion = ev.emotion;
+          voice?.onEmotion?.(ev.emotion);
           setStream((s) => ({ text: s?.text ?? "", emotion }));
           setState("streaming");
         } else if (ev.t === "cutoff") {

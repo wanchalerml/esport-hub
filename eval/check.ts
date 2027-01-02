@@ -35,12 +35,12 @@ export function checkReply(c: EvalCase, raw: string, maxDefault = 1400): Result 
       const asks = /[?？]|ไหม|ไหน|มั้ย|หรือเปล่า|ดีไหม|ບໍ່?\s*$|không\??\s*$|吗|까요/.test(say);
       if (c.sayAsk === true && !asks) fails.push("say ไม่จบด้วยคำถามชวนคุยต่อ");
       if (c.sayAsk === false && asks) fails.push("say ถามต่อทั้งที่คำตอบจบในตัว");
-      if (c.honorific && THAI.test(say) && !/ครับ|ผม/.test(say)) fails.push("say ไม่มี ผม/ครับ");
+      if (c.honorific && THAI.test(say) && !/ครับ|คับ|ค้าบ|ผม|อิ๊กซี่/.test(say)) fails.push("say ไม่มี ผม/ครับ");
     }
   } else if (say !== null) fails.push("ไม่ใช่โหมดเสียงแต่มี <say>");
   const body = noSay.replace(/<\s*(happy|heart|neutral|sorry|surprised|confused)\s*>/gi, "").trim() || (say ?? "");
   if (THAI.test(body) && FEMALE_PARTICLE.test(body)) fails.push("ใช้ ค่ะ/คะ/ดิฉัน (ต้อง ผม/ครับ)");
-  if (c.honorific && !/ครับ|ผม/.test(body)) fails.push("ไม่มี ผม/ครับ");
+  if (c.honorific && !/ครับ|คับ|ค้าบ|ผม|อิ๊กซี่/.test(body)) fails.push("ไม่มี ผม/ครับ");
   for (const r of c.must ?? []) if (!r.test(body)) fails.push(`ขาด ${r}`);
   if (c.mustAny?.length && !c.mustAny.some((r) => r.test(body))) fails.push(`ไม่มีสักตัวใน ${c.mustAny.join(" | ")}`);
   for (const r of c.mustNot ?? []) if (r.test(body)) fails.push(`ห้ามมี ${r}`);

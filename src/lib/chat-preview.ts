@@ -51,3 +51,10 @@ export function previewLabel(p: ChatPreview, u: PreviewWords, mine: boolean): st
       return u.msgReply[p.kind];
   }
 }
+
+/** #tap-callback (issue #274): แถวนี้โทรกลับได้ไหม — DM 1:1 ที่อีกฝ่ายโทรมาแล้วเราไม่ได้รับเท่านั้น (อิโมจิที่คนพิมพ์เองไม่นับ) */
+export function missedFrom(c: { kind: string; preview: string | null; preview_mine: boolean }): "voice" | "video" | null {
+  if (c.kind !== "dm" || c.preview_mine || c.preview === null) return null;
+  const k = parsePreview(c.preview).kind;
+  return k === "missed" ? "voice" : k === "missedVideo" ? "video" : null;
+}

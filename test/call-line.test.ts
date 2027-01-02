@@ -233,4 +233,12 @@ describe("สายที่สอง", () => {
     L.queueCall(r, m("invite", "c4"));
     expect(r).toEqual([m("invite", "c4")]);
   });
+
+  it("isCallError: error ของข้อความแชท (มี nonce / rate_limited) ไม่ใช่ของสาย", () => {
+    expect(L.isCallError({ t: "error", code: "no_call" })).toBe(true);
+    expect(L.isCallError({ t: "error", code: "call_not_allowed" })).toBe(true);
+    expect(L.isCallError({ t: "error", code: "rate_limited", nonce: "n1" })).toBe(false);
+    expect(L.isCallError({ t: "error", code: "rate_limited" })).toBe(false);
+    expect(L.isCallError({ t: "error", code: "call_not_allowed", nonce: "n1" })).toBe(false);
+  });
 });

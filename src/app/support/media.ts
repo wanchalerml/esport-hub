@@ -6,6 +6,8 @@ export type MediaKind = "image" | "frame" | "pdf" | "text";
 /** #kool-voice-short: ถามจากโหมดคุยด้วยเสียง — เซิร์ฟเวอร์ส่ง event "say" (ใจความสั้นสำหรับพูด) มาก่อนคำตอบเต็ม */
 export type AskVoice = {
   onSay: (say: string) => void;
+  /** แท็กอารมณ์ของคำตอบ (มาก่อน say) — ขอโทษ/ปลอบ = เสียงปกติ (#ixzy-voice) */
+  onEmotion?: (emotion: string) => void;
   /** AI เริ่มค้นเว็บ (server_tool_use) — โหมดเสียงพูดประโยคคั่นหนึ่งครั้ง (#kool-voice-short I) */
   onSearching?: () => void;
   /** คำตอบถูกตัดเพราะชนเพดาน token — โหมดเสียงพูดบอกว่า "ยังมีต่อ" (#kool-voice-short2) */
