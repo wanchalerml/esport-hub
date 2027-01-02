@@ -360,3 +360,9 @@ it("push: บอกแค่ว่าแชร์ตำแหน่งสด/ถ
   expect(livePushText(livePush("arrive"), "B")!(L, "th").body).toBe("B ถึงแล้ว");
   expect(livePushText("📡", "B")).toBeUndefined();
 });
+
+it("แถบแชร์ใน layout ฟังอย่างเดียว ไม่เปิดเส้น hub ก่อนเนื้อหน้า (เคยทำให้รายการแชทพลาดข้อความแรก)", () => {
+  const src = Object.values(import.meta.glob("../src/lib/live-share.ts", { query: "?raw", import: "default", eager: true }))[0] as string;
+  expect(src).toContain("listenHub(");
+  expect(src).not.toContain("onHub(");
+});

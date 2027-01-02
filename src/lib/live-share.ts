@@ -4,7 +4,7 @@
  * ในเครื่องเก็บแค่ id/เวลา/จุดหมาย (localStorage) และลบทันทีที่จบ · จุดหมายไม่ส่งออกจากเครื่องถ้าไม่เปิดให้เพื่อนเห็น
  */
 import { api } from "./api";
-import { onHub, sendHub } from "./hub-client";
+import { listenHub, startHub, sendHub } from "./hub-client";
 import { arrived, arriveStart, arriveStep, shouldSend, type Arrive } from "./live-track";
 import type { GeoPoint } from "@/realtime/protocol";
 import type { HubLive } from "@/realtime/user-hub";
@@ -180,9 +180,15 @@ function track() {
 
 /** LiveBar (layout) เรียกครั้งเดียวต่อหน้า */
 export function runLiveShare(): () => void {
-  const off = onHub((e) => {
+  const off = listenHub((e) => {
     if (e.t === "live") onLive(e.live);
   });
+  // กำลังแชร์และหน้านี้ไม่ได้เปิดเส้นเอง → เปิดหลังเนื้อหน้าพร้อม
+  let later: ReturnType<typeof setTimeout> | undefined;
+  const need = () => {
+    if (share) later ??= setTimeout(startHub, 2_000);
+  };
+  const offShare = subscribeShare(need);
   const wake = () => {
     track();
     void flush();
@@ -190,6 +196,7 @@ export function runLiveShare(): () => void {
   // เครื่องที่แชร์อยู่: แถบขึ้นทันทีที่เปิดหน้า ไม่รอต่อเซิร์ฟเวอร์ (ต่อแล้วใช้สถานะจริงของเซิร์ฟเวอร์)
   const r = read();
   if (!share && r && r.todo !== "arrive" && r.until > Date.now()) set({ id: r.id, room: r.room, name: r.name, end: performance.now() + r.until - Date.now(), stopping: r.todo === "stop", noGps: false });
+  need();
   track();
   void flush();
   document.addEventListener("visibilitychange", wake);
@@ -197,6 +204,8 @@ export function runLiveShare(): () => void {
   window.addEventListener("storage", wake);
   return () => {
     off();
+    offShare();
+    clearTimeout(later);
     document.removeEventListener("visibilitychange", wake);
     window.removeEventListener("online", wake);
     window.removeEventListener("storage", wake);

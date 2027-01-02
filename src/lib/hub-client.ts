@@ -142,6 +142,14 @@ function start() {
 /** ฟัง event ทุกหน้า · คืนฟังก์ชันเลิกฟัง */
 export function onHub(l: Listener): () => void {
   start();
+  return listenHub(l);
+}
+
+/** ให้เส้นเปิดอยู่ (ไม่ทำอะไรถ้าเปิดแล้ว) */
+export const startHub = start;
+
+/** ฟังอย่างเดียว ไม่เปิดเส้นเอง — สำหรับของใน layout ที่ขึ้นก่อนเนื้อหน้า (เปิดก่อนหน้าพร้อมฟัง = หน้าพลาดข้อความแรก) */
+export function listenHub(l: Listener): () => void {
   listeners.add(l);
   return () => listeners.delete(l);
 }
