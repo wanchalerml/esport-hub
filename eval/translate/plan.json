@@ -1,1 +1,1 @@
-{"_note": "เพดานรวมทุกชุดวัด 4,000 neurons ต่อวัน UTC (Kelvin/แผน 2 ม.ค. 2570)", "day": "2027-01-02", "start": 0, "max": 1100, "engines": ["glm47"]}
+{"_note": "เพดานรวมทุกชุดวัด 4,000 neurons ต่อวัน UTC (Kelvin/แผน 2 ม.ค. 2570)", "day": "2027-01-02", "start": 0, "max": 3850, "engines": ["m2m100", "gemma4", "sealion", "glm47"]}

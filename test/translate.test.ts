@@ -174,15 +174,17 @@ describe("#chat-translate-better: ตัวตรวจคำแปล + ตก�
     const m = await stub.sendMessage(room, a, { content: "good morning team" });
     await stub.translateMessage(room, b, m.id, "th", false);
     const put = (text: string, model: string | null) => runInDurableObject(stub, (_i, st) => void st.storage.sql.exec("UPDATE translations SET text = ?, model = ? WHERE message_id = ?", text, model, m.id));
-    await put("ของเก่าไม่มีรุ่น", null); // ตัวหลักตอนนี้ = m2m100 → ยังใช้ได้
-    expect(await stub.translateMessage(room, b, m.id, "th", false)).toMatchObject({ text: "ของเก่าไม่มีรุ่น", cached: true });
+    await put("ของรุ่นปัจจุบัน", "gemma4"); // ตัวหลักตอนนี้ (DEFAULT_ENGINE) → ใช้ได้เลย
+    expect(await stub.translateMessage(room, b, m.id, "th", false)).toMatchObject({ text: "ของรุ่นปัจจุบัน", cached: true });
+    await put("ของเก่าไม่มีรุ่น", null); // ก่อนมีช่อง model = m2m100 → แปลใหม่
+    expect(await stub.translateMessage(room, b, m.id, "th", false)).toMatchObject({ text: "[th] good morning team", cached: false });
     await put("ของเก่าต่างรุ่น", "glm47");
     await setUsage(FREE_NEURONS_PER_DAY * LLM_STOP_RATIO);
     expect(await stub.translateMessage(room, b, m.id, "th", true)).toMatchObject({ text: "ของเก่าต่างรุ่น", cached: true });
     await setUsage(0);
     expect(await stub.translateMessage(room, b, m.id, "th", true)).toMatchObject({ text: "[th] good morning team", cached: false });
     expect((await stub.translateMessage(room, b, m.id, "th", true)).cached).toBe(true);
-    await put("", "m2m100x");
+    await put("", "gemma4x");
     expect(await rpcErr(() => stub.translateMessage(room, b, m.id, "th", true))).toContain("translate_unsure");
   });
 });

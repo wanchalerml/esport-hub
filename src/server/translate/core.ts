@@ -8,8 +8,8 @@ import type { Env } from "../env";
 import { utcDay } from "../usage";
 
 export const FREE_NEURONS_PER_DAY = 10_000;
-/** ตัวแปลหลัก · เปลี่ยนเมื่อมีผลวัดจาก eval/translate แล้วเท่านั้น (ตอนนี้ยังไม่วัด = ตัวเดิม) */
-export const DEFAULT_ENGINE: Engine = "m2m100";
+/** ตัวแปลหลัก · เปลี่ยนเมื่อมีผลวัดจาก eval/translate แล้วเท่านั้น (ผลล่าสุด eval/translate/RESULT.md) */
+export const DEFAULT_ENGINE: Engine = "gemma4";
 /** ใช้โควตาวันนี้ถึงเท่านี้ = เลิกใช้ตัวหลัก ใช้ m2m100 แทน (เหลือ 40% ให้ถอดเสียงตามเพดานเดิม) */
 export const LLM_STOP_RATIO = 0.6;
 const LLM_TIMEOUT_MS = 12_000;
