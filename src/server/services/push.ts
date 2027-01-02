@@ -24,6 +24,7 @@ import { withBase } from "@/lib/base-path";
 import { parsePreview, pushLabel, pushType, type PushType } from "@/lib/chat-preview";
 import { stickerWord } from "@/stickers/three-d";
 import { navConfig } from "@/lib/shell-nav";
+import { isExtraWebOrigin } from "@/lib/web-origins";
 
 export const MAX_SUBS_PER_USER = 10;
 /** ต่อรอบ alarm/คำขอ: ≤ 40 การส่ง (เพดาน subrequest ของ Workers Free = 50) */
@@ -64,6 +65,8 @@ export async function pushStatus(ctx: Ctx) {
 export function pushOrigin(env: Env, origin: string | null, self: string): string | null {
   // #notify-contract-v2 ข้อ 5: สมัครจาก app.aaiixz.com/chat (SW ของแอป) → จำ origin ไว้ทำลิงก์เต็ม https://app.aaiixz.com/chat/...
   if (origin && origin === navConfig(env).shell) return origin;
+  // #chat-domain: สมัครที่ chat.aaiixz.com → จำไว้ (ลิงก์ในแจ้งเตือนเปิดที่ chat · ใช้แยกเครื่องตอนย้ายโดเมน) · arena = null เหมือนเดิม
+  if (origin && origin === self && isExtraWebOrigin(env, origin)) return origin;
   if (!origin || origin === self) return null;
   const extra = (env.PUSH_EXTRA_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   if (extra.includes(origin)) return origin;
@@ -305,10 +308,10 @@ async function textFor(locale: string | null): Promise<PushText> {
   return texts.get(l)!;
 }
 
-/** ลิงก์ในแจ้งเตือน: หน้าแชทอยู่ใต้ /chat · สมัครจาก app.aaiixz.com = https://app.aaiixz.com/chat/... (เปิดในแอปเดียวกัน) · origin อื่นใน PUSH_EXTRA_ORIGINS = ลิงก์เต็มของ arena · ที่เหลือ = path */
+/** ลิงก์ในแจ้งเตือน: หน้าแชทอยู่ใต้ /chat · สมัครจาก app.aaiixz.com = https://app.aaiixz.com/chat/... (เปิดในแอปเดียวกัน) · สมัครจาก chat.aaiixz.com = https://chat.aaiixz.com/chat/... (#chat-domain · เทียบรายการคงที่) · origin อื่นใน PUSH_EXTRA_ORIGINS = ลิงก์เต็มของ arena · ที่เหลือ = path */
 export function pushUrl(env: Env, origin: string | null, url: string, site?: string): string {
   const path = withBase(url);
-  if (origin && origin === navConfig(env).shell) return origin + path;
+  if (origin && (origin === navConfig(env).shell || isExtraWebOrigin(env, origin))) return origin + path;
   return origin && site ? site + path : path;
 }
 

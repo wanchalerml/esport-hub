@@ -1,7 +1,7 @@
 /**
  * #link-daily-check (issue #273): เปิดทุกหน้า + ทุก href ของหน้าสาธารณะ + manifest/ไอคอน/sw บนเว็บจริง วันละครั้ง
  * ไม่ล็อกอิน ไม่มี secret ไม่อ่านข้อความผู้ใช้ · ≤ 1 คำขอ/วินาที · เสียแล้วลองซ้ำ 2 ครั้งห่าง 30 วิ ก่อนนับว่าแดง
- * ใช้: node scripts/link-check.mjs [origin …]   (ค่าเริ่ม = arena + app) · LINK_CHECK_GAP_MS / LINK_CHECK_RETRY_MS สำหรับรันในเครื่อง
+ * ใช้: node scripts/link-check.mjs [origin …]   (ค่าเริ่ม = arena + chat + app) · LINK_CHECK_GAP_MS / LINK_CHECK_RETRY_MS สำหรับรันในเครื่อง
  * มี GITHUB_TOKEN + GITHUB_REPOSITORY = เปิด/อัปเดต/ปิด issue [link-check]
  */
 import { appendFileSync, readdirSync } from "node:fs";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { hrefsIn, isRed, pagesToCheck, PUBLIC_PAGES, syncIssue } from "./link-check-lib.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const HOSTS = process.argv.length > 2 ? process.argv.slice(2) : ["https://arena.aaiixz.com", "https://app.aaiixz.com"];
+const HOSTS = process.argv.length > 2 ? process.argv.slice(2) : ["https://arena.aaiixz.com", "https://chat.aaiixz.com", "https://app.aaiixz.com"];
 const GAP = Number(process.env.LINK_CHECK_GAP_MS ?? 1000);
 const RETRY = Number(process.env.LINK_CHECK_RETRY_MS ?? 30_000);
 const UA = "AaiixZLinkCheck/1.0 (+https://arena.aaiixz.com)";

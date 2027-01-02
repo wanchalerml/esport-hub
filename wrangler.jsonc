@@ -58,7 +58,8 @@
       "workers_dev": false,
       // #arena-chat-same-origin: app.aaiixz.com/chat* → Worker นี้ (Worker route ใน zone aaiixz.com เดิม ไม่สร้าง/แก้ DNS record)
       // รากของ app.aaiixz.com เป็นของ shell · route ที่เจาะจง path ชนะ route/โดเมนทั้งโฮสต์ของ shell
-      "routes": [{ "pattern": "arena.aaiixz.com", "custom_domain": true }, { "pattern": "app.aaiixz.com/chat*", "zone_name": "aaiixz.com" }],
+      // #chat-domain (issue 283): chat.aaiixz.com = ที่อยู่ที่สองของ Worker เดิม · merge = สร้างโดเมนทันที → deploy-production ตรวจก่อนด้วย scripts/chat-domain-check.mjs
+      "routes": [{ "pattern": "arena.aaiixz.com", "custom_domain": true }, { "pattern": "chat.aaiixz.com", "custom_domain": true }, { "pattern": "app.aaiixz.com/chat*", "zone_name": "aaiixz.com" }],
       "d1_databases": [
         { "binding": "DB", "database_name": "aaiixz-arena", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
       ],
@@ -67,6 +68,10 @@
       "triggers": { "crons": ["17 * * * *"] },
       "vars": {
         "SITE_URL": "https://arena.aaiixz.com",
+        // #chat-domain: ที่อยู่อื่นของแชทตัวเดียวกัน (รายการคงที่) · เอาออก = โดเมนนั้นเขียน/ล็อกอินไม่ได้
+        "WEB_ORIGINS": "https://chat.aaiixz.com",
+        // ลายนิ้วมือแอป Android (สาธารณะ) ชุดเดียวกับ https://app.aaiixz.com/.well-known/assetlinks.json · smoke เทียบทุก deploy
+        "ANDROID_CERT_SHA256": "53:C4:1F:CB:DD:C4:DD:B6:92:69:6F:63:04:10:AC:DE:70:33:86:BF:6E:AB:88:BC:E7:67:0F:B3:60:5A:40:CB,24:CC:6B:3D:7B:8F:F1:54:87:38:5E:D7:8C:92:94:BB:A2:66:E0:55:53:0E:6A:02:CA:15:95:92:7D:65:E4:39,81:EB:37:27:93:02:ED:B8:FE:C6:50:D2:2A:0F:DC:2C:E7:9E:BA:93:95:83:B2:2A:BE:6C:4E:ED:5F:86:D6:60,83:EA:92:DC:97:74:EE:5B:3A:C8:3E:A0:CE:0C:BF:5F:64:55:2F:1B:BB:16:16:39:21:51:65:3B:49:1F:85:13",
         // #invite-to-superapp (Kelvin 16:30 12 ธ.ค.): ลิงก์/QR เพิ่มเพื่อนชี้ Super Apps · ลิงก์เก่า arena.aaiixz.com/chat/f/… → 302 มาที่นี่
         "FRIEND_LINK_ORIGIN": "https://app.aaiixz.com",
         "ARENA_ENV": "production",

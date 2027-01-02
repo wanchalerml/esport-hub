@@ -57,6 +57,10 @@ jobs:
             echo "envflag=" >> "$GITHUB_OUTPUT"; echo "url=https://esport-hub-preview.wanchalerml7.workers.dev" >> "$GITHUB_OUTPUT"
             echo "cfgarg=" >> "$GITHUB_OUTPUT"
           fi
+      # #chat-domain: ทางนี้ก็ deploy production → ตรวจโดเมนใหม่แบบเดียวกับ deploy-production (กัน wrangler เขียนทับ DNS เดิม)
+      - name: ตรวจโดเมน chat.aaiixz.com ก่อน deploy
+        if: inputs.target == 'production' && (inputs.action == 'move' || inputs.action == 'rollback')
+        run: node scripts/chat-domain-check.mjs
       - name: เตรียมสคริปต์ช่วย
         run: |
           cat > "$RUNNER_TEMP/h.sh" <<'EOS'

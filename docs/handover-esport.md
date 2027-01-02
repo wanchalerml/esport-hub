@@ -27,6 +27,16 @@
 - จอสายเสียงมีบรรทัด `OutputLine` บอกทางเสียงออก · ค่าเริ่มยังเป็นลำโพงแนบหู (เปลี่ยน = รอ Kelvin)
 - `D1 read` เลือกฐาน `-apac` เองตาม `_d1_cutover` (กติกาเดียวกับ `ci-wrangler-config.mjs`) · ล็อก deploy production ยืนยันว่าเว็บจริงใช้ `aaiixz-arena-apac`
 
+## #chat-domain chat.aaiixz.com = ที่อยู่ที่สองของแชท (issue #283 ขั้น 1ข) · คู่กับ arena-superapp 1ก
+- **ลำดับขึ้นจริง**: 1ก ของ shell ขึ้นและเขียว → Kelvin เพิ่ม redirect ใน Google (`https://chat.aaiixz.com/api/auth/callback/google`) → 1ข · merge = สร้างโดเมนทันที
+- รายการที่อยู่คงที่ = `SITE_URL` (arena ยังเป็นตัวหลัก) + `WEB_ORIGINS` (`src/lib/web-origins.ts`) · `allowedOrigin` คืนเฉพาะ origin ของโดเมนที่คำขอเข้ามา → เขียนข้าม arena ↔ chat ไม่ได้ รวม WebSocket · โฮสต์นอกรายการ = arena
+- ล็อกอินที่ chat: ปุ่ม Google → SSO เดิมของ app (ส่ง `return_to` ของ chat) · app ปิด SSO = ไป Google ตรงด้วย `?direct=1` · `SSO_AUD` ยังเป็น arena · cookie `__Host-` แยกโดเมน
+- แจ้งเตือนที่สมัครจาก chat เก็บ `push_subscriptions.origin` = chat → ลิงก์เปิดที่ chat · ไม่มี migration
+- `/.well-known/assetlinks.json` ตอบเองใน `worker.ts` ทั้งสองโดเมน · `ANDROID_CERT_SHA256` ต้องเท่ากับของ app (smoke เทียบ) · แอปเปลี่ยนกุญแจ = แก้ทั้งสอง repo
+- ก่อน deploy: `scripts/chat-domain-check.mjs` (อ่านอย่างเดียว) · DNS ที่ไม่ใช่ของ Worker นี้ / อ่านไม่ได้ / 1ก ยังไม่ขึ้น = แดงและหยุด · หลัง deploy: `scripts/smoke-chat-domain.sh` + smoke ชุดเดิมบน chat
+- **ถอย**: เอา chat ออกจาก `WEB_ORIGINS` และ `routes` แล้ว deploy · ลบโดเมนใน Cloudflare ด้วยมือ · rollback Worker ไปรุ่นก่อน 1ข = chat เปิดดูได้แต่เขียน/ล็อกอินไม่ได้ (arena ปกติ)
+- ยังไม่ทำ: ย้ายคนจาก arena (ขั้น 3) · APK รับลิงก์ chat (ขั้น 2) · ข้อความกฎหมาย 2 บรรทัดที่มีชื่อ arena
+
 ## #notify-look แจ้งเตือนเป็นคำ + รูปคนส่ง (issue #281) · คู่กับ arena-superapp
 - คิว push เก็บรูปแบบเดียวกับรายการแชท (รวม U+2060 ของข้อความที่คนพิมพ์เอง) → `messagePush` ใน `push.ts` แปลงเป็นคำตอนส่งด้วย `parsePreview`/`pushLabel` · D1/ห้องไม่เปลี่ยน · คำอยู่ใน `u.pushN.p*` 6 ภาษา
 - FCM data เพิ่ม `sender` `room_name` `ptype` (`docs/fcm-contract.md`) · web push เพิ่ม `icon` · ซ่อนเนื้อหา = ไม่ส่งทั้งหมด
