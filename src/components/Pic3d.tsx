@@ -20,8 +20,8 @@ export function Pic3d({ name, width, eager }: { name: keyof typeof PICS; width: 
     <img
       src={`/chat/ui-3d/${name}.webp?v=${V}`}
       srcSet={`/chat/ui-3d/${name}-m.webp?v=${V} ${m}w, /chat/ui-3d/${name}.webp?v=${V} ${w}w`}
-      // หน้าว่าง: มือถือใช้ไฟล์เล็กเสมอแม้จอ 3 เท่า (≤ 13 KB ต่อหน้า)
-      sizes={name === "chat" ? `${width}px` : `(max-width: 640px) ${Math.round(m / 3)}px, ${width}px`}
+      // หน้าว่าง: มือถือใช้ไฟล์เล็กเสมอแม้จอ 4 เท่า (≤ 13 KB ต่อหน้า)
+      sizes={name === "chat" ? `${width}px` : `(max-width: 640px) ${Math.floor(m / 4)}px, ${width}px`}
       width={width}
       height={Math.round((width * h) / w)}
       alt=""

@@ -309,7 +309,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
         {data.friends.length === 0 && (
           <>
             <Pic3d name="empty-friends" width={126} />
-            <p className="help" style={{ margin: 0 }}>{u.noFriends}</p>
+            <strong>{u.noFriends}</strong>
             {/* ปุ่มเดียวกับด้านบนของหน้า ย้ายมาอยู่ใต้ภาพ = ปุ่มหลักปุ่มเดียว */}
             <L href="/friends/add" className="btn btn-primary btn-hero" data-testid="add-friend-btn"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
             <L href="/help#friends" className="help ilabel"><Icon name="book-open" size={16} /> {u.guideLink}</L>

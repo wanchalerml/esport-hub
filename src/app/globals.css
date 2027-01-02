@@ -762,6 +762,8 @@ html.wa-mode .unread-count { background: var(--accent); color: var(--accent-fg);
 .login .gsi-btn { min-height: 56px; border-radius: 28px; font-size: calc(17px * var(--arena-ts, 1)); font-weight: 700; box-shadow: 0 6px 18px rgba(30, 77, 212, .18); }
 /* ภาพ 3D (public/ui-3d · #ui-refresh-chat): ใช้เฉพาะจุดใหญ่ · ขนาดอยู่ใน HTML = หน้าไม่กระโดด */
 .pic3d { display: block; margin: 0 auto; height: auto; }
+.stack.empty > .pic3d { margin-bottom: 14px; }
+.stack.empty > * + .pic3d { margin-top: 8px; }
 .btn-primary:hover, .btn-sm.primary:hover { filter: brightness(1.04); }
 /* ลิงก์ในบับเบิลของเรา (พื้นอมฟ้า): สีตัวอักษรบับเบิล + ขีดเส้นใต้ (สี accent บนพื้นนี้ไม่ถึง 4.5:1) */
 .msg.mine .bubble a, .support-msg.mine .bubble a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
