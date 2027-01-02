@@ -96,8 +96,8 @@ const liveMsg = async (room: string, id: string) => (await runInDurableObject(ro
 
 describe("#live-location เริ่ม", () => {
   it("เพื่อนกัน ผู้ใหญ่ทั้งคู่: การ์ดไม่มีพิกัด · จุดมาแยก · แถบขึ้นที่ hub ของคนแชร์", async () => {
-    const { a, b, room, A, B } = await pair();
-    const [ra, rb, ha, hb] = [await A.room(room), await B.room(room), await A.hub(), await B.hub()];
+    const { room, A, B } = await pair();
+    const [rb, ha, hb] = [await B.room(room), await A.hub(), await B.hub()];
     const r = await start(A, room);
     expect(r.status).toBe(201);
     await until(() => rb.points().length, "point");
@@ -113,7 +113,6 @@ describe("#live-location เริ่ม", () => {
     // D1 ทั้งฐานไม่มีพิกัด
     const tables = (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'").all<{ name: string }>()).results;
     for (const t of tables) expect(JSON.stringify((await env.DB.prepare(`SELECT * FROM "${t.name}"`).all()).results), t.name).not.toMatch(/17\.975|102\.633/);
-    void ra, a, b;
   });
 
   it("สวิตช์ปิด = 403 และไม่มีแถว", async () => {

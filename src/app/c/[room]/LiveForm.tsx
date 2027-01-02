@@ -135,17 +135,14 @@ export function LiveForm({ u, room, name, p, onClose }: { u: UI; room: string; n
         <div className="stack dest-box">
           <p className="help">{say(l.destHelp)}</p>
           <DestMap l={l} me={p} dest={dest} onDest={setDest} />
-          {near && (
-            <p className="help live-near" role="status" data-testid="dest-near">
-              {l.destNear}
-            </p>
-          )}
-          {dest && (
-            <label className="live-check">
-              <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} data-testid="dest-show" />
-              <span>{say(l.destShow)}</span>
-            </label>
-          )}
+          {/* จองที่ไว้เสมอ: แผ่นชิดล่าง ถ้าสูงขึ้นระหว่างลากหมุด แผนที่จะเลื่อนหนีนิ้ว */}
+          <p className="help" role="status" style={{ visibility: near ? "visible" : "hidden" }} data-testid="dest-near">
+            {l.destNear}
+          </p>
+          <label className="live-check">
+            <input type="checkbox" checked={show} disabled={!dest} onChange={(e) => setShow(e.target.checked)} data-testid="dest-show" />
+            <span>{say(l.destShow)}</span>
+          </label>
           <button type="button" className="btn" onClick={() => (setDest(null), setShow(false), setPicking(false))}>
             {l.destClear}
           </button>
