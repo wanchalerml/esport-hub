@@ -7,7 +7,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { blockedMap, canDm, isActive, roomAccess } from "@/server/authz";
-import { ANSWER_MS } from "./protocol";
+import { ANSWER_MS, REC_ASK_MS, REC_ASKS_MAX, type RecOp, type RecState } from "./protocol";
 import type { FileMeta } from "./protocol";
 import { MAX_VIDEO_TILES } from "@/server/calls/config";
 import { addMediaBytes, isVideoCapped } from "@/server/calls/meter";
@@ -68,6 +68,9 @@ interface ActiveCall {
   pushed?: boolean;
   /** #call-answer-silent: เวลาที่คนรับกดรับ (ยัง ringing จนกว่า accept มา) → ยืดเวลาหมดอายุ */
   answering?: number;
+  /** #call-record: on = อีกฝั่งอนุญาตแล้ว กำลังบันทึก · at = เวลาที่ขอ · recAsks = ขอไปแล้วกี่ครั้งในสายนี้ */
+  rec?: { by: string; at: number; on: boolean } | null;
+  recAsks?: number;
 }
 const RING_TIMEOUT_MS = 45_000;
 /** #call-bg-keep: socket หลุดระหว่างสายที่รับแล้ว/ห้องเสียง = รอต่อกลับก่อนจบสาย (กดวาง/ถอนสิทธิ์/บล็อก = จบทันที) */
@@ -1687,6 +1690,8 @@ export class ChatRoom extends DurableObject<Env> {
       // สายเดิมไม่มีใครถือแล้ว → จบทันที (อีกฝั่งได้ end · โทรใหม่ไม่ติด busy) · ไม่อยู่ในช่วงรอ = อีกแท็บถือสายอยู่ ไม่แตะ
       if (had && hold !== undefined && hold !== c.id) this.endCall("disconnected", awayAt);
       else if (had) this.sendTo(c.caller === userId ? c.callee : c.caller, { t: "call", action: "back", callId: c.id, from: userId });
+      // #call-record: หลุดแล้วต่อกลับ = บอกสถานะบันทึกจริง (หน้าอัดรอคำนี้ก่อนอัดต่อ) · เคยขอในสายนี้เท่านั้น
+      if (c.recAsks && this.getCall()?.id === c.id) this.send(ws, { t: "call", action: "rec", callId: c.id, ...(c.rec?.on ? { op: "on", by: c.rec.by } : { op: "off" }) });
     } else {
       const r = this.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'call_last'").toArray()[0];
       const last = r ? (JSON.parse(r.value) as { id: string; caller: string; callee: string; endedAt: number }) : null;
@@ -1941,6 +1946,7 @@ export class ChatRoom extends DurableObject<Env> {
       this.send(ws, { t: "call", action: "accepted", callId: c.id });
       return;
     }
+    if (msg.action === "rec") return this.recordOp(c, userId, other, msg.op);
     if (msg.action === "decline" || msg.action === "hangup") {
       const end = this.talkEnd(c);
       this.rememberEnded(c);
@@ -1975,6 +1981,51 @@ export class ChatRoom extends DurableObject<Env> {
         if (data.sdp?.sdp) data.sdp = { type: data.sdp.type, sdp: sanitizeRelaySdp(String(data.sdp.sdp), { noVideo: !c.video }) };
       }
       this.sendTo(other, { t: "call", action: "signal", callId: c.id, from: userId, data });
+    }
+  }
+
+  /**
+   * #call-record (issue #280): คนอัดขอ → อีกฝั่งอนุญาตในสายนั้น → เริ่มได้ · เสียงไม่ผ่านที่นี่ ส่งต่อแค่สถานะ
+   * เซิร์ฟเวอร์ตัดสินเอง: สวิตช์ปิด / ไม่ใช่ผู้ใหญ่ทั้งคู่ (เกณฑ์เดียวกับ relay · ไม่รู้วันเกิด = ไม่ได้) / ขอเกินจำนวน = "no" คำเดียวกันหมด (ไม่เผยอายุ)
+   */
+  private async recordOp(c: ActiveCall, userId: string, other: string, op: RecOp) {
+    if (c.state !== "active") return;
+    const say = (to: string, o: RecState, by?: string) => this.sendTo(to, { t: "call", action: "rec", callId: c.id, op: o, ...(by ? { by } : {}) });
+    const waiting = (x: ActiveCall) => !!x.rec && !x.rec.on && Date.now() - x.rec.at < REC_ASK_MS + 2000;
+    /** ตรวจ D1 แล้วอ่านสถานะใหม่ (ระหว่างรอ สายอาจจบ/ถูกยกเลิก) */
+    const adults = async () => {
+      const ok = this.env.CALL_RECORD_ENABLED === "1" && !(await callNeedsRelay(this.env.DB, c.caller, c.callee, Date.now()));
+      const now = this.getCall();
+      return { ok, now: now?.id === c.id && now.state === "active" ? now : null };
+    };
+    if (op === "ask") {
+      const { ok, now } = await adults();
+      if (!now || now.rec?.on || waiting(now)) return;
+      if (!ok || (now.recAsks ?? 0) >= REC_ASKS_MAX) return say(userId, "no");
+      this.setCall({ ...now, rec: { by: userId, at: Date.now(), on: false }, recAsks: (now.recAsks ?? 0) + 1 });
+      return say(other, "ask");
+    }
+    const r = c.rec;
+    if (!r) return op === "stop" ? say(userId, "off") : undefined;
+    if (op === "seen") return userId !== r.by && !r.on ? say(other, "seen") : undefined;
+    if (op === "allow") {
+      if (userId === r.by || r.on) return;
+      const { ok, now } = await adults();
+      if (!now?.rec || now.rec.on || now.rec.by !== r.by || now.rec.at !== r.at) return;
+      const yes = ok && waiting(now);
+      this.setCall({ ...now, rec: yes ? { ...now.rec, on: true } : null });
+      if (!yes) say(r.by, "deny");
+      for (const x of [userId, r.by]) say(x, yes ? "on" : "off", yes ? r.by : undefined);
+      return;
+    }
+    if (op === "deny") {
+      if (userId === r.by || r.on) return;
+      this.setCall({ ...c, rec: null });
+      return say(r.by, "deny");
+    }
+    if (op === "stop") {
+      this.setCall({ ...c, rec: null });
+      for (const x of [userId, other]) say(x, "off");
     }
   }
 

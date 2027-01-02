@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { getLine, lineReady, setBusy, subscribeLine, type CallHandle, type Line } from "@/lib/call-line";
+import { getTray, subscribeTray } from "@/lib/rec-tray";
 import { setChatRouter } from "@/lib/chat-go";
 import { samePath } from "@/lib/nav-depth";
 import { skipStaleCallStep } from "@/lib/use-call-back-guard";
@@ -14,6 +15,7 @@ import { onSlots, topSlot } from "./CallSlot";
  */
 export function CallHost() {
   const line = useSyncExternalStore(subscribeLine, getLine, () => null);
+  const Tray = useSyncExternalStore(subscribeTray, getTray, () => null);
   const router = useRouter();
   const home = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -25,6 +27,7 @@ export function CallHost() {
     <>
       <div ref={home} className="call-home" />
       {line && <LineView key={line.key} line={line} home={home} />}
+      {Tray && !line?.busy && <Tray />}
     </>
   );
 }

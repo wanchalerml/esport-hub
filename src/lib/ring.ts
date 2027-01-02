@@ -201,6 +201,11 @@ export function stopRinging() {
   navigator.vibrate?.(0);
 }
 
+/** #call-record: เสียงสั้นตอนเริ่ม/หยุดบันทึก (ทั้งสองฝั่ง) — ไม่ขึ้นกับตั้งค่าเสียงเรียกเข้า เพราะเป็นการบอกว่ากำลังถูกบันทึก */
+export function recBeep(on: boolean) {
+  tone(on ? [880] : [440], 260);
+}
+
 /** ข้อความเข้าห้องอื่นตอนเปิดแอป (#arena-call-push): "ติ๊ง" สั้น 2 โน้ต · ห้ามรบกวน/ปิดเสียงข้อความ = เงียบ · ไม่เกิน 1 ครั้ง/2 วิ */
 let lastBlip = 0;
 export function messageBlip() {

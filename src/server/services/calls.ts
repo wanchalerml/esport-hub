@@ -44,7 +44,8 @@ export async function callIce(ctx: Ctx, room: string) {
     const peer = await first<{ user_id: string }>(ctx.db, "SELECT user_id FROM dm_members WHERE thread_id = ? AND user_id <> ?", a.id, ctx.userId);
     const relay = await callNeedsRelay(ctx.db, ctx.userId!, peer?.user_id ?? ctx.userId!, ctx.now());
     if (relay && !relayAvailable(ctx.env)) throw forbidden("relay_unavailable");
-    const ice = await iceServersFor(ctx.env);
+    // record = สวิตช์อย่างเดียว (เหมือนกันทุกสาย ไม่บอกอะไรเกี่ยวกับอีกฝั่ง) · สิทธิ์จริงตรวจตอนขอใน DO
+    const ice = { ...(await iceServersFor(ctx.env)), ...(ctx.env.CALL_RECORD_ENABLED === "1" ? { record: true } : {}) };
     if (!relay) return ice;
     if (!ice.turn) throw forbidden("relay_unavailable");
     return { ...ice, iceServers: ice.iceServers.filter((s) => [s.urls].flat().some((u) => /^turns?:/.test(u))), forceRelay: true, relay: true };

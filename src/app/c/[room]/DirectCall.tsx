@@ -55,6 +55,8 @@ import { announceIncomingCall, markInCall, pushLayer } from "@/lib/back-layers";
 import { isCallError, takeWant, type CallHandle } from "@/lib/call-line";
 import { useLeaveAsk, useMiniVideo } from "@/lib/use-call-mini";
 import { takeIosCallNote, useWakeLock } from "@/lib/use-call-ios";
+import { useCallRecord } from "@/lib/use-call-record";
+import { RecAsk, RecBar } from "@/components/CallRecord";
 
 const QUALITY_EVERY_MS = 2000;
 /** E2E เท่านั้น: วัดตัวเลข "ก่อน" (ค่าเดิม) เทียบกับ "หลัง" ในเบราว์เซอร์เดียวกัน */
@@ -225,6 +227,9 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   const [peerBg, setPeerBg] = useState(false);
   /** กู้เสียงเองไม่ได้ → ปุ่มเดียวให้แตะ */
   const [soundStuck, setSoundStuck] = useState(false);
+  // #call-record (issue #280): สวิตช์ฝั่งเซิร์ฟเวอร์มากับ /calls/ice · ปิด = ไม่มีปุ่ม
+  const [recOn, setRecOn] = useState(false);
+  const endRec = useRef<(() => void) | null>(null);
   // ICE restart ได้ 1 ครั้ง/สาย (WebRTC failed เช่น สลับ Wi-Fi ↔ เน็ตมือถือ) · คนโทร = คนส่ง offer ใหม่
   const offerer = useRef(false);
   const iceRestarted = useRef(false);
@@ -386,6 +391,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   const cleanup = useCallback(
     async (msg?: string, redial = false) => {
       gen.current++; // งานของสายนี้ที่ยังรออยู่ (ไมค์/เส้นทาง) ต้องเลิก ไม่เปิดไมค์ทิ้งไว้หลังสายจบ
+      endRec.current?.(); // ปิดไฟล์บันทึกก่อนปิดไมค์/สาย
       taken.current = null;
       clearTimeout(answerTimer.current);
       clearTimeout(audioTimer.current);
@@ -478,6 +484,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
     void el.play().catch(() => {});
   };
 
+  const syncRec = useRef<(() => void) | null>(null);
   const swapMicTrack = async (t: MediaStreamTrack) => {
     const s = local.current;
     const old = s?.getAudioTracks()[0];
@@ -485,6 +492,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
     if (sender) await sender.replaceTrack(t);
     if (s && old) s.removeTrack(old);
     s?.addTrack(t);
+    syncRec.current?.();
   };
   /**
    * #ios-call-sound: กลับมาหน้าแอประหว่างสาย — ไมค์ถูกตัด (ended · iOS: muted ค้าง) = เปิดใหม่แล้ว replaceTrack · เสียงอีกฝั่งหยุด = เล่นต่อ
@@ -577,8 +585,9 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
     const g = gen.current;
     const res = await fetch(`/chat/api/calls/ice?room=${encodeURIComponent(room)}`);
     if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "not_allowed");
-    const { iceServers, forceRelay } = (await res.json()) as { iceServers: RTCIceServer[]; forceRelay?: boolean };
+    const { iceServers, forceRelay, record } = (await res.json()) as { iceServers: RTCIceServer[]; forceRelay?: boolean; record?: boolean };
     if (gen.current !== g) throw new Error("stale");
+    setRecOn(!!record);
     const p = new RTCPeerConnection({ iceServers, iceTransportPolicy: forceRelay ? "relay" : "all" });
     pc.current = p;
     relayOnly.current = !!forceRelay;
@@ -1119,6 +1128,21 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   const acceptRef = useRef<(() => Promise<void>) | null>(null);
   acceptRef.current = accept;
 
+  const rec = useCallRecord({
+    u,
+    bus,
+    active: phase === "active",
+    enabled: recOn,
+    callId,
+    peerName,
+    peerId,
+    peerAway,
+    sendWs,
+    tracks: () => [local.current?.getAudioTracks()[0], ...(pc.current?.getReceivers().map((r) => r.track) ?? []).filter((t) => t?.kind === "audio")],
+  });
+  endRec.current = rec.end;
+  syncRec.current = rec.sync;
+
   const live = phase !== "idle";
   // แผ่น "เพิ่มเติม" (แชร์จอ · ประหยัดเน็ต · ขนาดตัวหนังสือ) · จบสาย = ปิดแผ่นด้วย
   const moreBtn = useRef<HTMLButtonElement | null>(null);
@@ -1204,6 +1228,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   );
   const soundEl = (
     <>
+      <RecBar u={u} rec={rec} name={peerName} />
       {peerBg && !peerAway && (
         <span className="call-ring-note" data-testid="call-peer-bg" role="status">
           {u.iosSound.peerBg.replace("{name}", peerName)}
@@ -1270,6 +1295,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
           {backNoteEl}
         </div>
       )}
+      {rec.ui.s === "asked" && <RecAsk u={u} name={peerName} onAnswer={rec.answer} />}
       {mini && <div className="call-mini-sound">{soundEl}</div>}
       {full && (
         <button ref={miniBtn} type="button" className="call-min" aria-label={u.callUi.minimize} title={u.callUi.minimize} data-testid="call-minimize" onClick={minimize}>
@@ -1278,7 +1304,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
       )}
       {shot && (
         <div className="call-shot" data-testid="call-shot">
-          <img src={shot.src} alt={u.callShotFrom.replace("{name}", peerName).replace("{ago}", "")} onClick={(e) => void e.currentTarget.requestFullscreen?.().catch(() => {})} />
+          <img src={shot.src} alt={u.callShotFrom.replace("{name}", peerName).replace("{ago}", "")} onClick={(e) => void (rec.ui.s === "on" ? undefined : e.currentTarget.requestFullscreen?.().catch(() => {}))} />
           <span className="call-shot-label" data-testid="call-shot-label">
             {u.callShotFrom.replace("{name}", peerName).replace("{ago}", agoText(shot.at))}
           </span>
@@ -1373,6 +1399,23 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
               <span>{sharing ? u.stopShare : u.shareScreen}</span>
             </button>
             {hintEl}
+            {rec.able && (
+              <button
+                type="button"
+                className={`call-item rec${rec.ui.s === "on" ? " on" : ""}`}
+                aria-pressed={rec.ui.s === "on"}
+                data-testid="call-rec"
+                disabled={rec.ui.s === "asked"}
+                onClick={() => {
+                  if (rec.ui.s === "off") rec.ask();
+                  else rec.stop();
+                  closeMore();
+                }}
+              >
+                <Icon name="mic" />
+                <span>{rec.ui.s === "off" || rec.ui.s === "asked" ? u.callRec.ask : rec.ui.s === "asking" ? u.callRec.waiting.replace("{name}", peerName) : u.callRec.stop}</span>
+              </button>
+            )}
             {phase === "active" && (
               <button
                 type="button"
