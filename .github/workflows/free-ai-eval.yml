@@ -1,6 +1,7 @@
 # #chat-accuracy (issue #292): วัดแปล/ถอดเสียงด้วย Workers AI ในโควตาฟรี — ไม่อยู่ใน CI ทุก PR
 # - รันเมื่อ push สาขา claude/** ที่ข้อความ commit มี [ai-probe] / [ai-translate] / [ai-stt] เท่านั้น
 # - ใช้ secret CF_AI_TOKEN (สิทธิ์ Workers AI อย่างเดียว) · ไม่มี = หยุดพร้อมบอก · ไม่ใช้ token deploy แทน
+# - [ai-print] = พิมพ์ผลรอบก่อน (plan.json print) ลงล็อก ไม่เรียก AI
 # - ไม่แตะ Worker/ฐานข้อมูล · ข้อความ/เสียงสังเคราะห์เท่านั้น
 name: Free AI eval
 on:
@@ -21,6 +22,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node eval/translate/probe.mjs
+  print:
+    if: contains(github.event.head_commit.message, '[ai-print]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: echo "run=$(node -p 'JSON.parse(fs.readFileSync("eval/translate/plan.json","utf8")).print')" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with: { path: old, merge-multiple: true, run-id: "${{ steps.plan.outputs.run }}", github-token: "${{ github.token }}" }
+      - run: node eval/translate/print.mjs old
   translate:
     if: contains(github.event.head_commit.message, '[ai-translate]')
     runs-on: ubuntu-24.04

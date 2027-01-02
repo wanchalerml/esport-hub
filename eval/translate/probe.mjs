@@ -11,6 +11,14 @@ for (const q of ["m2m100", "sea-lion", "gemma-4", "qwen3-30b", "whisper"]) {
   for (const m of j.result ?? []) console.log(m.name, JSON.stringify((m.properties ?? []).filter((p) => /price|beta|deprecat|context/i.test(p.property_id))));
   if (!r.ok) console.log(q, r.status, JSON.stringify(j.errors));
 }
+// รายชื่อโมเดลข้อความที่ยังเปิดอยู่ + ราคา (ไม่ใช้โควตา)
+for (const t of ["Text Generation", "Translation", "Automatic Speech Recognition"]) {
+  const j = await (await api(`models/search?task=${encodeURIComponent(t)}&per_page=100&hide_experimental=false`)).json();
+  for (const m of j.result ?? []) {
+    const v = (id) => (m.properties ?? []).find((x) => x.property_id === id)?.value;
+    console.log(`LIST ${t} ${m.name} ${JSON.stringify((v("price") ?? []).map((x) => [x.unit, x.price]))} dep=${v("planned_deprecation_date") ?? "-"}`);
+  }
+}
 const r = await api("run/@cf/meta/m2m100-1.2b", { text: "Hello", source_lang: "en", target_lang: "th" });
 console.log("run", r.status, (await r.text()).slice(0, 300));
 if (!r.ok) process.exit(1);
