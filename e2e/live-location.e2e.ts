@@ -122,7 +122,10 @@ test("แชร์ → อีกฝั่งเห็นหมุดและเ
     await expect(A.page.getByTestId("live-bar"), path).toBeVisible();
     await expect(A.page.getByTestId("live-bar").locator("button")).toHaveCount(1);
   }
+  // แถบขึ้นทันทีแม้ยังต่อเซิร์ฟเวอร์ไม่ได้
+  await A.page.routeWebSocket("**/api/hub**", () => {});
   await A.page.goto("/chat/home");
+  await expect(A.page.getByTestId("live-bar")).toBeVisible();
   await A.page.screenshot({ path: `${SHOTS}/a-home-390.png` });
   await A.page.getByTestId("live-stop").click();
   await expect(A.page.getByTestId("live-bar")).toHaveCount(0);

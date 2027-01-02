@@ -13,6 +13,7 @@ const KEY = "arena-live";
 interface Rec {
   id: string;
   room: string;
+  name: string;
   until: number;
   dest?: { lat: number; lng: number };
   /** เวลาที่ส่งครั้งล่าสุดของทุกแท็บ */
@@ -78,7 +79,7 @@ export async function startShare(room: string, input: { minutes: number; p: GeoP
     method: "POST",
     body: JSON.stringify({ minutes: input.minutes, p: input.p, dest: input.dest && input.showDest ? input.dest : null, nonce: crypto.randomUUID() }),
   });
-  write({ id: r.id, room, until: Date.now() + r.left, at: Date.now(), ...(input.dest ? { dest: input.dest } : {}) });
+  write({ id: r.id, room, name: r.name, until: Date.now() + r.left, at: Date.now(), ...(input.dest ? { dest: input.dest } : {}) });
   lastP = input.p;
   arr = arriveStart;
   if (input.dest) arr = arriveStep(arr, input.p, input.dest, Date.now());
@@ -90,7 +91,7 @@ export async function startShare(room: string, input: { minutes: number; p: GeoP
 export function stopShare() {
   const s = share;
   if (!s) return;
-  write({ id: s.id, room: s.room, until: Date.now() + s.end - performance.now(), todo: "stop" });
+  write({ id: s.id, room: s.room, name: s.name, until: Date.now() + s.end - performance.now(), todo: "stop" });
   set({ ...s, stopping: true });
   track();
   void flush();
@@ -135,7 +136,7 @@ function onFix(pos: GeolocationPosition) {
     arr = arriveStep(arr, p, r.dest, now);
     if (arr.armed && !r.armed) write({ ...r, armed: true });
     if (arrived(arr)) {
-      write({ id: r.id, room: r.room, until: r.until, todo: "arrive" }); // ลบจุดหมายออกจากเครื่องทันที
+      write({ id: r.id, room: r.room, name: r.name, until: r.until, todo: "arrive" }); // ลบจุดหมายออกจากเครื่องทันที
       set(null);
       track();
       return void flush();
@@ -186,6 +187,9 @@ export function runLiveShare(): () => void {
     track();
     void flush();
   };
+  // เครื่องที่แชร์อยู่: แถบขึ้นทันทีที่เปิดหน้า ไม่รอต่อเซิร์ฟเวอร์ (ต่อแล้วใช้สถานะจริงของเซิร์ฟเวอร์)
+  const r = read();
+  if (!share && r && r.todo !== "arrive" && r.until > Date.now()) set({ id: r.id, room: r.room, name: r.name, end: performance.now() + r.until - Date.now(), stopping: r.todo === "stop", noGps: false });
   track();
   void flush();
   document.addEventListener("visibilitychange", wake);
