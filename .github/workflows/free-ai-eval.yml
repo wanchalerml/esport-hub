@@ -28,7 +28,6 @@ jobs:
     env:
       CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      MAX_NEURONS: "4000"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,7 +45,7 @@ jobs:
     env:
       CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      MAX_NEURONS: "4000"
+      MAX_NEURONS: "3900" # วันละไม่เกิน 4,000 รวมทุกชุด → ห้ามรันวันเดียวกับ [ai-translate]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

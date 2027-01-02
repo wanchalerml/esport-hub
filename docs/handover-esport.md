@@ -3,7 +3,7 @@
 ## #chat-accuracy แปลและถอดเสียงให้แม่นขึ้น (issue #292) · ปิดทั้งหมดจนวัดผลผ่าน
 - แปล: ตัวหลัก `DEFAULT_ENGINE` ใน `translate/core.ts` (ยังเป็น m2m100) · ตัวเลือก + ราคา + prompt + ตัวตรวจผลอยู่ใน `translate/llm.ts` · ไม่ผ่านตัวตรวจ/ล้ม/โควตาวันเกิน 60% = m2m100 พร้อมป้าย "แปลแบบเร็ว" · ไม่ผ่านทั้งคู่ = ไม่แสดง (`translate_unsure`) · ตาราง `translations.model` ต่างรุ่น = แปลใหม่เมื่อมีคนดู ไม่ backfill
 - ถอดเสียง: `translate/refine.ts` · `STT_ROOM_HINTS=1` = ชื่อคนในห้อง + คำแอป + stt_vocab เป็นคำช่วย · `STT_REFINE=1` = เกลาคำพ้องเสียง อยู่ในเพดาน 40% เดิม · คำดิบเก็บใน `transcripts.raw` แตะป้ายดูได้ · เจ้าของแก้แล้วไม่ถูกทับ
-- วัด: push ที่ข้อความ commit มี `[ai-probe]` / `[ai-translate]` / `[ai-stt]` → `free-ai-eval.yml` (ต้องมี secret `CF_AI_TOKEN` สิทธิ์ Workers AI อย่างเดียว · เพดาน 4,000 neurons/รอบ) · ชุดทดสอบแต่งขึ้นเอง/FLEURS เท่านั้น ห้ามข้อความหรือเสียงผู้ใช้
+- วัด: push ที่ข้อความ commit มี `[ai-probe]` / `[ai-translate]` / `[ai-stt]` → `free-ai-eval.yml` (ต้องมี secret `CF_AI_TOKEN` สิทธิ์ Workers AI อย่างเดียว · เพดานรวม 4,000 neurons/วัน UTC · จุดเริ่มต่อรอบอยู่ใน `eval/translate/plan.json`) · ชุดทดสอบแต่งขึ้นเอง/FLEURS เท่านั้น ห้ามข้อความหรือเสียงผู้ใช้
 
 ## #notify-look แจ้งเตือนเป็นคำ + รูปคนส่ง (issue #281) · คู่กับ arena-superapp
 - คิว push เก็บรูปแบบเดียวกับรายการแชท (รวม U+2060 ของข้อความที่คนพิมพ์เอง) → `messagePush` ใน `push.ts` แปลงเป็นคำตอนส่งด้วย `parsePreview`/`pushLabel` · D1/ห้องไม่เปลี่ยน · คำอยู่ใน `u.pushN.p*` 6 ภาษา
