@@ -75,6 +75,7 @@ import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
 import * as ClientErrors from "./services/client-errors";
+import * as Video from "./services/video";
 import * as Report from "./services/report-problem";
 import * as AdminReports from "./services/admin-reports";
 import * as ReportReply from "./services/report-reply";
@@ -729,6 +730,8 @@ on("POST", "/api/forward", async (st, req) => json(await Forward.forwardMessage(
 // #contact-card: รายชื่อที่ส่งได้ · ส่งคอนแทค · ข้อมูลการ์ด (ดึงสดจากห้อง + id ข้อความ) · เพิ่มเพื่อนจากการ์ด
 on("GET", "/api/contacts/shareable", async (st) => json({ contacts: await Contacts.shareableContacts(st.ctx) }));
 on("POST", "/api/contacts/share", async (st, req) => json(await Contacts.shareContact(st.ctx, await body(req))));
+on("POST", "/api/rooms/:room/video", async (st, req, p) => json(await Video.offerVideo(st.ctx, p.room, await body(req)), 201));
+on("GET", "/api/rooms/:room/video/:id/ice", async (st, _req, p) => json(await Video.videoIce(st.ctx, p.room, p.id)));
 on("GET", "/api/rooms/:room/messages/:id/contact", async (st, _req, p) => json(await Contacts.contactCard(st.ctx, p.room, p.id)));
 on("POST", "/api/rooms/:room/messages/:id/contact/add", async (st, _req, p) => json(await Contacts.addFromContact(st.ctx, p.room, p.id)));
 
@@ -1040,6 +1043,7 @@ on("GET", "/api/admin/feedback", async (st) => json(await Safety.feedbackQueue(s
 on("POST", "/api/admin/reports/:id/state", async (st, req, p) => json(await AdminReports.setReportState(st.ctx, p.id, (await body<{ state: string }>(req)).state)));
 on("POST", "/api/admin/feedback/:id/done", async (st, _r, p) => (await Safety.closeFeedback(st.ctx, p.id), ok()));
 on("GET", "/api/admin/errors", async (st) => json(await Safety.errorSummary(st.ctx)));
+on("GET", "/api/admin/video-events", async (st, req) => json(await Video.exportVideoEvents(st.ctx, new URL(req.url).searchParams.get("room") ?? "")));
 on("GET", "/api/admin/traffic", async (st, req) => {
   const q = new URL(req.url).searchParams;
   return json(await exportTraffic(st.ctx, { user_id: q.get("user"), from: Number(q.get("from")) || null, to: Number(q.get("to")) || null }));

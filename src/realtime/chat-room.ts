@@ -7,7 +7,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { areFriends, blockedMap, canDm, isActive, roomAccess } from "@/server/authz";
-import { ANSWER_MS, LIVE_MIN_MS, LIVE_MINUTES, REC_ASK_MS, REC_ASKS_MAX, type LivePoint, type RecOp, type RecState } from "./protocol";
+import { ANSWER_MS, LIVE_MIN_MS, LIVE_MINUTES, REC_ASK_MS, REC_ASKS_MAX, VID, type LivePoint, type RecOp, type RecState, type VidWhy } from "./protocol";
 import type { FileMeta } from "./protocol";
 import { MAX_VIDEO_TILES } from "@/server/calls/config";
 import { addMediaBytes, isVideoCapped } from "@/server/calls/meter";
@@ -27,6 +27,7 @@ import { hasPushDevice } from "@/server/services/presence";
 import { receiptsOn } from "@/server/services/chats";
 import { avatarSql } from "@/server/services/avatar-url";
 import { timeDb } from "@/server/timing";
+import { retentionDays } from "@/server/safety/traffic";
 import { hubOf, MAX_FANOUT, notifyUsers, notifyUsersEach, pulseUsers, visibleTabs } from "@/server/hub";
 import { blockedHost, loadSafetyLists, maskProfanity } from "@/server/safety/filter";
 import {
@@ -227,6 +228,36 @@ const SEARCH_PER_MIN = 30;
 /** #photo-multi: รูปที่อัปโหลดแล้วไม่ได้ส่งเก็บนานแค่ไหน */
 export const UPLOAD_TTL_MS = 24 * 3600_000;
 
+/** #chat-video-p2p: การส่งที่ค้างอยู่ของห้อง (ทีละ 1) · gone = เส้นตายของฝั่งที่หลุดจากห้อง */
+interface ActiveVid {
+  id: string;
+  from: string;
+  to: string;
+  size: number;
+  type: string;
+  state: "offered" | "active";
+  at: number;
+  until: number;
+  gone?: number;
+  relay?: boolean;
+  bytes?: number;
+}
+export type VidEvent = { id: string; from_id: string; to_id: string; size: number; relay: number; started_at: number; ended_at: number; result: string };
+const VID_SIGNALS_MAX = 200;
+/** ส่งต่อเฉพาะ SDP ที่มี data channel อย่างเดียว (ห้ามเสียง/ภาพสด) + candidate รูปแบบปกติ */
+export function vidSignal(raw: unknown): CallSignal | null {
+  const d = (raw ?? {}) as CallSignal;
+  if (d.sdp) {
+    const { type, sdp } = d.sdp;
+    if ((type !== "offer" && type !== "answer") || typeof sdp !== "string" || sdp.length > 20_000) return null;
+    const m = sdp.match(/^m=.*$/gm) ?? [];
+    return m.length === 1 && m[0].startsWith("m=application ") ? { sdp: { type, sdp } } : null;
+  }
+  const c = d.candidate;
+  if (!c || typeof c.candidate !== "string" || c.candidate.length > 1000) return null;
+  return { candidate: { candidate: c.candidate, sdpMid: typeof c.sdpMid === "string" ? c.sdpMid.slice(0, 32) : null, sdpMLineIndex: typeof c.sdpMLineIndex === "number" ? c.sdpMLineIndex : null } };
+}
+
 export class ChatRoom extends DurableObject<Env> {
   private sql: SqlStorage;
   private rate = new Map<string, number[]>();
@@ -306,6 +337,11 @@ export class ChatRoom extends DurableObject<Env> {
     if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "live")) {
       this.sql.exec("ALTER TABLE messages ADD COLUMN live TEXT");
     }
+    // #chat-video-p2p: บรรทัดบันทึก (1 = ส่งแล้ว · 0 = ไม่สำเร็จ) + เหตุการณ์แนวเดียวกับข้อมูลจราจร (ใคร ถึงใคร เวลา ขนาด ผล · ไม่มีเนื้อหา/ชื่อไฟล์)
+    if (!this.sql.exec<{ name: string }>("PRAGMA table_info(messages)").toArray().some((c) => c.name === "vid")) {
+      this.sql.exec("ALTER TABLE messages ADD COLUMN vid INTEGER");
+    }
+    this.sql.exec("CREATE TABLE IF NOT EXISTS vid_log (id TEXT PRIMARY KEY, from_id TEXT NOT NULL, to_id TEXT NOT NULL, size INTEGER NOT NULL, relay INTEGER NOT NULL DEFAULT 0, started_at INTEGER NOT NULL, ended_at INTEGER NOT NULL, result TEXT NOT NULL)");
     // heartbeat: ตอบ ping โดยไม่ปลุก DO (ไม่กินโควตา request ของ Free) · เวลาล่าสุดอ่านได้จาก getWebSocketAutoResponseTimestamp
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
   }
@@ -343,6 +379,7 @@ export class ChatRoom extends DurableObject<Env> {
       ...(r.forwarded ? { forwarded: true } : {}),
       ...(r.contact ? { contact: hidden ? null : { id: String(r.contact) } } : {}),
       ...(r.call ? callField(JSON.parse(String(r.call)) as CallCard | StoredLog) : {}),
+      ...(r.vid !== null && r.vid !== undefined ? { vid: { ok: r.vid === 1 } } : {}),
       ...(r.location ? { location: hidden ? null : (JSON.parse(String(r.location)) as GeoPoint) } : {}),
       ...(r.live ? { live: hidden ? null : liveField(JSON.parse(String(r.live)) as StoredLive) } : {}),
     };
@@ -396,6 +433,7 @@ export class ChatRoom extends DurableObject<Env> {
       this.send(server, { t: "call", action: "limits", callId: c.id, relay: !!c.relay, video: c.video });
       this.sendTo(c.caller, { t: "call", action: "ringing", callId: c.id, here: true, push: false });
     }
+    await this.vidBack(server, userId);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -463,6 +501,9 @@ export class ChatRoom extends DurableObject<Env> {
           this.addStats(st.userId, msg.kind, msg.bytes);
           await this.scheduleFlush();
           return;
+        case "vid":
+          await this.onVid(ws, st.userId, msg);
+          return;
         case "call_mb":
           await this.saveCallMb(st.userId, msg as unknown as Record<string, unknown>);
           return;
@@ -485,7 +526,10 @@ export class ChatRoom extends DurableObject<Env> {
     this.broadcast({ t: "presence", online: this.online(ws) });
     // หลุดครบทุก socket → ออกจากสาย/ห้องเสียง · อยู่ในสายที่รับแล้ว/ห้องเสียง = รอต่อกลับ CALL_GRACE_MS ก่อน (#call-bg-keep)
     const uid = (ws.deserializeAttachment() as SocketState | null)?.userId;
-    if (uid && !this.online(ws, true).includes(uid)) await this.graceOrDrop(uid);
+    if (uid && !this.online(ws, true).includes(uid)) {
+      await this.graceOrDrop(uid);
+      await this.vidAway(uid);
+    }
   }
 
   async webSocketError(ws: WebSocket) {
@@ -620,7 +664,7 @@ export class ChatRoom extends DurableObject<Env> {
     // #msg-reply: ต้นฉบับต้องอยู่ในห้องนี้ (DO แยกต่อห้อง) · การ์ดสายตอบกลับไม่ได้ · ต้นฉบับเพิ่งถูกลบ = ส่งได้ ขึ้น "ข้อความถูกลบแล้ว"
     if (input.reply_to != null) {
       const src = typeof input.reply_to === "string" ? this.row(input.reply_to) : null;
-      if (!src || src.call) throw new Error("invalid_reply");
+      if (!src || src.call || src.vid !== null) throw new Error("invalid_reply");
     }
     // #photo-multi: ตรวจซ้ำหลัง await สุดท้าย — คำขอยกเลิกอาจลบรูปไประหว่างรอ (ตั้งแต่ตรงนี้ถึง INSERT ไม่มี await)
     if (attachments.some((k) => this.sql.exec("SELECT 1 FROM uploads WHERE key = ? AND gone = 1", k).toArray().length)) throw new Error("photo_expired");
@@ -691,7 +735,7 @@ export class ChatRoom extends DurableObject<Env> {
     const r = this.row(id);
     if (!r || r.author_id !== userId) throw new Error("forbidden");
     if (r.deleted_at !== null) throw new Error("message_deleted");
-    if (r.contact || r.live) throw new Error("forbidden"); // #contact-card: การ์ดแก้ไม่ได้ (ลบได้)
+    if (r.contact || r.live || r.vid !== null) throw new Error("forbidden"); // #contact-card / #live-location / #chat-video-p2p: การ์ดแก้ไม่ได้ (ลบได้)
     const c = content?.trim();
     if (!c && JSON.parse(r.attachments).length === 0 && !r.sticker_id && !r.location) throw new Error("empty_message");
     if (c && c.length > MAX_CONTENT) throw new Error("content_too_long");
@@ -837,7 +881,7 @@ export class ChatRoom extends DurableObject<Env> {
     const sql = `SELECT * FROM (
          SELECT m.seq, m.id, m.author_id, m.content, m.created_at, coalesce(${has("m.content")}, 0) AS hit,
            CASE WHEN m.attachments <> '[]' THEN (SELECT f.name FROM json_each(m.attachments) j JOIN files f ON f.key = j.value WHERE f.dur IS NULL AND ${has("f.name")} LIMIT 1) END AS file
-         FROM messages m WHERE m.seq < ?1 AND m.seq >= ?2 AND m.deleted_at IS NULL AND m.call IS NULL AND m.contact IS NULL
+         FROM messages m WHERE m.seq < ?1 AND m.seq >= ?2 AND m.deleted_at IS NULL AND m.call IS NULL AND m.vid IS NULL AND m.contact IS NULL
        ) WHERE hit OR file IS NOT NULL ORDER BY seq DESC LIMIT ?3`;
     const rows: { seq: number; id: string; author_id: string; content: string | null; created_at: number; hit: number; file: string | null }[] = [];
     let from = top;
@@ -941,7 +985,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (!r || r.deleted_at !== null) throw new Error("message_deleted");
     if (this.isPinned(id) === on) return;
     if (!on) return this.dropPins(id);
-    if (r.call) throw new Error("not_pinnable");
+    if (r.call || r.vid !== null) throw new Error("not_pinnable");
     if (this.sql.exec<{ n: number }>("SELECT count(*) AS n FROM pins").one().n >= PIN_MAX) throw new Error("room_pin_limit");
     this.sql.exec("INSERT INTO pins (message_id, at) VALUES (?, ?)", id, Date.now());
     this.pinsChanged();
@@ -1006,7 +1050,7 @@ export class ChatRoom extends DurableObject<Env> {
     if (emoji === null) this.sql.exec("DELETE FROM reactions WHERE message_id = ? AND user_id = ?", id, userId);
     else {
       if (!access.canPost) throw new Error(access.timeoutUntil ? "timed_out" : access.kind === "channel" ? "announcements_only" : "blocked");
-      if (r.call) throw new Error("not_reactable");
+      if (r.call || r.vid !== null) throw new Error("not_reactable");
       if (!isOneEmoji(emoji)) throw new Error("invalid_emoji");
       const now = Date.now();
       const last = this.sql.exec<{ at: number }>("SELECT at FROM react_push WHERE message_id = ?", id).toArray()[0]?.at ?? 0;
@@ -1175,7 +1219,7 @@ export class ChatRoom extends DurableObject<Env> {
     const access = await this.authorize(userId);
     const r = this.row(id);
     if (!r || r.deleted_at !== null) throw new Error("message_deleted");
-    if (r.call || r.live) throw new Error("not_forwardable");
+    if (r.call || r.live || r.vid !== null) throw new Error("not_forwardable");
     const items: ForwardItem[] = [];
     for (const k of JSON.parse(r.attachments) as string[]) {
       if (k.startsWith("file/")) {
@@ -1325,7 +1369,7 @@ export class ChatRoom extends DurableObject<Env> {
   }
 
   /** ข้อความของผู้ใช้ในห้องนี้ (ส่งออกข้อมูลตาม PDPA · ผู้เรียกตรวจสิทธิ์แล้ว) */
-  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; reply_to: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; call: ExportCall | null; forwarded: boolean; contact: string | null; live: { start: number; end: number | null } | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
+  async exportAuthor(userId: string): Promise<{ id: string; content: string | null; reply_to: string | null; attachments: string; files: (FileMeta & { download: string | null })[]; sticker_id: string | null; location: string | null; call: ExportCall | null; video_sent: boolean | null; forwarded: boolean; contact: string | null; live: { start: number; end: number | null } | null; created_at: number; edited_at: number | null; deleted_at: number | null }[]> {
     return this.sql
       .exec<Row>("SELECT * FROM messages WHERE author_id = ? ORDER BY seq LIMIT 5000", userId)
       .toArray()
@@ -1340,6 +1384,7 @@ export class ChatRoom extends DurableObject<Env> {
         location: r.location ? String(r.location) : null,
         // การ์ดสาย (#call-history-legal): ชนิด · สถานะ · ความยาว (วินาที) · กลุ่ม — ไม่ส่ง cid (รหัสภายใน)
         call: r.call ? exportCall(JSON.parse(String(r.call)) as CallCard | StoredLog) : null,
+        video_sent: r.vid === null ? null : r.vid === 1, // #chat-video-p2p: บรรทัดบันทึกการส่งวิดีโอ (ไม่มีไฟล์/ชื่อไฟล์)
         forwarded: !!r.forwarded,
         contact: r.contact ? String(r.contact) : null,
         // #live-location: แชร์ตำแหน่งสด = เวลาเริ่ม/จบเท่านั้น (พิกัดไม่ได้เก็บไว้)
@@ -1918,6 +1963,7 @@ export class ChatRoom extends DurableObject<Env> {
       if (relay && !relayAvailable(this.env)) return fail("relay_unavailable");
       // relay นับเข้างบ Realtime/TURN · ถึงเพดานวันนี้ = เหลือเสียง
       const video = !!msg.video && !(relay && (await isVideoCapped(this.env)));
+      await this.vidEnd(this.getVid(), false, "call"); // สายมาก่อนการส่งวิดีโอ
       const now = Date.now();
       this.setCall({ id: msg.callId, caller: userId, callee: peer, video, relay, state: "ringing", at: now });
       this.sendTo(userId, { t: "call", action: "limits", callId: msg.callId, relay, video });
@@ -2216,6 +2262,161 @@ export class ChatRoom extends DurableObject<Env> {
     return true;
   }
 
+  // ═════════════════════ #chat-video-p2p (issue #265): ส่งวิดีโอจากเครื่องถึงเครื่อง — ที่นี่ตัดสินสิทธิ์และส่งต่อสัญญาณ ไม่เห็นไฟล์ ═════════════════════
+
+  private getVid(): ActiveVid | null {
+    const raw = this.meta("vid");
+    return raw ? (JSON.parse(raw) as ActiveVid) : null;
+  }
+  private setVid(v: ActiveVid | null) {
+    if (v) this.sql.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('vid', ?)", JSON.stringify(v));
+    else this.sql.exec("DELETE FROM meta WHERE key = 'vid'");
+  }
+  private vidDeadline = (v: ActiveVid) => Math.min(v.until, v.gone ?? Infinity);
+  private vidDue(): number {
+    const v = this.getVid();
+    const old = this.sql.exec<{ t: number | null }>("SELECT min(ended_at) AS t FROM vid_log").toArray()[0]?.t;
+    return Math.min(v ? this.vidDeadline(v) : Infinity, old ? old + retentionDays(this.env) * 86_400_000 + 1000 : Infinity);
+  }
+  private async vidExpire() {
+    const now = Date.now();
+    const v = this.getVid();
+    if (v && this.vidDeadline(v) <= now) await this.vidEnd(v, false, v.gone && v.gone <= now ? "away" : "timeout");
+    this.sql.exec("DELETE FROM vid_log WHERE ended_at < ?", now - retentionDays(this.env) * 86_400_000);
+  }
+
+  /** เพื่อนกัน + ไม่บล็อก + บัญชีใช้ได้ + ผู้ใหญ่ทั้งคู่ (เกณฑ์เดียวกับสาย relay) · peerAge = คนรับยังไม่มีวันเกิด (บอกเจ้าตัวคนเดียว) */
+  private async vidAllowed(from: string): Promise<{ r: "ok" | "age_required" | "no"; peer: string | null; peerAge?: boolean }> {
+    if (this.env.CHAT_VIDEO_ENABLED !== "1") return { r: "no", peer: null };
+    const peer = await this.dmPeer(from);
+    if (!peer || !(await areFriends(this.env.DB, from, peer)) || !(await this.callAllowed(from, peer))) return { r: "no", peer: null };
+    const now = Date.now();
+    const noBirth = async (id: string) => !(await this.env.DB.prepare("SELECT birth_date FROM profiles WHERE id = ?").bind(id).first<{ birth_date: string | null }>())?.birth_date;
+    if (await isMinorForCalls(this.env.DB, from, now)) return { r: (await noBirth(from)) ? "age_required" : "no", peer };
+    if (await isMinorForCalls(this.env.DB, peer, now)) return { r: "no", peer, peerAge: await noBirth(peer) };
+    return { r: "ok", peer };
+  }
+
+  /** คนส่งเสนอไฟล์ (services/video ตรวจรูปแบบแล้ว) → คนรับเห็นแผ่นถาม · ยังไม่มี WebRTC จนกว่าจะกดรับ */
+  async vidOffer(room: string, userId: string, input: { id: string; size: number; type: string }): Promise<{ left: number }> {
+    this.ensureRoom(room);
+    await this.authorize(userId);
+    await this.vidExpire();
+    const a = await this.vidAllowed(userId);
+    if (a.r === "age_required") throw new Error("age_required");
+    const now = Date.now();
+    const here = !!a.peer && this.present(now).has(a.peer);
+    const take = async () => {
+      if (!(await this.env.USER_HUB.get(this.env.USER_HUB.idFromName(userId)).vidTake(utcDay(now), VID.PER_DAY))) throw new Error("vid_limit");
+    };
+    if (a.r !== "ok" || !a.peer) {
+      if (a.peer && a.peerAge && here) {
+        await take();
+        this.sendTo(a.peer, { t: "vid", id: input.id, op: "age", from: userId });
+      }
+      throw new Error("vid_unavailable");
+    }
+    const busy = () => {
+      if (this.getCall()) throw new Error("call_busy");
+      const v = this.getVid();
+      if (v && v.id !== input.id) throw new Error("vid_busy");
+      return v;
+    };
+    const dup = busy();
+    if (dup) return { left: dup.until - now };
+    if (!here) throw new Error("vid_away");
+    await take();
+    busy(); // ระหว่างจองโควตา อาจมีสาย/วิดีโออื่นเข้ามา
+    const until = Date.now() + VID.OFFER_MS;
+    this.setVid({ id: input.id, from: userId, to: a.peer, size: input.size, type: input.type, state: "offered", at: Date.now(), until });
+    this.sendTo(a.peer, { t: "vid", id: input.id, op: "offer", from: userId, size: input.size, type: input.type, left: VID.OFFER_MS });
+    await this.armAlarm();
+    return { left: VID.OFFER_MS };
+  }
+
+  /** ขอเส้นทาง ICE ได้เฉพาะคู่ที่กดรับแล้ว (services/video) */
+  async vidParty(room: string, userId: string, id: string): Promise<boolean> {
+    this.ensureRoom(room);
+    const v = this.getVid();
+    return !!v && v.id === id && v.state === "active" && (v.from === userId || v.to === userId);
+  }
+
+  /** ส่งออกเหตุการณ์ (super admin เท่านั้น · ตรวจใน services/video) */
+  async vidEvents(room: string): Promise<VidEvent[]> {
+    this.ensureRoom(room);
+    return this.sql.exec<VidEvent>("SELECT * FROM vid_log ORDER BY started_at DESC LIMIT 1000").toArray();
+  }
+
+  private async vidEnd(v: ActiveVid | null, ok: boolean, why?: VidWhy) {
+    if (!v || this.getVid()?.id !== v.id) return;
+    const now = Date.now();
+    this.setVid(null);
+    this.sql.exec("INSERT OR REPLACE INTO vid_log (id, from_id, to_id, size, relay, started_at, ended_at, result) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", v.id, v.from, v.to, v.size, v.relay ? 1 : 0, v.at, now, ok ? "ok" : (why ?? "lost"));
+    for (const to of [v.from, v.to]) this.sendTo(to, { t: "vid", id: v.id, op: "end", ok, ...(ok ? {} : { why: why ?? "lost" }) });
+    // กดรับแล้วเท่านั้นที่มีบรรทัดในห้อง (ปฏิเสธ/ไม่ตอบ = บอกคนส่งคนเดียว)
+    if (v.state === "active") {
+      const id = crypto.randomUUID();
+      this.sql.exec("INSERT INTO messages (id, author_id, content, attachments, vid, created_at) VALUES (?, ?, NULL, '[]', ?, ?)", id, v.from, ok ? 1 : 0, now);
+      this.broadcast({ t: "message", message: this.toMessage(this.row(id)!) });
+      if (v.relay) await addMediaBytes(this.env.DB, utcDay(now), "turn_est", ok ? v.size : (v.bytes ?? 0)).catch(() => {});
+    }
+    await this.armAlarm();
+  }
+
+  /** ออกจากห้องครบทุกหน้า = รอกลับ ≤ VID.AWAY_MS (ข้อมูลอาจยังวิ่งตรงอยู่) */
+  private async vidAway(userId: string) {
+    const v = this.getVid();
+    if (!v || (v.from !== userId && v.to !== userId)) return;
+    this.setVid({ ...v, gone: Date.now() + VID.AWAY_MS });
+    await this.armAlarm();
+  }
+  private async vidBack(ws: WebSocket, userId: string) {
+    await this.vidExpire();
+    const v = this.getVid();
+    if (!v || (v.from !== userId && v.to !== userId)) return;
+    const other = v.from === userId ? v.to : v.from;
+    if (v.gone && this.online(undefined, true).includes(other)) this.setVid({ ...v, gone: undefined });
+    if (v.state === "offered" && v.to === userId) this.send(ws, { t: "vid", id: v.id, op: "offer", from: v.from, size: v.size, type: v.type, left: v.until - Date.now() });
+  }
+
+  private vidSignals = 0;
+  private async onVid(ws: WebSocket, userId: string, msg: Extract<ClientMsg, { t: "vid" }>) {
+    const v = this.getVid();
+    const gone = (why: VidWhy = "lost") => this.send(ws, { t: "vid", id: String(msg.id).slice(0, 64), op: "end", ok: false, why });
+    if (!v || v.id !== msg.id || (v.from !== userId && v.to !== userId)) return msg.op === "signal" || msg.op === "stat" ? undefined : gone();
+    const other = v.from === userId ? v.to : v.from;
+    if (msg.op === "accept") {
+      if (userId !== v.to || v.state !== "offered") return gone();
+      const a = await this.vidAllowed(v.from); // ตรวจกับ D1 ซ้ำตอนเริ่ม
+      const now = this.getVid();
+      if (now?.id !== v.id || now.state !== "offered" || this.vidDeadline(now) <= Date.now()) return gone("timeout");
+      if (a.r !== "ok" || a.peer !== v.to || this.getCall()) return this.vidEnd(now, false, "lost");
+      this.vidSignals = 0;
+      this.setVid({ ...now, state: "active", at: Date.now(), until: Date.now() + VID.MAX_MS });
+      for (const w of this.ctx.getWebSockets(userId)) this.send(w, { t: "vid", id: v.id, op: "go", mine: w === ws });
+      this.sendTo(other, { t: "vid", id: v.id, op: "go" });
+      return this.armAlarm();
+    }
+    if (msg.op === "decline") return userId === v.to && v.state === "offered" ? this.vidEnd(v, false, "declined") : undefined;
+    if (msg.op === "cancel") return this.vidEnd(v, false, "cancelled");
+    if (v.state !== "active") return;
+    if (msg.op === "done") return userId === v.to ? this.vidEnd(v, true) : undefined;
+    if (msg.op === "fail") return this.vidEnd(v, false, msg.why === "bad_file" || msg.why === "link" ? msg.why : "lost");
+    if (msg.op === "stat") {
+      const bytes = Math.min(v.size, Math.max(v.bytes ?? 0, Math.floor(Number(msg.bytes) || 0)));
+      this.setVid({ ...v, bytes, relay: !!v.relay || msg.relay === true });
+      // เลิกเป็นเพื่อน/บล็อก/ระงับระหว่างส่ง = หยุด
+      const a = await this.vidAllowed(v.from);
+      if (a.r !== "ok") await this.vidEnd(this.getVid(), false, "lost");
+      return;
+    }
+    if (msg.op === "signal") {
+      if (++this.vidSignals > VID_SIGNALS_MAX) return;
+      const d = vidSignal(msg.data);
+      if (d) this.sendTo(other, { t: "vid", id: v.id, op: "signal", data: d });
+    }
+  }
+
   // ═════════════════════ ห้องเสียงกลุ่ม (SFU) — เรียกจาก Worker หลังตรวจสิทธิ์ ═════════════════════
 
   voiceState(): VoiceState {
@@ -2483,7 +2684,7 @@ export class ChatRoom extends DurableObject<Env> {
     const react = this.sql.exec<{ t: number | null }>("SELECT min(notify_at) AS t FROM reactions WHERE notify_at IS NOT NULL").toArray()[0]?.t;
     const up = this.sql.exec<{ t: number | null }>("SELECT min(created_at) AS t FROM uploads WHERE gone = 0").toArray()[0]?.t;
     const live = this.sql.exec<{ t: number | null }>("SELECT min(until) AS t FROM live").toArray()[0]?.t;
-    const times = [due || Infinity, push ? push + PUSH_DELAY_MS : Infinity, graceAt, react || Infinity, up ? up + UPLOAD_TTL_MS : Infinity, live || Infinity];
+    const times = [due || Infinity, push ? push + PUSH_DELAY_MS : Infinity, graceAt, react || Infinity, up ? up + UPLOAD_TTL_MS : Infinity, live || Infinity, this.vidDue()];
     const next = Math.min(...times);
     if (next === Infinity) return;
     const cur = await this.ctx.storage.getAlarm();
@@ -2494,6 +2695,7 @@ export class ChatRoom extends DurableObject<Env> {
     // #call-bg-keep: หมดเวลารอต่อกลับ (ไม่ต้องเขียน D1 · ทำก่อนเช็กช่วงย้าย D1)
     const graceFired = this.expireGraces();
     const liveFired = this.liveExpire() > 0; // #live-location: หมดเวลา = ลบพิกัด แม้ไม่มีใครเปิดห้อง/DO เพิ่งตื่น
+    await this.vidExpire();
     // ช่วงย้าย D1 (อ่านอย่างเดียว · #esport-d1-apac): เลื่อนการเขียน D1 ออกไป 30 วิ (ข้อความในห้องยังส่ง/รับได้ตามปกติ)
     if (this.env.D1_READONLY === "1") {
       await this.ctx.storage.setAlarm(Date.now() + 30_000);

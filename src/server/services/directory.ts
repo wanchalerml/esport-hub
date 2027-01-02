@@ -72,6 +72,8 @@ export interface RoomInfo {
   files: { allowed: boolean; maxBytes: number; ttlDays: number };
   /** ผู้ดูเป็นผู้เยาว์: ไฟล์จากคนเหล่านี้ (ไม่ใช่เพื่อน/ไม่อยู่เซิร์ฟเวอร์เดียวกัน) ถูกซ่อน */
   filesHiddenFrom: string[];
+  /** #chat-video-p2p: มีปุ่มส่งวิดีโอตรง (DM 1:1 กับเพื่อน + สวิตช์เปิด) · สิทธิ์จริงตรวจตอนขอส่ง */
+  video: boolean;
 }
 
 function filesInfo(ctx: Ctx, allowed: boolean) {
@@ -111,6 +113,7 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
       capabilityMedia: ctx.env.MEDIA_CAPABILITY_URLS === "1",
       files: filesInfo(ctx, await filesAllowedIn(ctx.db, "channel", a.id)),
       filesHiddenFrom: [],
+      video: false,
     };
   }
   const uid = requireUser(ctx);
@@ -151,6 +154,7 @@ export async function roomInfo(ctx: Ctx, room: string): Promise<RoomInfo> {
     capabilityMedia: ctx.env.MEDIA_CAPABILITY_URLS === "1",
     files: filesInfo(ctx, true),
     filesHiddenFrom: await hiddenFileAuthors(ctx, uid, others.map((p) => p.id)),
+    video: ctx.env.CHAT_VIDEO_ENABLED === "1" && t?.is_group === 0 && a.canPost && others.length === 1 && friends.some((x) => x.id === others[0].id),
   };
 }
 

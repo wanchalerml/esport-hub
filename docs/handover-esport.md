@@ -9,6 +9,16 @@
 - จุดหมายอยู่ใน localStorage ของเครื่องคนแชร์จนจบ ไม่ส่งออกถ้าไม่เปิดให้เห็น · กติกาถึงแล้วอยู่ใน `lib/live-track.ts` · ข้อความ "ถึงแล้ว" nonce `arrive:<id>` = ครั้งเดียว
 - เทส: `test/live-location.test.ts` · `test/live-track.test.ts` · `e2e/live-location.e2e.ts`
 
+## #chat-video-p2p ส่งวิดีโอจากเครื่องถึงเครื่อง 1:1 (issue #265) · สวิตช์ปิด
+- สวิตช์ `CHAT_VIDEO_ENABLED` = "0" ทั้ง 2 ที่ใน `wrangler.jsonc` · ปิด = ไม่มีปุ่ม และ API ตอบ `vid_unavailable`
+- เงื่อนไขทั้งหมดตัดสินที่ server (`vidAllowed` ใน `chat-room.ts`): DM 1:1 · เพื่อนกัน · ไม่บล็อก · ผู้ใหญ่ทั้งคู่ (`isMinorForCalls`) · ตรวจซ้ำตอนกดรับและทุก `stat` · ผู้ส่งไม่มีทางรู้ว่าเพราะอายุของอีกฝั่ง
+- เพดานอยู่ที่เดียว: `VID` ใน `src/realtime/protocol.ts` (100 MB · 20 ครั้ง/วัน · 1 ไฟล์ต่อคู่ · TURN ของวันเกิน 80% = ต่อตรงเท่านั้น)
+- ลำดับ: POST `/rooms/:room/video` (ขนาด+ชนิด ไม่มีชื่อไฟล์) → ผู้รับกดรับ → `go` → GET `…/ice` → offer/answer ผ่าน `t:"vid"` → data channel · ก่อนกดรับไม่มี WebRTC
+- ไฟล์: `src/lib/p2p-video.ts` (ตรวจไบต์หัวไฟล์ · ช่วงละ 4 MB + SHA-256) · `p2p-link.ts` (WebRTC) · `VideoP2P.tsx` (การ์ด) · ผู้รับตรวจครบแล้วจึงเปิด
+- ห้องเก็บแค่บรรทัดบันทึก (`messages.vid`) · เหตุการณ์ 90 วันใน `vid_log` ของห้อง อ่านได้เฉพาะ super admin ที่ GET `/api/admin/video-events?room=`
+- แอป Android บันทึกไฟล์จากหน้าเว็บไม่ได้ = ดูได้อย่างเดียว รอสะพานบันทึกไฟล์ (ใบเดียวกับ #call-record)
+- ก่อนเปิดจริง: ประโยคนโยบายผ่าน Kelvin และทนาย + ลองมือถือจริง 2 เครื่อง (Wi-Fi กับ 4G/5G)
+
 ## #notify-look แจ้งเตือนเป็นคำ + รูปคนส่ง (issue #281) · คู่กับ arena-superapp
 - คิว push เก็บรูปแบบเดียวกับรายการแชท (รวม U+2060 ของข้อความที่คนพิมพ์เอง) → `messagePush` ใน `push.ts` แปลงเป็นคำตอนส่งด้วย `parsePreview`/`pushLabel` · D1/ห้องไม่เปลี่ยน · คำอยู่ใน `u.pushN.p*` 6 ภาษา
 - FCM data เพิ่ม `sender` `room_name` `ptype` (`docs/fcm-contract.md`) · web push เพิ่ม `icon` · ซ่อนเนื้อหา = ไม่ส่งทั้งหมด
