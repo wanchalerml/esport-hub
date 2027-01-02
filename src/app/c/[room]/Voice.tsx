@@ -964,10 +964,13 @@ export function VoiceBubble({ u, f, mine, hidden, room }: { u: UI; f: FileMeta; 
           <p className="voice-transcript" data-testid="voice-transcript">
             <span className="tr-tag">{u.voiceTranscriptTag}</span> {raw && showRaw ? raw : text}
             {raw && (
+              <>
               <button type="button" className="tr-link" data-testid="voice-raw" aria-pressed={showRaw} onClick={(e) => (e.stopPropagation(), setShowRaw(!showRaw))}>
                 {" "}
                 {showRaw ? u.voiceShowFixed : u.voiceAiFixed}
               </button>
+                {mine && " · "}
+              </>
             )}
             {edited && <span className="help" data-testid="voice-fixed-tag"> · {u.voiceFixedTag}</span>}
             {mine && (
