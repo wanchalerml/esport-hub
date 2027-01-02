@@ -165,7 +165,8 @@ export async function recordClientEvent(ctx: Ctx, input: ClientErrorInput, ua: s
     hash,
   );
   // #error-alert: รหัสเดียวกัน > 5 ครั้ง/10 นาที → GitHub issue + push แอดมิน (ล้มเหลว = ไม่กระทบการบันทึก)
-  await maybeAlert(ctx, area, code).catch((e) => console.warn("error-alert failed", e instanceof Error ? e.message : e));
+  // info: = บันทึกไว้แยกสาเหตุ ไม่ใช่ error (#call-no-sound) → ไม่เข้าตัวเตือน
+  if (!code.startsWith("info:")) await maybeAlert(ctx, area, code).catch((e) => console.warn("error-alert failed", e instanceof Error ? e.message : e));
   return true;
 }
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Ctx } from "../src/server/ctx";
 import type { Env } from "../src/server/env";
 import { ALERT_LABEL, ALERT_MAX_ISSUES_PER_DAY, maybeAlert } from "../src/server/services/client-error-alert";
-import { userHash } from "../src/server/services/client-errors";
+import { recordClientEvent, userHash } from "../src/server/services/client-errors";
 import { mkUser } from "./helpers";
 
 type Call = { url: string; body: Record<string, unknown> };
@@ -80,4 +80,14 @@ describe("#error-alert", () => {
     const opened = await env.DB.prepare("SELECT count(*) AS n FROM client_error_alerts WHERE day = ? AND issue_number IS NOT NULL").bind(day).first<{ n: number }>();
     expect(opened?.n).toBe(ALERT_MAX_ISSUES_PER_DAY);
   });
+});
+
+it("#call-no-sound: รหัส info: บันทึกแต่ไม่เข้าตัวเตือน", async () => {
+  const uid = await mkUser();
+  const ctx: Ctx = { ...ctxAt(env, () => Date.now()), userId: uid };
+  for (let i = 0; i < 7; i++) for (const code of ["info:peer_quiet:ear", "mic_ended"]) await recordClientEvent(ctx, { area: "call", code }, "Android 14 Chrome/131");
+  const n = await env.DB.prepare("SELECT count(*) AS n FROM client_errors WHERE code = 'info:peer_quiet:ear'").first<{ n: number }>();
+  expect(n?.n).toBe(7);
+  const al = await env.DB.prepare("SELECT code FROM client_error_alerts WHERE area = 'call'").all<{ code: string }>();
+  expect(al.results.map((r) => r.code)).toEqual(["mic_ended"]);
 });
