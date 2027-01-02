@@ -133,7 +133,7 @@ export function IncomingCall({ u }: { u: UI }) {
       </div>
       <div className="call-bottom">
         <CallActions ringing>
-          <SpeakerButton u={u} ring defaultSpeaker={ring.video} />
+          <SpeakerButton key={ring.callId} u={u} ring={ring.group ? ring.room : ring.callId} />
           <button type="button" className="call-btn end" onClick={() => void decline()}>
             <span className="cb-ic"><Icon name="phone-off" /></span>
             <span className="cb-tx">{u.decline}</span>

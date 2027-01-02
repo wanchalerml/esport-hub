@@ -26,14 +26,17 @@ describe("#call-audio-output", () => {
     expect(speakerPair([d("s", "speaker"), d("e", "earpiece")])?.other.id).toBe("e");
     expect(speakerPair([d("e", "earpiece"), d("b", "bluetooth")])).toBeNull();
   });
-  it("ค่าเริ่ม: วิดีโอ = ลำโพง · เสียง = หูฟังโทรศัพท์ · หูฟังต่ออยู่ = หูฟัง · จำค่า · เลือกตอนสายเข้ามาก่อน", () => {
+  it("#call-out-default: ทุกสายเริ่มที่ลำโพง · หูฟังต่ออยู่ = หูฟัง · เลือกตอนสายเข้ามาก่อน · แนบหูที่จำไว้ไม่ใช้", () => {
     const phone = [d("s", "speaker"), d("e", "earpiece")];
-    expect(pickStart(phone, true, null, null)?.id).toBe("s");
-    expect(pickStart(phone, false, null, null)?.id).toBe("e");
-    expect(pickStart(phone, false, null, "speaker")?.id).toBe("s");
-    expect(pickStart([...phone, d("b", "bluetooth")], true, null, "speaker")?.id).toBe("b");
-    expect(pickStart([...phone, d("b", "bluetooth")], false, true, null)?.id).toBe("s");
-    expect(pickStart(phone, true, false, null)?.id).toBe("e");
-    expect(pickStart(phone, false, null, "bluetooth")?.id).toBe("e"); // จำบลูทูธไว้แต่ไม่ได้ต่อ
+    expect(pickStart(phone, null, null)?.id).toBe("s");
+    expect(pickStart(phone, null, "earpiece")?.id).toBe("s");
+    expect(pickStart(phone, null, "bluetooth")?.id).toBe("s"); // จำบลูทูธไว้แต่ไม่ได้ต่อ
+    expect(pickStart([...phone, d("b", "bluetooth")], null, "speaker")?.id).toBe("b");
+    expect(pickStart([...phone, d("w", "wired")], null, "earpiece")?.id).toBe("w");
+    expect(pickStart([...phone, d("b", "bluetooth")], true, null)?.id).toBe("s");
+    expect(pickStart([...phone, d("b", "bluetooth")], false, null)?.id).toBe("b");
+    expect(pickStart(phone, false, null)?.id).toBe("e");
+    expect(pickStart([d("s", "speaker")], false, null)?.id).toBe("s"); // ไม่มีทางแนบหู
+    expect(pickStart([d("e", "earpiece")], null, null)).toBeUndefined(); // ไม่มีลำโพงให้สั่ง = ไม่เดาเป็นแนบหู
   });
 });
