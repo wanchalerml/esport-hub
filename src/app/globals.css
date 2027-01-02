@@ -465,6 +465,25 @@ input[type=range] { padding: 0; min-height: 32px; }
 .upbar progress { width: 90px; flex: none; }
 .upbar .help { margin: 0; white-space: nowrap; min-width: 3.2em; text-align: right; }
 @media (max-width: 420px) { .upbar progress { width: 64px; } }
+/* ───── #chat-video-p2p: การ์ดส่งวิดีโอตรง (เหนือช่องพิมพ์) ───── */
+.vid-card { max-width: 860px; margin: 0 auto 8px; padding: 12px 14px; max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); }
+.vid-card > * { min-width: 0; margin: 0; }
+.vid-card h3 { display: flex; align-items: flex-start; gap: 8px; font-size: calc(16px * var(--arena-ts, 1)); line-height: 1.5; overflow-wrap: anywhere; }
+.vid-card h3 .icon { flex: none; margin-top: 2px; color: var(--accent); }
+.vid-card h3 span { min-width: 0; }
+.vid-card p { font-size: calc(14px * var(--arena-ts, 1)); line-height: 1.6; overflow-wrap: anywhere; }
+.vid-card video { width: 100%; max-height: 38dvh; border-radius: 12px; background: var(--arena-navy, #0A1020); }
+.vid-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.vid-btns .btn { flex: 1 1 130px; width: auto; }
+.vid-bar { display: flex; align-items: center; gap: 10px; }
+.vid-bar progress { flex: 1; min-width: 0; height: 10px; accent-color: var(--accent); }
+.vid-bar span { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.vid-card .vid-warn { font-weight: 600; }
+.vid-safe { display: flex; flex-wrap: wrap; gap: 8px; }
+.vid-safe .btn-sm { min-height: 44px; }
+.vid-note { display: flex; align-items: center; gap: 10px; font-size: calc(15px * var(--arena-ts, 1)); }
+.vid-note .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vid-note .btn-sm { min-height: 44px; }
 .chat { position: relative; }
 .drop-hint { position: absolute; inset: 8px; z-index: 30; display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; text-align: center; padding: 16px;
   border: 2px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--bg) 85%, transparent); pointer-events: none; }
@@ -943,6 +962,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .plus-ico-sticker { background: #C4F1A8; }
 .plus-ico-screenshot { background: #C9B8FF; }
 .plus-ico-contact { background: #FF9EC4; }
+.plus-ico-video { background: #FF9A6B; }
 @media (max-width: 599px) {
   .plus-menu { position: fixed; left: 0; right: 0; bottom: 0; max-width: none; min-width: 0; max-height: 75vh; border-radius: 18px 18px 0 0; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(10, 16, 32, .22); animation-name: plus-sheet; }
   @keyframes plus-sheet { from { transform: translateY(24px); opacity: 0; } }
@@ -968,6 +988,45 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .loc-meta { display: inline-flex; align-items: center; gap: 4px; font-size: calc(13px * var(--arena-ts, 1)); }
 .loc-open { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .loc-sheet .minimap { width: 100% !important; }
+/* #live-location: แผ่นเลือก · การ์ดแชร์สด · แถบของคนแชร์ */
+.live-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.live-modes button { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 10px; border-radius: 14px; border: 2px solid var(--line); background: none; color: inherit; font: inherit; cursor: pointer; }
+.live-modes button[aria-pressed="true"] { border-color: var(--accent); font-weight: 600; }
+.live-modes svg { color: var(--accent); flex: none; }
+.live-form p { margin: 0; }
+.live-note { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); line-height: 1.5; }
+.live-note svg { flex: none; margin-top: 2px; color: var(--accent); }
+.live-times { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
+.live-times legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.live-opt { position: relative; min-width: 0; }
+.live-opt input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.live-opt span { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: 6px 8px; border-radius: 14px; border: 2px solid var(--line); }
+.live-opt input:checked + span { border-color: var(--accent); font-weight: 600; }
+.live-opt input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.live-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.live-check input { width: 22px; height: 22px; flex: none; margin: 0; }
+.dest-map { position: relative; }
+.dest-map .minimap { touch-action: none; cursor: crosshair; }
+.dest-map .minimap:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.dest-pin { pointer-events: auto; cursor: grab; padding: 6px 8px 0; }
+.live-me { position: absolute; width: 18px; height: 18px; transform: translate(-50%, -50%); border-radius: 50%; background: #2563eb; border: 3px solid var(--arena-white, #fff); box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+.dest-near { position: absolute; left: 8px; top: 8px; width: calc(100% - 68px); padding: 6px 10px; border-radius: 12px; background: var(--bg); color: var(--fg); font-size: calc(13px * var(--arena-ts, 1)); line-height: 1.4; pointer-events: none; }
+.dest-zoom { position: absolute; top: 8px; right: 8px; display: grid; gap: 6px; }
+.dest-zoom button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 1px solid rgba(0,0,0,.2); background: var(--arena-white, #fff); color: var(--arena-navy, #0A1020); cursor: pointer; }
+.live-pin { position: absolute; transform: translate(-50%, -50%); line-height: 0; border-radius: 50%; border: 3px solid var(--arena-white, #fff); background: var(--arena-white, #fff); box-shadow: 0 0 0 3px #2563eb, 0 2px 8px rgba(0,0,0,.4); transition: left .25s ease, top .25s ease; }
+.live-pin.stale { box-shadow: 0 0 0 3px var(--muted), 0 2px 8px rgba(0,0,0,.3); filter: grayscale(1); }
+.live-when { font-size: calc(13px * var(--arena-ts, 1)); }
+.live-ended, .live-arrived { display: inline-flex; align-items: center; gap: 6px; }
+.live-arrived { font-weight: 600; }
+.live-ended svg, .live-arrived svg { flex: none; }
+.live-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); background: var(--bg); color: var(--fg); border-bottom: 2px solid var(--accent); }
+.call-home .live-bar { padding-top: calc(6px + env(safe-area-inset-top)); }
+.live-dot { flex: none; line-height: 0; color: var(--accent); }
+.live-bar-tx { flex: 1 1 9em; min-width: 0; display: flex; flex-direction: column; line-height: 1.4; overflow-wrap: anywhere; }
+.live-bar-tx > span { font-size: calc(13px * var(--arena-ts, 1)); }
+.live-stop { min-height: 44px; padding: 6px 16px; border: 0; border-radius: 14px; background: #dc2626; color: var(--arena-white, #fff); font: inherit; font-weight: 600; cursor: pointer; }
+.live-stop:disabled { opacity: .7; }
+@media (prefers-reduced-motion: reduce) { .live-pin { transition: none; } }
 .loc-open { max-width: 100%; }
 
 /* #chat-pin: แถวแชทมีปุ่ม ⋯ (คอม: โผล่ตอนชี้/โฟกัส · มือถือ: กดค้าง) + ไอคอนหมุด · แผ่นเมนูใช้ .sheet-panel/.sheet-actions */
@@ -997,7 +1056,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .pv-missedVideo { --pv-a: #FF9A6B; --pv: #D91E4A; }
 .pv-photo { --pv-a: var(--arena-mark-green, #6ED78B); --pv: #0D8C7A; }
 .pv-file { --pv-a: #8FA8FF; --pv: #4A3FD6; }
-.pv-location { --pv-a: #FFC45C; --pv: #E0561B; }
+.pv-location, .pv-live, .pv-arrived { --pv-a: #FFC45C; --pv: #E0561B; }
 .pv-contact { --pv-a: #FF9EC4; --pv: #C02A86; }
 .pv-sticker { --pv-a: #D9A2FF; --pv: #7B2FE0; }
 .pv-wave { margin-right: 6px; vertical-align: middle; }

@@ -5,6 +5,7 @@
  * - ยอดที่ใช้ตัดสิน = ค่ามากกว่าของสองแหล่ง (กันประเมินต่ำ)
  * - ≥ 80% ของเพดานรายวัน → แจ้งแอดมิน (ครั้งเดียว/วัน) · ≥ 100% → ปิดวิดีโอกลุ่มใหม่ถึงรอบวันถัดไป (UTC) เสียงยังใช้ได้
  */
+import { VID } from "@/realtime/protocol";
 import { sendEmail } from "../auth/email";
 import type { Ctx } from "../ctx";
 import type { Env } from "../env";
@@ -84,6 +85,11 @@ export async function mediaMonth(env: Env, now = Date.now()) {
 /** #esport-screenshare: แชร์จอกินข้อมูลมากสุด → ปิดก่อนวิดีโอ เมื่อใช้ถึง 90% ของเพดานวัน */
 export async function isScreenCapped(env: Env, now = Date.now()): Promise<boolean> {
   return enforcementBytes(env, await mediaUsage(env, now)) >= dailyCapBytes(env) * 0.9;
+}
+
+/** #chat-video-p2p: ใช้ถึง VID.TURN_PCT ของเพดานวัน → ไม่ให้ TURN กับการส่งวิดีโอ (ต่อตรงยังได้ · สายโทรไม่เกี่ยว) */
+export async function isVidTurnCapped(env: Env, now = Date.now()): Promise<boolean> {
+  return enforcementBytes(env, await mediaUsage(env, now)) >= (dailyCapBytes(env) * VID.TURN_PCT) / 100;
 }
 
 /** ถึงเพดานวันนี้แล้ว → ห้ามเปิดวิดีโอกลุ่มใหม่ */

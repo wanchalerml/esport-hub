@@ -15,13 +15,13 @@ export const FORWARD_MAX = 5;
 
 /** ส่งต่อได้ไหม: ข้อความที่ลบแล้ว/การ์ดสาย = ไม่ได้ · ตำแหน่ง = เฉพาะของตัวเอง */
 export function canForward(m: Message, me: string): boolean {
-  if (m.deleted_at || m.call || m.callLog) return false;
+  if (m.deleted_at || m.call || m.callLog || m.live || m.vid) return false;
   if (m.location && m.author_id !== me) return false;
   return true;
 }
 
 /** ตอบกลับ/กดอีโมจิได้ไหม (#207): ข้อความที่ลบแล้ว/การ์ดสาย = ไม่ได้ · server ตรวจซ้ำทุกครั้ง */
-export const canReply = (m: Message) => !m.deleted_at && !m.call && !m.callLog;
+export const canReply = (m: Message) => !m.deleted_at && !m.call && !m.callLog && !m.vid;
 
 export const LONG_PRESS_MS = 450;
 /** #msg-reply: ปัดขวาเกินนี้ = ตอบกลับ · เริ่มใกล้ขอบซ้าย = ท่าย้อนกลับของเครื่อง ไม่ใช่ของเรา */

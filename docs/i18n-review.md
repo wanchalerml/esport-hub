@@ -189,4 +189,8 @@
 
 `u.callRec.*` (#call-record ขออนุญาตและบันทึกเสียงสาย 1:1) — zh/ko/lo/vi เป็นร่างจากเครื่อง ขอเจ้าของภาษาตรวจ โดยเฉพาะคำขออนุญาต `askTitle` `askNote`
 
+`u.live.*` · `pushN.liveShare/liveArrived` · `msgReply.live/arrived` (#live-location แชร์ตำแหน่งสดและแจ้งว่าถึงแล้ว) — zh/ko/lo/vi เป็นร่างจากเครื่อง รอคนตรวจ
+
+`u.vid.*` (#chat-video-p2p ส่งวิดีโอจากเครื่องถึงเครื่อง) — zh/ko/lo/vi เป็นร่างจากเครื่อง ขอเจ้าของภาษาตรวจ โดยเฉพาะ `direct` (อีกฝั่งอาจเห็น IP) และ `willVanish`
+
 `u.pushN.p*` (#notify-look คำในแจ้งเตือนแทนอิโมจี เช่น "ข้อความเสียง 0:38") — zh/ko/lo/vi เป็นร่างจากเครื่อง ขอเจ้าของภาษาตรวจ

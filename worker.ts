@@ -2,7 +2,7 @@
  * Worker หลัก (custom entry ของ @opennextjs/cloudflare)
  * /chat/api/* (และ /api/* เดิม) → src/server/router.ts (API + WebSocket + R2) · /chat/* อื่น ๆ → Next.js (basePath /chat)
  * #arena-chat-same-origin: app.aaiixz.com/chat/* ส่งมาที่นี่ (รากของ app.aaiixz.com เป็นของ shell)
- * arena.aaiixz.com รากเดิม: หน้า → 308 ไป /chat/... (ลิงก์/บุ๊กมาร์ก/แอปที่ติดตั้งไว้ยังใช้ได้) · /api/* เดิมยังตอบ (OAuth callback/ภายนอก)
+ * arena.aaiixz.com + chat.aaiixz.com (#chat-domain · Worker ตัวเดียวกัน) รากเดิม: หน้า → 308 ไป /chat/... (ลิงก์/บุ๊กมาร์ก/แอปที่ติดตั้งไว้ยังใช้ได้) · /api/* เดิมยังตอบ (OAuth callback/ภายนอก)
  */
 // @ts-expect-error: สร้างโดย `opennextjs-cloudflare build`
 import { default as nextHandler } from "./.open-next/worker.js";
@@ -15,6 +15,7 @@ import { langFromQuery } from "./src/i18n/dict";
 import { langCookie } from "./src/server/http";
 import { shellOrigin } from "./src/server/auth/sso";
 import { inviteRedirect } from "./src/lib/friend-link";
+import { ASSETLINKS_PATH, assetLinks } from "./src/lib/assetlinks";
 import { serverTiming, takeCold, timeDb, type ReqStats } from "./src/server/timing";
 import { BASE_PATH, stripBase } from "./src/lib/base-path";
 
@@ -90,7 +91,12 @@ export default {
       if (inv) return withBaseHeaders(new Response(null, { status: 302, headers: { Location: inv, "Cache-Control": "no-store" } }));
     }
     if (!underBase) {
-      // รากเดิม (arena.aaiixz.com เท่านั้น — app.aaiixz.com ส่งมาเฉพาะ /chat*)
+      // #chat-domain: App Links ของแอป Android — ตอบตรง ๆ ก่อนกฎ 308 (Google/Android ไม่ตาม redirect)
+      if (p0 === ASSETLINKS_PATH && (request.method === "GET" || request.method === "HEAD")) {
+        const res = withBaseHeaders(assetLinks(env.ANDROID_CERT_SHA256) ?? new Response("not found", { status: 404 }));
+        return request.method === "HEAD" ? new Response(null, res) : res;
+      }
+      // รากเดิม (arena/chat.aaiixz.com — app.aaiixz.com ส่งมาเฉพาะ /chat*)
       if (p0.startsWith("/api/") || p0.startsWith("/m/")) {
         if (env.ROOT_API === "0") return withBaseHeaders(new Response("not found", { status: 404 })); // E2E: จับ URL ที่ลืมใส่ /chat
       } else if (request.method === "GET" || request.method === "HEAD") {

@@ -25,7 +25,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm == 'arena.aaiixz.com')
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30 # #chat-domain: ครั้งแรกรอใบรับรอง HTTPS ของโดเมนใหม่ได้ถึง 5 นาที
     # #deploy-summary-api: GITHUB_TOKEN เขียน commit status + check-run "deploy-summary" ได้ · contents/pull-requests อ่าน (checkout + ขั้นปิดเรื่องแจ้งปัญหา)
     permissions:
       contents: read
@@ -42,6 +42,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      # #chat-domain (issue 283): merge = สร้างโดเมนทันที และ wrangler ใน CI เขียนทับ DNS เดิมเองไม่ถาม → ตรวจก่อนทุกอย่าง (แดง = ยังไม่แตะ D1/Worker)
+      - name: ตรวจโดเมน chat.aaiixz.com ก่อน deploy
+        run: node scripts/chat-domain-check.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build:cf
@@ -83,6 +86,11 @@ jobs:
         run: |
           sleep 20
           bash scripts/smoke-production.sh https://arena.aaiixz.com
+      # #chat-domain: ที่อยู่ที่สอง · assetlinks สองโดเมน · เขียนข้ามโดเมนไม่ได้ · ล็อกอินกลับถูกโดเมน แล้ว smoke ชุดเดิมบน chat
+      - name: Smoke สองที่อยู่ (arena + chat)
+        run: |
+          bash scripts/smoke-chat-domain.sh
+          HTTP_URL=http://chat.aaiixz.com/chat/home HTTPS_PREFIX=https://chat.aaiixz.com/ bash scripts/smoke-production.sh https://chat.aaiixz.com
       # #merge-go-stt-1212: เก็บคู่เสียง (#stt-correct) + หน้า voice-lab ต้องปิดบน prod จนข้อความยินยอมผ่านทนาย/Kelvin
       - name: Smoke สวิตช์เก็บคู่เสียงปิด
         run: |

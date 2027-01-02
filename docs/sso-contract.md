@@ -7,10 +7,10 @@
 - `GET /api/auth/sso/start?next=/path`
   - `state` สุ่ม 32 ไบต์ base64url (43 ตัว) → sha256 เก็บใน D1 `oauth_states` (provider `arena-sso`, 10 นาที, `next` ผ่าน `safeNext()`)
   - cookie `__Host-eh_sso_state=<state>; Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax`
-  - 302 `${SHELL_ORIGIN}/_shell/sso?state=<state>`
+  - 302 `${SHELL_ORIGIN}/_shell/sso?state=<state>` · เริ่มที่ `chat.aaiixz.com` (#chat-domain) เติม `&return_to=https://chat.aaiixz.com/api/auth/sso/callback`
 - `GET /api/auth/sso/callback?code=…&state=…` หรือ `?error=unavailable&state=…` — ตรวจตามลำดับ ข้อใดไม่ผ่าน = `/login?error=sso` (หมดอายุ = `sso_expired`)
   1. query `state` = cookie = แถวที่ยังไม่หมดอายุ → **ลบแถว + ล้าง cookie** (ทุกกรณีหลังจากนี้)
-  2. `error=unavailable` → `/login` (หน้าล็อกอินปกติ)
+  2. `error=unavailable` → `/login` (หน้าล็อกอินปกติ) · ที่ `chat.aaiixz.com` → Google ตรง (`/api/auth/google/start?direct=1`)
   3. รูปแบบ `^v1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{43})$` ยาว ≤ 2048
   4. `HMAC-SHA256(key = ไบต์ UTF-8 ของ secret ทั้งก้อน, "arena-sso.v1." + payload)` ลอง `[SSO_SHARED_KEY, SSO_SHARED_KEY_PREV]` เทียบด้วย `crypto.subtle.verify`
   5. `aud === "https://arena.aaiixz.com"` · `iss` ∈ `SHELL_ORIGINS` · `state` ตรงข้อ 1 · `exp ≥ now − 5 วิ` · `exp − iat ≤ 60` · `email_verified === true` · `sub` string ไม่ว่าง

@@ -5,7 +5,7 @@
  * - ping ทุก 25 วิ (server ตอบเองไม่ปลุก DO) · ซ่อนแอป > 60 วิ = ปิด (ประหยัด) · กลับมาเปิดใหม่
  * - ไม่ได้ล็อกอิน (401/403) = เลิกต่อ · พลาดเยอะเกิน = event "resync" ให้หน้าโหลดข้อมูลใหม่
  */
-import type { Badge, HubEvent, HubPulse, HubServerMsg } from "@/realtime/user-hub";
+import type { Badge, HubEvent, HubLive, HubPulse, HubServerMsg } from "@/realtime/user-hub";
 import { messageBlip } from "./ring";
 import { withBase } from "@/lib/base-path";
 
@@ -16,7 +16,7 @@ function blip(ev: HubEvent) {
   messageBlip();
 }
 
-type Listener = (ev: HubEvent | HubPulse | { t: "resync" } | { t: "status"; connected: boolean } | { t: "badge"; badge: Badge }) => void;
+type Listener = (ev: HubEvent | HubPulse | { t: "resync" } | { t: "status"; connected: boolean } | { t: "badge"; badge: Badge } | { t: "live"; live: HubLive | null }) => void;
 let badge: Badge = { total: 0, rooms: {} };
 function setBadge(b: Badge | undefined) {
   if (!b) return;
@@ -81,6 +81,8 @@ function open() {
       seq = m.seq;
       blip(m.ev);
       emit(m.ev);
+    } else if (m.t === "live") {
+      emit({ t: "live", live: m.live });
     } else if (m.t === "pulse") {
       emit(m.ev);
     } else if (m.t === "sync") {
@@ -140,8 +142,23 @@ function start() {
 /** ฟัง event ทุกหน้า · คืนฟังก์ชันเลิกฟัง */
 export function onHub(l: Listener): () => void {
   start();
+  return listenHub(l);
+}
+
+/** ให้เส้นเปิดอยู่ (ไม่ทำอะไรถ้าเปิดแล้ว) */
+export const startHub = start;
+
+/** ฟังอย่างเดียว ไม่เปิดเส้นเอง — สำหรับของใน layout ที่ขึ้นก่อนเนื้อหน้า (เปิดก่อนหน้าพร้อมฟัง = หน้าพลาดข้อความแรก) */
+export function listenHub(l: Listener): () => void {
   listeners.add(l);
   return () => listeners.delete(l);
+}
+
+/** #live-location: ส่งทางเส้นนี้เมื่อไม่ได้เปิดห้องอยู่ · false = ยังไม่ต่อ */
+export function sendHub(m: object): boolean {
+  if (ws?.readyState !== WebSocket.OPEN) return false;
+  ws.send(JSON.stringify(m));
+  return true;
 }
 
 export const hubConnected = () => connected;
