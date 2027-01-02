@@ -1,10 +1,5 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
-## #chat-accuracy แปลและถอดเสียงให้แม่นขึ้น (issue #292) · แปลวัดผ่านแล้ว · ถอดเสียงปิดไว้จนวัดผลผ่าน
-- แปล: ตัวหลัก `DEFAULT_ENGINE` ใน `translate/core.ts` (gemma4 · ผลวัด `eval/translate/RESULT.md` · กลับตัวเดิม = var `TRANSLATE_ENGINE=m2m100`) · ตัวเลือก + ราคา + prompt + ตัวตรวจผลอยู่ใน `translate/llm.ts` · ไม่ผ่านตัวตรวจ/ล้ม/โควตาวันเกิน 60% = m2m100 พร้อมป้าย "แปลแบบเร็ว" · ไม่ผ่านทั้งคู่ = ไม่แสดง (`translate_unsure`) · ตาราง `translations.model` ต่างรุ่น = แปลใหม่เมื่อมีคนดู ไม่ backfill
-- ถอดเสียง: `translate/refine.ts` · `STT_ROOM_HINTS=1` = ชื่อคนในห้อง + คำแอป + stt_vocab เป็นคำช่วย · `STT_REFINE=1` = เกลาคำพ้องเสียง อยู่ในเพดาน 40% เดิม · คำดิบเก็บใน `transcripts.raw` แตะป้ายดูได้ · เจ้าของแก้แล้วไม่ถูกทับ
-- วัด: push ที่ข้อความ commit มี `[ai-probe]` / `[ai-translate]` / `[ai-stt]` → `free-ai-eval.yml` (ต้องมี secret `CF_AI_TOKEN` สิทธิ์ Workers AI อย่างเดียว · เพดานรวม 4,000 neurons/วัน UTC · จุดเริ่มต่อรอบอยู่ใน `eval/translate/plan.json`) · ชุดทดสอบแต่งขึ้นเอง/FLEURS เท่านั้น ห้ามข้อความหรือเสียงผู้ใช้
-
 ## #call-sound-2 ทุกสายเริ่มที่ลำโพง + เตือนไมค์ดับ (2 ม.ค. 2570 · issue #293)
 - #call-out-default (Kelvin เลือก ข): `pickStart` = เลือกบนจอสายเข้า > หูฟังที่ต่ออยู่ > ลำโพง · เสียง วิดีโอ กลุ่ม โทรออกและรับ · แนบหูที่จำไว้ไม่ใช้กับสายใหม่
 - ค่าที่เลือกบนจอสายเข้าผูกกับ callId (กลุ่ม = ห้อง) · สลับไม่เสร็จ/ไม่สำเร็จ = ป้าย "ตามที่เครื่องเลือก" ไม่อ้างว่าออกลำโพง · Android เปิด Speakerphone ไม่ติด = ลองอีกครั้งเดียว
