@@ -485,6 +485,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     void loadRoom<Message>(me, info.room).then((cached) => {
       if (!alive || synced.current || !cached?.length) return;
       setMsgs(cached);
+      setMore(cached.length > 0 && cached[0].seq > 1); // ครบทั้งห้องแล้ว = ไม่โชว์ปุ่ม "โหลดข้อความก่อนหน้า" แวบเดียว (ข้อความกระโดด → แตะไม่โดน)
       setFromCache(true);
     });
     void loadQueue(me, info.room).then((q) => {

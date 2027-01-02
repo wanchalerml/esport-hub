@@ -172,6 +172,30 @@ for (const s of SCREENS) {
       await page.waitForURL(`**/chat/u/${d.tc}?from=*`);
       await ctx.close();
     });
+
+    test("กลับเข้าห้องสั้น ๆ ที่จำไว้ในเครื่อง: ไม่มีปุ่มข้อความก่อนหน้าโผล่แวบเดียว (เดิมข้อความกระโดด 46px → แตะชื่อไม่โดน)", async ({ browser, browserName }) => {
+      const d = data().nameTap[browserName];
+      const ctx = await browser.newContext({ storageState: `${STATE}/ta-${browserName}.json`, ignoreHTTPSErrors: true, viewport: { width: s.w, height: s.h }, hasTouch: s.touch, isMobile: s.touch });
+      const page = await ctx.newPage();
+      const older = page.getByRole("button", { name: "โหลดข้อความก่อนหน้า" });
+      let held: (() => void)[] | null = null; // ไม่ null = เซิร์ฟเวอร์ยังไม่ตอบ (เห็นแค่ที่จำไว้)
+      await page.routeWebSocket(/\/api\/rt\//, (ws) => {
+        ws.connectToServer().onMessage((m) => (held ? held.push(() => ws.send(m)) : ws.send(m)));
+      });
+      await openRoom(page, d.group);
+      await expect(older).toHaveCount(0);
+      await page.waitForTimeout(800); // จำห้องลงเครื่อง (หน่วง 400ms)
+      held = [];
+      await openRoom(page, d.group);
+      await expect.poll(() => held!.length).toBeGreaterThan(0);
+      await expect(older).toHaveCount(0, { timeout: 1 });
+      const before = await topOf(page, "C in group");
+      for (const f of held) f();
+      held = null;
+      await page.waitForTimeout(300);
+      expect(Math.abs((await topOf(page, "C in group")) - before)).toBeLessThanOrEqual(1);
+      await ctx.close();
+    });
   });
 }
 
