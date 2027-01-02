@@ -243,7 +243,7 @@ export const VideoP2P = forwardRef<VideoP2PHandle, Props>(function VideoP2P({ u,
         <section className="vid-card" aria-label={t.row} data-testid="vid-card" data-state={ui.s}>
           {ui.s === "pick" && (
             <>
-              <h3><Icon name="video" size={20} /> {say(t.askTitle)}</h3>
+              <h3><Icon name="video" size={20} /><span>{say(t.askTitle)}</span></h3>
               <p className="vid-file"><b>{ui.file.name}</b> · {fmtSize(ui.file.size)}</p>
               <p>{t.keepOpen}</p>
               <p className="help">{say(t.direct)}</p>
@@ -255,14 +255,14 @@ export const VideoP2P = forwardRef<VideoP2PHandle, Props>(function VideoP2P({ u,
           )}
           {ui.s === "asking" && (
             <>
-              <h3 role="status"><Icon name="video" size={20} /> {say(t.waiting)}</h3>
+              <h3 role="status"><Icon name="video" size={20} /><span>{say(t.waiting)}</span></h3>
               <p>{t.keepOpen}</p>
               <div className="vid-btns"><button type="button" className="btn" onClick={() => cancel(ui.id)}>{u.cancel}</button></div>
             </>
           )}
           {ui.s === "offer" && (
             <>
-              <h3 role="alert"><Icon name="video" size={20} /> {say(t.offer)} · {fmtSize(ui.size)}</h3>
+              <h3 role="alert"><Icon name="video" size={20} /><span>{say(t.offer)} · {fmtSize(ui.size)}</span></h3>
               <p>{t.keepOpen}</p>
               <p className="help">{say(t.direct)}</p>
               <div className="vid-btns">
@@ -273,7 +273,7 @@ export const VideoP2P = forwardRef<VideoP2PHandle, Props>(function VideoP2P({ u,
           )}
           {ui.s === "age" && (
             <>
-              <h3 role="alert"><Icon name="video" size={20} /> {say(ui.done ? t.ageDone : t.age)}</h3>
+              <h3 role="alert"><Icon name="video" size={20} /><span>{say(ui.done ? t.ageDone : t.age)}</span></h3>
               <div className="vid-btns">
                 <button type="button" className="btn" onClick={() => setUi(null)}>{u.close}</button>
                 {!ui.done && <button type="button" className="btn btn-primary" data-testid="vid-age" onClick={() => void askAge().then((ok) => ok && setUi({ s: "age", done: true }))}>{t.ageBtn}</button>}
@@ -282,7 +282,7 @@ export const VideoP2P = forwardRef<VideoP2PHandle, Props>(function VideoP2P({ u,
           )}
           {ui.s === "move" && (
             <>
-              <h3 role="status"><Icon name="video" size={20} /> {ui.linked ? (ui.out ? t.sending : t.receiving) : t.linking}</h3>
+              <h3 role="status"><Icon name="video" size={20} /><span>{ui.linked ? (ui.out ? t.sending : t.receiving) : t.linking}</span></h3>
               <div className="vid-bar">
                 <progress max={ui.size} value={ui.n} aria-label={t.row} />
                 <span data-testid="vid-pct">{Math.floor((ui.n / ui.size) * 100)}%</span>
@@ -293,7 +293,7 @@ export const VideoP2P = forwardRef<VideoP2PHandle, Props>(function VideoP2P({ u,
           )}
           {ui.s === "got" && (
             <>
-              <h3 role="status"><Icon name="video" size={20} /> {say(t.got)} · {fmtSize(ui.size)}</h3>
+              <h3 role="status"><Icon name="video" size={20} /><span>{say(t.got)} · {fmtSize(ui.size)}</span></h3>
               {ui.unplayable ? <p>{t.cantPlay}</p> : <video src={ui.url} controls playsInline preload="metadata" data-testid="vid-play" onError={() => setUi({ ...ui, unplayable: true })} />}
               <p className="vid-warn">{isArenaApp(navigator.userAgent) ? t.appNoSave : t.willVanish}</p>
               <div className="vid-btns">

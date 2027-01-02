@@ -63,26 +63,45 @@ function sized(total: number): Buffer {
   for (let i = 0; i < body.length; i += 4093) body[i] = i % 251;
   return Buffer.concat([clip, head, body]);
 }
-test.beforeAll(async ({ browser }) => {
+test.beforeAll(async ({ browser, browserName }) => {
+  // เปิดจาก localhost: Firefox ไม่หาเส้นทาง WebRTC ให้ · WebKit ใช้ชื่อ .local ที่เครื่อง CI หาไม่เจอ
+  test.skip(browserName !== "chromium", "ส่งจริงผ่าน WebRTC — Chromium");
   const p = await browser.newPage();
   const b64 = await p.evaluate(async () => {
     const c = Object.assign(document.createElement("canvas"), { width: 640, height: 360 });
     const g = c.getContext("2d")!;
     const draw = (i: number) => {
       const s = g.createLinearGradient(0, 0, 0, 360);
-      s.addColorStop(0, "#7cc7f2"), s.addColorStop(1, "#fbe3b5");
-      (g.fillStyle = s), g.fillRect(0, 0, 640, 360);
-      (g.fillStyle = "#ffd84d"), g.beginPath(), g.arc(500, 90, 38, 0, 7), g.fill();
-      (g.fillStyle = "#4fa36b"), g.beginPath(), g.moveTo(0, 360), g.quadraticCurveTo(180, 190, 400, 360), g.fill();
-      (g.fillStyle = "#3c8a5a"), g.beginPath(), g.moveTo(220, 360), g.quadraticCurveTo(460, 200, 680, 360), g.fill();
-      (g.fillStyle = "#f5734c"), g.fillRect(80 + i * 6, 290, 60, 26);
+      s.addColorStop(0, "#7cc7f2");
+      s.addColorStop(1, "#fbe3b5");
+      const shape = (c: string, path: () => void) => {
+        g.fillStyle = c;
+        g.beginPath();
+        path();
+        g.fill();
+      };
+      g.fillStyle = s;
+      g.fillRect(0, 0, 640, 360);
+      shape("#ffd84d", () => g.arc(500, 90, 38, 0, 7));
+      shape("#4fa36b", () => {
+        g.moveTo(0, 360);
+        g.quadraticCurveTo(180, 190, 400, 360);
+      });
+      shape("#3c8a5a", () => {
+        g.moveTo(220, 360);
+        g.quadraticCurveTo(460, 200, 680, 360);
+      });
+      shape("#f5734c", () => g.rect(80 + i * 6, 290, 60, 26));
     };
     draw(0);
     const rec = new MediaRecorder(c.captureStream(15), { mimeType: "video/webm" });
     const parts: Blob[] = [];
     rec.ondataavailable = (e) => parts.push(e.data);
     rec.start();
-    for (let i = 0; i < 20; i++) draw(i), await new Promise((r) => setTimeout(r, 60));
+    for (let i = 0; i < 20; i++) {
+      draw(i);
+      await new Promise((r) => setTimeout(r, 60));
+    }
     await new Promise((r) => ((rec.onstop = r), rec.stop()));
     const b = new Uint8Array(await new Blob(parts).arrayBuffer());
     return btoa(Array.from(b, (x) => String.fromCharCode(x)).join(""));
@@ -110,6 +129,12 @@ const end = async (...w: Who[]) => void (await Promise.all(w.map((x) => x.ctx.cl
 test("ส่งจริง: ขอ → กดรับ → ส่งตรง → เล่น → บันทึกได้ไบต์เดิม · ไม่มีไฟล์/ชื่อไฟล์ผ่านเซิร์ฟเวอร์ · ห้องมีแค่บรรทัดบันทึก", async ({ browser }) => {
   const [A, B] = await Promise.all([open(browser, "vid1"), open(browser, "vid2")]);
   const file = sized(9 * 1024 * 1024 + 321);
+  await A.page.getByTestId("plus-btn").click();
+  await expect(A.page.getByTestId("plus-video")).toContainText(th.u.vid.row);
+  await A.page.waitForTimeout(300);
+  await A.page.screenshot({ path: `${SHOTS}/0-menu.png` });
+  await A.page.keyboard.press("Escape");
+  await expect(A.page.getByTestId("plus-sheet")).toHaveCount(0);
   await choose(A.page, file);
   await expect(card(A.page, "pick")).toContainText("9.0 MB");
   await expect(card(A.page, "pick")).toContainText(th.u.vid.keepOpen);
@@ -176,7 +201,7 @@ test("ไม่รับ · ผู้ส่งยกเลิก · ยกเล
   await end(A, B);
 });
 
-test("ไฟล์ปลอมนามสกุล · ไม่ใช่วิดีโอ · ใหญ่เกิน · กำลังโทร/ห้องกลุ่ม = ส่งไม่ได้", async ({ browser }) => {
+test("ไฟล์ปลอมนามสกุล · ไม่ใช่วิดีโอ · ใหญ่เกิน · อีกฝั่งไม่ได้เปิดแชท = ส่งไม่ได้ · ห้องกลุ่มไม่มีปุ่ม", async ({ browser }) => {
   const A = await open(browser, "vid1");
   await choose(A.page, Buffer.from("<!doctype html><script>alert(1)</script>"), "clip.mp4", "video/mp4");
   await expect(card(A.page, "note")).toContainText(th.u.vid.err.vid_type);

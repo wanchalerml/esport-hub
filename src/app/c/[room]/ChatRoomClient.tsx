@@ -1546,7 +1546,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                       </div>
                     )}
                     {m.vid && (
-                      <div className="call-card" data-testid="vid-line" data-ok={m.vid.ok ? "1" : "0"}>
+                      <div className={m.vid.ok ? "call-card log" : "call-card"} data-testid="vid-line" data-ok={m.vid.ok ? "1" : "0"}>
                         <Icon name={m.vid.ok ? "video" : "video-off"} size={22} />
                         <span className="grow">{m.vid.ok ? u.vid.lineOk : u.vid.lineFail}</span>
                       </div>
