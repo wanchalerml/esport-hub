@@ -62,7 +62,7 @@ function OnBar({ u, at, ending, stop }: { u: UI; at: number; ending: boolean; st
   }, []);
   const body = (
     <>
-      <i className="rec-dot" aria-hidden />
+      <i className="rec-led" aria-hidden />
       <span>
         {u.callRec.on} <b className="call-timer">{callDur(Math.max(0, Math.floor((now - at) / 1000)))}</b>
       </span>

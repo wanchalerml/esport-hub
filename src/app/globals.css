@@ -1548,8 +1548,8 @@ button.quote { cursor: pointer; }
 .rec-bar button { all: unset; box-sizing: border-box; min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .rec-bar button:disabled { text-decoration: none; cursor: default; }
 .rec-bar button:focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
-.rec-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #dc2626; }
-@media (prefers-reduced-motion: no-preference) { .rec-dot { animation: rec-pulse 1.6s ease-in-out infinite; } @keyframes rec-pulse { 50% { opacity: .35; } } }
+.rec-led { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #dc2626; }
+@media (prefers-reduced-motion: no-preference) { .rec-led { animation: rec-led-pulse 1.6s ease-in-out infinite; } @keyframes rec-led-pulse { 50% { opacity: .35; } } }
 .rec-float { position: fixed; z-index: 1090; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 16px); box-shadow: 0 4px 16px rgba(0,0,0,.35); }
 .rec-ask { position: fixed; inset: 0; z-index: 1095; display: flex; align-items: flex-end; justify-content: center; padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.5); }
 .rec-card { box-sizing: border-box; width: min(100%, 440px); max-height: 100%; overflow-y: auto; padding: 18px 16px; border-radius: 20px; background: var(--card); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 10px; outline: none; }
