@@ -21,6 +21,7 @@ import { safeEqual, sha256 } from "../auth/crypto";
 import type { UI } from "@/i18n/ui";
 import { APP_NAME } from "@/lib/logo";
 import { withBase } from "@/lib/base-path";
+import { parsePreview, pushLabel, pushType, type PushType } from "@/lib/chat-preview";
 import { stickerWord } from "@/stickers/three-d";
 import { navConfig } from "@/lib/shell-nav";
 
@@ -232,7 +233,11 @@ export interface PushJob {
   roomUnread?: (uid: string, since: number) => number;
   /** #msg-react: ไม่ใช่ข้อความใหม่ → เลขบนไอคอน = ยอดค้างจริง (ไม่บังคับ ≥ 1) · topic/collapse แยกจากห้อง (ไม่ไปแทนที่ push ข้อความที่ยังส่งไม่ถึง) */
   noUnread?: boolean;
-  /** #call-push-fcm (สาย): คนโทร · ชนิดสาย · หมดเวลาดัง (ms) — ใช้ใน data ของ FCM */
+  /** #notify-look: ชนิดข้อความ + ชื่อห้องเมื่อเป็นกลุ่ม/ห้องเซิร์ฟเวอร์ (data ptype · room_name ของ FCM) · ไม่มี = แอปแสดงแบบเดิม */
+  ptype?: PushType | "alert";
+  roomName?: string | null;
+  /** ข้อความ: คนส่ง (data sender · icon ของ web push) ·
+   *  #call-push-fcm (สาย): คนโทร · ชนิดสาย · หมดเวลาดัง (ms) — ใช้ใน data ของ FCM */
   from?: { id: string; name: string; avatar?: string | null };
   callKind?: "audio" | "video";
   exp?: number;
@@ -269,13 +274,29 @@ const texts = new Map<Locale, PushText>();
 /** #sticker-auto-lang: push_outbox.content ของสติกเกอร์ = อักขระควบคุม + รหัส → คำบนสติกเกอร์ตามภาษาผู้รับตอนส่ง */
 const STICKER_MARK = "\u0001stk:";
 export const stickerPush = (id: string): string => STICKER_MARK + id;
-export function stickerPushText(content: string | null): PushJob["text"] {
-  if (!content?.startsWith(STICKER_MARK)) return undefined;
-  const id = content.slice(STICKER_MARK.length);
-  return (_, locale) => {
-    const w = stickerWord(id, locale ?? "th"); // ไม่มีภาษาในโปรไฟล์ = ไทย เหมือน textFor
-    return w ? { body: `🙂 ${w}` } : {};
-  };
+/** #notify-look (issue #281): content ในคิว (รูปแบบเดียวกับรายการแชท) → คำตามภาษาผู้รับ + ชนิด · ข้อความที่คนพิมพ์เอง = ตามที่พิมพ์ */
+export function messagePush(content: string | null): Required<Pick<PushJob, "body" | "text" | "ptype">> {
+  if (content?.startsWith(STICKER_MARK)) {
+    const id = content.slice(STICKER_MARK.length);
+    return {
+      body: "🙂",
+      ptype: "sticker",
+      text: (L, locale) => {
+        const w = stickerWord(id, locale ?? "th"); // ไม่มีภาษาในโปรไฟล์ = ไทย เหมือน textFor
+        return { body: w ? `${L.pSticker} · ${w}` : L.pSticker };
+      },
+    };
+  }
+  const p = parsePreview(content ?? "");
+  return { body: p.kind === "text" ? p.text : (content ?? ""), ptype: pushType(p), text: (L) => ({ body: pushLabel(p, L) }) };
+}
+
+/** รูปคนส่ง: path ของเรา (เติม origin ให้แอป) หรือรูป Google ที่เจ้าตัวเลือกใช้เท่านั้น · ยาวผิดปกติ = ไม่ส่ง (data ของ FCM ≤ 4 KB) */
+const AVATAR_MAX = 300;
+function avatarUrl(a: string | null | undefined, origin: string | null): string | null {
+  if (!a || a.length > AVATAR_MAX) return null;
+  if (a.startsWith("https://")) return a;
+  return a.startsWith("/") && !a.startsWith("//") ? (origin ?? "") + a : null;
 }
 
 async function textFor(locale: string | null): Promise<PushText> {
@@ -406,6 +427,8 @@ async function deliverWeb(env: Env, keys: NonNullable<ReturnType<typeof pushKeys
       hidden: !!s.hide,
       kind: job.kind ?? "message",
       badge: job.kind ? undefined : badges.get(s.user_id),
+      // #notify-look: รูปคนส่ง/คนโทรแทนโลโก้ · ซ่อนเนื้อหา = โลโก้เหมือนเดิม
+      icon: s.hide ? undefined : (avatarUrl(job.from?.avatar, null) ?? undefined),
       // #icon-badge-count-chat: แอป/SW แสดง 1 แจ้งเตือนต่อข้อความ (tag ต่อห้อง + mid) สูงสุด 5/ห้อง · เปิดห้อง = ปิดของห้องนั้น
       room: job.kind ? undefined : job.room,
       mid: job.kind ? undefined : job.mid,
@@ -533,7 +556,7 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
   // แอป Android เปิดหน้าแชทใต้ shell (app.aaiixz.com/chat/...) เหมือน subscription ที่สมัครจากแอป
   const shell = navConfig(env).shell;
   const url = pushUrl(env, shell, job.url, job.site);
-  const avatar = job.from?.avatar ? (/^https:\/\//.test(job.from.avatar) ? job.from.avatar : job.from.avatar.startsWith("/") ? shell + job.from.avatar : null) : null;
+  const avatar = shell || job.from?.avatar?.startsWith("https://") ? avatarUrl(job.from?.avatar, shell) : null;
   const gone: string[] = [];
   const ok: string[] = [];
   for (const r of rows) {
@@ -568,6 +591,12 @@ async function deliverFcm(env: Env, sa: NonNullable<ReturnType<typeof fcmAccount
       if (job.mid) data.mid = job.mid;
       const b = badges.get(r.user_id);
       if (b !== undefined) data.badge = String(b);
+    }
+    // #notify-look (คู่กับ arena-superapp): คนส่ง · ห้อง · ชนิด — ซ่อนเนื้อหา = ไม่ส่งเลย · สายเข้ามี caller อยู่แล้ว
+    if (!hide && job.kind !== "call") {
+      if (job.from) data.sender = JSON.stringify({ id: job.from.id, name: job.from.name, avatar });
+      if (job.roomName) data.room_name = job.roomName;
+      if (job.ptype) data.ptype = job.ptype;
     }
     if (job.test) data.test = "true";
     const isCall = job.kind === "call" || job.kind === "call_end";

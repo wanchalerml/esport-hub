@@ -41,8 +41,12 @@
 
 **ข้อความ** — `ttl 86400s` · `priority HIGH` · `collapse_key <room>`
 ```json
-{ "t": "message", "room": "dm:…", "mid": "<id ข้อความ>", "badge": "3", "title": "Nok", "body": "สวัสดี", "url": "https://app.aaiixz.com/chat/c/dm%3A…", "tag": "dm:…", "hidden": "0" }
+{ "t": "message", "room": "dm:…", "mid": "<id ข้อความ>", "badge": "3", "title": "Nok", "body": "สวัสดี", "url": "https://app.aaiixz.com/chat/c/dm%3A…", "tag": "dm:…", "hidden": "0",
+  "sender": "{\"id\":\"…\",\"name\":\"Nok\",\"avatar\":\"https://…|null\"}", "room_name": "ทีม", "ptype": "voice" }
 ```
+- **#notify-look (issue 281)**: `body` เป็นคำตามภาษาผู้รับ ("ข้อความเสียง 0:38") ไม่ใช่อิโมจี · `sender` รูปแบบเดียวกับ `caller` · `room_name` เฉพาะกลุ่มที่มีชื่อและห้องเซิร์ฟเวอร์ · `ptype` = `voice|photo|file|sticker|location|call|text` · แจ้งเตือนระบบ "AaiixZ Chat error" = `alert` · ไม่มี key เหล่านี้ = แสดงแบบเดิม
+- `hidden = "1"` = ไม่มี `sender` `room_name` `ptype` · ขนาด data ≤ 4 KB (มีเทสต์)
+- `call_end` มี `sender` และ `ptype: "call"` ด้วย
 
 ### key ที่ห้ามใช้ใน data (#call-fcm-reserved-key)
 

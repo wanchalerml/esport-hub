@@ -289,7 +289,8 @@ self.addEventListener("push", (e) => {
     body: d.body || "",
     tag: d.tag || url,
     renotify: d.kind !== "call_end",
-    icon: B + "/icons/icon-192.png?v=" + ICON_V,
+    // #notify-look: รูปคนส่ง (ของเรา หรือรูป Google ที่เจ้าตัวเลือก) · ไม่มี/ที่อื่น = โลโก้
+    icon: typeof d.icon === "string" && (d.icon.startsWith(B + "/") || d.icon.startsWith("https://lh3.googleusercontent.com/")) ? d.icon : B + "/icons/icon-192.png?v=" + ICON_V,
     badge: B + "/icons/badge-96.png?v=" + ICON_V, // A โปร่งใส (Android ใช้เฉพาะรูปร่าง)
     data: {
       url,
