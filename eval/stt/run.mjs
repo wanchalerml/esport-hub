@@ -1,7 +1,7 @@
 /**
  * #stt-room-accuracy: วัดถอดเสียงห้องแชท 3 แบบบนคลิปเดียวกัน — base (ที่ใช้อยู่) · hints (+ชื่อในห้อง+คำแอป) · refine-<ตัวเกลา> (+เกลา)
  *   node --experimental-strip-types eval/stt/run.mjs <audio_dir> <out_dir>
- * env: CF_AI_TOKEN · CLOUDFLARE_ACCOUNT_ID · MAX_NEURONS (4000) · REFINERS (gemma4,qwen3)
+ * env: CF_AI_TOKEN · CLOUDFLARE_ACCOUNT_ID · MAX_NEURONS (4000) · REFINERS (gemma4,glm47)
  * เสียง: FLEURS (CC-BY-4.0) + เสียงสังเคราะห์ + เสียงรบกวน เท่านั้น · ไม่มีเสียงผู้ใช้
  * กติกา: คำช่วย/เกลาเปิดได้เมื่อ CER รวมดีขึ้น และข้อที่แย่ลงน้อยกว่าข้อที่ดีขึ้น และไม่แต่งชื่อขึ้นเอง
  */
@@ -17,7 +17,7 @@ if (!TOKEN || !ACC) {
   process.exit(1);
 }
 const MAX = Number(process.env.MAX_NEURONS || 4000);
-const REFINERS = (process.env.REFINERS || "gemma4,qwen3").split(",");
+const REFINERS = (process.env.REFINERS || "gemma4,glm47").split(",");
 mkdirSync(OUT, { recursive: true });
 const man = JSON.parse(readFileSync(join(AUDIO, "manifest.json"), "utf8"));
 async function run(model, input) {
@@ -103,3 +103,7 @@ const md = [`### ถอดเสียงห้องแชท · ${rows.length}
 writeFileSync(join(OUT, "results.json"), JSON.stringify({ at: new Date().toISOString(), spent, stopped, table, rows }, null, 1));
 writeFileSync(join(OUT, "summary.md"), md);
 console.log(md);
+// ผลเต็มลงล็อก (เสียง/ข้อความสังเคราะห์และชุดสาธารณะ) เผื่อโหลด artifact ไม่ได้
+const { gzipSync } = await import("node:zlib");
+const b64 = gzipSync(readFileSync(join(OUT, "results.json")), { level: 9 }).toString("base64");
+for (let i = 0; i < b64.length; i += 8000) console.error(`@@${b64.slice(i, i + 8000)}`);

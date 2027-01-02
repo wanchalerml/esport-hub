@@ -63,7 +63,7 @@ export interface Env {
   /** #stt-room-accuracy: "1" = ใส่ชื่อคนในห้อง+คำของแอปช่วยถอด / เกลาคำถอด · ไม่ตั้ง = ปิด (เปิดเมื่อผลวัดดีขึ้นจริงเท่านั้น) */
   STT_ROOM_HINTS?: string;
   STT_REFINE?: string;
-  /** #chat-translate-better: ตัวแปลหลัก (m2m100 | sealion | gemma4 | qwen3) · ไม่ตั้ง = DEFAULT_ENGINE ใน translate/core.ts */
+  /** #chat-translate-better: ตัวแปลหลัก (m2m100 | sealion | gemma4 | glm47) · ไม่ตั้ง = DEFAULT_ENGINE ใน translate/core.ts */
   TRANSLATE_ENGINE?: string;
   /** Workers AI (#esport-translate) — binding "AI" ใน wrangler.jsonc · แพ็กเกจฟรี 10,000 neurons/วัน · AI_MOCK=1 = ตัวจำลอง (E2E) */
   AI?: Ai;

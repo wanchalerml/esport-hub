@@ -1,7 +1,7 @@
 /**
  * วัดตัวแปล 4 ตัวบนชุดเดียวกันด้วยโค้ดตัวจริง (src/server/translate/llm.ts) · Workers AI ผ่าน REST · โควตาฟรีเท่านั้น
  *   node --experimental-strip-types eval/translate/run.mjs <out_dir>
- * env: CF_AI_TOKEN · CLOUDFLARE_ACCOUNT_ID · เพดาน/จุดเริ่ม = plan.json · ENGINES_ON (คั่นด้วยลูกน้ำ)
+ * env: CF_AI_TOKEN · CLOUDFLARE_ACCOUNT_ID · เพดาน/จุดเริ่ม = plan.json + ตัวที่วัด (engines)
  * ผล: results.json (ทุกข้อ) · blind.json (สลับลำดับไม่บอกชื่อตัวแปล ไว้ให้คะแนนโดยไม่รู้ว่าใคร) · summary.md
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -19,7 +19,7 @@ if (!TOKEN || !ACC) {
 // เพดาน 4,000 neurons ต่อวัน (UTC) รวมทุกชุดวัด → plan.json บอกว่ารอบนี้เริ่มข้อไหน ใช้ได้เท่าไร · ไม่จบ = วันถัดไปตั้ง start = next ของรอบก่อน
 const PLAN = JSON.parse(readFileSync(new URL("./plan.json", import.meta.url), "utf8"));
 const MAX = PLAN.max;
-const engines = (process.env.ENGINES_ON || Object.keys(ENGINES).join(",")).split(",");
+const engines = PLAN.engines ?? Object.keys(ENGINES);
 mkdirSync(OUT, { recursive: true });
 
 async function run(model, input) {
@@ -74,3 +74,7 @@ const md = [`### แปล · ${rows.length} ข้อ · ใช้ ≈ ${spent.
 writeFileSync(join(OUT, "summary.md"), md);
 console.log(md);
 for (const e of engines) console.log(e, rows.find((r) => r.out[e]?.error)?.out[e].error ?? "ok");
+// ผลเต็มลงล็อก (ข้อมูลสังเคราะห์) เผื่อโหลด artifact ไม่ได้
+const { gzipSync } = await import("node:zlib");
+const b64 = gzipSync(readFileSync(join(OUT, "results.json")), { level: 9 }).toString("base64");
+for (let i = 0; i < b64.length; i += 8000) console.error(`@@${b64.slice(i, i + 8000)}`);

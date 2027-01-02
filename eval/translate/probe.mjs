@@ -5,7 +5,7 @@ if (!T || !A) {
   process.exit(1);
 }
 const api = (p, b) => fetch(`https://api.cloudflare.com/client/v4/accounts/${A}/ai/${p}`, { method: b ? "POST" : "GET", headers: { Authorization: `Bearer ${T}`, "Content-Type": "application/json" }, ...(b ? { body: JSON.stringify(b) } : {}) });
-for (const q of ["m2m100", "sea-lion", "gemma-4", "qwen3-30b", "whisper"]) {
+for (const q of ["m2m100", "sea-lion", "gemma-4", "glm-4.7", "whisper"]) {
   const r = await api(`models/search?search=${q}&per_page=20`);
   const j = await r.json();
   for (const m of j.result ?? []) console.log(m.name, JSON.stringify((m.properties ?? []).filter((p) => /price|beta|deprecat|context/i.test(p.property_id))));

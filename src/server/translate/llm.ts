@@ -8,7 +8,8 @@ export const ENGINES = {
   m2m100: { model: "@cf/meta/m2m100-1.2b", in: 31_050, out: 31_050 },
   sealion: { model: "@cf/aisingapore/gemma-sea-lion-v4-27b-it", in: 31_876, out: 50_488 },
   gemma4: { model: "@cf/google/gemma-4-26b-a4b-it", in: 9_091, out: 27_273 },
-  qwen3: { model: "@cf/qwen/qwen3-30b-a3b-fp8", in: 4_625, out: 30_475 },
+  // แทน qwen3-30b ที่ Cloudflare ปิดไปแล้ว 20 พ.ย. 2569 (ตอบ 410)
+  glm47: { model: "@cf/zai-org/glm-4.7-flash", in: 5_500, out: 36_364 },
 } as const;
 export type Engine = keyof typeof ENGINES;
 export const isEngine = (v: unknown): v is Engine => typeof v === "string" && Object.hasOwn(ENGINES, v);

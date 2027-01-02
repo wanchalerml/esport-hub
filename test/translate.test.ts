@@ -158,15 +158,15 @@ describe("#chat-translate-better: ตัวตรวจคำแปล + ตก�
   };
   it("ตัวหลักผ่าน = ใช้เลย · ล้ม/ผิดภาษา/โควตาใกล้เต็ม = m2m100 พร้อมบอกว่าแบบเร็ว · ไม่ผ่านทั้งคู่ = ไม่แสดง", async () => {
     const a = ai("หวัดดีเพื่อน");
-    expect(await translateWith(a.run, "qwen3", "hello friend", "en", "th")).toMatchObject({ text: "หวัดดีเพื่อน", engine: "qwen3", fast: false });
+    expect(await translateWith(a.run, "glm47", "hello friend", "en", "th")).toMatchObject({ text: "หวัดดีเพื่อน", engine: "glm47", fast: false });
     expect(a.calls).toHaveLength(1);
-    expect(await translateWith(ai(new Error("429")).run, "qwen3", "hello friend", "en", "th")).toMatchObject({ engine: "m2m100", fast: true, rejected: false });
-    expect(await translateWith(ai("Hello my friend").run, "qwen3", "hello friend", "en", "th")).toMatchObject({ engine: "m2m100", fast: true, rejected: true });
+    expect(await translateWith(ai(new Error("429")).run, "glm47", "hello friend", "en", "th")).toMatchObject({ engine: "m2m100", fast: true, rejected: false });
+    expect(await translateWith(ai("Hello my friend").run, "glm47", "hello friend", "en", "th")).toMatchObject({ engine: "m2m100", fast: true, rejected: true });
     const q = ai("หวัดดีเพื่อน");
-    expect(await translateWith(q.run, "qwen3", "hello friend", "en", "th", LLM_STOP_RATIO)).toMatchObject({ engine: "m2m100", fast: true });
+    expect(await translateWith(q.run, "glm47", "hello friend", "en", "th", LLM_STOP_RATIO)).toMatchObject({ engine: "m2m100", fast: true });
     expect(q.calls).toEqual([ENGINES.m2m100.model]);
     expect(await translateWith(ai("x").run, "m2m100", "hello friend", "en", "th")).toMatchObject({ engine: "m2m100", fast: false });
-    await expect(translateWith(ai("nope", "still english").run, "qwen3", "hello friend", "en", "th")).rejects.toBeInstanceOf(TranslateRejected);
+    await expect(translateWith(ai("nope", "still english").run, "glm47", "hello friend", "en", "th")).rejects.toBeInstanceOf(TranslateRejected);
   });
   it("คำแปลเก่าจากโมเดลรุ่นอื่น = แปลใหม่เมื่อมีคนดู 1 ครั้ง · โควตาใกล้เต็ม = ใช้ของเก่า · ที่เคยไม่ผ่านตัวตรวจไม่ลองซ้ำ", async () => {
     const { a, b, room, stub } = await dmWith();
@@ -176,7 +176,7 @@ describe("#chat-translate-better: ตัวตรวจคำแปล + ตก�
     const put = (text: string, model: string | null) => runInDurableObject(stub, (_i, st) => void st.storage.sql.exec("UPDATE translations SET text = ?, model = ? WHERE message_id = ?", text, model, m.id));
     await put("ของเก่าไม่มีรุ่น", null); // ตัวหลักตอนนี้ = m2m100 → ยังใช้ได้
     expect(await stub.translateMessage(room, b, m.id, "th", false)).toMatchObject({ text: "ของเก่าไม่มีรุ่น", cached: true });
-    await put("ของเก่าต่างรุ่น", "qwen3");
+    await put("ของเก่าต่างรุ่น", "glm47");
     await setUsage(FREE_NEURONS_PER_DAY * LLM_STOP_RATIO);
     expect(await stub.translateMessage(room, b, m.id, "th", true)).toMatchObject({ text: "ของเก่าต่างรุ่น", cached: true });
     await setUsage(0);
