@@ -1,6 +1,6 @@
 /** #qr-scan-ios: ส่วนที่ไม่ใช้ DOM (unit test บน workerd) — ตรวจลิงก์เชิญ · ถอด QR จากพิกเซล */
 
-export const INVITE_ORIGINS = ["https://arena.aaiixz.com", "https://app.aaiixz.com"];
+export const INVITE_ORIGINS = ["https://arena.aaiixz.com", "https://app.aaiixz.com", "https://chat.aaiixz.com"];
 const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 
 /** ข้อความจาก QR → token ลิงก์เชิญ (null = ไม่ใช่ลิงก์เพิ่มเพื่อน Arena) */

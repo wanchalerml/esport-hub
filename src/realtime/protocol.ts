@@ -38,6 +38,8 @@ export interface Message {
    * เพราะหน้าเก่าแสดง call ทุกแบบเป็น "สายที่ไม่ได้รับ" · ส่งเฉพาะหน้าที่บอกรุ่น (cl=1)
    */
   callLog?: CallLog;
+  /** #chat-video-p2p: บรรทัดบันทึกการส่งวิดีโอจากเครื่องถึงเครื่อง (ผู้เขียน = คนส่ง) · ไม่มีชื่อไฟล์/ภาพ/ขนาด */
+  vid?: { ok: boolean };
   /** #msg-forward: ข้อความที่ส่งต่อมา (ไม่มีข้อมูลว่าใครส่งเดิม/มาจากห้องไหน) · หน้าเก่าไม่รู้จักช่องนี้ = แสดงเหมือนข้อความปกติ */
   forwarded?: true;
   /** #contact-card: คอนแทค = โปรไฟล์ใน AaiixZ (ชื่อ/รูปดึงสดผ่าน /api/rooms/:room/messages/:id/contact) · null เมื่อถูกลบ ·
@@ -45,7 +47,39 @@ export interface Message {
   contact?: { id: string } | null;
   /** แชร์ตำแหน่งครั้งเดียว (#chat-composer-plus) · ไม่ติดตามสด · null เมื่อถูกลบ */
   location?: GeoPoint | null;
+  /** #live-location: การ์ดแชร์ตำแหน่งสด / ข้อความ "ถึงแล้ว" · ไม่มีพิกัดที่นี่เสมอ (พิกัดมาทาง t:"live" ตอนยังแชร์อยู่เท่านั้น) · null เมื่อถูกลบ */
+  live?: LiveCard | LiveArrived | null;
 }
+
+/** end = เวลาที่จบ (ไม่มี = เซิร์ฟเวอร์ยังไม่ปิด) */
+export interface LiveCard {
+  until: number;
+  end?: number;
+}
+export interface LiveArrived {
+  arrive: true;
+}
+/** จุดล่าสุดของการแชร์สด 1 ชุด · age/left = ms นับจากเวลาเซิร์ฟเวอร์ (ไม่ต้องเชื่อนาฬิกาเครื่อง) · dest เฉพาะเมื่อคนแชร์เปิดให้เห็น */
+export interface LivePoint {
+  id: string;
+  p: GeoPoint;
+  age: number;
+  left: number;
+  dest?: { lat: number; lng: number };
+}
+/** เลือกได้เท่านี้ (นาที) ไม่มีแบบไม่จำกัด */
+export const LIVE_MINUTES = [15, 60, 480] as const;
+/** ความถี่ที่เครื่องคนแชร์ส่ง: ขยับเกิน 20 ม. ไม่ถี่กว่า 15 วิ · อยู่กับที่ทุก 60 วิ */
+export const LIVE_MOVE_M = 20;
+export const LIVE_MOVE_MS = 15_000;
+export const LIVE_IDLE_MS = 60_000;
+/** เซิร์ฟเวอร์ทิ้งจุดที่ถี่กว่านี้ (หลายแท็บ/หน้าเว็บที่ถูกแก้) */
+export const LIVE_MIN_MS = 10_000;
+/** เงียบเกินนี้ = ไม่แสดงว่ายังสด */
+export const LIVE_STALE_MS = 120_000;
+/** ถึงแล้ว: รัศมี + ความแม่นแย่สุดที่นับ */
+export const ARRIVE_M = 100;
+export const ARRIVE_ACC_M = 100;
 
 /** #msg-reply: deleted = ต้นฉบับถูกลบ (ไม่ส่งเนื้อหา) · seq ไว้โหลดประวัติไปหาต้นฉบับ (ไม่มี = ต้นฉบับไม่อยู่แล้ว) */
 export interface ReplyPreview {
@@ -106,6 +140,8 @@ export type ClientMsg =
   | { t: "send"; nonce?: string; content?: string | null; attachments?: string[]; sticker_id?: string | null; reply_to?: string | null; location?: GeoPoint | null }
   | { t: "edit"; id: string; content: string }
   | { t: "delete"; id: string }
+  /** #live-location: จุดใหม่ของการแชร์ที่ฉันเริ่มไว้ (id = ข้อความการ์ด) */
+  | { t: "live"; id: string; p: GeoPoint }
   // ───── โทร 1:1 (DM) — signaling ผ่าน WebSocket เดิม ─────
   | { t: "call"; action: "invite"; callId: string; video: boolean }
   | { t: "call"; action: "accept" | "decline" | "hangup"; callId: string; reason?: "no_answer" }
@@ -114,6 +150,12 @@ export type ClientMsg =
   | { t: "call"; action: "signal"; callId: string; data: CallSignal }
   /** #call-record: ขอ/ตอบ/หยุดบันทึกเสียงสาย 1:1 (ไม่มีเสียงผ่านเซิร์ฟเวอร์) — DO ตัดสินและส่งต่อ */
   | { t: "call"; action: "rec"; callId: string; op: RecOp }
+  /** #chat-video-p2p: คนรับ accept/decline/done · ทั้งสองฝั่ง cancel/fail/signal/stat — DO ตรวจสิทธิ์และส่งต่อ (ไม่มีไฟล์ผ่านที่นี่) */
+  | { t: "vid"; id: string; op: "accept" | "decline" | "cancel" | "done" }
+  | { t: "vid"; id: string; op: "fail"; why?: VidWhy }
+  | { t: "vid"; id: string; op: "signal"; data: CallSignal }
+  /** relay = เส้นทางผ่าน TURN · bytes = ไบต์ที่ผ่านแล้ว (นับเข้ามิเตอร์ turn_est) */
+  | { t: "vid"; id: string; op: "stat"; relay: boolean; bytes: number }
   // ───── รายงานไบต์ที่วัดจาก getStats (มิเตอร์ข้อมูล) ─────
   | { t: "media_stats"; kind: "sfu" | "turn" | "p2p"; bytes: number }
   /** #call-mb-health: ตัวเลขท้ายสาย (ไบต์รวมส่ง+รับ · โหมด · ชนิดเน็ต · เส้นทาง) — DO ตรวจว่าเป็นคู่สายที่เพิ่งจบ */
@@ -127,6 +169,24 @@ export type RecState = "ask" | "seen" | "deny" | "no" | "on" | "off";
 export const REC_ASK_MS = 20_000;
 /** ขอได้กี่ครั้งต่อสาย (กันกดขอรัว) */
 export const REC_ASKS_MAX = 3;
+
+/** #chat-video-p2p: เหตุที่ส่งไม่สำเร็จ (ไม่บอกอายุ/สถานะของอีกฝั่ง) */
+export type VidWhy = "declined" | "cancelled" | "timeout" | "away" | "call" | "link" | "bad_file" | "lost";
+/** ค่าที่ปรับได้ของการส่งวิดีโอจากเครื่องถึงเครื่อง — ที่เดียว */
+export const VID = {
+  MAX_BYTES: 100 * 1024 * 1024,
+  /** ต่อคนส่งต่อวัน (UTC) นับตอนเสนอส่ง */
+  PER_DAY: 20,
+  /** คนรับไม่กดรับภายในเท่านี้ = หมดเวลา */
+  OFFER_MS: 60_000,
+  /** ส่งนานสุด */
+  MAX_MS: 30 * 60_000,
+  /** หลุดจากห้องเกินนี้ = ไม่สำเร็จ */
+  AWAY_MS: 30_000,
+  /** ใช้ถึงกี่ % ของเพดานรายวัน = ปิดการส่งผ่าน TURN (สายโทรยังใช้ได้) */
+  TURN_PCT: 80,
+  TYPES: ["video/mp4", "video/quicktime", "video/webm"] as readonly string[],
+} as const;
 
 export interface CallSignal {
   sdp?: { type: "offer" | "answer"; sdp: string };
@@ -196,7 +256,9 @@ export interface SearchPage {
 
 export type ServerMsg =
   /** pins (#msg-pin-star): ไม่มีช่องนี้ = ไม่มีหมุด */
-  | { t: "hello"; room: string; history: Message[]; online: string[]; pins?: ReplyPreview[] }
+  | { t: "hello"; room: string; history: Message[]; online: string[]; pins?: ReplyPreview[]; live?: LivePoint[] }
+  /** #live-location: จุดล่าสุด · จบแล้วมาเป็น t:"update" (live.end) */
+  | { t: "live"; live: LivePoint }
   | { t: "pins"; pins: ReplyPreview[] }
   /** ข้อความที่ฉันติดดาวในห้องนี้ (ส่งให้เจ้าของคนเดียว) */
   | { t: "stars"; ids: string[] }
@@ -226,6 +288,12 @@ export type ServerMsg =
   | { t: "call"; action: "end"; callId: string; reason: string }
   /** #call-record: by = คนอัด (เฉพาะ on) */
   | { t: "call"; action: "rec"; callId: string; op: RecState; by?: string }
+  /** #chat-video-p2p: offer/age ถึงคนรับ · go = เริ่มต่อได้ (by = แท็บที่กดรับ เฉพาะฝั่งรับ) · end = จบ (ok = ถึงครบ) */
+  | { t: "vid"; id: string; op: "offer"; from: string; size: number; type: string; left: number }
+  | { t: "vid"; id: string; op: "age"; from: string }
+  | { t: "vid"; id: string; op: "go"; mine?: boolean }
+  | { t: "vid"; id: string; op: "signal"; data: CallSignal }
+  | { t: "vid"; id: string; op: "end"; ok: boolean; why?: VidWhy }
   // #call-bg-keep: คู่สาย socket หลุด (away) รอต่อกลับ ≤ 30 วิ · ต่อกลับแล้ว (back)
   | { t: "call"; action: "away" | "back"; callId: string; from: string }
   // สายที่มีผู้เยาว์: relay เท่านั้น · video=false = ถึงเพดานข้อมูลวันนี้ เหลือเสียง (#esport-teen-relay)

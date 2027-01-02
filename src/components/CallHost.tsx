@@ -7,7 +7,7 @@ import { getTray, subscribeTray } from "@/lib/rec-tray";
 import { setChatRouter } from "@/lib/chat-go";
 import { samePath } from "@/lib/nav-depth";
 import { skipStaleCallStep } from "@/lib/use-call-back-guard";
-import { onSlots, topSlot } from "./CallSlot";
+import { followSlot } from "./CallSlot";
 
 /**
  * #call-stay: วางครั้งเดียวใน layout ราก (ไม่ถูกถอดเมื่อเปลี่ยนหน้าในแชท) → DirectCall วาดลง element เดียวที่ย้ายไปอยู่ใต้หัวของหน้าที่เปิดอยู่
@@ -42,31 +42,7 @@ function LineView({ line, home }: { line: Line; home: RefObject<HTMLDivElement |
   });
   const [place, setPlace] = useState(0);
   useLayoutEffect(() => {
-    const ro = new ResizeObserver(() => stick());
-    /** แถบใต้หัวแบบ sticky: ระยะบน = ขอบล่างของแถบ sticky ก่อนหน้า (หัว/แท็บบน) */
-    const stick = () => {
-      const s = el.parentElement;
-      if (!s || !s.matches(".app > .call-slot")) return;
-      let p = s.previousElementSibling as HTMLElement | null;
-      while (p && !(p.offsetHeight && getComputedStyle(p).position === "sticky")) p = p.previousElementSibling as HTMLElement | null;
-      s.style.top = p ? `${(parseFloat(getComputedStyle(p).top) || 0) + p.offsetHeight}px` : "";
-    };
-    const move = () => {
-      const to = topSlot() ?? home.current;
-      if (!to || el.parentElement === to) return;
-      to.appendChild(el);
-      ro.disconnect();
-      if (to.matches(".app > .call-slot")) for (const x of to.parentElement!.children) if (x !== to && x.matches("header, nav")) ro.observe(x);
-      stick();
-      setPlace((n) => n + 1);
-    };
-    move();
-    const off = onSlots(move);
-    return () => {
-      off();
-      ro.disconnect();
-      el.remove();
-    };
+    return followSlot(el, () => home.current, () => setPlace((n) => n + 1));
   }, [el, home]);
   // effect ของลูก (DirectCall ฟัง bus) ทำก่อนตัวแม่ → ถึงตรงนี้รับข้อความได้แล้ว
   useEffect(() => lineReady(line.key), [line.key]);

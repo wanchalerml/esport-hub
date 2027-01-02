@@ -28,6 +28,10 @@ export interface Env {
   ASSETS?: Fetcher;
   // vars
   SITE_URL?: string;
+  /** #chat-domain (issue 283): ที่อยู่เว็บอื่นของแชทตัวเดียวกัน (https origin คั่นด้วย comma · production = https://chat.aaiixz.com) · ใช้คู่กับ SITE_URL เท่านั้น */
+  WEB_ORIGINS?: string;
+  /** #chat-domain: ลายนิ้วมือ SHA-256 ของแอป Android (ค่าสาธารณะ · ชุดเดียวกับ app.aaiixz.com/.well-known/assetlinks.json) · ไม่ตั้ง = 404 */
+  ANDROID_CERT_SHA256?: string;
   /** #timeline (issue #213): "1" = เปิดไทม์ไลน์เพื่อน · ค่าเริ่ม/production = ปิดจน Kelvin สั่งเปิด (รอประโยคนโยบาย) */
   TIMELINE_ENABLED?: string;
   MIN_AGE?: string;
@@ -105,6 +109,10 @@ export interface Env {
   PREMIUM_VIDEO_ENABLED?: string;
   /** #call-record: "1" = เปิดปุ่มบันทึกเสียงสาย 1:1 · ปิดไว้จนข้อความนโยบายได้รับอนุมัติ */
   CALL_RECORD_ENABLED?: string;
+  /** #live-location: "1" = เปิดแชร์ตำแหน่งสด · ปิดไว้จนข้อความนโยบายได้รับอนุมัติ */
+  LIVE_LOCATION_ENABLED?: string;
+  /** #chat-video-p2p: "1" = เปิดส่งวิดีโอจากเครื่องถึงเครื่องใน DM 1:1 (ผู้ใหญ่ทั้งคู่) · ค่าเริ่มต้นปิด */
+  CHAT_VIDEO_ENABLED?: string;
   /** ทดสอบ TURN ในเครื่อง (coturn) เท่านั้น */
   DEV_TURN_URL?: string;
   DEV_TURN_USER?: string;

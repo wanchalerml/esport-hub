@@ -8,7 +8,7 @@ export function replyPreview(m: Message): ReplyPreview {
   if (m.deleted_at) return { ...base, kind: "text", deleted: true };
   const text = m.content && !m.contact ? { text: [...m.content.replace(/\s+/g, " ").trim()].slice(0, REPLY_TEXT_MAX).join("") } : {};
   if (m.contact) return { ...base, kind: "contact" };
-  if (m.location) return { ...base, kind: "location" };
+  if (m.location || m.live) return { ...base, kind: "location" };
   if (m.sticker_id) return { ...base, kind: "sticker", sticker_id: m.sticker_id, ...text };
   const key = m.attachments.find((k) => !k.startsWith("file/"));
   if (key) return { ...base, kind: "photo", key, ...text };

@@ -1,5 +1,24 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #live-location + #live-arrive ขั้น 1 แชร์ตำแหน่งสด 1:1 (issue #284) · สวิตช์ปิด
+- สวิตช์ `LIVE_LOCATION_ENABLED` = "0" ทั้ง 2 ที่ใน `wrangler.jsonc` จน Kelvin อนุมัติข้อความนโยบาย (ใช้จริงต้องเปลี่ยน LEGAL_VERSION) · งานนี้ไม่แตะข้อความกฎหมาย
+- พิกัดอยู่ที่เดียว: ตาราง `live` ใน DO ของห้อง (1 แถวต่อคน เขียนทับ) · จบ = ลบแถว · คอลัมน์ `messages.live` มีแค่เวลา · `Message.live` ห้ามมีพิกัด (ลงแคชเครื่อง/รายงาน/ไฟล์ข้อมูล) จุดส่งทาง `t:"live"` และ `hello.live` เท่านั้น
+- สิทธิ์ `liveAllowed` ใน `chat-room.ts` ตรวจตอนเริ่ม ทุกอัปเดต และตอนเปิดห้อง: สวิตช์ + DM 1:1 + เพื่อน + ไม่บล็อก + ใช้งานได้ + ผู้ใหญ่ทั้งคู่ (`isMinorForCalls`) · ตอบ `live_unavailable` เหมือนกันทุกเหตุ ยกเว้นตัวเองไม่มีวันเกิด = `age_required`
+- จบทันที: กดหยุด · หมดเวลา (alarm + ตรวจก่อนส่งทุกครั้ง) · เลิกเป็นเพื่อน · บล็อก · ระงับ/ออกจากระบบ (`UserHub.kick`) · ลบการ์ด
+- `UserHub` จองได้ 1 ชุดต่อคน (ตาราง `live` ไม่มีพิกัด) → แถบ `LiveBar` ทุกหน้าทุกเครื่อง · เครื่องที่กดเริ่มอ่าน GPS (`lib/live-share.ts`) ทาง socket ห้อง ไม่ได้เปิดห้อง = ทาง hub
+- จุดหมายอยู่ใน localStorage ของเครื่องคนแชร์จนจบ ไม่ส่งออกถ้าไม่เปิดให้เห็น · กติกาถึงแล้วอยู่ใน `lib/live-track.ts` · ข้อความ "ถึงแล้ว" nonce `arrive:<id>` = ครั้งเดียว
+- เทส: `test/live-location.test.ts` · `test/live-track.test.ts` · `e2e/live-location.e2e.ts`
+
+## #chat-video-p2p ส่งวิดีโอจากเครื่องถึงเครื่อง 1:1 (issue #265) · สวิตช์ปิด
+- สวิตช์ `CHAT_VIDEO_ENABLED` = "0" ทั้ง 2 ที่ใน `wrangler.jsonc` · ปิด = ไม่มีปุ่ม และ API ตอบ `vid_unavailable`
+- เงื่อนไขทั้งหมดตัดสินที่ server (`vidAllowed` ใน `chat-room.ts`): DM 1:1 · เพื่อนกัน · ไม่บล็อก · ผู้ใหญ่ทั้งคู่ (`isMinorForCalls`) · ตรวจซ้ำตอนกดรับและทุก `stat` · ผู้ส่งไม่มีทางรู้ว่าเพราะอายุของอีกฝั่ง
+- เพดานอยู่ที่เดียว: `VID` ใน `src/realtime/protocol.ts` (100 MB · 20 ครั้ง/วัน · 1 ไฟล์ต่อคู่ · TURN ของวันเกิน 80% = ต่อตรงเท่านั้น)
+- ลำดับ: POST `/rooms/:room/video` (ขนาด+ชนิด ไม่มีชื่อไฟล์) → ผู้รับกดรับ → `go` → GET `…/ice` → offer/answer ผ่าน `t:"vid"` → data channel · ก่อนกดรับไม่มี WebRTC
+- ไฟล์: `src/lib/p2p-video.ts` (ตรวจไบต์หัวไฟล์ · ช่วงละ 4 MB + SHA-256) · `p2p-link.ts` (WebRTC) · `VideoP2P.tsx` (การ์ด) · ผู้รับตรวจครบแล้วจึงเปิด
+- ห้องเก็บแค่บรรทัดบันทึก (`messages.vid`) · เหตุการณ์ 90 วันใน `vid_log` ของห้อง อ่านได้เฉพาะ super admin ที่ GET `/api/admin/video-events?room=`
+- แอป Android บันทึกไฟล์จากหน้าเว็บไม่ได้ = ดูได้อย่างเดียว รอสะพานบันทึกไฟล์ (ใบเดียวกับ #call-record)
+- ก่อนเปิดจริง: ประโยคนโยบายผ่าน Kelvin และทนาย + ลองมือถือจริง 2 เครื่อง (Wi-Fi กับ 4G/5G)
+
 ## #call-sound-2 ทุกสายเริ่มที่ลำโพง + เตือนไมค์ดับ (2 ม.ค. 2570 · issue #293)
 - #call-out-default (Kelvin เลือก ข): `pickStart` = เลือกบนจอสายเข้า > หูฟังที่ต่ออยู่ > ลำโพง · เสียง วิดีโอ กลุ่ม โทรออกและรับ · แนบหูที่จำไว้ไม่ใช้กับสายใหม่
 - ค่าที่เลือกบนจอสายเข้าผูกกับ callId (กลุ่ม = ห้อง) · สลับไม่เสร็จ/ไม่สำเร็จ = ป้าย "ตามที่เครื่องเลือก" ไม่อ้างว่าออกลำโพง · Android เปิด Speakerphone ไม่ติด = ลองอีกครั้งเดียว
@@ -13,6 +32,16 @@
 - แก้ไมค์ค้าง: สลับไมค์ช้าแล้ววางสายก่อนเสร็จ ไมค์ใหม่เคยเปิดค้าง/หลุดเข้าสายถัดไป (`swapMic` ใน `audio-output.ts`)
 - จอสายเสียงมีบรรทัด `OutputLine` บอกทางเสียงออก · ค่าเริ่ม ดู #call-sound-2
 - `D1 read` เลือกฐาน `-apac` เองตาม `_d1_cutover` (กติกาเดียวกับ `ci-wrangler-config.mjs`) · ล็อก deploy production ยืนยันว่าเว็บจริงใช้ `aaiixz-arena-apac`
+
+## #chat-domain chat.aaiixz.com = ที่อยู่ที่สองของแชท (issue #283 ขั้น 1ข) · คู่กับ arena-superapp 1ก
+- **ลำดับขึ้นจริง**: 1ก ของ shell ขึ้นและเขียว → Kelvin เพิ่ม redirect ใน Google (`https://chat.aaiixz.com/api/auth/callback/google`) → 1ข · merge = สร้างโดเมนทันที
+- รายการที่อยู่คงที่ = `SITE_URL` (arena ยังเป็นตัวหลัก) + `WEB_ORIGINS` (`src/lib/web-origins.ts`) · `allowedOrigin` คืนเฉพาะ origin ของโดเมนที่คำขอเข้ามา → เขียนข้าม arena ↔ chat ไม่ได้ รวม WebSocket · โฮสต์นอกรายการ = arena
+- ล็อกอินที่ chat: ปุ่ม Google → SSO เดิมของ app (ส่ง `return_to` ของ chat) · app ปิด SSO = ไป Google ตรงด้วย `?direct=1` · `SSO_AUD` ยังเป็น arena · cookie `__Host-` แยกโดเมน
+- แจ้งเตือนที่สมัครจาก chat เก็บ `push_subscriptions.origin` = chat → ลิงก์เปิดที่ chat · ไม่มี migration
+- `/.well-known/assetlinks.json` ตอบเองใน `worker.ts` ทั้งสองโดเมน · `ANDROID_CERT_SHA256` ต้องเท่ากับของ app (smoke เทียบ) · แอปเปลี่ยนกุญแจ = แก้ทั้งสอง repo
+- ก่อน deploy: `scripts/chat-domain-check.mjs` (อ่านอย่างเดียว) · DNS ที่ไม่ใช่ของ Worker นี้ / อ่านไม่ได้ / 1ก ยังไม่ขึ้น = แดงและหยุด · หลัง deploy: `scripts/smoke-chat-domain.sh` + smoke ชุดเดิมบน chat
+- **ถอย**: เอา chat ออกจาก `WEB_ORIGINS` และ `routes` แล้ว deploy · ลบโดเมนใน Cloudflare ด้วยมือ · rollback Worker ไปรุ่นก่อน 1ข = chat เปิดดูได้แต่เขียน/ล็อกอินไม่ได้ (arena ปกติ)
+- ยังไม่ทำ: ย้ายคนจาก arena (ขั้น 3) · APK รับลิงก์ chat (ขั้น 2) · ข้อความกฎหมาย 2 บรรทัดที่มีชื่อ arena
 
 ## #notify-look แจ้งเตือนเป็นคำ + รูปคนส่ง (issue #281) · คู่กับ arena-superapp
 - คิว push เก็บรูปแบบเดียวกับรายการแชท (รวม U+2060 ของข้อความที่คนพิมพ์เอง) → `messagePush` ใน `push.ts` แปลงเป็นคำตอนส่งด้วย `parsePreview`/`pushLabel` · D1/ห้องไม่เปลี่ยน · คำอยู่ใน `u.pushN.p*` 6 ภาษา

@@ -59,6 +59,7 @@ import { serverToGroup } from "./services/server-to-group";
 import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
 import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
 import { allowedOrigin, preflight, withSecurity } from "./security";
+import { isExtraWebOrigin } from "@/lib/web-origins";
 import * as PS from "./services/profile-settings";
 import * as Push from "./services/push";
 import * as TestCall from "./services/test-call";
@@ -66,6 +67,7 @@ import * as TestCallResults from "./services/test-call-results";
 import * as Files from "./services/files";
 import * as Forward from "./services/forward";
 import * as Contacts from "./services/contacts";
+import * as Live from "./services/live";
 import { whoReacted } from "./services/reactions";
 import { listStars, setStar } from "./services/stars";
 import { searchRoom } from "./services/chat-search";
@@ -74,6 +76,7 @@ import * as Support from "./services/support";
 import * as Assistant from "./services/assistant";
 import * as SupportVoice from "./services/support-voice";
 import * as ClientErrors from "./services/client-errors";
+import * as Video from "./services/video";
 import * as Report from "./services/report-problem";
 import * as AdminReports from "./services/admin-reports";
 import * as ReportReply from "./services/report-reply";
@@ -167,7 +170,8 @@ on("GET", "/api/auth/sso/start", async (st, req, _p, env) => {
   if (!ssoEnabled(env)) throw notFound();
   // #arena-chat-same-origin: เปิดจาก app.aaiixz.com/chat → cookie state อยู่ที่ app.aaiixz.com → ขอ shell ส่งกลับมาที่ /chat ของ origin เดียวกัน
   const own = new URL(req.url).origin;
-  const cb = own === shellOrigin(env) ? `${own}${BASE_PATH}/api/auth/sso/callback` : null;
+  // #chat-domain: เริ่มที่ chat.aaiixz.com → cookie state อยู่ที่นั่น → ขอกลับมา callback ของ chat (shell มีรายการคงที่) · arena = ไม่ส่ง return_to เหมือนเดิม
+  const cb = own === shellOrigin(env) ? `${own}${BASE_PATH}/api/auth/sso/callback` : isExtraWebOrigin(env, own) ? `${own}/api/auth/sso/callback` : null;
   const r = await startSso(st.ctx, new URL(req.url).searchParams.get("next"), cb);
   return redirect(r.url, [ssoStateCookie(r.state)]);
 });
@@ -177,6 +181,8 @@ on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
   // ลำดับตามสัญญา shell: ① state (ลบแถว + ล้าง cookie ทุกกรณี) ② error=unavailable ③–⑦ code → ล็อกอิน
   try {
     const next = await consumeSsoState(st.ctx, q.get("state"), cookieValue(req, SSO_COOKIE));
+    // #chat-domain: shell ปิด SSO อยู่ → ปุ่ม Google ที่ chat ไปหา Google ตรง ๆ แทน (ไม่วนกลับมา SSO)
+    if (q.get("error") === "unavailable" && isExtraWebOrigin(env, new URL(req.url).origin)) return redirect(`/api/auth/google/start?direct=1&next=${encodeURIComponent(next)}`, [clearSsoCookie()]);
     if (q.get("error")) return redirect("/login", [clearSsoCookie()]);
     if (!q.get("code")) throw invalid("sso_invalid");
     const userId = await finishSso(st.ctx, q.get("code")!, q.get("state")!, next);
@@ -192,8 +198,10 @@ on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
 on("GET", "/api/auth/:provider/start", async (st, req, p, env) => {
   if (!PROVIDERS.has(p.provider)) throw notFound();
   // app.aaiixz.com/chat: redirect_uri ของ Google ลงทะเบียนไว้ที่ arena.aaiixz.com เท่านั้น → origin ของ shell ล็อกอินผ่าน SSO ของ shell
-  if (new URL(req.url).origin === shellOrigin(env) && ssoEnabled(env)) {
-    const next = new URL(req.url).searchParams.get("next");
+  // #chat-domain (Kelvin เลือก ก): chat.aaiixz.com ใช้ SSO ของ shell เช่นกัน → ล็อกอินในแอปอยู่แล้ว = กดครั้งเดียวไม่ต้องเลือกบัญชี · ?direct=1 = ไป Google ตรง
+  const at = new URL(req.url);
+  if ((at.origin === shellOrigin(env) || (isExtraWebOrigin(env, at.origin) && at.searchParams.get("direct") !== "1")) && ssoEnabled(env)) {
+    const next = at.searchParams.get("next");
     return redirect(`/api/auth/sso/start${next ? `?next=${encodeURIComponent(next)}` : ""}`);
   }
   const url = await startOAuth(st.ctx, p.provider as Provider, siteOrigin(env, req), new URL(req.url).searchParams.get("next"));
@@ -728,6 +736,8 @@ on("POST", "/api/forward", async (st, req) => json(await Forward.forwardMessage(
 // #contact-card: รายชื่อที่ส่งได้ · ส่งคอนแทค · ข้อมูลการ์ด (ดึงสดจากห้อง + id ข้อความ) · เพิ่มเพื่อนจากการ์ด
 on("GET", "/api/contacts/shareable", async (st) => json({ contacts: await Contacts.shareableContacts(st.ctx) }));
 on("POST", "/api/contacts/share", async (st, req) => json(await Contacts.shareContact(st.ctx, await body(req))));
+on("POST", "/api/rooms/:room/video", async (st, req, p) => json(await Video.offerVideo(st.ctx, p.room, await body(req)), 201));
+on("GET", "/api/rooms/:room/video/:id/ice", async (st, _req, p) => json(await Video.videoIce(st.ctx, p.room, p.id)));
 on("GET", "/api/rooms/:room/messages/:id/contact", async (st, _req, p) => json(await Contacts.contactCard(st.ctx, p.room, p.id)));
 on("POST", "/api/rooms/:room/messages/:id/contact/add", async (st, _req, p) => json(await Contacts.addFromContact(st.ctx, p.room, p.id)));
 
@@ -743,6 +753,10 @@ on("GET", "/api/map/tile/:z/:x/:y", async (st, _req, p) => {
   await requireActive(st.ctx);
   return MapTiles.fetchTile(MapTiles.tilePath(p.z, p.x, p.y));
 });
+// #live-location: เริ่ม/หยุด/ถึงแล้ว (จุดใหม่ส่งทาง WebSocket เดิม)
+on("POST", "/api/rooms/:room/live", async (st, req, p) => json(await Live.startLive(st.ctx, decodeURIComponent(p.room), await body(req)), 201));
+on("DELETE", "/api/rooms/:room/live/:id", async (st, _req, p) => (await Live.stopLive(st.ctx, decodeURIComponent(p.room), p.id), ok()));
+on("POST", "/api/rooms/:room/live/:id/arrive", async (st, _req, p) => json(await Live.arriveLive(st.ctx, decodeURIComponent(p.room), p.id)));
 // #link-preview-yt: ชื่อ/ช่อง/ภาพปกคลิป YouTube ผ่านเรา (ล็อกอิน + อยู่ในห้องนั้น · รับแค่รหัสคลิป)
 on("GET", "/api/rooms/:room/yt/:id", async (st, _req, p) => json(await LinkPreview.clipInfo(await LinkPreview.checkClip(st.ctx, decodeURIComponent(p.room), p.id))));
 on("GET", "/api/rooms/:room/yt/:id/cover", async (st, _req, p) => LinkPreview.clipCover(await LinkPreview.checkClip(st.ctx, decodeURIComponent(p.room), p.id)));
@@ -1035,6 +1049,7 @@ on("GET", "/api/admin/feedback", async (st) => json(await Safety.feedbackQueue(s
 on("POST", "/api/admin/reports/:id/state", async (st, req, p) => json(await AdminReports.setReportState(st.ctx, p.id, (await body<{ state: string }>(req)).state)));
 on("POST", "/api/admin/feedback/:id/done", async (st, _r, p) => (await Safety.closeFeedback(st.ctx, p.id), ok()));
 on("GET", "/api/admin/errors", async (st) => json(await Safety.errorSummary(st.ctx)));
+on("GET", "/api/admin/video-events", async (st, req) => json(await Video.exportVideoEvents(st.ctx, new URL(req.url).searchParams.get("room") ?? "")));
 on("GET", "/api/admin/traffic", async (st, req) => {
   const q = new URL(req.url).searchParams;
   return json(await exportTraffic(st.ctx, { user_id: q.get("user"), from: Number(q.get("from")) || null, to: Number(q.get("to")) || null }));

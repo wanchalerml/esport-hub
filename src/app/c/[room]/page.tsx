@@ -67,6 +67,7 @@ export default async function RoomPage({ params, searchParams }: { params: Promi
         quick={quick}
         pinned={pinned}
         locale={locale}
+        liveOn={!!other && ctx.env.LIVE_LOCATION_ENABLED === "1"}
         blockedIds={myBlocks.map((b) => b.blocked_id)}
       />
     </div>

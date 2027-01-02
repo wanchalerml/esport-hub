@@ -5,6 +5,7 @@
  *   คู่ที่มีผู้เยาว์ส่งคำขอได้เฉพาะผ่านลิงก์/QR ที่อีกฝ่ายแชร์เอง หรืออยู่เซิร์ฟเวอร์เดียวกัน · รอผู้ปกครองยินยอม = เพิ่มเพื่อนไม่ได้
  * กันสแปม: คำขอ 20/วัน (ทุกบัญชี · #no-24h-limit) · ถูกปฏิเสธแล้วส่งซ้ำได้หลัง 30 วัน · ตั้งได้ว่าใครส่งคำขอได้ (ทุกคน/เซิร์ฟเวอร์เดียวกัน/ไม่มีใคร)
  */
+import { stopLiveBetween } from "./live";
 import { ageGroupOf, areFriends, assertBirthDateKnown, isActive, isBlockedBetween, requireActive, sharesServer } from "../authz";
 import { notifyUsers } from "../hub";
 import { randomToken } from "../auth/crypto";
@@ -278,6 +279,7 @@ export async function unfriend(ctx: Ctx, otherId: string) {
     uid,
     otherId,
   );
+  await stopLiveBetween(ctx, uid, otherId);
 }
 
 export async function setFriendPolicy(ctx: Ctx, policy: string) {

@@ -5,7 +5,7 @@ import { SEND_ICON } from "@/lib/icon-style";
 import { useOutsideClose } from "@/lib/use-outside-close";
 
 /** แถวในแผ่น + (#84-plus-menu) · ห้องไหนมีแถวไหนให้ผู้เรียกเลือกเอง (ห้อง AI = เอกสาร/รูป/กล้อง/ไฟล์เสียง) */
-export type PlusKey = "file" | "library" | "camera" | "audio" | "location" | "sticker" | "screenshot" | "contact";
+export type PlusKey = "file" | "library" | "camera" | "audio" | "location" | "sticker" | "screenshot" | "contact" | "video";
 export type PlusRow = { key: PlusKey; icon: IconName; label: string; disabled?: boolean; hidden?: boolean; title?: string };
 export type QuickButton = { key: string; icon: IconName; label: string; testid: string; disabled?: boolean; expanded?: boolean; haspopup?: boolean; onClick: () => void };
 
