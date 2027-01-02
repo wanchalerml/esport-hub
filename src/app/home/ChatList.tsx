@@ -196,7 +196,7 @@ export function ChatList({ u, chats, active, refresh, fab = true }: { u: UI; cha
       <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={u.chatSearch} aria-label={u.chatSearch} />
       {chats.length === 0 ? (
         <section className="card stack empty">
-          <Pic3d name="hello" width={148} />
+          <Pic3d name="tour-chat" width={180} />
           <strong>{u.noChatsTitle}</strong>
           <p className="help" style={{ margin: 0 }}>{u.noChatsBody}</p>
           <L href="/friends/add" className="btn btn-primary btn-hero"><Icon name="user-plus" size={20} /> {u.addFriend}</L>

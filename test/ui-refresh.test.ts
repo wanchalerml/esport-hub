@@ -115,7 +115,7 @@ describe("#ui-refresh-chat", () => {
   });
 
   it("ภาพ 3D: อยู่ใน repo ครบคู่ จอใหญ่ ≤ 25 KB · มือถือ ≤ 12 KB", () => {
-    expect(Object.keys(pics).map((f) => f.split("/").pop()).sort()).toEqual(["chat-m.webp", "chat.webp", "friends-m.webp", "friends.webp", "hello-m.webp", "hello.webp"]);
+    expect(Object.keys(pics).map((f) => f.split("/").pop()).sort()).toEqual(["chat", "empty-friends", "empty-group", "empty-star", "empty-timeline", "tour-chat"].flatMap((n) => [`${n}-m.webp`, `${n}.webp`]));
     for (const [f, data] of Object.entries(pics)) {
       const bytes = atob(data.split(",")[1]).length;
       expect(bytes, f).toBeGreaterThan(1000);
@@ -123,8 +123,8 @@ describe("#ui-refresh-chat", () => {
     }
   });
 
-  it("ภาพ 3D ใช้เฉพาะหน้าเข้าสู่ระบบ · รายการแชทว่าง · เพื่อนว่าง (ไม่ใช้ในห้องแชท หน้าโทร หน้ากฎหมาย)", () => {
+  it("ภาพ 3D ใช้เฉพาะหน้าเข้าสู่ระบบ · หน้าว่าง 5 หน้า (#ixzy-empty · ไม่ใช้ในห้องแชท หน้าโทร หน้ากฎหมาย)", () => {
     const users = Object.entries(src).filter(([, s]) => /<Pic3d\b/.test(s)).map(([f]) => f.replace("../src/", "")).sort();
-    expect(users).toEqual(["app/friends/FriendsClient.tsx", "app/home/ChatList.tsx", "app/login/page.tsx"]);
+    expect(users).toEqual(["app/friends/FriendsClient.tsx", "app/home/ChatList.tsx", "app/login/page.tsx", "app/new/group/NewGroupForm.tsx", "app/starred/StarredClient.tsx", "app/timeline/TimelineClient.tsx"]);
   });
 });

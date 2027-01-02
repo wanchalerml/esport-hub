@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar, nameOf } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { L } from "@/components/L";
+import { Pic3d } from "@/components/Pic3d";
 import { ReportButton } from "@/components/ReportButton";
-import { TimelineArt } from "@/components/TimelineArt";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { relTime } from "@/lib/rel-time";
@@ -54,7 +54,7 @@ export function TimelineClient({ u, locale }: { u: UI; locale: string }) {
       {posts?.map((p) => <Post key={p.id} u={u} locale={locale} p={p} onGone={() => setPosts((x) => x?.filter((y) => y.id !== p.id) ?? null)} />)}
       {posts && !posts.length && !next && state === "idle" && (
         <section className="tl-card tl-empty">
-          <TimelineArt size={96} />
+          <Pic3d name="empty-timeline" width={176} />
           <p><strong>{mine ? t.emptyMine : t.empty}</strong></p>
           <p className="help">{t.emptyHint}</p>
           <L href="/timeline/new" className="btn btn-primary" data-testid="tl-first"><Icon name="square-pen" size={20} /> {t.compose}</L>

@@ -3,6 +3,7 @@ import { chatGo } from "@/lib/chat-go";
 import { useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { L } from "@/components/L";
+import { Pic3d } from "@/components/Pic3d";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/Icon";
@@ -19,7 +20,7 @@ export function NewGroupForm({ u, friends }: { u: UI; friends: { id: string; nam
   if (friends.length === 0)
     return (
       <section className="card stack empty">
-        <IconTile name="users" tone="violet" size={64} />
+        <Pic3d name="empty-group" width={150} />
         <p className="help" style={{ margin: 0 }}>{u.noFriends}</p>
         <L href="/friends/add" className="btn btn-primary btn-hero"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
       </section>

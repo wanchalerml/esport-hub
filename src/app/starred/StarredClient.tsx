@@ -1,9 +1,9 @@
 "use client";
 import { useState } from "react";
 import { Quote } from "@/app/c/[room]/ReplyReact";
-import { IconButton } from "@/components/Icon";
-import { IconTile } from "@/components/IconTile";
+import { Icon, IconButton } from "@/components/Icon";
 import { L } from "@/components/L";
+import { Pic3d } from "@/components/Pic3d";
 import type { UI } from "@/i18n/ui";
 import { api } from "@/lib/api";
 import type { StarItem, StarPage } from "@/server/services/stars";
@@ -45,9 +45,10 @@ export function StarredClient({ u, first, locale, deletedText, capability }: { u
       <p className="help" role="status" style={{ margin: 0 }}>{note || (partial ? t.partial : items.length ? t.note : "")}</p>
       {!items.length && !next && (
         <div className="card stack empty" data-testid="stars-empty">
-          <IconTile name="star" tone="yellow" size={64} />
+          <Pic3d name="empty-star" width={126} />
           <strong>{t.empty}</strong>
           <p className="help" style={{ margin: 0 }}>{t.hint}</p>
+          <L href="/home" className="btn btn-primary" data-testid="stars-to-chats"><Icon name="message-circle" size={20} /> {u.goChats}</L>
         </div>
       )}
       <ul className="star-list">

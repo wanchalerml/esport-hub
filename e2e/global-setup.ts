@@ -183,6 +183,8 @@ export default async function setup() {
   const avatarGroup = `dm:${(await api(ba, "/chat/api/dms/group", { user_ids: [bbId, bcId], name: "Faces" })).id}`;
   for (const [x, n] of [[ba, "ba"], [bb, "bb"], [bc, "bc"]] as const) await x.context().storageState({ path: `${STATE}/${n}.json` });
   // #no-24h-limit: คู่บัญชีที่เพิ่งสมัคร (ไม่ย้อนอายุ) — ส่งรูป/ไฟล์/เสียงได้ทันที
+  // #ixzy-empty: บัญชีใหม่ที่ไม่มีเพื่อน แชท โพสต์ หรือดาว (ห้ามเทสต์อื่นใช้)
+  await (await signup(b, "e2e_ixe", "New Here")).context().storageState({ path: `${STATE}/ixe.json` });
   const n1 = await signup(b, "e2e_n1", "N1");
   const n2 = await signup(b, "e2e_n2", "N2");
   await api(n2, "/chat/api/friends/requests", { token: (await api(n1, "/chat/api/friends", null, "GET")).link.token });

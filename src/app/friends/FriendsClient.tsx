@@ -161,7 +161,7 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
 
   return (
     <div className="stack">
-      {mode === "list" && (
+      {mode === "list" && data.friends.length > 0 && (
         <L href="/friends/add" className="btn btn-primary btn-hero" data-testid="add-friend-btn">
           <Icon name="user-plus" size={20} /> {u.addFriend}
         </L>
@@ -304,14 +304,15 @@ export function FriendsClient({ u, origin, initial, teen, mode = "list" }: { u: 
       )}
 
       {/* เพื่อน */}
-      <section className="card stack">
+      <section className={data.friends.length ? "card stack" : "card stack empty"}>
         <strong>{u.friendsList}</strong>
         {data.friends.length === 0 && (
           <>
-          <Pic3d name="friends" width={156} />
-          <p className="help empty" style={{ margin: 0 }}>
-            {u.noFriends} · <L href="/friends/add">{u.addFriend}</L> · <L href="/help#friends" className="ilabel"><Icon name="book-open" size={16} /> {u.guideLink}</L>
-          </p>
+            <Pic3d name="empty-friends" width={126} />
+            <p className="help" style={{ margin: 0 }}>{u.noFriends}</p>
+            {/* ปุ่มเดียวกับด้านบนของหน้า ย้ายมาอยู่ใต้ภาพ = ปุ่มหลักปุ่มเดียว */}
+            <L href="/friends/add" className="btn btn-primary btn-hero" data-testid="add-friend-btn"><Icon name="user-plus" size={20} /> {u.addFriend}</L>
+            <L href="/help#friends" className="help ilabel"><Icon name="book-open" size={16} /> {u.guideLink}</L>
           </>
         )}
         {data.friends.map((p) => (
