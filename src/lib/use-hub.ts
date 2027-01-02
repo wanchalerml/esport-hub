@@ -10,7 +10,7 @@ export function useHub(handler: (ev: HubEvent | HubPulse | { t: "resync" }) => v
   useEffect(
     () =>
       onHub((e) => {
-        if (e.t !== "status" && e.t !== "badge") ref.current(e);
+        if (e.t !== "status" && e.t !== "badge" && e.t !== "live") ref.current(e);
       }),
     [],
   );

@@ -43,6 +43,7 @@ const VoiceRoom = dynamic(() => import("./VoiceRoom").then((m) => m.VoiceRoom), 
 const StickerPicker = dynamic(() => import("./StickerPicker").then((m) => m.StickerPicker), { ssr: false });
 const LocationSheet = dynamic(() => import("./LocationSheet").then((m) => m.LocationSheet), { ssr: false });
 const RoomMedia = dynamic(() => import("./RoomMedia").then((m) => m.RoomMedia), { ssr: false });
+const LiveMessage = dynamic(() => import("./LiveCard").then((m) => m.LiveMessage));
 const GroupMenu = dynamic(() => import("./GroupMenu").then((m) => m.GroupMenu), { ssr: false });
 import { Icon, IconButton, iconButtonProps, type IconName } from "@/components/Icon";
 import { ComposerBar, useComposerCan, type PlusRow } from "@/components/ComposerBar";
@@ -51,6 +52,8 @@ import { youtubeId } from "@/lib/youtube";
 import { setCallTicket, takeCallTicket } from "@/lib/call-ticket";
 import { ClipCard } from "./ClipCard";
 import { extLink } from "@/lib/ext-link";
+import { setLiveSender } from "@/lib/live-share";
+import { dropPoint, putPoint, resetPoints } from "@/lib/live-points";
 import { useOutsideClose } from "@/lib/use-outside-close";
 import { BackLink } from "@/components/BackLink";
 import { ATTACH_ICON, PHONE_ICON, STICKER_ICON, VIDEO_ICON } from "@/lib/icon-style";
@@ -97,6 +100,8 @@ interface Props {
   quick?: ComposerAction[];
   /** #photo-swipe: คนที่ฉันบล็อก — รูปของคนเหล่านี้ไม่โผล่จากการปัดดูรูป */
   blockedIds?: string[];
+  /** #live-location: สวิตช์เปิด + DM 1:1 (แชร์ได้จริงไหม = เซิร์ฟเวอร์ตัดสินตอนกดเริ่ม) */
+  liveOn?: boolean;
 }
 
 const LINK_RE = /(https?:\/\/[^\s<>"']+)/g;
@@ -141,7 +146,7 @@ function Linkified({ u, room, text, hide, hiddenText, mark = null, safe, ask }: 
 
 const isPhoto = (f: File) => /^image\/(jpeg|png|webp|gif)$/.test(f.type);
 
-export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, sendText, me, info, back, toGroup, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit, blockedIds }: Props) {
+export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, sendText, me, info, back, toGroup, packs, peer, following, muted: mutedInit, pinned: chatPinnedInit, locale = "th", quick: quickInit, liveOn = false, blockedIds }: Props) {
   const [autoTr, setAutoTr] = useState(false);
   useEffect(() => setAutoTr(readRoomAuto(info.room)), [info.room]);
   const [muted, setMuted] = useState(!!mutedInit);
@@ -518,6 +523,23 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   };
   const sendWsRef = useRef(sendWs);
   sendWsRef.current = sendWs;
+  // #live-location: จุดใหม่ของฉันในห้องนี้ไปทาง socket ห้อง · ออกจากห้อง = ทิ้งจุดของคนอื่นจากหน่วยความจำ
+  useEffect(() => {
+    if (!liveOn) return;
+    setLiveSender({
+      room: info.room,
+      send: (m) => {
+        const s = ws.current;
+        if (s?.readyState !== WebSocket.OPEN) return false;
+        s.send(JSON.stringify(m));
+        return true;
+      },
+    });
+    return () => {
+      setLiveSender(null);
+      resetPoints();
+    };
+  }, [info.room, liveOn]);
   const markRead = useCallback(() => {
     if (document.visibilityState !== "visible" || Date.now() - lastRead.current < READ_EVERY_MS) return;
     lastRead.current = Date.now();
@@ -598,6 +620,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             return p;
           });
           setOnline(m.online);
+          resetPoints(m.live);
           setPins(m.pins ?? []);
           lastRead.current = 0;
           markRead();
@@ -609,6 +632,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
         } else if (m.t === "update") {
           // reactions ไม่มากับ update (ยอดของแต่ละคนไม่เท่ากัน) → คงของเดิม · ลบแล้ว = ไม่มี
           setMsgs((x) => x.map((y) => (y.id === m.message.id ? { ...m.message, reactions: m.message.deleted_at ? undefined : y.reactions } : y)));
+          if (m.message.live !== undefined && !(m.message.live && "until" in m.message.live && !m.message.live.end)) dropPoint(m.message.id);
           if (m.message.deleted_at) setRemoved(m.message.id);
           if (m.message.deleted_at) setWhoFor((w) => (w === m.message.id ? null : w));
         } else if (m.t === "reply_src") {
@@ -616,6 +640,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           setPending((p) => p.map((y) => (y.reply?.id === m.reply.id ? { ...y, reply: m.reply } : y)));
         } else if (m.t === "react") setMsgs((x) => x.map((y) => (y.id === m.id ? { ...y, reactions: m.reactions } : y)));
         else if (m.t === "transcript") window.dispatchEvent(new CustomEvent(TRANSCRIPT_EVENT, { detail: m.key }));
+        else if (m.t === "live") putPoint(m.live);
         else if (m.t === "pins") setPins(m.pins);
         else if (m.t === "stars") setStars(new Set(m.ids));
         else if (m.t === "history") {
@@ -1539,6 +1564,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                       </div>
                     )}
                     {m.location && <LocationCard u={u} p={m.location} />}
+                    {m.live && <LiveMessage u={u} id={m.id} live={m.live} mine={mine} name={who(m.author_id)} avatar={people.get(m.author_id)?.avatar_url ?? null} locale={locale} />}
                     {m.sticker_id && stickers.get(m.sticker_id) && <StickerImg s={stickers.get(m.sticker_id)!} label={u.stickerReplay} />}
                     {(m.files ?? []).map((f) =>
                       f.voice ? (
@@ -1748,6 +1774,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             {locOpen && (
               <LocationSheet
                 u={u}
+                live={liveOn ? { room: info.room, name: info.title } : null}
                 onClose={() => setLocOpen(false)}
                 onSend={(p) => {
                   setLocOpen(false);

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { iconUrl } from "@/lib/icon-version";
 import { NavTracker } from "@/components/BackLink";
+import { LiveBar } from "@/components/LiveBar";
 import { CallHost } from "@/components/CallHost";
 import { ArenaBack } from "@/components/ArenaBack";
 import { RegisterSW } from "@/components/RegisterSW";
@@ -64,7 +65,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   // ช่วงย้ายฐานข้อมูล (#esport-d1-apac): แจ้งทุกหน้าว่าอ่าน/แชทได้ แต่บันทึกบางอย่างไม่ได้ชั่วคราว
   const { env } = await getCloudflareContext({ async: true });
-  const maintenance = (env as unknown as { D1_READONLY?: string }).D1_READONLY === "1";
+  const env0 = env as unknown as { D1_READONLY?: string; LIVE_LOCATION_ENABLED?: string };
+  const maintenance = env0.D1_READONLY === "1";
   const { u, t } = await getDict();
   const inApp = isArenaApp((await headers()).get("user-agent"));
   const jar = await cookies();
@@ -89,6 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         )}
         <CallHost />
+        {env0.LIVE_LOCATION_ENABLED === "1" && <LiveBar l={u.live} />}
         {children}
         <RegisterSW newVersion={u.newVersion} reloadNow={u.reloadNow} />
         <NavTracker />

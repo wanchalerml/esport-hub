@@ -85,6 +85,11 @@ export const saveQueue = (me: string, room: string, q: Queued[]) => (q.length ? 
 /** ล้างข้อมูลในเครื่องทั้งหมดของแอป (IndexedDB + หน้าที่ service worker เก็บ) — ออกจากระบบ/เปลี่ยนผู้ใช้/ถูกแบน */
 export async function wipeLocal() {
   try {
+    localStorage.removeItem("arena-live"); // #live-location: จุดหมายที่เก็บในเครื่องระหว่างแชร์
+  } catch {
+    // ใช้ localStorage ไม่ได้
+  }
+  try {
     const db = await dbp;
     db?.close();
   } catch {

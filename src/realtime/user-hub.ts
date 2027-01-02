@@ -108,8 +108,9 @@ export class UserHub extends DurableObject<Env> {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ away: request.headers.get("x-eh-away") === "1", at: Date.now() });
     server.send(JSON.stringify({ t: "hello", seq: this.seq(), badge: this.badge() } satisfies HubServerMsg));
+    // ไม่ได้แชร์ = บอก null ด้วย (เครื่องล้างจุดหมายที่ค้าง)
     const live = this.hubLive();
-    if (live) server.send(JSON.stringify({ t: "live", live } satisfies HubServerMsg));
+    if (live || this.env.LIVE_LOCATION_ENABLED === "1") server.send(JSON.stringify({ t: "live", live } satisfies HubServerMsg));
     return new Response(null, { status: 101, webSocket: client });
   }
 
