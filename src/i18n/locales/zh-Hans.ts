@@ -1122,7 +1122,7 @@ export const u: UI = {
   pushUnsupported: "此浏览器不支持通知",
   pushIosInstall: "iPhone/iPad：请先将应用添加到主屏幕（分享 → 添加到主屏幕），再从图标打开",
   pushHideContent: "在锁屏上隐藏消息内容（只显示有新消息）",
-  pushN: { liveShare: "{name} 正在与你共享实时位置", liveArrived: "{name} 已到达", reacted: "{name} 对你的消息回应了 {e}", reactedMany: "{name} 和另外 {n} 人回应了你的消息", callFrom: "{name} 来电", videoFrom: "{name} 视频来电", missedFrom: "{name} 的未接来电", answered: "已接听", answer: "接听", decline: "拒绝", tap: "点按接听", test: "测试通知 — 已可正常使用", testCaller: "测试来电", callBack: "回拨" },
+  pushN: { liveShare: "{name} 正在与你共享实时位置", liveArrived: "{name} 已到达", pVoice: "语音消息 {t}", pPhoto: "发送了照片", pPhotos: "发送了 {n} 张照片", pFile: "文件 {name}", pSticker: "贴图", pLocation: "位置", pContact: "联系人", pCall: "语音通话", pVideo: "视频通话", reacted: "{name} 对你的消息回应了 {e}", reactedMany: "{name} 和另外 {n} 人回应了你的消息", callFrom: "{name} 来电", videoFrom: "{name} 视频来电", missedFrom: "{name} 的未接来电", answered: "已接听", answer: "接听", decline: "拒绝", tap: "点按接听", test: "测试通知 — 已可正常使用", testCaller: "测试来电", callBack: "回拨" },
   pushCalls: "来电通知",
   pushMsgs: "消息通知",
   pushCta: "开启通知，在应用关闭或屏幕熄灭时也能收到来电和新消息",

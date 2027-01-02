@@ -1122,7 +1122,7 @@ export const u: UI = {
   pushUnsupported: "ບຣາວເຊີນີ້ບໍ່ຮອງຮັບການແຈ້ງເຕືອນ",
   pushIosInstall: "iPhone/iPad: ຕ້ອງຕິດຕັ້ງແອັບລົງໜ້າຈໍໂຮມກ່ອນ (ແບ່ງປັນ → ເພີ່ມໃສ່ໜ້າຈໍໂຮມ) ແລ້ວເປີດຈາກໄອຄອນແອັບ",
   pushHideContent: "ເຊື່ອງຂໍ້ຄວາມໃນໜ້າຈໍລັອກ (ສະແດງແຕ່ວ່າມີຂໍ້ຄວາມໃໝ່)",
-  pushN: { liveShare: "{name} ແຊຣ໌ຕຳແໜ່ງສົດກັບທ່ານ", liveArrived: "{name} ຮອດແລ້ວ", reacted: "{name} ກົດ {e} ໃຫ້ຂໍ້ຄວາມຂອງເຈົ້າ", reactedMany: "{name} ແລະ ອີກ {n} ຄົນກົດອີໂມຈິໃຫ້ຂໍ້ຄວາມຂອງເຈົ້າ", callFrom: "ສາຍເຂົ້າຈາກ {name}", videoFrom: "ວິດີໂອຄອລເຂົ້າຈາກ {name}", missedFrom: "ສາຍທີ່ບໍ່ໄດ້ຮັບຈາກ {name}", answered: "ຮັບສາຍແລ້ວ", answer: "ຮັບ", decline: "ປະຕິເສດ", tap: "ແຕະເພື່ອຮັບສາຍ", test: "ທົດສອບການແຈ້ງເຕືອນ — ໃຊ້ໄດ້ແລ້ວ", testCaller: "ທົດສອບສາຍເຂົ້າ", callBack: "ໂທກັບ" },
+  pushN: { liveShare: "{name} ແຊຣ໌ຕຳແໜ່ງສົດກັບທ່ານ", liveArrived: "{name} ຮອດແລ້ວ", pVoice: "ຂໍ້ຄວາມສຽງ {t}", pPhoto: "ສົ່ງຮູບ", pPhotos: "ສົ່ງຮູບ {n} ຮູບ", pFile: "ໄຟລ໌ {name}", pSticker: "ສະຕິກເກີ", pLocation: "ຕຳແໜ່ງ", pContact: "ຄອນແທັກ", pCall: "ສາຍສຽງ", pVideo: "ວິດີໂອຄອລ", reacted: "{name} ກົດ {e} ໃຫ້ຂໍ້ຄວາມຂອງເຈົ້າ", reactedMany: "{name} ແລະ ອີກ {n} ຄົນກົດອີໂມຈິໃຫ້ຂໍ້ຄວາມຂອງເຈົ້າ", callFrom: "ສາຍເຂົ້າຈາກ {name}", videoFrom: "ວິດີໂອຄອລເຂົ້າຈາກ {name}", missedFrom: "ສາຍທີ່ບໍ່ໄດ້ຮັບຈາກ {name}", answered: "ຮັບສາຍແລ້ວ", answer: "ຮັບ", decline: "ປະຕິເສດ", tap: "ແຕະເພື່ອຮັບສາຍ", test: "ທົດສອບການແຈ້ງເຕືອນ — ໃຊ້ໄດ້ແລ້ວ", testCaller: "ທົດສອບສາຍເຂົ້າ", callBack: "ໂທກັບ" },
   pushCalls: "ແຈ້ງເຕືອນສາຍເຂົ້າ",
   pushMsgs: "ແຈ້ງເຕືອນຂໍ້ຄວາມ",
   pushCta: "ເປີດແຈ້ງເຕືອນ ເພື່ອໃຫ້ຮູ້ວ່າມີສາຍເຂົ້າ ຫຼື ຂໍ້ຄວາມໃໝ່ ຕອນປິດແອັບ ຫຼື ຈໍດັບ",

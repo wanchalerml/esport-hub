@@ -1121,7 +1121,7 @@ export const u = {
   pushUnsupported: "เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน",
   pushIosInstall: "iPhone/iPad: ต้องติดตั้งแอปลงหน้าจอโฮมก่อน (แชร์ → เพิ่มไปยังหน้าจอโฮม) แล้วเปิดจากไอคอนแอป",
   pushHideContent: "ซ่อนข้อความบนจอล็อก (แสดงแค่ว่ามีข้อความใหม่)",
-  pushN: { liveShare: "{name} แชร์ตำแหน่งสดกับคุณ", liveArrived: "{name} ถึงแล้ว", reacted: "{name} กด {e} ให้ข้อความของคุณ", reactedMany: "{name} และอีก {n} คนกดอีโมจิให้ข้อความของคุณ", callFrom: "สายเข้าจาก {name}", videoFrom: "วิดีโอคอลเข้าจาก {name}", missedFrom: "สายที่ไม่ได้รับจาก {name}", answered: "รับสายแล้ว", answer: "รับ", decline: "ปฏิเสธ", tap: "แตะเพื่อรับสาย", test: "ทดสอบการแจ้งเตือน — ใช้งานได้แล้ว", testCaller: "ทดสอบสายเข้า", callBack: "โทรกลับ" },
+  pushN: { liveShare: "{name} แชร์ตำแหน่งสดกับคุณ", liveArrived: "{name} ถึงแล้ว", pVoice: "ข้อความเสียง {t}", pPhoto: "ส่งรูป", pPhotos: "ส่งรูป {n} รูป", pFile: "ไฟล์ {name}", pSticker: "สติกเกอร์", pLocation: "ตำแหน่ง", pContact: "คอนแทค", pCall: "สายเสียง", pVideo: "วิดีโอคอล", reacted: "{name} กด {e} ให้ข้อความของคุณ", reactedMany: "{name} และอีก {n} คนกดอีโมจิให้ข้อความของคุณ", callFrom: "สายเข้าจาก {name}", videoFrom: "วิดีโอคอลเข้าจาก {name}", missedFrom: "สายที่ไม่ได้รับจาก {name}", answered: "รับสายแล้ว", answer: "รับ", decline: "ปฏิเสธ", tap: "แตะเพื่อรับสาย", test: "ทดสอบการแจ้งเตือน — ใช้งานได้แล้ว", testCaller: "ทดสอบสายเข้า", callBack: "โทรกลับ" },
   pushCalls: "แจ้งเตือนสายเรียกเข้า",
   pushMsgs: "แจ้งเตือนข้อความ",
   pushCta: "เปิดแจ้งเตือน เพื่อให้รู้ว่ามีสายเข้าหรือข้อความใหม่ตอนปิดแอปหรือจอดับ",

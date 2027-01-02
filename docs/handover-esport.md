@@ -9,6 +9,11 @@
 - จุดหมายอยู่ใน localStorage ของเครื่องคนแชร์จนจบ ไม่ส่งออกถ้าไม่เปิดให้เห็น · กติกาถึงแล้วอยู่ใน `lib/live-track.ts` · ข้อความ "ถึงแล้ว" nonce `arrive:<id>` = ครั้งเดียว
 - เทส: `test/live-location.test.ts` · `test/live-track.test.ts` · `e2e/live-location.e2e.ts`
 
+## #notify-look แจ้งเตือนเป็นคำ + รูปคนส่ง (issue #281) · คู่กับ arena-superapp
+- คิว push เก็บรูปแบบเดียวกับรายการแชท (รวม U+2060 ของข้อความที่คนพิมพ์เอง) → `messagePush` ใน `push.ts` แปลงเป็นคำตอนส่งด้วย `parsePreview`/`pushLabel` · D1/ห้องไม่เปลี่ยน · คำอยู่ใน `u.pushN.p*` 6 ภาษา
+- FCM data เพิ่ม `sender` `room_name` `ptype` (`docs/fcm-contract.md`) · web push เพิ่ม `icon` · ซ่อนเนื้อหา = ไม่ส่งทั้งหมด
+- รูปในแจ้งเตือนทั้งข้อความและสาย = รูปที่เจ้าตัวเลือก (`avatarSql`) · เดิมสายส่งรูป Google แม้เลือกตัวอักษรไว้
+
 ## #call-record บันทึกเสียงสาย 1:1 (issue #280) · สวิตช์ปิด
 - สวิตช์ `CALL_RECORD_ENABLED` = "0" ทั้ง 2 ที่ใน `wrangler.jsonc` จน Kelvin อนุมัติข้อความนโยบาย · ข้อความกฎหมายยังไม่แก้ในงานนี้
 - เซิร์ฟเวอร์ (`recordOp` ใน `chat-room.ts`) ตัดสิน: ผู้ใหญ่ทั้งคู่ (`callNeedsRelay` ตรวจทั้งตอนขอและตอนอนุญาต) · คำขออายุ 20 วิ · 3 ครั้งต่อสาย · ปฏิเสธด้วยคำเดียวกันหมด (`no`) ไม่เผยอายุ · ส่งต่อแค่สถานะ ไม่มีเสียงผ่าน
@@ -45,8 +50,8 @@
 - ชุดเทศกาล: `src/lib/ixzy-season.ts` ใช้ปฏิทินสติกเกอร์ `festivalSpans` · ภาพ `public/ai/season/` จากสาขา `claude/ixzy-assets` · กรอบวาง `DRESS` ใน `IxzyFace.tsx` วัดจากการซ้อนภาพต้นแบบ (ไม่ใช่ 0 0 128 128) · ลอยกระทงขึ้นเองเมื่อเติมวันทางการใน `festivals.ts` · ดูทุกชุดที่ `/support?preview=eyes`
 
 ## #chat-list-icons ไอคอนข้อความล่าสุด (issue #271 · 1 ม.ค. 2570) · รวมในใบเดียวกับ #ixzy-assistant + #links-tap-outside + #text-size-web (PR #270)
-- D1/ห้องยังเก็บข้อความสั้นเดิม (`🎤 0:12` `📞` `📷 3` …) และ push ใช้ค่านั้น · หน้าเว็บแยกชนิดด้วย `parsePreview` ใน `src/lib/chat-preview.ts` ที่เดียว · เพิ่มชนิดใหม่ใน `chat-room.ts` = เพิ่มที่นี่ + รูปใน `src/components/PreviewLine.tsx` + สี `.pv-*`
-- ข้อความที่คนพิมพ์เองแต่หน้าตาเหมือนของระบบ นำหน้าด้วย U+2060 (`typedPreview`) ทั้งตอนส่งและแก้ไข · ใช้กับรายการแชทเท่านั้น ห้ามส่งเข้า push
+- D1/ห้องยังเก็บข้อความสั้นเดิม (`🎤 0:12` `📞` `📷 3` …) · หน้าเว็บแยกชนิดด้วย `parsePreview` ใน `src/lib/chat-preview.ts` ที่เดียว · เพิ่มชนิดใหม่ใน `chat-room.ts` = เพิ่มที่นี่ + รูปใน `src/components/PreviewLine.tsx` + สี `.pv-*`
+- ข้อความที่คนพิมพ์เองแต่หน้าตาเหมือนของระบบ นำหน้าด้วย U+2060 (`typedPreview`) ทั้งตอนส่งและแก้ไข · คิว push ใช้ด้วย (#notify-look ถอดออกก่อนแสดง)
 - `ChatRow.preview_mine` = ฉันเป็นคนส่ง/คนโทร → สายที่โทรไปแล้วไม่รับขึ้น "ไม่มีผู้รับสาย" ไม่ใช่ "สายที่ไม่ได้รับ"
 - คอม: ชี้/โฟกัสแถว ปุ่ม ⋯ มาแทนเวลา (เวลากว้าง ≥ 44px ไว้ก่อน แถวจึงไม่ขยับ) · เทสต์ `test/chat-preview.test.ts` · `e2e/chat-list-icons.e2e.ts`
 

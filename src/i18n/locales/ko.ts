@@ -1122,7 +1122,7 @@ export const u: UI = {
   pushUnsupported: "이 브라우저는 알림을 지원하지 않습니다",
   pushIosInstall: "iPhone/iPad: 먼저 앱을 홈 화면에 추가(공유 → 홈 화면에 추가)한 뒤 앱 아이콘으로 여세요",
   pushHideContent: "잠금 화면에서 메시지 내용 숨기기 (새 메시지 알림만)",
-  pushN: { liveShare: "{name} 실시간 위치를 공유하고 있어요", liveArrived: "{name} 도착했어요", reacted: "{name}님이 내 메시지에 {e} 반응을 남겼습니다", reactedMany: "{name}님 외 {n}명이 내 메시지에 반응했습니다", callFrom: "{name}님의 전화", videoFrom: "{name}님의 영상 통화", missedFrom: "{name}님의 부재중 전화", answered: "통화 연결됨", answer: "받기", decline: "거절", tap: "눌러서 받기", test: "테스트 알림 — 정상 작동합니다", testCaller: "테스트 전화", callBack: "다시 걸기" },
+  pushN: { liveShare: "{name} 실시간 위치를 공유하고 있어요", liveArrived: "{name} 도착했어요", pVoice: "음성 메시지 {t}", pPhoto: "사진을 보냈습니다", pPhotos: "사진 {n}장을 보냈습니다", pFile: "파일 {name}", pSticker: "스티커", pLocation: "위치", pContact: "연락처", pCall: "음성 통화", pVideo: "영상 통화", reacted: "{name}님이 내 메시지에 {e} 반응을 남겼습니다", reactedMany: "{name}님 외 {n}명이 내 메시지에 반응했습니다", callFrom: "{name}님의 전화", videoFrom: "{name}님의 영상 통화", missedFrom: "{name}님의 부재중 전화", answered: "통화 연결됨", answer: "받기", decline: "거절", tap: "눌러서 받기", test: "테스트 알림 — 정상 작동합니다", testCaller: "테스트 전화", callBack: "다시 걸기" },
   pushCalls: "수신 전화 알림",
   pushMsgs: "메시지 알림",
   pushCta: "알림을 켜면 앱이 닫혀 있거나 화면이 꺼져 있어도 전화와 새 메시지를 알 수 있어요",

@@ -7,7 +7,7 @@ import { blockUser } from "../src/server/services/blocks";
 import { startDm } from "../src/server/services/dm";
 import { unfriend } from "../src/server/services/friends";
 import { kickUser } from "../src/server/hub";
-import { livePush, livePushText } from "../src/server/services/push";
+import { messagePush } from "../src/server/services/push";
 import { exportMyData } from "../src/server/services/privacy";
 import * as S from "../src/server/services/servers";
 import type { LivePoint, Message, ServerMsg } from "../src/realtime/protocol";
@@ -356,9 +356,10 @@ describe("#live-arrive", () => {
 
 it("push: บอกแค่ว่าแชร์ตำแหน่งสด/ถึงแล้ว · ชื่อมี $& ก็ไม่เพี้ยน", () => {
   const L = { liveShare: "{name} แชร์ตำแหน่งสดกับคุณ", liveArrived: "{name} ถึงแล้ว" } as never;
-  expect(livePushText(livePush("share"), "A$&")!(L, "th").body).toBe("A$& แชร์ตำแหน่งสดกับคุณ");
-  expect(livePushText(livePush("arrive"), "B")!(L, "th").body).toBe("B ถึงแล้ว");
-  expect(livePushText("📡", "B")).toBeUndefined();
+  expect(messagePush("📡", "A$&").text(L, "th").body).toBe("A$& แชร์ตำแหน่งสดกับคุณ");
+  expect(messagePush("🏁", "B").text(L, "th").body).toBe("B ถึงแล้ว");
+  expect(messagePush("📡").ptype).toBe("location");
+  expect(messagePush("\u2060📡", "B")).toMatchObject({ ptype: "text", body: "📡" }); // คนพิมพ์เอง
 });
 
 it("แถบแชร์ใน layout ฟังอย่างเดียว ไม่เปิดเส้น hub ก่อนเนื้อหน้า (เคยทำให้รายการแชทพลาดข้อความแรก)", () => {
