@@ -27,6 +27,7 @@ import { PinBar } from "./PinBar";
 import { ToGroupBar, type ToGroup } from "./ToGroupBar";
 import { DirectCall } from "./DirectCall";
 import { CallSlot } from "@/components/CallSlot";
+import { VideoP2P, type VideoP2PHandle } from "./VideoP2P";
 import { callBusy, feed, heldIn, isCallError, keep, onRoomSocket, queueCall, seatIn, seatOut, seatUpdate, startCall, subscribeLine, takeLeave, type Seat } from "@/lib/call-line";
 import { chatReload } from "@/lib/chat-go";
 import { StickerImg } from "./Stickers";
@@ -288,6 +289,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const endQueue = useRef<unknown[]>([]);
   const inCall = () => onRoomSocket(info.room) || voiceBusy.current || endQueue.current.length > 0;
   const busyChanged = useRef<() => void>(() => {});
+  const vid = useRef<VideoP2PHandle>(null); // #chat-video-p2p
   // #call-bg-keep-fix2: คำสั่งวางของสายที่ใช้ socket นี้ → ส่งก่อนปิด socket ตอนปิดหน้า
   const sendLeave = (s: WebSocket | null) => {
     const m = takeLeave(info.room);
@@ -577,6 +579,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
       s.onmessage = (e) => {
         const m = JSON.parse(e.data) as ServerMsg;
         if (m.t === "pong") return;
+        if (m.t === "vid") return vid.current?.onMsg(m);
         // #android-share-fallback: ภาพจากคู่สายระหว่างโทร → DirectCall ขึ้นเต็มพื้นที่วิดีโอ (ข้อความยังเข้าแชทตามปกติ)
         if (oneToOneRef.current && m.t === "message") feed(info.room, m);
         if (m.t === "call" || m.t === "voice" || isCallError(m)) {
@@ -601,6 +604,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
           setPins(m.pins ?? []);
           lastRead.current = 0;
           markRead();
+          vid.current?.flush();
         } else if (m.t === "message") {
           if (!windowedRef.current) setMsgs((x) => (x.some((y) => y.id === m.message.id) ? x : [...x, m.message]));
           else if (m.message.author_id === me) s.send(JSON.stringify({ t: "window" })); // ส่งเองระหว่างดูช่วงเก่า = กลับไปล่าสุด
@@ -664,6 +668,8 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
     const armSleep = () => {
       clearTimeout(sleepTimer);
       if (document.visibilityState !== "hidden" || inCall()) return;
+      // #chat-video-p2p: กำลังขอ/ส่งวิดีโออยู่ = ยังไม่ปิด ดูใหม่รอบหน้า
+      if (vid.current?.busy()) return void (sleepTimer = setTimeout(armSleep, 30_000));
       sleepTimer = setTimeout(() => {
         if (inCall()) return;
         asleep = true;
@@ -1074,6 +1080,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
   const PLUS_ROWS: PlusRow[] = [
     { key: "file", icon: "file-text", label: u.plusRows.file, disabled: !fileOk },
     { key: "library", icon: "image-plus", label: u.plusRows.photos },
+    { key: "video", icon: VIDEO_ICON, label: u.vid.row, hidden: !info.video || !peer || peer.iBlocked },
     { key: "camera", icon: ATTACH_ICON, label: u.plusRows.camera, hidden: !can.camera },
     { key: "audio", icon: "file-audio", label: u.plusRows.audio, disabled: !fileOk },
     { key: "location", icon: "map-pin", label: u.plusRows.location, hidden: !can.location },
@@ -1538,6 +1545,12 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                         )}
                       </div>
                     )}
+                    {m.vid && (
+                      <div className="call-card" data-testid="vid-line" data-ok={m.vid.ok ? "1" : "0"}>
+                        <Icon name={m.vid.ok ? "video" : "video-off"} size={22} />
+                        <span className="grow">{m.vid.ok ? u.vid.lineOk : u.vid.lineFail}</span>
+                      </div>
+                    )}
                     {m.location && <LocationCard u={u} p={m.location} />}
                     {m.sticker_id && stickers.get(m.sticker_id) && <StickerImg s={stickers.get(m.sticker_id)!} label={u.stickerReplay} />}
                     {(m.files ?? []).map((f) =>
@@ -1711,6 +1724,20 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
             {u.autoTranslate}
           </label>
         </div>
+        {oneToOne && peer && info.video && (
+          <VideoP2P
+            ref={vid}
+            u={u}
+            room={info.room}
+            peer={{ id: peer.id, name: who(peer.id) }}
+            lastLine={msgs.findLast((x) => x.vid?.ok && x.author_id === peer.id && !x.deleted_at)?.id}
+            send={sendWs}
+            onBlock={async () => {
+              await fetch(`/chat/api/blocks/${peer.id}`, { method: "PUT", headers: { "x-csrf-token": csrfToken() } });
+              chatReload();
+            }}
+          />
+        )}
         {!info.canPost ? (
           <p className="help">{u.cannotPost}</p>
         ) : (
@@ -1810,7 +1837,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
               plusLabel={u.plusMenu}
               plusTitle={u.plusTitle}
               rows={PLUS_ROWS}
-              onRow={(k) => (k === "contact" ? setContactOpen(true) : k !== "screenshot" && doAction(k))}
+              onRow={(k) => (k === "contact" ? setContactOpen(true) : k === "video" ? vid.current?.pick() : k !== "screenshot" && doAction(k))}
               rowTitle={(r) => ((r.key === "file" || r.key === "audio") && !info.files.allowed ? u.filesDisabledHere : undefined)}
               onPlusToggle={() => setAttachMenu(false)}
               quick={quick.map((a) => ({ key: a, ...QUICK[a], haspopup: a === "camera" }))}

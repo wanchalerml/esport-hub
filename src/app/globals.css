@@ -465,6 +465,24 @@ input[type=range] { padding: 0; min-height: 32px; }
 .upbar progress { width: 90px; flex: none; }
 .upbar .help { margin: 0; white-space: nowrap; min-width: 3.2em; text-align: right; }
 @media (max-width: 420px) { .upbar progress { width: 64px; } }
+/* ───── #chat-video-p2p: การ์ดส่งวิดีโอตรง (เหนือช่องพิมพ์) ───── */
+.vid-card { max-width: 860px; margin: 0 auto 8px; padding: 12px 14px; max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); }
+.vid-card > * { min-width: 0; margin: 0; }
+.vid-card h3 { font-size: calc(16px * var(--arena-ts, 1)); line-height: 1.5; overflow-wrap: anywhere; }
+.vid-card h3 .icon { vertical-align: -4px; margin-inline-end: 4px; color: var(--accent); }
+.vid-card p { font-size: calc(14px * var(--arena-ts, 1)); line-height: 1.6; overflow-wrap: anywhere; }
+.vid-card video { width: 100%; max-height: 38dvh; border-radius: 12px; background: var(--arena-navy, #0A1020); }
+.vid-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.vid-btns .btn { flex: 1 1 130px; width: auto; }
+.vid-bar { display: flex; align-items: center; gap: 10px; }
+.vid-bar progress { flex: 1; min-width: 0; height: 10px; accent-color: var(--accent); }
+.vid-bar span { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.vid-card .vid-warn { font-weight: 600; }
+.vid-safe { display: flex; flex-wrap: wrap; gap: 8px; }
+.vid-safe .btn-sm { min-height: 44px; }
+.vid-note { display: flex; align-items: center; gap: 10px; font-size: calc(15px * var(--arena-ts, 1)); }
+.vid-note .grow { min-width: 0; overflow-wrap: anywhere; }
+.vid-note .btn-sm { min-height: 44px; }
 .chat { position: relative; }
 .drop-hint { position: absolute; inset: 8px; z-index: 30; display: flex; flex-direction: column; gap: 6px; align-items: center; justify-content: center; text-align: center; padding: 16px;
   border: 2px dashed var(--accent); border-radius: 16px; background: color-mix(in srgb, var(--bg) 85%, transparent); pointer-events: none; }
