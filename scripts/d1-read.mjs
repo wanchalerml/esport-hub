@@ -2,7 +2,7 @@
 /**
  * #d1-read-token (Kelvin ac5 15 ธ.ค.): อ่าน D1 prod อย่างเดียวจาก workflow_dispatch "D1 read" — ให้ DEV/แผน query ตาราง prod ตรง ไม่พึ่ง log
  *   SQL='SELECT count(*) AS n FROM profiles' node scripts/d1-read.mjs
- * env: CF_D1_READ_TOKEN (token สิทธิ์ Account › D1 › Read เท่านั้น · Kelvin สร้างเอง) · CLOUDFLARE_ACCOUNT_ID · SQL · D1_NAME (aaiixz-arena = prod)
+ * env: CF_D1_READ_TOKEN (token สิทธิ์ Account › D1 › Read เท่านั้น · Kelvin สร้างเอง) · CLOUDFLARE_ACCOUNT_ID · SQL · D1_NAME (aaiixz-arena = prod · ย้ายไป -apac แล้ว = เลือกตัวนั้นเอง)
  * API ที่ใช้ (ตาม OpenAPI ของ Cloudflare รับ "D1 Read" ได้ทั้งคู่): GET /accounts/{id}/d1/database?name= · POST /accounts/{id}/d1/database/{uuid}/query
  *
  * กันสองชั้น: (1) token อ่านอย่างเดียว (2) ตัวกรองนี้รับเฉพาะ SELECT/WITH/PRAGMA ที่อ่านอย่างเดียว 1 คำสั่ง
@@ -83,6 +83,16 @@ async function cf(path, init) {
   return j.result;
 }
 
+/**
+ * ฐานที่เว็บจริงใช้ (#call-no-sound ข้อ 6): กติกาเดียวกับ ci-wrangler-config.mjs — มี `<ชื่อ>-apac` และแถวล่าสุดของ _d1_cutover = done → ตัวนั้น
+ * state(db) = สถานะล่าสุดของตัว -apac (อ่านไม่ได้/ไม่มีตาราง = ยังไม่ย้าย)
+ */
+export async function pickDb(list, name, state) {
+  const apac = list.find((d) => d.name === `${name}-apac`);
+  if (apac && (await state(apac).catch(() => null)) === "done") return apac;
+  return list.find((d) => d.name === name);
+}
+
 async function main() {
   const summary = (s) => {
     console.log(s);
@@ -94,18 +104,23 @@ async function main() {
   }
   const name = process.env.D1_NAME || "aaiixz-arena";
   const chk = checkSql(process.env.SQL);
-  summary(`### D1 read · \`${name}\``);
+  summary("### D1 read");
   if (!chk.ok) {
     summary(`- ❌ ไม่รัน: ${chk.reason}`);
     process.exit(1);
   }
-  const dbs = await cf(`/d1/database?name=${encodeURIComponent(name)}`);
-  const db = (dbs ?? []).find((d) => d.name === name);
+  const dbs = (await Promise.all([name, `${name}-apac`].map((n) => cf(`/d1/database?name=${encodeURIComponent(n)}`)))).flat().filter(Boolean);
+  const query = (d, sql) => cf(`/d1/database/${d.uuid}/query`, { method: "POST", body: JSON.stringify({ sql }) });
+  const db = await pickDb(dbs, name, async (d) => {
+    const q = await query(d, "SELECT state FROM _d1_cutover ORDER BY at DESC LIMIT 1");
+    return (Array.isArray(q) ? q[0] : q)?.results?.[0]?.state;
+  });
   if (!db) {
     summary(`- ❌ ไม่พบ D1 ชื่อ ${name}`);
     process.exit(1);
   }
-  const res = await cf(`/d1/database/${db.uuid}/query`, { method: "POST", body: JSON.stringify({ sql: chk.sql }) });
+  summary(`- ฐาน: \`${db.name}\``);
+  const res = await query(db, chk.sql);
   const first = Array.isArray(res) ? res[0] : res;
   summary(`- SQL: \`${chk.sql.replace(/`/g, "'")}\`${chk.meta ? " (โครงสร้าง)" : ""}`);
   summary(`- rows_read: ${first?.meta?.rows_read ?? "?"} · ms: ${first?.meta?.duration ?? "?"}`);

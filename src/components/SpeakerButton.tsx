@@ -12,6 +12,8 @@ import type { UI } from "@/i18n/ui";
 import { Icon } from "./Icon";
 import {
   chooseOutput,
+  isAndroid,
+  isIos,
   listChoices,
   onDevicesChanged,
   outputState,
@@ -143,7 +145,8 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
       }
     },
   };
-  const privIcon = current?.kind === "bluetooth" ? "bluetooth" : current?.kind === "wired" ? "headphones" : "ear";
+  // จอสาย: ปุ่มชื่อ "ลำโพง" ต้องเป็นรูปลำโพง (เดิมเป็นรูปหู หาไม่เจอ · #call-no-sound) — ทางที่ใช้อยู่บอกที่ OutputLine
+  const privIcon = current?.kind === "bluetooth" ? "bluetooth" : current?.kind === "wired" ? "headphones" : variant === "call" ? "volume-2" : "ear";
   const icon = <Icon name={toggles && !speaker ? privIcon : "volume-2"} />;
   const more = many && !ring && toggles && (
     <button type="button" className="spk-more" aria-haspopup="dialog" aria-label={u.audioOut} title={u.audioOut} data-testid="audio-more" onClick={() => setMenu(true)}>
@@ -219,5 +222,19 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
         </div>
       )}
     </>
+  );
+}
+
+/** #call-no-sound: บรรทัดบอกว่าเสียงสายออกทางไหน · คอมที่ไม่รู้ชนิด = ไม่ขึ้น */
+export function OutputLine({ u }: { u: UI }) {
+  const st = useSyncExternalStore(subscribeOutput, outputState, outputState);
+  const k = st.kind && st.kind !== "default" && st.kind !== "other" ? st.kind : null;
+  if (!k && !isAndroid() && !isIos()) return null;
+  const icon = k === "earpiece" ? "ear" : k === "bluetooth" ? "bluetooth" : k === "wired" ? "headphones" : "volume-2";
+  return (
+    <span className="call-out" role="status" data-testid="call-out" data-kind={k ?? "auto"}>
+      <Icon name={icon} size={18} />
+      <span>{k === "earpiece" ? u.callOut.ear : k ? u.callOut.on.replace("{name}", u.audioOutKinds[k]) : u.callOut.auto}</span>
+    </span>
   );
 }

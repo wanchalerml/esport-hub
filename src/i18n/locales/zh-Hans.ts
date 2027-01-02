@@ -187,6 +187,7 @@ export const u: UI = {
   audioOutAuto: "自动",
   audioOutPick: "选择其他设备…",
   audioOutClose: "关闭",
+  callOut: { ear: "声音从听筒播放，请贴近耳朵或点扬声器", on: "声音输出：{name}", auto: "声音由手机自动选择输出" },
   audioOutKinds: { speaker: "扬声器", earpiece: "听筒", bluetooth: "蓝牙耳机", wired: "有线耳机", default: "设备默认", other: "音频设备 {n}" },
   audioOutHint: { ios: "iPhone/iPad：Safari 无法在网页内切换扬声器——打开控制中心，点音频卡片上的 AirPlay 图标，选择扬声器/耳机/蓝牙", none: "此浏览器无法在网页内切换音频输出——声音由设备决定。插入耳机或连接蓝牙后会自动切换", one: "设备只报告了一个音频输出——连接蓝牙或有线耳机后再打开此菜单", tts: "浏览器自带朗读（泰语/老挝语）无法选择输出，按设备默认播放" },
   shareScreen: "共享屏幕",

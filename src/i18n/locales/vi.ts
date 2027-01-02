@@ -185,6 +185,7 @@ export const u: UI = {
   audioOutAuto: "Tự động",
   audioOutPick: "Chọn thiết bị khác…",
   audioOutClose: "Đóng",
+  callOut: { ear: "Âm thanh ở loa trong. Áp máy vào tai hoặc chạm Loa", on: "Âm thanh: {name}", auto: "Âm thanh ra theo lựa chọn của máy" },
   audioOutKinds: { speaker: "Loa ngoài", earpiece: "Loa trong", bluetooth: "Tai nghe Bluetooth", wired: "Tai nghe có dây", default: "Mặc định của máy", other: "Thiết bị âm thanh {n}" },
   audioOutHint: { ios: "iPhone/iPad: Safari không thể đổi loa từ trang web — mở Trung tâm điều khiển, chạm biểu tượng AirPlay trên thẻ âm thanh rồi chọn Loa/Tai nghe/Bluetooth", none: "Trình duyệt này không thể đổi đầu ra âm thanh từ trang web — âm thanh phát ở nơi thiết bị chọn. Cắm tai nghe hoặc kết nối Bluetooth là tự chuyển", one: "Thiết bị chỉ báo một đầu ra âm thanh — hãy kết nối tai nghe Bluetooth hoặc có dây, rồi mở lại menu này", tts: "Giọng đọc có sẵn của trình duyệt (tiếng Thái/Lào) không thể chuyển hướng; sẽ phát qua đầu ra mặc định của máy" },
   shareScreen: "Chia sẻ màn hình",
