@@ -1,5 +1,10 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #chat-accuracy แปลและถอดเสียงให้แม่นขึ้น (issue #292) · แปลวัดผ่านแล้ว · ถอดเสียงปิดไว้จนวัดผลผ่าน
+- แปล: ตัวหลัก `DEFAULT_ENGINE` ใน `translate/core.ts` (gemma4 · ผลวัด `eval/translate/RESULT.md` · กลับตัวเดิม = var `TRANSLATE_ENGINE=m2m100`) · ตัวเลือก + ราคา + prompt + ตัวตรวจผลอยู่ใน `translate/llm.ts` · ไม่ผ่านตัวตรวจ/ล้ม/โควตาวันเกิน 60% = m2m100 พร้อมป้าย "แปลแบบเร็ว" · ไม่ผ่านทั้งคู่ = ไม่แสดง (`translate_unsure`) · ตาราง `translations.model` ต่างรุ่น = แปลใหม่เมื่อมีคนดู ไม่ backfill
+- ถอดเสียง: `translate/refine.ts` · `STT_ROOM_HINTS=1` = ชื่อคนในห้อง + คำแอป + stt_vocab เป็นคำช่วย · `STT_REFINE=1` = เกลาคำพ้องเสียง อยู่ในเพดาน 40% เดิม · คำดิบเก็บใน `transcripts.raw` แตะป้ายดูได้ · เจ้าของแก้แล้วไม่ถูกทับ
+- วัด: push ที่ข้อความ commit มี `[ai-probe]` / `[ai-translate]` / `[ai-stt]` → `free-ai-eval.yml` (ต้องมี secret `CF_AI_TOKEN` สิทธิ์ Workers AI อย่างเดียว · เพดานรวม 4,000 neurons/วัน UTC · จุดเริ่มต่อรอบอยู่ใน `eval/translate/plan.json`) · ชุดทดสอบแต่งขึ้นเอง/FLEURS เท่านั้น ห้ามข้อความหรือเสียงผู้ใช้
+
 ## #live-location + #live-arrive ขั้น 1 แชร์ตำแหน่งสด 1:1 (issue #284) · สวิตช์ปิด
 - สวิตช์ `LIVE_LOCATION_ENABLED` = "0" ทั้ง 2 ที่ใน `wrangler.jsonc` จน Kelvin อนุมัติข้อความนโยบาย (ใช้จริงต้องเปลี่ยน LEGAL_VERSION) · งานนี้ไม่แตะข้อความกฎหมาย
 - พิกัดอยู่ที่เดียว: ตาราง `live` ใน DO ของห้อง (1 แถวต่อคน เขียนทับ) · จบ = ลบแถว · คอลัมน์ `messages.live` มีแค่เวลา · `Message.live` ห้ามมีพิกัด (ลงแคชเครื่อง/รายงาน/ไฟล์ข้อมูล) จุดส่งทาง `t:"live"` และ `hello.live` เท่านั้น
