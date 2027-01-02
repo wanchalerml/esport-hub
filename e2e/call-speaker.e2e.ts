@@ -866,6 +866,8 @@ for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
     await callee.page.locator(".call-overlay .call-btn.ok").click({ timeout: 15_000 });
     await expect(x.page.locator(".call-overlay")).toHaveAttribute("data-phase", "active", { timeout: 20_000 });
     await expect(x.page.getByTestId("call-out")).toHaveAttribute("data-kind", "speaker");
+    // ระบบเปิดไมค์คืนเองไม่ได้ (ไม่งั้น fixSound ซ่อมเองตอนย่อจอ แล้วข้อความหายไปก่อนวัด)
+    await x.page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("busy", "NotReadableError"))));
     await kill(x.page);
     const tip = x.page.getByTestId("mic-tip");
     await expect(tip).toBeVisible();
