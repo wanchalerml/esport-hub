@@ -1187,6 +1187,7 @@ export const u: UI = {
     bar: "正在与 {name} 共享位置",
     left: "剩余 {t}",
     min: "{n} 分钟",
+    hour: "{h} 小时",
     hourMin: "{h} 小时 {m} 分钟",
     stop: "停止共享",
     stopping: "正在停止…",

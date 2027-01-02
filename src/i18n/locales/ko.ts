@@ -1187,6 +1187,7 @@ export const u: UI = {
     bar: "{name}님에게 위치 공유 중",
     left: "{t} 남음",
     min: "{n}분",
+    hour: "{h}시간",
     hourMin: "{h}시간 {m}분",
     stop: "공유 중지",
     stopping: "중지하는 중…",

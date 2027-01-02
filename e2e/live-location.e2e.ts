@@ -4,6 +4,7 @@
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { darkTheme } from "./theme";
 import * as en from "../src/i18n/locales/en";
 import * as ko from "../src/i18n/locales/ko";
 import * as lo from "../src/i18n/locales/lo";
@@ -99,6 +100,11 @@ test("แชร์ → อีกฝั่งเห็นหมุดและเ
   await expect(card(B.page).getByTestId("live-when")).toHaveText(th.u.live.updated.replace("{t}", th.u.live.justNow));
   await A.page.screenshot({ path: `${SHOTS}/a-room-390.png` });
   await B.page.screenshot({ path: `${SHOTS}/b-room-390.png` });
+  for (const [w, n] of [[A, "a"], [B, "b"]] as const) {
+    await w.page.setViewportSize({ width: 1280, height: 800 });
+    await w.page.screenshot({ path: `${SHOTS}/${n}-room-1280.png` });
+    await w.page.setViewportSize({ width: 390, height: 844 });
+  }
   const pin = card(B.page).getByTestId("live-pin");
   const at = () => pin.evaluate((e) => parseFloat((e as HTMLElement).style.top));
   const first = await at();
@@ -218,10 +224,12 @@ test("เปิดให้เห็นจุดหมาย = เพื่อ�
   });
   const old = await ctx.newPage();
   await wire(old, []);
+  await darkTheme(old);
   await old.goto(url());
   await expect(card(old)).toHaveAttribute("data-stale", "true");
   await expect(card(old).getByTestId("live-when")).toContainText(th.u.live.stale.replace("{t}", "").trim());
   await card(old).screenshot({ path: `${SHOTS}/b-card-stale.png` });
+  await old.screenshot({ path: `${SHOTS}/b-dark-stale-390.png` });
   await ctx.close();
   await A.page.getByTestId("live-stop").click();
   await expect(A.page.getByTestId("live-bar")).toHaveCount(0);
@@ -262,7 +270,7 @@ for (const [l, d] of Object.entries(DICTS))
         const bad = await p.locator(sel).last().evaluate((box) => {
           const out: string[] = [];
           const edge = box.getBoundingClientRect();
-          for (const e of [box, ...box.querySelectorAll("button, label, a.btn, b, p, legend, .live-when, .live-opt span, .live-bar-tx span")]) {
+          for (const e of [box, ...box.querySelectorAll("button, label, a.btn, b, p, legend, .live-when, .live-opt span, .live-bar-tx span, .dest-near")]) {
             const r = e.getBoundingClientRect();
             if (r.left < -0.5 || r.right > Math.min(innerWidth, edge.right) + 0.5) out.push(`ล้น ${e.textContent}`);
             if (e.matches("button, label, a.btn") && (r.height < 43.9 || e.scrollWidth > e.clientWidth + 1)) out.push(`ปุ่ม ${e.textContent} ${r.height}`);

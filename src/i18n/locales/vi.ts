@@ -1174,6 +1174,7 @@ export const u: UI = {
     bar: "Đang chia sẻ vị trí với {name}",
     left: "còn {t}",
     min: "{n} phút",
+    hour: "{h} giờ",
     hourMin: "{h} giờ {m} phút",
     stop: "Dừng chia sẻ",
     stopping: "Đang dừng…",

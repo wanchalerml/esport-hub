@@ -188,3 +188,5 @@
 `u.linkAsk` ("เปิด {host} ไหม") · `u.linkOpen` ("เปิด") · ข้อความเตือนใต้หัวข้อ = `u.leavingBody` เดิม
 
 `u.callRec.*` (#call-record ขออนุญาตและบันทึกเสียงสาย 1:1) — zh/ko/lo/vi เป็นร่างจากเครื่อง ขอเจ้าของภาษาตรวจ โดยเฉพาะคำขออนุญาต `askTitle` `askNote`
+
+`u.live.*` · `pushN.liveShare/liveArrived` · `msgReply.live/arrived` (#live-location แชร์ตำแหน่งสดและแจ้งว่าถึงแล้ว) — zh/ko/lo/vi เป็นร่างจากเครื่อง รอคนตรวจ

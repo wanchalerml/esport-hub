@@ -990,6 +990,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea
 .dest-map .minimap:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .dest-pin { pointer-events: auto; cursor: grab; padding: 6px 8px 0; }
 .live-me { position: absolute; width: 18px; height: 18px; transform: translate(-50%, -50%); border-radius: 50%; background: #2563eb; border: 3px solid var(--arena-white, #fff); box-shadow: 0 1px 4px rgba(0,0,0,.45); }
+.dest-near { position: absolute; left: 8px; top: 8px; width: calc(100% - 68px); padding: 6px 10px; border-radius: 12px; background: var(--bg); color: var(--fg); font-size: calc(13px * var(--arena-ts, 1)); line-height: 1.4; pointer-events: none; }
 .dest-zoom { position: absolute; top: 8px; right: 8px; display: grid; gap: 6px; }
 .dest-zoom button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 1px solid rgba(0,0,0,.2); background: var(--arena-white, #fff); color: var(--arena-navy, #0A1020); cursor: pointer; }
 .live-pin { position: absolute; transform: translate(-50%, -50%); line-height: 0; border-radius: 50%; border: 3px solid var(--arena-white, #fff); background: var(--arena-white, #fff); box-shadow: 0 0 0 3px #2563eb, 0 2px 8px rgba(0,0,0,.4); transition: left .25s ease, top .25s ease; }

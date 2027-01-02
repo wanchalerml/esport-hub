@@ -1187,6 +1187,7 @@ export const u: UI = {
     bar: "ກຳລັງແຊຣ໌ຕຳແໜ່ງໃຫ້ {name}",
     left: "ເຫຼືອ {t}",
     min: "{n} ນາທີ",
+    hour: "{h} ຊົ່ວໂມງ",
     hourMin: "{h} ຊມ. {m} ນາທີ",
     stop: "ຢຸດແຊຣ໌",
     stopping: "ກຳລັງຢຸດ…",

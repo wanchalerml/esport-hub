@@ -13,7 +13,7 @@ const W = 320;
 const H = 220;
 
 /** แตะ = วางหมุด · ลากหมุด = ขยับ · ลากแผนที่ = เลื่อน · ลูกศรบนแป้นพิมพ์ = ขยับหมุด */
-function DestMap({ l, me, dest, onDest }: { l: UI["live"]; me: GeoPoint; dest: LatLng | null; onDest: (d: LatLng) => void }) {
+function DestMap({ l, me, dest, near, onDest }: { l: UI["live"]; me: GeoPoint; dest: LatLng | null; near: boolean; onDest: (d: LatLng) => void }) {
   const [z, setZ] = useState(15);
   const [c, setC] = useState<LatLng>(me);
   const box = useRef<HTMLDivElement>(null);
@@ -78,6 +78,14 @@ function DestMap({ l, me, dest, onDest }: { l: UI["live"]; me: GeoPoint; dest: L
         </span>
         <span className="minimap-credit">© OpenStreetMap</span>
       </div>
+      {/* ทับบนแผนที่: ความสูงแผ่นไม่เปลี่ยนระหว่างลากหมุด (แผ่นชิดล่าง แผนที่จะเลื่อนหนีนิ้ว) */}
+      <span role="status">
+        {near && (
+          <span className="dest-near" data-testid="dest-near">
+            {l.destNear}
+          </span>
+        )}
+      </span>
       <span className="dest-zoom">
         <button type="button" onClick={() => setZ((v) => Math.min(18, v + 1))} aria-label={l.zoomIn}>
           <Icon name="plus" size={22} />
@@ -134,11 +142,7 @@ export function LiveForm({ u, room, name, p, onClose }: { u: UI; room: string; n
       ) : (
         <div className="stack dest-box">
           <p className="help">{say(l.destHelp)}</p>
-          <DestMap l={l} me={p} dest={dest} onDest={setDest} />
-          {/* จองที่ไว้เสมอ: แผ่นชิดล่าง ถ้าสูงขึ้นระหว่างลากหมุด แผนที่จะเลื่อนหนีนิ้ว */}
-          <p className="help" role="status" style={{ visibility: near ? "visible" : "hidden" }} data-testid="dest-near">
-            {l.destNear}
-          </p>
+          <DestMap l={l} me={p} dest={dest} near={near} onDest={setDest} />
           <label className="live-check">
             <input type="checkbox" checked={show} disabled={!dest} onChange={(e) => setShow(e.target.checked)} data-testid="dest-show" />
             <span>{say(l.destShow)}</span>

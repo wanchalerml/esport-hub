@@ -1564,7 +1564,7 @@ export function ChatRoomClient({ u, placeholder, placeholderShort, deletedText, 
                       </div>
                     )}
                     {m.location && <LocationCard u={u} p={m.location} />}
-                    {m.live && <LiveMessage u={u} id={m.id} live={m.live} mine={mine} name={who(m.author_id)} avatar={people.get(m.author_id)?.avatar_url ?? null} locale={locale} />}
+                    {m.live && <LiveMessage u={u} id={m.id} live={m.live} mine={mine} name={nameOf(people.get(m.author_id), who(m.author_id))} avatar={people.get(m.author_id)?.avatar_url ?? null} locale={locale} />}
                     {m.sticker_id && stickers.get(m.sticker_id) && <StickerImg s={stickers.get(m.sticker_id)!} label={u.stickerReplay} />}
                     {(m.files ?? []).map((f) =>
                       f.voice ? (

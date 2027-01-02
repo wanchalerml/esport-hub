@@ -1185,6 +1185,7 @@ export const u: UI = {
     bar: "Sharing location with {name}",
     left: "{t} left",
     min: "{n} min",
+    hour: "{h} hr",
     hourMin: "{h} hr {m} min",
     stop: "Stop sharing",
     stopping: "Stopping…",
