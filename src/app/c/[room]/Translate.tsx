@@ -90,6 +90,7 @@ export function TranslatableText({
   const source = detectLang(text);
   const foreign = !mine && source !== "unknown" && source !== target;
   const [out, setOut] = useState<string | null>(null);
+  const [fast, setFast] = useState(false);
   const [showOrig, setShowOrig] = useState(false);
   const [state, setState] = useState<"idle" | "busy" | string>("idle");
   const box = useRef<HTMLDivElement | null>(null);
@@ -109,9 +110,10 @@ export function TranslatableText({
         headers: { "Content-Type": "application/json", "x-csrf-token": csrfToken() },
         body: JSON.stringify({ message_id: messageId, target: locale, auto: isAuto }),
       });
-      const r = (await res.json()) as { text?: string; error?: string };
+      const r = (await res.json()) as { text?: string; fast?: boolean; error?: string };
       if (r.text) {
         setOut(r.text);
+        setFast(!!r.fast);
         setState("idle");
       } else setState(r.error ?? "error");
     } catch {
@@ -133,7 +135,7 @@ export function TranslatableText({
   }, [foreign, auto, out]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!foreign) return <>{render(text)}</>;
-  const note: Record<string, string> = { translate_quota: u.translateQuota, auto_paused: u.autoPaused, translate_user_limit: u.translateUserLimit, too_long_to_translate: u.translateTooLong };
+  const note: Record<string, string> = { translate_quota: u.translateQuota, auto_paused: u.autoPaused, translate_user_limit: u.translateUserLimit, too_long_to_translate: u.translateTooLong, translate_unsure: u.translateUnsure };
   const langName = (u.langNames as Record<string, string>)[source] ?? source;
   return (
     <div ref={box} className="tr-wrap">
@@ -141,7 +143,7 @@ export function TranslatableText({
       <div className="tr-bar" onClick={(e) => e.stopPropagation()}>
         {out ? (
           <>
-            <span className="tr-tag">{u.machineTranslated}</span>
+            <span className="tr-tag">{fast ? u.translateFast : u.machineTranslated}</span>
             <span>{u.translatedFrom.replace("{lang}", langName)}</span> ·{" "}
             <button type="button" className="tr-link" onClick={() => setShowOrig((x) => !x)}>
               {showOrig ? u.showTranslation : u.showOriginal}

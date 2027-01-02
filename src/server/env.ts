@@ -60,6 +60,8 @@ export interface Env {
   /** Cloudflare Realtime SFU: app id (var) + app secret (secret) */
   REALTIME_APP_ID?: string;
   /** Web Push (#esport-discordlike PR-A): VAPID_PUBLIC_KEY = var (base64url 65 ไบต์) · VAPID_PRIVATE_KEY = secret (base64url d) · VAPID_SUBJECT = mailto:... · ไม่ตั้ง = ปิด push */
+  /** #chat-translate-better: ตัวแปลหลัก (m2m100 | sealion | gemma4 | qwen3) · ไม่ตั้ง = DEFAULT_ENGINE ใน translate/core.ts */
+  TRANSLATE_ENGINE?: string;
   /** Workers AI (#esport-translate) — binding "AI" ใน wrangler.jsonc · แพ็กเกจฟรี 10,000 neurons/วัน · AI_MOCK=1 = ตัวจำลอง (E2E) */
   AI?: Ai;
   /** แนบไฟล์ (#esport-files): ขนาดสูงสุด MB/ไฟล์ (ค่าเริ่ม 5 · เพดาน 25) · MB/คน/วัน (50) · อายุไฟล์ วัน (90) */

@@ -22,7 +22,7 @@ import { recordCallPush, resultFromStats, settleCallPush } from "@/server/servic
 import { STT_REDO_MAX, STT_SHARE, STT_USER_SECONDS, runWhisper, sttTurboNeurons } from "@/server/translate/stt";
 import { vocabFor } from "@/server/services/stt-pairs";
 import { spokenLang } from "@/server/services/speech-lang";
-import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, estimateNeurons, protect, restore, runModel, UI_TO_LANG } from "@/server/translate/core";
+import { AUTO_STOP_RATIO, MAX_CHARS, USER_DAILY_LIMIT, aiUsageToday, detectLang, engineOf, LLM_STOP_RATIO, protect, restore, TranslateRejected, translateText, UI_TO_LANG } from "@/server/translate/core";
 import { hasPushDevice } from "@/server/services/presence";
 import { receiptsOn } from "@/server/services/chats";
 import { avatarSql } from "@/server/services/avatar-url";
@@ -252,6 +252,8 @@ export class ChatRoom extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS uploads (key TEXT PRIMARY KEY, created_at INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL);
     `);
+    // #chat-translate-better: รุ่นโมเดลของคำแปล (null = ก่อนมีช่องนี้ = m2m100) · ต่อท้าย "!" = ตัวหลักรุ่นนั้นลองแล้วไม่ผ่านตัวตรวจ ไม่ต้องลองซ้ำ
+    if (!this.sql.exec<{ name: string }>("PRAGMA table_info(translations)").toArray().some((c) => c.name === "model")) this.sql.exec("ALTER TABLE translations ADD COLUMN model TEXT");
     // ข้อความเสียง (#esport-voice-msg): ความยาว + คลื่นเสียง + ผลถอดความ (cache ต่อคลิป ลบพร้อมคลิป)
     const fcols = this.sql.exec<{ name: string }>("PRAGMA table_info(files)").toArray().map((c) => c.name);
     if (!fcols.includes("dur")) this.sql.exec("ALTER TABLE files ADD COLUMN dur INTEGER");
@@ -1322,7 +1324,7 @@ export class ChatRoom extends DurableObject<Env> {
    * แปลข้อความเป็นภาษา UI ของผู้อ่าน — ตรวจสิทธิ์อ่านห้องกับ D1 ทุกครั้ง · cache ต่อ (ข้อความ, ภาษา) ในห้องนี้ (คนอ่านหลายคน = แปลครั้งเดียว)
    * auto = แปลอัตโนมัติ (หยุดเมื่อโควตาวันนี้ ≥ 80%) · กดแปลเองได้จนโควตาหมด
    */
-  async translateMessage(room: string, userId: string, messageId: string, uiLocale: string, auto: boolean): Promise<{ text: string; source: string; cached: boolean }> {
+  async translateMessage(room: string, userId: string, messageId: string, uiLocale: string, auto: boolean): Promise<{ text: string; source: string; cached: boolean; fast?: boolean }> {
     this.ensureRoom(room);
     await this.authorize(userId);
     const r = this.row(messageId);
@@ -1330,27 +1332,51 @@ export class ChatRoom extends DurableObject<Env> {
     const target = UI_TO_LANG[uiLocale] ?? "en";
     const source = detectLang(r.content);
     if (source === target || source === "unknown") return { text: r.content, source, cached: true };
-    const hit = this.sql.exec<{ text: string; source: string }>("SELECT text, source FROM translations WHERE message_id = ? AND lang = ?", messageId, target).toArray()[0];
-    if (hit) return { ...hit, cached: true };
+    // คำแปลจากโมเดลรุ่นเก่า = แปลใหม่เมื่อมีคนกด/เห็น (ไม่ไล่แปลย้อนหลัง) · แปลใหม่ไม่ได้ตอนนี้ = ใช้ของเดิมไปก่อน
+    const main = engineOf(this.env);
+    const old = this.sql.exec<{ text: string; source: string; model: string | null }>("SELECT text, source, model FROM translations WHERE message_id = ? AND lang = ?", messageId, target).toArray()[0];
+    const model = old?.model ?? "m2m100";
+    if (old && !old.text && model === `${main}x`) throw new Error("translate_unsure"); // ตัวแปลรุ่นนี้ลองแล้วไม่ผ่านตัวตรวจ ไม่เปลืองโควตาซ้ำ
+    const keep = old?.text && { text: old.text, source: old.source, cached: true, fast: main !== "m2m100" && model !== main };
+    if (keep && (model === main || model === `m2m100:${main}!`)) return keep;
     if (r.content.length > MAX_CHARS) throw new Error("too_long_to_translate");
     const db = this.env.DB;
     const usage = await aiUsageToday(db);
+    if (keep && usage.neurons >= usage.limit * LLM_STOP_RATIO) return keep;
     if (usage.neurons >= usage.limit) throw new Error("translate_quota");
     if (auto && usage.neurons >= usage.limit * AUTO_STOP_RATIO) throw new Error("auto_paused");
     const day = usage.day;
     const mine = await db.prepare("SELECT n FROM translate_user_daily WHERE day = ? AND user_id = ?").bind(day, userId).first<{ n: number }>();
+    if (keep && (mine?.n ?? 0) >= USER_DAILY_LIMIT) return keep;
     if ((mine?.n ?? 0) >= USER_DAILY_LIMIT) throw new Error("translate_user_limit");
     if (!this.gameNames) this.gameNames = (await db.prepare("SELECT name FROM games WHERE id LIKE 'g-%'").all<{ name: string }>()).results.map((g) => g.name.replace(/\s*\(.*\)$/, ""));
     const p = protect(r.content, this.gameNames);
-    const raw = await runModel(this.env, p.text, source, target);
+    const count = (neurons: number) =>
+      db.batch([
+        db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests) VALUES (?, ?, 1) ON CONFLICT (day) DO UPDATE SET neurons = neurons + excluded.neurons, requests = requests + 1").bind(day, neurons),
+        db.prepare("INSERT INTO translate_user_daily (day, user_id, n) VALUES (?, ?, 1) ON CONFLICT (day, user_id) DO UPDATE SET n = n + 1").bind(day, userId),
+      ]);
+    /** ระหว่างรอโมเดล ข้อความถูกแก้/ลบ = ไม่เก็บคำแปลของข้อความเก่า */
+    const save = (out: string, by: string) => {
+      const cur = this.row(messageId);
+      if (!cur || cur.deleted_at !== null) throw new Error("message_unavailable");
+      if (cur.content === r.content)
+        this.sql.exec("INSERT OR REPLACE INTO translations (message_id, lang, text, source, created_at, model) VALUES (?, ?, ?, ?, ?, ?)", messageId, target, out, source, Date.now(), by);
+    };
+    const t = await translateText(this.env, p.text, source, target, usage.neurons / usage.limit).catch(async (e: unknown) => {
+      if (e instanceof TranslateRejected) {
+        await count(e.neurons); // ไม่แสดง แต่โควตาใช้ไปแล้ว
+        if (!keep) save("", `${main}x`);
+      }
+      if (keep) return null;
+      throw e;
+    });
+    if (!t) return keep as Exclude<typeof keep, "" | undefined>;
     // ตัวกรองคำหยาบ/ลิงก์ดำ ใช้กับคำแปลด้วย
-    const text = await this.screen(restore(raw, p.slots), true).catch(() => restore(raw, p.slots).replace(/https?:\/\/\S+/g, "***"));
-    this.sql.exec("INSERT OR REPLACE INTO translations (message_id, lang, text, source, created_at) VALUES (?, ?, ?, ?, ?)", messageId, target, text, source, Date.now());
-    await db.batch([
-      db.prepare("INSERT INTO ai_usage_daily (day, neurons, requests) VALUES (?, ?, 1) ON CONFLICT (day) DO UPDATE SET neurons = neurons + excluded.neurons, requests = requests + 1").bind(day, estimateNeurons(p.text, raw)),
-      db.prepare("INSERT INTO translate_user_daily (day, user_id, n) VALUES (?, ?, 1) ON CONFLICT (day, user_id) DO UPDATE SET n = n + 1").bind(day, userId),
-    ]);
-    return { text, source, cached: false };
+    const text = await this.screen(restore(t.text, p.slots), true).catch(() => restore(t.text, p.slots).replace(/https?:\/\/\S+/g, "***"));
+    await count(t.neurons);
+    save(text, t.rejected ? `m2m100:${main}!` : t.engine);
+    return { text, source, cached: false, fast: t.fast };
   }
 
   /**

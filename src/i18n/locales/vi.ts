@@ -1107,6 +1107,8 @@ export const u: UI = {
   autoPaused: "Tạm dừng tự động dịch (sắp hết hạn mức) — bạn vẫn có thể chạm Dịch",
   translateUserLimit: "Bạn đã chạm giới hạn dịch hôm nay — hãy thử lại vào ngày mai",
   translateTooLong: "Tin nhắn này quá dài để dịch",
+  translateFast: "Dịch nhanh, có thể chưa đúng",
+  translateUnsure: "Chưa dịch được chắc chắn, bạn xem bản gốc nhé",
   langNames: { th: "Tiếng Thái", lo: "Tiếng Lào", ko: "Tiếng Hàn", zh: "Tiếng Trung", ja: "Tiếng Nhật", en: "Tiếng Anh", ru: "Tiếng Nga", ar: "Tiếng Ả Rập", vi: "Tiếng Việt" },
   iosSound: { keepOpen: "Trên iPhone, hãy giữ trang này mở khi đang gọi. Nếu tắt màn hình hoặc chuyển ứng dụng, người kia sẽ không nghe thấy bạn.", peerBg: "{name} đang ở ứng dụng khác, có thể tạm thời không nghe thấy", resume: "Chạm để bật lại âm thanh", title: "iPhone chỉ rung, không có tiếng? Kiểm tra 2 điều", silent: "Tắt chế độ im lặng (công tắc hoặc nút bên cạnh máy, hoặc Trung tâm điều khiển)", sounds: "Cài đặt › Thông báo › AaiixZ › bật Âm thanh", test: "Gửi thông báo thử", testSent: "Đã gửi. Nếu chỉ rung, hãy kiểm tra hai điều ở trên.", testFail: "Không gửi được. Hãy tắt rồi bật lại thông báo.", testWait: "Bạn vừa thử xong. Đợi một chút rồi thử lại." },
   pushTitle: "Thông báo trên thiết bị này",
