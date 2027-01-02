@@ -1,11 +1,12 @@
 /**
  * Security headers + CORS (#esport-name)
- * - origin ที่อนุญาต = SITE_URL (production: https://arena.aaiixz.com) เท่านั้น · ไม่ตั้ง SITE_URL (preview/local) = origin ของคำขอเอง
+ * - origin ที่อนุญาต = ของโดเมนที่คำขอเข้ามาเท่านั้น และต้องอยู่ในรายการคงที่ SITE_URL + WEB_ORIGINS (production: arena + chat.aaiixz.com · #chat-domain) · ไม่ตั้ง SITE_URL (preview/local) = origin ของคำขอเอง
  * - cookie session เป็น __Host- (host-only: ไม่มี Domain=) จึงไม่ชนกับเกม AaiixZ บน aaiixz.com
  */
 import { shellOrigins } from "./auth/sso";
 import type { Env } from "./env";
 import { navConfig, navScriptOrigin } from "@/lib/shell-nav";
+import { webOrigins } from "@/lib/web-origins";
 
 /**
  * #arena-phase4-chat (arena-superapp docs/notify-contract.md §1): endpoint ที่ shell (SHELL_ORIGINS · ค่าเริ่ม https://app.aaiixz.com)
@@ -43,12 +44,18 @@ export function shellWriteOk(env: Env, req: Request): boolean {
   return sfs === null || sfs === "same-site";
 }
 
+/**
+ * origin เดียวที่คำขอนี้ใช้ได้ (CSRF · CORS · CSP · WebSocket · ลิงก์ในอีเมล · redirect_uri ของ Google)
+ * #chat-domain: เข้าทางโดเมนไหนในรายการ = ใช้ของโดเมนนั้นเท่านั้น → หน้าใน arena เขียนผ่าน chat ไม่ได้ และกลับกัน
+ * ค่าที่คืนมาจากรายการคงที่เสมอ · โฮสต์นอกรายการ = SITE_URL (ไม่ใช้ค่า Host ที่ส่งมา)
+ */
 export function allowedOrigin(env: Env, req: Request): string {
   const own = new URL(req.url).origin;
   if (!env.SITE_URL) return own;
   // #arena-chat-same-origin: app.aaiixz.com/chat/* ถูกส่งมาที่ Worker นี้ด้วย Worker route (เฉพาะ /chat*) = เว็บเราเองบน origin ของ shell
   if (own === navConfig(env).shell) return own;
-  return new URL(env.SITE_URL).origin;
+  const list = webOrigins(env);
+  return list.find((o) => o === own) ?? list[0];
 }
 
 /** CSP ของหน้าเว็บ (Next.js ยังต้องใช้ inline script/style สำหรับ hydration) */

@@ -48,7 +48,7 @@ export function siteOrigin(env: Env, req: Request): string {
   return allowedOrigin(env, req);
 }
 
-/** Origin ต้องตรงกับเว็บเราเอง (กัน CSRF / Cross-Site WebSocket Hijacking) · production = arena.aaiixz.com เท่านั้น */
+/** Origin ต้องตรงกับเว็บเราเอง (กัน CSRF / Cross-Site WebSocket Hijacking) · production = arena หรือ chat.aaiixz.com ตามโดเมนที่คำขอเข้ามา (ข้ามกันไม่ได้ · #chat-domain) */
 export function sameOrigin(env: Env, req: Request): boolean {
   const origin = req.headers.get("Origin");
   if (!origin) return req.headers.get("Sec-Fetch-Site") === "same-origin";

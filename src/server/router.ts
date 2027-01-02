@@ -59,6 +59,7 @@ import { serverToGroup } from "./services/server-to-group";
 import { isPublicStickerKey, listStickerPacks } from "./services/stickers";
 import { ATTACHMENT_MIME, MAX_FALLBACK_BYTES, MAX_UPLOAD_BYTES } from "@/realtime/protocol";
 import { allowedOrigin, preflight, withSecurity } from "./security";
+import { isExtraWebOrigin } from "@/lib/web-origins";
 import * as PS from "./services/profile-settings";
 import * as Push from "./services/push";
 import * as TestCall from "./services/test-call";
@@ -167,7 +168,8 @@ on("GET", "/api/auth/sso/start", async (st, req, _p, env) => {
   if (!ssoEnabled(env)) throw notFound();
   // #arena-chat-same-origin: เปิดจาก app.aaiixz.com/chat → cookie state อยู่ที่ app.aaiixz.com → ขอ shell ส่งกลับมาที่ /chat ของ origin เดียวกัน
   const own = new URL(req.url).origin;
-  const cb = own === shellOrigin(env) ? `${own}${BASE_PATH}/api/auth/sso/callback` : null;
+  // #chat-domain: เริ่มที่ chat.aaiixz.com → cookie state อยู่ที่นั่น → ขอกลับมา callback ของ chat (shell มีรายการคงที่) · arena = ไม่ส่ง return_to เหมือนเดิม
+  const cb = own === shellOrigin(env) ? `${own}${BASE_PATH}/api/auth/sso/callback` : isExtraWebOrigin(env, own) ? `${own}/api/auth/sso/callback` : null;
   const r = await startSso(st.ctx, new URL(req.url).searchParams.get("next"), cb);
   return redirect(r.url, [ssoStateCookie(r.state)]);
 });
@@ -177,6 +179,8 @@ on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
   // ลำดับตามสัญญา shell: ① state (ลบแถว + ล้าง cookie ทุกกรณี) ② error=unavailable ③–⑦ code → ล็อกอิน
   try {
     const next = await consumeSsoState(st.ctx, q.get("state"), cookieValue(req, SSO_COOKIE));
+    // #chat-domain: shell ปิด SSO อยู่ → ปุ่ม Google ที่ chat ไปหา Google ตรง ๆ แทน (ไม่วนกลับมา SSO)
+    if (q.get("error") === "unavailable" && isExtraWebOrigin(env, new URL(req.url).origin)) return redirect(`/api/auth/google/start?direct=1&next=${encodeURIComponent(next)}`, [clearSsoCookie()]);
     if (q.get("error")) return redirect("/login", [clearSsoCookie()]);
     if (!q.get("code")) throw invalid("sso_invalid");
     const userId = await finishSso(st.ctx, q.get("code")!, q.get("state")!, next);
@@ -192,8 +196,10 @@ on("GET", "/api/auth/sso/callback", async (st, req, _p, env) => {
 on("GET", "/api/auth/:provider/start", async (st, req, p, env) => {
   if (!PROVIDERS.has(p.provider)) throw notFound();
   // app.aaiixz.com/chat: redirect_uri ของ Google ลงทะเบียนไว้ที่ arena.aaiixz.com เท่านั้น → origin ของ shell ล็อกอินผ่าน SSO ของ shell
-  if (new URL(req.url).origin === shellOrigin(env) && ssoEnabled(env)) {
-    const next = new URL(req.url).searchParams.get("next");
+  // #chat-domain (Kelvin เลือก ก): chat.aaiixz.com ใช้ SSO ของ shell เช่นกัน → ล็อกอินในแอปอยู่แล้ว = กดครั้งเดียวไม่ต้องเลือกบัญชี · ?direct=1 = ไป Google ตรง
+  const at = new URL(req.url);
+  if ((at.origin === shellOrigin(env) || (isExtraWebOrigin(env, at.origin) && at.searchParams.get("direct") !== "1")) && ssoEnabled(env)) {
+    const next = at.searchParams.get("next");
     return redirect(`/api/auth/sso/start${next ? `?next=${encodeURIComponent(next)}` : ""}`);
   }
   const url = await startOAuth(st.ctx, p.provider as Provider, siteOrigin(env, req), new URL(req.url).searchParams.get("next"));
