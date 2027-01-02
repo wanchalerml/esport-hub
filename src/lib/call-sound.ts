@@ -7,7 +7,7 @@
  * - info:peer_quiet:<out>   เล่นปกติแต่เสียงที่มาถึงเงียบ (ไมค์อีกฝั่ง หรือไม่มีใครพูด)
  * - info:sound_ok:<out>     มีเสียงเข้าและถูกเล่น → ไม่ได้ยิน = ดูทางออก/ระดับเสียงเครื่อง
  * - mic_ended · mic_muted · info:mic_zero   ไมค์ของเครื่องนี้เอง
- * ขึ้นต้น info: = บันทึกอย่างเดียว ไม่เข้าตัวเตือน (client-errors.ts)
+ * ขึ้นต้น info: = ยอดรวมต่อวันเท่านั้น ไม่มีตัวผู้ใช้/เวลา ไม่เข้าตัวเตือน (recordInfo ใน client-errors.ts)
  */
 import type { OutKind } from "./audio-choice";
 

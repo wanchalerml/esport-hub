@@ -155,7 +155,7 @@ export function deviceGroup(ua: string | null): "android" | "ios" | "desktop" | 
 }
 export async function errorSummary(ctx: Ctx) {
   await requireAppAdmin(ctx);
-  return all(ctx.db, "SELECT day, key, count, last_message, last_at FROM error_daily WHERE day >= ? ORDER BY day DESC, count DESC LIMIT 100", utcDay(ctx.now() - 13 * 24 * 3600_000));
+  return all(ctx.db, "SELECT day, key, count, last_message, last_at FROM error_daily WHERE day >= ? ORDER BY day DESC, key LIKE 'client:call:info:%', count DESC LIMIT 100", utcDay(ctx.now() - 13 * 24 * 3600_000));
 }
 
 export const isBeta = (env: Pick<Env, "BETA_MODE">) => env.BETA_MODE === "1";
