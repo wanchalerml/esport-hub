@@ -174,12 +174,21 @@ function loadPref(video: boolean): OutKind | null {
 }
 
 async function swapMic(inputId: string) {
-  if (!mic) throw new Error("no_mic");
-  const old = mic.track();
+  const m = mic;
+  if (!m) throw new Error("no_mic");
+  const old = m.track();
   const t = (await navigator.mediaDevices.getUserMedia({ audio: { ...audioConstraints(), deviceId: { exact: inputId } } })).getAudioTracks()[0];
   if (!t) throw new Error("no_track");
-  t.enabled = old?.enabled ?? true;
-  await mic.swap(t);
+  // เครื่องเปิดไมค์ใหม่ช้า: ระหว่างรอสายจบ/เปลี่ยนสายไปแล้ว = ปิดไมค์ใหม่ทิ้ง (เดิมค้างเปิด หรือหลุดเข้าสายถัดไป)
+  try {
+    if (mic !== m) throw new Error("stale");
+    t.enabled = m.track()?.enabled ?? true; // ผู้ใช้อาจกดปิดไมค์ระหว่างรอ
+    await m.swap(t);
+    if (mic !== m) throw new Error("stale");
+  } catch (e) {
+    t.stop();
+    throw e;
+  }
   if (old && old !== t) old.stop();
 }
 

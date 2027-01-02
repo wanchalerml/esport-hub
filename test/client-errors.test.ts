@@ -3,6 +3,7 @@ import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { createSession } from "../src/server/auth/session";
 import { makeCtx } from "../src/server/ctx";
+import { errorSummary } from "../src/server/services/safety-admin";
 import { browserOf, cleanupClientErrors, clientErrorDaily, CLIENT_ERROR_PER_HOUR, osOf, sanitizePage, userHash } from "../src/server/services/client-errors";
 import { ctxOf, mkUser } from "./helpers";
 
@@ -124,5 +125,35 @@ describe("ลบ 30 วัน + หน้าแอดมิน", () => {
     const ah = await headers(admin);
     expect((await SELF.fetch(`${ORIGIN}/api/admin/client-errors`, { headers: ah })).status).toBe(200);
     expect((await SELF.fetch(`${ORIGIN}/api/admin/client-errors`, { headers: await headers(uid) })).status).toBe(403);
+  });
+});
+
+describe("#call-no-sound: รหัส info: = ยอดรวมต่อวัน ไม่บอกว่าใครโทรเมื่อไหร่", () => {
+  const code = "info:sound_ok:ear";
+  const key = `client:call:${code}:android`;
+  const daily = () => env.DB.prepare("SELECT * FROM error_daily WHERE key = ?").bind(key).all<Row>();
+  it("ไม่มีแถวใน client_errors · นับรวมข้ามคน · เวลา = ต้นวัน · ไม่มีรหัสผู้ใช้ · แอดมินเห็นยอด · ไม่เข้าตัวเตือน", async () => {
+    const [a, b] = [await mkUser(), await mkUser()];
+    for (const uid of [a, b]) {
+      const h = await headers(uid);
+      for (let i = 0; i < 4; i++) expect(await (await post(h, { area: "call", code, page: "/chat/c/dm%3Ax" })).json()).toMatchObject({ kept: true });
+      expect(await rowsOf(uid)).toHaveLength(0);
+    }
+    const rows = (await daily()).results;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ count: 8, last_message: "" });
+    expect(Number(rows[0].last_at) % 86_400_000).toBe(0);
+    for (const uid of [a, b]) for (const id of [uid, await userHash(uid)]) expect(JSON.stringify(rows)).not.toContain(id);
+    const admin = await mkUser();
+    await env.DB.prepare("INSERT INTO app_admins (user_id, created_at) VALUES (?, 1)").bind(admin).run();
+    expect(((await errorSummary(ctxOf(admin))) as Row[]).find((r) => r.key === key)).toMatchObject({ count: 8 });
+    expect((await env.DB.prepare("SELECT 1 FROM client_error_alerts WHERE code LIKE 'info:%'").all()).results).toHaveLength(0);
+  });
+  it("ยิงรัวเกินเพดานต่อคน = ทิ้ง · รหัสนอกชุด/กลุ่มอื่น = 422", async () => {
+    const h = await headers(await mkUser());
+    const kept: boolean[] = [];
+    for (let i = 0; i < CLIENT_ERROR_PER_HOUR + 3; i++) kept.push(((await (await post(h, { area: "call", code: "info:mic_zero" })).json()) as { kept: boolean }).kept);
+    expect(kept.filter(Boolean)).toHaveLength(CLIENT_ERROR_PER_HOUR);
+    for (const bad of [{ area: "call", code: "info:anything" }, { area: "call", code: "info:sound_ok:me" }, { area: "js", code }]) expect((await post(h, bad)).status).toBe(422);
   });
 });

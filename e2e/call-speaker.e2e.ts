@@ -624,3 +624,128 @@ test("#screen-share-desktop-only: Android (มี API แต่ปฏิเส�
   await phone.ctx.close();
 });
 
+
+// ── #call-no-sound (issue #290): ต่อติดแล้วต้องได้ยิน · ไม่ได้ยิน = รู้สาเหตุ ──
+type Snd = { __tracks: MediaStreamTrack[]; __slow: number; __noPlay: boolean };
+/** play = ระบบไม่ยอมให้เล่นเอง (ต้องแตะก่อน) · silent = ไมค์ส่งแต่ความเงียบ · slow = สลับไมค์ใช้เวลากี่ ms */
+function rig(o: { play?: boolean; silent?: boolean; slow?: number }) {
+  const w = window as unknown as Snd;
+  w.__tracks = [];
+  w.__slow = o.slow ?? 0;
+  w.__noPlay = !!o.play;
+  const md = navigator.mediaDevices;
+  const gum = md.getUserMedia.bind(md);
+  md.getUserMedia = async (c) => {
+    if (c && typeof c.audio === "object" && c.audio.deviceId && w.__slow) await new Promise((r) => setTimeout(r, w.__slow));
+    let s = await gum(c);
+    if (o.silent) {
+      const ac = new AudioContext();
+      const [src, mute, out] = [ac.createOscillator(), ac.createGain(), ac.createMediaStreamDestination()];
+      mute.gain.value = 0;
+      src.connect(mute).connect(out);
+      src.start();
+      await ac.resume();
+      s = out.stream;
+    }
+    w.__tracks.push(...s.getAudioTracks());
+    return s;
+  };
+  if (!o.play) return;
+  const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "srcObject")!;
+  Object.defineProperty(HTMLMediaElement.prototype, "srcObject", {
+    ...d,
+    set(this: HTMLMediaElement, v) {
+      if (w.__noPlay) this.autoplay = false;
+      d.set!.call(this, v);
+    },
+  });
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    return w.__noPlay ? Promise.reject(new DOMException("no gesture", "NotAllowedError")) : play.call(this);
+  };
+}
+async function connect(a: Parameters<typeof rig>[0], b: Parameters<typeof rig>[0], wait = true) {
+  const codes: Record<"a" | "b", string[]> = { a: [], b: [] };
+  const mk = async (who: "sa" | "sb", o: Parameters<typeof rig>[0], list: string[]) => {
+    const x = await open(who, "/home", "android");
+    x.page.on("request", (r) => r.url().endsWith("/api/client-errors") && list.push((r.postDataJSON() as { code: string }).code));
+    await x.ctx.addInitScript(rig, o);
+    await x.page.goto(`${BASE}${roomPath(data().speakerDm)}`);
+    await inRoom(x.page);
+    return x;
+  };
+  const callee = await mk("sb", b, codes.b);
+  const caller = await mk("sa", a, codes.a);
+  await caller.page.locator(".app-top button.ibtn-accent").first().click();
+  await callee.page.locator(".call-overlay .call-btn.ok").click({ timeout: 15_000 });
+  if (wait) for (const x of [caller, callee]) await expect(x.page.locator(".call-overlay")).toHaveAttribute("data-phase", "active", { timeout: 20_000 });
+  const close = async () => {
+    await caller.page.locator(".call-btn.end").click({ timeout: 2000 }).catch(() => {});
+    await caller.ctx.close();
+    await callee.ctx.close();
+  };
+  return { caller: caller.page, callee: callee.page, codes, close };
+}
+const paused = (p: Page) => p.getByTestId("call-remote").evaluate((v: HTMLVideoElement) => v.paused);
+const liveMics = (p: Page) => p.evaluate(() => (window as unknown as Snd).__tracks.filter((t) => t.readyState === "live").length);
+
+test("#call-no-sound: เครื่องไม่ยอมเล่นเสียงตอนต่อติด = ปุ่มเปิดเสียงขึ้นทันที → แตะแล้วดัง · ระบบหยุดเสียงกลางสาย = เล่นต่อเอง", async () => {
+  const c = await connect({}, { play: true });
+  const btn = c.callee.getByTestId("call-resume");
+  await expect(btn).toBeVisible({ timeout: 4000 });
+  await expect(c.caller.getByTestId("call-resume")).toHaveCount(0);
+  await expect.poll(() => c.codes.b.some((x) => x.startsWith("player_stopped:"))).toBe(true);
+  await c.callee.screenshot({ path: `${SHOTS}/no-sound-resume-384.png` });
+  await c.callee.evaluate(() => ((window as unknown as Snd).__noPlay = false));
+  await btn.click();
+  await expect(btn).toHaveCount(0);
+  expect(await paused(c.callee)).toBe(false);
+  await c.caller.getByTestId("call-remote").evaluate((v: HTMLVideoElement) => v.pause());
+  await expect.poll(() => paused(c.caller)).toBe(false);
+  await c.close();
+});
+
+test("#call-no-sound: ไมค์อีกฝั่งเงียบ = รหัสแยกจากเสียงปกติ · บอกทางเสียงออกบนจอ", async () => {
+  const c = await connect({}, { silent: true });
+  await expect(c.caller.getByTestId("call-out")).toHaveAttribute("data-kind", "earpiece");
+  await c.caller.screenshot({ path: `${SHOTS}/no-sound-ear-384.png` });
+  await expect.poll(() => c.codes.a, { timeout: 15_000 }).toContain("info:peer_quiet:ear");
+  await expect.poll(() => c.codes.b, { timeout: 5000 }).toContain("info:sound_ok:ear");
+  await expect.poll(() => c.codes.b).toContain("info:mic_zero");
+  await c.caller.locator(".call-overlay [data-testid=call-speaker]").click();
+  await expect(c.caller.getByTestId("call-out")).toHaveAttribute("data-kind", "speaker");
+  await c.close();
+});
+
+test("#call-no-sound: สลับไมค์ช้ากว่า 2 วิระหว่างต่อ = เสียงยังไปถึง · ไมค์เดียว · วางก่อนสลับเสร็จ = ไม่มีไมค์ค้าง", async () => {
+  const c = await connect({}, { slow: 5000 });
+  await expect(c.callee.getByTestId("call-out")).toHaveAttribute("data-kind", "earpiece", { timeout: 10_000 });
+  expect(await liveMics(c.callee)).toBe(1);
+  await expect.poll(() => c.codes.a, { timeout: 15_000 }).toContain("info:sound_ok:ear");
+  // สลับอีกครั้งแล้วอีกฝั่งวางก่อนเสร็จ
+  await c.callee.evaluate(() => ((window as unknown as Snd).__slow = 2500));
+  await c.callee.locator(".call-overlay [data-testid=call-speaker]").click();
+  await c.caller.locator(".call-btn.end").click();
+  await expect(c.callee.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
+  await c.callee.waitForTimeout(3000);
+  expect(await liveMics(c.callee)).toBe(0);
+  await c.close();
+});
+
+for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
+  test(`#call-no-sound: บรรทัดทางเสียงออก 320/360 ไม่ล้น ${locale}`, async () => {
+    const x = await open("sa", roomPath(data().speakerDm), "android", locale, 360);
+    await inRoom(x.page);
+    await x.page.locator(".app-top button.ibtn-accent").first().click();
+    const line = x.page.getByTestId("call-out");
+    await expect(line).toHaveAttribute("data-kind", "earpiece");
+    await x.page.screenshot({ path: `${SHOTS}/out-${locale}-360.png` });
+    for (const width of [320, 360]) {
+      await x.page.setViewportSize({ width, height: 640 });
+      const r = (await line.boundingBox())!;
+      expect(r.x >= 0 && r.x + r.width <= width).toBe(true);
+      await barFits(x.page);
+    }
+    await x.page.locator(".call-btn.end").click();
+    await x.ctx.close();
+  });

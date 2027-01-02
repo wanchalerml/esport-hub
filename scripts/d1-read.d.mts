@@ -7,3 +7,4 @@ export function checkSql(input: unknown): { ok: true; sql: string; meta: boolean
 export function isMeta(sql: string): boolean;
 export function isAggColumn(name: string): boolean;
 export function formatRows(rows: Record<string, unknown>[] | undefined, meta: boolean): string[];
+export function pickDb<T extends { name: string }>(list: T[], name: string, state: (db: T) => Promise<unknown>): Promise<T | undefined>;

@@ -19,6 +19,14 @@
 - แอป Android บันทึกไฟล์จากหน้าเว็บไม่ได้ = ดูได้อย่างเดียว รอสะพานบันทึกไฟล์ (ใบเดียวกับ #call-record)
 - ก่อนเปิดจริง: ประโยคนโยบายผ่าน Kelvin และทนาย + ลองมือถือจริง 2 เครื่อง (Wi-Fi กับ 4G/5G)
 
+## #call-no-sound ต่อติดแต่ไม่ได้ยินเสียง (issue #290 · 2 ม.ค. 2570)
+- ต่อติด → `fixSound()` ทันที: ตัวเล่นหยุด = สั่งเล่นซ้ำ · ไม่ได้ = ปุ่ม `call-resume` ทุกเครื่อง · ระบบหยุดเสียงกลางสาย = เล่นต่อเอง (≤ 5 ครั้ง/สาย)
+- รหัส (area call · นิยามใน `src/lib/call-sound.ts`) ท้ายรหัส = ทางเสียงออก `ear|spk|bt|wire|auto`: `no_audio_5s:` ไม่มีแพ็กเก็ต · `player_stopped:` · `no_playout:` เครื่องไม่ดึงเสียงไปเล่น · `info:peer_quiet:` เสียงที่มาถึงเงียบ · `info:sound_ok:` ปกติ · ไมค์ตัวเอง `mic_ended` `mic_muted` `info:mic_zero`
+- ขึ้นต้น `info:` = ยอดรวมต่อวันใน `error_daily` (key `client:call:info:…:<android|ios|desktop>`) ไม่มี user_hash/เวลาในวัน ไม่เข้าตัวเตือน · เพิ่มรหัสใหม่ = แก้ `INFO_RE` ใน `client-errors.ts` · `info:sound_ok:ear` + ผู้ใช้บอกว่าไม่ได้ยิน = เสียงออกลำโพงแนบหู หรือระดับเสียงสายของเครื่องต่ำ
+- แก้ไมค์ค้าง: สลับไมค์ช้าแล้ววางสายก่อนเสร็จ ไมค์ใหม่เคยเปิดค้าง/หลุดเข้าสายถัดไป (`swapMic` ใน `audio-output.ts`)
+- จอสายเสียงมีบรรทัด `OutputLine` บอกทางเสียงออก · ค่าเริ่มยังเป็นลำโพงแนบหู (เปลี่ยน = รอ Kelvin)
+- `D1 read` เลือกฐาน `-apac` เองตาม `_d1_cutover` (กติกาเดียวกับ `ci-wrangler-config.mjs`) · ล็อก deploy production ยืนยันว่าเว็บจริงใช้ `aaiixz-arena-apac`
+
 ## #notify-look แจ้งเตือนเป็นคำ + รูปคนส่ง (issue #281) · คู่กับ arena-superapp
 - คิว push เก็บรูปแบบเดียวกับรายการแชท (รวม U+2060 ของข้อความที่คนพิมพ์เอง) → `messagePush` ใน `push.ts` แปลงเป็นคำตอนส่งด้วย `parsePreview`/`pushLabel` · D1/ห้องไม่เปลี่ยน · คำอยู่ใน `u.pushN.p*` 6 ภาษา
 - FCM data เพิ่ม `sender` `room_name` `ptype` (`docs/fcm-contract.md`) · web push เพิ่ม `icon` · ซ่อนเนื้อหา = ไม่ส่งทั้งหมด

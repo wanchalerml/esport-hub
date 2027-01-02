@@ -119,6 +119,34 @@ export async function userHash(uid: string): Promise<string> {
   return (await sha256(`client-error:${uid}`)).slice(0, 32);
 }
 
+/**
+ * #call-no-sound: รหัส info: (สายปกติ/เงียบ) = ยอดรวมต่อวันใน error_daily เท่านั้น — ไม่มี user_hash · ไม่มีเวลาในวัน (last_at = ต้นวัน)
+ * ไม่งั้นจะกลายเป็นบันทึกว่าใครโทรเมื่อไหร่ · รับเฉพาะรหัสในชุด (กันสร้างแถวมั่ว) · เพดานต่อคนนับในหน่วยความจำ ไม่ลงฐาน + เพดานรวมต่อรหัสต่อวัน
+ */
+const INFO_RE = /^info:(?:(?:sound_ok|peer_quiet):(?:ear|spk|bt|wire|auto)|mic_zero)$/;
+export const INFO_PER_DAY = 5000;
+const infoHits = new Map<string, { at: number; n: number }>();
+function infoRateOk(uid: string, now: number): boolean {
+  if (infoHits.size > 2000) for (const [k, v] of infoHits) if (now - v.at > HOUR) infoHits.delete(k);
+  const h = infoHits.get(uid);
+  if (!h || now - h.at > HOUR) {
+    infoHits.set(uid, { at: now, n: 1 });
+    return true;
+  }
+  return ++h.n <= CLIENT_ERROR_PER_HOUR;
+}
+async function recordInfo(ctx: Ctx, uid: string, area: string, code: string, ua: string | null): Promise<boolean> {
+  if (area !== "call" || !INFO_RE.test(code)) throw invalid("invalid_input");
+  const now = ctx.now();
+  if (!infoRateOk(uid, now)) return false;
+  const day = utcDay(now);
+  const key = `client:${area}:${code}:${deviceGroup(ua)}`;
+  const c = await first<{ count: number }>(ctx.db, "SELECT count FROM error_daily WHERE day = ? AND key = ?", day, key);
+  if ((c?.count ?? 0) >= INFO_PER_DAY) return false;
+  await recordServerError(ctx.env, key, "", Date.parse(`${day}T00:00:00Z`));
+  return true;
+}
+
 /** บันทึก 1 เหตุการณ์ · คืน false = เกินเพดานต่อชั่วโมง (ทิ้ง) */
 export async function recordClientEvent(ctx: Ctx, input: ClientErrorInput, ua: string | null): Promise<boolean> {
   const uid = requireUser(ctx);
@@ -139,6 +167,7 @@ export async function recordClientEvent(ctx: Ctx, input: ClientErrorInput, ua: s
     area = input.area as ClientErrorArea;
     code = String(input.code ?? "").toLowerCase();
     if (!CODE_RE.test(code)) throw invalid("invalid_input");
+    if (code.startsWith("info:")) return recordInfo(ctx, uid, area, code, ua);
   }
   const hash = await userHash(uid);
   const now = ctx.now();
