@@ -3,6 +3,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import css from "../src/app/globals.css?raw";
 import { loadLocale } from "../src/i18n/load";
+import { messagePush } from "../src/server/services/push";
 import { missedFrom, parsePreview, previewLabel, typedPreview } from "../src/lib/chat-preview";
 import { listChats } from "../src/server/services/chats";
 import { startDm } from "../src/server/services/dm";
@@ -65,7 +66,7 @@ describe("#chat-list-icons", () => {
     expect(await last()).toBe("\u2060📞");
     await stub.sendMessage(room, a, { content: "🎤 0:05" });
     expect(await last()).toBe("\u2060🎤 0:05");
-    expect(await pushed()).toEqual(["📞", "🎤 0:05"]);
+    expect((await pushed()).map((s) => messagePush(s))).toMatchObject([{ ptype: "text", body: "📞" }, { ptype: "text", body: "🎤 0:05" }]); // #notify-look: แจ้งเตือนเห็นตามที่พิมพ์
     const n = await stub.sendMessage(room, a, { content: "สวัสดี" });
     await stub.editMessage(a, n.id, "📹");
     expect(await last()).toBe("\u2060📹");

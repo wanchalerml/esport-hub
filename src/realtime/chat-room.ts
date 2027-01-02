@@ -16,8 +16,8 @@ import { utcDay } from "@/server/usage";
 import { callKey, mbRow, parseMbReport, thaiDay, thaiMidnight } from "@/server/calls/mb-stats";
 import type { Env } from "@/server/env";
 import { isPublishedSticker } from "@/server/services/stickers";
-import { typedPreview } from "@/lib/chat-preview";
-import { deliver, fcmAccount, messageRecipients, reactionNotifiers, PUSH_BUDGET, pushKeys, pushOn, stickerPush, stickerPushText, type PushStats } from "@/server/services/push";
+import { parsePreview, pushLabel, typedPreview } from "@/lib/chat-preview";
+import { deliver, fcmAccount, messageRecipients, reactionNotifiers, PUSH_BUDGET, pushKeys, pushOn, stickerPush, messagePush, type PushStats, type PushText } from "@/server/services/push";
 import { recordCallPush, resultFromStats, settleCallPush } from "@/server/services/call-push-log";
 import { STT_REDO_MAX, STT_SHARE, STT_USER_SECONDS, runWhisper, sttTurboNeurons } from "@/server/translate/stt";
 import { vocabFor } from "@/server/services/stt-pairs";
@@ -635,12 +635,12 @@ export class ChatRoom extends DurableObject<Env> {
             : input.sticker_id
               ? "🙂"
               : "";
-    // #chat-list-icons: คนพิมพ์ 📞 เองต้องไม่ขึ้นเป็นสายที่ไม่ได้รับ · รายการแชทเท่านั้น push ใช้ preview เดิม
+    // #chat-list-icons: คนพิมพ์ 📞 เองต้องไม่ขึ้นเป็นสายที่ไม่ได้รับ · คิว push ใช้ค่าเดียวกัน (#notify-look แปลงเป็นคำตอนส่ง)
     const listPreview = safeContent && !opts.contact ? typedPreview(preview) : preview;
     this.setLastPreview({ id, author: userId, text: listPreview });
     // นับข้อความต่อเกม (#esport-p3): สะสมใน DO แล้วเขียน D1 ครั้งเดียวตอน alarm
     this.sql.exec("INSERT INTO meta (key, value) VALUES ('msg_count', '1') ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1");
-    await this.queuePush("msg", userId, id, preview === "🙂" && input.sticker_id ? stickerPush(input.sticker_id) : preview); // target = id ข้อความ (mid ใน payload · #icon-badge-count-chat)
+    await this.queuePush("msg", userId, id, preview === "🙂" && input.sticker_id ? stickerPush(input.sticker_id) : listPreview); // target = id ข้อความ (mid ใน payload · #icon-badge-count-chat)
     // รายการแชทของสมาชิกอัปเดตเองทันที (#esport-realtime) — ไม่รอ push/ไม่ต้องรีเฟรช
     this.ctx.waitUntil(this.notifyChat(userId, now, listPreview, safeContent).catch(() => {}));
     await this.scheduleFlush();
@@ -1024,6 +1024,9 @@ export class ChatRoom extends DurableObject<Env> {
         users: [owner],
         room,
         title: title ?? name,
+        from: { id: who[0].user_id, name, avatar: await this.pushAvatar(who[0].user_id) },
+        roomName: title,
+        ptype: "text",
         body: who[0].emoji,
         text: (L) => ({ body: who.length === 1 ? L.reacted.replace("{e}", who[0].emoji).replace("{name}", () => name) : L.reactedMany.replace("{n}", String(who.length - 1)).replace("{name}", () => name) }),
         url: `/c/${encodeURIComponent(room)}`,
@@ -2345,12 +2348,11 @@ export class ChatRoom extends DurableObject<Env> {
     const names = new Map<string, { name: string; avatar: string | null }>();
     const profileOf = async (uid: string) => {
       if (!names.has(uid)) {
-        const r = await this.env.DB.prepare("SELECT display_name, username, avatar_url FROM profiles WHERE id = ?").bind(uid).first<{ display_name: string | null; username: string | null; avatar_url: string | null }>();
+        const r = await this.env.DB.prepare(`SELECT p.display_name, p.username, ${avatarSql()} AS avatar_url FROM profiles p WHERE p.id = ?`).bind(uid).first<{ display_name: string | null; username: string | null; avatar_url: string | null }>();
         names.set(uid, { name: r?.display_name || (r?.username ? `@${r.username}` : "AaiixZ Chat"), avatar: r?.avatar_url ?? null });
       }
       return names.get(uid)!;
     };
-    const nameOf = async (uid: string) => (await profileOf(uid)).name;
     const roomTitle = await this.pushRoomTitle(room);
     const roomUrl = `/c/${encodeURIComponent(room)}`;
     for (const j of jobs) {
@@ -2360,13 +2362,17 @@ export class ChatRoom extends DurableObject<Env> {
       if (j.kind === "call_end") {
         // แทนที่แจ้งเตือนสายเข้า (tag call-<id> เดียวกัน) ด้วย "สายที่ไม่ได้รับ" / "รับสายแล้ว" — หยุดค้าง/สั่น
         const [status, id, reason, media] = (j.content ?? "").split("|");
-        const who = await nameOf(j.author);
+        const peer = await profileOf(j.author);
+        const who = peer.name;
+        const missedWord = (L: PushText) => pushLabel(parsePreview(media === "video" ? "📹" : "📞"), L);
         budget -= await deliver(this.env, {
           users: j.target ? [j.target] : [],
           room,
           title: who,
           body: status === "answered" ? "✅" : "📵",
-          text: (L) => (status === "answered" ? { title: L.answered, body: who } : { title: L.missedFrom.replace("{name}", who), body: "📵", callBack: L.callBack }),
+          text: (L) => (status === "answered" ? { title: L.answered, body: who } : { title: L.missedFrom.replace("{name}", who), body: missedWord(L), callBack: L.callBack }),
+          from: { id: j.author, name: who, avatar: peer.avatar },
+          ptype: "call",
           // พลาดสาย = ปุ่ม "โทรกลับ" เปิดห้องแล้วโทรทันที (#call-ring-max)
           callback: status === "missed" ? `${roomUrl}?callback=${media === "video" ? "video" : "voice"}` : undefined,
           url: roomUrl,
@@ -2436,16 +2442,18 @@ export class ChatRoom extends DurableObject<Env> {
         continue;
       }
       // #sticker-auto-lang: แจ้งเตือนบอกคำบนสติกเกอร์ตามภาษาผู้รับ (ตัวเดิมที่ไม่มีคำแปล = 🙂 เหมือนเดิม)
-      const text = stickerPushText(j.content);
-      if (text) j.content = "🙂";
-      const users = (await messageRecipients(this.env.DB, room, j.author, j.content)).filter((u) => !here.has(u) && !((hubSeen.get(u) ?? 0) > now));
-      const who = await nameOf(j.author);
+      // #notify-look: คำแทนอิโมจี + ชนิด + คนส่ง
+      const msg = messagePush(j.content);
+      const users = (await messageRecipients(this.env.DB, room, j.author, msg.body)).filter((u) => !here.has(u) && !((hubSeen.get(u) ?? 0) > now));
+      const sender = await profileOf(j.author);
+      const who = sender.name;
       budget -= await deliver(this.env, {
         users,
         room,
         title: roomTitle ? `${who} · ${roomTitle}` : who,
-        body: j.content ?? "",
-        text,
+        ...msg,
+        from: { id: j.author, name: who, avatar: sender.avatar },
+        roomName: roomTitle,
         url: roomUrl,
         urgent: true, // #notify-contract-v2 ข้อ 4: ข้อความ Urgency high TTL 86400
         ttl: 86400,
@@ -2456,6 +2464,11 @@ export class ChatRoom extends DurableObject<Env> {
       }, budget);
     }
     return budget;
+  }
+
+  /** รูปที่เจ้าตัวเลือกใช้ (ตัวอักษร = ไม่มี) */
+  private async pushAvatar(uid: string): Promise<string | null> {
+    return (await this.env.DB.prepare(`SELECT ${avatarSql()} AS a FROM profiles p WHERE p.id = ?`).bind(uid).first<{ a: string | null }>())?.a ?? null;
   }
 
   private async pushRoomTitle(room: string): Promise<string | null> {

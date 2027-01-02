@@ -27,7 +27,7 @@ export function parsePreview(s: string): ChatPreview {
   return { kind: "text", text: s.startsWith(TYPED) ? s.slice(TYPED.length) : s };
 }
 
-/** ข้อความที่คนพิมพ์ → ตัวอย่างสำหรับรายการแชท (พิมพ์ 📞 เองต้องไม่กลายเป็น "สายที่ไม่ได้รับ") · ห้ามใช้กับข้อความที่ส่งเข้า push */
+/** ข้อความที่คนพิมพ์ → ตัวอย่างสำหรับรายการแชท (พิมพ์ 📞 เองต้องไม่กลายเป็น "สายที่ไม่ได้รับ") · คิว push ใช้ตัวนี้ด้วย (#notify-look: ข้อความที่คนพิมพ์เองต้องไม่ถูกแปลงเป็นคำ) */
 export const typedPreview = (s: string): string => (parsePreview(s).kind === "text" ? s : TYPED + s);
 
 export type PreviewWords = Record<"missedCall" | "missedVideoCall" | "noAnswer", string> & { msgReply: Record<"voice" | "photo" | "location" | "contact" | "sticker", string> };
@@ -49,6 +49,36 @@ export function previewLabel(p: ChatPreview, u: PreviewWords, mine: boolean): st
       return p.detail ?? "";
     default:
       return u.msgReply[p.kind];
+  }
+}
+
+/** #notify-look (issue #281): ชนิดใน data ของแจ้งเตือน — ชื่อตรงกับฝั่งแอป · คอนแทคไม่มีชนิดของตัวเอง = text */
+export type PushType = "voice" | "photo" | "file" | "sticker" | "location" | "call" | "text";
+export type PushWords = Record<"pVoice" | "pPhoto" | "pPhotos" | "pFile" | "pSticker" | "pLocation" | "pContact" | "pCall" | "pVideo", string>;
+const PUSH_TYPE: Record<ChatPreview["kind"], PushType> = { text: "text", contact: "text", missed: "call", missedVideo: "call", voice: "voice", photo: "photo", file: "file", location: "location", sticker: "sticker" };
+export const pushType = (p: ChatPreview): PushType => PUSH_TYPE[p.kind];
+
+/** คำในแจ้งเตือนตามภาษาผู้รับ (แทนอิโมจีลอย ๆ) */
+export function pushLabel(p: ChatPreview, L: PushWords): string {
+  switch (p.kind) {
+    case "text":
+      return p.text;
+    case "voice":
+      return L.pVoice.replace("{t}", p.detail ?? "");
+    case "photo":
+      return p.detail ? L.pPhotos.replace("{n}", p.detail) : L.pPhoto;
+    case "file":
+      return L.pFile.replace("{name}", () => p.detail ?? "");
+    case "sticker":
+      return L.pSticker;
+    case "location":
+      return L.pLocation;
+    case "contact":
+      return L.pContact;
+    case "missed":
+      return L.pCall;
+    case "missedVideo":
+      return L.pVideo;
   }
 }
 

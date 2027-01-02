@@ -94,6 +94,8 @@ describe("service worker", () => {
     expect(sw).toContain('addEventListener("notificationclick"');
     expect(sw).toContain('d.url.startsWith("/")');
     expect(sw).not.toMatch(/image:\s/);
+    // #notify-look: รูปคนส่งเป็น icon ได้เฉพาะของเรา/รูป Google
+    expect(sw).toContain('d.icon.startsWith(B + "/") || d.icon.startsWith("https://lh3.googleusercontent.com/")');
   });
 });
 

@@ -176,13 +176,13 @@ describe("#notify-contract-v2", () => {
     }
     const bodies = async (content: string) => {
       const ps = pushService();
-      await Push.deliver(E, { users, room: "dm:x", title: "t", body: "🙂", text: Push.stickerPushText(content), url: "/c/x", urgent: true, ttl: 60 }, 40, ps.f);
+      await Push.deliver(E, { users, room: "dm:x", title: "t", ...Push.messagePush(content), url: "/c/x", urgent: true, ttl: 60 }, 40, ps.f);
       return Promise.all(devs.map(async (d) => (await d.decrypt(ps.sent.find((x) => x.url === d.endpoint)!.body)).body));
     };
-    expect((await bodies(Push.stickerPush("stk-3d-everyday-hello"))).slice(0, 2)).toEqual(["🙂 หวัดดี", "🙂 ສະບາຍດີ"]);
-    expect(await bodies(Push.stickerPush("stk-hype-gg"))).toEqual(["🙂", "🙂", "🙂"]);
-    expect(Push.stickerPushText("stk:stk-3d-everyday-hello")).toBeUndefined();
-    expect(Push.stickerPushText(null)).toBeUndefined();
+    expect((await bodies(Push.stickerPush("stk-3d-everyday-hello"))).slice(0, 2)).toEqual(["สติกเกอร์ · หวัดดี", "ສະຕິກເກີ · ສະບາຍດີ"]);
+    expect(await bodies(Push.stickerPush("stk-hype-gg"))).toEqual(["สติกเกอร์", "ສະຕິກເກີ", "สติกเกอร์"]);
+    expect(Push.messagePush("stk:stk-3d-everyday-hello")).toMatchObject({ ptype: "text", body: "stk:stk-3d-everyday-hello" });
+    expect(Push.messagePush(null)).toMatchObject({ ptype: "text", body: "" });
   });
 
   it("สาย: kind call ไม่มี badge", async () => {
