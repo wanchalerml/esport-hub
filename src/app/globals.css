@@ -1540,6 +1540,11 @@ button.quote { cursor: pointer; }
 .call-mini-sound { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 8px; }
 .call-mini-sound:not(:empty) { padding-bottom: 6px; }
 .call-resume { min-height: 48px; }
+.mic-tip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; width: 100%; max-width: 400px; padding: 4px 8px 8px 14px; border-radius: 16px; background: var(--paper); color: var(--ink); font-size: max(13px, .875em); font-weight: 500; }
+.mic-tip-tx { text-align: start; overflow-wrap: anywhere; }
+.mic-tip .btn { grid-column: 1 / -1; grid-row: 2; width: auto; min-height: 44px; margin-inline-start: -6px; }
+.mic-tip-x { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.call-mini-sound .mic-tip { max-width: none; flex: 1 1 100%; }
 .call-mini > .call-ring-note { max-width: none; margin: 4px 0; }
 
 /* จบสาย: การ์ดในห้อง (หมายเหตุ + สรุปข้อมูลที่ใช้) · ตามธีมสว่าง/มืดของห้อง */

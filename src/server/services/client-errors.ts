@@ -123,7 +123,7 @@ export async function userHash(uid: string): Promise<string> {
  * #call-no-sound: รหัส info: (สายปกติ/เงียบ) = ยอดรวมต่อวันใน error_daily เท่านั้น — ไม่มี user_hash · ไม่มีเวลาในวัน (last_at = ต้นวัน)
  * ไม่งั้นจะกลายเป็นบันทึกว่าใครโทรเมื่อไหร่ · รับเฉพาะรหัสในชุด (กันสร้างแถวมั่ว) · เพดานต่อคนนับในหน่วยความจำ ไม่ลงฐาน + เพดานรวมต่อรหัสต่อวัน
  */
-const INFO_RE = /^info:(?:(?:sound_ok|peer_quiet):(?:ear|spk|bt|wire|auto)|mic_zero)$/;
+const INFO_RE = /^info:(?:(?:sound_ok|peer_quiet):(?:ear|spk|bt|wire|auto)|mic_zero|mic_tip|mic_tip_ok)$/;
 export const INFO_PER_DAY = 5000;
 const infoHits = new Map<string, { at: number; n: number }>();
 function infoRateOk(uid: string, now: number): boolean {

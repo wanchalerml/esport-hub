@@ -76,11 +76,18 @@ async function open(who: "sa" | "sb", path: string, mode: Mode, locale = "th", w
       return [...all, { deviceId: "back", label: "Back camera", kind: "videoinput", groupId: "b", toJSON() { return this; } } as MediaDeviceInfo];
     };
     if (m === "ios" || m === "ios-session") {
-      md.enumerateDevices = cams;
+      const ww = w as unknown as { __ins: string[] };
+      ww.__ins = ["iPhone Microphone"];
+      md.enumerateDevices = async () => [
+        ...(await cams()).filter((d) => d.kind === "videoinput"),
+        ...ww.__ins.map((label) => ({ deviceId: label, label, kind: "audioinput", groupId: "g", toJSON() { return this; } }) as MediaDeviceInfo),
+      ];
       Reflect.deleteProperty(HTMLMediaElement.prototype, "setSinkId"); // "setSinkId" in prototype = false แบบ iPhone Safari
       if (m === "ios-session") {
-        const ses = { type: "auto" };
-        (w as unknown as { __session: typeof ses }).__session = ses;
+        // บันทึกทุกค่าที่ถูกตั้ง: ระหว่างสายห้ามเป็น "playback" (หมวดที่ไม่มีไมค์)
+        const set: string[] = [];
+        const ses = { get type() { return set.at(-1) ?? "auto"; }, set type(v: string) { set.push(v); } };
+        (w as unknown as { __session: string[] }).__session = set;
         Object.defineProperty(navigator, "audioSession", { configurable: true, get: () => ses });
       }
       return;
@@ -154,7 +161,7 @@ async function barFits(p: Page, sel = ".call-actions") {
 }
 const labels = (p: Page) => p.locator(".call-overlay .call-actions > button").evaluateAll((bs) => bs.map((b) => b.getAttribute("data-testid") ?? b.textContent?.trim()));
 
-test("โทรเสียง 1:1 (มือถือที่สลับได้): โทรออก/รับสาย/ระหว่างคุย มีลำโพง · เริ่มที่หูฟังโทรศัพท์ · แตะ = ลำโพง", async () => {
+test("โทรเสียง 1:1 (มือถือที่สลับได้): โทรออก/รับสาย/ระหว่างคุย มีลำโพง · ทุกสายเริ่มที่ลำโพง · เลือกแนบหูตอนสายเข้า = แนบหู · แตะสลับได้", async () => {
   const callee = await open("sb", "/home", "phone");
   await callee.page.waitForTimeout(1500); // realtime ต่อแล้ว
   const caller = await open("sa", roomPath(data().speakerDm), "phone");
@@ -162,8 +169,9 @@ test("โทรเสียง 1:1 (มือถือที่สลับไ�
   await caller.page.locator(".app-top button.ibtn-accent").first().click(); // โทรเสียง
   const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
   await expect(cs).toBeVisible();
-  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
-  await expect(cs).toHaveAttribute("aria-pressed", "false");
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await expect(cs).toHaveAttribute("aria-pressed", "true");
+  await expect(caller.page.getByTestId("call-out")).toHaveAttribute("data-kind", "speaker");
   expect(await labels(caller.page)).toEqual(["call-speaker", "call-mute", "call-cam", "call-more", "วางสาย"]);
   await expect(caller.page.locator("[data-testid=call-cam]")).toHaveAttribute("aria-pressed", "false"); // โทรเสียง = กล้องปิด
   await expect(caller.page.locator("[data-testid=call-self]")).toHaveCount(0);
@@ -176,16 +184,21 @@ test("โทรเสียง 1:1 (มือถือที่สลับไ�
   await expect(ring.locator("[data-testid=call-speaker]")).toBeVisible();
   await barFits(callee.page, ".ring-screen .call-actions");
   await callee.page.screenshot({ path: `${SHOTS}/incoming-ring-384.png` });
-  await ring.locator("[data-testid=call-speaker]").click(); // เลือกลำโพงไว้ก่อนรับ
-  await expect(ring.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await expect(ring.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง"); // ปุ่มบอกตรงกับที่สายจะเริ่ม
+  await ring.locator("[data-testid=call-speaker]").click(); // เลือกแนบหูไว้ก่อนรับ
+  await expect(ring.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
   await ring.locator(".call-btn.ok").click();
   await expect(caller.page.locator(".call-overlay .call-status")).not.toContainText("กำลังโทร", { timeout: 15_000 });
   // ฝั่งรับ: ค่าที่เลือกตอนสายเข้าถูกใช้กับสาย
-  await expect(callee.page.locator(".call-overlay [data-testid=speaker-status]")).toHaveText("ลำโพง", { timeout: 10_000 });
-  expect((await sinks(callee.page)).at(-1)).toBe("spk");
+  await expect(callee.page.locator(".call-overlay [data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์", { timeout: 10_000 });
+  expect((await sinks(callee.page)).at(-1)).toBe("ear");
+  await expect(callee.page.getByTestId("call-out")).toHaveAttribute("data-kind", "earpiece");
 
-  // ฝั่งโทร: เสียงสายออกหูฟังโทรศัพท์ → แตะ = ลำโพง
-  await expect.poll(async () => (await sinks(caller.page)).at(-1)).toBe("ear");
+  // ฝั่งโทร: เริ่มที่ลำโพง → แตะ = แนบหู → แตะอีกที = ลำโพง
+  await expect.poll(async () => (await sinks(caller.page)).at(-1)).toBe("spk");
+  await cs.click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
+  expect((await sinks(caller.page)).at(-1)).toBe("ear");
   await caller.page.screenshot({ path: `${SHOTS}/active-voice-earpiece-384.png` });
   await cs.click();
   await expect(cs).toHaveAttribute("aria-pressed", "true");
@@ -246,27 +259,27 @@ test("มือถือ + หูฟังบลูทูธ: เริ่มท
   await caller.ctx.close();
 });
 
-test("Android Chrome (ไม่มี setSinkId): สายเสียงเริ่มหูฟังโทรศัพท์ (ไมค์ Headset earpiece) · แตะ = ลำโพง (ไมค์ Speakerphone) · ปิดไมค์ยังได้ · จำค่าต่อเครื่อง", async () => {
+test("Android Chrome (ไม่มี setSinkId): สายเสียงเริ่มลำโพง (ไมค์ Speakerphone) · แตะ = แนบหู (ไมค์ Headset earpiece) · ปิดไมค์ยังได้ · แนบหูที่เลือกไว้ไม่ติดไปสายใหม่", async () => {
   const caller = await open("sa", roomPath(data().speakerDm), "android");
   await inRoom(caller.page);
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
   const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
   await expect(cs).toHaveAttribute("data-support", "route");
-  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
-  await expect.poll(() => routes(caller.page)).toEqual(["ep"]);
-  await caller.page.screenshot({ path: `${SHOTS}/android-earpiece-384.png` });
-  await cs.click();
   await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await expect.poll(() => routes(caller.page)).toEqual(["sp"]);
   await expect(cs).toHaveAttribute("aria-pressed", "true");
-  expect((await routes(caller.page)).at(-1)).toBe("sp");
   await caller.page.screenshot({ path: `${SHOTS}/android-speaker-384.png` });
+  await cs.click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
+  expect((await routes(caller.page)).at(-1)).toBe("ep");
+  await caller.page.screenshot({ path: `${SHOTS}/android-earpiece-384.png` });
   // ปิดไมค์หลังสลับ = ปิดแทร็กใหม่ (ไม่ใช่ตัวเก่า) · สลับกลับยังปิดไมค์อยู่
   await caller.page.locator("[data-testid=call-mute]").click();
   await cs.click();
-  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
-  await expect(caller.page.locator("[data-testid=call-mute]")).toHaveAttribute("aria-pressed", "true");
-  await cs.click(); // เลือกลำโพงไว้ → สายถัดไปเริ่มที่ลำโพง
   await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await expect(caller.page.locator("[data-testid=call-mute]")).toHaveAttribute("aria-pressed", "true");
+  await cs.click(); // จบสายที่แนบหู → สายถัดไปยังเริ่มที่ลำโพง
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
   await barFits(caller.page);
   await caller.page.locator(".call-btn.end").click();
   await expect(caller.page.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
@@ -296,25 +309,39 @@ test("Android + ต่อบลูทูธระหว่างสาย: devic
   await caller.page.screenshot({ path: `${SHOTS}/android-bt-menu-384.png` });
   await menu.locator(".audio-dev[data-kind=speaker]").click();
   await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  // เลือกแนบหูเอง → ต่อบลูทูธใหม่ = บลูทูธ → บลูทูธหลุด = กลับแนบหูที่เลือกไว้ ไม่ใช่ลำโพงดังกลางที่คน
+  const ins = (list: string[][]) => caller.page.evaluate((l) => {
+    (window as unknown as { __ins: string[][] }).__ins = l;
+    navigator.mediaDevices.dispatchEvent(new Event("devicechange"));
+  }, list);
+  const two = [["default", "Default"], ["sp", "Speakerphone"], ["ep", "Headset earpiece"]];
+  await ins(two);
+  await caller.page.locator(".call-overlay [data-testid=call-speaker]").click();
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
+  await ins([...two, ["bt2", "Bluetooth headset"]]);
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังบลูทูธ");
+  await ins(two);
+  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
   await caller.page.locator(".call-btn.end").click();
   await caller.ctx.close();
 });
 
-test("iPhone Safari (audioSession): แตะ = ลำโพง (playback) ↔ หูฟังโทรศัพท์ (play-and-record) · ไมค์ยังทำงาน", async () => {
+test("#call-out-default iPhone: ออกลำโพงโดยไม่แตะ audioSession (playback = ไมค์ดับ) · ไมค์ยังทำงาน + กันเสียงสะท้อน · ต่อบลูทูธ = ป้ายเปลี่ยนตาม", async () => {
   const caller = await open("sa", roomPath(data().speakerDm), "ios-session");
   await inRoom(caller.page);
   await caller.page.locator(".app-top button.ibtn-accent").first().click();
-  const cs = caller.page.locator(".call-overlay [data-testid=call-speaker]");
-  await expect(cs).toHaveAttribute("data-support", "session");
-  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
-  const ses = () => caller.page.evaluate(() => (window as unknown as { __session: { type: string } }).__session.type);
-  await expect.poll(ses).toBe("play-and-record");
-  await cs.click();
-  await expect(caller.page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
-  expect(await ses()).toBe("playback");
-  await caller.page.screenshot({ path: `${SHOTS}/ios-session-speaker-384.png` });
+  const line = caller.page.getByTestId("call-out");
+  await expect(line).toHaveAttribute("data-kind", "speaker");
+  await caller.page.waitForTimeout(1000);
+  expect(await caller.page.evaluate(() => (window as unknown as { __session: string[] }).__session)).not.toContain("playback");
+  await expect(caller.page.locator(".call-overlay [data-testid=call-speaker]")).toHaveCount(0); // Safari รุ่นนี้สลับจากเว็บไม่ได้จริง
+  await caller.page.screenshot({ path: `${SHOTS}/ios-speaker-384.png` });
+  await caller.page.evaluate(() => {
+    (window as unknown as { __ins: string[] }).__ins.push("AirPods Pro");
+    navigator.mediaDevices.dispatchEvent(new Event("devicechange"));
+  });
+  await expect(line).toHaveAttribute("data-kind", "auto"); // มีหูฟังต่ออยู่แต่ไม่รู้ว่าระบบใช้ตัวไหน = ไม่เดา
   await caller.page.locator(".call-btn.end").click();
-  await expect.poll(ses).toBe("auto"); // วางสาย = คืนค่าเดิม
   await caller.ctx.close();
 });
 
@@ -514,7 +541,7 @@ test("คอม: ลำโพง + หูฟัง USB → เริ่มที
   await caller.ctx.close();
 });
 
-test("ห้องเสียง/โทรกลุ่ม: ลำโพง · ไมค์ · กล้อง · แชร์ · ออก — หูฟังโทรศัพท์ → ลำโพง (SFU จำลอง)", async () => {
+test("ห้องเสียง/โทรกลุ่ม: ลำโพง · ไมค์ · กล้อง · แชร์ · ออก — เริ่มที่ลำโพง → แตะ = แนบหู (SFU จำลอง)", async () => {
   const s = await open("sa", roomPath(data().speakerGroup), "phone");
   // SFU จำลอง: publish คืน answer ปลอม → ข้าม setRemoteDescription ของ answer ปลอม
   await s.page.route("**/api/calls/voice/publish", (r) => r.fulfill({ json: { answer: { type: "answer", sdp: "MOCK" } } }));
@@ -529,13 +556,13 @@ test("ห้องเสียง/โทรกลุ่ม: ลำโพง · �
   await s.page.locator(".app-top").getByRole("button", { name: "โทรกลุ่ม" }).click(); // เปิดห้องเสียง + เข้าอัตโนมัติ
   const sp = s.page.locator(".voice [data-testid=call-speaker]");
   await expect(sp).toBeVisible({ timeout: 10_000 });
-  await expect(sp).toHaveAttribute("aria-pressed", "false");
+  await expect(sp).toHaveAttribute("aria-pressed", "true");
   const ids = await s.page.locator(".voice .inline button").evaluateAll((bs) => bs.map((b) => b.getAttribute("data-testid") ?? b.getAttribute("aria-label")));
   expect(ids).toEqual(["call-speaker", "ไมค์เปิด", "call-cam", "call-share", "ออกจากห้องเสียง"]); // #call-ui-polish: ป้าย = สถานะ
   await s.page.locator(".voice [data-testid=call-share]").click(); // มือถือ: บอกชัด
   await expect(s.page.locator(".voice .err")).toHaveText("แชร์จอได้จากคอมพิวเตอร์ หรือแอปที่ติดตั้ง (เร็ว ๆ นี้)");
   await sp.click();
-  await expect(sp).toHaveAttribute("aria-pressed", "true");
+  await expect(sp).toHaveAttribute("aria-pressed", "false");
   await s.page.locator(".voice [data-testid=call-cam]").click(); // กล้องในห้องเสียง (ขอสิทธิ์ตอนกด) + สลับหน้า/หลัง
   await expect(s.page.locator(".voice [data-testid=call-cam]")).toHaveAttribute("aria-pressed", "true");
   await s.page.locator(".voice [data-testid=call-flip]").click();
@@ -707,21 +734,25 @@ test("#call-no-sound: เครื่องไม่ยอมเล่นเส�
 
 test("#call-no-sound: ไมค์อีกฝั่งเงียบ = รหัสแยกจากเสียงปกติ · บอกทางเสียงออกบนจอ", async () => {
   const c = await connect({}, { silent: true });
+  await expect(c.caller.getByTestId("call-out")).toHaveAttribute("data-kind", "speaker");
+  await expect.poll(() => c.codes.a, { timeout: 15_000 }).toContain("info:peer_quiet:spk");
+  await expect.poll(() => c.codes.b, { timeout: 5000 }).toContain("info:sound_ok:spk");
+  await expect.poll(() => c.codes.b).toContain("info:mic_zero");
+  // เงียบสนิทแต่ไมค์ยังทำงาน = อาจแค่ไม่ได้พูด → ไม่เตือน (#mic-quiet-tip ข้อ 3)
+  await c.callee.waitForTimeout(6000);
+  await expect(c.callee.getByTestId("mic-tip")).toHaveCount(0);
+  await c.caller.locator(".call-overlay [data-testid=call-speaker]").click();
   await expect(c.caller.getByTestId("call-out")).toHaveAttribute("data-kind", "earpiece");
   await c.caller.screenshot({ path: `${SHOTS}/no-sound-ear-384.png` });
-  await expect.poll(() => c.codes.a, { timeout: 15_000 }).toContain("info:peer_quiet:ear");
-  await expect.poll(() => c.codes.b, { timeout: 5000 }).toContain("info:sound_ok:ear");
-  await expect.poll(() => c.codes.b).toContain("info:mic_zero");
-  await c.caller.locator(".call-overlay [data-testid=call-speaker]").click();
-  await expect(c.caller.getByTestId("call-out")).toHaveAttribute("data-kind", "speaker");
   await c.close();
 });
 
 test("#call-no-sound: สลับไมค์ช้ากว่า 2 วิระหว่างต่อ = เสียงยังไปถึง · ไมค์เดียว · วางก่อนสลับเสร็จ = ไม่มีไมค์ค้าง", async () => {
   const c = await connect({}, { slow: 5000 });
-  await expect(c.callee.getByTestId("call-out")).toHaveAttribute("data-kind", "earpiece", { timeout: 10_000 });
+  await expect(c.callee.getByTestId("call-out")).toHaveAttribute("data-kind", "auto"); // ยังสลับไม่เสร็จ = ไม่อ้างว่าออกลำโพง
+  await expect(c.callee.getByTestId("call-out")).toHaveAttribute("data-kind", "speaker", { timeout: 10_000 });
   expect(await liveMics(c.callee)).toBe(1);
-  await expect.poll(() => c.codes.a, { timeout: 15_000 }).toContain("info:sound_ok:ear");
+  await expect.poll(() => c.codes.a, { timeout: 15_000 }).toContain("info:sound_ok:spk");
   // สลับอีกครั้งแล้วอีกฝั่งวางก่อนเสร็จ
   await c.callee.evaluate(() => ((window as unknown as Snd).__slow = 2500));
   await c.callee.locator(".call-overlay [data-testid=call-speaker]").click();
@@ -732,13 +763,153 @@ test("#call-no-sound: สลับไมค์ช้ากว่า 2 วิร�
   await c.close();
 });
 
+test("#call-out-default: รับสายตอนปิดแอป (?answer= ไม่ผ่านจอสายเข้า) = ลำโพง · ค่าแนบหูที่จำไว้/ที่เลือกไว้ของสายอื่นไม่ใช้ · เปิดไมค์ตัวที่สองไม่ติดครั้งแรก = ลองอีกครั้ง · ไมค์ใหม่ยังกันเสียงสะท้อน", async () => {
+  const caller = await open("sa", roomPath(data().speakerDm), "android");
+  await inRoom(caller.page);
+  await caller.page.locator(".app-top button.ibtn-accent").first().click();
+  let id = "";
+  const callee = await open("sb", "/home", "android");
+  await expect.poll(async () => (id = await callee.page.evaluate(async () => ((await (await fetch("/chat/api/calls/incoming")).json()) as { calls: { call_id: string }[] }).calls[0]?.call_id ?? ""))).not.toBe("");
+  await callee.ctx.addInitScript(rig, {});
+  await callee.ctx.addInitScript(() => {
+    localStorage.setItem("arena:audio-out", JSON.stringify({ voice: "earpiece", video: "earpiece" }));
+    sessionStorage.setItem("arena:audio-next", JSON.stringify({ speaker: false, id: "other-call", at: Date.now() }));
+    const md = navigator.mediaDevices;
+    const gum = md.getUserMedia.bind(md);
+    let n = 0;
+    md.getUserMedia = (c) => (c && typeof c.audio === "object" && c.audio.deviceId && !n++ ? Promise.reject(new DOMException("busy", "NotReadableError")) : gum(c));
+  });
+  await callee.page.goto(`${BASE}${roomPath(data().speakerDm)}?answer=${encodeURIComponent(id)}`);
+  await expect(callee.page.locator(".call-overlay")).toHaveAttribute("data-phase", "active", { timeout: 20_000 });
+  await expect(callee.page.getByTestId("call-out")).toHaveAttribute("data-kind", "speaker", { timeout: 10_000 });
+  expect((await routes(callee.page)).at(-1)).toBe("sp");
+  expect(await liveMics(callee.page)).toBe(1);
+  expect(await callee.page.evaluate(() => (window as unknown as Snd).__tracks.find((t) => t.readyState === "live")!.getSettings().echoCancellation)).toBeTruthy();
+  await caller.page.locator(".call-btn.end").click();
+  await caller.ctx.close();
+  await callee.ctx.close();
+});
+
+// ── #mic-quiet-tip (issue #293) ──
+const MIC = "docs/review/mic-quiet-tip";
+const myMic = (p: Page) => p.evaluate(() => (window as unknown as Snd).__tracks.filter((t) => t.readyState === "live").length);
+/** ไมค์ถูกระบบตัด */
+const kill = (p: Page) => p.evaluate(() => (window as unknown as Snd).__tracks.forEach((t) => t.stop()));
+/** ระบบปิดเสียงแทร็กชั่วคราว (แอปอื่นแย่งไมค์) */
+const sysMute = (p: Page, on: boolean) => p.evaluate((v) => (window as unknown as Snd).__tracks.forEach((t) => Object.defineProperty(t, "muted", { configurable: true, get: () => v })), on);
+const quick = (p: Page) => p.evaluate(() => ((window as unknown as { __micTipMs: number }).__micTipMs = 1500));
+
+test("#mic-quiet-tip: ไมค์ดับ 5 วิ = เตือนบนจอเราเท่านั้น → เปิดไมค์ใหม่ = อีกฝั่งได้ยิน · ไม่ได้สิทธิ์ = บอกไปเปิด · ปิดไมค์เอง = ไม่เตือน · วางตอนขึ้น = ไม่มีไมค์ค้าง", async () => {
+  const c = await connect({}, {});
+  const tip = c.caller.getByTestId("mic-tip");
+  await expect(c.caller.getByTestId("call-out")).toHaveAttribute("data-kind", "speaker");
+  await c.caller.waitForTimeout(6000);
+  await expect(tip).toHaveCount(0); // ไมค์ปกติ
+  // ผู้ใช้ปิดไมค์เอง แล้วระบบปิดเสียงด้วย = ไม่เตือน
+  await c.caller.getByTestId("call-mute").click();
+  await sysMute(c.caller, true);
+  await c.caller.waitForTimeout(6000);
+  await expect(tip).toHaveCount(0);
+  await c.caller.getByTestId("call-mute").click();
+  const t0 = Date.now();
+  await expect(tip).toBeVisible({ timeout: 8000 });
+  expect(Date.now() - t0).toBeGreaterThan(4000);
+  await sysMute(c.caller, false); // ระบบคืนไมค์ = หายเอง
+  await expect(tip).toHaveCount(0);
+  await kill(c.caller);
+  await expect(tip).toBeVisible({ timeout: 8000 });
+  await expect(tip).toHaveAttribute("role", "status");
+  await expect(c.callee.getByTestId("mic-tip")).toHaveCount(0);
+  await c.caller.screenshot({ path: `${MIC}/full-th-384.png` });
+  await c.caller.getByTestId("call-minimize").click();
+  await expect(tip).toBeVisible();
+  await c.caller.screenshot({ path: `${MIC}/mini-th-384.png` });
+  await c.caller.getByTestId("call-expand").click();
+  // ไม่มีสิทธิ์
+  await c.caller.evaluate(() => {
+    const md = navigator.mediaDevices as MediaDevices & { __g?: MediaDevices["getUserMedia"] };
+    md.__g = md.getUserMedia;
+    md.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError"));
+  });
+  await c.caller.getByTestId("mic-tip-open").click();
+  await expect(tip).toContainText("ตั้งค่าเครื่อง");
+  await c.caller.screenshot({ path: `${MIC}/denied-th-384.png` });
+  await c.caller.evaluate(() => {
+    const md = navigator.mediaDevices as MediaDevices & { __g?: MediaDevices["getUserMedia"] };
+    md.getUserMedia = md.__g!;
+  });
+  await c.caller.getByTestId("mic-tip-open").click();
+  await expect(tip).toHaveCount(0);
+  await expect.poll(() => myMic(c.caller)).toBe(1);
+  await expect.poll(() => c.codes.a).toContain("info:mic_tip_ok");
+  expect(c.codes.a.filter((x) => x === "info:mic_tip")).toHaveLength(1); // รหัสเดิมส่งครั้งเดียวต่อหน้า (client-errors)
+  // ครั้งที่ 3 ในสายเดียวกัน = ไม่ขึ้นแล้ว · วาง = ไม่มีไมค์ค้าง
+  await kill(c.caller);
+  await c.caller.waitForTimeout(6500);
+  await expect(tip).toHaveCount(0);
+  await c.caller.locator(".call-btn.end").click();
+  await expect(c.caller.locator(".call-overlay")).toHaveCount(0, { timeout: 10_000 });
+  expect(await myMic(c.caller)).toBe(0);
+  await c.close();
+});
+
+for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
+  test(`#mic-quiet-tip: 320/390/1280 + ตัวอักษรใหญ่ ไม่ล้น ไม่บังปุ่มวางสาย/ลำโพง ทั้งจอเต็มและจอย่อ · ปิดข้อความได้ ${locale}`, async () => {
+    const callee = await open("sb", roomPath(data().speakerDm), "android");
+    await inRoom(callee.page);
+    const x = await open("sa", "/home", "android", locale, 390);
+    await x.ctx.addInitScript(rig, {});
+    await x.page.goto(`${BASE}${roomPath(data().speakerDm)}`);
+    await inRoom(x.page);
+    await quick(x.page);
+    await x.page.locator(".app-top button.ibtn-accent").first().click();
+    await callee.page.locator(".call-overlay .call-btn.ok").click({ timeout: 15_000 });
+    await expect(x.page.locator(".call-overlay")).toHaveAttribute("data-phase", "active", { timeout: 20_000 });
+    await expect(x.page.getByTestId("call-out")).toHaveAttribute("data-kind", "speaker");
+    await kill(x.page);
+    const tip = x.page.getByTestId("mic-tip");
+    await expect(tip).toBeVisible();
+    const fits = async (width: number, tag: string, mini: boolean) => {
+      await x.page.setViewportSize({ width, height: width > 800 ? 800 : 700 });
+      const r = (await tip.boundingBox())!;
+      expect(r.x >= 0 && r.x + r.width <= width, `${tag} ${width}`).toBe(true);
+      expect(await x.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      for (const sel of mini ? ["[data-testid=call-mini-end]", "[data-testid=mic-tip-open]"] : [".call-actions .call-btn.end", ".call-actions [data-testid=call-speaker]", "[data-testid=mic-tip-open]"]) {
+        const ok = await x.page.locator(sel).evaluate((el) => {
+          const b = el.getBoundingClientRect();
+          return b.height >= 44 && el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+        });
+        expect(ok, `${tag} ${width} ${sel}`).toBe(true);
+      }
+    };
+    for (const width of [320, 1280, 390]) await fits(width, "full", false);
+    await x.page.evaluate(() => {
+      document.querySelector(".call-overlay")!.setAttribute("data-text", "3");
+      document.documentElement.style.setProperty("--arena-ts", "1.5");
+    });
+    for (const width of [320, 390]) await fits(width, "full-xl", false);
+    if (locale !== "th") await x.page.screenshot({ path: `${MIC}/full-${locale}-390.png` });
+    await x.page.getByTestId("call-minimize").click();
+    for (const width of [320, 1280, 390]) await fits(width, "mini", true);
+    await x.page.screenshot({ path: `${MIC}/mini-${locale}-390.png` });
+    await x.page.getByTestId("mic-tip-close").click();
+    await expect(tip).toHaveCount(0);
+    await x.page.waitForTimeout(2500);
+    await expect(tip).toHaveCount(0);
+    await x.page.getByTestId("call-mini-end").click();
+    await x.ctx.close();
+    await callee.ctx.close();
+  });
+
 for (const locale of ["th", "en", "zh-Hans", "ko", "lo", "vi"])
   test(`#call-no-sound: บรรทัดทางเสียงออก 320/360 ไม่ล้น ${locale}`, async () => {
     const x = await open("sa", roomPath(data().speakerDm), "android", locale, 360);
     await inRoom(x.page);
     await x.page.locator(".app-top button.ibtn-accent").first().click();
     const line = x.page.getByTestId("call-out");
-    await expect(line).toHaveAttribute("data-kind", "earpiece");
+    await expect(line).toHaveAttribute("data-kind", "speaker");
+    await x.page.locator(".call-overlay [data-testid=call-speaker]").click();
+    await expect(line).toHaveAttribute("data-kind", "earpiece"); // ข้อความยาวสุด
     await x.page.screenshot({ path: `${SHOTS}/out-${locale}-360.png` });
     for (const width of [320, 360]) {
       await x.page.setViewportSize({ width, height: 640 });

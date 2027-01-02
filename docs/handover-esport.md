@@ -1,11 +1,17 @@
 # Handover — AaiixZ Arena (repo esport-hub)
 
+## #call-sound-2 ทุกสายเริ่มที่ลำโพง + เตือนไมค์ดับ (2 ม.ค. 2570 · issue #293)
+- #call-out-default (Kelvin เลือก ข): `pickStart` = เลือกบนจอสายเข้า > หูฟังที่ต่ออยู่ > ลำโพง · เสียง วิดีโอ กลุ่ม โทรออกและรับ · แนบหูที่จำไว้ไม่ใช้กับสายใหม่
+- ค่าที่เลือกบนจอสายเข้าผูกกับ callId (กลุ่ม = ห้อง) · สลับไม่เสร็จ/ไม่สำเร็จ = ป้าย "ตามที่เครื่องเลือก" ไม่อ้างว่าออกลำโพง · Android เปิด Speakerphone ไม่ติด = ลองอีกครั้งเดียว
+- iPhone: เลิกใช้ `audioSession.type` (playback = ไมค์ดับ) · ดูเหตุผลใน `docs/call-audio-output.md`
+- #mic-quiet-tip: `src/lib/mic-tip.ts` ใช้เฉพาะไมค์ ended/muted เกิน 5 วิ · **ไม่ใช้เกณฑ์เงียบสนิท** (ยังไม่ได้วัดบนมือถือจริง แยกจากคนไม่ได้พูดไม่ได้แน่) · ≤ 2 ครั้ง/สาย · รหัสรวมต่อวัน `info:mic_tip` `info:mic_tip_ok`
+
 ## #call-no-sound ต่อติดแต่ไม่ได้ยินเสียง (issue #290 · 2 ม.ค. 2570)
 - ต่อติด → `fixSound()` ทันที: ตัวเล่นหยุด = สั่งเล่นซ้ำ · ไม่ได้ = ปุ่ม `call-resume` ทุกเครื่อง · ระบบหยุดเสียงกลางสาย = เล่นต่อเอง (≤ 5 ครั้ง/สาย)
 - รหัส (area call · นิยามใน `src/lib/call-sound.ts`) ท้ายรหัส = ทางเสียงออก `ear|spk|bt|wire|auto`: `no_audio_5s:` ไม่มีแพ็กเก็ต · `player_stopped:` · `no_playout:` เครื่องไม่ดึงเสียงไปเล่น · `info:peer_quiet:` เสียงที่มาถึงเงียบ · `info:sound_ok:` ปกติ · ไมค์ตัวเอง `mic_ended` `mic_muted` `info:mic_zero`
 - ขึ้นต้น `info:` = ยอดรวมต่อวันใน `error_daily` (key `client:call:info:…:<android|ios|desktop>`) ไม่มี user_hash/เวลาในวัน ไม่เข้าตัวเตือน · เพิ่มรหัสใหม่ = แก้ `INFO_RE` ใน `client-errors.ts` · `info:sound_ok:ear` + ผู้ใช้บอกว่าไม่ได้ยิน = เสียงออกลำโพงแนบหู หรือระดับเสียงสายของเครื่องต่ำ
 - แก้ไมค์ค้าง: สลับไมค์ช้าแล้ววางสายก่อนเสร็จ ไมค์ใหม่เคยเปิดค้าง/หลุดเข้าสายถัดไป (`swapMic` ใน `audio-output.ts`)
-- จอสายเสียงมีบรรทัด `OutputLine` บอกทางเสียงออก · ค่าเริ่มยังเป็นลำโพงแนบหู (เปลี่ยน = รอ Kelvin)
+- จอสายเสียงมีบรรทัด `OutputLine` บอกทางเสียงออก · ค่าเริ่ม ดู #call-sound-2
 - `D1 read` เลือกฐาน `-apac` เองตาม `_d1_cutover` (กติกาเดียวกับ `ci-wrangler-config.mjs`) · ล็อก deploy production ยืนยันว่าเว็บจริงใช้ `aaiixz-arena-apac`
 
 ## #notify-look แจ้งเตือนเป็นคำ + รูปคนส่ง (issue #281) · คู่กับ arena-superapp
