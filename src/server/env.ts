@@ -105,6 +105,8 @@ export interface Env {
   PREMIUM_VIDEO_ENABLED?: string;
   /** #call-record: "1" = เปิดปุ่มบันทึกเสียงสาย 1:1 · ปิดไว้จนข้อความนโยบายได้รับอนุมัติ */
   CALL_RECORD_ENABLED?: string;
+  /** #chat-video-p2p: "1" = เปิดส่งวิดีโอจากเครื่องถึงเครื่องใน DM 1:1 (ผู้ใหญ่ทั้งคู่) · ค่าเริ่มต้นปิด */
+  CHAT_VIDEO_ENABLED?: string;
   /** ทดสอบ TURN ในเครื่อง (coturn) เท่านั้น */
   DEV_TURN_URL?: string;
   DEV_TURN_USER?: string;

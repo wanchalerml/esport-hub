@@ -349,6 +349,16 @@ export class UserHub extends DurableObject<Env> {
     return this.badge().total;
   }
 
+  /** #chat-video-p2p: จองสิทธิ์ส่งวิดีโอ 1 ครั้งของวันนี้ (เจ้าของ hub = คนส่ง) · false = ครบแล้ว */
+  async vidTake(day: string, max: number): Promise<boolean> {
+    this.sql.exec("CREATE TABLE IF NOT EXISTS vid_day (day TEXT PRIMARY KEY, n INTEGER NOT NULL)");
+    this.sql.exec("DELETE FROM vid_day WHERE day <> ?", day);
+    const n = this.sql.exec<{ n: number }>("SELECT n FROM vid_day WHERE day = ?", day).toArray()[0]?.n ?? 0;
+    if (n >= max) return false;
+    this.sql.exec("INSERT INTO vid_day (day, n) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1", day);
+    return true;
+  }
+
   async online(): Promise<boolean> {
     return this.ctx.getWebSockets().length > 0;
   }
