@@ -185,6 +185,8 @@ export const u: UI = {
   audioOutAuto: "Auto",
   audioOutPick: "Choose another device…",
   audioOutClose: "Close",
+  callOut: { ear: "Sound is in the earpiece. Hold it to your ear or tap Speaker", on: "Sound: {name}", auto: "Sound goes where your phone chooses" },
+  micTip: { text: "They may not hear you", open: "Restart mic", close: "Close this message", denied: "Your device blocked the mic. Allow the microphone for this app or browser in device settings, then try again" },
   audioOutKinds: { speaker: "Speaker", earpiece: "Earpiece", bluetooth: "Bluetooth headset", wired: "Wired headphones", default: "Device default", other: "Audio device {n}" },
   audioOutHint: { ios: "iPhone/iPad: Safari can't switch the speaker from a web page — open Control Center, tap the AirPlay icon on the audio card and pick Speaker/Headphones/Bluetooth", none: "This browser can't switch audio output from a web page — sound plays where your device chooses. Plug in headphones or connect Bluetooth and it switches automatically", one: "Your device only reports one audio output — connect a Bluetooth or wired headset, then open this menu again", tts: "The browser's built-in voice (Thai/Lao) can't be routed; it plays on the device default" },
   shareScreen: "Share screen",

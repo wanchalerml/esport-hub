@@ -116,7 +116,7 @@ test("ไม่มี ArenaAndroid (เว็บ/APK เก่า) = โทร�
 
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
-test("earpiece: Android สายเสียงเริ่มหูฟังแนบหู = earpiece true · แตะลำโพง = ส่งใหม่ earpiece false · __arenaShellBack ได้ก่อน (handled = จบ) · ไม่ handled = ในสาย background", async () => {
+test("earpiece: Android สายเสียงเริ่มลำโพง = earpiece false ตลอด (จอห้ามดับตอนแนบหน้า) · แตะเป็นแนบหู = true · แตะกลับ = false · __arenaShellBack ได้ก่อน (handled = จบ) · ไม่ handled = ในสาย background", async () => {
   test.setTimeout(90_000);
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", viewport: { width: 384, height: 830 }, storageState: `${STATE}/ns1.json`, permissions: ["camera", "microphone"], userAgent: ANDROID_UA, hasTouch: true });
   await ctx.addCookies([{ name: "lang", value: "th", url: BASE }]);
@@ -150,6 +150,10 @@ test("earpiece: Android สายเสียงเริ่มหูฟัง�
   await page.goto(`${BASE}${dmPath()}`);
   await page.waitForSelector(".composer textarea");
   await page.locator(".app-top button.ibtn-accent").first().click();
+  await expect(page.locator("[data-testid=speaker-status]")).toHaveText("ลำโพง");
+  await expect.poll(async () => (await ncs(page)).at(-1)).toEqual({ state: "active", video: false, earpiece: false });
+  expect((await ncs(page)).some((x) => (x as { earpiece?: boolean }).earpiece)).toBe(false);
+  await page.locator(".call-overlay [data-testid=call-speaker]").click();
   await expect(page.locator("[data-testid=speaker-status]")).toHaveText("หูฟังโทรศัพท์");
   await expect.poll(async () => (await ncs(page)).at(-1)).toEqual({ state: "active", video: false, earpiece: true });
   await page.locator(".call-overlay [data-testid=call-speaker]").click();

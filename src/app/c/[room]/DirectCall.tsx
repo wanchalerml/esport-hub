@@ -20,8 +20,10 @@ import type { UI } from "@/i18n/ui";
 import { ANSWER_MS, type CallSignal, type ServerMsg } from "@/realtime/protocol";
 import { Icon } from "@/components/Icon";
 import { PHONE_ICON, VIDEO_ICON } from "@/lib/icon-style";
-import { SpeakerButton } from "@/components/SpeakerButton";
-import { attachOutput, isIos, registerMic, startOutput } from "@/lib/audio-output";
+import { OutputLine, SpeakerButton } from "@/components/SpeakerButton";
+import { attachOutput, isIos, outputState, registerMic, startOutput } from "@/lib/audio-output";
+import { micBroken, micTipStart, micTipStep, MIC_TIP_MS } from "@/lib/mic-tip";
+import { micCode, outTag, readSound, soundCode } from "@/lib/call-sound";
 import {
   callSummary,
   createIdleGuard,
@@ -499,9 +501,26 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
    * ไม่ renegotiate (เส้นทาง relay ของผู้เยาว์คงเดิม) · คงสถานะปิดไมค์ที่ผู้ใช้เลือก · กู้ไม่ได้ = ปุ่ม "แตะเพื่อเปิดเสียงต่อ"
    */
   const fixing = useRef(false);
-  const fixSound = async (tapped = false) => {
+  /** #call-no-sound: ตัวเล่นเสียงอีกฝั่งต้องเล่นอยู่จริง (ไม่พึ่ง autoplay อย่างเดียว) · false = สั่งเล่นแล้วยังหยุด */
+  const playRemote = async (): Promise<boolean> => {
+    for (let i = 0; i < 2; i++) {
+      const v = remoteVideo.current;
+      if (!v?.srcObject || !v.paused) return true;
+      // play() ค้างได้เมื่อยังไม่มีเฟรมภาพ → รอแค่ครู่เดียวแล้วดูสถานะจริง
+      await Promise.race([v.play().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+    }
+    return !remoteVideo.current?.paused;
+  };
+  /** ระบบหยุดเสียงกลางสาย (แอปอื่นแย่งเสียง) = เล่นต่อเอง · จำกัดครั้งกันวน */
+  const pauses = useRef(0);
+  const onRemotePause = () => {
+    if (!callId.current || !startedAt.current || document.visibilityState === "hidden" || ++pauses.current > 5) return;
+    void fixSoundRef.current();
+  };
+  const fixSound = async (tapped = false, force = false) => {
     const id = callId.current;
-    if (!id || !pc.current || !local.current || fixing.current || document.visibilityState === "hidden") return;
+    if (!id || !pc.current || !local.current || fixing.current) return;
+    if (document.visibilityState === "hidden") return void playRemote(); // ไมค์เปิดจากพื้นหลังไม่ได้ · เสียงอีกฝั่งลองเล่นได้
     fixing.current = true;
     const gone = () => callId.current !== id;
     const mic = () => local.current?.getAudioTracks()[0];
@@ -509,15 +528,13 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
       const t = mic();
       return !!t && (t.readyState === "ended" || (isIos() && t.muted));
     };
-    const playRemote = async () => {
-      const v = remoteVideo.current;
-      if (v?.srcObject && v.paused) await v.play();
-    };
+    let again = force; // ปุ่ม "เปิดไมค์ใหม่" = เปิดใหม่แม้เครื่องยังบอกว่าไมค์ทำงาน
     let bad = false;
     try {
-      if (tapped) await playRemote().catch(() => {}); // ในจังหวะแตะ ก่อน await อื่น
-      if (dead() && mic()?.readyState === "live") await new Promise((r) => setTimeout(r, 800)); // iOS คืนไมค์เองได้ภายในครู่เดียว
-      if (!gone() && dead()) {
+      if (tapped) await playRemote(); // ในจังหวะแตะ ก่อน await อื่น
+      if (!again && dead() && mic()?.readyState === "live") await new Promise((r) => setTimeout(r, 800)); // iOS คืนไมค์เองได้ภายในครู่เดียว
+      if (!gone() && (again || dead())) {
+        again = false;
         const old = mic();
         const dev = old?.getSettings?.().deviceId;
         const t = (await navigator.mediaDevices.getUserMedia({ audio: { ...audioConstraints(), ...(dev ? { deviceId: dev } : {}) } })).getAudioTracks()[0];
@@ -528,13 +545,57 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
           old?.stop();
         }
       }
-      if (!gone()) await playRemote();
-    } catch {
+      if (!gone() && !(await playRemote())) {
+        bad = true;
+        if (!gone()) reportClientError({ area: "call", code: `player_stopped:${outTag(outputState().kind)}` });
+      }
+    } catch (e) {
       bad = true;
+      if (!gone() && tapped && e instanceof DOMException && e.name === "NotAllowedError") setMicDenied(true);
     } finally {
       fixing.current = false;
       if (!gone()) setSoundStuck(bad);
     }
+  };
+  // #mic-quiet-tip: ไมค์เราเสียเอง (ended/muted) เกิน 5 วิ = บอกบนจอเรา + ปุ่มเปิดไมค์ใหม่ (ทางเดียวกับ fixSound ไม่ต่อสายใหม่)
+  const micTip = useRef(micTipStart());
+  const [tipOn, setTipOn] = useState(false);
+  const [micDenied, setMicDenied] = useState(false);
+  const [reopening, setReopening] = useState(false);
+  useEffect(() => {
+    if (phase !== "active") return;
+    micTip.current = micTipStart();
+    const after = (window as unknown as { __micTipMs?: number }).__micTipMs ?? MIC_TIP_MS;
+    const look = () => {
+      const was = micTip.current;
+      const t = local.current?.getAudioTracks()[0];
+      const s = micTipStep(was, document.visibilityState === "hidden" ? null : micBroken(t), Date.now(), after);
+      if (s === was) return;
+      micTip.current = s;
+      if (s.open !== was.open) setTipOn(s.open);
+      if (s.open && !was.open) reportClientError({ area: "call", code: "info:mic_tip" });
+      if (!s.since) setMicDenied(false);
+    };
+    const timer = setInterval(look, 500);
+    return () => {
+      clearInterval(timer);
+      setTipOn(false);
+      setMicDenied(false);
+      setReopening(false);
+    };
+  }, [phase]);
+  const closeTip = () => {
+    micTip.current = { ...micTip.current, open: false, closed: true };
+    setTipOn(false);
+  };
+  const reopenMic = async () => {
+    const id = callId.current;
+    setReopening(true);
+    setMicDenied(false);
+    await fixSoundRef.current(true, true);
+    if (callId.current !== id) return;
+    setReopening(false);
+    if (!micBroken(local.current?.getAudioTracks()[0])) reportClientError({ area: "call", code: "info:mic_tip_ok" });
   };
   const fixSoundRef = useRef(fixSound);
   fixSoundRef.current = fixSound;
@@ -552,7 +613,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
   };
   const answerMs = () => (window as unknown as { __answerMs?: number }).__answerMs ?? ANSWER_MS;
 
-  const getMedia = async (withVideo: boolean) => {
+  const getMedia = async (withVideo: boolean, incoming: string | null = null) => {
     const g = gen.current;
     setSaver(dataSaverLevel());
     // เริ่มที่ 360p (ยังไม่รู้เส้นทาง) → ต่อตรง P2P ได้ค่อยขยับขึ้น 720p
@@ -576,9 +637,9 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
     setMicLive(true);
     if (withVideo) hadVideo.current = true;
     if (withVideo) void countCams();
-    // เสียงออก: โทรเสียง = ลำโพงหู · วิดีโอ = ลำโพง (เครื่องที่สลับได้) — หลังได้สิทธิ์ไมค์ ชื่ออุปกรณ์จึงอ่านได้
+    // เสียงออก: ลำโพงทุกสาย หรือหูฟังที่ต่ออยู่/ที่เลือกตอนสายเข้า (#call-out-default) — หลังได้สิทธิ์ไมค์ ชื่ออุปกรณ์จึงอ่านได้
     // สลับอุปกรณ์เสียงช้าในบางเครื่อง → ไม่ให้ถ่วงการรับสาย (สลับเสร็จทีหลังได้ ไมค์ใหม่เข้าแทนใน sender เอง)
-    await Promise.race([startOutput(withVideo).catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
+    await Promise.race([startOutput(withVideo, incoming).catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
   };
 
   const makePc = async () => {
@@ -615,6 +676,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
         e.track.onunmute = () => setRemoteMuted(false);
       }
       if (remoteVideo.current) remoteVideo.current.srcObject = e.streams[0] ?? new MediaStream([e.track]);
+      if (startedAt.current) void fixSoundRef.current();
     };
     p.onconnectionstatechange = () => {
       if (p.connectionState === "connected") {
@@ -624,16 +686,24 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
         clearTimeout(answerTimer.current);
         if (!startedAt.current) {
           startedAt.current = Date.now();
-          // ต่อติดแล้วแต่ 5 วิแรกไม่มีเสียงเข้าเลย = บันทึกรหัส (ตัวเลขในเครื่อง ไม่มีเสียง/เนื้อหา)
-          audioTimer.current = setTimeout(() => {
-            void p.getStats().then((st) => {
-              let n = 0;
-              st.forEach((x) => {
-                if (x.type === "inbound-rtp" && x.kind === "audio") n += x.packetsReceived ?? 0;
-              });
-              if (!n && pc.current === p) reportClientError({ area: "call", code: "no_audio_5s" });
-            }).catch(() => {});
-          }, 5000);
+          pauses.current = 0;
+          void fixSoundRef.current(); // ต่อติด = ตัวเล่นต้องเล่นแล้ว ไม่งั้นขึ้นปุ่มเปิดเสียงทันที
+          // #call-no-sound: 5 และ 8 วิแรก แยกสาเหตุเป็นรหัส (ตัวเลขในเครื่อง ไม่มีเสียง/เนื้อหา)
+          const look = () => p.getStats().then((st) => readSound(st as unknown as Parameters<typeof readSound>[0]));
+          const wait = (ms: number) => new Promise<void>((done) => void (audioTimer.current = setTimeout(done, ms)));
+          void (async () => {
+            await wait(5000);
+            const a = await look();
+            if (pc.current !== p) return;
+            await fixSoundRef.current();
+            await wait(3000);
+            const b = await look();
+            if (pc.current !== p || p.connectionState !== "connected") return;
+            const v = remoteVideo.current;
+            reportClientError({ area: "call", code: soundCode(a, b, !!v?.srcObject && !v.paused, outputState().kind) });
+            const mic = micCode(local.current?.getAudioTracks()[0], b);
+            if (mic) reportClientError({ area: "call", code: mic });
+          })().catch(() => {});
         }
         void report();
         if (!statsTimer.current) statsTimer.current = setInterval(() => void report(), STATS_EVERY_MS);
@@ -1109,7 +1179,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
     sendWs({ t: "call", action: "answering", callId: id });
     giveUpIn(answerMs(), "answer_timeout");
     try {
-      await getMedia(video);
+      await getMedia(video, id);
       await makePc();
       if (gen.current !== g) return;
       t.queued = sendWs({ t: "call", action: "accept", callId: id }) === false;
@@ -1234,7 +1304,20 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
           {u.iosSound.peerBg.replace("{name}", peerName)}
         </span>
       )}
-      {soundStuck && (
+      {tipOn && (
+        <div className="mic-tip" role="status" data-testid="mic-tip">
+          <Icon name="mic-off" size={18} />
+          <span className="mic-tip-tx">{micDenied ? u.micTip.denied : u.micTip.text}</span>
+          <button type="button" className="btn btn-primary" disabled={reopening} data-testid="mic-tip-open" onClick={() => void reopenMic()}>
+            {u.micTip.open}
+          </button>
+          <button type="button" className="mic-tip-x" aria-label={u.micTip.close} title={u.micTip.close} data-testid="mic-tip-close" onClick={closeTip}>
+            <Icon name="x" size={18} />
+          </button>
+        </div>
+      )}
+      {soundStuck && !tipOn && micDenied && <span className="call-ring-note" role="status">{u.micTip.denied}</span>}
+      {soundStuck && !tipOn && (
         <button type="button" className="btn btn-primary call-resume" data-testid="call-resume" onClick={() => void fixSound(true)}>
           {u.iosSound.resume}
         </button>
@@ -1257,6 +1340,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
         onPlaying={seeFrame}
         onTimeUpdate={seeFrame}
         onEmptied={seeFrame}
+        onPause={onRemotePause}
         {...float.handlers}
         // ยังไม่มีเฟรม = โปร่งใส ไม่ใช่ display:none (Safari ไม่ถอดภาพให้ element ที่ซ่อน)
         style={{ display: showRemote ? "block" : "none", ...float.style, ...(seeRemote ? {} : { opacity: 0, pointerEvents: "none" }) }}
@@ -1379,6 +1463,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
               <span className="help" data-testid="call-relay-saving"> · {(saving ? u.relaySaved : u.relaySaveHint).replace("{mb}", String(relayMb))}</span>
             )}
           </button>
+          {phase !== "incoming" && !video && !remoteVideoOn && <OutputLine u={u} />}
           {phase === "active" && videoPaused && (video || remoteVideoOn) && <span className="call-ring-note">{u.videoPausedWeak}</span>}
           {phase === "outgoing" && ringNote && <span className="call-ring-note">{ringNote}</span>}
           {!mini && backNoteEl}
@@ -1436,7 +1521,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
         <CallActions ringing={phase === "incoming"}>
           {phase === "incoming" ? (
             <>
-              <SpeakerButton u={u} ring defaultSpeaker={video} />
+              <SpeakerButton u={u} ring={callId.current ?? "?"} />
               <button
                 type="button"
                 className="call-btn end"
@@ -1455,7 +1540,7 @@ export const DirectCall = forwardRef<CallHandle, Props>(function DirectCall({ u,
             </>
           ) : (
             <>
-              <SpeakerButton u={u} defaultSpeaker={video} />
+              <SpeakerButton u={u} />
               {/* #call-ui-polish: ป้าย = สถานะตอนนี้ (ไม่กำกวม) · title = สิ่งที่จะเกิดเมื่อกด */}
               <button
                 type="button"

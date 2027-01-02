@@ -25,6 +25,8 @@ OpenAPI ทางการของ Cloudflare (`cloudflare/api-schemas` › `op
 `CLOUDFLARE_ACCOUNT_ID` มีอยู่แล้ว (ใช้ร่วมกับ deploy) · ไม่แตะ `CLOUDFLARE_API_TOKEN` ของ deploy
 
 ## ใช้งาน
+ฐานที่อ่าน = ตัวเดียวกับที่เว็บจริงใช้ (กติกาเดียวกับ `scripts/ci-wrangler-config.mjs`: มี `<ชื่อ>-apac` ที่ย้ายเสร็จแล้ว = ตัวนั้น) · ชื่อฐานขึ้นใน Summary
+
 Actions › **D1 read (อ่านอย่างเดียว)** › **Run workflow** › ใส่ SQL › ผลอยู่ใน Summary ของรอบ
 - รับ: `SELECT …` / `WITH … SELECT …` / `PRAGMA table_info(ตาราง)` (และ PRAGMA อ่านอย่างเดียวอื่นในรายการ) · 1 คำสั่ง · ≤ 2000 ตัว
 - ไม่รับ: `;` หลายคำสั่ง · คอมเมนต์ · INSERT/UPDATE/DELETE/DROP/ALTER/ATTACH/CREATE/REPLACE ฯลฯ (รวมฟังก์ชัน `replace()` — ตัดทิ้งทั้งคำ) · PRAGMA ที่มี `=`

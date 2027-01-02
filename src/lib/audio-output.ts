@@ -9,25 +9,26 @@
  *             และการเปิดไมค์ตัวไหน = สลับเสียงเข้า+ออกของสายไปทางนั้น (media/audio/android/audio_manager_android.cc:
  *             "this selection switches the device used for all input and output streams with communication usage set")
  *             → เปลี่ยนไมค์ของสาย (replaceTrack) = สลับลำโพง ↔ หูฟังโทรศัพท์ ↔ บลูทูธ
- * - "session" iPhone/iPad Safari 16.4+: navigator.audioSession.type — "play-and-record" (หูฟังโทรศัพท์) ↔ "playback" (ลำโพง)
- *             ตรวจตัวเองทุกครั้ง: ไมค์ต้องยังทำงานหลังสลับ ไม่งั้นย้อนกลับ + ปิดทางนี้ในเครื่องนั้น (จำไว้)
+ * - iPhone/iPad: เปิดไมค์อยู่ = Safari ใช้ PlayAndRecord + DefaultToSpeaker → ออกลำโพงเอง หรือหูฟังที่ต่ออยู่ (WebKit AudioSessionIOS.mm)
+ *             ห้ามตั้ง audioSession.type = "playback" ระหว่างสาย: เป็นหมวดที่ไม่มีไมค์ = ไมค์ดับ (#call-out-default)
+ *             สลับเองได้เฉพาะรุ่นที่มี setSinkId + แจ้งหลายอุปกรณ์ และต้องมาจากการแตะ → ตอนเริ่มสายไม่สั่ง แค่บอกทางที่ระบบใช้
  * - "pick"    Firefox selectAudioOutput: เบราว์เซอร์เปิดตัวเลือกอุปกรณ์เอง
  * ทำไม่ได้ทุกทาง = ซ่อนปุ่ม (ไม่มีแผ่นทางตัน)
  *
- * ทุก <audio>/<video> ที่เล่นเสียงสายต้องผ่าน attachOutput() · ไมค์ของสายต้องผ่าน registerMic() (ทาง route/session)
+ * ทุก <audio>/<video> ที่เล่นเสียงสายต้องผ่าน attachOutput() · ไมค์ของสายต้องผ่าน registerMic() (ทาง route)
  */
 import { audioConstraints } from "./call-quality";
-import { classify, pickStart, privateOf, routeKind, speakerPair, type OutDevice, type OutKind } from "./audio-choice";
+import { classify, extOf, pickStart, privateOf, routeKind, speakerPair, type OutDevice, type OutKind } from "./audio-choice";
 
 export { classify, pickStart, privateOf, routeKind, speakerPair };
 export type { OutDevice, OutKind };
 
-export type OutSupport = "sink" | "route" | "session" | "pick" | "none";
+export type OutSupport = "sink" | "route" | "pick" | "none";
 
 interface State {
   /** true = ลำโพง · false = หูฟังโทรศัพท์/หูฟัง */
   speaker: boolean;
-  /** อุปกรณ์ที่เลือก ("" = ค่าเริ่มต้นของเครื่อง) — sink: id เสียงออก · route: id ไมค์สื่อสาร · session: "ios:speaker"/"ios:earpiece" */
+  /** อุปกรณ์ที่เลือก ("" = ค่าเริ่มต้นของเครื่อง) — sink: id เสียงออก · route: id ไมค์สื่อสาร */
   deviceId: string;
   /** ทางที่ใช้อยู่ */
   via: OutSupport;
@@ -41,16 +42,16 @@ export interface Mic {
 
 type SinkEl = HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> };
 type PickDevices = MediaDevices & { selectAudioOutput?: (o?: { deviceId?: string }) => Promise<MediaDeviceInfo> };
-type AudioSessionNav = Navigator & { audioSession?: { type: string } };
 
 const NEXT_KEY = "arena:audio-next";
 const PREF_KEY = "arena:audio-out";
-const IOS_OFF_KEY = "arena:audio-session-off";
 const els = new Set<SinkEl>();
 const subs = new Set<() => void>();
 let state: State = { speaker: false, deviceId: "", via: "none" };
 let mic: Mic | null = null;
 let callVideo = false;
+/** ผู้ใช้เลือกเองในสายนี้ (หูฟังที่ต่อหลุด = กลับทางนี้ ไม่ใช่ลำโพงเสมอ) */
+let picked: OutKind | null = null;
 let busy: Promise<unknown> = Promise.resolve();
 
 export const isIos = () =>
@@ -58,19 +59,10 @@ export const isIos = () =>
 export const isAndroid = () => typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 const hasSink = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
 const canPick = () => typeof navigator !== "undefined" && typeof (navigator.mediaDevices as PickDevices | undefined)?.selectAudioOutput === "function";
-function sessionOk() {
-  if (!isIos() || !(navigator as AudioSessionNav).audioSession) return false;
-  try {
-    return localStorage.getItem(IOS_OFF_KEY) !== "1";
-  } catch {
-    return true;
-  }
-}
 
 /** ทางที่เบราว์เซอร์นี้น่าจะสลับได้ (ก่อนรู้รายการอุปกรณ์จริง) — ใช้ตัดสินหน้าจอสายเข้า */
 export function outputSupport(): OutSupport {
   if (isAndroid()) return "route";
-  if (sessionOk()) return "session";
   if (hasSink()) return "sink";
   if (canPick()) return "pick";
   return "none";
@@ -99,15 +91,6 @@ export async function listChoices(): Promise<{ via: OutSupport; devs: OutDevice[
     }
     if (devs.length >= 2) return { via: "route", devs };
   }
-  if (sessionOk() && mic) {
-    return {
-      via: "session",
-      devs: [
-        { id: "ios:speaker", label: "", kind: "speaker" },
-        { id: "ios:earpiece", label: "", kind: "earpiece" },
-      ],
-    };
-  }
   if (canPick()) return { via: "pick", devs: [] };
   return { via: "none", devs: [] };
 }
@@ -116,7 +99,13 @@ function apply(el: SinkEl) {
   if (typeof el.setSinkId !== "function") return;
   const id = state.via === "sink" ? state.deviceId : "";
   if (((el as { sinkId?: string }).sinkId ?? "") === id) return;
-  void el.setSinkId(id).catch(() => {});
+  void el.setSinkId(id).catch(() => {
+    // เบราว์เซอร์ไม่ยอมสลับ (เช่น iPhone ต้องมาจากการแตะ · อุปกรณ์หลุด) = เสียงยังออกตามเครื่อง → ป้ายต้องไม่บอกทางที่ไม่ได้ใช้
+    if (!id || state.via !== "sink" || state.deviceId !== id || !els.has(el)) return;
+    state = { ...state, deviceId: "", speaker: false, kind: null };
+    for (const f of subs) f();
+    if (isIos()) void iosKind().then((k) => k && state.kind === null && !state.deviceId && setIos(k));
+  });
 }
 function emit() {
   for (const el of els) apply(el);
@@ -131,15 +120,15 @@ export function attachOutput(el: HTMLMediaElement | null | undefined): () => voi
   return () => els.delete(el as SinkEl);
 }
 
-/** ผูกไมค์ของสาย (ทาง route/session ต้องเปลี่ยนไมค์) · swap = ใส่แทร็กใหม่แทนในสาย (replaceTrack) · คืนฟังก์ชันถอด */
+/** ผูกไมค์ของสาย (ทาง route ต้องเปลี่ยนไมค์) · swap = ใส่แทร็กใหม่แทนในสาย (replaceTrack) · คืนฟังก์ชันถอด */
 export function registerMic(m: Mic): () => void {
   mic = m;
   emit();
   return () => {
     if (mic !== m) return;
     mic = null;
-    if (state.via === "session") resetSession();
-    if (state.via === "route" || state.via === "session") state = { ...state, via: "none", deviceId: "", kind: null };
+    picked = null;
+    if (state.via === "route" || isIos()) state = { ...state, via: "none", deviceId: "", kind: null };
     emit();
   };
 }
@@ -174,53 +163,41 @@ function loadPref(video: boolean): OutKind | null {
 }
 
 async function swapMic(inputId: string) {
-  if (!mic) throw new Error("no_mic");
-  const old = mic.track();
+  const m = mic;
+  if (!m) throw new Error("no_mic");
+  const old = m.track();
   const t = (await navigator.mediaDevices.getUserMedia({ audio: { ...audioConstraints(), deviceId: { exact: inputId } } })).getAudioTracks()[0];
   if (!t) throw new Error("no_track");
-  t.enabled = old?.enabled ?? true;
-  await mic.swap(t);
+  // เครื่องเปิดไมค์ใหม่ช้า: ระหว่างรอสายจบ/เปลี่ยนสายไปแล้ว = ปิดไมค์ใหม่ทิ้ง (เดิมค้างเปิด หรือหลุดเข้าสายถัดไป)
+  try {
+    if (mic !== m) throw new Error("stale");
+    t.enabled = m.track()?.enabled ?? true; // ผู้ใช้อาจกดปิดไมค์ระหว่างรอ
+    await m.swap(t);
+    if (mic !== m) throw new Error("stale");
+  } catch (e) {
+    t.stop();
+    throw e;
+  }
   if (old && old !== t) old.stop();
 }
 
-function resetSession() {
-  const n = navigator as AudioSessionNav;
-  if (!n.audioSession) return;
-  try {
-    n.audioSession.type = "auto";
-  } catch {
-    // ignore
-  }
+/** iPhone: ทางที่ระบบเลือกเอง — มีหูฟังต่ออยู่ = หูฟัง (รู้จากไมค์ที่ใช้) · มีแต่ไมค์ในเครื่อง = ลำโพง · แยกไม่ได้ = null */
+async function iosKind(): Promise<OutKind | null> {
+  const ext = (l: string) => {
+    const k = classify({ deviceId: "x", label: l });
+    return k === "bluetooth" || k === "wired" ? k : null;
+  };
+  const used = ext(mic?.track()?.label ?? "");
+  if (used) return used;
+  const ins = (await devices()).filter((d) => d.kind === "audioinput");
+  return ins.some((d) => ext(d.label)) || ins.filter((d) => d.deviceId !== "default").length > 1 ? null : "speaker";
 }
-/** iPhone: ลำโพง = "playback" · หูฟังโทรศัพท์ = "play-and-record" — ไมค์ต้องยังทำงาน ไม่งั้นย้อนกลับ + ปิดทางนี้ในเครื่องนี้ */
-async function setSession(speaker: boolean): Promise<boolean> {
-  const n = navigator as AudioSessionNav;
-  if (!n.audioSession) return false;
-  const before = n.audioSession.type;
-  try {
-    n.audioSession.type = speaker ? "playback" : "play-and-record";
-  } catch {
-    return false;
-  }
-  await new Promise((r) => setTimeout(r, 700));
-  const t = mic?.track();
-  if (t && (t.readyState !== "live" || t.muted)) {
-    try {
-      n.audioSession.type = before;
-    } catch {
-      // ignore
-    }
-    try {
-      localStorage.setItem(IOS_OFF_KEY, "1");
-    } catch {
-      // ignore
-    }
-    return false;
-  }
-  return true;
+function setIos(kind: OutKind | null, via = state.via) {
+  state = { via, deviceId: "", speaker: kind === "speaker", kind };
+  for (const f of subs) f();
 }
 
-/** เลือกอุปกรณ์ (จากรายการ/ปุ่มสลับ) · save = จำเป็นค่าของเครื่องนี้ · คืน false = สลับไม่สำเร็จ */
+/** เลือกอุปกรณ์ (จากรายการ/ปุ่มสลับ) · save = ผู้ใช้เลือกเอง → จำ · คืน false = สลับไม่สำเร็จ */
 export function chooseOutput(d: OutDevice, via: OutSupport, save = true): Promise<boolean> {
   const run = async (): Promise<boolean> => {
     if (via === "sink") {
@@ -228,15 +205,11 @@ export function chooseOutput(d: OutDevice, via: OutSupport, save = true): Promis
     } else if (via === "route") {
       if (!(state.via === "route" && state.deviceId === d.id)) await swapMic(d.id);
       state = { via, deviceId: d.id, speaker: d.kind === "speaker", kind: d.kind };
-    } else if (via === "session") {
-      if (!(await setSession(d.kind === "speaker"))) {
-        state = { via: "none", deviceId: "", speaker: false, kind: null };
-        emit();
-        return false;
-      }
-      state = { via, deviceId: d.id, speaker: d.kind === "speaker", kind: d.kind };
     } else return false;
-    if (save) savePref(d.kind);
+    if (save) {
+      savePref(d.kind);
+      picked = d.kind;
+    }
     emit();
     return true;
   };
@@ -245,42 +218,71 @@ export function chooseOutput(d: OutDevice, via: OutSupport, save = true): Promis
   return p;
 }
 
-/** หน้าจอสายเข้า (ก่อนเปิดห้อง) จำค่าที่ผู้ใช้เลือกไว้ให้สายที่กำลังจะรับ (อายุ 2 นาที) */
-export function rememberNext(speaker: boolean) {
+/** หน้าจอสายเข้า (ก่อนเปิดห้อง) จำค่าที่ผู้ใช้เลือกไว้ให้สายที่กำลังจะรับ (อายุ 2 นาที) · id = สายนั้นเท่านั้น (callId · โทรกลุ่ม = ห้อง) ไม่หลุดไปสายอื่น */
+export function rememberNext(speaker: boolean, id: string) {
   try {
-    sessionStorage.setItem(NEXT_KEY, JSON.stringify({ speaker, at: Date.now() }));
+    sessionStorage.setItem(NEXT_KEY, JSON.stringify({ speaker, id, at: Date.now() }));
   } catch {
     // โหมดส่วนตัว
   }
 }
-function takeNext(): boolean | null {
+/** ค่าที่เลือกไว้ของสายนี้ · จอสายเข้าขึ้นซ้ำ (หน้าแอป → ห้อง) ต้องตรงกัน · เป็นของสายอื่น/หมดอายุ = ลบทิ้ง */
+export function peekNext(id: string): boolean | null {
   try {
-    const raw = sessionStorage.getItem(NEXT_KEY);
+    const v = JSON.parse(sessionStorage.getItem(NEXT_KEY) ?? "null") as { speaker: boolean; id: string; at: number } | null;
+    if (v && v.id === id && Date.now() - v.at < 120_000) return v.speaker;
     sessionStorage.removeItem(NEXT_KEY);
-    const v = raw ? (JSON.parse(raw) as { speaker: boolean; at: number }) : null;
-    return v && Date.now() - v.at < 120_000 ? v.speaker : null;
   } catch {
-    return null;
+    // โหมดส่วนตัว
   }
+  return null;
+}
+function takeNext(id: string | null): boolean | null {
+  const v = peekNext(id ?? "");
+  try {
+    sessionStorage.removeItem(NEXT_KEY);
+  } catch {
+    // โหมดส่วนตัว
+  }
+  return v;
+}
+/** หูฟังที่ต่ออยู่ตอนจอสายเข้า (ยังไม่เปิดไมค์) · เบราว์เซอร์ไม่บอกชื่ออุปกรณ์ = null */
+export async function ringHeadset(): Promise<OutKind | null> {
+  const all = await devices();
+  const outs = all.filter((d) => d.kind === "audiooutput").map((d) => ({ id: d.deviceId, label: d.label, kind: classify(d) }));
+  const ins = isAndroid() ? all.filter((d) => d.kind === "audioinput").map((d) => ({ id: d.deviceId, label: d.label, kind: routeKind(d.label) ?? ("other" as const) })) : [];
+  return extOf([...outs, ...ins])?.kind ?? null;
 }
 
 /**
  * เริ่มสายใหม่ (เรียกหลังได้ไมค์ + registerMic แล้ว — ชื่ออุปกรณ์อ่านได้หลังอนุญาต)
- * ค่าเริ่ม: วิดีโอคอล = ลำโพง · สายเสียง = หูฟังโทรศัพท์ (แบบ LINE/WhatsApp)
+ * ค่าเริ่ม = ลำโพงทุกสาย ยกเว้นต่อหูฟังอยู่หรือเลือกไว้ตอนสายเข้า (#call-out-default) · incoming = สายเข้าที่กำลังรับ (callId · โทรกลุ่ม = ห้อง) · โทรออก = null ไม่ใช้ค่าที่ค้างจากสายอื่น
  */
-export async function startOutput(video: boolean): Promise<void> {
+export async function startOutput(video: boolean, incoming: string | null = null): Promise<void> {
   callVideo = video;
-  const next = takeNext();
+  const m = mic;
+  const next = takeNext(incoming);
   const { via, devs } = await listChoices();
-  state = { via, deviceId: "", speaker: video, kind: null };
-  const d = pickStart(devs, video, next, loadPref(video));
-  if (d && (via === "sink" || via === "route" || via === "session")) await chooseOutput(d, via, false);
-  else emit();
+  const d = pickStart(devs, next, loadPref(video));
+  picked = next === null ? null : (d?.kind ?? null);
+  state = { via, deviceId: "", speaker: via === "none" && video, kind: null };
+  emit();
+  if (isIos() && m && !(via === "sink" && next !== null)) {
+    const kind = await iosKind();
+    if (mic === m && !state.deviceId) setIos(kind, via);
+    return;
+  }
+  if (!d || (via !== "sink" && via !== "route")) return;
+  if ((await chooseOutput(d, via, false)) || via !== "route") return;
+  // เครื่องที่เปิดไมค์ตัวที่สองไม่ทัน: ลองอีกครั้งเดียว · ผู้ใช้สลับเอง/สายจบระหว่างรอ = ไม่ทับ
+  await new Promise((r) => setTimeout(r, 1200));
+  if (m && mic === m && !state.deviceId) await chooseOutput(d, via, false);
 }
 
 /** อุปกรณ์เปลี่ยน (เสียบ/ถอดหูฟัง, ต่อบลูทูธ): หูฟังตัวใหม่ = ย้ายไปใช้ (แบบโทรศัพท์) · ตัวที่ใช้อยู่หายไป = กลับค่าเริ่ม */
 export async function onDevicesChanged(prev: OutDevice[], next: { via: OutSupport; devs: OutDevice[] }): Promise<void> {
   const { via, devs } = next;
+  if (isIos() && mic && !state.deviceId) return setIos(await iosKind()); // iPhone ย้ายไปหูฟังที่ต่อใหม่เอง
   if (via !== "sink" && via !== "route") return;
   const added = devs.find((d) => (d.kind === "bluetooth" || d.kind === "wired") && !prev.some((p) => p.id === d.id));
   if (added && prev.length) {
@@ -288,7 +290,7 @@ export async function onDevicesChanged(prev: OutDevice[], next: { via: OutSuppor
     return;
   }
   if (state.deviceId && !devs.some((d) => d.id === state.deviceId)) {
-    const d = pickStart(devs, callVideo, null, loadPref(callVideo));
+    const d = (picked === "earpiece" ? devs.find((x) => x.kind === "earpiece") : undefined) ?? pickStart(devs, null, loadPref(callVideo));
     if (d) await chooseOutput(d, via, false);
   }
 }

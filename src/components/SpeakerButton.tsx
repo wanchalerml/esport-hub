@@ -12,26 +12,32 @@ import type { UI } from "@/i18n/ui";
 import { Icon } from "./Icon";
 import {
   chooseOutput,
+  isAndroid,
+  isIos,
   listChoices,
   onDevicesChanged,
   outputState,
   outputSupport,
   pickOutput,
+  peekNext,
   rememberNext,
+  ringHeadset,
   speakerPair,
   subscribeOutput,
   type OutDevice,
+  type OutKind,
   type OutSupport,
 } from "@/lib/audio-output";
 
 type Variant = "call" | "icon";
 const HOLD_MS = 500;
 
-export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = false, extraHint }: { u: UI; variant?: Variant; ring?: boolean; defaultSpeaker?: boolean; extraHint?: string }) {
+export function SpeakerButton({ u, variant = "call", ring, extraHint }: { u: UI; variant?: Variant; /** จอสายเข้า = callId ของสายนั้น */ ring?: string; extraHint?: string }) {
   const st = useSyncExternalStore(subscribeOutput, outputState, outputState);
   const [choices, setChoices] = useState<{ via: OutSupport; devs: OutDevice[] }>({ via: "none", devs: [] });
   const [menu, setMenu] = useState(false);
-  const [ringSpeaker, setRingSpeaker] = useState(defaultSpeaker);
+  const [ringSpeaker, setRingSpeaker] = useState(true);
+  const [ringExt, setRingExt] = useState<OutKind | null>(null);
   const [ringOk, setRingOk] = useState(false);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
@@ -40,8 +46,18 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
   useEffect(() => {
     if (ring) {
       const s = outputSupport();
-      setRingOk(s !== "none" && s !== "pick");
-      return;
+      setRingOk(s !== "none" && s !== "pick" && !isIos()); // iPhone สลับได้หลังเปิดไมค์เท่านั้น → ปุ่มอยู่ในจอสาย
+      const was = peekNext(ring);
+      setRingSpeaker(was ?? true);
+      let on = true;
+      void ringHeadset().then((k) => {
+        if (!on || !k) return;
+        setRingExt(k);
+        if (peekNext(ring) === null) setRingSpeaker(false); // ต่อหูฟังอยู่ = สายจะเริ่มที่หูฟัง
+      });
+      return () => {
+        on = false;
+      };
     }
     let live = true;
     const load = (changed: boolean) =>
@@ -78,7 +94,7 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
   const many = devs.filter((d) => d.kind !== "default").length > 2 || (!pair && devs.length >= 2);
   const toggles = ring ? ringOk : !!pair;
   const speaker = ring ? ringSpeaker : st.speaker;
-  const current = devs.find((d) => d.id === st.deviceId) ?? (st.via === "sink" && !st.deviceId ? devs.find((d) => d.kind === "default") : undefined);
+  const current = devs.find((d) => d.id === st.deviceId) ?? (st.via === "sink" && !st.deviceId ? devs.find((d) => d.kind === "default") : undefined) ?? devs.find((d) => d.kind === st.kind);
   const name = (d: OutDevice, i: number) => (d.kind === "other" ? u.audioOutKinds.other.replace("{n}", String(i + 1)) : u.audioOutKinds[d.kind]);
 
   // สลับไม่ได้จริง = ไม่มีปุ่ม
@@ -87,7 +103,7 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
   const status = ring
     ? speaker
       ? u.audioOutKinds.speaker
-      : u.audioOutKinds.earpiece
+      : u.audioOutKinds[ringExt ?? "earpiece"]
     : current
       ? name(current, devs.indexOf(current))
       : u.audioOutAuto;
@@ -101,7 +117,7 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
     if (ring) {
       const next = !speaker;
       setRingSpeaker(next);
-      return rememberNext(next);
+      return rememberNext(next, ring);
     }
     if (via === "pick" && !pair) return void pickOutput();
     if (!pair) return setMenu(true);
@@ -143,7 +159,8 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
       }
     },
   };
-  const privIcon = current?.kind === "bluetooth" ? "bluetooth" : current?.kind === "wired" ? "headphones" : "ear";
+  // จอสาย: ปุ่มชื่อ "ลำโพง" ต้องเป็นรูปลำโพง (เดิมเป็นรูปหู หาไม่เจอ · #call-no-sound) — ทางที่ใช้อยู่บอกที่ OutputLine
+  const privIcon = current?.kind === "bluetooth" ? "bluetooth" : current?.kind === "wired" ? "headphones" : variant === "call" ? "volume-2" : "ear";
   const icon = <Icon name={toggles && !speaker ? privIcon : "volume-2"} />;
   const more = many && !ring && toggles && (
     <button type="button" className="spk-more" aria-haspopup="dialog" aria-label={u.audioOut} title={u.audioOut} data-testid="audio-more" onClick={() => setMenu(true)}>
@@ -219,5 +236,19 @@ export function SpeakerButton({ u, variant = "call", ring, defaultSpeaker = fals
         </div>
       )}
     </>
+  );
+}
+
+/** #call-no-sound: บรรทัดบอกว่าเสียงสายออกทางไหน · คอมที่ไม่รู้ชนิด = ไม่ขึ้น */
+export function OutputLine({ u }: { u: UI }) {
+  const st = useSyncExternalStore(subscribeOutput, outputState, outputState);
+  const k = st.kind && st.kind !== "default" && st.kind !== "other" ? st.kind : null;
+  if (!k && !isAndroid() && !isIos()) return null;
+  const icon = k === "earpiece" ? "ear" : k === "bluetooth" ? "bluetooth" : k === "wired" ? "headphones" : "volume-2";
+  return (
+    <span className="call-out" role="status" data-testid="call-out" data-kind={k ?? "auto"}>
+      <Icon name={icon} size={18} />
+      <span>{k === "earpiece" ? u.callOut.ear : k ? u.callOut.on.replace("{name}", u.audioOutKinds[k]) : u.callOut.auto}</span>
+    </span>
   );
 }

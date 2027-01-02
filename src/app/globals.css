@@ -1412,6 +1412,8 @@ button.quote { cursor: pointer; }
 .call-status-line:disabled { cursor: default; }
 .call-status.full .call-status-line { white-space: normal; }
 .call-status-line .help { margin: 0; color: inherit; font-size: inherit; }
+.call-out { display: inline-flex; align-items: center; justify-content: center; gap: 6px; max-width: min(100%, 40ch); padding: 2px 12px; border-radius: 16px; background: var(--paper); color: var(--ink); font-size: max(13px, .875em); font-weight: 600; line-height: 1.5; text-align: center; }
+.call-out .icon { flex: none; }
 .call-ring-note { display: block; max-width: 34ch; padding: 4px 14px; border-radius: 16px; background: var(--paper); color: var(--ink); font-size: max(13px, .875em); font-weight: 500; }
 .call-ui[data-media] .call-status { align-self: center; padding: 6px 14px; border-radius: 18px; background: rgba(0,0,0,.6); }
 .call-ui .call-hint { margin: 0; max-width: 420px; padding: 10px 14px; border-radius: 16px; background: var(--ink); color: var(--paper); font-size: max(13px, .875em); cursor: pointer; }
@@ -1538,6 +1540,11 @@ button.quote { cursor: pointer; }
 .call-mini-sound { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 8px; }
 .call-mini-sound:not(:empty) { padding-bottom: 6px; }
 .call-resume { min-height: 48px; }
+.mic-tip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; width: 100%; max-width: 400px; padding: 4px 8px 8px 14px; border-radius: 16px; background: var(--paper); color: var(--ink); font-size: max(13px, .875em); font-weight: 500; }
+.mic-tip-tx { text-align: start; overflow-wrap: anywhere; }
+.mic-tip .btn { grid-column: 1 / -1; grid-row: 2; width: auto; min-height: 44px; margin-inline-start: -6px; }
+.mic-tip-x { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.call-mini-sound .mic-tip { max-width: none; flex: 1 1 100%; }
 .call-mini > .call-ring-note { max-width: none; margin: 4px 0; }
 
 /* จบสาย: การ์ดในห้อง (หมายเหตุ + สรุปข้อมูลที่ใช้) · ตามธีมสว่าง/มืดของห้อง */
