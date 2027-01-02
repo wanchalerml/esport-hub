@@ -325,7 +325,7 @@ export function AssistantCall(props: {
       </p>
       {errText && <p className="err" role="alert" data-testid="call-error">{errText}</p>}
       <div className="asst-call-bar">
-        <SpeakerButton u={u} variant="icon" defaultSpeaker extraHint={u.audioOutHint.tts} />
+        <SpeakerButton u={u} variant="icon" extraHint={u.audioOutHint.tts} />
         <button type="button" className={cam ? "ibtn ibtn-accent" : "ibtn"} aria-pressed={cam} aria-label={cam ? c.cameraOff : c.cameraOn} title={cam ? c.cameraOff : c.cameraOn} data-testid="call-camera" onClick={() => void toggleCam()} disabled={err === "call_daily_limit"}>
           <Icon name={cam ? "video-off" : "video"} />
         </button>

@@ -154,6 +154,8 @@ describe("#call-no-sound: รหัส info: = ยอดรวมต่อวั
     const kept: boolean[] = [];
     for (let i = 0; i < CLIENT_ERROR_PER_HOUR + 3; i++) kept.push(((await (await post(h, { area: "call", code: "info:mic_zero" })).json()) as { kept: boolean }).kept);
     expect(kept.filter(Boolean)).toHaveLength(CLIENT_ERROR_PER_HOUR);
+    const g = await headers(await mkUser());
+    for (const ok of ["info:mic_tip", "info:mic_tip_ok"]) expect(await (await post(g, { area: "call", code: ok })).json()).toMatchObject({ kept: true }); // #mic-quiet-tip
     for (const bad of [{ area: "call", code: "info:anything" }, { area: "call", code: "info:sound_ok:me" }, { area: "js", code }]) expect((await post(h, bad)).status).toBe(422);
   });
 });

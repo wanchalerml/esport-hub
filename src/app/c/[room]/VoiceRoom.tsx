@@ -229,7 +229,7 @@ export function VoiceRoom({ u, me, room, people, sendWs, bus, autoJoin, onBusy }
           } else micTrack = t;
         },
       });
-      await startOutput(false).catch(() => {}); // ห้องเสียง/โทรกลุ่ม = เริ่มที่ลำโพงหู (เครื่องที่สลับได้) แตะลำโพงเพื่อเปิด
+      await startOutput(false, room).catch(() => {}); // โทรกลุ่ม = กติกาเดียวกับ 1:1 (#call-out-default)
       const j = await post<{ sessionId: string; state: VoiceState; config: CallConfig & { videoCapped: boolean } }>("join", { room });
       session.current = j.sessionId;
       cfg.current = j.config;

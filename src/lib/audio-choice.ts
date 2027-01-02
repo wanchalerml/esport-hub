@@ -39,12 +39,16 @@ export function speakerPair(devs: OutDevice[]): { speaker: OutDevice; other: Out
   return sp && pv ? { speaker: sp, other: pv } : null;
 }
 
-/** อุปกรณ์เริ่มต้นของสาย: เลือกไว้ตอนสายเข้า > หูฟังบลูทูธ/มีสายที่ต่ออยู่ (แบบโทรศัพท์) > ค่าที่จำไว้ > วิดีโอ = ลำโพง · เสียง = หูฟังโทรศัพท์ */
-export function pickStart(devs: OutDevice[], video: boolean, next: boolean | null, pref: OutKind | null): OutDevice | undefined {
-  if (next !== null) return next ? devs.find((d) => d.kind === "speaker") : privateOf(devs);
-  const ext = devs.find((d) => d.kind === "bluetooth") ?? devs.find((d) => d.kind === "wired");
-  if (ext) return ext;
-  const want: OutKind = pref && devs.some((d) => d.kind === pref) ? pref : video ? "speaker" : "earpiece";
-  return devs.find((d) => d.kind === want) ?? (want === "earpiece" ? privateOf(devs) : undefined);
+/** หูฟังที่ผู้ใช้ต่อเอง: บลูทูธ > มีสาย */
+export const extOf = (devs: OutDevice[]) => devs.find((d) => d.kind === "bluetooth") ?? devs.find((d) => d.kind === "wired");
+
+/**
+ * อุปกรณ์เริ่มต้นของสาย (#call-out-default · Kelvin 2 ม.ค. 2570): เลือกไว้ตอนสายเข้า > หูฟังที่ต่ออยู่ > ลำโพง — เหมือนกันทั้งสายเสียงและวิดีโอ โทรออกและรับสาย
+ * pref = ค่าที่จำไว้ (คอมที่มีหลายอุปกรณ์) · "แนบหู" ที่จำไว้ไม่ใช้กับสายใหม่ · เลือกแนบหูแต่เครื่องไม่มีทางแนบหู = ลำโพง
+ */
+export function pickStart(devs: OutDevice[], next: boolean | null, pref: OutKind | null): OutDevice | undefined {
+  const sp = devs.find((d) => d.kind === "speaker");
+  if (next !== null) return next ? sp : (privateOf(devs) ?? sp);
+  return extOf(devs) ?? (pref && pref !== "earpiece" ? devs.find((d) => d.kind === pref) : undefined) ?? sp;
 }
 
